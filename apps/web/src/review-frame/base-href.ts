@@ -2,6 +2,7 @@ import pageRuntime from "virtual:page-runtime";
 
 import { connectionKeyMetaName } from "@/page-runtime/protocol";
 
+import {installExternalLinks} from "./external-links.ts";
 import { installFragmentLinks } from "./fragment-links.ts";
 
 /**
@@ -74,9 +75,11 @@ function withResolvedDocumentResources(
     }
   }
   embedPageRuntime(parsed, baseHref);
-  const fragmentLinks = parsed.createElement("script");
-  fragmentLinks.textContent = `(${installFragmentLinks.toString()})();`;
-  parsed.body.append(fragmentLinks);
+  for (const handler of [installFragmentLinks, installExternalLinks]) {
+    const script = parsed.createElement("script");
+    script.textContent = `(${handler.toString()})();`;
+    parsed.body.append(script);
+  }
   const doctype = doctypeTag.exec(html)?.[0] ?? "";
   return `${doctype}${parsed.documentElement.outerHTML}`;
 }

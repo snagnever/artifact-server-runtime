@@ -1,6 +1,6 @@
 # Kit: the fixed part as CSS
 
-Copy the style sheet into a `<style>` element. Remove what you do not use. A design system of the project replaces this kit. Your own rules win over the kit, because it is in a cascade layer. Set the variables first.
+Copy the style sheet into a `<style>` element. Remove unused parts. A design system of the project replaces this kit. Your own rules win over the kit, because it is in a cascade layer. Set the variables first.
 
 ```css
 @layer kit {

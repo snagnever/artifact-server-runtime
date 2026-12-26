@@ -40,11 +40,11 @@ interface ReviewSession {
   readonly supportsAnnotateMode: boolean;
 }
 
-/** The click a generated Markdown document reports from its opaque sandbox. */
+/** The click on a link that a document reports from its opaque sandbox. */
 const documentLinkSchema = z.object({
   kind: z.enum(["external", "path"]),
   target: z.string(),
-  type: z.literal("as-markdown-link"),
+  type: z.literal("as-document-link"),
 }).strict();
 
 /** Project one host thread into the record the viewer paints and numbers. */
@@ -204,9 +204,8 @@ export function ReviewFrame(): React.ReactNode {
     return () => window.removeEventListener("message", onMessage);
   }, [send]);
 
-  // Only a generated Markdown document carries the link relay script. Any
-  // other document's messages are ignored, and every relayed link is
-  // revalidated here and again by the host before it is opened or selected.
+  // A Markdown document or an HTML page can report a link. Every relayed link
+  // is validated here and again by the host before it is opened or selected.
   const linkRelay = session?.linkRelay ?? false;
   useEffect(() => {
     if (!linkRelay) return undefined;

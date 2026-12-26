@@ -78,7 +78,7 @@ For a new artifact, `artifact_commit_upload` accepts `target.reviewMode` as `ann
 
 The guides are in English. They tell the agent to write the page in the language of the user. The same texts are the skill [`artifact-design`](../skills/artifact-design/SKILL.md), for an agent that can install skills. The skill names the sources of adapted text and their license.
 
-The server also publishes this skill over MCP, with the [skills extension](https://modelcontextprotocol.io/seps/2640-skills-extension). A client with that extension finds `skill://artifact-design/SKILL.md` and loads it when it is useful. A client without it uses `artifact_guide`. The support depends on the version and the settings of the client.
+The server also publishes this skill over MCP, with the [skills extension](https://modelcontextprotocol.io/seps/2640-skills-extension). A client with that extension finds `skill://artifact-design/SKILL.md` and loads it when it is useful. A client without it uses `artifact_guide`. The support depends on the version and the settings of the client. For Claude Code and Claude Desktop, see [Connect each AI app](./mcp-clients.md#the-skill-in-the-code-tab).
 
 ### Publish and edit small text files
 

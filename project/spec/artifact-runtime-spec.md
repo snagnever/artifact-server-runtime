@@ -290,6 +290,8 @@ Each method returns a promise. A failed promise has an `Error` with the page cod
 
 For an artifact with a declaration, the only network source of the page is its own preview lease. This applies to scripts, styles, images, fonts, media, connections, and frames. Images, fonts, and media can also use `data:` and `blob:`. Review opens `/review-frame?dataLease=TOKEN`, and the server puts the host of that lease in the policy of the frame. The review frame can also load its own scripts, styles, and icon from the application.
 
+The policy does not stop an address that Review opens for the page. A click on a link to another site opens a new tab only after the person confirms the complete address, because the address can contain documents.
+
 Each file of the lease gets the same policy, because a nested frame does not inherit the policy of the page that contains it. The server reads the declaration for each request, so the policy also applies to a lease that was open before the declaration.
 
 A policy with every content host is not sufficient. The page could then open a page of another artifact in a frame, send documents to it, and that page has no such policy. An artifact with a declaration therefore cannot show another artifact in a frame.
