@@ -192,6 +192,87 @@ describe("Cloudflare Worker runtime", () => {
       .toEqual(["change_review_mode", "change_review_mode", "publish"]);
   }, 30_000);
 
+  it("RTM-001: a D1 schema from before the runtime upgrades, and a declaration and its retry survive a restart", async () => {
+    const upload = await stageFile("<h1>Runtime on D1</h1>");
+    const committed = await worker.fetch(upload.commitUrl, {
+      body: JSON.stringify({target: {
+        accessSetting: "account_required", kind: "new_artifact", name: "D1 runtime",
+      }}),
+      headers: {...authenticatedJsonHeaders(), "Idempotency-Key": "cloudflare-runtime-publish"},
+      method: "POST",
+    });
+    expect(committed.status).toBe(201);
+    const publication = publicationSchema.parse(await committed.json());
+    await worker.stop();
+    let downgraded = false;
+    const files = await readdir(persistPath, {recursive: true});
+    for (const filename of files.filter((file) => file.endsWith(".sqlite"))) {
+      const database = new DatabaseSync(join(persistPath, filename));
+      try {
+        const actions = z.object({sql: z.string()}).optional().parse(database.prepare(
+          "SELECT sql FROM sqlite_schema WHERE type = 'table' AND name = 'actions'",
+        ).get());
+        if (actions === undefined) continue;
+        const legacyActions = actions.sql
+          .replace(/^CREATE TABLE "?actions"?/u, "CREATE TABLE actions_legacy")
+          .replace("'change_runtime', ", "");
+        expect(legacyActions).toMatch(/^CREATE TABLE actions_legacy/u);
+        expect(legacyActions).not.toContain("change_runtime");
+        database.exec(`
+          DROP TABLE artifact_runtime_changes;
+          DROP TABLE artifact_runtime;
+          ${legacyActions};
+          INSERT INTO actions_legacy SELECT * FROM actions;
+          DROP TABLE actions;
+          ALTER TABLE actions_legacy RENAME TO actions;
+          CREATE INDEX actions_artifact_created
+            ON actions(project_id, artifact_id, created_at DESC, id DESC);
+          UPDATE artifact_server_schema SET version = 12 WHERE component = 'runtime';
+        `);
+        downgraded = true;
+      } finally {database.close();}
+    }
+    expect(downgraded).toBe(true);
+    worker = await startWorker(persistPath);
+
+    const artifactUrl = `${origin}/api/v1/artifacts/${publication.artifact.id}`;
+    const votes = {
+      data: {collections: {votes: {read: "member", write: "author"}}, personal: false},
+      version: 1,
+    };
+    const setRuntime = (declaration: typeof votes | null, key: string, versionId = publication.version.id) =>
+      worker.fetch(`${artifactUrl}/runtime`, {
+        body: JSON.stringify({declaration, expectedCurrentVersionId: versionId}),
+        headers: {...authenticatedJsonHeaders(), "Idempotency-Key": key},
+        method: "PUT",
+      });
+    const first = await setRuntime(votes, "cloudflare-runtime-first");
+    expect(first.status).toBe(200);
+    const stored = z.object({declarationHash: z.string()}).loose().parse(await first.json());
+    expect(stored).toMatchObject({declaration: votes, replayed: false});
+    expect((await setRuntime(null, "cloudflare-runtime-stale", "ver_stale")).status).toBe(409);
+    expect((await setRuntime(null, "cloudflare-runtime-first")).status).toBe(409);
+    expect((await setRuntime(null, "cloudflare-runtime-second")).status).toBe(200);
+    await worker.stop();
+    worker = await startWorker(persistPath);
+    const replay = await setRuntime(votes, "cloudflare-runtime-first");
+    expect(replay.status).toBe(200);
+    expect(await replay.json()).toEqual({...stored, replayed: true});
+    const headers = {Authorization: `Bearer ${apiToken}`};
+    expect(await (await worker.fetch(`${artifactUrl}/runtime`, {headers})).json())
+      .toEqual({artifactId: publication.artifact.id, declaration: null, declarationHash: null});
+    const actions = await worker.fetch(`${artifactUrl}/actions`, {headers});
+    expect(actionListSchema.parse(await actions.json()).actions.map(({action}) => action).toSorted())
+      .toEqual(["change_runtime", "change_runtime", "publish"]);
+    const deleted = await worker.fetch(artifactUrl, {
+      body: JSON.stringify({expectedCurrentVersionId: publication.version.id}),
+      headers: {...authenticatedJsonHeaders(), "Idempotency-Key": "cloudflare-runtime-delete"},
+      method: "DELETE",
+    });
+    expect(deleted.status).toBe(200);
+    expect((await worker.fetch(`${artifactUrl}/runtime`, {headers})).status).toBe(404);
+  }, 30_000);
+
   it("serves the management application only from its configured origin", async () => {
     const shell = await worker.fetch(`${origin}/review?project=prj_default`);
     const shellHtml = await shell.text();

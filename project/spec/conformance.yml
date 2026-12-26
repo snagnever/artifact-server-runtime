@@ -5371,9 +5371,15 @@ requirements:
       behavior: {id: RTM-001-B, description: "The owner sets a declaration through HTTP and MCP, reads the same declaration and hash after a new version, a restore, and a server restart, and an exact retry returns the original result with one change_runtime action."}
       failure: {id: RTM-001-F, description: "Another member, a service principal without artifact:manage:any, an invalid declaration, a stale expected current-version ID, and a reused idempotency key with different input are refused without changing the declaration or action history."}
     deployments: *all
-    status: specified
+    status: behavior_verified
+    proof_gap: Local tests pass, and storage tests pass on Postgres and on the Cloudflare D1 emulator; evidence from live deployments remains unrecorded.
     depends_on: [ART-001, ART-004, AUTH-008, VIS-002, MCP-008, AUD-001]
-    evidence: []
+    evidence:
+      - deployment: local
+        tests: [RTM-001-B, RTM-001-F]
+        result: pass
+        run: project/evidence/artifact-runtime-declaration.json
+        recorded_at: "2026-12-26T00:58:51.488Z"
 
   - id: RTM-002
     kind: security

@@ -40,6 +40,10 @@ import {
   type ArtifactManagementDependencies,
   ArtifactManagementService,
 } from "../application/artifact-management.js";
+import {
+  type ArtifactRuntimeDependencies,
+  ArtifactRuntimeService,
+} from "../application/artifact-runtime.js";
 import { AuthorizationService } from "../application/authorization.js";
 import {
   type CompareArtifactDependencies,
@@ -125,6 +129,7 @@ import {
 import type {
   AgentDispatchRepository,
   ArtifactRepository,
+  ArtifactRuntimeRepository,
   BlobStore,
   Clock,
   CommentRepository,
@@ -189,6 +194,7 @@ export interface ApplicationAdapters {
   readonly localBootstrapCredential: Redacted.Redacted | null;
   readonly protectBootstrapAdministrator: boolean;
   readonly repository: ArtifactRepository &
+    ArtifactRuntimeRepository &
     CommentRepository &
     ContentSessionRepository &
     ProjectRepository &
@@ -226,6 +232,7 @@ export function createApplicationLayer(
   | AuthenticationService
   | ArtifactCommentService
   | ArtifactManagementService
+  | ArtifactRuntimeService
   | AuthorizationService
   | CompareArtifactService
   | ContentAccessService
@@ -585,6 +592,21 @@ export function createApplicationLayer(
         Effect.tryPromise({
           try: () => adapters.repository.transferOwnership(command),
           catch: classifyChangeAccessFailure,
+        }),
+    },
+  };
+  const runtimeDependencies: ArtifactRuntimeDependencies = {
+    clock,
+    repository: {
+      changeRuntime: (command) =>
+        Effect.tryPromise({
+          try: () => adapters.repository.changeRuntime(command),
+          catch: classifyChangeRuntimeFailure,
+        }),
+      findRuntime: (projectId, artifactId) =>
+        Effect.tryPromise({
+          try: () => adapters.repository.findRuntime(projectId, artifactId),
+          catch: (cause) => repositoryFailure("findArtifactRuntime", cause),
         }),
     },
   };
@@ -1121,6 +1143,9 @@ export function createApplicationLayer(
       Layer.mergeAll(policyLayer, identityLayer, projectLayer),
     ),
   );
+  const runtimeLayer = ArtifactRuntimeService.layer(runtimeDependencies).pipe(
+    Layer.provideMerge(Layer.mergeAll(policyLayer, projectLayer)),
+  );
   const linked = adapters.linked;
   const linkedLayer = linked === undefined
     ? disabledLinkedArtifactLayer
@@ -1211,6 +1236,7 @@ export function createApplicationLayer(
     cleanupLayer,
     linkedLayer,
     managementLayer,
+    runtimeLayer,
     publicLinkAdministrationLayer,
     comparisonLayer,
     gitHistoryAccessLayer,
@@ -1421,6 +1447,21 @@ function classifyChangeReviewModeFailure(cause: unknown):
     return cause;
   }
   return repositoryFailure("changeReviewMode", cause);
+}
+
+function classifyChangeRuntimeFailure(cause: unknown):
+  | ArtifactNotFound
+  | ArtifactMutationConflict
+  | IdempotencyConflict
+  | ArtifactRepositoryFailure {
+  if (
+    cause instanceof ArtifactNotFound ||
+    cause instanceof ArtifactMutationConflict ||
+    cause instanceof IdempotencyConflict
+  ) {
+    return cause;
+  }
+  return repositoryFailure("changeRuntime", cause);
 }
 
 function classifyChangeTagsFailure(cause: unknown):

@@ -86,6 +86,8 @@ export function actionLabel(value: ArtifactAction["action"]): string {
       return "Changed access";
     case "change_review_mode":
       return "Changed review mode";
+    case "change_runtime":
+      return "Changed runtime declaration";
     case "change_tags":
       return "Replaced tags";
     case "comment_create":

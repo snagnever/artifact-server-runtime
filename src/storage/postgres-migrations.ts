@@ -704,6 +704,52 @@ const addArtifactOwner = Effect.gen(function*() {
   for (const statement of statements) yield* sql.unsafe(statement);
 });
 
+const addArtifactRuntime = Effect.gen(function*() {
+  const sql = yield* SqlClient;
+  const statements = [
+    `CREATE TABLE artifact_runtime (
+      installation_id TEXT NOT NULL,
+      project_id TEXT NOT NULL,
+      artifact_id TEXT NOT NULL,
+      declaration_json TEXT,
+      declaration_hash TEXT,
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (installation_id, artifact_id),
+      FOREIGN KEY (installation_id, project_id, artifact_id)
+        REFERENCES artifacts(installation_id, project_id, id),
+      CHECK ((declaration_json IS NULL) = (declaration_hash IS NULL))
+    )`,
+    `CREATE TABLE artifact_runtime_changes (
+      installation_id TEXT NOT NULL,
+      project_id TEXT NOT NULL,
+      idempotency_key TEXT NOT NULL,
+      input_digest TEXT NOT NULL,
+      artifact_id TEXT NOT NULL,
+      version_id TEXT NOT NULL,
+      declaration_json TEXT,
+      declaration_hash TEXT,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (installation_id, project_id, idempotency_key),
+      FOREIGN KEY (installation_id, project_id, artifact_id)
+        REFERENCES artifacts(installation_id, project_id, id),
+      FOREIGN KEY (installation_id, project_id, version_id)
+        REFERENCES versions(installation_id, project_id, id),
+      CHECK ((declaration_json IS NULL) = (declaration_hash IS NULL))
+    )`,
+    `CREATE INDEX artifact_runtime_changes_artifact
+      ON artifact_runtime_changes (installation_id, artifact_id)`,
+    `ALTER TABLE actions
+      DROP CONSTRAINT actions_action_check,
+      ADD CONSTRAINT actions_action_check CHECK (action IN (
+        'publish', 'restore', 'change_access', 'change_review_mode',
+        'change_runtime', 'change_tags', 'delete', 'comment_create',
+        'comment_reply', 'comment_update', 'comment_resolve', 'comment_reopen',
+        'comment_delete'
+      ))`,
+  ] as const;
+  for (const statement of statements) yield* sql.unsafe(statement);
+});
+
 const migrationLoader = Migrator.fromRecord({
   "0001_initial_shared_schema": initialSchema,
   "0002_project_scoped_artifacts": addProjectScope,
@@ -719,10 +765,11 @@ const migrationLoader = Migrator.fromRecord({
   "0012_staged_upload_grant": addStagedUploadGrant,
   "0013_artifact_review_mode": addArtifactReviewMode,
   "0014_artifact_owner": addArtifactOwner,
+  "0015_artifact_runtime": addArtifactRuntime,
 });
 
 /** Schema revision required by this Artifact Server build. */
-export const requiredPostgresSchemaVersion = 14;
+export const requiredPostgresSchemaVersion = 15;
 
 /** Migration compatibility observed without changing Postgres. */
 export interface PostgresMigrationStatus {
@@ -819,6 +866,9 @@ export const readPostgresMigrationStatus = Effect.gen(function*() {
   }, {
     migration_id: 14,
     name: "artifact_owner",
+  }, {
+    migration_id: 15,
+    name: "artifact_runtime",
   }] as const;
   const observedRequiredHistory = rows.filter(
     (row) => row.migration_id <= requiredPostgresSchemaVersion,

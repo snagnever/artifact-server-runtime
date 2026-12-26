@@ -8,7 +8,7 @@ import {defaultGitHistoryMaximumCopiedFiles} from
   "../../../src/git-history/git-history-capability.js";
 
 /** D1 schema revision required by the Cloudflare runtime. */
-export const requiredD1SchemaVersion = 12;
+export const requiredD1SchemaVersion = 13;
 
 /** SQL literal list of every action kind the ledger accepts. */
 const actionKindList = [
@@ -16,6 +16,7 @@ const actionKindList = [
   "'restore'",
   "'change_access'",
   "'change_review_mode'",
+  "'change_runtime'",
   "'change_tags'",
   "'delete'",
   "'comment_create'",
@@ -403,6 +404,30 @@ const schemaSql = `
     UNIQUE (project_id, idempotency_key)
   );
 
+  CREATE TABLE IF NOT EXISTS artifact_runtime (
+    artifact_id TEXT PRIMARY KEY REFERENCES artifacts(id),
+    project_id TEXT NOT NULL REFERENCES projects(id),
+    declaration_json TEXT,
+    declaration_hash TEXT,
+    updated_at TEXT NOT NULL,
+    CHECK ((declaration_json IS NULL) = (declaration_hash IS NULL))
+  );
+
+  CREATE TABLE IF NOT EXISTS artifact_runtime_changes (
+    project_id TEXT NOT NULL REFERENCES projects(id),
+    idempotency_key TEXT NOT NULL,
+    input_digest TEXT NOT NULL,
+    artifact_id TEXT NOT NULL REFERENCES artifacts(id),
+    version_id TEXT NOT NULL REFERENCES versions(id),
+    declaration_json TEXT,
+    declaration_hash TEXT,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (project_id, idempotency_key),
+    CHECK ((declaration_json IS NULL) = (declaration_hash IS NULL))
+  );
+
+  CREATE INDEX IF NOT EXISTS artifact_runtime_changes_artifact
+    ON artifact_runtime_changes(artifact_id);
   CREATE INDEX IF NOT EXISTS versions_artifact_id
     ON versions(project_id, artifact_id, number DESC);
   CREATE INDEX IF NOT EXISTS artifacts_active_created
@@ -626,6 +651,7 @@ export async function migrateD1(
     // flag that is already there; the owner migration adds what is missing.
     await addArtifactReviewModeIfMissing(database);
     await addArtifactOwnerIfMissing(database);
+    await acceptRuntimeActionsIfNeeded(database);
   }
   await database.batch([
     database.prepare(`
@@ -856,6 +882,26 @@ async function widenRegisteredAgentsIfNeeded(
   );
 }
 
+/** Copy every action into a table that accepts the current action kinds. */
+const rebuildActionsStatements = [
+  `CREATE TABLE actions_rebuilt (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL REFERENCES projects(id),
+    artifact_id TEXT NOT NULL REFERENCES artifacts(id),
+    version_id TEXT NOT NULL REFERENCES versions(id),
+    action TEXT NOT NULL CHECK (action IN (${actionKindList})),
+    principal_id TEXT NOT NULL,
+    authorized_by_principal_id TEXT,
+    idempotency_key TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  )`,
+  `INSERT INTO actions_rebuilt SELECT id, project_id, artifact_id, version_id,
+    action, principal_id, authorized_by_principal_id, idempotency_key, created_at FROM actions`,
+  "DROP TABLE actions",
+  "ALTER TABLE actions_rebuilt RENAME TO actions",
+  "CREATE INDEX actions_artifact_created ON actions(project_id, artifact_id, created_at DESC, id DESC)",
+] as const;
+
 /**
  * Upgrade saved artifact defaults and retry snapshots in one atomic batch.
  *
@@ -906,22 +952,22 @@ async function addArtifactReviewModeIfMissing(database: D1Database): Promise<voi
       FROM idempotency_records`,
     "DROP TABLE idempotency_records",
     "ALTER TABLE idempotency_records_review_mode RENAME TO idempotency_records",
-    `CREATE TABLE actions_review_mode (
-      id TEXT PRIMARY KEY,
-      project_id TEXT NOT NULL REFERENCES projects(id),
-      artifact_id TEXT NOT NULL REFERENCES artifacts(id),
-      version_id TEXT NOT NULL REFERENCES versions(id),
-      action TEXT NOT NULL CHECK (action IN (${actionKindList})),
-      principal_id TEXT NOT NULL,
-      authorized_by_principal_id TEXT,
-      idempotency_key TEXT NOT NULL,
-      created_at TEXT NOT NULL
-    )`,
-    `INSERT INTO actions_review_mode SELECT id, project_id, artifact_id, version_id,
-      action, principal_id, authorized_by_principal_id, idempotency_key, created_at FROM actions`,
-    "DROP TABLE actions",
-    "ALTER TABLE actions_review_mode RENAME TO actions",
-    "CREATE INDEX actions_artifact_created ON actions(project_id, artifact_id, created_at DESC, id DESC)",
+    ...rebuildActionsStatements,
   ];
   await database.batch(statements.map((statement) => database.prepare(statement)));
+}
+
+/**
+ * Rebuild `actions` so that its CHECK accepts `change_runtime`. SQLite cannot
+ * change a CHECK in place. A database that the review-mode upgrade rebuilt in
+ * this same run already accepts every current action kind.
+ */
+async function acceptRuntimeActionsIfNeeded(database: D1Database): Promise<void> {
+  const sql = await database.prepare(
+    "SELECT sql FROM sqlite_schema WHERE type = 'table' AND name = 'actions'",
+  ).first<string>("sql");
+  if (sql?.includes("'change_runtime'") === true) return;
+  await database.batch(
+    rebuildActionsStatements.map((statement) => database.prepare(statement)),
+  );
 }

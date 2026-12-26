@@ -10,7 +10,7 @@ import {
   type ToolAnnotations,
   type ToolCallback,
 } from "@modelcontextprotocol/server";
-import {type Effect, Redacted} from "effect";
+import {Effect, Redacted} from "effect";
 import {z} from "zod";
 
 import {AgentDispatchService} from "../application/agent-dispatch.js";
@@ -26,6 +26,12 @@ import {
   type UpdateCommentThreadCommand,
 } from "../application/artifact-comments.js";
 import {ArtifactManagementService} from "../application/artifact-management.js";
+import {ArtifactRuntimeService} from "../application/artifact-runtime.js";
+import {maximumRuntimeCollections} from "../application/runtime-declaration.js";
+import {
+  runtimeReadLevels,
+  runtimeWriteLevels,
+} from "../core/artifact-runtime.js";
 import {CompareArtifactService} from "../application/compare-artifact.js";
 import {ContentAccessService} from "../application/content-access.js";
 import {
@@ -126,6 +132,29 @@ const declaredFileSchema = z.object({
   path: z.string().min(1).max(1_024),
   sha256: z.string().regex(/^[a-f0-9]{64}$/u),
   size: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
+}).strict();
+const runtimeCollectionSchema = z.object({
+  read: z.enum(runtimeReadLevels).describe(
+    "Who can read the documents: anyone who can open the artifact (public), any signed-in reader (member), or the artifact's managers (manager).",
+  ),
+  write: z.enum(runtimeWriteLevels).describe(
+    "Who can write documents: any signed-in reader (member), any signed-in reader but only to their own documents (author), or the artifact's managers (manager).",
+  ),
+}).strict();
+const runtimeDeclarationSchema = z.object({
+  data: z.object({
+    collections: z.record(z.string(), runtimeCollectionSchema).describe(
+      `At most ${maximumRuntimeCollections} shared collections by name. A name starts with a lowercase letter and has up to 64 lowercase letters, digits, "_", and "-".`,
+    ),
+    personal: z.boolean().exactOptional().describe(
+      "Whether each signed-in reader has a personal area. The default is false.",
+    ),
+  }).strict(),
+  version: z.literal(1),
+}).strict();
+const runtimeProjectionSchema = z.object({
+  declaration: runtimeDeclarationSchema.nullable(),
+  declarationHash: z.string().nullable(),
 }).strict();
 const artifactRecordSchema = z.object({
   accessSetting: accessSettingSchema,
@@ -577,6 +606,10 @@ export function createArtifactMcpServer(
         "Read this installation's publishing workflow, limits, sharing modes, and optional local capabilities before choosing another tool.",
       inputSchema: z.object({}).strict(),
       outputSchema: z.object({
+        artifactRuntime: z.object({
+          bridge: z.object({available: z.literal(false)}),
+          maximumCollections: z.number(),
+        }),
         agentDispatch: z.object({
           bundleThreadRule: z.string(),
           maximumBundleThreads: z.number(),
@@ -916,7 +949,7 @@ export function createArtifactMcpServer(
     {
       title: "Get an artifact",
       description:
-        "Get one artifact with its current immutable version, complete canonical manifest, exact full-screen Review link, stable artifact link, sharing mode, and tags in one call.",
+        "Get one artifact with its current immutable version, complete canonical manifest, exact full-screen Review link, stable artifact link, sharing mode, tags, and runtime declaration in one call.",
       inputSchema: z.object({
         artifactId: artifactIdSchema,
         projectId: optionalProjectIdSchema,
@@ -932,19 +965,22 @@ export function createArtifactMcpServer(
           version: versionRecordSchema,
         }).strict(),
         links: z.object({artifact: z.url()}).strict(),
+        runtime: runtimeProjectionSchema,
       }).strict(),
       annotations: readOnlyAnnotations,
     },
     async ({artifactId, projectId}) => toolResult(async () => {
-      const details = await runMcpApplicationEffect(
+      const {details, runtime} = await runMcpApplicationEffect(
         dependencies,
-        ArtifactManagementService.use((management) =>
-          management.getArtifact({
-            artifactId,
-            principal: identity.principal,
-            projectId,
-          })
-        ),
+        Effect.gen(function*() {
+          const management = yield* ArtifactManagementService;
+          const runtimes = yield* ArtifactRuntimeService;
+          const read = {artifactId, principal: identity.principal, projectId};
+          return {
+            details: yield* management.getArtifact(read),
+            runtime: yield* runtimes.getRuntime(read),
+          };
+        }),
       );
       return {
         artifact: details.artifact,
@@ -956,6 +992,10 @@ export function createArtifactMcpServer(
         ),
         links: {
           artifact: artifactBrowserUrl(applicationUrl, details.artifact.id),
+        },
+        runtime: {
+          declaration: runtime.declaration,
+          declarationHash: runtime.declarationHash,
         },
       };
     }),
@@ -1373,6 +1413,35 @@ export function createArtifactMcpServer(
         },
       };
     }),
+  );
+
+  registerNudgedTool(
+    "artifact_set_runtime",
+    {
+      title: "Set or remove the runtime declaration",
+      description:
+        "Declare the shared collections, their access levels, and the personal area of an artifact, without changing saved files or versions. The declaration replaces the previous one; null removes it. Only the artifact's owner or an administrator can change it. Pages cannot use the data yet: artifact_capabilities reports when they can.",
+      inputSchema: z.object({
+        artifactId: artifactIdSchema,
+        declaration: runtimeDeclarationSchema.nullable(),
+        expectedCurrentVersionId: expectedVersionSchema,
+        idempotencyKey: idempotencyKeySchema,
+        projectId: optionalProjectIdSchema,
+      }).strict(),
+      outputSchema: runtimeProjectionSchema.extend({
+        artifactId: z.string(),
+        replayed: z.boolean(),
+      }).strict(),
+      annotations: idempotentWriteAnnotations,
+    },
+    async (input) => toolResult(() =>
+      runMcpApplicationEffect(
+        dependencies,
+        ArtifactRuntimeService.use((runtime) =>
+          runtime.changeRuntime({...input, principal: identity.principal})
+        ),
+      )
+    ),
   );
 
   registerNudgedTool(
@@ -2390,6 +2459,11 @@ function capabilities(
   return {
     gitHistory,
     linkedArtifacts: {available: linkedArtifacts},
+    artifactRuntime: {
+      // Pages in Review cannot reach the declared data until RTM-006.
+      bridge: {available: false as const},
+      maximumCollections: maximumRuntimeCollections,
+    },
     agentDispatch: {
       bundleThreadRule:
         "1..100 open, undispatched comment threads from one project per bundle",

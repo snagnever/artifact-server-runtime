@@ -300,6 +300,7 @@ export interface ArtifactAction {
     | "capture"
     | "change_access"
     | "change_review_mode"
+    | "change_runtime"
     | "change_tags"
     | "comment_create"
     | "comment_delete"
@@ -400,6 +401,7 @@ const actionSchema: z.ZodType<ArtifactAction> = z.object({
     "capture",
     "change_access",
     "change_review_mode",
+    "change_runtime",
     "change_tags",
     "comment_create",
     "comment_delete",

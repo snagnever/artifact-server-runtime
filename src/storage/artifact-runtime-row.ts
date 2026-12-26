@@ -1,0 +1,90 @@
+import {z} from "zod";
+
+import {
+  type ArtifactRuntime,
+  type ArtifactRuntimeChange,
+  type RuntimeDeclaration,
+  runtimeReadLevels,
+  runtimeWriteLevels,
+} from "../core/artifact-runtime.js";
+import {IdempotencyConflict} from "../core/errors.js";
+import type {ChangeArtifactRuntime} from "../core/ports.js";
+
+const storedDeclarationSchema: z.ZodType<RuntimeDeclaration> = z.object({
+  data: z.object({
+    collections: z.record(z.string(), z.object({
+      read: z.enum(runtimeReadLevels),
+      write: z.enum(runtimeWriteLevels),
+    })),
+    personal: z.boolean(),
+  }),
+  version: z.literal(1),
+});
+
+/** Validates the selected columns of one stored runtime. */
+export const artifactRuntimeRowSchema = z.object({
+  declarationHash: z.string().nullable(),
+  declarationJson: z.string().nullable(),
+});
+
+/** Validates the selected columns of one stored declaration change. */
+export const runtimeChangeRowSchema = artifactRuntimeRowSchema.extend({
+  artifactId: z.string(),
+  inputDigest: z.string(),
+});
+
+/** Convert one stored runtime row, or its absence, into the runtime state. */
+export function artifactRuntimeFromRow(
+  artifactId: string,
+  row: z.infer<typeof artifactRuntimeRowSchema> | null,
+): ArtifactRuntime {
+  return {
+    artifactId,
+    declaration: row === null || row.declarationJson === null
+      ? null
+      : storedDeclarationSchema.parse(JSON.parse(row.declarationJson)),
+    declarationHash: row?.declarationHash ?? null,
+  };
+}
+
+/**
+ * Convert the stored result of an earlier change into the result of an exact
+ * retry. Returns null for a new idempotency key, and the failure for a key that
+ * was used with different input.
+ */
+export function replayedRuntimeChange(
+  row: z.infer<typeof runtimeChangeRowSchema> | null,
+  inputDigest: string,
+): ArtifactRuntimeChange | IdempotencyConflict | null {
+  if (row === null) return null;
+  if (row.inputDigest !== inputDigest) {
+    return new IdempotencyConflict({
+      message: "The idempotency key was already used with different input.",
+    });
+  }
+  return {...artifactRuntimeFromRow(row.artifactId, row), replayed: true};
+}
+
+/** The stored column values of a change. Both are null for a removal. */
+export function runtimeColumns(
+  command: ChangeArtifactRuntime,
+): z.infer<typeof artifactRuntimeRowSchema> {
+  return {
+    declarationHash: command.runtime?.declarationHash ?? null,
+    declarationJson: command.runtime === null
+      ? null
+      : JSON.stringify(command.runtime.declaration),
+  };
+}
+
+/** The result of a change that this request committed. */
+export function committedRuntimeChange(
+  command: ChangeArtifactRuntime,
+): ArtifactRuntimeChange {
+  return {
+    artifactId: command.artifactId,
+    declaration: command.runtime?.declaration ?? null,
+    declarationHash: command.runtime?.declarationHash ?? null,
+    replayed: false,
+  };
+}

@@ -84,9 +84,11 @@ import {
 import type {
   AgentDispatchRepository,
   ArtifactRepository,
+  ArtifactRuntimeRepository,
   CancelAgentDispatch,
   ChangeArtifactAccessSetting,
   ChangeArtifactReviewMode,
+  ChangeArtifactRuntime,
   ChangeArtifactTags,
   TransferArtifactOwnership,
   ClearCommentThreads,
@@ -133,6 +135,17 @@ import {
   publicLinkInventoryRowSchema,
   publicLinkPageFromRows,
 } from "../../../src/storage/public-link-inventory-row.js";
+import type {
+  ArtifactRuntimeChange,
+} from "../../../src/core/artifact-runtime.js";
+import {
+  artifactRuntimeFromRow,
+  artifactRuntimeRowSchema,
+  committedRuntimeChange,
+  replayedRuntimeChange,
+  runtimeChangeRowSchema,
+  runtimeColumns,
+} from "../../../src/storage/artifact-runtime-row.js";
 import {
   gitHistoryJobId,
   gitHistoryJobKinds,
@@ -164,6 +177,7 @@ const uploadStatusSchema = z.enum([
 const actionSchema = z.enum([
   artifactActionKinds.changeAccess,
   artifactActionKinds.changeReviewMode,
+  artifactActionKinds.changeRuntime,
   artifactActionKinds.changeTags,
   artifactActionKinds.commentCreate,
   artifactActionKinds.commentDelete,
@@ -616,6 +630,7 @@ interface PageResult<Item> {
 }
 
 export type D1ArtifactRepository = AgentDispatchRepository & ArtifactRepository &
+  ArtifactRuntimeRepository &
   CommentRepository & ContentSessionRepository & ProjectRepository &
   ProjectGitHistoryStore & GitHistoryMirrorStore & GitHistoryPurgeStore &
   StagedUploadRepository & {
@@ -1205,6 +1220,22 @@ export function createD1ArtifactRepository(
       }
       throw cause;
     }
+  };
+
+  const runtimeChangeReplay = async (
+    command: ChangeArtifactRuntime,
+  ): Promise<ArtifactRuntimeChange | null> => {
+    const change = runtimeChangeRowSchema.nullable().parse(
+      await database.prepare(`
+        SELECT artifact_id AS artifactId, input_digest AS inputDigest,
+          declaration_json AS declarationJson, declaration_hash AS declarationHash
+        FROM artifact_runtime_changes
+        WHERE project_id = ? AND idempotency_key = ?
+      `).bind(command.projectId, command.idempotencyKey).first(),
+    );
+    const replayed = replayedRuntimeChange(change, command.inputDigest);
+    if (replayed instanceof IdempotencyConflict) throw replayed;
+    return replayed;
   };
 
   const readThreadRowOrNull = async (
@@ -2911,6 +2942,83 @@ export function createD1ArtifactRepository(
           command.reviewMode,
         ));
     },
+    changeRuntime: async (command: ChangeArtifactRuntime) => {
+      const replay = await runtimeChangeReplay(command);
+      if (replay !== null) return replay;
+      const artifact = await readArtifact(command.projectId, command.artifactId);
+      assertCurrent(artifact, command.expectedCurrentVersionId);
+      const {declarationHash, declarationJson} = runtimeColumns(command);
+      try {
+        await database.batch([
+          database.prepare(`
+            INSERT INTO artifact_runtime (
+              artifact_id, project_id, declaration_json, declaration_hash, updated_at
+            ) VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT (artifact_id) DO UPDATE SET
+              declaration_json = excluded.declaration_json,
+              declaration_hash = excluded.declaration_hash,
+              updated_at = excluded.updated_at
+          `).bind(
+            command.artifactId,
+            command.projectId,
+            declarationJson,
+            declarationHash,
+            command.createdAt,
+          ),
+          database.prepare(`
+            INSERT INTO artifact_runtime_changes (
+              project_id, idempotency_key, input_digest, artifact_id, version_id,
+              declaration_json, declaration_hash, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+          `).bind(
+            command.projectId,
+            command.idempotencyKey,
+            command.inputDigest,
+            command.artifactId,
+            command.expectedCurrentVersionId,
+            declarationJson,
+            declarationHash,
+            command.createdAt,
+          ),
+          actionStatement(
+            command,
+            command.expectedCurrentVersionId,
+            artifactActionKinds.changeRuntime,
+          ),
+          // The guard rolls the batch back if the artifact changed after the read.
+          ...mutationGuardStatements(
+            `${artifactActionKinds.changeRuntime}:${command.projectId}:${command.idempotencyKey}`,
+            `SELECT 1 FROM artifacts
+              WHERE project_id = ? AND id = ? AND current_version_id = ?
+                AND deleted_at IS NULL`,
+            [
+              command.projectId,
+              command.artifactId,
+              command.expectedCurrentVersionId,
+            ],
+          ),
+        ]);
+        return committedRuntimeChange(command);
+      } catch (cause) {
+        const raced = await runtimeChangeReplay(command);
+        if (raced !== null) return raced;
+        if (cause instanceof Error && /constraint|unique/iu.test(cause.message)) {
+          throw changedDuringManagement();
+        }
+        throw cause;
+      }
+    },
+    findRuntime: async (projectId: string, artifactId: string) =>
+      artifactRuntimeFromRow(
+        artifactId,
+        artifactRuntimeRowSchema.nullable().parse(
+          await database.prepare(`
+            SELECT declaration_json AS declarationJson,
+              declaration_hash AS declarationHash
+            FROM artifact_runtime WHERE project_id = ? AND artifact_id = ?
+          `).bind(projectId, artifactId).first(),
+        ),
+      ),
     changeTags: async (command: ChangeArtifactTags) => {
       const replay = await managementReplay(command, artifactActionKinds.changeTags);
       if (replay !== null) return replay;
@@ -3022,6 +3130,11 @@ export function createD1ArtifactRepository(
             artifactActionKinds.delete,
             artifact.accessSetting,
           ),
+          database.prepare("DELETE FROM artifact_runtime WHERE artifact_id = ?")
+            .bind(command.artifactId),
+          database.prepare(
+            "DELETE FROM artifact_runtime_changes WHERE artifact_id = ?",
+          ).bind(command.artifactId),
           database.prepare(`
             UPDATE git_history_jobs SET state = 'done', lease_expires_at = NULL,
               last_error = 'artifact_deleted', updated_at = ?
