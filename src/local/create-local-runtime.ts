@@ -36,6 +36,8 @@ import { LocalBlobStore } from "../storage/local-blob-store.js";
 import { LocalStagingStore } from "../storage/local-staging-store.js";
 import {SqliteArtifactLibraryStorage} from
   "../storage/sqlite-artifact-library-repository.js";
+import {SqliteUploadedFileRepository} from
+  "../storage/sqlite-uploaded-file-repository.js";
 import {SqliteArtifactDataRepository} from
   "../storage/sqlite-artifact-data-repository.js";
 import { SqliteArtifactRepository } from "../storage/sqlite-artifact-repository.js";
@@ -162,6 +164,7 @@ export async function createLocalRuntime(
   const repository = new SqliteArtifactRepository(databasePath, installationId);
   const documents = new SqliteArtifactDataRepository(databasePath);
   const library = new SqliteArtifactLibraryStorage(databasePath);
+  const files = new SqliteUploadedFileRepository(databasePath);
   const identityRepository = new SqliteIdentityRepository(databasePath);
   const configuredGitHistory = configuredNodeGitHistory(gitHistory);
   const gitHistoryProvider = configuredGitHistory === null
@@ -182,6 +185,7 @@ export async function createLocalRuntime(
     } catch (cause) {
       documents.close();
       library.close();
+      files.close();
       identityRepository.close();
       repository.close();
       throw cause;
@@ -195,6 +199,7 @@ export async function createLocalRuntime(
   } catch (cause) {
     documents.close();
     library.close();
+    files.close();
     identityRepository.close();
     repository.close();
     throw cause;
@@ -231,6 +236,7 @@ export async function createLocalRuntime(
     Effect.acquireRelease(
       Effect.succeed({
         documents,
+        files,
         gitHistoryIdentityStore,
         identityRepository,
         library,
@@ -238,6 +244,7 @@ export async function createLocalRuntime(
       }),
       (owned) => Effect.sync(() => {
         owned.documents.close();
+        owned.files.close();
         owned.gitHistoryIdentityStore?.close();
         owned.identityRepository.close();
         owned.library.close();
@@ -257,6 +264,7 @@ export async function createLocalRuntime(
     documentLimits: config.documentLimits ?? defaultDocumentLimits,
     documents,
     library: library.repository,
+    files,
     externalApiBearerVerifier: config.externalApiBearerVerifier ?? null,
     externalMcpBearerVerifier: config.externalMcpBearerVerifier ?? null,
     externalMcpOAuthVerifier: config.externalMcpOAuthVerifier ?? null,

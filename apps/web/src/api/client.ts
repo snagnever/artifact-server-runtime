@@ -754,6 +754,7 @@ const runtimeDataSchema = z.object({
 const runtimeCapabilitiesSchema = z.object({
   device: z.object({use: z.array(z.enum(deviceUses))}).optional(),
   downloads: z.object({}).optional(),
+  files: runtimeAccessSchema.optional(),
   interface: z.object({hide: z.array(z.enum(pagePanels))}).optional(),
   profile: z.object({email: z.boolean()}).optional(),
 });
@@ -796,13 +797,27 @@ const documentSchema = z.object({
   value: z.custom<DocumentValue>((value) => value !== undefined),
 });
 
-/** Selects one collection of an artifact. */
-export interface CollectionTarget {
+const fileSchema = z.object({
+  author: z.string(),
+  createdAt: z.string(),
+  id: z.string(),
+  mediaType: z.string(),
+  name: z.string(),
+  sha256: z.string(),
+  size: z.number(),
+});
+
+/** Selects the artifact whose documents and files a page uses. */
+export interface PageDataTarget {
   readonly artifactId: string;
   /** Apply the rules of a member. Null applies the role of the person. */
   readonly asRole: "member" | null;
-  readonly collection: string;
   readonly projectId: string;
+}
+
+/** Selects one collection of an artifact. */
+export interface CollectionTarget extends PageDataTarget {
+  readonly collection: string;
   readonly scope: "personal" | "shared";
 }
 
@@ -936,6 +951,10 @@ async function requestNoContent(path: string, init: RequestInit): Promise<void> 
   }
 }
 
+function filesPath(artifactId: string): string {
+  return `/api/v1/artifacts/${encodeURIComponent(artifactId)}/files`;
+}
+
 function projectQuery(projectId: string): string {
   return `projectId=${encodeURIComponent(projectId)}`;
 }
@@ -951,14 +970,14 @@ function collectionPath({artifactId, collection, scope}: CollectionTarget): stri
   return `/api/v1/artifacts/${encodeURIComponent(artifactId)}/data/${scope}/${collection.split("/").map(encodeURIComponent).join("/")}`;
 }
 
-function documentsQuery({asRole, projectId}: CollectionTarget): string {
+function dataQuery({asRole, projectId}: PageDataTarget): string {
   return asRole === null
     ? projectQuery(projectId)
     : `${projectQuery(projectId)}&asRole=${asRole}`;
 }
 
 function documentUrl(target: DocumentTarget): string {
-  return `${collectionPath(target)}/${encodeURIComponent(target.documentId)}?${documentsQuery(target)}`;
+  return `${collectionPath(target)}/${encodeURIComponent(target.documentId)}?${dataQuery(target)}`;
 }
 
 function versionAssetUrl(
@@ -1617,6 +1636,37 @@ export const api = {
     `/api/v1/artifacts/${encodeURIComponent(artifactId)}/people/${"text" in query ? "find" : "get"}?${projectQuery(projectId)}`,
     {body: JSON.stringify(query), headers: mutationHeaders(), method: "POST"},
   ),
+  /** Store one file. Its name goes in a header, so it reaches no access log. */
+  uploadFile: (
+    target: PageDataTarget,
+    file: {readonly content: Blob; readonly mediaType: string; readonly name: string},
+  ) => {
+    const headers = mutationHeaders();
+    headers.set("Content-Type", file.mediaType === "" ? "application/octet-stream" : file.mediaType);
+    headers.set("X-File-Name", encodeURIComponent(file.name));
+    return request(
+      fileSchema,
+      `${filesPath(target.artifactId)}?${dataQuery(target)}`,
+      {body: file.content, headers, method: "POST"},
+    );
+  },
+  files: (
+    target: PageDataTarget,
+    page: {readonly cursor?: string | undefined; readonly limit?: number | undefined},
+  ) => {
+    const query = new URLSearchParams();
+    if (page.cursor !== undefined) query.set("cursor", page.cursor);
+    if (page.limit !== undefined) query.set("limit", String(page.limit));
+    return request(
+      z.object({files: z.array(fileSchema), nextCursor: z.string().nullable()}),
+      `${filesPath(target.artifactId)}?${query}&${dataQuery(target)}`,
+    );
+  },
+  deleteFile: (target: PageDataTarget, fileId: string) => request(
+    z.object({existed: z.boolean()}),
+    `${filesPath(target.artifactId)}/${encodeURIComponent(fileId)}?${dataQuery(target)}`,
+    {headers: mutationHeaders(), method: "DELETE"},
+  ),
   documents: (
     target: CollectionTarget,
     page: {readonly cursor?: string | undefined; readonly limit?: number | undefined},
@@ -1626,7 +1676,7 @@ export const api = {
     if (page.limit !== undefined) query.set("limit", String(page.limit));
     return request(
       z.object({documents: z.array(documentSchema), nextCursor: z.string().nullable()}),
-      `${collectionPath(target)}?${query}&${documentsQuery(target)}`,
+      `${collectionPath(target)}?${query}&${dataQuery(target)}`,
     );
   },
   queryDocuments: (
@@ -1634,7 +1684,7 @@ export const api = {
     {cursor, limit, orderBy, where}: QueryOptions,
   ) => request(
     z.object({documents: z.array(documentSchema), nextCursor: z.string().nullable()}),
-    `${collectionPath(target)}/query?${documentsQuery(target)}`,
+    `${collectionPath(target)}/query?${dataQuery(target)}`,
     {
       body: JSON.stringify({cursor, limit, orderBy, where}),
       headers: mutationHeaders(),

@@ -345,6 +345,11 @@ Start with a small, explicit tool surface:
 | `data_usage` | Measure the shared collections and the totals, and return the limits. |
 | `data_whoami` | Show the role and the visitor ID of the caller. |
 | `data_profiles` | Return the names of visitors who accepted the declaration, without an email address or an account ID. |
+| `file_upload` | Plan the upload of one file to the uploaded files of an artifact, with an upload grant for its bytes. |
+| `file_list` | List the uploaded files of an artifact, with the newest file first. |
+| `file_read` | Read one uploaded file in bounded parts, as text or as base64. |
+| `file_copy` | Copy one uploaded file to another artifact, without a transfer of the bytes through MCP. |
+| `file_delete` | Delete one uploaded file. |
 | `artifact_version_list` | List immutable saved versions and their exact content addresses. Use `artifact_open` when a user needs an authorized browser address. |
 | `artifact_diff` | Return a bounded comparison summary and a link to the full comparison. |
 | `artifact_restore_version` | Make an existing immutable version current again. |

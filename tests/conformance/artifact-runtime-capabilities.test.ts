@@ -308,6 +308,7 @@ describe("page capabilities over HTTP and MCP", () => {
           {name: "downloads", publicViewer: true},
           {name: "interface", publicViewer: false},
           {name: "device", publicViewer: false},
+          {name: "files", publicViewer: true},
         ],
       },
     });

@@ -1,3 +1,4 @@
+import type {StoredUploadedFile, UploadedFilePosition} from "./uploaded-files.js";
 import type {
   DocumentAddress,
   DocumentArea,
@@ -991,6 +992,71 @@ export interface ArtifactDataRepository {
   recordConsent(command: RecordDocumentConsent): Promise<boolean>;
 }
 
+/** Values used to reserve the quota and the record of one file. */
+export interface ReserveUploadedFile {
+  readonly artifactId: string;
+  readonly createdAt: string;
+  /** The declaration that allowed the upload. */
+  readonly declarationHash: string;
+  /** The reservation ends at this time if the bytes do not arrive. */
+  readonly expiresAt: string;
+  readonly fileId: string;
+  /** The digest of the grant that can send the bytes, or null without a grant. */
+  readonly grantDigest: string | null;
+  readonly limits: Pick<DocumentLimits, "files" | "filesBytes">;
+  readonly mediaType: string;
+  readonly name: string;
+  readonly principalId: string;
+  readonly projectId: string;
+  readonly sha256: string;
+  readonly size: number;
+  /** The visitor ID to store if the principal has none in this artifact. */
+  readonly visitorId: string;
+}
+
+/** One reservation that waits for the bytes of its file. */
+export interface UploadedFileReservation extends
+  Pick<ReserveUploadedFile, "expiresAt" | "grantDigest" | "mediaType" | "sha256" | "size">
+{
+  /** When the project of the artifact was archived, or null while it is active. */
+  readonly projectArchivedAt: string | null;
+}
+
+/**
+ * Persistent capabilities required by the uploaded files of artifacts. Only a
+ * complete file can be found or listed. A reservation counts in the quota.
+ */
+export interface UploadedFileRepository {
+  /**
+   * Make a reserved file visible. Returns the file, or null if the reservation
+   * no longer exists.
+   */
+  completeFile(
+    artifactId: string,
+    fileId: string,
+    completedAt: string,
+  ): Promise<StoredUploadedFile | null>;
+  /** Delete one file or one reservation. Returns false if there is none. */
+  deleteFile(artifactId: string, fileId: string): Promise<boolean>;
+  findFile(artifactId: string, fileId: string): Promise<StoredUploadedFile | null>;
+  findReservation(
+    artifactId: string,
+    fileId: string,
+  ): Promise<UploadedFileReservation | null>;
+  /** List the newest files first, after one position. */
+  listFiles(
+    artifactId: string,
+    after: UploadedFilePosition | null,
+    limit: number,
+  ): Promise<readonly StoredUploadedFile[]>;
+  /**
+   * Reserve one file, and remove the expired reservations of the artifact.
+   * Returns false, and changes nothing, if the declaration changed or the
+   * project does not accept work. Fails without a change above the quota.
+   */
+  reserveFile(command: ReserveUploadedFile): Promise<boolean>;
+}
+
 /** Persistent capabilities required by private browser content sessions. */
 export interface ContentSessionRepository {
   createContentBootstrap(
@@ -1056,6 +1122,7 @@ export interface IdGenerator {
   commentThreadId(): string;
   contentToken(): string;
   folderId(): string;
+  fileId(): string;
   projectId(): string;
   registeredAgentId(): string;
   stagedFileToken(): string;

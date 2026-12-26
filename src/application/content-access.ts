@@ -111,6 +111,24 @@ export interface PreviewContent extends VersionContent {
   readonly declaresRuntime: boolean;
 }
 
+/** Input for authorizing the uploaded files of the artifact of one content host. */
+export type AuthorizeFileHostCommand =
+  | {
+    readonly contentToken: string;
+    readonly kind: "version";
+    readonly sessionToken: Redacted.Redacted | null;
+  }
+  | {readonly kind: "lease"; readonly token: Redacted.Redacted};
+
+/** The artifact whose uploaded files one content host can deliver. */
+export interface FileHost {
+  readonly artifactId: string;
+  /** Null for a person who only has the public link. */
+  readonly holderPrincipalId: string | null;
+  readonly ownerPrincipalId: string | null;
+  readonly projectId: string;
+}
+
 /** The current version that a public link opens. */
 export interface PublicArtifact extends PublishedVersion {
   /** The declared capabilities that work without an account. */
@@ -203,6 +221,10 @@ export type ContentAccessFailure =
   | ProjectManagementFailure;
 
 interface ContentAccessOperations {
+  /** Name the artifact of a content host, for a caller who can read it. */
+  readonly authorizeFileHost: (
+    command: AuthorizeFileHostCommand,
+  ) => Effect.Effect<FileHost | null, ContentAccessFailure>;
   readonly authorizePreviewContent: (
     command: AuthorizePreviewContentCommand,
   ) => Effect.Effect<PreviewContent | null, ContentAccessFailure>;
@@ -382,66 +404,102 @@ function makeContentAccessService(
     return {expiresAt: session.expiresAt, token: sessionSecret.token};
   });
 
+  /** Admit one read of a version, and name the person who reads it. */
+  const admitVersionRead = Effect.fn("ContentAccessService.admitVersionRead")(
+    function*(command: AuthorizeVersionContentCommand) {
+      const content = yield* dependencies.repository.findVersionContent(
+        command.contentToken,
+        command.path,
+        command.fallback,
+      );
+      if (content === null) return null;
+      yield* Effect.annotateCurrentSpan({"artifact.project.id": content.projectId});
+      if (
+        content.accessSetting === accessSettings.publicLink &&
+        content.isCurrent
+      ) {
+        return {content, holderPrincipalId: null};
+      }
+      if (command.sessionToken === null) {
+        return yield* sessionRequired();
+      }
+      const now = DateTime.formatIso(yield* dependencies.clock.now);
+      const session = yield* dependencies.repository.findContentSession(
+        dependencies.secrets.digest(command.sessionToken),
+        command.contentToken,
+        now,
+      );
+      if (session === null) return yield* sessionRequired();
+      // A session outlives the request that issued it; re-check the holder.
+      yield* visibility.requireContentHolder(session.principalId, content);
+      return {content, holderPrincipalId: session.principalId};
+    },
+  );
+
   const authorizeVersionContent = Effect.fn(
     "ContentAccessService.authorizeVersionContent",
   )(function*(command: AuthorizeVersionContentCommand) {
-    const content = yield* dependencies.repository.findVersionContent(
-      command.contentToken,
-      command.path,
-      command.fallback,
-    );
-    if (content === null) return null;
-    yield* Effect.annotateCurrentSpan({"artifact.project.id": content.projectId});
-    if (
-      content.accessSetting === accessSettings.publicLink &&
-      content.isCurrent
-    ) {
-      return content;
-    }
-    if (command.sessionToken === null) {
-      return yield* sessionRequired();
-    }
-    const now = DateTime.formatIso(yield* dependencies.clock.now);
-    const session = yield* dependencies.repository.findContentSession(
-      dependencies.secrets.digest(command.sessionToken),
-      command.contentToken,
-      now,
-    );
-    if (session === null) return yield* sessionRequired();
-    // A session outlives the request that issued it; re-check the holder.
-    yield* visibility.requireContentHolder(session.principalId, content);
-    return content;
+    return (yield* admitVersionRead(command))?.content ?? null;
   });
+
+  /** Admit one read through a Review lease, and name the person who reads. */
+  const admitLeaseRead = Effect.fn("ContentAccessService.admitLeaseRead")(
+    function*(command: AuthorizePreviewContentCommand) {
+      const now = DateTime.formatIso(yield* dependencies.clock.now);
+      const lease = yield* dependencies.repository.findPreviewLease(
+        dependencies.secrets.digest(command.token),
+        now,
+      );
+      if (lease === null) return yield* sessionRequired();
+      const content = yield* dependencies.repository.findVersionContent(
+        lease.contentToken,
+        command.path,
+        command.fallback,
+      );
+      if (content === null) return null;
+      if (
+        content.projectId !== lease.projectId
+        || content.artifactId !== lease.artifactId
+        || content.versionId !== lease.versionId
+      ) return yield* sessionRequired();
+      // An agent can set the declaration after Review opened the lease, so each
+      // read checks it again.
+      const [runtime] = yield* Effect.all([
+        dependencies.repository.findRuntime(content.projectId, content.artifactId),
+        visibility.requireContentHolder(lease.principalId, content),
+      ], {concurrency: "unbounded"});
+      yield* Effect.annotateCurrentSpan({"artifact.project.id": content.projectId});
+      return {
+        content: {...content, declaresRuntime: runtime.declaration !== null},
+        holderPrincipalId: lease.principalId,
+      };
+    },
+  );
 
   const authorizePreviewContent = Effect.fn(
     "ContentAccessService.authorizePreviewContent",
   )(function*(command: AuthorizePreviewContentCommand) {
-    const now = DateTime.formatIso(yield* dependencies.clock.now);
-    const lease = yield* dependencies.repository.findPreviewLease(
-      dependencies.secrets.digest(command.token),
-      now,
-    );
-    if (lease === null) return yield* sessionRequired();
-    const content = yield* dependencies.repository.findVersionContent(
-      lease.contentToken,
-      command.path,
-      command.fallback,
-    );
-    if (content === null) return null;
-    if (
-      content.projectId !== lease.projectId
-      || content.artifactId !== lease.artifactId
-      || content.versionId !== lease.versionId
-    ) return yield* sessionRequired();
-    // An agent can set the declaration after Review opened the lease, so each
-    // read checks it again.
-    const [runtime] = yield* Effect.all([
-      dependencies.repository.findRuntime(content.projectId, content.artifactId),
-      visibility.requireContentHolder(lease.principalId, content),
-    ], {concurrency: "unbounded"});
-    yield* Effect.annotateCurrentSpan({"artifact.project.id": content.projectId});
-    return {...content, declaresRuntime: runtime.declaration !== null};
+    return (yield* admitLeaseRead(command))?.content ?? null;
   });
+
+  const authorizeFileHost = Effect.fn("ContentAccessService.authorizeFileHost")(
+    function*(command: AuthorizeFileHostCommand) {
+      // Each version has an entry file, so the entry stands for the version.
+      const entry = {fallback: "entry", path: ""} as const;
+      const admitted = command.kind === "lease"
+        ? yield* admitLeaseRead({...entry, token: command.token})
+        : yield* admitVersionRead({...entry, ...command});
+      if (admitted === null) return null;
+      const {content, holderPrincipalId} = admitted;
+      const host: FileHost = {
+        artifactId: content.artifactId,
+        holderPrincipalId,
+        ownerPrincipalId: content.ownerPrincipalId,
+        projectId: content.projectId,
+      };
+      return host;
+    },
+  );
 
   const resolvePublicArtifact = Effect.fn(
     "ContentAccessService.resolvePublicArtifact",
@@ -454,13 +512,18 @@ function makeContentAccessService(
     const declared = declaredCapabilities(declaration);
     return {
       ...current,
-      capabilities: publicViewerCapabilities.filter((name) => declared[name] !== undefined),
+      capabilities: publicViewerCapabilities.filter((name) =>
+        name === "files"
+          ? declared.files?.read === runtimeReadLevels.public
+          : declared[name] !== undefined
+      ),
       sharesDocuments: Object.values(declaration?.data.collections ?? {})
         .some(({read}) => read === runtimeReadLevels.public),
     };
   });
 
   return ContentAccessService.of({
+    authorizeFileHost,
     authorizePreviewContent,
     authorizeVersionContent,
     exchangeContentBootstrap,

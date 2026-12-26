@@ -12,6 +12,7 @@ import type {ArtifactLibraryService} from "./artifact-library.js";
 import type {ArtifactDataService} from "./artifact-data.js";
 import type {ArtifactCapabilityService} from "./artifact-capability.js";
 import type {ArtifactFileService} from "./artifact-files.js";
+import type {UploadedFileService} from "./uploaded-files.js";
 import type {ArtifactPeopleService} from "./artifact-people.js";
 import type {ArtifactTextService} from "./artifact-text.js";
 import type {ArtifactRuntimeService} from "./artifact-runtime.js";
@@ -35,6 +36,7 @@ export type ApplicationServices =
   | ArtifactLibraryService
   | ArtifactManagementService
   | ArtifactPeopleService
+  | UploadedFileService
   | ArtifactRuntimeService
   | ArtifactFileService
   | ArtifactTextService

@@ -15,6 +15,7 @@ import type {BatchWrite} from "../../src/application/document-batch.js";
 import type {DocumentQuery} from "../../src/application/document-query.js";
 import {ArtifactRuntimeService} from "../../src/application/artifact-runtime.js";
 import {StagedUploadService} from "../../src/application/staged-upload.js";
+import {UploadedFileService} from "../../src/application/uploaded-files.js";
 import type {
   DocumentLimits,
   SelectableRole,
@@ -85,7 +86,8 @@ type DocumentServices =
   | ArtifactDataService
   | ArtifactManagementService
   | ArtifactRuntimeService
-  | StagedUploadService;
+  | StagedUploadService
+  | UploadedFileService;
 
 type DataRuntime = ManagedRuntime.ManagedRuntime<DocumentServices, never>;
 
@@ -416,6 +418,23 @@ export class ArtifactDataFixture {
     );
   }
 
+  /** Run one operation on the uploaded files of the artifact. */
+  files<Value, Failure extends {readonly _tag: string}>(
+    principal: Principal,
+    operation: (
+      files: UploadedFileService["Service"],
+      target: {
+        readonly artifactId: string;
+        readonly principal: Principal;
+        readonly projectId: string;
+      },
+    ) => Effect.Effect<Value, Failure>,
+  ) {
+    return this.#useDocuments(principal, UploadedFileService.use((files) =>
+      operation(files, this.#target(principal))
+    ));
+  }
+
   /** Read the quota use that the runtime state reports. */
   usage(principal: Principal) {
     return this.attempt(ArtifactRuntimeService.use((runtime) =>
@@ -490,7 +509,7 @@ async function startDocumentServer(
   clock: Clock,
 ): Promise<DocumentServer> {
   const directory = await mkdtemp(path.join(tmpdir(), "document-server-"));
-  const {close, documents, identityRepository, library, repository} =
+  const {close, documents, files, identityRepository, library, repository} =
     await storage.connect();
   const runtime = ManagedRuntime.make(createApplicationLayer({
     apiToken: Redacted.make("document-api-token"),
@@ -501,6 +520,7 @@ async function startDocumentServer(
     documentLimits: {...defaultDocumentLimits, ...limits},
     documents,
     library,
+    files,
     externalApiBearerVerifier: null,
     externalMcpBearerVerifier: null,
     externalMcpOAuthVerifier: null,

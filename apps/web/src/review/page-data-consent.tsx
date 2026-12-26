@@ -25,6 +25,18 @@ const writers = {
   member: "Signed-in people can add documents, and change every document.",
 } satisfies Record<RuntimeAccess["write"], string>;
 
+const fileReaders = {
+  manager: "Only the owner and administrators can open these files.",
+  member: "Signed-in people who can open the artifact can open these files.",
+  public: "Everyone who can open the artifact can open these files.",
+} satisfies Record<RuntimeAccess["read"], string>;
+
+const fileWriters = {
+  author: "Signed-in people can add files, and delete only their own.",
+  manager: "Only the owner and administrators can add and delete them.",
+  member: "Signed-in people can add files, and delete every file.",
+} satisfies Record<RuntimeAccess["write"], string>;
+
 const deviceWords = {
   camera: {
     effect: "The page can ask for a photo. You take each photo in Review and accept it before the page gets it.",
@@ -48,7 +60,7 @@ const deviceWords = {
 function DeclaredCapabilities(
   {capabilities}: {readonly capabilities: RuntimeCapabilities},
 ) {
-  const {device, downloads, interface: panels, profile} = capabilities;
+  const {device, downloads, files, interface: panels, profile} = capabilities;
   if (Object.keys(capabilities).length === 0) return null;
   return (
     <ul className="as-page-data__list">
@@ -72,6 +84,15 @@ function DeclaredCapabilities(
         <li>
           <strong>Files to save</strong>
           <span>The page can offer files. You confirm each file before it is saved.</span>
+        </li>
+      )}
+      {files === undefined ? null : (
+        <li>
+          <strong>Files in this artifact</strong>
+          <span>
+            {fileReaders[files.read]} {fileWriters[files.write]} The page can store
+            a file that you give to it.
+          </span>
         </li>
       )}
       {panels === undefined ? null : (

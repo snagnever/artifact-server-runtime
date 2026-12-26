@@ -69,6 +69,8 @@ export interface RuntimeCapabilities {
   readonly device?: {readonly use: readonly RuntimeDeviceUse[]};
   /** The page offers files, and the person saves each one after a confirmation. */
   readonly downloads?: Readonly<Record<string, never>>;
+  /** The artifact keeps uploaded files under these access levels. */
+  readonly files?: RuntimeCollectionAccess;
   /** The page opens the panels of Review. */
   readonly interface?: {
     /** The panels whose Review buttons are hidden until the person shows them. */

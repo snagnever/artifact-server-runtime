@@ -30,6 +30,7 @@ import {readDocumentLimits} from "../../../src/core/document-limits.js";
 import {createD1ArtifactLibraryRepository} from
   "./d1-artifact-library-repository.js";
 import {createD1ArtifactDataRepository} from "./d1-artifact-data-repository.js";
+import {createD1UploadedFileRepository} from "./d1-uploaded-file-repository.js";
 import {createD1ArtifactRepository} from "./d1-artifact-repository.js";
 import {createD1IdentityRepository} from "./d1-identity-repository.js";
 import {migrateD1, requiredD1SchemaVersion} from "./d1-migrations.js";
@@ -75,6 +76,9 @@ export interface WorkerEnvironment {
   readonly ARTIFACT_SERVER_DOCUMENT_SIZE_LIMIT_BYTES?: string | number;
   readonly ARTIFACT_SERVER_DOCUMENT_TOTAL_LIMIT_BYTES?: string | number;
   readonly ARTIFACT_SERVER_DOCUMENT_WRITES_PER_MINUTE?: string | number;
+  readonly ARTIFACT_SERVER_FILE_COUNT_LIMIT?: string | number;
+  readonly ARTIFACT_SERVER_FILE_SIZE_LIMIT_BYTES?: string | number;
+  readonly ARTIFACT_SERVER_FILE_TOTAL_LIMIT_BYTES?: string | number;
   readonly ARTIFACT_SERVER_INSTALLATION_ID: string;
   readonly ARTIFACT_SERVER_OIDC_AUTO_ADMIT?: string;
   readonly ARTIFACT_SERVER_OIDC_ALLOWED_EMAIL_DOMAINS?: string;
@@ -208,6 +212,9 @@ async function createCloudflareRuntime(
       environment.ARTIFACT_SERVER_D1_DATABASE,
     ),
     library: createD1ArtifactLibraryRepository(
+      environment.ARTIFACT_SERVER_D1_DATABASE,
+    ),
+    files: createD1UploadedFileRepository(
       environment.ARTIFACT_SERVER_D1_DATABASE,
     ),
     externalApiBearerVerifier: null,
