@@ -5867,3 +5867,17 @@ requirements:
     proof_gap: RTM-025-B and RTM-025-F pass in Chromium, which installs and opens the applications with its developer protocol. The installation dialog, other browsers, telephones, and live deployments have no evidence.
     depends_on: [SEC-001, VIS-002]
     evidence: []
+
+  - id: RTM-026
+    kind: behavior
+    behavior: An agent can test a page with data and capabilities in its own browser before the publication, with a simulated person and the rules of the server.
+    owner: artifact-runtime
+    source: {file: artifact-runtime-services-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: RTM-026-B, description: "A page gets the same results from the same requests in the local test and in Review, keeps a vote after a reload, and shows the vote of another person."}
+      failure: {id: RTM-026-F, description: "The local test refuses what Review blocks, a person who does not allow the data, a write of a visitor without an account, and wrong settings, and a published copy of the test script simulates nothing."}
+    deployments: *all
+    status: implementing
+    proof_gap: RTM-026-B and RTM-026-F pass in Chromium against a local server. Other browsers have no evidence.
+    depends_on: [RTM-006, RTM-007, RTM-010, RTM-012, RTM-014, RTM-021]
+    evidence: []
