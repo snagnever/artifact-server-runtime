@@ -1,6 +1,6 @@
 version: 1
 product: Artifact Server
-updated: "2026-12-13"
+updated: "2026-12-26"
 evidence_root: "../.."
 
 source:
@@ -72,6 +72,7 @@ allowed_modules:
   - cli
   - agent-skills
   - artifact-comments
+  - artifact-runtime
   - agent-dispatch
   - agent-bridge
   - agent-presence
@@ -120,7 +121,7 @@ requirements:
     source: {file: artifact-server-product-spec.html, anchor: top}
     acceptance:
       behavior: {id: PRD-002-B, description: "Serve already-finished files without starting an artifact-specific runtime or conversion job."}
-      failure: {id: PRD-002-F, description: "Publishing source that requires Node.js, Python, a database, a server function, or a conversion step does not cause the server to execute it."}
+      failure: {id: PRD-002-F, description: "Publishing source that requires Node.js, Python, a dedicated database, a server function, or a conversion step does not cause the server to execute it."}
     deployments: *all
     status: specified
     depends_on: []
@@ -4560,12 +4561,12 @@ requirements:
 
   - id: SCP-001
     kind: exclusion
-    behavior: Artifact Server does not build source code, install packages, host databases or server functions for artifacts, or run artifact-specific backend processes.
+    behavior: Artifact Server does not build source code, install packages, create a dedicated database for an artifact, host server functions, or run artifact-specific backend processes. The shared document store in decision 0038 is the only artifact data that it keeps for pages.
     owner: product-core
     source: {file: artifact-server-product-spec.html, anchor: scope}
     acceptance:
       behavior: {id: SCP-001-B, description: "Publish and serve only finished browser files while the server process list and network activity show no artifact-specific runtime."}
-      failure: {id: SCP-001-F, description: "Build manifests, package files, server entry points, and backend dependencies cannot cause package installation, compilation, process execution, or database provisioning."}
+      failure: {id: SCP-001-F, description: "Build manifests, package files, server entry points, and backend dependencies cannot cause package installation, compilation, process execution, or the creation of a dedicated database."}
     deployments: *all
     status: specified
     depends_on: [PRD-002]
@@ -5360,3 +5361,94 @@ requirements:
         result: pass
         run: project/evidence/markdown-preview-browser.json
         recorded_at: "2026-12-14T01:33:25.000Z"
+
+  - id: RTM-001
+    kind: behavior
+    behavior: An artifact can have one runtime declaration that names its shared collections, their access levels, and its personal area. The declaration belongs to the artifact and changes no version or file bytes.
+    owner: artifact-runtime
+    source: {file: artifact-runtime-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: RTM-001-B, description: "The owner sets a declaration through HTTP and MCP, reads the same declaration and hash after a new version, a restore, and a server restart, and an exact retry returns the original result with one change_runtime action."}
+      failure: {id: RTM-001-F, description: "Another member, a service principal without artifact:manage:any, an invalid declaration, a stale expected current-version ID, and a reused idempotency key with different input are refused without changing the declaration or action history."}
+    deployments: *all
+    status: specified
+    depends_on: [ART-001, ART-004, AUTH-008, VIS-002, MCP-008, AUD-001]
+    evidence: []
+
+  - id: RTM-002
+    kind: security
+    behavior: The document store applies the declared access levels, keeps each personal area private to one person, gives every write a new revision, and enforces the artifact quota.
+    owner: artifact-runtime
+    source: {file: artifact-runtime-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: RTM-002-B, description: "Two members write to one shared collection and read each other's documents, keep separate personal documents under the same collection and document ID, and receive increasing revisions; deleting the artifact deletes all of its documents."}
+      failure: {id: RTM-002-F, description: "A write outside the access level, a stale revision, an oversized document, and a write above the size or count quota change no document or counter; a manager and an administrator cannot list or read another person's personal documents."}
+    deployments: *all
+    status: specified
+    depends_on: [RTM-001, VIS-002, SEC-002, ART-006]
+    evidence: []
+
+  - id: RTM-003
+    kind: constraint
+    behavior: The document store gives the same results on SQLite, Postgres, and Cloudflare D1, and its quota holds when several processes write at the same time.
+    owner: artifact-runtime
+    source: {file: artifact-runtime-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: RTM-003-B, description: "One shared contract suite passes on SQLite, Postgres, and D1, and backup, restore, and recovery checks include every runtime table."}
+      failure: {id: RTM-003-F, description: "Concurrent writes from two processes to one artifact near its quota never exceed the size or count limit, and concurrent writes with the same expected revision let only one succeed."}
+    deployments: *external_storage
+    status: specified
+    depends_on: [RTM-002, SEC-004]
+    evidence: []
+
+  - id: RTM-004
+    kind: security
+    behavior: Document routes exist only on the application origin, and a browser session can use them only after its person accepts the current declaration on the server.
+    owner: artifact-runtime
+    source: {file: artifact-runtime-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: RTM-004-B, description: "A signed-in member accepts the declaration, then lists, reads, writes, merges, and deletes documents through HTTP; the acceptance remains after a new session."}
+      failure: {id: RTM-004-F, description: "A browser session without consent, with consent for an earlier declaration, or without a valid CSRF token on a write is refused; no version origin serves a data route; and a restricted artifact answers a caller without access like an unknown artifact."}
+    deployments: *all
+    status: specified
+    depends_on: [RTM-002, AUTH-011, AUTH-013, VIS-002]
+    evidence: []
+
+  - id: RTM-005
+    kind: behavior
+    behavior: MCP tools let an authorized agent list, read, write, and delete documents through the same application service as HTTP, with safe retries.
+    owner: artifact-runtime
+    source: {file: artifact-runtime-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: RTM-005-B, description: "An agent writes initial documents, loses a response, retries with the same key and input, and receives the original result; results that contain document values state that visitors wrote the content."}
+      failure: {id: RTM-005-F, description: "An agent cannot read another person's personal area or a restricted artifact without access; a service principal without artifact-data:write cannot write; and a retry after a later write conflicts without replacing it."}
+    deployments: *all
+    status: specified
+    depends_on: [RTM-002, MCP-008, AUTH-009]
+    evidence: []
+
+  - id: RTM-006
+    kind: security
+    behavior: A page in Review can use its documents through one message port, and it receives no credential, account identity, or access to another artifact.
+    owner: artifact-runtime
+    source: {file: artifact-runtime-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: RTM-006-B, description: "In a browser, a poll page asks for consent through Review, stores a vote, and shows the same vote after a reload."}
+      failure: {id: RTM-006-F, description: "A nested frame, a second port, an unknown operation, and an oversized message are refused; no session, CSRF token, API key, account ID, name, or email address reaches the page; and an image, font, or media request from a page with a declaration cannot reach an external host."}
+    deployments: *all
+    status: specified
+    depends_on: [RTM-004, SEC-001, AUTH-010, AUTH-012, AUTH-013]
+    evidence: []
+
+  - id: RTM-007
+    kind: security
+    behavior: A person without an account can read the public collections of an artifact with a public link through an application-origin viewer, and cannot use any other document operation.
+    owner: artifact-runtime
+    source: {file: artifact-runtime-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: RTM-007-B, description: "A person without an account opens the viewer for a public artifact and the page shows documents from a public collection."}
+      failure: {id: RTM-007-F, description: "That person cannot write, read a member or manager collection, or use a personal area, and loses the viewer and its data when the artifact stops being public or an administrator disables public links."}
+    deployments: *all
+    status: specified
+    depends_on: [RTM-006, AUTH-003, AUTH-004, AUTH-006, AUTH-007]
+    evidence: []

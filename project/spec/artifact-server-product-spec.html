@@ -1572,7 +1572,7 @@
         <div class="answer-grid">
           <article class="answer">
             <span class="answer-label">Supported web content</span>
-            <p class="answer-value">Finished client-side sites and web applications whose runtime consists only of files served to a browser: HTML, CSS, JavaScript, images, and fonts. This includes multi-page static sites, single-page applications compiled from React, Vue, or Svelte, and prototypes written directly in HTML, CSS, and JavaScript. It also stores ordinary files such as images, video, PDFs, audio, text, and ZIP archives. It does not support an application that needs Node.js, Python, a database, a server function, or server-side rendering when a request arrives.</p>
+            <p class="answer-value">Finished client-side sites and web applications whose runtime consists only of files served to a browser: HTML, CSS, JavaScript, images, and fonts. This includes multi-page static sites, single-page applications compiled from React, Vue, or Svelte, and prototypes written directly in HTML, CSS, and JavaScript. It also stores ordinary files such as images, video, PDFs, audio, text, and ZIP archives. It does not support an application that needs Node.js, Python, a dedicated database, a server function, or server-side rendering when a request arrives. A page can keep JSON documents in the shared document store (decision 0038).</p>
           </article>
           <article class="answer">
             <span class="answer-label">Who can open it</span>
@@ -1721,8 +1721,10 @@
               </p>
               <p>
                 Artifact Server serves finished client-side files. It does not install packages,
-                compile source code, start Node.js or Python, connect an artifact to a database, run
-                server functions, or perform server-side rendering when a request arrives.
+                compile source code, start Node.js or Python, create a database for an artifact, run
+                server functions, or perform server-side rendering when a request arrives. A page
+                with a runtime declaration can keep JSON documents in one shared document store.
+                See decision 0038.
               </p>
               <p>
                 An artifact can have up to 20 optional tags. The server trims whitespace,
@@ -3862,6 +3864,7 @@ artifact_delete</code></pre>
                 <li>Optional private Git handoff, off by default and selected by explicit installation configuration.</li>
                 <li>Three access settings: account required, public link, and restricted to the owner and administrators. See decision 0035.</li>
                 <li>Browser access, MCP, the Artifact Server command-line program, and normal web requests from software.</li>
+                <li>One document store with quotas for shared and personal JSON documents that a published page uses through Review and an agent uses through MCP. See decision 0038.</li>
                 <li>An optional connection from one Artifact Server installation to one Plannotator organization, including signed operation requests and temporary browser sessions.</li>
                 <li>An explicit Plannotator review response that may add a credential-free review bridge without changing the stored artifact.</li>
                 <li>One portable <code>artifact-server</code> skill with separate artifact and explicit server-operation references.</li>
@@ -3874,7 +3877,7 @@ artifact_delete</code></pre>
                 <li>Review status, notifications, or workspace collaboration. Plannotator provides these features. Artifact Server does store comment threads on its own artifact versions.</li>
                 <li>A general-purpose Git service for arbitrary source-code repositories. Optional Git handoff exists only for Artifact Server artifacts.</li>
                 <li>Installing packages or turning source code into a finished application.</li>
-                <li>Code inside an artifact that must run on the server.</li>
+                <li>Code inside an artifact that must run on the server, or a dedicated database for an artifact.</li>
                 <li>Media conversion, thumbnails, ZIP extraction, server-side document or Markdown conversion, syntax highlighting for standalone source files, custom PDF viewing, or specialized binary comparisons in the first release. Review renders declared Markdown files in the browser (see <a href="#markdown-preview">Read Markdown as a document</a>).</li>
                 <li>Fetching arbitrary source URLs from the server.</li>
                 <li>Add-ons that run inside Artifact Server.</li>
