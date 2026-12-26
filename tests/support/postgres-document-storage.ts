@@ -7,6 +7,7 @@ import {PostgresArtifactLibraryRepository} from "../../src/storage/postgres-arti
 import {PostgresArtifactDataRepository} from "../../src/storage/postgres-artifact-data-repository.js";
 import {PostgresArtifactRepository} from "../../src/storage/postgres-artifact-repository.js";
 import {PostgresDatabase} from "../../src/storage/postgres-database.js";
+import {PostgresPagePresenceRepository} from "../../src/storage/postgres-page-presence-repository.js";
 import {PostgresUploadedFileRepository} from "../../src/storage/postgres-uploaded-file-repository.js";
 import {PostgresIdentityRepository} from "../../src/storage/postgres-identity-repository.js";
 import {
@@ -61,6 +62,10 @@ export function attachPostgresDocumentStorage(databaseUrl: string): DocumentStor
           documentInstallationId,
         ),
         library: new PostgresArtifactLibraryRepository(
+          database,
+          documentInstallationId,
+        ),
+        presence: new PostgresPagePresenceRepository(
           database,
           documentInstallationId,
         ),

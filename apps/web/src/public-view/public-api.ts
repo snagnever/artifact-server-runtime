@@ -111,7 +111,7 @@ export function publicWatchSource({id}: PublicArtifact): WatchSource {
   return {
     pauseMilliseconds: changePauseMilliseconds,
     query: (request) => queryPublicly(id, request),
-    readChanges: (after, signal) =>
+    readChanges: (after, _presence, signal) =>
       read(id, `/data/changes${after === null ? "" : `?after=${after}`}`, changesSchema, {signal}),
   };
 }

@@ -243,6 +243,28 @@ await window.artifactServer.publish.save({
 - Do not publish `document.documentElement.outerHTML`. Review adds elements to the open page, and they do not belong in the file.
 - The page cannot change its declaration, its visibility, its name, or its tags. Use documents for data that many people change.
 
+### People who have the page open
+
+With `"presence": {"topics": ["wave"]}`, a page shows who has it open and sends temporary events to the other open pages. Add `"profile": {}` to get the names:
+
+```js
+const {events, presence} = window.artifactServer;
+
+const stop = presence.watch((people) => showPeople(people));
+await presence.set({editing: "title"});
+
+events.on("wave", (value, {visitorId}) => showWave(value, visitorId));
+await events.send("wave", {text: "Hello"});
+```
+
+- `presence.watch` receives an array of `{visitorId, name, state}`, first the current people and then each change. The array contains the person who uses the page. `name` needs the `profile` capability.
+- `presence.set` replaces the state of the person. The state is a JSON object of at most 1 KiB. A person with two open tabs has one entry, and the last state applies. Do not set an empty state when the page starts, because it erases the state of the other tab. Use the state for something that lasts, such as a raised hand, and an event for something that happens one time.
+- `events.on` receives the events of one topic that other open pages send. The page does not receive its own events. The declaration names at most 20 topics.
+- An event has a JSON value of at most 4 KiB. One person can send 60 events in 60 seconds in one artifact. One more fails with `rate_limited`.
+- Changes and events arrive after 1 to 2 seconds. An event can be lost, and a page that opens later does not get it. Store in a document each thing that must stay.
+- A person appears after the page first calls `presence.watch`, `presence.set`, or `events.on`. The person disappears at most 30 seconds after the page closes, the browser tab is hidden, or the access ends. When the tab is visible again, the person returns with the last state that this page set.
+- `presence.watch` and `events.on` return a function that ends them. Both take `onError` as the last parameter, as [`watch`](#show-the-changes-of-other-people) does.
+
 ### Files of other artifacts
 
 With `"projectFiles": {"artifacts": ["art_example"]}`, a page reads the current files of up to 20 other artifacts of the same project:
@@ -365,13 +387,13 @@ A failed promise has an error with one of these codes in `code`:
 | `consent_required` | The person did not allow the data. The person can change the answer in **Details**. |
 | `declined` | The person refused the confirmation, or refused the last 3 confirmations. |
 | `unavailable` | The page is not in Review or in the public viewer, the artifact has no declaration, the preview in Review opened another page, or the artifact is not available any more. |
-| `not_declared` | The declaration does not name the collection, the personal area, or the capability. |
+| `not_declared` | The declaration does not name the collection, the personal area, the capability, or the topic. |
 | `access_denied` | The access level does not allow the operation. |
 | `not_found` | The document or the file does not exist, or the person cannot open the other artifact. |
 | `file_refused` | The server does not store this SVG file, because it can run code or load another resource. |
 | `conflict` | `expectedRevision` is not the current revision, the page does not show the current version, or another confirmation is open. |
 | `quota_exceeded` | The artifact or the installation has no space for the write. |
-| `rate_limited` | The person made too many writes in this minute. Wait for the next minute. |
+| `rate_limited` | The person made too many writes in this minute, or sent too many events in the last 60 seconds. Try again after a minute. |
 | `limit_reached` | The page already has 20 watches. |
 | `too_large` | The document, the file, or the request is too large, or a query in the public viewer must read too many documents. |
 | `invalid_request` | A name, an ID, a value, or an option is not valid. |

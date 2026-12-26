@@ -22,6 +22,7 @@ import {createLocalApplicationLayer} from "../../src/local/create-local-applicat
 import {LocalBlobStore} from "../../src/storage/local-blob-store.js";
 import {LocalStagingStore} from "../../src/storage/local-staging-store.js";
 import {SqliteArtifactLibraryStorage} from "../../src/storage/sqlite-artifact-library-repository.js";
+import {SqlitePagePresenceRepository} from "../../src/storage/sqlite-page-presence-repository.js";
 import {SqliteUploadedFileRepository} from "../../src/storage/sqlite-uploaded-file-repository.js";
 import {SqliteArtifactDataRepository} from "../../src/storage/sqlite-artifact-data-repository.js";
 import {SqliteArtifactRepository} from "../../src/storage/sqlite-artifact-repository.js";
@@ -34,6 +35,7 @@ describe("staged upload lifecycle", () => {
   let documents: SqliteArtifactDataRepository;
   let library: SqliteArtifactLibraryStorage;
   let files: SqliteUploadedFileRepository;
+  let presence: SqlitePagePresenceRepository;
   let repository: SqliteArtifactRepository;
   let identityRepository: SqliteIdentityRepository;
   let runtime: ApplicationRuntime;
@@ -48,6 +50,7 @@ describe("staged upload lifecycle", () => {
     documents = new SqliteArtifactDataRepository(databasePath);
     library = new SqliteArtifactLibraryStorage(databasePath);
     files = new SqliteUploadedFileRepository(databasePath);
+    presence = new SqlitePagePresenceRepository(databasePath);
     identityRepository = new SqliteIdentityRepository(databasePath);
     staging = new LocalStagingStore(path.join(dataDirectory, "staging"));
     runtime = ManagedRuntime.make(createLocalApplicationLayer({
@@ -59,6 +62,7 @@ describe("staged upload lifecycle", () => {
       documents,
       library: library.repository,
       files,
+      presence,
       externalApiBearerVerifier: null,
       externalMcpBearerVerifier: null,
       externalMcpOAuthVerifier: null,
@@ -79,6 +83,7 @@ describe("staged upload lifecycle", () => {
     documents.close();
     library.close();
     files.close();
+    presence.close();
     identityRepository.close();
     repository.close();
     await rm(dataDirectory, {force: true, recursive: true});
@@ -133,6 +138,9 @@ describe("staged upload lifecycle", () => {
     const foreignFiles = new SqliteUploadedFileRepository(
       path.join(dataDirectory, "foreign-installation.db"),
     );
+    const foreignPresence = new SqlitePagePresenceRepository(
+      path.join(dataDirectory, "foreign-installation.db"),
+    );
     const foreignIdentityRepository = new SqliteIdentityRepository(
       path.join(dataDirectory, "foreign-installation.db"),
     );
@@ -147,6 +155,7 @@ describe("staged upload lifecycle", () => {
           documents: foreignDocuments,
           library: library.repository,
           files: foreignFiles,
+          presence: foreignPresence,
           externalApiBearerVerifier: null,
           externalMcpBearerVerifier: null,
           externalMcpOAuthVerifier: null,
@@ -198,6 +207,7 @@ describe("staged upload lifecycle", () => {
     } finally {
       foreignDocuments.close();
       foreignFiles.close();
+      foreignPresence.close();
       foreignIdentityRepository.close();
       foreignRepository.close();
     }

@@ -14,6 +14,8 @@ import {defineArtifactLibraryContract} from
   "../../../tests/support/artifact-library-contract.js";
 import {defineArtifactDocumentContract} from
   "../../../tests/support/artifact-document-contract.js";
+import {definePagePresenceContract} from
+  "../../../tests/support/page-presence-contract.js";
 import {definePagePublicationContract} from
   "../../../tests/support/page-publication-contract.js";
 import {defineUploadedFileContract} from
@@ -27,10 +29,11 @@ import {createD1ArtifactLibraryRepository} from
   "../src/d1-artifact-library-repository.js";
 import {createD1ArtifactDataRepository} from "../src/d1-artifact-data-repository.js";
 import {createD1ArtifactRepository} from "../src/d1-artifact-repository.js";
+import {createD1PagePresenceRepository} from "../src/d1-page-presence-repository.js";
 import {createD1UploadedFileRepository} from "../src/d1-uploaded-file-repository.js";
 import {createD1IdentityRepository} from "../src/d1-identity-repository.js";
 import {migrateD1} from "../src/d1-migrations.js";
-import {readStateDigest} from "../src/recovery-state.js";
+import {readStateDigest, temporaryTables} from "../src/recovery-state.js";
 
 const databaseBinding = "ARTIFACT_SERVER_D1_DATABASE";
 
@@ -67,6 +70,7 @@ async function openD1DocumentStorage(): Promise<D1DocumentStorage> {
       documents: createD1ArtifactDataRepository(database),
       files: createD1UploadedFileRepository(database),
       identityRepository: createD1IdentityRepository(database),
+      presence: createD1PagePresenceRepository(database),
       library: createD1ArtifactLibraryRepository(database),
       repository: createD1ArtifactRepository(database, documentInstallationId),
     }),
@@ -89,6 +93,11 @@ defineArtifactLibraryContract({
 });
 
 defineUploadedFileContract({
+  name: "Cloudflare D1",
+  openStorage: openD1DocumentStorage,
+});
+
+definePagePresenceContract({
   name: "Cloudflare D1",
   openStorage: openD1DocumentStorage,
 });
@@ -122,7 +131,10 @@ it("RTM-003: the recovery digest covers every D1 table and every stored document
       WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'
     `));
     expect(Object.keys(before.tableRows).toSorted())
-      .toEqual(tables.map(({name}) => name).toSorted());
+      .toEqual(
+        tables.map(({name}) => name)
+          .filter((name) => !temporaryTables.includes(name)).toSorted(),
+      );
 
     expect(await readStateDigest(storage.database)).toEqual(before);
     await storage.execute(`

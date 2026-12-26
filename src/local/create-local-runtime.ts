@@ -36,6 +36,8 @@ import { LocalBlobStore } from "../storage/local-blob-store.js";
 import { LocalStagingStore } from "../storage/local-staging-store.js";
 import {SqliteArtifactLibraryStorage} from
   "../storage/sqlite-artifact-library-repository.js";
+import {SqlitePagePresenceRepository} from
+  "../storage/sqlite-page-presence-repository.js";
 import {SqliteUploadedFileRepository} from
   "../storage/sqlite-uploaded-file-repository.js";
 import {SqliteArtifactDataRepository} from
@@ -165,6 +167,7 @@ export async function createLocalRuntime(
   const documents = new SqliteArtifactDataRepository(databasePath);
   const library = new SqliteArtifactLibraryStorage(databasePath);
   const files = new SqliteUploadedFileRepository(databasePath);
+  const presence = new SqlitePagePresenceRepository(databasePath);
   const identityRepository = new SqliteIdentityRepository(databasePath);
   const configuredGitHistory = configuredNodeGitHistory(gitHistory);
   const gitHistoryProvider = configuredGitHistory === null
@@ -186,6 +189,7 @@ export async function createLocalRuntime(
       documents.close();
       library.close();
       files.close();
+      presence.close();
       identityRepository.close();
       repository.close();
       throw cause;
@@ -200,6 +204,7 @@ export async function createLocalRuntime(
     documents.close();
     library.close();
     files.close();
+    presence.close();
     identityRepository.close();
     repository.close();
     throw cause;
@@ -240,11 +245,13 @@ export async function createLocalRuntime(
         gitHistoryIdentityStore,
         identityRepository,
         library,
+        presence,
         repository,
       }),
       (owned) => Effect.sync(() => {
         owned.documents.close();
         owned.files.close();
+        owned.presence.close();
         owned.gitHistoryIdentityStore?.close();
         owned.identityRepository.close();
         owned.library.close();
@@ -265,6 +272,7 @@ export async function createLocalRuntime(
     documents,
     library: library.repository,
     files,
+    presence,
     externalApiBearerVerifier: config.externalApiBearerVerifier ?? null,
     externalMcpBearerVerifier: config.externalMcpBearerVerifier ?? null,
     externalMcpOAuthVerifier: config.externalMcpOAuthVerifier ?? null,

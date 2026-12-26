@@ -763,6 +763,7 @@ const runtimeCapabilitiesSchema = z.object({
   downloads: z.object({}).optional(),
   files: runtimeAccessSchema.optional(),
   interface: z.object({hide: z.array(z.enum(pagePanels))}).optional(),
+  presence: z.object({topics: z.array(z.string())}).optional(),
   profile: z.object({email: z.boolean()}).optional(),
   projectFiles: z.object({artifacts: z.array(z.string())}).optional(),
   publish: z.object({}).optional(),
@@ -851,6 +852,20 @@ const dataChangesSchema = z.object({
     collection: z.string(),
     scope: z.enum(["personal", "shared"]),
   })).nullable(),
+  presence: z.object({
+    cursor: z.string(),
+    events: z.array(z.object({
+      page: z.string(),
+      topic: z.string(),
+      value: z.custom<JsonValue>((value) => value !== undefined),
+      visitorId: z.string(),
+    })),
+    people: z.array(z.object({
+      name: z.string().optional(),
+      state: z.custom<DocumentValue>((value) => value !== undefined),
+      visitorId: z.string(),
+    })).nullable(),
+  }).optional(),
   revision: z.number(),
 });
 
@@ -1769,16 +1784,34 @@ export const api = {
       `${collectionPath(target)}?${query}&${dataQuery(target)}`,
     );
   },
+  /** Show the person in the page. Null keeps the state. */
+  enterPage: (
+    projectId: string,
+    artifactId: string,
+    state: DocumentValue | null,
+  ) => requestNoContent(
+    `/api/v1/artifacts/${encodeURIComponent(artifactId)}/presence?${projectQuery(projectId)}`,
+    {body: JSON.stringify({state}), headers: mutationHeaders(), method: "PUT"},
+  ),
+  sendPageEvent: (
+    projectId: string,
+    artifactId: string,
+    event: {readonly page: string; readonly topic: string; readonly value: JsonValue},
+  ) => requestNoContent(
+    `/api/v1/artifacts/${encodeURIComponent(artifactId)}/page-events?${projectQuery(projectId)}`,
+    {body: JSON.stringify(event), headers: mutationHeaders(), method: "POST"},
+  ),
   /** Read the changed collections, and wait for a change after a revision. */
   dataChanges: (
     target: PageDataTarget,
     after: number | null,
+    presence: string | null,
     signal: AbortSignal,
   ) => request(
     dataChangesSchema,
     `/api/v1/artifacts/${encodeURIComponent(target.artifactId)}/data/changes?${dataQuery(target)}${
       after === null ? "" : `&after=${after}&wait=${changeWaitSeconds}`
-    }`,
+    }${presence === null ? "" : `&presence=${presence}`}`,
     {signal},
   ),
   queryDocuments: (

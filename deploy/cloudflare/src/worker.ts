@@ -30,6 +30,7 @@ import {readDocumentLimits} from "../../../src/core/document-limits.js";
 import {createD1ArtifactLibraryRepository} from
   "./d1-artifact-library-repository.js";
 import {createD1ArtifactDataRepository} from "./d1-artifact-data-repository.js";
+import {createD1PagePresenceRepository} from "./d1-page-presence-repository.js";
 import {createD1UploadedFileRepository} from "./d1-uploaded-file-repository.js";
 import {createD1ArtifactRepository} from "./d1-artifact-repository.js";
 import {createD1IdentityRepository} from "./d1-identity-repository.js";
@@ -215,6 +216,9 @@ async function createCloudflareRuntime(
       environment.ARTIFACT_SERVER_D1_DATABASE,
     ),
     files: createD1UploadedFileRepository(
+      environment.ARTIFACT_SERVER_D1_DATABASE,
+    ),
+    presence: createD1PagePresenceRepository(
       environment.ARTIFACT_SERVER_D1_DATABASE,
     ),
     externalApiBearerVerifier: null,

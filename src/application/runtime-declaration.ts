@@ -29,6 +29,12 @@ export const maximumProjectFileArtifacts = 20;
 /** The form of an artifact ID in a declaration. */
 export const runtimeArtifactId = /^[A-Za-z0-9_-]{1,100}$/u;
 
+/** The most topics of events that one declaration can name. */
+export const maximumEventTopics = 20;
+
+/** The form of a topic of events. */
+export const eventTopicPattern = /^[a-z][a-z0-9_-]{0,63}$/u;
+
 const maximumReportedPathLength = 200;
 
 /** The capabilities that this server implements, in the order of the documentation. */
@@ -41,6 +47,7 @@ export const availableCapabilities = [
   "comments",
   "publish",
   "projectFiles",
+  "presence",
 ] as const satisfies readonly RuntimeCapabilityName[];
 
 /** The capabilities that also work for a person without an account. */
@@ -95,6 +102,12 @@ const capabilitiesSchema = Schema.Struct({
       runtimePanels.people,
       runtimePanels.share,
     ]))),
+  })),
+  presence: Schema.optionalKey(Schema.Struct({
+    topics: Schema.optionalKey(
+      Schema.Array(Schema.String.check(Schema.isPattern(eventTopicPattern)))
+        .check(Schema.isMaxLength(maximumEventTopics)),
+    ),
   })),
   profile: Schema.optionalKey(Schema.Struct({
     email: Schema.optionalKey(Schema.Boolean),
@@ -217,7 +230,7 @@ function canonicalData(
 /** Build the capabilities with sorted keys and with each default. */
 function canonicalCapabilities(
   {
-    comments, device, downloads, files, interface: panels, profile, projectFiles, publish,
+    comments, device, downloads, files, interface: panels, presence, profile, projectFiles, publish,
   }: typeof capabilitiesSchema.Type,
 ): RuntimeCapabilities {
   const capabilities: {
@@ -233,6 +246,9 @@ function canonicalCapabilities(
   }
   if (panels !== undefined) {
     capabilities.interface = {hide: [...new Set(panels.hide)].toSorted()};
+  }
+  if (presence !== undefined) {
+    capabilities.presence = {topics: [...new Set(presence.topics)].toSorted()};
   }
   if (profile !== undefined) {
     capabilities.profile = {email: profile.email ?? false};

@@ -3193,6 +3193,10 @@ export function createD1ArtifactRepository(
           database.prepare(
             "DELETE FROM artifact_collection_revisions WHERE artifact_id = ?",
           ).bind(command.artifactId),
+          database.prepare("DELETE FROM artifact_presence WHERE artifact_id = ?")
+            .bind(command.artifactId),
+          database.prepare("DELETE FROM artifact_page_events WHERE artifact_id = ?")
+            .bind(command.artifactId),
           database.prepare("DELETE FROM artifact_visitors WHERE artifact_id = ?")
             .bind(command.artifactId),
           database.prepare("DELETE FROM artifact_runtime WHERE artifact_id = ?")

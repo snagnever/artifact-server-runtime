@@ -13,6 +13,7 @@ import {createLocalApplicationLayer} from "../../src/local/create-local-applicat
 import {LocalBlobStore} from "../../src/storage/local-blob-store.js";
 import {LocalStagingStore} from "../../src/storage/local-staging-store.js";
 import {SqliteArtifactLibraryStorage} from "../../src/storage/sqlite-artifact-library-repository.js";
+import {SqlitePagePresenceRepository} from "../../src/storage/sqlite-page-presence-repository.js";
 import {SqliteUploadedFileRepository} from "../../src/storage/sqlite-uploaded-file-repository.js";
 import {SqliteArtifactDataRepository} from "../../src/storage/sqlite-artifact-data-repository.js";
 import {SqliteArtifactRepository} from "../../src/storage/sqlite-artifact-repository.js";
@@ -35,6 +36,7 @@ describe("OIDC admission provider and credential boundaries", () => {
   let documents: SqliteArtifactDataRepository;
   let library: SqliteArtifactLibraryStorage;
   let files: SqliteUploadedFileRepository;
+  let presence: SqlitePagePresenceRepository;
   let repository: SqliteArtifactRepository;
   let identityRepository: SqliteIdentityRepository;
   let runtime: ApplicationRuntime;
@@ -46,6 +48,7 @@ describe("OIDC admission provider and credential boundaries", () => {
     documents = new SqliteArtifactDataRepository(databasePath);
     library = new SqliteArtifactLibraryStorage(databasePath);
     files = new SqliteUploadedFileRepository(databasePath);
+    presence = new SqlitePagePresenceRepository(databasePath);
     identityRepository = new SqliteIdentityRepository(databasePath);
     runtime = ManagedRuntime.make(createLocalApplicationLayer({
       apiToken: Redacted.make("test-api-token"),
@@ -56,6 +59,7 @@ describe("OIDC admission provider and credential boundaries", () => {
       documents,
       library: library.repository,
       files,
+      presence,
       externalApiBearerVerifier: null,
       externalIdentityAdmissionPolicy: {
         allowedEmailDomains: [],
@@ -86,6 +90,7 @@ describe("OIDC admission provider and credential boundaries", () => {
     documents.close();
     library.close();
     files.close();
+    presence.close();
     identityRepository.close();
     repository.close();
     await rm(dataDirectory, {force: true, recursive: true});
