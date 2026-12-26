@@ -261,6 +261,56 @@ test.describe("Page data in Review", () => {
       .toEqual(["/background.png", "/font.woff2", "/image.png", "/video.mp4"]);
   });
 
+  test("RTM-006: a page uses its documents in a browser that cancels each request of the page to the server", async () => {
+    const {page} = fixture;
+    await pages.signIn("Ada Voter", "ada@example.test");
+    // The built-in browser of Claude Desktop does this on the local computer.
+    const cancelled: string[] = [];
+    await page.route((url) => url.hostname.endsWith(".localhost"), async (route) => {
+      const {pathname} = new URL(route.request().url());
+      if (route.request().frame().parentFrame()?.parentFrame() !== page.mainFrame()) {
+        await route.continue();
+        return;
+      }
+      cancelled.push(pathname);
+      await route.abort();
+    });
+    const picture = '<img alt="" src="picture.png">';
+    const preview = await pages.open(await pages.publish([
+      {...poll, bytes: new TextEncoder().encode(new TextDecoder().decode(poll.bytes) + picture)},
+    ]));
+
+    await page.getByRole("region", {name: "Data request"})
+      .getByRole("button", {exact: true, name: "Allow"}).click();
+    await preview.getByRole("button", {name: "Vote for pizza"}).click();
+    await expect(preview.locator("#vote")).toHaveText("Your vote: pizza");
+    // The picture proves that the browser of this test cancels the requests.
+    expect(cancelled).toEqual(["/picture.png"]);
+  });
+
+  test("RTM-006: a page with its own content policy loads the script from its address", async () => {
+    await pages.signIn("Ada Voter", "ada@example.test");
+    const preview = await pages.open(await pages.publish([
+      htmlPage("index.html", `
+        <head>
+          <title>Own policy</title>
+          <meta http-equiv="Content-Security-Policy" content="script-src http://*.localhost:*">
+          ${pageScript}
+          <script src="page.js"></script>
+        </head>
+        <body></body>`),
+      {
+        bytes: new TextEncoder().encode(
+          'addEventListener("load", () => { document.body.textContent = typeof window.artifactServer; });',
+        ),
+        mediaType: "text/javascript; charset=utf-8",
+        path: "page.js",
+      },
+    ]));
+
+    await expect(preview.locator("body")).toHaveText("object");
+  });
+
   test("RTM-006: a page keeps working after a refusal, and the person can change the answer in Details", async () => {
     const {page} = fixture;
     await pages.signIn("Ada Voter", "ada@example.test");

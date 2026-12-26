@@ -27,8 +27,9 @@ With a real model on macOS, through the local bridge:
 | Claude Code | 2.1.353 | Passed | Showed the document |
 | Codex CLI | 0.154.0 | Passed | Did not show the document, because of an error in the script that the model wrote |
 | OpenCode 2 | 2.6.7 | Passed | Showed the document |
+| Claude Desktop, Code tab | 20.3155.1 | Passed | Showed the document |
 
-Not tested: Claude Desktop as an MCP client, browser sign-in, and Windows. The remote server of the test used HTTP on the same computer. The instructions for Claude Desktop come from its public documentation.
+Not tested: a remote server with Claude Desktop, browser sign-in, and Windows. The remote server of the test used HTTP on the same computer. The instructions for a remote server in Claude Desktop come from its public documentation.
 
 ## Claude Code
 
@@ -152,6 +153,16 @@ Limits from the documentation of Claude:
 
 Sources: [custom connectors](https://claude.com/docs/connectors/custom), [use of connectors](https://support.claude.com/en/articles/11175166-use-connectors-to-extend-claude-s-capabilities), and [local MCP servers](https://modelcontextprotocol.io/docs/develop/connect-local-servers).
 
+### Pages in the built-in browser
+
+The built-in browser of Claude Desktop 20.3155.1 cancels each request to the local computer from an isolated page. Review isolates each page, so this limit applies to a server on your computer:
+
+- The page can use its stored data, because Review puts the page script in the page.
+- The page does not show its other files: images, style sheets, scripts, and fonts. It also cannot load a file that a person stored. Put the styles, the code, and small images in the HTML file, or open the review link in your usual browser.
+- A page with its own content policy in a `<meta>` element does not get the page script.
+
+The app cancels only requests to local addresses. We did not test a server with a public address.
+
 ## Check the connection
 
 Give this instruction to the agent:
@@ -162,4 +173,4 @@ shared data. Declare the data, write one note, read it, and give me the
 review link.
 ```
 
-Open the review link in your usual browser, select **Allow**, and check that the page shows the note. In the test, the built-in browser of Claude Desktop 20.3155.1 did not run the data script of the page. If the local bridge does not answer, run `artifactserver doctor`.
+Open the review link. If Review asks for access to the stored data, select **Allow**. Check that the page shows the note. If the local bridge does not answer, run `artifactserver doctor`.
