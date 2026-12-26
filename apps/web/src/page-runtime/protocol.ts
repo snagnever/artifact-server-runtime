@@ -171,6 +171,30 @@ export interface PageSelf extends PagePerson {
   readonly role: "manager" | "member";
 }
 
+/** One file of another artifact of the project. */
+export interface ProjectFile {
+  readonly mediaType: string;
+  readonly path: string;
+  readonly sha256: string;
+  readonly size: number;
+}
+
+/** The files of the current version of another artifact. */
+export interface ProjectFileList {
+  readonly files: readonly ProjectFile[];
+  readonly name: string;
+  readonly number: number;
+  readonly versionId: string;
+}
+
+/** One part of a file of another artifact. */
+export interface ProjectFilePart extends Omit<ProjectFile, "path"> {
+  readonly content: Blob;
+  readonly nextOffset: number | null;
+  readonly offset: number;
+  readonly versionId: string;
+}
+
 /** What each operation returns to the page. */
 export type PageResult =
   | null
@@ -180,6 +204,8 @@ export type PageResult =
   | {readonly name: string; readonly size: number}
   | {readonly number: number; readonly versionId: string}
   | PageFile
+  | ProjectFileList
+  | ProjectFilePart
   | PageSelf
   | readonly PagePerson[]
   | readonly string[]
@@ -245,6 +271,13 @@ export type PageOperation =
     readonly files: readonly PublishedText[];
     readonly operation: "publish.save";
     readonly remove?: readonly string[] | undefined;
+  }
+  | {readonly artifactId: string; readonly operation: "projectFiles.list"}
+  | {
+    readonly artifactId: string;
+    readonly offset?: number | undefined;
+    readonly operation: "projectFiles.read";
+    readonly path: string;
   }
   | {readonly operation: "profile.find"; readonly text: string}
   | {readonly operation: "profile.get"; readonly visitorIds: readonly string[]}

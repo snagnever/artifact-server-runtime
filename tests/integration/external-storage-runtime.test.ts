@@ -511,6 +511,7 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
       declaration: null,
       declarationHash: null,
       emailGranted: false,
+      projectFiles: null,
       usage: {
         documentBytes: 0,
         documentCount: 0,

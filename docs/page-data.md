@@ -243,6 +243,29 @@ await window.artifactServer.publish.save({
 - Do not publish `document.documentElement.outerHTML`. Review adds elements to the open page, and they do not belong in the file.
 - The page cannot change its declaration, its visibility, its name, or its tags. Use documents for data that many people change.
 
+### Files of other artifacts
+
+With `"projectFiles": {"artifacts": ["art_example"]}`, a page reads the current files of up to 20 other artifacts of the same project:
+
+```js
+const {projectFiles} = window.artifactServer;
+
+const {files, versionId} = await projectFiles.list("art_example");
+const {content, nextOffset} = await projectFiles.read("art_example", "data.json");
+const data = JSON.parse(await content.text());
+```
+
+| Call | Result |
+| --- | --- |
+| `projectFiles.list(artifactId)` | `{name, number, versionId, files}`. Each file has `path`, `mediaType`, `size`, and `sha256`. |
+| `projectFiles.read(artifactId, path, {offset})` | `{content, mediaType, offset, nextOffset, size, sha256, versionId}`. `content` is a `Blob` of at most 1 MiB. |
+
+- To read a larger file, call `read` again with `offset: nextOffset` until `nextOffset` is `null`. Join the parts with `new Blob(parts)`. If `versionId` changes between two parts, start again.
+- The server uses the access of the person who has the page open. `not_found` means that the file does not exist, or that this person cannot open the other artifact. The page cannot tell these cases apart.
+- Review names the artifacts that the person can open. It only counts the others.
+- The declaration accepts IDs that do not exist. Read `runtime.projectFiles` in the result of `artifact_get` to see which ones you can open.
+- The page can store what it reads in its own documents, and other people can then read it there. Do not copy the content of a restricted artifact.
+
 ### The panels of Review
 
 With `"interface": {"hide": []}`, `interface.open(panel)` opens the panel `share`, `comments`, or `people` of Review. `people` shows who can open the artifact.
@@ -344,7 +367,7 @@ A failed promise has an error with one of these codes in `code`:
 | `unavailable` | The page is not in Review or in the public viewer, the artifact has no declaration, the preview in Review opened another page, or the artifact is not available any more. |
 | `not_declared` | The declaration does not name the collection, the personal area, or the capability. |
 | `access_denied` | The access level does not allow the operation. |
-| `not_found` | The document or the file does not exist. |
+| `not_found` | The document or the file does not exist, or the person cannot open the other artifact. |
 | `file_refused` | The server does not store this SVG file, because it can run code or load another resource. |
 | `conflict` | `expectedRevision` is not the current revision, the page does not show the current version, or another confirmation is open. |
 | `quota_exceeded` | The artifact or the installation has no space for the write. |

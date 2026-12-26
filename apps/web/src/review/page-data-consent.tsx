@@ -56,10 +56,28 @@ const deviceWords = {
   },
 } satisfies Record<DeviceUse, {readonly effect: string; readonly title: string}>;
 
+/** Name the artifacts that the person can open, and only count the others. */
+function ProjectFileNames({projectFiles: {artifacts, otherCount}}: {
+  readonly projectFiles: NonNullable<ArtifactRuntime["projectFiles"]>;
+}) {
+  const others = otherCount === 1 ? "1 artifact" : `${otherCount} artifacts`;
+  return (
+    <>
+      {artifacts.length === 0
+        ? null
+        : `The page can read the current files of: ${artifacts.map(({name}) => `“${name}”`).join(", ")}. `}
+      {otherCount === 0
+        ? null
+        : `The page also names ${others} that you cannot open. It cannot read what you cannot open.`}
+    </>
+  );
+}
+
 /** Name each capability that the page asks for, in words that say its effect. */
-function DeclaredCapabilities(
-  {capabilities}: {readonly capabilities: RuntimeCapabilities},
-) {
+function DeclaredCapabilities({capabilities, projectFiles}: {
+  readonly capabilities: RuntimeCapabilities;
+  readonly projectFiles: ArtifactRuntime["projectFiles"];
+}) {
   const {
     comments, device, downloads, files, interface: panels, profile, publish,
   } = capabilities;
@@ -107,6 +125,15 @@ function DeclaredCapabilities(
         <li>
           <strong>New versions</strong>
           <span>The page can change the files of this artifact as a new version. You read and accept each change. The version has your name as publisher.</span>
+        </li>
+      )}
+      {projectFiles === null ? null : (
+        <li>
+          <strong>Files of other artifacts</strong>
+          <span>
+            <ProjectFileNames projectFiles={projectFiles} /> The page can store what
+            it reads, and other people can then read it there.
+          </span>
         </li>
       )}
       {panels === undefined ? null : (
@@ -168,7 +195,10 @@ export function PageDataRequest({session}: {readonly session: PageDataSession}) 
           ? null
           : "The page gets an ID for you, but not your name or email address."}
       </p>
-      <DeclaredCapabilities capabilities={capabilities} />
+      <DeclaredCapabilities
+        capabilities={capabilities}
+        projectFiles={runtime?.projectFiles ?? null}
+      />
       <DeclaredData declaration={declaration} />
       {asksEmail ? (
         <label className="as-page-data__choice">
@@ -262,7 +292,10 @@ export function PageDataInspector({session}: {readonly session: PageDataSession}
   return (
     <InspectorSection title="Data">
       <p className="as-inspector-empty">{answers[consent]}</p>
-      <DeclaredCapabilities capabilities={declaration.capabilities} />
+      <DeclaredCapabilities
+        capabilities={declaration.capabilities}
+        projectFiles={runtime.projectFiles}
+      />
       <DeclaredData declaration={declaration} />
       {asksEmail && consent === "granted" ? (
         <label className="as-page-data__choice">

@@ -56,7 +56,9 @@ const queryOptions = {
 };
 const watchNumber = z.number().int().positive();
 
-const publishedPath = z.string().min(1).max(1_024);
+const filePath = z.string().min(1).max(1_024);
+
+const otherArtifactId = z.string().regex(/^[A-Za-z0-9_-]{1,100}$/u);
 
 const commentTargetSchema = z.object({
   label: z.string().max(64),
@@ -131,12 +133,24 @@ const pageRequestSchema = z.discriminatedUnion("operation", [
   z.object({
     files: z.array(z.object({
       mediaType: z.string().trim().min(1).max(200).optional(),
-      path: publishedPath,
+      path: filePath,
       text: z.string(),
     }).strict()).min(1).max(maximumPublicationFiles),
     id: requestIdSchema,
     operation: z.literal("publish.save"),
-    remove: z.array(publishedPath).max(maximumPublicationFiles).optional(),
+    remove: z.array(filePath).max(maximumPublicationFiles).optional(),
+  }).strict(),
+  z.object({
+    artifactId: otherArtifactId,
+    id: requestIdSchema,
+    operation: z.literal("projectFiles.list"),
+  }).strict(),
+  z.object({
+    artifactId: otherArtifactId,
+    id: requestIdSchema,
+    offset: z.number().int().nonnegative().optional(),
+    operation: z.literal("projectFiles.read"),
+    path: filePath,
   }).strict(),
   z.object({
     id: requestIdSchema,

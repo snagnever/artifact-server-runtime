@@ -14,10 +14,13 @@ import type {
 } from "../application/authentication.js";
 import type {Principal} from "../core/identity.js";
 import {PagePublicationService} from "../application/page-publication.js";
+import {ProjectFileService} from "../application/project-files.js";
 import type {HttpEnvironment} from "./create-http-app.js";
 
 const peopleRoute = "/api/v1/artifacts/:artifactId/people";
 const publicationRoute = "/api/v1/artifacts/:artifactId/page-publications";
+
+const projectFilesRoute = "/api/v1/artifacts/:artifactId/project-files/:sourceArtifactId";
 
 // The people service is the single authority for the length of a search.
 const findPeopleSchema = z.object({text: z.string()}).strict();
@@ -35,6 +38,10 @@ const pagePublicationSchema = z.object({
   }).strict()),
   remove: z.array(z.string()).default([]),
 }).strict();
+const projectFileQuerySchema = z.object({
+  offset: z.coerce.number().int().nonnegative().default(0),
+  path: z.string().min(1).max(1_024),
+});
 const idempotencyKeySchema = z.string().min(16).max(200);
 
 /** What the routes use of the application that contains them. */
@@ -67,6 +74,32 @@ export function registerPageCapabilityRoutes(
   app.use(`${peopleRoute}/*`, async (context, next) => {
     await next();
     context.header("Cache-Control", "private, no-store");
+  });
+
+  app.use(`${projectFilesRoute}/*`, async (context, next) => {
+    await next();
+    context.header("Cache-Control", "private, no-store");
+  });
+
+  app.get(projectFilesRoute, async (context) => {
+    const sourceArtifactId = context.req.param("sourceArtifactId");
+    return context.json(await run(
+      context,
+      ProjectFileService.use((files) =>
+        files.list({...target(context), sourceArtifactId})
+      ),
+    ));
+  });
+
+  app.get(`${projectFilesRoute}/content`, async (context) => {
+    const sourceArtifactId = context.req.param("sourceArtifactId");
+    const {offset, path} = projectFileQuerySchema.parse(context.req.query());
+    return context.json(await run(
+      context,
+      ProjectFileService.use((files) =>
+        files.read({...target(context), offset, path, sourceArtifactId})
+      ),
+    ));
   });
 
   app.get(`${peopleRoute}/me`, async (context) =>

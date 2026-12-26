@@ -10,6 +10,7 @@ import {
   AuthorizationService,
 } from "./authorization.js";
 import {parseIdempotencyKey} from "./idempotency-key.js";
+import {type DeclaredProjectFiles, describeProjectFiles} from "./project-files.js";
 import {
   type ProjectManagementFailure,
   ProjectManagementService,
@@ -114,6 +115,8 @@ export interface ArtifactRuntimeState extends ArtifactRuntime {
   readonly consent: ConsentState;
   /** Whether the page can also get the email address of the caller. */
   readonly emailGranted: boolean;
+  /** Null if the declaration does not name the capability projectFiles. */
+  readonly projectFiles: DeclaredProjectFiles | null;
   readonly usage: DocumentQuotaUsage;
   readonly viewer: RuntimeViewer;
 }
@@ -203,10 +206,19 @@ function makeArtifactRuntimeService(
         command.principal,
         runtime,
       );
+      const {projectFiles} = declaredCapabilities(runtime.declaration);
       const state: ArtifactRuntimeState = {
         ...runtime,
         consent: consent.state,
         emailGranted: consent.emailGranted,
+        projectFiles: projectFiles === undefined
+          ? null
+          : yield* describeProjectFiles(
+            visibility,
+            command.principal,
+            artifact.projectId,
+            projectFiles.artifacts,
+          ),
         usage: {
           ...usage,
           maximumDocumentBytes: limits.artifactBytes,
