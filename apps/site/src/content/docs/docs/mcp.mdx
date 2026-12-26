@@ -86,7 +86,7 @@ The agent returns the full-screen review link first so the recipient can view an
 
 ## Publish from an agent
 
-MCP carries metadata, small results, and small text files. `artifact_publish_text` publishes up to 50 text files with a total of at most 1 MiB in one call, and `artifact_edit_text` changes exact passages of one published text file. Other files use the staged upload API. For that API, an agent uses this sequence:
+MCP carries metadata, small results, and small text files. `artifact_publish_text` publishes up to 50 text files with a total of at most 1 MiB in one call, and `artifact_edit_text` changes exact passages of one published text file. `artifact_read_file` reads a published file in parts, and `artifact_copy_files` copies stored files between artifacts. Other files use the staged upload API. For that API, an agent uses this sequence:
 
 <Steps>
   <Step title="Read the limits">
@@ -130,7 +130,7 @@ opens its raw immutable content. Agents give people the Review URL.
 | Discovery | `artifact_capabilities` |
 | Projects | `project_list`, `project_create`, `project_rename`, `project_archive`, `project_unarchive` |
 | Artifacts | `artifact_list`, `artifact_get`, `artifact_open`, `artifact_version_list`, `artifact_diff` |
-| Publication | `artifact_create_upload`, `artifact_commit_upload`, `artifact_publish_text`, `artifact_edit_text` |
+| Publication | `artifact_create_upload`, `artifact_commit_upload`, `artifact_publish_text`, `artifact_edit_text`, `artifact_copy_files` |
 | Management | `artifact_set_visibility`, `artifact_set_tags`, `artifact_set_review_mode`, `artifact_set_runtime`, `artifact_restore_version`, `artifact_delete` |
 | Documents | `data_list`, `data_get`, `data_query`, `data_write`, `data_delete`, `data_profiles` |
 | Comments | `comment_list`, `comment_get`, `comment_create`, `comment_reply`, `comment_update`, `comment_resolve`, `comment_delete` |

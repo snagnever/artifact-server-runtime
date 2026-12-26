@@ -327,6 +327,8 @@ Start with a small, explicit tool surface:
 | `artifact_commit_upload` | Verify the manifest and publish an immutable version. Return the exact-version review URL as the primary human handoff, plus stable and raw links. |
 | `artifact_publish_text` | Publish 1 to 50 text files with a total of at most 1 MiB as a new artifact or a new version, with the same result as `artifact_commit_upload`. |
 | `artifact_edit_text` | Change exact passages of one text file of the current version and publish the result as a new version. |
+| `artifact_read_file` | Read one file of one version in bounded parts, as text or as base64. |
+| `artifact_copy_files` | Copy stored files from one version to a new version of another artifact, without a transfer of the bytes through MCP. |
 | `artifact_set_visibility` | Change between account-required and public-link access when permitted. A public link opens only the current version. Warn that public copies cannot be recalled and perform the configured CDN purge when returning to account-required. |
 | `artifact_set_tags` | Replace the artifact's normalized tag set without changing its saved files. |
 | `artifact_set_review_mode` | Set whether HTML Review opens the artifact in Annotate or Interact mode, without creating a version or changing saved files. |

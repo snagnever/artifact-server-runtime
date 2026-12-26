@@ -19,6 +19,7 @@ export const errorCodes = {
   documentTooLarge: "DOCUMENT_TOO_LARGE",
   contentBootstrapRejected: "CONTENT_BOOTSTRAP_REJECTED",
   contentNotPublic: "CONTENT_NOT_PUBLIC",
+  fileAlreadyExists: "FILE_ALREADY_EXISTS",
   fileNotEditable: "FILE_NOT_EDITABLE",
   fileNotFound: "FILE_NOT_FOUND",
   idempotencyConflict: "IDEMPOTENCY_CONFLICT",
@@ -206,15 +207,21 @@ export class FileNotFound extends Schema.TaggedError<FileNotFound>()(
   messageField,
 ) {}
 
+/** A copy names a path that the target already has, without `replace`. */
+export class FileAlreadyExists extends Schema.TaggedError<FileAlreadyExists>()(
+  "FileAlreadyExists",
+  messageField,
+) {}
+
 /** The file is not text, is not valid UTF-8, or is too large to edit. */
 export class FileNotEditable extends Schema.TaggedError<FileNotEditable>()(
   "FileNotEditable",
   messageField,
 ) {}
 
-/** Text files or edits that an agent sent break a documented rule. */
-export class InvalidTextInput extends Schema.TaggedError<InvalidTextInput>()(
-  "InvalidTextInput",
+/** Files, edits, or a file range that an agent sent break a documented rule. */
+export class InvalidFileInput extends Schema.TaggedError<InvalidFileInput>()(
+  "InvalidFileInput",
   messageField,
 ) {}
 
@@ -661,8 +668,9 @@ const artifactServerFailureSchema = Schema.Union([
   UploadNotFound,
   VersionNotFound,
   FileNotFound,
+  FileAlreadyExists,
   FileNotEditable,
-  InvalidTextInput,
+  InvalidFileInput,
   TextNotFound,
   TextNotUnique,
   ContentNotPublic,

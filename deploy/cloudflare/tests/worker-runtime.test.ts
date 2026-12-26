@@ -141,6 +141,35 @@ describe("Cloudflare Worker runtime", () => {
       {path: "index.html", sha256: textDigest("<h1>Second</h1>")},
       {path: "site.css", sha256: textDigest("h1{color:red}")},
     ]);
+
+    // Read a file in two parts, and copy it to another artifact.
+    const partSchema = z.object({content: z.string(), nextOffset: z.number().nullable()}).loose();
+    const file = {artifactId: created.artifact.id, path: "index.html"};
+    const start = await mcpTool("artifact_read_file", {...file, maximumBytes: 5}, partSchema);
+    const end = await mcpTool("artifact_read_file", {...file, offset: start.nextOffset}, partSchema);
+    expect([start.content, end.content, end.nextOffset]).toEqual(["<h1>S", "econd</h1>", null]);
+    const target = await mcpTool("artifact_publish_text", {
+      files: [{path: "index.html", text: "<h1>Target</h1>"}],
+      idempotencyKey: "d1-publish-text-target",
+      name: "D1 copy target",
+    }, versionSchema);
+    const copy = {
+      artifactId: target.artifact.id,
+      expectedCurrentVersionId: target.version.id,
+      files: [{fromPath: "site.css", toPath: "copied.css"}],
+      fromArtifactId: created.artifact.id,
+      fromVersionId: edited.version.id,
+      idempotencyKey: "d1-copy-files-first",
+    };
+    const copied = await mcpTool("artifact_copy_files", copy, versionSchema);
+    expect(copied).toMatchObject({replayed: false, version: {number: 2}});
+    expect(await mcpTool("artifact_copy_files", copy, versionSchema))
+      .toMatchObject({replayed: true, version: {id: copied.version.id}});
+    expect(await mcpTool(
+      "artifact_read_file",
+      {artifactId: target.artifact.id, path: "copied.css"},
+      partSchema,
+    )).toMatchObject({content: "h1{color:red}", nextOffset: null});
   }, 60_000);
 
   it("ART-012: a populated older D1 schema upgrades saved artifacts and retries to annotate", async () => {
