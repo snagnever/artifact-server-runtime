@@ -22,7 +22,7 @@ export function registerArtifactGuideTool(context: ToolGroupContext): void {
     {
       title: "Read a page guide",
       description:
-        "Read a short guide before you write or restyle an HTML page. The topic pages says what a page can load and what Review blocks: scripts of a CDN, web font stylesheets, localStorage, form submission, and links to other sites do not work there. The topic design helps with colors, type, layout, and themes. The topic check says how to look at the page before you give its link. Without a topic, the result is the list of topics. The guides are for you; write the page in the language of the user.",
+        "Read a short guide before you write or restyle an HTML page. The topic pages says what a page can load and what Review blocks: scripts of a CDN, web font stylesheets, localStorage, form submission, and links to other sites do not work there. The topic design helps with colors, type, layout, and themes. The topic themes has six ready sets of colors, charts helps with the form and the colors of a chart, and diagrams helps with a drawing in SVG. The topic check says how to look at the page before you give its link. Without a topic, the result is the list of topics. The guides are for you; write the page in the language of the user.",
       inputSchema: z.object({
         topic: z.enum(topics).optional()
           .describe("The guide to read. Leave it out for the list of topics."),

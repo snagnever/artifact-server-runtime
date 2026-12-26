@@ -154,6 +154,7 @@ import {registerArtifactGuideTool} from "./artifact-guide-tool.js";
 import {registerUploadedFileTools} from "./uploaded-file-tools.js";
 import {registerArtifactTextTools, textFileCapability} from "./artifact-text-tools.js";
 import {serverInstructions} from "./server-instructions.js";
+import {registerPaletteTool} from "./palette-tool.js";
 import type {ToolGroupContext} from "./tool-group.js";
 import {
   additiveWriteAnnotations,
@@ -1522,6 +1523,7 @@ export function createArtifactMcpServer(
     run: (effect) => runMcpApplicationEffect(dependencies, effect),
   };
   registerArtifactGuideTool(toolGroup);
+  registerPaletteTool(toolGroup);
   registerArtifactTextTools(toolGroup);
   registerArtifactFileTools(toolGroup);
   registerArtifactDataTools(toolGroup);

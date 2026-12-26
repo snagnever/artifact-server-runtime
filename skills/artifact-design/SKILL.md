@@ -15,6 +15,9 @@ Read only the guides that you need:
 | --- | --- |
 | [pages](references/pages.md) | Before you write any page. It says what a page can load and what Review blocks. |
 | [design](references/design.md) | Before you choose colors, type, and layout, or restyle a page. |
+| [themes](references/themes.md) | If the user has no design system and you want a ready set of colors and type. |
+| [charts](references/charts.md) | Before you draw a chart or a dashboard. |
+| [diagrams](references/diagrams.md) | Before you draw a flow, a structure, or a sequence. |
 | [check](references/check.md) | After you publish, before you give the link to the user. |
 
 To publish the page, use the `artifact-server` skill or the MCP tools of
@@ -29,4 +32,4 @@ Artifact Server.
 Write the page in the language of the user, unless the user asks for another
 language. These guides are in English only for you.
 
-The guides `design` and `check` contain adapted text. See [NOTICE.md](NOTICE.md).
+The guides `design`, `themes`, and `check` contain adapted text. See [NOTICE.md](NOTICE.md).

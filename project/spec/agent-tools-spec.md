@@ -163,12 +163,26 @@ A client puts the instructions of the server in the context of each conversation
 
 `artifact_guide` returns a guide for an agent that writes an HTML page. Its input is an optional `topic`. Without a topic, the result is the list of topics with the reason to read each one.
 
-- The topics are `pages` (what a page can load and what Review blocks), `design`, and `check` (how to look at the published page).
+- The topics are `pages` (what a page can load and what Review blocks), `design`, `themes`, `charts`, `diagrams`, and `check` (how to look at the published page).
 - The source of the texts is the skill in `skills/artifact-design/`. `pnpm build:guides` writes them into `src/mcp/artifact-guide-content.ts`, because the Cloudflare Worker has no file system. A test fails if the two differ.
 - One guide has at most 8 KiB. The result is the text of the guide, without structured content, so a client does not get it twice.
 - A guide describes this server. It does not tell an agent to use a function that Review blocks. A browser test checks each blocked function that the guide `pages` names.
 - The guides are in English and tell the agent to write the page in the language of the user.
 - `skills/artifact-design/NOTICE.md` names the source, the license, and the changes of adapted text.
+
+### Palette check
+
+`palette_check` receives a background, 1 to 12 colors as `#rrggbb`, and a kind. It stores nothing and reads no artifact.
+
+| Kind | Checks |
+| --- | --- |
+| `categorical` | Each color has a contrast of 3:1 with the background. Each pair of colors has a distance of at least 7.5 in each vision. |
+| `sequential` | The lightness changes by at least 6 for each step, in one direction. The strongest color has a contrast of 3:1. |
+| `text` | Each color has a contrast of 4.5:1. |
+
+The contrast is the one of WCAG 2.2. The simulation of protanopia, deuteranopia, and tritanopia uses the matrices of Machado, Oliveira, and Fernandes (2009). The distance is the Euclidean distance in Oklab, multiplied by 100. The minimum of 7.5 is the choice of this project: the colors of Okabe and Ito keep it.
+
+The colors in the guides `themes` and `charts` must pass this check. A test reads them from the guides.
 
 ## Conformance
 
@@ -184,5 +198,6 @@ A client puts the instructions of the server in the context of each conversation
 | `AGT-008` | Tell a subscribed agent about new comments. | PR 15 |
 | `AGT-009` | Keep the server instructions short and complete. | PR 34 |
 | `AGT-010` | Guide the agent that writes a page. | PR 35 |
+| `AGT-011` | Check the colors of a page. | PR 36 |
 
 `artifact_capabilities` lists a tool only after its pull request adds it. An agent then does not plan with a tool that the server does not have.
