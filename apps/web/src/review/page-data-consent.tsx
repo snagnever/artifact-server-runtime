@@ -2,6 +2,8 @@ import {useEffect, useState} from "react";
 
 import type {ArtifactRuntime, RuntimeAccess, RuntimeCapabilities} from "@/api/client";
 
+import type {DeviceUse} from "@/page-runtime/protocol";
+
 import {InspectorSection} from "./inspector-section.tsx";
 import type {PageDataSession} from "./use-page-data.ts";
 
@@ -23,11 +25,30 @@ const writers = {
   member: "Signed-in people can add documents, and change every document.",
 } satisfies Record<RuntimeAccess["write"], string>;
 
+const deviceWords = {
+  camera: {
+    effect: "The page can ask for a photo. You take each photo in Review and accept it before the page gets it.",
+    title: "Photos",
+  },
+  microphone: {
+    effect: "The page can ask for a recording. You record it in Review and accept it before the page gets it.",
+    title: "Recordings",
+  },
+  motion: {
+    effect: "The page can ask for the movement of this device. You can stop it at any time.",
+    title: "Movement",
+  },
+  speech: {
+    effect: "The page can ask for text from your speech. Your browser can send the audio to a service of its vendor.",
+    title: "Speech",
+  },
+} satisfies Record<DeviceUse, {readonly effect: string; readonly title: string}>;
+
 /** Name each capability that the page asks for, in words that say its effect. */
 function DeclaredCapabilities(
   {capabilities}: {readonly capabilities: RuntimeCapabilities},
 ) {
-  const {downloads, interface: panels, profile} = capabilities;
+  const {device, downloads, interface: panels, profile} = capabilities;
   if (Object.keys(capabilities).length === 0) return null;
   return (
     <ul className="as-page-data__list">
@@ -41,6 +62,12 @@ function DeclaredCapabilities(
           </span>
         </li>
       )}
+      {device?.use.map((use) => (
+        <li key={use}>
+          <strong>{deviceWords[use].title}</strong>
+          <span>{deviceWords[use].effect}</span>
+        </li>
+      ))}
       {downloads === undefined ? null : (
         <li>
           <strong>Files to save</strong>

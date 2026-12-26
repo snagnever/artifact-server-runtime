@@ -4,6 +4,7 @@ import {
   type ArtifactRuntime,
   type ArtifactRuntimeChange,
   type RuntimeDeclaration,
+  runtimeDeviceUses,
   runtimePanels,
   runtimeReadLevels,
   runtimeWriteLevels,
@@ -24,6 +25,7 @@ const storedDeclarationSchema: z.ZodType<RuntimeDeclaration> =
     z.object({data: storedDataSchema, version: z.literal(1)}),
     z.object({
       capabilities: z.object({
+        device: z.object({use: z.array(z.enum(runtimeDeviceUses))}).exactOptional(),
         downloads: z.object({}).strict().exactOptional(),
         interface: z.object({hide: z.array(z.enum(runtimePanels))}).exactOptional(),
         profile: z.object({email: z.boolean()}).exactOptional(),

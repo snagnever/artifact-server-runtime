@@ -8,6 +8,7 @@ import {
   type RuntimeCapabilityName,
   type RuntimeData,
   type RuntimeDeclaration,
+  runtimeDeviceUses,
   runtimePanels,
   runtimeReadLevels,
   runtimeWriteLevels,
@@ -27,6 +28,7 @@ export const availableCapabilities = [
   "profile",
   "downloads",
   "interface",
+  "device",
 ] as const satisfies readonly RuntimeCapabilityName[];
 
 /** The capabilities that also work for a person without an account. */
@@ -55,6 +57,14 @@ const dataSchema = Schema.Struct({
 const noSettings = Schema.Record(Schema.String, Schema.Never);
 
 const capabilitiesSchema = Schema.Struct({
+  device: Schema.optionalKey(Schema.Struct({
+    use: Schema.NonEmptyArray(Schema.Literals([
+      runtimeDeviceUses.camera,
+      runtimeDeviceUses.microphone,
+      runtimeDeviceUses.motion,
+      runtimeDeviceUses.speech,
+    ])),
+  })),
   downloads: Schema.optionalKey(noSettings),
   interface: Schema.optionalKey(Schema.Struct({
     hide: Schema.optionalKey(Schema.Array(Schema.Literals([
@@ -152,11 +162,14 @@ function canonicalData(
 
 /** Build the capabilities with sorted keys and with each default. */
 function canonicalCapabilities(
-  {downloads, interface: panels, profile}: typeof capabilitiesSchema.Type,
+  {device, downloads, interface: panels, profile}: typeof capabilitiesSchema.Type,
 ): RuntimeCapabilities {
   const capabilities: {
     -readonly [Name in RuntimeCapabilityName]?: Required<RuntimeCapabilities>[Name];
   } = {};
+  if (device !== undefined) {
+    capabilities.device = {use: [...new Set(device.use)].toSorted()};
+  }
   if (downloads !== undefined) capabilities.downloads = {};
   if (panels !== undefined) {
     capabilities.interface = {hide: [...new Set(panels.hide)].toSorted()};

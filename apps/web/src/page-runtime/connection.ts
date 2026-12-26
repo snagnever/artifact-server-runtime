@@ -2,11 +2,15 @@ import {z} from "zod";
 
 import {
   type ConnectionAnswer,
+  deviceUses,
   type JsonValue,
   maximumOpenRequests,
+  maximumRecordingSeconds,
   maximumRequestBytes,
+  type MotionSample,
   type PageErrorCode,
   pagePanels,
+  type PageMotionEvent,
   type PageResponse,
   type PageResult,
 } from "./protocol.ts";
@@ -39,6 +43,24 @@ const pageRequestSchema = z.discriminatedUnion("operation", [
   z.object({id: requestIdSchema, operation: z.literal("whoami")}).strict(),
   z.object({id: requestIdSchema, operation: z.literal("capabilities")}).strict(),
   z.object({id: requestIdSchema, operation: z.literal("profile.me")}).strict(),
+  z.object({id: requestIdSchema, operation: z.literal("device.takePhoto")}).strict(),
+  z.object({id: requestIdSchema, operation: z.literal("device.watchMotion")}).strict(),
+  z.object({id: requestIdSchema, operation: z.literal("device.unwatchMotion")}).strict(),
+  z.object({
+    id: requestIdSchema,
+    maximumSeconds: z.number().min(1).max(maximumRecordingSeconds).optional(),
+    operation: z.literal("device.recordAudio"),
+  }).strict(),
+  z.object({
+    id: requestIdSchema,
+    language: z.string().regex(/^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8}){0,4}$/u).optional(),
+    operation: z.literal("device.listen"),
+  }).strict(),
+  z.object({
+    id: requestIdSchema,
+    names: z.array(z.enum(deviceUses)).min(1).max(deviceUses.length),
+    operation: z.literal("device.request"),
+  }).strict(),
   z.object({
     content: z.instanceof(Blob),
     id: requestIdSchema,
@@ -134,6 +156,9 @@ export class PageRequestRefused extends Error {
   }
 }
 
+/** Send one movement to the page. Null ends the watch. */
+export type SendMotion = (motion: MotionSample | null) => void;
+
 /**
  * Answer the requests of one page on its port until the preview closes.
  *
@@ -141,7 +166,7 @@ export class PageRequestRefused extends Error {
  */
 export function connectPage(
   port: MessagePort,
-  perform: (request: PageRequest) => Promise<PageResult>,
+  perform: (request: PageRequest, sendMotion: SendMotion) => Promise<PageResult>,
 ): () => void {
   let lastId = 0;
   let openRequests = 0;
@@ -155,6 +180,10 @@ export function connectPage(
       response = {error: {code}, id, ok: false};
     }
     port.postMessage(response);
+  };
+  const sendMotion: SendMotion = (motion) => {
+    const event: PageMotionEvent = {motion};
+    port.postMessage(event);
   };
   const refuse = (id: number, code: PageErrorCode): Promise<void> =>
     answer(id, () => Promise.reject(new PageRequestRefused(code)));
@@ -173,7 +202,7 @@ export function connectPage(
     }
     openRequests += 1;
     try {
-      await answer(id, () => perform(request.data));
+      await answer(id, () => perform(request.data, sendMotion));
     } finally {
       openRequests -= 1;
     }
