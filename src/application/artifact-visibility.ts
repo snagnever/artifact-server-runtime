@@ -3,6 +3,7 @@ import {Brand, Context, Effect, Layer} from "effect";
 import {
   canSeeArtifact,
   type ContentHolder,
+  managesAsHolder,
   mayHoldContentSession,
   restrictedArtifactScope,
   type VisibilityFacts,
@@ -117,6 +118,14 @@ interface ArtifactVisibilityOperations {
     holderPrincipalId: string,
     artifact: VisibilityFacts,
   ) => Effect.Effect<void, ContentSessionRequired | ArtifactRepositoryFailure>;
+  /**
+   * Report whether the holder of an issued content session is the owner of the
+   * artifact or an administrator now.
+   */
+  readonly isManagingHolder: (
+    holderPrincipalId: string,
+    artifact: Pick<VisibilityFacts, "ownerPrincipalId">,
+  ) => Effect.Effect<boolean, ArtifactRepositoryFailure>;
   /**
    * Read the current version of an artifact for the holder of an issued live
    * session. A holder who may no longer read it gets ContentSessionRequired.
@@ -348,6 +357,16 @@ function makeArtifactVisibilityService(
     }
   });
 
+  const isManagingHolder = Effect.fn(
+    "ArtifactVisibilityService.isManagingHolder",
+  )(function*(
+    principalId: string,
+    artifact: Pick<VisibilityFacts, "ownerPrincipalId">,
+  ) {
+    const membership = yield* dependencies.directory.findMembership(principalId);
+    return managesAsHolder({membership, principalId}, artifact);
+  });
+
   const requireCurrentVersionForHolder = Effect.fn(
     "ArtifactVisibilityService.requireCurrentVersionForHolder",
   )(function*(holderPrincipalId: string, projectId: string, artifactId: string) {
@@ -361,6 +380,7 @@ function makeArtifactVisibilityService(
     findReplayedPublication,
     findVersion,
     findVersionOf,
+    isManagingHolder,
     listVersions,
     listingScope: restrictedArtifactScope,
     requireArtifact,

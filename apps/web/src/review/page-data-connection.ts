@@ -6,7 +6,11 @@ import {
   PageRequestRefused,
   type SendMotion,
 } from "@/page-runtime/connection";
-import type {DeviceUse, PageResult} from "@/page-runtime/protocol";
+import {
+  type DeviceUse,
+  maximumUploadBytes,
+  type PageResult,
+} from "@/page-runtime/protocol";
 import {saveDownload} from "@/page-runtime/downloads";
 import {type DeviceRequest, neededUses, useDevice} from "./page-device-requests.ts";
 import type {PageActions} from "./use-page-actions.ts";
@@ -81,6 +85,15 @@ async function callServer(
       const {visitorIds} = request;
       return (await api.people(projectId, artifactId, {visitorIds})).people;
     }
+    case "files.delete":
+      return api.deleteFile(projectId, artifactId, request.fileId);
+    case "files.list":
+      return api.files(projectId, artifactId, request);
+    case "files.upload":
+      if (request.content.size > maximumUploadBytes) {
+        throw new PageRequestRefused("too_large");
+      }
+      return api.uploadFile(projectId, artifactId, request);
     default:
       return callDocuments(artifact, request);
   }

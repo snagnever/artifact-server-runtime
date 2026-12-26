@@ -25,6 +25,9 @@ export const maximumRequestBytes = 300 * 1024;
 /** The largest file that a page can offer. */
 export const maximumDownloadBytes = 50 * 1024 * 1024;
 
+/** The largest file that a page can store in its artifact. */
+export const maximumUploadBytes = 20 * 1024 * 1024;
+
 /** The functions of a device that Review can use for a page. */
 export const deviceUses = ["camera", "microphone", "motion", "speech"] as const;
 
@@ -75,6 +78,7 @@ export type PageErrorCode =
   | "consent_required"
   | "declined"
   | "failed"
+  | "file_refused"
   | "invalid_request"
   | "not_declared"
   | "not_found"
@@ -110,6 +114,17 @@ export interface PageDocument {
   readonly value: DocumentValue;
 }
 
+/** One stored file as a page receives it. `author` is a visitor ID. */
+export interface PageFile {
+  readonly author: string;
+  readonly createdAt: string;
+  readonly id: string;
+  readonly mediaType: string;
+  readonly name: string;
+  readonly sha256: string;
+  readonly size: number;
+}
+
 /** Another person as a page receives it. */
 export interface PagePerson {
   readonly name: string;
@@ -129,6 +144,7 @@ export type PageResult =
   | Readonly<Partial<Record<DeviceUse, DevicePermission>>>
   | {readonly text: string}
   | {readonly name: string; readonly size: number}
+  | PageFile
   | PageSelf
   | readonly PagePerson[]
   | readonly string[]
@@ -136,6 +152,7 @@ export type PageResult =
   | Pick<PageDocument, "collection" | "id" | "revision" | "updatedAt">
   | {readonly documents: readonly PageDocument[]; readonly nextCursor: string | null}
   | {readonly existed: boolean}
+  | {readonly files: readonly PageFile[]; readonly nextCursor: string | null}
   | {readonly manager: boolean; readonly visitorId: string | null};
 
 /** One condition of a query. */
@@ -169,6 +186,18 @@ export type PageOperation =
     readonly name: string;
     readonly operation: "downloads.save";
   }
+  | {
+    readonly content: Blob;
+    readonly mediaType: string;
+    readonly name: string;
+    readonly operation: "files.upload";
+  }
+  | {
+    readonly cursor?: string | undefined;
+    readonly limit?: number | undefined;
+    readonly operation: "files.list";
+  }
+  | {readonly fileId: string; readonly operation: "files.delete"}
   | {readonly operation: "interface.open"; readonly panel: string}
   | {readonly operation: "profile.find"; readonly text: string}
   | {readonly operation: "profile.get"; readonly visitorIds: readonly string[]}

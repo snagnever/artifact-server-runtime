@@ -390,6 +390,11 @@ data_batch
 data_replace_text
 data_delete
 data_profiles
+file_upload
+file_list
+file_read
+file_copy
+file_delete
 artifact_version_list
 artifact_diff
 artifact_restore_version

@@ -1,6 +1,6 @@
 # Artifact runtime capabilities
 
-**Status:** Queries (`RTM-008`), batches (`RTM-009`), version 2 of the declaration (`RTM-013`), the person (`RTM-014`), downloads and the interface (`RTM-015`), and the device (`RTM-016`) are implemented. Each other requirement of this document is specified.
+**Status:** Queries (`RTM-008`), batches (`RTM-009`), version 2 of the declaration (`RTM-013`), the person (`RTM-014`), downloads and the interface (`RTM-015`), the device (`RTM-016`), and uploaded files (`RTM-017`) are implemented. Each other requirement of this document is specified.
 **Owner:** Artifact runtime
 **Companion documents:** [Artifact runtime data](./artifact-runtime-spec.md), [Agent tools](./agent-tools-spec.md), [Conformance ledger](./conformance.yml), [Decision 0039](./decisions/0039-agent-text-tools-and-page-capabilities.md)
 
@@ -209,15 +209,19 @@ A file belongs to the artifact, not to a version. It has a random ID, a name, a 
 | Files | 5,000 | 5,000 |
 | Total size | 1 GiB | 100 MiB |
 
+`ARTIFACT_SERVER_FILE_SIZE_LIMIT_BYTES`, `ARTIFACT_SERVER_FILE_COUNT_LIMIT`, and `ARTIFACT_SERVER_FILE_TOTAL_LIMIT_BYTES` change the limits.
+
 - `files.upload(blob, {name})`, `files.list({cursor})`, `files.delete(id)`, and `files.url(id)` are the page calls. The access levels of a shared collection apply to `read` and `write`.
 - The page shows a file at `/.artifactserver/files/ID` on its own content host. The content policy of the page already allows that host. The lease of the page authorizes the read, and the host stays read-only.
+- `POST /api/v1/artifacts/:artifactId/files` stores the body of the request. The header `X-File-Name` has the name with percent-encoding, so that the name is not in an access log. `GET` on the same address lists the files, and `DELETE` on `/files/:fileId` deletes one.
+- With `read` `public` and a public link, a person without an account can list and open the files.
 - Only images, audio, video, PDF, and plain text open in the browser. The server sends each other type as a download with `application/octet-stream`. Each answer has `nosniff` and a content policy that allows no script.
-- The server refuses an SVG file with a script, an event attribute, `foreignObject`, or an external reference. The error is `FILE_REFUSED`. It does not change a file.
-- The database enforces the limits as it does for documents. A file above a limit leaves no record.
-- Deletion of a file or of the artifact ends each access to it.
+- The server refuses an SVG file with a script, an event attribute, `foreignObject`, or an external reference. The error is `FILE_REFUSED`. It does not change a file. The check accepts only well-formed SVG in UTF-8, without entities.
+- The database enforces the limits as it does for documents. A file above a limit leaves no record. The server reserves the record and the space before it stores the bytes, and removes both after a failure.
+- Deletion of a file or of the artifact ends each access to it. The blob store keeps the bytes, as it does for a deleted version.
 - Backups include the records and the bytes.
 
-The MCP tools are `file_upload`, `file_list`, `file_read`, `file_copy`, and `file_delete`. `file_upload` returns an upload plan with a grant, as `artifact_create_upload` does. `file_read` has the rules of `artifact_read_file`.
+The MCP tools are `file_upload`, `file_list`, `file_read`, `file_copy`, and `file_delete`. `file_upload` returns an upload plan with a grant, as `artifact_create_upload` does. The grant sends one file to `PUT /api/v1/artifacts/:artifactId/files/:fileId/content`, one time, within one hour. Until then, the planned file counts against the quota and no list shows it. `file_read` has the rules of `artifact_read_file`.
 
 ### Comments
 

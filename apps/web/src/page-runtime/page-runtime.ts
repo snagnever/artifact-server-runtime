@@ -79,6 +79,13 @@ interface PageRuntime {
   readonly downloads: {
     readonly save: (file: OfferedFile) => Promise<PageResult>;
   };
+  readonly files: {
+    readonly delete: (fileId: string) => Promise<PageResult>;
+    readonly list: (options?: ListOptions) => Promise<PageResult>;
+    readonly upload: (file: Blob, options?: {readonly name?: string}) => Promise<PageResult>;
+    /** The address of a file on the content host of the page. */
+    readonly url: (fileId: string) => string;
+  };
   readonly interface: {
     readonly open: (panel: string) => Promise<PageResult>;
   };
@@ -198,7 +205,7 @@ function openConnection(): PageConnection {
       // The page can change its value while the request waits.
       snapshot = JSON.parse(JSON.stringify(message));
       // JSON has no form for a file, and a page cannot change a `Blob`.
-      if (message.operation === "downloads.save") {
+      if (message.operation === "downloads.save" || message.operation === "files.upload") {
         const plain: typeof message = JSON.parse(JSON.stringify(message));
         snapshot = {...plain, content: message.content};
       }
@@ -279,6 +286,22 @@ function createRuntime({receiveMotion, send}: PageConnection): PageRuntime {
           operation: "downloads.save",
         });
       },
+    }),
+    files: Object.freeze({
+      delete: (fileId: string) => send({fileId, operation: "files.delete"}),
+      list: ({cursor, limit}: ListOptions = {}) =>
+        send({cursor: cursor ?? undefined, limit, operation: "files.list"}),
+      upload: async (file: Blob, {name}: {readonly name?: string} = {}) => {
+        if (!(file instanceof Blob)) throw new PageDataError("invalid_request");
+        return send({
+          content: file,
+          mediaType: file.type,
+          name: name ?? (file instanceof File ? file.name : ""),
+          operation: "files.upload",
+        });
+      },
+      url: (fileId: string) =>
+        new URL(`/.artifactserver/files/${encodeURIComponent(fileId)}`, document.baseURI).href,
     }),
     interface: Object.freeze({
       open: (panel: string) => send({operation: "interface.open", panel}),

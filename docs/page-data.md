@@ -96,7 +96,7 @@ A version 2 declaration has the same `data` field and can also name capabilities
 }
 ```
 
-`data` and `capabilities` are optional. Review lists each capability in its question. Name only the capabilities that the page needs. A change from version 1 to version 2 is a new declaration, so Review asks each person again. `await window.artifactServer.capabilities()` returns the names that the page can use. In the public viewer, only `downloads` is available.
+`data` and `capabilities` are optional. Review lists each capability in its question. Name only the capabilities that the page needs. A change from version 1 to version 2 is a new declaration, so Review asks each person again. `await window.artifactServer.capabilities()` returns the names that the page can use. In the public viewer, only `downloads` and `files` are available.
 
 ### The person
 
@@ -135,6 +135,32 @@ await window.artifactServer.downloads.save({
 - Only one confirmation can be open. A second one fails with `conflict`.
 - It also works in the public viewer. An artifact with a public link and `downloads` opens in the viewer.
 
+### Files in the artifact
+
+With `"files": {"read": "member", "write": "author"}`, a page stores files, such as photos, in the artifact. The levels are the ones of a shared collection.
+
+```js
+const {files} = window.artifactServer;
+
+const {id} = await files.upload(input.files[0]);
+image.src = files.url(id);
+```
+
+| Call | Result |
+| --- | --- |
+| `files.upload(blob, {name})` | `{id, name, mediaType, size, sha256, author, createdAt}`. `name` is optional for a `File`. |
+| `files.list({limit, cursor})` | `{files, nextCursor}`, with the newest file first. A page has 50 files by default and at most 200. |
+| `files.delete(id)` | `{existed}`. |
+| `files.url(id)` | The address of the file for `<img>`, `<video>`, `<audio>`, or `fetch`. It is not a promise. |
+
+- Store the ID in a document, not the address. The address changes when the person opens the artifact again.
+- One file has at most 20 MiB, unless the operator sets another limit. An artifact has at most 5,000 files with a total of 1 GiB, or 100 MiB on Cloudflare.
+- Images, audio, video, PDF, and plain text open in the browser. The browser downloads each other type. An HTML file never runs.
+- The server refuses an SVG file with a script, an event attribute, `foreignObject`, or an external reference. The code is `file_refused`.
+- With `write` `author`, a person can delete only the files that they uploaded. The owner and the administrators can delete each file.
+- With `read` `public` and a public link, a person without an account can list and see the files.
+- An uploaded file belongs to the artifact and not to a version.
+
 ### The panels of Review
 
 With `"interface": {"hide": []}`, `interface.open(panel)` opens the panel `share`, `comments`, or `people` of Review. `people` shows who can open the artifact.
@@ -167,7 +193,7 @@ A person without an account can read a collection with `read` `public`:
 2. Give the artifact a public link.
 3. Share the artifact link, `/artifacts/:artifactId`. It opens the public viewer at `/view/:artifactId`.
 
-In the viewer, a page can call `list`, `query`, and `get` for `public` collections. `query` fails with `too_large` if the collection has more than about 4,000 documents or 4 MiB. `whoami` returns `{visitorId: null, manager: false}`, also for a signed-in person. Each other operation fails with `access_denied`, so show the controls that write only if `visitorId` is not `null`. Open links to other sites in a new tab with `target="_blank"`.
+In the viewer, a page can call `list`, `query`, and `get` for `public` collections, and `files.list` and `files.url` if `files` has `read` `public`. `query` fails with `too_large` if the collection has more than about 4,000 documents or 4 MiB. `whoami` returns `{visitorId: null, manager: false}`, also for a signed-in person. Each other operation fails with `access_denied`, so show the controls that write only if `visitorId` is not `null`. Open links to other sites in a new tab with `target="_blank"`.
 
 Everyone who has the link can read each document of a `public` collection. If you remove the public link, the viewer and its data stop.
 
@@ -184,7 +210,8 @@ A failed promise has an error with one of these codes in `code`:
 | `unavailable` | The page is not in Review or in the public viewer, the artifact has no declaration, the preview in Review opened another page, or the artifact is not available any more. |
 | `not_declared` | The declaration does not name the collection, the personal area, or the capability. |
 | `access_denied` | The access level does not allow the operation. |
-| `not_found` | The document does not exist. |
+| `not_found` | The document or the file does not exist. |
+| `file_refused` | The server does not store this SVG file, because it can run code or load another resource. |
 | `conflict` | `expectedRevision` is not the current revision, or another confirmation is open. |
 | `quota_exceeded` | The artifact has no space for the write. |
 | `too_large` | The document, the file, or the request is too large, or a query in the public viewer must read too many documents. |
@@ -195,7 +222,7 @@ A failed promise has an error with one of these codes in `code`:
 
 These limits apply in Review. A page cannot submit a `<form>`, and the `submit` event does not occur. Use a button with `type="button"` and its `click` event. `alert`, `confirm`, `prompt`, and `localStorage` do not work there either. A download link of the page does not work, so use [`downloads.save`](#files-to-save).
 
-A page of an artifact with a declaration can load images, fonts, and media only from the files of its own version, `data:`, and `blob:`. It cannot embed a page of another artifact. This stops the page from sending documents to another host. Publish each image and font with the artifact.
+A page of an artifact with a declaration can load images, fonts, and media only from the files of its own version, its [uploaded files](#files-in-the-artifact), `data:`, and `blob:`. It cannot embed a page of another artifact. This stops the page from sending documents to another host. Publish each image and font with the artifact.
 
 Review connects the first page that it opens. If the page navigates to another page, or reloads itself, the new page has no connection. Open the artifact again to connect.
 

@@ -29,26 +29,32 @@ export const availableCapabilities = [
   "downloads",
   "interface",
   "device",
+  "files",
 ] as const satisfies readonly RuntimeCapabilityName[];
 
 /** The capabilities that also work for a person without an account. */
-export const publicViewerCapabilities: readonly RuntimeCapabilityName[] = ["downloads"];
+export const publicViewerCapabilities: readonly RuntimeCapabilityName[] = [
+  "downloads",
+  "files",
+];
+
+const accessSchema = Schema.Struct({
+  read: Schema.Literals([
+    runtimeReadLevels.public,
+    runtimeReadLevels.member,
+    runtimeReadLevels.manager,
+  ]),
+  write: Schema.Literals([
+    runtimeWriteLevels.member,
+    runtimeWriteLevels.author,
+    runtimeWriteLevels.manager,
+  ]),
+});
 
 const dataSchema = Schema.Struct({
   collections: Schema.Record(
     Schema.String.check(Schema.isPattern(runtimeCollectionName)),
-    Schema.Struct({
-      read: Schema.Literals([
-        runtimeReadLevels.public,
-        runtimeReadLevels.member,
-        runtimeReadLevels.manager,
-      ]),
-      write: Schema.Literals([
-        runtimeWriteLevels.member,
-        runtimeWriteLevels.author,
-        runtimeWriteLevels.manager,
-      ]),
-    }),
+    accessSchema,
   ),
   personal: Schema.optionalKey(Schema.Boolean),
 });
@@ -66,6 +72,7 @@ const capabilitiesSchema = Schema.Struct({
     ])),
   })),
   downloads: Schema.optionalKey(noSettings),
+  files: Schema.optionalKey(accessSchema),
   interface: Schema.optionalKey(Schema.Struct({
     hide: Schema.optionalKey(Schema.Array(Schema.Literals([
       runtimePanels.comments,
@@ -162,7 +169,7 @@ function canonicalData(
 
 /** Build the capabilities with sorted keys and with each default. */
 function canonicalCapabilities(
-  {device, downloads, interface: panels, profile}: typeof capabilitiesSchema.Type,
+  {device, downloads, files, interface: panels, profile}: typeof capabilitiesSchema.Type,
 ): RuntimeCapabilities {
   const capabilities: {
     -readonly [Name in RuntimeCapabilityName]?: Required<RuntimeCapabilities>[Name];
@@ -171,6 +178,9 @@ function canonicalCapabilities(
     capabilities.device = {use: [...new Set(device.use)].toSorted()};
   }
   if (downloads !== undefined) capabilities.downloads = {};
+  if (files !== undefined) {
+    capabilities.files = {read: files.read, write: files.write};
+  }
   if (panels !== undefined) {
     capabilities.interface = {hide: [...new Set(panels.hide)].toSorted()};
   }

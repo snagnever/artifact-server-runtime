@@ -98,6 +98,10 @@ function singleFailureResponse(
       return {code: errorCodes.dataQuotaExceeded, message: failure.message, status: 409};
     case "DocumentTooLarge":
       return {code: errorCodes.documentTooLarge, message: failure.message, status: 413};
+    case "FileRefused":
+      return {code: errorCodes.fileRefused, message: failure.message, status: 422};
+    case "FileTooLarge":
+      return {code: errorCodes.fileTooLarge, message: failure.message, status: 413};
     case "InvalidManifestPath":
       return {code: errorCodes.invalidManifestPath, message: failure.message, status: 422};
     case "IdempotencyConflict":

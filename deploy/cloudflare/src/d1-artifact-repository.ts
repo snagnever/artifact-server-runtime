@@ -3138,6 +3138,8 @@ export function createD1ArtifactRepository(
             artifactActionKinds.delete,
             artifact.accessSetting,
           ),
+          database.prepare("DELETE FROM artifact_files WHERE artifact_id = ?")
+            .bind(command.artifactId),
           database.prepare("DELETE FROM artifact_documents WHERE artifact_id = ?")
             .bind(command.artifactId),
           database.prepare(

@@ -5705,7 +5705,8 @@ requirements:
       behavior: {id: RTM-017-B, description: "A person uploads an image that appears after a reload, and an agent uploads, lists, reads, copies, and deletes files."}
       failure: {id: RTM-017-F, description: "An SVG file with a script or an external reference, a file above a limit, and a write without access are refused; an HTML file never runs; and a deleted file is not available at its earlier address."}
     deployments: *all
-    status: specified
+    status: implementing
+    proof_gap: RTM-017-B passes in Chromium for the person and through MCP on SQLite for the agent. RTM-017-F passes over HTTP. The storage rules pass on SQLite, Postgres, and local D1. Other browsers and live deployments have no evidence.
     depends_on: [RTM-013, RTM-003, AUTH-013, CNT-004, PUB-014]
     evidence: []
 

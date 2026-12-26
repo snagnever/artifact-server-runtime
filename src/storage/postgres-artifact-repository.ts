@@ -1768,6 +1768,9 @@ export class PostgresArtifactRepository implements
           WHERE installation_id = ${installationId}
             AND artifact_id = ${command.artifactId}
           FOR UPDATE`;
+        yield* sql`DELETE FROM artifact_files
+          WHERE installation_id = ${installationId}
+            AND artifact_id = ${command.artifactId}`;
         yield* sql`DELETE FROM artifact_documents
           WHERE installation_id = ${installationId}
             AND artifact_id = ${command.artifactId}`;

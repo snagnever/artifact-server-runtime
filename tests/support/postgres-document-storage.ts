@@ -6,6 +6,7 @@ import {SqlClient} from "effect/unstable/sql/SqlClient";
 import {PostgresArtifactDataRepository} from "../../src/storage/postgres-artifact-data-repository.js";
 import {PostgresArtifactRepository} from "../../src/storage/postgres-artifact-repository.js";
 import {PostgresDatabase} from "../../src/storage/postgres-database.js";
+import {PostgresUploadedFileRepository} from "../../src/storage/postgres-uploaded-file-repository.js";
 import {PostgresIdentityRepository} from "../../src/storage/postgres-identity-repository.js";
 import {
   documentInstallationId,
@@ -47,6 +48,10 @@ export function attachPostgresDocumentStorage(databaseUrl: string): DocumentStor
       return {
         close: () => database.close(),
         documents: new PostgresArtifactDataRepository(
+          database,
+          documentInstallationId,
+        ),
+        files: new PostgresUploadedFileRepository(
           database,
           documentInstallationId,
         ),

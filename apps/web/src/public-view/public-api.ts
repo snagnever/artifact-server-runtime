@@ -39,6 +39,19 @@ const documentPageSchema = z.object({
   nextCursor: z.string().nullable(),
 }).strict();
 
+const filePageSchema = z.object({
+  files: z.array(z.object({
+    author: z.string(),
+    createdAt: z.string(),
+    id: z.string(),
+    mediaType: z.string(),
+    name: z.string(),
+    sha256: z.string(),
+    size: z.number(),
+  }).strict()),
+  nextCursor: z.string().nullable(),
+}).strict();
+
 const errorSchema = z.object({error: z.object({code: z.string()}).loose()});
 
 async function read<Schema extends z.ZodType>(
@@ -78,6 +91,9 @@ export async function performPublicly(
     if (!capabilities.includes("downloads")) throw new PageRequestRefused("not_declared");
     return saveDownload(confirmations, request);
   }
+  if (request.operation === "files.list") {
+    return read(artifactId, `/files?${pageQuery(request)}`, filePageSchema);
+  }
   const isRead = request.operation === "get" || request.operation === "list" ||
     request.operation === "query";
   if (!isRead || request.scope === "personal") {
@@ -99,8 +115,17 @@ export async function performPublicly(
       method: "POST",
     });
   }
+  return read(artifactId, `${collection}?${pageQuery(request)}`, documentPageSchema);
+}
+
+function pageQuery(
+  {cursor, limit}: {
+    readonly cursor?: string | undefined;
+    readonly limit?: number | undefined;
+  },
+): URLSearchParams {
   const query = new URLSearchParams();
-  if (request.cursor !== undefined) query.set("cursor", request.cursor);
-  if (request.limit !== undefined) query.set("limit", String(request.limit));
-  return read(artifactId, `${collection}?${query}`, documentPageSchema);
+  if (cursor !== undefined) query.set("cursor", cursor);
+  if (limit !== undefined) query.set("limit", String(limit));
+  return query;
 }

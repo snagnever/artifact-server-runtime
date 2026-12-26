@@ -44,6 +44,7 @@ import type {ArtifactDataService} from "../application/artifact-data.js";
 import {createArtifactDataLayer} from "./create-artifact-data-layer.js";
 import {createPageCapabilityLayer} from "./create-page-capability-layer.js";
 import type {ArtifactCapabilityService} from "../application/artifact-capability.js";
+import type {UploadedFileService} from "../application/uploaded-files.js";
 import type {ArtifactPeopleService} from "../application/artifact-people.js";
 import {
   type ArtifactRuntimeDependencies,
@@ -149,6 +150,7 @@ import type {
   ProjectRepository,
   SourceBindingRepository,
   StagedUploadRepository,
+  UploadedFileRepository,
   StagingStore,
 } from "../core/ports.js";
 import type {GroupRolePolicy} from "../core/group-role-policy.js";
@@ -191,6 +193,8 @@ export interface ApplicationAdapters {
   readonly documentLimits?: DocumentLimits;
   /** Persistence for the documents of artifacts. */
   readonly documents: ArtifactDataRepository;
+  /** Persistence for the records of uploaded files. */
+  readonly files: UploadedFileRepository;
   readonly ids: IdGenerator;
   readonly identityRepository: IdentityRepository;
   readonly installationId: string;
@@ -247,6 +251,7 @@ export function createApplicationLayer(
   | ArtifactCapabilityService
   | ArtifactDataService
   | ArtifactPeopleService
+  | UploadedFileService
   | AuthenticationService
   | ArtifactCommentService
   | ArtifactManagementService
@@ -1201,8 +1206,26 @@ export function createApplicationLayer(
   }).pipe(
     Layer.provideMerge(Layer.mergeAll(policyLayer, projectLayer)),
   );
+  const readStoredRange = (
+    entry: Pick<ManifestEntry, "sha256" | "size">,
+    range: BlobByteRange,
+  ) => Effect.tryPromise({
+    try: () => readBlobRange(adapters.blobs, entry, range),
+    catch: (cause) => new BlobStorageFailure({cause, operation: "open"}),
+  });
   const capabilityLayer = createPageCapabilityLayer({
     documents: adapters.documents,
+    files: adapters.files,
+    fileSupport: {
+      blobs: {
+        put: (write) => publishDependencies.blobs.put(write),
+        readRange: readStoredRange,
+      },
+      clock,
+      ids: adapters.ids,
+      limits: documentLimits,
+      secrets: stagedDependencies.secrets,
+    },
     identityRepository: adapters.identityRepository,
     installationId: adapters.installationId,
     runtimes: adapters.repository,
@@ -1289,12 +1312,7 @@ export function createApplicationLayer(
     comparisonDependencies,
   ).pipe(Layer.provideMerge(Layer.mergeAll(policyLayer, projectLayer)));
   const fileLayer = ArtifactFileService.layer({
-    blobs: {
-      readRange: (entry, range) => Effect.tryPromise({
-        try: () => readBlobRange(adapters.blobs, entry, range),
-        catch: (cause) => new BlobStorageFailure({cause, operation: "open"}),
-      }),
-    },
+    blobs: {readRange: readStoredRange},
   }).pipe(
     Layer.provideMerge(Layer.mergeAll(policyLayer, projectLayer, publishLayer)),
   );
@@ -1423,7 +1441,7 @@ async function readBlobBytes(
 
 async function readBlobRange(
   blobs: BlobStore,
-  entry: ManifestEntry,
+  entry: Pick<ManifestEntry, "sha256" | "size">,
   range: BlobByteRange,
 ): Promise<Uint8Array> {
   const opened = await blobs.openRange(entry.sha256, range);

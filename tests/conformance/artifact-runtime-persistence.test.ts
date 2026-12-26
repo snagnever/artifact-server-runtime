@@ -118,6 +118,7 @@ describe("artifact runtime persistence", () => {
     try {
       database.exec(`
         DROP TABLE artifact_document_batches;
+        DROP TABLE artifact_files;
         DROP TABLE artifact_documents;
         DROP TABLE artifact_visitors;
         DROP TABLE artifact_runtime_changes;
@@ -139,8 +140,13 @@ describe("artifact runtime persistence", () => {
     try {
       database.exec(`
         DROP TABLE artifact_document_batches;
+        DROP TABLE artifact_files;
         DROP TABLE artifact_documents;
         DROP TABLE artifact_visitors;
+        ALTER TABLE artifact_runtime DROP COLUMN maximum_file_bytes;
+        ALTER TABLE artifact_runtime DROP COLUMN maximum_file_count;
+        ALTER TABLE artifact_runtime DROP COLUMN file_bytes;
+        ALTER TABLE artifact_runtime DROP COLUMN file_count;
         ALTER TABLE artifact_runtime DROP COLUMN maximum_document_bytes;
         ALTER TABLE artifact_runtime DROP COLUMN maximum_document_count;
         ALTER TABLE artifact_runtime DROP COLUMN document_bytes;

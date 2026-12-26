@@ -67,6 +67,7 @@ import {
   type ArtifactComparison,
   CompareArtifactService,
 } from "../application/compare-artifact.js";
+import {UploadedFileService} from "../application/uploaded-files.js";
 import {
   ContentAccessService,
   isPreviewLeaseToken,
@@ -145,7 +146,17 @@ import {
   signInDeniedPageHeaders,
   signInDeniedPageHtml,
 } from "./sign-in-denied-page.js";
-import {registerPageCapabilityRoutes} from "./page-capability-routes.js";
+import {
+  type PageCapabilityRouteContext,
+  registerPageCapabilityRoutes,
+} from "./page-capability-routes.js";
+import {
+  plannedFileRoutePattern,
+  registerUploadedFileRoutes,
+  requestedFileId,
+  requestedFilePage,
+  uploadedFileHeaders,
+} from "./uploaded-file-routes.js";
 import {
   isBrowserDocumentNavigation,
   permitsSpaEntryFallback,
@@ -244,7 +255,7 @@ const contentTokenSchema = z
   .min(16)
   .max(100)
   .regex(/^[A-Za-z0-9_-]+$/u);
-/** The only route an upload grant opens: one file of one staged upload. */
+/** One route that an upload grant opens: one file of one staged upload. */
 const uploadFileRoutePattern = /^\/api\/v1\/uploads\/[^/]+\/files\/[^/]+$/u;
 
 const bearerSchema = z
@@ -832,6 +843,13 @@ export function createHttpApp(
       if (requestUrl.pathname === pageRuntimePath && isReadMethod(context.req.method)) {
         return serveWebAsset(context, dependencies, "/page-runtime.js", "page-runtime");
       }
+      const fileId = requestedFileId(requestUrl.pathname);
+      if (
+        fileId !== null && isReadMethod(context.req.method) &&
+        !isLiveContentToken(contentToken)
+      ) {
+        return serveUploadedFile(context, contentToken, fileId, dependencies);
+      }
       if (isPreviewLeaseToken(contentToken)) {
         return servePreviewLeaseContent(
           context,
@@ -970,6 +988,20 @@ export function createHttpApp(
     });
   });
 
+  app.get(`${publicArtifactRoute}/files`, async (context) =>
+    context.json(
+      await runHttpApplicationEffect(
+        context,
+        dependencies,
+        UploadedFileService.use((files) =>
+          files.listPublicFiles({
+            ...requestedFilePage(context.req.query()),
+            artifactId: context.req.param("artifactId"),
+          })
+        ),
+      ),
+    ));
+
   app.get(`${publicArtifactRoute}/data/shared/:collection`, async (context) => {
     const {cursor, limit} = documentPageQuerySchema.parse(context.req.query());
     const page = await runHttpApplicationEffect(
@@ -1077,7 +1109,8 @@ export function createHttpApp(
       if (isUploadGrantToken(parsed.data)) {
         if (
           context.req.method !== "PUT"
-          || !uploadFileRoutePattern.test(context.req.path)
+          || !(uploadFileRoutePattern.test(context.req.path)
+            || plannedFileRoutePattern.test(context.req.path))
         ) {
           throw new AuthenticationRequired({
             message: "A valid upload grant is required.",
@@ -2600,7 +2633,7 @@ export function createHttpApp(
     },
   );
 
-  registerPageCapabilityRoutes(app, {
+  const pageCapabilityContext: PageCapabilityRouteContext = {
     boundedJsonBody,
     run: (context, effect) =>
       runHttpApplicationEffect(context, dependencies, effect),
@@ -2609,7 +2642,9 @@ export function createHttpApp(
       principal: context.get("principal"),
       projectId: requestedProjectId(context),
     }),
-  });
+  };
+  registerPageCapabilityRoutes(app, pageCapabilityContext);
+  registerUploadedFileRoutes(app, pageCapabilityContext);
 
   app.use(`${artifactDataRoute}/*`, async (context, next) => {
     await next();
@@ -4225,6 +4260,56 @@ async function serveVersionContent(
     content,
     publiclyCacheable,
     false,
+    dependencies,
+  );
+}
+
+/** Deliver one uploaded file on a content host of its artifact. */
+async function serveUploadedFile(
+  context: Context<HttpEnvironment>,
+  contentToken: string,
+  fileId: string,
+  dependencies: HttpAppDependencies,
+): Promise<Response> {
+  const file = await runHttpApplicationEffect(
+    context,
+    dependencies,
+    Effect.gen(function*() {
+      const contentAccess = yield* ContentAccessService;
+      const host = yield* contentAccess.authorizeFileHost(
+        isPreviewLeaseToken(contentToken)
+          ? {
+            kind: "lease",
+            token: Redacted.make(contentToken, {label: "preview-lease-token"}),
+          }
+          : {
+            contentToken,
+            kind: "version",
+            sessionToken: contentSessionToken(context.req.header("cookie")),
+          },
+      );
+      if (host === null) return null;
+      const files = yield* UploadedFileService;
+      return yield* files.findHostedFile(host, fileId);
+    }),
+  );
+  if (file === null) {
+    return Response.json(
+      {error: {code: errorCodes.fileNotFound, message: "The uploaded file does not exist."}},
+      {headers: {"Cache-Control": "private, no-store"}, status: 404},
+    );
+  }
+  return serveImmutableVersionEntry(
+    {
+      disposition: "inline",
+      mediaType: file.mediaType,
+      path: file.name,
+      sha256: file.sha256,
+      size: file.size,
+    },
+    context.req.method,
+    context.req.raw.headers,
+    uploadedFileHeaders(file),
     dependencies,
   );
 }

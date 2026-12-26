@@ -746,6 +746,7 @@ const runtimeDataSchema = z.object({
 const runtimeCapabilitiesSchema = z.object({
   device: z.object({use: z.array(z.enum(deviceUses))}).optional(),
   downloads: z.object({}).optional(),
+  files: runtimeAccessSchema.optional(),
   interface: z.object({hide: z.array(z.enum(pagePanels))}).optional(),
   profile: z.object({email: z.boolean()}).optional(),
 });
@@ -786,6 +787,16 @@ const documentSchema = z.object({
   // The server validated the value. A schema for JSON would drop a `__proto__`
   // member and recurse into any depth.
   value: z.custom<DocumentValue>((value) => value !== undefined),
+});
+
+const fileSchema = z.object({
+  author: z.string(),
+  createdAt: z.string(),
+  id: z.string(),
+  mediaType: z.string(),
+  name: z.string(),
+  sha256: z.string(),
+  size: z.number(),
 });
 
 /** Selects one collection of an artifact. */
@@ -924,6 +935,10 @@ async function requestNoContent(path: string, init: RequestInit): Promise<void> 
       response.status,
     );
   }
+}
+
+function filesPath(artifactId: string): string {
+  return `/api/v1/artifacts/${encodeURIComponent(artifactId)}/files`;
 }
 
 function projectQuery(projectId: string): string {
@@ -1555,6 +1570,39 @@ export const api = {
     peopleSchema,
     `/api/v1/artifacts/${encodeURIComponent(artifactId)}/people/${"text" in query ? "find" : "get"}?${projectQuery(projectId)}`,
     {body: JSON.stringify(query), headers: mutationHeaders(), method: "POST"},
+  ),
+  /** Store one file. Its name goes in a header, so it reaches no access log. */
+  uploadFile: (
+    projectId: string,
+    artifactId: string,
+    file: {readonly content: Blob; readonly mediaType: string; readonly name: string},
+  ) => {
+    const headers = mutationHeaders();
+    headers.set("Content-Type", file.mediaType === "" ? "application/octet-stream" : file.mediaType);
+    headers.set("X-File-Name", encodeURIComponent(file.name));
+    return request(
+      fileSchema,
+      `${filesPath(artifactId)}?${projectQuery(projectId)}`,
+      {body: file.content, headers, method: "POST"},
+    );
+  },
+  files: (
+    projectId: string,
+    artifactId: string,
+    page: {readonly cursor?: string | undefined; readonly limit?: number | undefined},
+  ) => {
+    const query = new URLSearchParams();
+    if (page.cursor !== undefined) query.set("cursor", page.cursor);
+    if (page.limit !== undefined) query.set("limit", String(page.limit));
+    return request(
+      z.object({files: z.array(fileSchema), nextCursor: z.string().nullable()}),
+      `${filesPath(artifactId)}?${query}&${projectQuery(projectId)}`,
+    );
+  },
+  deleteFile: (projectId: string, artifactId: string, fileId: string) => request(
+    z.object({existed: z.boolean()}),
+    `${filesPath(artifactId)}/${encodeURIComponent(fileId)}?${projectQuery(projectId)}`,
+    {headers: mutationHeaders(), method: "DELETE"},
   ),
   documents: (
     target: CollectionTarget,

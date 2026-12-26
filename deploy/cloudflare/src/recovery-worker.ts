@@ -8,6 +8,7 @@ import type {
   IntegrityCatalog,
   ProjectReferenceRow,
   ProjectRow,
+  UploadedFileRow,
   VersionRow,
 } from "../../../src/lifecycle/integrity-check.js";
 import {
@@ -166,7 +167,7 @@ async function inspectInstallation(environment: RecoveryEnvironment) {
 async function readIntegrityCatalog(
   database: D1Database,
 ): Promise<IntegrityCatalog> {
-  const [artifacts, versions, entries, projects, projectReferences] =
+  const [artifacts, versions, entries, files, projects, projectReferences] =
     await Promise.all([
       database.prepare(`
         SELECT id, project_id AS projectId,
@@ -184,6 +185,11 @@ async function readIntegrityCatalog(
           media_type AS mediaType, sha256, disposition
         FROM manifest_entries ORDER BY version_id, path
       `).all<EntryRow>(),
+      database.prepare(`
+        SELECT artifact_id AS artifactId, name, sha256, size_bytes AS size
+        FROM artifact_files WHERE upload_expires_at IS NULL
+        ORDER BY artifact_id, file_id
+      `).all<UploadedFileRow>(),
       database.prepare("SELECT id FROM projects ORDER BY id").all<ProjectRow>(),
       database.prepare(`
         SELECT 'action' AS kind, id, project_id AS projectId,
@@ -207,6 +213,7 @@ async function readIntegrityCatalog(
   return {
     artifacts: artifacts.results,
     entries: entries.results,
+    files: files.results,
     projects: projects.results,
     projectReferences: projectReferences.results,
     versions: versions.results,

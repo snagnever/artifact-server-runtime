@@ -2,7 +2,7 @@ import {Result} from "effect";
 
 import type {DocumentLimits} from "./artifact-data.js";
 
-/** One setting that changes a limit for the documents of each artifact. */
+/** One setting that changes a limit for the documents and files of each artifact. */
 interface DocumentLimitSetting {
   readonly field: string;
   readonly maximum: number;
@@ -22,6 +22,20 @@ const settings = {
   documentBytes: {
     field: "ARTIFACT_SERVER_DOCUMENT_SIZE_LIMIT_BYTES",
     maximum: 256 * 1024,
+  },
+  // The server keeps one complete file in memory while it checks the file, so
+  // an operator can only lower this limit.
+  fileBytes: {
+    field: "ARTIFACT_SERVER_FILE_SIZE_LIMIT_BYTES",
+    maximum: 20 * 1024 * 1024,
+  },
+  files: {
+    field: "ARTIFACT_SERVER_FILE_COUNT_LIMIT",
+    maximum: 1_000_000,
+  },
+  filesBytes: {
+    field: "ARTIFACT_SERVER_FILE_TOTAL_LIMIT_BYTES",
+    maximum: 1024 ** 4,
   },
 } as const satisfies Record<keyof DocumentLimits, DocumentLimitSetting>;
 
@@ -58,5 +72,8 @@ export function readDocumentLimits(
     artifactBytes: readLimit("artifactBytes"),
     artifactDocuments: readLimit("artifactDocuments"),
     documentBytes: readLimit("documentBytes"),
+    fileBytes: readLimit("fileBytes"),
+    files: readLimit("files"),
+    filesBytes: readLimit("filesBytes"),
   });
 }

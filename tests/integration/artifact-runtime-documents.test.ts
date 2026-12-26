@@ -10,6 +10,7 @@ import {z} from "zod";
 import {PostgresDatabase} from "../../src/storage/postgres-database.js";
 import {ArtifactDataFixture, browserPerson} from "../support/artifact-data.js";
 import {defineArtifactDocumentContract} from "../support/artifact-document-contract.js";
+import {defineUploadedFileContract} from "../support/uploaded-file-contract.js";
 import {createPostgresDocumentStorage} from "../support/postgres-document-storage.js";
 
 const writerProcess = path.resolve(
@@ -31,11 +32,21 @@ interface DocumentWrite {
 const refused = (results: readonly z.infer<typeof resultsSchema>[], tag: string) =>
   results.flat().filter((result) => result === tag).length;
 
+/** Statements for a database from before the uploaded files. */
+const dropUploadedFiles = `
+      DROP TABLE artifact_files;
+      ALTER TABLE artifact_runtime
+        DROP COLUMN file_count,
+        DROP COLUMN file_bytes,
+        DROP COLUMN maximum_file_count,
+        DROP COLUMN maximum_file_bytes;`;
+
 const openStorage = () => createPostgresDocumentStorage(
   z.string().parse(process.env["ARTIFACT_SERVER_TEST_DATABASE_URL"]),
 );
 
 defineArtifactDocumentContract({name: "Postgres", openStorage});
+defineUploadedFileContract({name: "Postgres", openStorage});
 
 test("RTM-003-F: writes from two processes never exceed the size or count quota, and one expected revision wins once", async () => {
   const owner = browserPerson("process-owner");
@@ -138,6 +149,7 @@ test("RTM-003: a Postgres database from before the document tables keeps its dec
       version: 1,
     });
     await storage.execute(`DO $$ BEGIN
+      ${dropUploadedFiles}
       DROP TABLE artifact_document_batches, artifact_documents,
         artifact_visitors;
       ALTER TABLE artifact_runtime
@@ -179,6 +191,7 @@ test("RTM-004: a visitor of a Postgres database from before the consent columns 
     const before = await visitors();
     expect(before).toHaveLength(1);
     await storage.execute(`DO $$ BEGIN
+      ${dropUploadedFiles}
       DROP TABLE artifact_document_batches;
       ALTER TABLE artifact_visitors
         DROP COLUMN consent_email,
@@ -216,6 +229,7 @@ test("RTM-005: a document of a Postgres database from before the last write key 
     await fixture.set(owner, "board", "first", {n: 1});
     const before = await fixture.get(owner, "board", "first");
     await storage.execute(`DO $$ BEGIN
+      ${dropUploadedFiles}
       DROP TABLE artifact_document_batches;
       ALTER TABLE artifact_documents
         DROP COLUMN last_write_digest,

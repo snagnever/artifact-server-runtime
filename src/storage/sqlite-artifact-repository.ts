@@ -142,6 +142,10 @@ import {
   artifactDocumentCounterStatements,
   artifactDocumentTableStatements,
 } from "./artifact-document-schema.js";
+import {
+  uploadedFileCounterStatements,
+  uploadedFileTableStatements,
+} from "./uploaded-file-schema.js";
 import {requiredSqliteSchemaVersion} from "./sqlite-schema.js";
 import type {
   ListPublicLinks,
@@ -2019,6 +2023,9 @@ export class SqliteArtifactRepository implements
           "delete",
           artifact.accessSetting,
         );
+        this.#database
+          .prepare("DELETE FROM artifact_files WHERE artifact_id = ?")
+          .run(command.artifactId);
         this.#database
           .prepare("DELETE FROM artifact_documents WHERE artifact_id = ?")
           .run(command.artifactId);
@@ -5412,6 +5419,12 @@ export class SqliteArtifactRepository implements
         this.#database.exec(artifactDocumentWriteKeyStatements.join(";\n"));
       });
     }
+    if (!this.#tableColumns("artifact_runtime").includes("file_count")) {
+      this.#transaction(() => {
+        this.#database.exec(uploadedFileCounterStatements.join(";\n"));
+      });
+    }
+    this.#database.exec(uploadedFileTableStatements.join(";\n"));
   }
 
   #addArtifactReviewModeIfMissing(): void {

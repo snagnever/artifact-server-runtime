@@ -55,6 +55,19 @@ const guides = {
       "declined means that the person or the browser refused. After 3 refusals in a row, each call fails with declined until the person opens the artifact again. unavailable means that the browser or the device does not have the function, which is usual for motion on a computer, so give another way to enter the data. conflict means that Review shows another confirmation.",
     ],
   },
+  files: {
+    declaration:
+      '"files": {"read": "member", "write": "author"}. The levels are the ones of a shared collection. With write author, each person can delete only the files that they uploaded.',
+    interface: [
+      "await window.artifactServer.files.upload(blob, {name}) stores one Blob or File in the artifact and returns {id, name, mediaType, size, sha256, author, createdAt}. name is optional for a File. The media type is blob.type.",
+      "await window.artifactServer.files.list({cursor, limit}) returns {files, nextCursor} with the newest file first; limit is at most 200, and nextCursor is null at the end. await window.artifactServer.files.delete(id) returns {existed}.",
+      "window.artifactServer.files.url(id) returns the address of a file at once, for <img src>, <video src>, or fetch. Store the ID in a document, not the address, because the address changes each time the person opens the artifact.",
+      "The default limits are 20 MiB for one file, 5,000 files, and 1 GiB for each artifact (100 MiB on Cloudflare). Above them, upload fails with too_large or quota_exceeded.",
+      "Images, audio, video, PDF, and plain text open in the browser. Each other type only downloads. An SVG file with a script, an event attribute, or an external reference fails with file_refused.",
+      "Without an account, a page can list and show files only if read is public, and upload and delete fail with access_denied.",
+      "An agent uses the same files with file_upload, file_list, file_read, file_copy, and file_delete.",
+    ],
+  },
 } satisfies Record<
   (typeof availableCapabilities)[number],
   Pick<z.infer<typeof capabilityGuideSchema>, "declaration" | "interface">

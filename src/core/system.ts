@@ -33,6 +33,11 @@ export class SystemIdGenerator implements IdGenerator {
     return randomHex(18);
   }
 
+  /** Create one opaque identity for an uploaded file. */
+  fileId(): string {
+    return `fil_${randomUUID()}`;
+  }
+
   /** Create one opaque project identity. */
   projectId(): string {
     return `prj_${randomUUID()}`;

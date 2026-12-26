@@ -12,11 +12,13 @@ import {
 import {IdempotencyConflict} from "../core/errors.js";
 import type {ChangeArtifactRuntime} from "../core/ports.js";
 
+const storedAccessSchema = z.object({
+  read: z.enum(runtimeReadLevels),
+  write: z.enum(runtimeWriteLevels),
+});
+
 const storedDataSchema = z.object({
-  collections: z.record(z.string(), z.object({
-    read: z.enum(runtimeReadLevels),
-    write: z.enum(runtimeWriteLevels),
-  })),
+  collections: z.record(z.string(), storedAccessSchema),
   personal: z.boolean(),
 });
 
@@ -27,6 +29,7 @@ const storedDeclarationSchema: z.ZodType<RuntimeDeclaration> =
       capabilities: z.object({
         device: z.object({use: z.array(z.enum(runtimeDeviceUses))}).exactOptional(),
         downloads: z.object({}).strict().exactOptional(),
+        files: storedAccessSchema.exactOptional(),
         interface: z.object({hide: z.array(z.enum(runtimePanels))}).exactOptional(),
         profile: z.object({email: z.boolean()}).exactOptional(),
       }),
