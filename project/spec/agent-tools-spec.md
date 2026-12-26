@@ -172,12 +172,23 @@ A client puts the instructions of the server in the context of each conversation
 
 `artifact_guide` returns a guide for an agent that writes an HTML page. Its input is an optional `topic`. Without a topic, the result is the list of topics with the reason to read each one.
 
-- The topics are `pages` (what a page can load and what Review blocks), `design`, `themes`, `charts`, `diagrams`, and `check` (how to look at the published page).
+- The topics are `pages` (what a page can load and what Review blocks), `design` (the design language), `layouts` (the order and the form of the content), `kit` (a base style sheet), `themes`, `charts`, `diagrams`, and `check` (how to look at the published page).
 - The source of the texts is the skill in `skills/artifact-design/`. `pnpm build:guides` writes them into `src/mcp/artifact-guide-content.ts`, because the Cloudflare Worker has no file system. A test fails if the two differ.
 - One guide has at most 8 KiB. The result is the text of the guide, without structured content, so a client does not get it twice.
 - A guide describes this server. It does not tell an agent to use a function that Review blocks. A browser test checks each blocked function that the guide `pages` names.
 - The guides are in English and tell the agent to write the page in the language of the user.
 - `skills/artifact-design/NOTICE.md` names the source, the license, and the changes of adapted text.
+
+### Design language
+
+The guides separate the fixed part of a page from its character.
+
+- The fixed part has the principles, the scales, the layouts, and the behavior of controls and states. The guide `kit` has it as one style sheet that an agent copies into the page. The server does not add the style sheet to a page.
+- A page has one of two registers: work, which is dense and full of controls, or reading.
+- The character has the ground, the accent, the voice, the edge, and the line. The agent takes it from the subject, so two pages do not look the same.
+- The style sheet is in the cascade layer `kit`. A rule of the page wins without `!important`.
+- The design system of the project has priority over the design language.
+- The style sheet loads no resource. Its state colors have a contrast of 4.5:1 on each theme.
 
 ### Skill over MCP
 
@@ -218,5 +229,6 @@ The colors in the guides `themes` and `charts` must pass this check. A test read
 | `AGT-010` | Guide the agent that writes a page. | PR 35 |
 | `AGT-011` | Check the colors of a page. | PR 36 |
 | `AGT-012` | Publish the page guides as a skill over MCP. | PR 37 |
+| `AGT-013` | Give an agent a design language and a base style sheet. | After the plan |
 
 `artifact_capabilities` lists a tool only after its pull request adds it. An agent then does not plan with a tool that the server does not have.

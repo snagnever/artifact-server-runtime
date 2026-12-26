@@ -70,7 +70,7 @@ Each function can fail or be refused. Show a message in the page for each error,
 ## Review mode
 
 - `annotate` is for reading: a click on the page starts a comment. Use it for a report or a proposal.
-- `interact` is for using: a click operates the page. Use it for a poll, a form, a game, or a dashboard with filters.
+- `interact` is for using: a click operates the page. Use it for a poll, a form, a game, an explorer, or a dashboard with filters.
 
 ## Readers
 
@@ -79,8 +79,8 @@ Each function can fail or be refused. Show a message in the page for each error,
 
 ## Content
 
-- Put the text of the page in the HTML. A reviewer can then select it for a comment, and an agent can change it with `artifact_edit_text`.
+- Put the text of the page in the HTML. If the page filters or changes a list, a script can write the list from one JSON block. A reviewer can then select it for a comment, and an agent can change it with `artifact_edit_text`.
 - Show all content without an animation or a scroll event that must first occur.
-- Do not put credentials, private addresses, or personal data in the page. Each person with the link can read its source.
+- Do not put credentials, private addresses, or personal data in the page. A public contact that the user gives you for the page is permitted. Each person with the link can read its source.
 - A new version replaces the page at the same artifact link. Do not publish a second artifact for a correction. Each comment stays with the version that it was made on, so read the comments before you publish.
 - The Review link of a publishing tool opens one exact version. If the page itself publishes versions, remove `version` from the query of that link before you share it. The link then opens the current version.

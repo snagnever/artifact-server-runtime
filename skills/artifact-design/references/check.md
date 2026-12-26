@@ -27,6 +27,10 @@ Look for these problems in the images:
 - an empty area where an image or a chart must be
 - labels of a chart or a diagram that touch each other
 - one part that is much heavier than the others without a reason
+- a first screen that does not give the answer or the main action
+- two elements that compete to be the loudest, or no loudest element
+- the same space between groups as inside a group
+- a page that could belong to a different subject if you change the words
 
 With Playwright, set the theme with `page.emulateMedia({colorScheme: "dark"})` and the width with `page.setViewportSize({width: 400, height: 800})`. In a script that finds elements, first look at the image or read the page, and then choose the selectors.
 

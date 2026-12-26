@@ -1,6 +1,6 @@
 ---
 name: artifact-design
-description: Design and check a web page for Artifact Server. Use before you write or restyle an HTML page that will be published with Artifact Server, such as a report, a dashboard, a poll, or a landing page. Do not use for the user interface of an application, or for files that are not pages.
+description: Design language and practical rules for a web page on Artifact Server, with principles, layouts, a base style sheet, themes, charts, and checks. Use before you write or restyle an HTML page that will be published with Artifact Server, such as a report, a dashboard, a tracker, a poll, or a landing page, and when the user says that a page looks generic or poor. Do not use for the user interface of an application, or for files that are not pages.
 ---
 
 # Pages for Artifact Server
@@ -14,11 +14,16 @@ Read only the guides that you need:
 | Guide | Read it |
 | --- | --- |
 | [pages](references/pages.md) | Before you write any page. It says what a page can load and what Review blocks. |
-| [design](references/design.md) | Before you choose colors, type, and layout, or restyle a page. |
-| [themes](references/themes.md) | If the user has no design system and you want a ready set of colors and type. |
+| [design](references/design.md) | Before you write or restyle any page. It is the design language: two registers, scales, codes and categories, and the character of a page. |
+| [layouts](references/layouts.md) | Before you decide the order and the form of the content. It has nine types of page, the states, and the words. |
+| [kit](references/kit.md) | Before you write CSS, if the project has no design system. It has the base style sheet and its use. |
+| [themes](references/themes.md) | If the user has no design system and the subject suggests no colors. |
 | [charts](references/charts.md) | Before you draw a chart or a dashboard. |
 | [diagrams](references/diagrams.md) | Before you draw a flow, a structure, or a sequence. |
 | [check](references/check.md) | Before you publish a page with data or capabilities, and for each page before you give its link to the user. |
+
+For a usual page without a design system of the project, read `pages`, `design`,
+`layouts`, and `kit`, then `check`. For a small correction, read none of them.
 
 To publish the page, use the `artifact-server` skill or the MCP tools of
 Artifact Server.
@@ -27,7 +32,7 @@ Artifact Server.
 
 1. The request of the user.
 2. The design system of the project of the user.
-3. Your own choices, with these guides.
+3. The design language of these guides, with a character for the subject.
 
 Write the page in the language of the user, unless the user asks for another
 language. These guides are in English only for you.
