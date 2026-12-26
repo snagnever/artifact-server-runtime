@@ -147,6 +147,9 @@ test.describe("An artifact as an application of the browser", () => {
     );
 
     expect(await answers()).toEqual([401, 401, 401]);
+    // A local installation signs the browser in as its owner. Refuse that, as an
+    // installation with accounts does.
+    await page.route("**/auth/local-owner", (request) => request.fulfill({status: 401}));
     await openWindow(page, fixture, secret);
     await expect(page.getByRole("heading", {name: "Sign in required"})).toBeVisible();
     await expect(page.locator('link[rel="manifest"]')).toHaveCount(0);
