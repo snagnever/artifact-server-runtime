@@ -5808,3 +5808,17 @@ requirements:
     status: specified
     depends_on: [RTM-013, AGT-003, VIS-002]
     evidence: []
+
+  - id: RTM-025
+    kind: behavior
+    behavior: A person can install an artifact as an application of the browser that opens the current version of that artifact in Review.
+    owner: artifact-runtime
+    source: {file: artifact-runtime-services-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: RTM-025-B, description: "Chromium offers the installation of two artifacts as two applications, and each application opens its own artifact in a window with the name and the icon of that artifact."}
+      failure: {id: RTM-025-F, description: "A person without access gets no manifest, title, or icon, no other page of the application origin offers an installation, and a removed artifact shows the answer for an unknown artifact."}
+    deployments: *all
+    status: implementing
+    proof_gap: RTM-025-B and RTM-025-F pass in Chromium, which installs and opens the applications with its developer protocol. The installation dialog, other browsers, telephones, and live deployments have no evidence.
+    depends_on: [SEC-001, VIS-002]
+    evidence: []

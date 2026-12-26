@@ -229,6 +229,17 @@ With `"device": {"use": ["camera", "microphone", "speech", "motion"]}`, Review u
 - `declined` means that the person or the browser refused. `unavailable` means that the browser or the device does not have the function. A computer usually has no motion sensor. Give another way to enter the data.
 - A browser gives the camera and the microphone only to an HTTPS address and to `localhost`.
 
+## Install a page as an app
+
+A person can install an artifact as an application of the browser. It opens in its own window with the name of the artifact. No declaration is necessary, and an artifact without data has the same function.
+
+1. In Review, open **Share** and select **Open as an app**.
+2. Select **Install as an app**. The button appears only if the browser offers the installation. Some browsers have this function only in their own menu.
+
+The window shows the current version. The person signs in as in Review, and the page has the same consent, limits, and confirmations. The controls of Review start hidden at the bottom of the window. The application does not work offline.
+
+To set the icon, publish a square PNG file `app-icon.png` in the root directory of the artifact. Each side has 192 to 1,024 pixels, and the file has a maximum of 256 KiB. Without this file, the icon is the first letter of the name on a color.
+
 ## Share data without an account
 
 A person without an account can read a collection with `read` `public`:

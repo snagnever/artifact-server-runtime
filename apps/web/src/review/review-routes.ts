@@ -105,6 +105,17 @@ export function reviewHref(location: ReviewLocation): string {
   return search.size === 0 ? "/review" : `/review?${search}`;
 }
 
+/** Read the artifact of an installed window, or null for each other address. */
+export function readApplicationArtifactId(pathname = window.location.pathname): string | null {
+  const [, area, artifactId, ...rest] = pathname.split("/");
+  return area === "app" && rest.length === 0 ? parsePathSegment(artifactId) : null;
+}
+
+/** The address of the window that a person installs for one artifact. */
+export function applicationHref(projectId: string, artifactId: string): string {
+  return `/app/${encodeURIComponent(artifactId)}?${new URLSearchParams({project: projectId})}`;
+}
+
 const returnKey = "artifact-review-return-url";
 const reviewReturn = z.object({
   href: z.string(),

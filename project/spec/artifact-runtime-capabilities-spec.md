@@ -49,7 +49,7 @@ A query without an account makes at most 4 such reads. If more documents remain,
 - The values and the texts together have a maximum of 1 MiB.
 - An error has the `index` of the entry that failed. The first entry has index 0. The error has the code of the same single write.
 - The quota applies to the result of the batch. If the result exceeds the quota, the index names the first entry that does not fit after each deletion and each reduction.
-- The writes take consecutive revisions in the order of the batch. A deletion takes none.
+- Each entry that changes a document takes one revision. The deletions take the first revisions, and the writes take the next ones. Each group keeps the order of the batch.
 - The answer has one result for each entry, with the new revision and whether the document existed before.
 - Only a browser session can leave out `expectedRevision`. Each batch needs an idempotency key, also over HTTP. The server keeps the result for 24 hours. An exact retry returns it, and does not write again. After 24 hours, the revisions prevent a second write.
 
