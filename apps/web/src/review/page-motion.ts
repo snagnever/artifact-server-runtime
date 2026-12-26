@@ -1,4 +1,4 @@
-import {PageRequestRefused, type SendMotion} from "@/page-runtime/connection";
+import {PageRequestRefused} from "@/page-runtime/connection";
 import type {MotionSample} from "@/page-runtime/protocol";
 
 const minimumIntervalMilliseconds = 1_000 / 30;
@@ -12,6 +12,9 @@ declare global {
     };
   }
 }
+
+/** Send one movement to the page. Null ends the watch. */
+export type SendMotion = (motion: MotionSample | null) => void;
 
 /** Ask the browser for movement. Call this from a click. */
 export async function requestMotionPermission(): Promise<boolean> {

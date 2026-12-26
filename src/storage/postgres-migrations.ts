@@ -985,6 +985,32 @@ const addUploadedFiles = Effect.gen(function*() {
   for (const statement of statements) yield* sql.unsafe(statement);
 });
 
+/** Keep the last revision of each collection for the readers that wait. */
+const addArtifactCollectionRevisions = Effect.gen(function*() {
+  const sql = yield* SqlClient;
+  yield* sql`CREATE TABLE artifact_collection_revisions (
+    installation_id TEXT NOT NULL,
+    artifact_id TEXT NOT NULL,
+    scope TEXT NOT NULL CHECK (scope IN ('personal', 'shared')),
+    owner_principal_id TEXT NOT NULL,
+    collection TEXT NOT NULL,
+    revision BIGINT NOT NULL CHECK (revision > 0),
+    is_empty BOOLEAN NOT NULL,
+    PRIMARY KEY (
+      installation_id, artifact_id, scope, owner_principal_id, collection
+    ),
+    FOREIGN KEY (installation_id, artifact_id)
+      REFERENCES artifact_runtime(installation_id, artifact_id)
+  )`;
+  yield* sql`CREATE INDEX artifact_collection_revisions_changed
+    ON artifact_collection_revisions (installation_id, artifact_id, revision)`;
+  yield* sql`INSERT INTO artifact_collection_revisions
+    SELECT installation_id, artifact_id, scope, owner_principal_id, collection,
+      max(revision), FALSE
+    FROM artifact_documents
+    GROUP BY installation_id, artifact_id, scope, owner_principal_id, collection`;
+});
+
 const migrationLoader = Migrator.fromRecord({
   "0001_initial_shared_schema": initialSchema,
   "0002_project_scoped_artifacts": addProjectScope,
@@ -1009,10 +1035,11 @@ const migrationLoader = Migrator.fromRecord({
   "0021_artifact_library": addArtifactLibrary,
   "0022_artifact_document_write_counts": addArtifactDocumentWriteCounts,
   "0023_uploaded_files": addUploadedFiles,
+  "0024_artifact_collection_revisions": addArtifactCollectionRevisions,
 });
 
 /** Schema revision required by this Artifact Server build. */
-export const requiredPostgresSchemaVersion = 23;
+export const requiredPostgresSchemaVersion = 24;
 
 /** Migration compatibility observed without changing Postgres. */
 export interface PostgresMigrationStatus {
@@ -1136,6 +1163,9 @@ export const readPostgresMigrationStatus = Effect.gen(function*() {
   }, {
     migration_id: 23,
     name: "uploaded_files",
+  }, {
+    migration_id: 24,
+    name: "artifact_collection_revisions",
   }] as const;
   const observedRequiredHistory = rows.filter(
     (row) => row.migration_id <= requiredPostgresSchemaVersion,

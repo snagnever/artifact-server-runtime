@@ -122,7 +122,7 @@ export function registerArtifactDataTools(context: ToolGroupContext): void {
     {
       title: "Show who you are for an artifact",
       description:
-        "Return your role for the documents of an artifact, and your visitor ID. The visitor ID is the author of the documents that you create. It is different in each artifact, and it is null before your first write.",
+        "Return your role for the documents of an artifact, and your visitor ID. The visitor ID is the author of the documents that you create. It is different in each artifact, and it is null before your first write. In a page, whoami() gives a signed-in person the ID at once.",
       inputSchema: artifactTargetSchema.strict(),
       outputSchema: z.object({
         role: roleSchema,

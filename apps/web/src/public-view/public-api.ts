@@ -7,7 +7,8 @@ import {
   PageRequestRefused,
 } from "@/page-runtime/connection";
 import {saveDownload} from "@/page-runtime/downloads";
-import type {JsonValue, PageResult} from "@/page-runtime/protocol";
+import type {JsonValue, PageResult, QueryOptions} from "@/page-runtime/protocol";
+import type {PageWatches, WatchSource} from "@/page-runtime/watches";
 
 /*
  * The reads of a person without an account. No request sends a cookie, so a
@@ -52,13 +53,24 @@ const filePageSchema = z.object({
   nextCursor: z.string().nullable(),
 }).strict();
 
+const changesSchema = z.object({
+  collections: z.array(z.object({
+    collection: z.string(),
+    scope: z.enum(["personal", "shared"]),
+  }).strict()).nullable(),
+  revision: z.number(),
+}).strict();
+
+/** The public route does not wait for a change. */
+const changePauseMilliseconds = 10_000;
+
 const errorSchema = z.object({error: z.object({code: z.string()}).loose()});
 
 async function read<Schema extends z.ZodType>(
   artifactId: string,
   path: string,
   schema: Schema,
-  options: Pick<RequestInit, "body" | "headers" | "method"> = {},
+  options: Pick<RequestInit, "body" | "headers" | "method" | "signal"> = {},
 ): Promise<z.infer<Schema>> {
   const response = await fetch(
     `/api/v1/public/artifacts/${encodeURIComponent(artifactId)}${path}`,
@@ -79,11 +91,37 @@ export function readPublicArtifact(artifactId: string): Promise<PublicArtifact> 
   return read(artifactId, "", publicArtifactSchema);
 }
 
+function collectionPath(collection: string): string {
+  return `/data/shared/${collection.split("/").map(encodeURIComponent).join("/")}`;
+}
+
+function queryPublicly(
+  artifactId: string,
+  {collection, cursor, limit, orderBy, where}: QueryOptions & {readonly collection: string},
+): Promise<PageResult> {
+  return read(artifactId, `${collectionPath(collection)}/query`, documentPageSchema, {
+    body: JSON.stringify({cursor, limit, orderBy, where}),
+    headers: {"Content-Type": "application/json"},
+    method: "POST",
+  });
+}
+
+/** Read what the watches of the page need as a person without an account. */
+export function publicWatchSource({id}: PublicArtifact): WatchSource {
+  return {
+    pauseMilliseconds: changePauseMilliseconds,
+    query: (request) => queryPublicly(id, request),
+    readChanges: (after, signal) =>
+      read(id, `/data/changes${after === null ? "" : `?after=${after}`}`, changesSchema, {signal}),
+  };
+}
+
 /** Perform one request of the page as a person without an account. */
 export async function performPublicly(
   {capabilities, id: artifactId}: PublicArtifact,
   request: PageRequest,
   confirmations: PageConfirmations,
+  watches: PageWatches,
 ): Promise<PageResult> {
   if (request.operation === "whoami") return {manager: false, visitorId: null};
   if (request.operation === "capabilities") return capabilities;
@@ -94,26 +132,24 @@ export async function performPublicly(
   if (request.operation === "files.list") {
     return read(artifactId, `/files?${pageQuery(request)}`, filePageSchema);
   }
+  if (request.operation === "unwatch") {
+    watches.stop(request.watch);
+    return null;
+  }
   const isRead = request.operation === "get" || request.operation === "list" ||
-    request.operation === "query";
+    request.operation === "query" || request.operation === "watch";
   if (!isRead || request.scope === "personal") {
     throw new PageRequestRefused("access_denied");
   }
-  const collection = `/data/shared/${request.collection.split("/").map(encodeURIComponent).join("/")}`;
+  if (request.operation === "query") return queryPublicly(artifactId, request);
+  if (request.operation === "watch") return watches.start(request);
+  const collection = collectionPath(request.collection);
   if (request.operation === "get") {
     return read(
       artifactId,
       `${collection}/${encodeURIComponent(request.documentId)}`,
       documentSchema,
     );
-  }
-  if (request.operation === "query") {
-    const {cursor, limit, orderBy, where} = request;
-    return read(artifactId, `${collection}/query`, documentPageSchema, {
-      body: JSON.stringify({cursor, limit, orderBy, where}),
-      headers: {"Content-Type": "application/json"},
-      method: "POST",
-    });
   }
   return read(artifactId, `${collection}?${pageQuery(request)}`, documentPageSchema);
 }

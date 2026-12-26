@@ -151,6 +151,10 @@ import {
   signInDeniedPageHeaders,
   signInDeniedPageHtml,
 } from "./sign-in-denied-page.js";
+import {
+  documentRevisionSchema,
+  registerArtifactChangeRoutes,
+} from "./artifact-change-routes.js";
 import {registerArtifactLibraryRoutes} from "./artifact-library-routes.js";
 import {
   type PageCapabilityRouteContext,
@@ -252,6 +256,10 @@ const commitUploadSchema = z.object({
 // a prefix and gives the documents of a personal collection to the area route.
 const artifactDataRoute =
   "/api/v1/artifacts/:artifactId/data/:scope{(?:personal|shared)}";
+
+const publicChangesQuerySchema = z.object({
+  after: documentRevisionSchema.optional(),
+}).strict();
 
 /** The reads that a person without an account can do on a public artifact. */
 const publicArtifactRoute = "/api/v1/public/artifacts/:artifactId";
@@ -1012,6 +1020,22 @@ export function createHttpApp(
       ),
     ));
 
+  app.get(`${publicArtifactRoute}/data/changes`, async (context) => {
+    const {after} = publicChangesQuerySchema.parse(context.req.query());
+    return context.json(
+      await runHttpApplicationEffect(
+        context,
+        dependencies,
+        ArtifactDataService.use((data) =>
+          data.listPublicChanges({
+            after: after ?? null,
+            artifactId: context.req.param("artifactId"),
+          })
+        ),
+      ),
+    );
+  });
+
   app.get(`${publicArtifactRoute}/data/shared/:path{.+}`, async (context) => {
     const artifactId = context.req.param("artifactId");
     const {collection, documentId} = selectedPath(context.req.param("path"));
@@ -1131,11 +1155,7 @@ export function createHttpApp(
       const principal = await runHttpApplicationEffect(
         context,
         dependencies,
-        AuthenticationService.use((authentication) =>
-          authentication.authenticateApiBearer(
-            Redacted.make(parsed.data, {label: "bearer-credential"}),
-          )
-        ),
+        authenticateBearer(parsed.data),
       );
       context.set("authenticationMethod", "bearer");
       context.set("principal", principal);
@@ -1157,11 +1177,7 @@ export function createHttpApp(
     const authenticated = await runHttpApplicationEffect(
       context,
       dependencies,
-      AuthenticationService.use((authentication) =>
-        authentication.authenticateApplicationSession(
-          Redacted.make(parsedSession.data, {label: "application-session"}),
-        )
-      ),
+      authenticateSession(parsedSession.data),
     );
     context.set("authenticationMethod", "session");
     context.set("principal", authenticated.principal);
@@ -2641,7 +2657,11 @@ export function createHttpApp(
   );
 
   const routeContext: PageCapabilityRouteContext = {
+    authenticate: authenticateAgain,
     boundedJsonBody,
+    mayWait: (context) =>
+      !context.req.raw.signal.aborted &&
+      dependencies.runtimeLifecycle?.current() !== "draining",
     run: (context, effect) =>
       runHttpApplicationEffect(context, dependencies, effect),
     target: (context) => ({
@@ -2653,6 +2673,7 @@ export function createHttpApp(
   registerPageCapabilityRoutes(app, routeContext);
   registerArtifactLibraryRoutes(app, routeContext);
   registerUploadedFileRoutes(app, routeContext);
+  registerArtifactChangeRoutes(app, routeContext);
 
   app.use(`${artifactDataRoute}/*`, async (context, next) => {
     await next();
@@ -3513,6 +3534,32 @@ function requireLocalOwnerExchangeBoundary(
 
 function isUnsafeMethod(method: string): boolean {
   return method !== "GET" && method !== "HEAD" && method !== "OPTIONS";
+}
+
+function authenticateBearer(token: string) {
+  return AuthenticationService.use((authentication) =>
+    authentication.authenticateApiBearer(
+      Redacted.make(token, {label: "bearer-credential"}),
+    )
+  );
+}
+
+function authenticateSession(token: string) {
+  return AuthenticationService.use((authentication) =>
+    authentication.authenticateApplicationSession(
+      Redacted.make(token, {label: "application-session"}),
+    )
+  );
+}
+
+/** Check the credential of a request that already passed the first check. */
+function authenticateAgain(context: Context<HttpEnvironment>) {
+  const sessionToken = context.get("sessionToken");
+  return sessionToken === null
+    ? authenticateBearer(bearerSchema.parse(context.req.header("authorization")))
+    : authenticateSession(sessionToken).pipe(
+      Effect.map(({principal}) => principal),
+    );
 }
 
 function requestedProjectId(context: Context<HttpEnvironment>): string | null {
