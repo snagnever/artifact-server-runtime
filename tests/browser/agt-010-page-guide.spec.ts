@@ -90,10 +90,13 @@ test.describe("The page guide", () => {
     await expect(results).toContainText("execCommand: true");
     await expect(results).toContainText("clipboard: NotAllowedError");
     await preview.getByRole("button", {name: "Send"}).click();
+    await page.context().route("https://example.com/", (route) => route.fulfill({body: "Other site"}));
+    const otherSite = page.context().waitForEvent("page");
     await preview.getByRole("link", {name: "Other site"}).click();
+    await (await otherSite).waitForURL("https://example.com/");
     await preview.getByRole("link", {name: "End"}).click();
     await expect(preview.getByRole("heading", {name: "The end"})).toBeInViewport();
     await expect(results).not.toContainText("submit");
-    expect(page.context().pages()).toHaveLength(1);
+    expect(page.context().pages()).toHaveLength(2);
   });
 });
