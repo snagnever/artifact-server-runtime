@@ -45,7 +45,7 @@ export function registerArtifactDataTools(context: ToolGroupContext): void {
     {
       title: "Show the document rules of an artifact",
       description:
-        "Return the access levels of each declared collection, and what you can do in it. Use it after DATA_ACCESS_DENIED or RUNTIME_NOT_DECLARED, and before you write to an artifact of another person. With asRole, it shows what a member or a person without an account can do. artifact_set_runtime changes the rules.",
+        "Return the access levels of each declared collection, and what you can do in it. Use it after DATA_ACCESS_DENIED or RUNTIME_NOT_DECLARED, and before you write to an artifact of another person. With asRole, it shows what a member or a person without an account can do. The role public needs a public link: without one, the call answers ARTIFACT_NOT_FOUND, because such a person cannot open the artifact. artifact_set_runtime changes the rules.",
       inputSchema: artifactTargetSchema.extend({
         asRole: selectableRoleSchema,
       }).strict(),
