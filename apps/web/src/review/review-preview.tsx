@@ -10,6 +10,7 @@ import {PageConfirmationRequest} from "./page-confirmation.tsx";
 import {MotionNotice} from "./page-device.tsx";
 import {MemberViewNotice, PageDataRequest} from "./page-data-consent.tsx";
 import {
+  openExternalLink,
   PreviewState,
   ReviewDocumentFrame,
   TerminalPreviewState,
@@ -282,6 +283,8 @@ function HtmlPreview({
       {pageActions.motionActive ? <MotionNotice motion={pageActions.motion} /> : null}
       <ReviewDocumentFrame
         bindings={bindings}
+        linkRelay={binding === null}
+        onOpenLink={openExternalLink}
         pageData={binding}
         previewDocument={previewDocument}
         title={`${version.version.artifactId} version ${version.version.number}`}

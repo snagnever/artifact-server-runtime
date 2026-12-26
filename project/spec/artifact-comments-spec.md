@@ -327,6 +327,21 @@ their authored behavior. The preview preserves stored artifact bytes, relative
 resource resolution, the frame Content Security Policy, and the opaque-origin
 sandbox.
 
+### HTML links to other sites
+
+In Interact mode, a click on a link to another site opens the address in a new
+tab, with or without `target="_blank"`. This applies to `http`, `https`, and
+`mailto` addresses in a page of an artifact without a runtime declaration. The
+page reports the address, and Review validates it and opens it without an
+opener or a referrer. Review opens nothing without a recent click of the
+person. The pop-up blocker of the browser limits the number of tabs for one
+click. A page that cancels the click keeps it. The sandbox and the Content
+Security Policy of the frame do not change.
+
+A page of an artifact with a runtime declaration can read the documents of
+people, and its only network source is its own preview lease. Review opens no
+address for it.
+
 ### HTML embedded pages
 
 An HTML artifact can embed its own pages with `<iframe>`. Review loads them from

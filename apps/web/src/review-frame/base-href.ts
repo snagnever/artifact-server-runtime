@@ -2,6 +2,7 @@ import pageRuntime from "virtual:page-runtime";
 
 import { connectionKeyMetaName } from "@/page-runtime/protocol";
 
+import {installExternalLinks} from "./external-links.ts";
 import { installFragmentLinks } from "./fragment-links.ts";
 
 /**
@@ -74,9 +75,16 @@ function withResolvedDocumentResources(
     }
   }
   embedPageRuntime(parsed, baseHref);
-  const fragmentLinks = parsed.createElement("script");
-  fragmentLinks.textContent = `(${installFragmentLinks.toString()})();`;
-  parsed.body.append(fragmentLinks);
+  // A page with a connection has the documents of people. An address that it
+  // chooses could send them to another site, so its links stay in the frame.
+  const linkHandlers = connectionKey === null
+    ? [installFragmentLinks, installExternalLinks]
+    : [installFragmentLinks];
+  for (const handler of linkHandlers) {
+    const script = parsed.createElement("script");
+    script.textContent = `(${handler.toString()})();`;
+    parsed.body.append(script);
+  }
   const doctype = doctypeTag.exec(html)?.[0] ?? "";
   return `${doctype}${parsed.documentElement.outerHTML}`;
 }
