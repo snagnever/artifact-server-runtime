@@ -78,7 +78,7 @@ function Change({change}: {readonly change: FileChange}) {
           <span>
             {unreadable
               ? "Review cannot show the text of the saved file."
-              : `${count("added")} lines added, ${count("removed")} lines removed`}
+              : `${lineCount(count("added"))} added, ${lineCount(count("removed"))} removed`}
             {mediaType === null ? null : `, ${visibleText(mediaType)}`}
           </span>
         </summary>
@@ -118,10 +118,14 @@ function Block({block: {kind, lines}, first, last}: {
   return (
     <>
       <span data-kind={kind}>{shown(lines.slice(0, before))}</span>
-      <span data-kind="hidden">{`${hidden} ${hidden === 1 ? "line" : "lines"} without a change\n`}</span>
+      <span data-kind="hidden">{`${lineCount(hidden)} without a change\n`}</span>
       <span data-kind={kind}>{shown(lines.slice(lines.length - after))}</span>
     </>
   );
+}
+
+function lineCount(count: number): string {
+  return `${count} ${count === 1 ? "line" : "lines"}`;
 }
 
 function visibleText(text: string): string {

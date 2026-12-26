@@ -145,7 +145,7 @@ test.describe("Publication by a page", () => {
     await request.getByRole("button", {exact: true, name: "Allow"}).click();
     await expect(confirmation).toContainText("The page made these changes to version 1.");
     await expect(confirmation).toContainText("Changed: data.json");
-    await expect(confirmation).toContainText("2 lines added, 1 lines removed");
+    await expect(confirmation).toContainText("2 lines added, 1 line removed");
     await confirmation.getByText("Changed: data.json").click();
     // The person sees the mark that reverses the text.
     await expect(confirmation.locator("pre"))
