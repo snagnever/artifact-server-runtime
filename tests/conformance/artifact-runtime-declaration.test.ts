@@ -253,7 +253,8 @@ describe("artifact runtime declaration", () => {
     const access = {read: "member", write: "member"};
     const invalid: readonly RequestBody[] = [
       {},
-      {...votesDeclaration, version: 2},
+      {...votesDeclaration, version: 3},
+      {capabilities: {unknown: true}, version: 2},
       {...votesDeclaration, extra: true},
       {data: {}, version: 1},
       {data: {collections: {}, personal: "yes"}, version: 1},
