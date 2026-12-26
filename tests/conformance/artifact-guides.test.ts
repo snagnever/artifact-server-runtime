@@ -5,7 +5,7 @@ import {z} from "zod";
 
 import {artifactGuideModule} from "../../scripts/build-artifact-guides.js";
 import {artifactGuides} from "../../src/mcp/artifact-guide-content.js";
-import {maximumGuideBytes} from "../../src/mcp/artifact-guide-tool.js";
+import {guideText, maximumGuideBytes} from "../../src/mcp/artifact-guide-tool.js";
 import {type KeyActor, RestrictedAccessClient} from "../support/restricted-access.js";
 import {
   createTestInstallation,
@@ -61,8 +61,8 @@ describe("page guides", () => {
   test("AGT-010-F: an unknown topic is refused, and no example uses what Review blocks", async () => {
     const answer = await client.mcp(agent, "artifact_guide", {topic: "unknown"});
     expect(answer.isError).toBe(true);
-    for (const {text, topic} of artifactGuides) {
-      for (const [, example] of text.matchAll(fencedExample)) {
+    for (const {topic} of artifactGuides) {
+      for (const [, example] of (guideText(topic) ?? "").matchAll(fencedExample)) {
         expect(`${topic}: ${example}`).not.toMatch(/https?:|localStorage|<form|alert\(|window\.claude|data-theme/u);
       }
     }

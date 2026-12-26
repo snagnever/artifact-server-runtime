@@ -105,6 +105,18 @@ describe("Cloudflare Worker runtime", () => {
     expect((await putWithGrant()).status).toBe(409);
   }, 60_000);
 
+  it("serves the page guides as a skill without a file system", async () => {
+    const uri = "skill://artifact-design/references/pages.md";
+    const [list, file] = await Promise.all([
+      mcpRequest("skills/list", {}),
+      mcpRequest("resources/read", {uri}, uri),
+    ]);
+    expect(z.object({skills: z.array(z.object({uri: z.string()}).loose())}).loose()
+      .parse(list).skills).toMatchObject([{uri: "skill://artifact-design/SKILL.md"}]);
+    expect(z.object({contents: z.array(z.object({text: z.string()}).loose())}).loose()
+      .parse(file).contents[0]?.text).toContain("# Pages");
+  }, 60_000);
+
   it("publishes and edits text through MCP on D1 and replays an exact retry", async () => {
     const versionSchema = z.object({
       artifact: z.object({id: z.string()}).loose(),
@@ -639,12 +651,30 @@ async function mcpTool<T>(
   parameters: McpParameters,
   schema: z.ZodType<T>,
 ): Promise<T> {
+  const result = z.object({
+    isError: z.boolean().optional(),
+    structuredContent: z.unknown(),
+  }).loose().parse(await mcpRequest("tools/call", {arguments: parameters, name}, name));
+  expect(result.isError).not.toBe(true);
+  return schema.parse(result.structuredContent);
+}
+
+/** Send one MCP request; `target` is the tool or the resource that it names. */
+async function mcpRequest(method: string, parameters: McpParameters, target?: string) {
   const protocolVersion = "2026-07-28";
+  const headers = new Headers({
+    Accept: "application/json, text/event-stream",
+    Authorization: `Bearer ${apiToken}`,
+    "Content-Type": "application/json",
+    "MCP-Protocol-Version": protocolVersion,
+    "Mcp-Method": method,
+  });
+  if (target !== undefined) headers.set("Mcp-Name", target);
   const response = await worker.fetch(`${origin}/mcp`, {
     body: JSON.stringify({
       id: crypto.randomUUID(),
       jsonrpc: "2.0",
-      method: "tools/call",
+      method,
       params: {
         _meta: {
           "io.modelcontextprotocol/clientCapabilities": {},
@@ -654,27 +684,12 @@ async function mcpTool<T>(
           },
           "io.modelcontextprotocol/protocolVersion": protocolVersion,
         },
-        arguments: parameters,
-        name,
+        ...parameters,
       },
     }),
-    headers: {
-      Accept: "application/json, text/event-stream",
-      Authorization: `Bearer ${apiToken}`,
-      "Content-Type": "application/json",
-      "MCP-Protocol-Version": protocolVersion,
-      "Mcp-Method": "tools/call",
-      "Mcp-Name": name,
-    },
+    headers: Object.fromEntries(headers),
     method: "POST",
   });
   expect(response.status).toBe(200);
-  const result = z.object({
-    result: z.object({
-      isError: z.boolean().optional(),
-      structuredContent: z.unknown(),
-    }).loose(),
-  }).parse(await response.json()).result;
-  expect(result.isError).not.toBe(true);
-  return schema.parse(result.structuredContent);
+  return z.object({result: z.object({}).loose()}).loose().parse(await response.json()).result;
 }
