@@ -10,6 +10,7 @@ import {
   maximumPinnedArtifacts,
   maximumProjectFolders,
 } from "../core/artifact-library.js";
+import type {ArtifactTemplateRepository} from "../core/artifact-template.js";
 import {
   type ArtifactNotFound,
   type ArtifactRepositoryFailure,
@@ -55,7 +56,10 @@ export interface LibraryArtifactCommand extends LibraryCommand {
 
 /** Persistence required by the library, as effects. */
 export type ArtifactLibraryStorage = {
-  readonly [Operation in keyof ArtifactLibraryRepository]: (
+  readonly [Operation in Exclude<
+    keyof ArtifactLibraryRepository,
+    keyof ArtifactTemplateRepository
+  >]: (
     ...input: Parameters<ArtifactLibraryRepository[Operation]>
   ) => Effect.Effect<
     Awaited<ReturnType<ArtifactLibraryRepository[Operation]>>,

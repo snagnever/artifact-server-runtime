@@ -1,3 +1,4 @@
+import type {ArtifactTemplateRepository} from "./artifact-template.js";
 import type {RestrictedArtifactScope} from "./ports.js";
 
 /** The most folders that one project can have. */
@@ -85,8 +86,8 @@ export type FolderNameOutcome =
   | {readonly kind: "limit_reached"}
   | {readonly kind: "not_found"};
 
-/** Persistent capabilities required by the library. */
-export interface ArtifactLibraryRepository {
+/** Persistent capabilities required by the library and by templates. */
+export interface ArtifactLibraryRepository extends ArtifactTemplateRepository {
   createFolder(command: CreateFolder): Promise<FolderNameOutcome>;
   /** False if the project has no such folder. */
   deleteFolder(command: DeleteFolder): Promise<boolean>;

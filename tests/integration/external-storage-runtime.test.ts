@@ -372,9 +372,9 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
         const sql = yield* SqlClient;
         yield* sql.withTransaction(Effect.gen(function*() {
           // Migrations 14 (artifact owners), 15 (artifact runtime), 16
-          // (artifact documents), 20 (document batches), 21 (library), 22 (document write counts), 23 (uploaded files), 24 (collection revisions), 25 (page publications), and 26 (page presence) follow review mode, so roll them back first.
+          // (artifact documents), 20 (document batches), 21 (library), 22 (document write counts), 23 (uploaded files), 24 (collection revisions), 25 (page publications), 26 (artifact templates), and 27 (page presence) follow review mode, so roll them back first.
           yield* sql.unsafe("ALTER TABLE versions DROP COLUMN published_by_page");
-          yield* sql.unsafe("DROP TABLE artifact_pins, artifact_folder_actions, artifact_folder_items, artifact_folders");
+          yield* sql.unsafe("DROP TABLE artifact_templates, artifact_origins, artifact_pins, artifact_folder_actions, artifact_folder_items, artifact_folders");
           yield* sql.unsafe("DROP TABLE artifact_presence, artifact_page_events, artifact_collection_revisions, artifact_files, artifact_document_write_counts, artifact_document_batches, artifact_documents, artifact_visitors, artifact_runtime_changes, artifact_runtime");
           yield* sql.unsafe("DROP INDEX artifacts_project_owner_active_created");
           yield* sql.unsafe("ALTER TABLE artifacts DROP COLUMN owner_principal_id, DROP COLUMN restricted");
@@ -737,6 +737,8 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
           "ALTER TABLE artifacts DROP COLUMN review_mode",
           "ALTER TABLE artifacts DROP COLUMN project_id CASCADE",
           "ALTER TABLE login_attempts DROP COLUMN nonce",
+          "DROP TABLE artifact_templates",
+          "DROP TABLE artifact_origins",
           "DROP TABLE artifact_pins",
           "DROP TABLE artifact_folder_actions",
           "DROP TABLE artifact_folder_items",

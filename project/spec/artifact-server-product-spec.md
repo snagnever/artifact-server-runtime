@@ -386,6 +386,10 @@ folder_list
 folder_create
 folder_rename
 folder_delete
+template_list
+template_get
+artifact_create_from_template
+artifact_set_template
 artifact_set_review_mode
 artifact_set_runtime
 data_list

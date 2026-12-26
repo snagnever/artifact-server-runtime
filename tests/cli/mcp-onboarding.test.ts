@@ -83,7 +83,7 @@ describe("local MCP onboarding", {timeout: testTimeoutMilliseconds}, () => {
     const first = await connectStdio(dataDirectory);
     const firstTools = await first.client.listTools();
     expect(first.client.getNegotiatedProtocolVersion()).toBe(modernProtocolRevision);
-    expect(firstTools.tools).toHaveLength(63);
+    expect(firstTools.tools).toHaveLength(67);
     const capabilities = await first.client.callTool({
       arguments: {},
       name: "artifact_capabilities",
@@ -108,11 +108,11 @@ describe("local MCP onboarding", {timeout: testTimeoutMilliseconds}, () => {
     )).toEqual({status: "ok"});
 
     const second = await connectStdio(dataDirectory);
-    expect((await second.client.listTools()).tools).toHaveLength(63);
+    expect((await second.client.listTools()).tools).toHaveLength(67);
     await second.client.close();
 
     const legacy = await connectStdio(dataDirectory, "legacy");
-    expect((await legacy.client.listTools()).tools).toHaveLength(63);
+    expect((await legacy.client.listTools()).tools).toHaveLength(67);
     const legacyCapabilities = await legacy.client.callTool({
       arguments: {},
       name: "artifact_capabilities",
@@ -128,7 +128,7 @@ describe("local MCP onboarding", {timeout: testTimeoutMilliseconds}, () => {
     const doctor = await runCli(["doctor", "--data", dataDirectory]);
     expect(doctor.exitCode).toBe(0);
     expect(doctorSchema.parse(JSON.parse(doctor.stdout))).toMatchObject({
-      discovery: {tools: 63},
+      discovery: {tools: 67},
       status: "healthy",
     });
     const apiCredential = (await readFile(

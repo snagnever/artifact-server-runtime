@@ -337,7 +337,8 @@ function textFile(
   };
 }
 
-const parseTextFiles = Effect.fnUntraced(function*(
+/** Check text files and prepare their bytes. */
+export const parseTextFiles = Effect.fnUntraced(function*(
   files: readonly TextFileInput[],
 ): Effect.fn.Return<readonly WrittenFile[], InvalidFileInput> {
   if (files.length === 0 || files.length > maximumTextPublicationFiles) {

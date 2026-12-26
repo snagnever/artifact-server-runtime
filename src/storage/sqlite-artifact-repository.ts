@@ -151,6 +151,8 @@ import {
 } from "./uploaded-file-schema.js";
 import {pagePresenceTableStatements} from "./page-presence-schema.js";
 import {actionByPageSql, publishedByPageStatement} from "./page-publication-schema.js";
+import {artifactTemplateTableStatements} from "./artifact-template-schema.js";
+import {templateCommitStatements} from "./artifact-template-statements.js";
 import {requiredSqliteSchemaVersion} from "./sqlite-schema.js";
 import type {
   ListPublicLinks,
@@ -215,6 +217,7 @@ const artifactActionKindSchema = z.enum([
   artifactActionKinds.changeReviewMode,
   artifactActionKinds.changeRuntime,
   artifactActionKinds.changeTags,
+  artifactActionKinds.changeTemplate,
   artifactActionKinds.commentCreate,
   artifactActionKinds.commentDelete,
   artifactActionKinds.commentReopen,
@@ -1428,6 +1431,9 @@ export class SqliteArtifactRepository implements
     this.#database
       .prepare("UPDATE artifacts SET current_version_id = ? WHERE id = ?")
       .run(command.versionId, command.artifactId);
+    for (const {sql, values} of templateCommitStatements(command)) {
+      this.#database.prepare(sql).run(...values);
+    }
     this.#insertAction(
       command.projectId,
       command.artifactId,
@@ -2045,6 +2051,12 @@ export class SqliteArtifactRepository implements
           .run(command.artifactId);
         this.#database
           .prepare("DELETE FROM artifact_files WHERE artifact_id = ?")
+          .run(command.artifactId);
+        this.#database
+          .prepare("DELETE FROM artifact_templates WHERE artifact_id = ?")
+          .run(command.artifactId);
+        this.#database
+          .prepare("DELETE FROM artifact_origins WHERE artifact_id = ?")
           .run(command.artifactId);
         this.#database
           .prepare("DELETE FROM artifact_documents WHERE artifact_id = ?")
@@ -5370,6 +5382,7 @@ export class SqliteArtifactRepository implements
     this.#addArtifactDocumentTablesIfMissing();
     this.#database.exec(artifactLibraryTableStatements.join(";\n"));
     this.#addPublishedByPageIfMissing();
+    this.#database.exec(artifactTemplateTableStatements.join(";\n"));
     this.#database.exec(`
       CREATE INDEX IF NOT EXISTS projects_active_created
         ON projects (archived_at, created_at, id);

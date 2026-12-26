@@ -148,6 +148,8 @@ import {
   runtimeChangeRowSchema,
   runtimeColumns,
 } from "../../../src/storage/artifact-runtime-row.js";
+import {templateCommitStatements} from
+  "../../../src/storage/artifact-template-statements.js";
 import {
   gitHistoryJobId,
   gitHistoryJobKinds,
@@ -182,6 +184,7 @@ const actionSchema = z.enum([
   artifactActionKinds.changeReviewMode,
   artifactActionKinds.changeRuntime,
   artifactActionKinds.changeTags,
+  artifactActionKinds.changeTemplate,
   artifactActionKinds.commentCreate,
   artifactActionKinds.commentDelete,
   artifactActionKinds.commentReopen,
@@ -2410,6 +2413,9 @@ export function createD1ArtifactRepository(
           ...command.tags.map((tag) => database.prepare(`
             INSERT INTO artifact_tags (artifact_id, tag) VALUES (?, ?)
           `).bind(command.artifactId, tag)),
+          ...templateCommitStatements(command).map(({sql, values}) =>
+            database.prepare(sql).bind(...values)
+          ),
           actionStatement(command, command.versionId, artifactActionKinds.publish),
           idempotencyStatement(command, command.versionId, artifactActionKinds.publish),
           ...sealUploadStatements(command),
@@ -3171,6 +3177,10 @@ export function createD1ArtifactRepository(
           database.prepare("DELETE FROM artifact_pins WHERE artifact_id = ?")
             .bind(command.artifactId),
           database.prepare("DELETE FROM artifact_files WHERE artifact_id = ?")
+            .bind(command.artifactId),
+          database.prepare("DELETE FROM artifact_templates WHERE artifact_id = ?")
+            .bind(command.artifactId),
+          database.prepare("DELETE FROM artifact_origins WHERE artifact_id = ?")
             .bind(command.artifactId),
           database.prepare("DELETE FROM artifact_documents WHERE artifact_id = ?")
             .bind(command.artifactId),
