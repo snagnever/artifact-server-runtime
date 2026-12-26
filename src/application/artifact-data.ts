@@ -56,6 +56,7 @@ import {
 import {
   type ArtifactDocument,
   type CollectionPermissions,
+  type CollectionReference,
   type CollectionUsage,
   consentStates,
   type DataRole,
@@ -70,9 +71,13 @@ import {
   type DocumentUsage,
   type DocumentValue,
   type DocumentWriteKey,
+  keptEmptyCollectionRevisions,
   type StoredDocument,
 } from "../core/artifact-data.js";
-import type {ArtifactRuntime} from "../core/artifact-runtime.js";
+import type {
+  ArtifactRuntime,
+  RuntimeDeclaration,
+} from "../core/artifact-runtime.js";
 import {declaredCollections} from "../core/collection-path.js";
 import {
   ArtifactNotFound,
@@ -108,6 +113,7 @@ import type {
   DocumentWriteCount,
   IdGenerator,
   ListArtifactDocuments,
+  ListChangedCollections,
   PutArtifactDocument,
 } from "../core/ports.js";
 
@@ -266,6 +272,29 @@ export interface DocumentDeletionResult {
   readonly existed: boolean;
 }
 
+/** Selects the changes of one artifact that the caller can read. */
+export interface ListChangesCommand extends ArtifactSelection {
+  /** The revision of the last answer. Null reads only the current revision. */
+  readonly after: number | null;
+}
+
+/** Selects the changes of public collections for a person without an account. */
+export type ListPublicChangesCommand = Pick<
+  ListChangesCommand,
+  "after" | "artifactId"
+>;
+
+/** The collections that changed after a revision, without their documents. */
+export interface DocumentChanges {
+  /**
+   * The changed collections that the caller can read. Null means that each
+   * collection can have a change, because the known revision is too old.
+   */
+  readonly collections: readonly CollectionReference[] | null;
+  /** The revision to send as `after` in the next request. */
+  readonly revision: number;
+}
+
 /** Persistence and configuration required by the documents of artifacts. */
 export interface ArtifactDataDependencies {
   readonly clock: ApplicationClock;
@@ -303,6 +332,9 @@ export interface ArtifactDataDependencies {
       number,
       ArtifactRepositoryFailure
     >;
+    readonly findLastRevision: (
+      artifactId: string,
+    ) => Effect.Effect<number | null, ArtifactRepositoryFailure>;
     readonly findRuntime: (
       projectId: string,
       artifactId: string,
@@ -311,6 +343,9 @@ export interface ArtifactDataDependencies {
       artifactId: string,
       principalId: string,
     ) => Effect.Effect<string | null, ArtifactRepositoryFailure>;
+    readonly listChangedCollections: (
+      query: ListChangedCollections,
+    ) => Effect.Effect<readonly CollectionReference[], ArtifactRepositoryFailure>;
     readonly listDocuments: (
       query: ListArtifactDocuments,
     ) => Effect.Effect<ArtifactDocumentPage, ArtifactRepositoryFailure>;
@@ -373,6 +408,13 @@ interface ArtifactDataOperations {
   readonly describeUsage: (
     command: DescribeDataCommand,
   ) => Effect.Effect<DataUsage, ArtifactDataFailure>;
+  /**
+   * Read the revision of the last change without an access check. Give it only to
+   * the server itself, and call `listChanges` before an answer to a caller.
+   */
+  readonly findLastRevision: (
+    artifactId: string,
+  ) => Effect.Effect<number | null, ArtifactRepositoryFailure>;
   readonly getDocument: (
     command: ReadDocumentCommand,
   ) => Effect.Effect<ArtifactDocument, ArtifactDataFailure | DocumentNotFound>;
@@ -384,6 +426,13 @@ interface ArtifactDataOperations {
   readonly identifyCaller: (
     command: DescribeDataCommand,
   ) => Effect.Effect<DataIdentity, ArtifactDataFailure>;
+  /**
+   * List the collections that changed after a revision and that the caller can
+   * read. The personal area of another person never has an effect on the list.
+   */
+  readonly listChanges: (
+    command: ListChangesCommand,
+  ) => Effect.Effect<DocumentChanges, ArtifactDataFailure>;
   /** List the collections that the principal can read, with their counts. */
   readonly listCollections: (
     command: ReadArtifactDataCommand,
@@ -391,6 +440,13 @@ interface ArtifactDataOperations {
   readonly listDocuments: (
     command: ListDocumentsCommand,
   ) => Effect.Effect<DocumentPage, ArtifactDataFailure | InvalidPagination>;
+  /** List the public collections that changed, without an account. */
+  readonly listPublicChanges: (
+    command: ListPublicChangesCommand,
+  ) => Effect.Effect<
+    DocumentChanges,
+    ArtifactNotFound | ArtifactRepositoryFailure | RuntimeNotDeclared
+  >;
   /** List the documents of a public collection without an account. */
   readonly listPublicDocuments: (
     command: ListPublicDocumentsCommand,
@@ -650,6 +706,72 @@ function makeArtifactDataService(
         ),
       };
       return identity;
+    },
+  );
+
+  /**
+   * Read the current revision before the collections. A change between the two
+   * reads can then appear twice, but never be lost.
+   */
+  const readChanges = Effect.fnUntraced(function*(
+    after: number | null,
+    artifactId: string,
+    role: DataRole,
+    declaration: RuntimeDeclaration,
+    personalOwnerId: string | null,
+  ): Effect.fn.Return<DocumentChanges, ArtifactRepositoryFailure> {
+    const revision = (yield* repository.findLastRevision(artifactId)) ?? 0;
+    if (after === null || after === revision) return {collections: [], revision};
+    // A restored database can have a lower revision than an earlier answer.
+    if (after > revision || revision - after > keptEmptyCollectionRevisions) {
+      return {collections: null, revision};
+    }
+    const changed = yield* repository.listChangedCollections({
+      after,
+      artifactId,
+      personalOwnerId,
+    });
+    return {
+      collections: changed.filter((collection) =>
+        collectionPermissions(collection, role, declaration).read
+      ),
+      revision,
+    };
+  });
+
+  const listChanges = Effect.fn("ArtifactDataService.listChanges")(
+    function*(command: ListChangesCommand) {
+      const {artifact} = yield* requireReadableArtifact(command);
+      const {declaration} = yield* requireRuntime(command, artifact);
+      if (declaration === null) return yield* noDeclaration();
+      const {after, asRole, principal} = command;
+      return yield* readChanges(
+        after,
+        artifact.id,
+        effectiveRole(command, artifact),
+        declaration,
+        principal.kind === principalKinds.service || asRole === dataRoles.public
+          ? null
+          : principal.id,
+      );
+    },
+  );
+
+  const listPublicChanges = Effect.fn("ArtifactDataService.listPublicChanges")(
+    function*({after, artifactId}: ListPublicChangesCommand) {
+      const artifact = yield* requirePublicLink(artifactId);
+      const {declaration} = yield* repository.findRuntime(
+        artifact.projectId,
+        artifact.id,
+      );
+      if (declaration === null) return yield* noDeclaration();
+      return yield* readChanges(
+        after,
+        artifact.id,
+        dataRoles.public,
+        declaration,
+        null,
+      );
     },
   );
 
@@ -1095,11 +1217,14 @@ function makeArtifactDataService(
     deleteDocument,
     describeRules: findRules,
     describeUsage: findUsage,
+    findLastRevision: repository.findLastRevision,
     getDocument,
     getPublicDocument,
     identifyCaller,
+    listChanges,
     listCollections,
     listDocuments,
+    listPublicChanges,
     listPublicDocuments,
     queryDocuments,
     queryPublicDocuments,

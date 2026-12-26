@@ -5654,7 +5654,8 @@ requirements:
       behavior: {id: RTM-012-B, description: "Two browsers show the same new, changed, and deleted document without a reload, also when two server processes share one database."}
       failure: {id: RTM-012-F, description: "A person who loses access, consent, or the session receives no later change and no collection name, and a page above the limit of watches is refused."}
     deployments: *all
-    status: specified
+    status: implementing
+    proof_gap: RTM-012-B and RTM-012-F pass in Chromium against local installations, RTM-012-B on two servers with one SQLite database. The route tests run the wait, the access checks after it, the public route, and the end of a server over HTTP. The shared contract runs the revisions on SQLite, Postgres, and the local D1. No test runs the wait on a Worker or through a reverse proxy. Live deployments have no evidence.
     depends_on: [RTM-006, RTM-007, RTM-008]
     evidence: []
 

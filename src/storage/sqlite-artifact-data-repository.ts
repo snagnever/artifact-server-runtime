@@ -1,6 +1,7 @@
 import {DatabaseSync} from "node:sqlite";
 
 import type {
+  CollectionReference,
   DocumentAddress,
   DocumentArea,
   CollectionUsage,
@@ -22,6 +23,7 @@ import type {
   DocumentQuotaLimits,
   DocumentWriteCount,
   ListArtifactDocuments,
+  ListChangedCollections,
   PutArtifactDocument,
   RecordDocumentConsent,
 } from "../core/ports.js";
@@ -32,6 +34,7 @@ import {
   artifactDocumentRowSchema,
   artifactDocumentUsageRowSchema,
   artifactLastRevisionRowSchema,
+  changedCollectionRowSchema,
   documentAddressValues,
   documentAreaColumns,
   documentBatchFromRow,
@@ -47,7 +50,11 @@ import {
   quotaFailure,
   storedDocumentFromRow,
 } from "./artifact-document-row.js";
-import {countDocumentWritesStatement} from "./artifact-document-schema.js";
+import {
+  changedCollectionsStatement,
+  countDocumentWritesStatement,
+  findLastRevisionStatement,
+} from "./artifact-document-schema.js";
 
 const documentColumns = `
   document.collection AS collection,
@@ -245,6 +252,21 @@ export class SqliteArtifactDataRepository implements ArtifactDataRepository {
 
   async findInstallationBytes(): Promise<number> {
     return this.#installationBytes();
+  }
+
+  async findLastRevision(artifactId: string): Promise<number | null> {
+    return artifactLastRevisionRowSchema.nullable().parse(
+      this.#database.prepare(findLastRevisionStatement).get(artifactId) ?? null,
+    )?.lastRevision ?? null;
+  }
+
+  async listChangedCollections(
+    {after, artifactId, personalOwnerId}: ListChangedCollections,
+  ): Promise<readonly CollectionReference[]> {
+    return changedCollectionRowSchema.array().parse(
+      this.#database.prepare(changedCollectionsStatement)
+        .all(artifactId, after, personalOwnerId ?? ""),
+    );
   }
 
   async listAcceptedVisitors(
@@ -458,10 +480,7 @@ export class SqliteArtifactDataRepository implements ArtifactDataRepository {
 
   #lastRevision(artifactId: string): number {
     return artifactLastRevisionRowSchema.parse(
-      this.#database.prepare(`
-        SELECT last_revision AS lastRevision FROM artifact_runtime
-        WHERE artifact_id = ?
-      `).get(artifactId),
+      this.#database.prepare(findLastRevisionStatement).get(artifactId),
     ).lastRevision;
   }
 

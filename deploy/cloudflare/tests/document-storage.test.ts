@@ -230,6 +230,10 @@ it("RTM-005: a document of a D1 database from before the last write key keeps it
       "ALTER TABLE artifact_documents DROP COLUMN last_write_key",
       "DROP TABLE artifact_document_batches",
       "DROP TABLE artifact_document_write_counts",
+      "DROP TRIGGER artifact_documents_revision_insert",
+      "DROP TRIGGER artifact_documents_revision_update",
+      "DROP TRIGGER artifact_documents_revision_delete",
+      "DROP TABLE artifact_collection_revisions",
       "ALTER TABLE artifact_visitors DROP COLUMN consent_email",
       "UPDATE artifact_server_schema SET version = 15 WHERE component = 'runtime'",
     ].map((statement) => storage.database.prepare(statement)));

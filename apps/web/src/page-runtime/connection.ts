@@ -7,10 +7,9 @@ import {
   maximumOpenRequests,
   maximumRecordingSeconds,
   maximumRequestBytes,
-  type MotionSample,
   type PageErrorCode,
+  type PageEvent,
   pagePanels,
-  type PageMotionEvent,
   type PageResponse,
   type PageResult,
 } from "./protocol.ts";
@@ -40,6 +39,19 @@ const expectedRevision = z.number().int().nonnegative().optional();
 const documentValue = z.custom<JsonValue>((value) => value !== undefined);
 
 const queryField = z.array(z.string().max(64)).max(4);
+const queryOptions = {
+  limit: z.number().int().positive().optional(),
+  orderBy: z.object({
+    direction: z.enum(["asc", "desc"]).optional(),
+    field: queryField,
+  }).strict().optional(),
+  where: z.array(z.object({
+    field: queryField,
+    op: z.enum(["contains", "eq", "exists", "gt", "gte", "in", "lt", "lte", "ne"]),
+    value: documentValue,
+  }).strict()).max(10).optional(),
+};
+const watchNumber = z.number().int().positive();
 
 const pageRequestSchema = z.discriminatedUnion("operation", [
   z.object({id: requestIdSchema, operation: z.literal("whoami")}).strict(),
@@ -112,19 +124,22 @@ const pageRequestSchema = z.discriminatedUnion("operation", [
   }).strict(),
   z.object({
     ...collectionTarget,
+    ...queryOptions,
     cursor: z.string().max(4_096).optional(),
     id: requestIdSchema,
-    limit: z.number().int().positive().optional(),
     operation: z.literal("query"),
-    orderBy: z.object({
-      direction: z.enum(["asc", "desc"]).optional(),
-      field: queryField,
-    }).strict().optional(),
-    where: z.array(z.object({
-      field: queryField,
-      op: z.enum(["contains", "eq", "exists", "gt", "gte", "in", "lt", "lte", "ne"]),
-      value: documentValue,
-    }).strict()).max(10).optional(),
+  }).strict(),
+  z.object({
+    ...collectionTarget,
+    ...queryOptions,
+    id: requestIdSchema,
+    operation: z.literal("watch"),
+    watch: watchNumber,
+  }).strict(),
+  z.object({
+    id: requestIdSchema,
+    operation: z.literal("unwatch"),
+    watch: watchNumber,
   }).strict(),
   z.object({...documentTarget, id: requestIdSchema, operation: z.literal("get")}).strict(),
   z.object({
@@ -179,18 +194,24 @@ export class PageRequestRefused extends Error {
   }
 }
 
-/** Send one movement to the page. Null ends the watch. */
-export type SendMotion = (motion: MotionSample | null) => void;
+/** What the application does for one connected page. */
+export interface PageService {
+  /** Stop everything that the page started. */
+  readonly close: () => void;
+  readonly perform: (request: PageRequest) => Promise<PageResult>;
+}
 
 /**
- * Answer the requests of one page on its port until the preview closes.
+ * Answer the requests of one page on its port until the preview closes. The
+ * service can send events to the page at any time.
  *
- * Returns a function that closes the port.
+ * Returns a function that closes the port and the service.
  */
 export function connectPage(
   port: MessagePort,
-  perform: (request: PageRequest, sendMotion: SendMotion) => Promise<PageResult>,
+  openService: (send: (event: PageEvent) => void) => PageService,
 ): () => void {
+  const service = openService((event) => port.postMessage(event));
   let lastId = 0;
   let openRequests = 0;
 
@@ -203,10 +224,6 @@ export function connectPage(
       response = {error: {code}, id, ok: false};
     }
     port.postMessage(response);
-  };
-  const sendMotion: SendMotion = (motion) => {
-    const event: PageMotionEvent = {motion};
-    port.postMessage(event);
   };
   const refuse = (id: number, code: PageErrorCode): Promise<void> =>
     answer(id, () => Promise.reject(new PageRequestRefused(code)));
@@ -225,7 +242,7 @@ export function connectPage(
     }
     openRequests += 1;
     try {
-      await answer(id, () => perform(request.data, sendMotion));
+      await answer(id, () => service.perform(request.data));
     } finally {
       openRequests -= 1;
     }
@@ -235,7 +252,10 @@ export function connectPage(
   port.start();
   const ready: ConnectionAnswer = {type: "ready"};
   port.postMessage(ready);
-  return () => port.close();
+  return () => {
+    service.close();
+    port.close();
+  };
 }
 
 const attachmentSchema = z.object({content: z.instanceof(Blob)});

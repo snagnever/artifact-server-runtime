@@ -11,6 +11,8 @@ import type {
 } from "../../../src/core/ports.js";
 import {
   acceptedVisitorRowSchema,
+  artifactLastRevisionRowSchema,
+  changedCollectionRowSchema,
   artifactDocumentCountRowSchema,
   artifactDocumentPageRowSchema,
   artifactDocumentRowSchema,
@@ -30,7 +32,11 @@ import {
   quotaFailure,
   storedDocumentFromRow,
 } from "../../../src/storage/artifact-document-row.js";
-import {countDocumentWritesStatement} from "../../../src/storage/artifact-document-schema.js";
+import {
+  changedCollectionsStatement,
+  countDocumentWritesStatement,
+  findLastRevisionStatement,
+} from "../../../src/storage/artifact-document-schema.js";
 
 const documentColumns = `
   document.collection AS collection,
@@ -256,6 +262,10 @@ export function createD1ArtifactDataRepository(
           FROM artifact_runtime
         `).first(),
       ).installationBytes,
+    findLastRevision: async (artifactId) =>
+      artifactLastRevisionRowSchema.nullable().parse(
+        await database.prepare(findLastRevisionStatement).bind(artifactId).first(),
+      )?.lastRevision ?? null,
     findVisitorId: async (artifactId, principalId) =>
       visitorIdRowSchema.nullable().parse(
         await database.prepare(`
@@ -264,6 +274,11 @@ export function createD1ArtifactDataRepository(
           WHERE artifact_id = ? AND principal_id = ?
         `).bind(artifactId, principalId).first(),
       )?.visitorId ?? null,
+    listChangedCollections: async ({after, artifactId, personalOwnerId}) => {
+      const {results} = await database.prepare(changedCollectionsStatement)
+        .bind(artifactId, after, personalOwnerId ?? "").all();
+      return changedCollectionRowSchema.array().parse(results);
+    },
     measureCollections: async (artifactId) => {
       const {results} = await database.prepare(`
         SELECT scope, collection, count(*) AS documentCount,
@@ -404,7 +419,7 @@ function batchReceiptStatement(
       first_revision, existed_json
     )
     SELECT ?1, ?2, ?3, ?4, ?5,
-      (SELECT last_revision + 1 FROM artifact_runtime WHERE artifact_id = ?1),
+      (SELECT last_revision + ?10 FROM artifact_runtime WHERE artifact_id = ?1),
       CASE WHEN EXISTS (
         SELECT 1 FROM artifact_runtime AS runtime
         JOIN projects ON projects.id = runtime.project_id
@@ -435,6 +450,8 @@ function batchReceiptStatement(
     command.declarationHash,
     JSON.stringify(expected),
     JSON.stringify(receipt.existed),
+    // The deletions come before the writes, and each one takes a revision.
+    command.deletions.length + 1,
   );
 }
 

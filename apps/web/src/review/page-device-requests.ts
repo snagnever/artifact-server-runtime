@@ -1,14 +1,11 @@
 import type {DeviceTask} from "@/page-runtime/confirmations";
-import {
-  type PageRequest,
-  PageRequestRefused,
-  type SendMotion,
-} from "@/page-runtime/connection";
+import {type PageRequest, PageRequestRefused} from "@/page-runtime/connection";
 import {
   type DeviceUse,
   maximumRecordingSeconds,
   type PageResult,
 } from "@/page-runtime/protocol";
+import type {SendMotion} from "./page-motion.ts";
 import {speechRecognition} from "./speech-recognition.ts";
 import type {PageActions} from "./use-page-actions.ts";
 
