@@ -4,8 +4,8 @@ import {z} from "zod";
 
 import type {BatchWrite} from "../../src/application/document-batch.js";
 import type {DocumentQuery} from "../../src/application/document-query.js";
-import type {PutArtifactDocument} from "../../src/core/ports.js";
-import {ArtifactDataFixture, browserPerson} from "./artifact-data.js";
+import type {Clock, PutArtifactDocument} from "../../src/core/ports.js";
+import {ArtifactDataFixture, browserPerson, TestClock} from "./artifact-data.js";
 import type {DocumentStorage} from "./document-storage.js";
 
 const contractTimeoutMilliseconds = 60_000;
@@ -37,6 +37,9 @@ const createDocument = (documentId: string, value: Schema.Json) => ({
   scope: "shared",
   value,
 } as const);
+
+const note = (server: ArtifactDataFixture, id: string, person = ada) =>
+  server.set(person, "board", id, {});
 
 const idsFrom = (prefix: string, count: number) =>
   Array.from({length: count}, (_, index) => `${prefix}${index}`);
@@ -163,8 +166,9 @@ export function defineArtifactDocumentContract(
 
     const start = async (
       limits?: Parameters<typeof ArtifactDataFixture.start>[1],
+      clock?: Clock,
     ) => {
-      const fixture = await ArtifactDataFixture.start(ada, limits, openStorage);
+      const fixture = await ArtifactDataFixture.start(ada, limits, openStorage, clock);
       fixtures.push(fixture);
       await fixture.declare(ada, declaration);
       return fixture;
@@ -409,6 +413,74 @@ export function defineArtifactDocumentContract(
         expect(second.nextCursor).toBeNull();
       });
 
+      test("RTM-010: nested collections are separate, and their use adds up under the declared path", async () => {
+        const nested = await fixture.sibling(ada);
+        await nested.declare(ada, {
+          data: {
+            collections: {
+              "boards": {read: "member", write: "member"},
+              "boards/{board}/cards": {read: "member", write: "author"},
+              "staff": {read: "manager", write: "member"},
+            },
+            personal: true,
+          },
+          version: 2,
+        });
+        expect(await nested.identify(ben)).toEqual({role: "member", visitorId: null});
+        const none = {documentBytes: 0, documentCount: 0};
+        expect(await nested.measure(ben)).toMatchObject({
+          personal: none,
+          shared: [{collection: "boards", ...none}, {collection: "boards/{board}/cards", ...none}],
+          total: none,
+        });
+        const value = valueOfSize(20);
+        const longId = "b".repeat(128);
+        await nested.set(ada, "boards", "one", value);
+        await nested.set(ben, "boards/one/cards", "same", value);
+        await nested.set(ada, "boards/two/cards", "same", value);
+        await nested.set(ada, `boards/${longId}/cards`, longId, value);
+        await nested.set(ada, "staff", "secret", value);
+        await nested.set(ada, "notes/a/parts", "same", value, personal);
+        await nested.set(ben, "notes", "same", value, personal);
+        expect(await nested.list(ben, "boards/one/cards"))
+          .toMatchObject({documents: [{collection: "boards/one/cards", id: "same"}]});
+        expect(await nested.get(ben, `boards/${longId}/cards`, longId))
+          .toMatchObject({id: longId, value});
+        // The document `boards` stays separate from the collections below it.
+        await nested.delete(ada, "boards", "one");
+        expect(await nested.collections(ben)).toEqual([
+          {collection: "boards", documentCount: 0},
+          {collection: `boards/${longId}/cards`, documentCount: 1},
+          {collection: "boards/one/cards", documentCount: 1},
+          {collection: "boards/two/cards", documentCount: 1},
+        ]);
+        const forMember = {
+          personal: {documentBytes: 40, documentCount: 2},
+          shared: [
+            {collection: "boards", declared: true, ...none},
+            {collection: "boards/{board}/cards", declared: true, documentBytes: 60, documentCount: 3},
+          ],
+          total: {documentBytes: 120, documentCount: 6},
+        };
+        expect(await nested.measure(ben)).toMatchObject(forMember);
+        expect(await nested.as("member").measure(ada)).toMatchObject(forMember);
+        const staff = {collection: "staff", documentBytes: 20, documentCount: 1};
+        expect(await nested.measure(ada)).toMatchObject({
+          shared: [...forMember.shared, {...staff, declared: true}],
+        });
+        const card = z.object({author: z.string()}).loose()
+          .parse(await nested.get(ada, "boards/one/cards", "same"));
+        expect(await nested.identify(ben)).toEqual({role: "member", visitorId: card.author});
+
+        // A manager still finds the documents of a removed path.
+        await nested.declare(ada, {data: {collections: {}}, version: 2});
+        expect(await nested.measure(ben)).toMatchObject({shared: []});
+        expect(await nested.measure(ada)).toMatchObject({shared: [
+          {collection: "boards/{}/cards", declared: false, documentCount: 3},
+          {...staff, declared: false},
+        ]});
+      });
+
       test("RTM-005: a retry returns the result of the last write with its key, and never replaces a later write", async () => {
         const replica = await fixture.replica();
         const key = {idempotencyKey: "contract-write-key-1"};
@@ -507,7 +579,11 @@ export function defineArtifactDocumentContract(
             },
             declarationHash,
             expectedRevision: null,
-            limits: {artifactBytes: 100_000_000, artifactDocuments: 1_000},
+            limits: {
+              artifactBytes: 100_000_000,
+              artifactDocuments: 1_000,
+              installationBytes: 100_000_000,
+            },
             principalId: "contract-new-writer",
             projectId,
             sizeBytes: 2,
@@ -862,6 +938,83 @@ export function defineArtifactDocumentContract(
       ));
       expect(large.filter((result) => result === "DataQuotaExceeded")).toHaveLength(7);
       expect(await second.usage(ada)).toMatchObject({documentBytes: 902, documentCount: 4});
+    }, contractTimeoutMilliseconds);
+
+    test("RTM-011: two servers use one count for the writes of each principal in each artifact and minute", async () => {
+      const clock = new TestClock("2026-12-26T12:00:59.500Z");
+      const ahead = new TestClock("2026-12-26T12:00:59.900Z");
+      const first = await start({writesPerMinute: 6}, clock);
+      const second = await first.replica(undefined, ahead);
+      // Each kind of write counts, also if the server refuses it.
+      expect(await note(first, "a")).toMatchObject({revision: 1});
+      expect(await second.set(ada, "votes", "mine", {}, personal)).toMatchObject({revision: 2});
+      expect(await first.set(ada, "board", "a", {}, {expectedRevision: 9}))
+        .toBe("DocumentConflict");
+      expect(await second.delete(ada, "board", "a")).toEqual({existed: true});
+      const pair = [createDocument("b", {}), createDocument("c", {})];
+      expect(await first.batch(ada, "contract-rate-batch-1", pair))
+        .toMatchObject({replayed: false});
+      expect(await note(second, "d")).toBe("DataRateLimited");
+      expect(await first.batch(ada, "contract-rate-batch-1", pair)).toBe("DataRateLimited");
+      expect(await second.merge(ada, "board", "b", {})).toBe("DataRateLimited");
+      expect(await first.delete(ada, "board", "b")).toBe("DataRateLimited");
+      expect(await second.get(ada, "board", "b")).toMatchObject({revision: 3});
+
+      // Another person and another artifact have their own count.
+      expect(await note(first, "ben", ben)).toMatchObject({id: "ben"});
+      const other = await first.sibling(ada);
+      await other.declare(ada, declaration);
+      expect(await note(other, "a")).toMatchObject({revision: 1});
+
+      // The clock of the second server reaches the next minute first.
+      ahead.set("2026-12-26T12:01:00.100Z");
+      expect(await note(second, "next-1")).toMatchObject({id: "next-1"});
+      expect(await note(first, "next-2")).toMatchObject({id: "next-2"});
+      clock.set("2026-12-26T12:01:00.200Z");
+      const parallel = await Promise.all(idsFrom("parallel-", 8).map((id, index) =>
+        note(index % 2 === 0 ? first : second, id)
+      ));
+      expect(parallel.filter((result) => result === "DataRateLimited")).toHaveLength(4);
+      ahead.set("2026-12-26T12:02:00.000Z");
+      clock.set("2026-12-26T12:02:00.000Z");
+      expect(await note(first, "last")).toMatchObject({id: "last"});
+      expect(await first.rows(`
+        SELECT CAST(write_count AS INTEGER) AS writes
+        FROM artifact_document_write_counts
+        WHERE artifact_id = '${first.artifact.id}' ORDER BY principal_id
+      `)).toEqual([{writes: 1}, {writes: 1}]);
+    }, contractTimeoutMilliseconds);
+
+    test("RTM-011: a write above the size limit of the installation changes nothing in any artifact", async () => {
+      const first = await start({installationBytes: 300});
+      const second = await first.sibling(ada);
+      await second.declare(ada, declaration);
+      await first.set(ada, "board", "a", valueOfSize(200));
+      await second.set(ada, "board", "b", valueOfSize(90));
+      const usage = async () => [await first.usage(ada), await second.usage(ada)];
+      const before = await usage();
+
+      expect(await second.set(ada, "board", "c", valueOfSize(11))).toBe("DataQuotaExceeded");
+      expect(await first.set(ada, "board", "a", valueOfSize(211))).toBe("DataQuotaExceeded");
+      expect(await second.batch(ada, "contract-installation-1", [
+        createDocument("d", valueOfSize(8)),
+        createDocument("e", valueOfSize(8)),
+        createDocument("f", {}),
+      ])).toEqual({index: 1, reason: "DataQuotaExceeded"});
+      expect(await usage()).toEqual(before);
+      expect(await second.list(ada, "board")).toMatchObject({documents: [{id: "b", revision: 1}]});
+
+      // The refused writes took no revision, and a write can use the last byte.
+      expect(await second.set(ada, "board", "c", valueOfSize(10)))
+        .toMatchObject({revision: 2});
+      const lowered = await first.replica({installationBytes: 50});
+      expect(await lowered.set(ada, "board", "a", {})).toBe("DataQuotaExceeded");
+      expect(await lowered.get(ada, "board", "a")).toMatchObject({revision: 1});
+      expect(await lowered.batch(ada, "contract-installation-2", [
+        {collection: "board", documentId: "a", expectedRevision: 1, op: "delete", scope: "shared"},
+      ])).toMatchObject({results: [{existed: true}]});
+      expect(await second.set(ada, "board", "d", valueOfSize(200)))
+        .toMatchObject({revision: 3});
     }, contractTimeoutMilliseconds);
 
     test("simultaneous merges from two servers into one document all apply", async () => {

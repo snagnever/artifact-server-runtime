@@ -24,9 +24,11 @@ import {
 const requestIdSchema = z.number().int().positive();
 
 // These names become path segments of a server route, so a name such as `..`
-// must fail here.
+// must fail here. A nested path has a document ID between two names.
 const collectionTarget = {
-  collection: z.string().regex(/^[a-z][a-z0-9_-]{0,63}$/u),
+  collection: z.string().regex(
+    /^[a-z][a-z0-9_-]{0,63}(?:\/[A-Za-z0-9][A-Za-z0-9._:@-]{0,127}\/[a-z][a-z0-9_-]{0,63}){0,2}$/u,
+  ),
   scope: z.enum(["personal", "shared"]),
 };
 const documentTarget = {
@@ -130,6 +132,7 @@ const pageErrorCodes = new Map<string, PageErrorCode>([
   ["CONSENT_REQUIRED", "consent_required"],
   ["DATA_ACCESS_DENIED", "access_denied"],
   ["DATA_QUOTA_EXCEEDED", "quota_exceeded"],
+  ["DATA_RATE_LIMITED", "rate_limited"],
   ["DOCUMENT_CONFLICT", "conflict"],
   ["DOCUMENT_NOT_FOUND", "not_found"],
   ["DOCUMENT_TOO_LARGE", "too_large"],

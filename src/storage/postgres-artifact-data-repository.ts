@@ -5,6 +5,7 @@ import {z} from "zod";
 import type {
   DocumentAddress,
   DocumentArea,
+  CollectionUsage,
   DocumentUsage,
   StoredDocument,
   VisitorConsent,
@@ -18,7 +19,10 @@ import type {
   ArtifactDocumentCount,
   ArtifactDocumentPage,
   BatchDocumentWrite,
+  CountDocumentWrites,
   DeleteArtifactDocument,
+  DocumentQuotaLimits,
+  DocumentWriteCount,
   ListArtifactDocuments,
   PutArtifactDocument,
   RecordDocumentConsent,
@@ -37,6 +41,11 @@ import {
   documentConsentRowSchema,
   documentPageFromRows,
   documentRevisionRowSchema,
+  collectionUsageRowSchema,
+  documentWriteCountRowSchema,
+  visitorIdRowSchema,
+  installationBytesRowSchema,
+  installationQuotaFailure,
   quotaFailure,
   storedDocumentFromRow,
 } from "./artifact-document-row.js";
@@ -108,6 +117,61 @@ export class PostgresArtifactDataRepository implements ArtifactDataRepository {
        ORDER BY collection`,
       [this.#installationId, area.artifactId, scope, owner],
     ));
+  }
+
+  async countDocumentWrites(
+    {artifactId, minute, principalId, writes}: CountDocumentWrites,
+  ): Promise<DocumentWriteCount | null> {
+    const rows = await this.#query(
+      // The lock waits for a deletion of the artifact in progress, and then no
+      // row remains to count for.
+      `WITH runtime AS (
+         SELECT installation_id, artifact_id FROM artifact_runtime
+         WHERE installation_id = $1 AND artifact_id = $2
+         FOR KEY SHARE
+       )
+       INSERT INTO artifact_document_write_counts AS counted (
+         installation_id, artifact_id, principal_id, minute, write_count
+       )
+       SELECT installation_id, artifact_id, $3, $4, $5 FROM runtime
+       ON CONFLICT (installation_id, artifact_id, principal_id) DO UPDATE SET
+         minute = CASE WHEN counted.minute = excluded.minute + 1
+           THEN counted.minute ELSE excluded.minute END,
+         write_count = excluded.write_count + CASE
+           WHEN counted.minute IN (excluded.minute, excluded.minute + 1)
+           THEN counted.write_count ELSE 0 END
+       RETURNING minute AS "minute", write_count AS "writes"`,
+      [this.#installationId, artifactId, principalId, minute, writes],
+    );
+    return documentWriteCountRowSchema.nullable().parse(rows[0] ?? null);
+  }
+
+  async findVisitorId(
+    artifactId: string,
+    principalId: string,
+  ): Promise<string | null> {
+    const rows = await this.#query(
+      `SELECT visitor_id AS "visitorId"
+       FROM artifact_visitors
+       WHERE installation_id = $1 AND artifact_id = $2 AND principal_id = $3`,
+      [this.#installationId, artifactId, principalId],
+    );
+    return visitorIdRowSchema.nullable().parse(rows[0] ?? null)?.visitorId ?? null;
+  }
+
+  async measureCollections(artifactId: string): Promise<readonly CollectionUsage[]> {
+    return collectionUsageRowSchema.array().parse(await this.#query(
+      `SELECT scope AS "scope", collection AS "collection",
+        count(*) AS "documentCount", sum(size_bytes) AS "documentBytes"
+       FROM artifact_documents
+       WHERE installation_id = $1 AND artifact_id = $2
+       GROUP BY scope, collection`,
+      [this.#installationId, artifactId],
+    ));
+  }
+
+  async findInstallationBytes(): Promise<number> {
+    return this.#database.run(this.#installationBytes());
   }
 
   async applyDocumentBatch(command: ApplyDocumentBatch): Promise<number | null> {
@@ -373,6 +437,7 @@ export class PostgresArtifactDataRepository implements ArtifactDataRepository {
           writeKey,
           writtenAt,
         });
+        yield* this.#requireInstallationSpace(command.limits);
         return revision;
       }));
     });
@@ -443,6 +508,9 @@ export class PostgresArtifactDataRepository implements ArtifactDataRepository {
             writtenAt: appliedAt,
           });
         }
+        if (writes.length > 0) {
+          yield* this.#requireInstallationSpace(command.limits);
+        }
         yield* sql`INSERT INTO artifact_document_batches (
             installation_id, artifact_id, principal_id, idempotency_key,
             input_digest, first_revision, existed_json, applied_at
@@ -454,6 +522,26 @@ export class PostgresArtifactDataRepository implements ArtifactDataRepository {
         return firstRevision;
       }));
     });
+  }
+
+  #installationBytes() {
+    const installationId = this.#installationId;
+    return Effect.gen(function*() {
+      const sql = yield* SqlClient;
+      const rows = yield* sql`SELECT
+          COALESCE(sum(document_bytes), 0) AS "installationBytes"
+        FROM artifact_runtime
+        WHERE installation_id = ${installationId}`;
+      return installationBytesRowSchema.parse(rows[0]).installationBytes;
+    });
+  }
+
+  /** Fail after the change, so the transaction ends without it. */
+  #requireInstallationSpace(limits: DocumentQuotaLimits) {
+    return Effect.flatMap(this.#installationBytes(), (bytes) =>
+      bytes > limits.installationBytes
+        ? Effect.fail(installationQuotaFailure(limits))
+        : Effect.void);
   }
 
   /** Read the revision and the size of one document. */

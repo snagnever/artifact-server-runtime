@@ -102,7 +102,7 @@ export const consentStates = {
 /** One state of the consent of one caller. */
 export type ConsentState = (typeof consentStates)[keyof typeof consentStates];
 
-/** The limits that the operator sets for the documents of each artifact. */
+/** The limits that the operator sets for documents. */
 export interface DocumentLimits {
   /** The largest total size of all documents of one artifact, in bytes. */
   readonly artifactBytes: number;
@@ -110,6 +110,10 @@ export interface DocumentLimits {
   readonly artifactDocuments: number;
   /** The largest size of one document, in bytes. */
   readonly documentBytes: number;
+  /** The largest total size of all documents of the installation, in bytes. */
+  readonly installationBytes: number;
+  /** The writes of one principal in one artifact in each minute. */
+  readonly writesPerMinute: number;
 }
 
 /** The limits of an installation that sets no other values. */
@@ -117,12 +121,15 @@ export const defaultDocumentLimits: DocumentLimits = {
   artifactBytes: 100 * 1024 * 1024,
   artifactDocuments: 25_000,
   documentBytes: 256 * 1024,
+  installationBytes: 10 * 1024 ** 3,
+  writesPerMinute: 300,
 };
 
 /** The default limits on Cloudflare, where one D1 database holds at most 10 GB. */
 export const cloudflareDocumentLimits: DocumentLimits = {
   ...defaultDocumentLimits,
   artifactBytes: 10 * 1024 * 1024,
+  installationBytes: 250 * 1024 * 1024,
 };
 
 /** What the documents of one artifact use of its quota. */
@@ -136,6 +143,33 @@ export interface DocumentQuotaUsage extends DocumentUsage {
   readonly maximumDocumentBytes: number;
   readonly maximumDocumentCount: number;
 }
+
+/** What the documents of one collection use. */
+export interface CollectionUsage extends DocumentUsage {
+  readonly collection: string;
+  readonly scope: DocumentScope;
+}
+
+/** The roles that the access rules of an artifact know. */
+export const dataRoles = {
+  manager: "manager",
+  member: "member",
+  /** A person without an account who has the public link. */
+  public: "public",
+} as const;
+
+/** One role that the access rules of an artifact know. */
+export type DataRole = (typeof dataRoles)[keyof typeof dataRoles];
+
+/** The roles that a caller can select. No selection can give more access. */
+export const selectableRoles = {
+  member: dataRoles.member,
+  public: dataRoles.public,
+} as const;
+
+/** One role that a caller can select to use the rules of that role. */
+export type SelectableRole =
+  (typeof selectableRoles)[keyof typeof selectableRoles];
 
 /** Which documents of a collection a principal can change. */
 export const documentReach = {
@@ -165,8 +199,9 @@ export interface CollectionPermissions {
  */
 export function sharedCollectionPermissions(
   access: RuntimeCollectionAccess | null,
-  isManager: boolean,
+  role: DataRole,
 ): CollectionPermissions {
+  const isManager = role === dataRoles.manager;
   if (access === null) {
     return {
       declared: false,
@@ -175,11 +210,12 @@ export function sharedCollectionPermissions(
       write: documentReach.none,
     };
   }
-  const write = sharedWriteReach(access, isManager);
+  const write = sharedWriteReach(access, role);
   return {
     declared: true,
     delete: isManager ? documentReach.any : write,
-    read: isManager || access.read !== runtimeReadLevels.manager,
+    read: isManager || access.read === runtimeReadLevels.public ||
+      (role === dataRoles.member && access.read === runtimeReadLevels.member),
     write,
   };
 }
@@ -196,9 +232,10 @@ export function personalAreaPermissions(declared: boolean): CollectionPermission
 
 function sharedWriteReach(
   access: RuntimeCollectionAccess,
-  isManager: boolean,
+  role: DataRole,
 ): DocumentReach {
+  if (role === dataRoles.public) return documentReach.none;
   if (access.write === runtimeWriteLevels.member) return documentReach.any;
   if (access.write === runtimeWriteLevels.author) return documentReach.own;
-  return isManager ? documentReach.any : documentReach.none;
+  return role === dataRoles.manager ? documentReach.any : documentReach.none;
 }

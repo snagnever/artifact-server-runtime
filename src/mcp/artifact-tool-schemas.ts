@@ -1,5 +1,6 @@
 import {z} from "zod";
 
+import {selectableRoles} from "../core/artifact-data.js";
 import {accessSettings, type PublishedVersion} from "../core/model.js";
 import {
   artifactBrowserUrl,
@@ -18,6 +19,10 @@ export const optionalProjectIdSchema = projectIdSchema.nullable().default(null);
 export const versionIdSchema = z.string().min(1).max(200);
 export const idempotencyKeySchema = z.string().min(16).max(200);
 export const expectedVersionSchema = z.string().min(1).max(200);
+export const selectableRoleSchema = z.enum(selectableRoles).nullable()
+  .default(null).describe(
+    "Use the rules of a lower role to test them: member is a signed-in reader, and public is a person without an account. You remain yourself: your own documents and your personal area stay yours, and an allowed write is real. By default, your own role applies.",
+  );
 export const filePathSchema = z.string().min(1).max(1_024).describe(
   "A relative path with \"/\" separators, such as assets/site.css.",
 );

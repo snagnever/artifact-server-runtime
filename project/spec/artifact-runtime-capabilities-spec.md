@@ -1,6 +1,6 @@
 # Artifact runtime capabilities
 
-**Status:** Queries (`RTM-008`), batches (`RTM-009`), version 2 of the declaration (`RTM-013`), the person (`RTM-014`), downloads and the interface (`RTM-015`), and the device (`RTM-016`) are implemented. Each other requirement of this document is specified.
+**Status:** Queries (`RTM-008`), batches (`RTM-009`), nested paths and roles (`RTM-010`), the write rate and the installation quota (`RTM-011`), version 2 of the declaration (`RTM-013`), the person (`RTM-014`), downloads and the interface (`RTM-015`), and the device (`RTM-016`) are implemented. Each other requirement of this document is specified.
 **Owner:** Artifact runtime
 **Companion documents:** [Artifact runtime data](./artifact-runtime-spec.md), [Agent tools](./agent-tools-spec.md), [Conformance ledger](./conformance.yml), [Decision 0039](./decisions/0039-agent-text-tools-and-page-capabilities.md)
 
@@ -76,9 +76,13 @@ A version 2 declaration can use a nested collection path. A path has 1 to 3 coll
 
 - A segment in braces matches each document ID. Its name documents its use.
 - The caller names the collection with the real ID, such as `boards/roadmap/cards`.
-- One path pattern matches a collection or none does. The server refuses a declaration with two patterns that match the same path.
+- One path pattern matches a collection or none does. The server refuses a declaration with two patterns that match the same path. Two patterns match the same path if they differ only in the names in braces.
+- A document segment without braces is not valid in a declaration. Version 1 accepts no nested path.
+- A personal area accepts each valid nested path, because the declaration does not name personal collections.
+- An HTTP route has the path with its `/` separators, such as `/data/shared/boards/roadmap/cards/first`. An even number of segments after the scope selects a document.
 - A rule does not apply to the paths below it. An undeclared path fails with `RUNTIME_NOT_DECLARED`.
 - Deletion of a document does not delete the collections below it.
+- `data_list` without a collection names a nested collection with its real path, and only after it has a document.
 
 ### Roles, rules, and use
 
@@ -88,7 +92,19 @@ A version 2 declaration can use a nested collection path. A path has 1 to 3 coll
 | `data_usage` | The size and the number of documents for each shared collection, the totals for personal documents, and the limits. |
 | `data_whoami` | The visitor ID and the role of the caller. |
 
-A read, a write, or `data_rules` accepts `asRole` with `member` or `public`. The server then applies the rules of that role, and gives the same answer as it gives to such a caller. `asRole` only reduces access. A write with `asRole` is real if the lower role allows it. A manager can open Review as a member with **View as member**. Review shows this state until the manager ends it.
+- `data_usage` names the collections that the caller can read. A nested path has the total of all its collections. If the declaration no longer names a path, a manager gets it with `{}` for each document ID and with `declared: false`.
+- `data_usage` also has the total of the artifact and each value of the limits, so that an agent can plan its writes.
+- The visitor ID of `data_whoami` is `null` before the first write or the first answer of the caller.
+
+A read, a write, or `data_rules` accepts `asRole` with `member` or `public`. Over HTTP, `asRole` is a query parameter. The server then applies the rules of that role, and gives the same answer as it gives to such a caller:
+
+- The visibility gate and the capability of the credential apply first to the real caller.
+- `asRole` only reduces access. No value selects the role of a manager.
+- With `member`, the principal does not change. A manager remains the author of the documents that they created.
+- With `public`, the artifact needs a public link. The personal area and each write are refused, and a query has the limit for reads without an account.
+- A write with `asRole` is real if the lower role allows it.
+
+A manager can use the page as a member with **View as member** in the Details panel of Review. The page opens again, and it gets the rules and the role of a member. Review shows this state above the page until the manager ends it or opens another artifact. The panels of Review keep the access of the manager.
 
 ### Rate limit and installation quota
 
@@ -97,9 +113,11 @@ A read, a write, or `data_rules` accepts `asRole` with `member` or `public`. The
 | Writes per minute for one principal in one artifact | 300 | `ARTIFACT_SERVER_DOCUMENT_WRITES_PER_MINUTE` |
 | Total size for the installation | 10 GiB, and 250 MiB on Cloudflare | `ARTIFACT_SERVER_DOCUMENT_INSTALLATION_LIMIT_BYTES` |
 
-- Each entry of a batch is one write. A refused write also counts.
-- A write above the rate fails with `DATA_RATE_LIMITED`, HTTP 429, a `Retry-After` header, and the page code `rate_limited`.
-- The database keeps the count of each minute, so several replicas use one limit.
+- Each entry of a batch is one write. A deletion is a write. A refused write also counts.
+- The lowest value of the rate is 50, because a batch can have 50 writes.
+- A write above the rate fails with `DATA_RATE_LIMITED`, HTTP 429, a `Retry-After` header, and the page code `rate_limited`. The error has the same time in `retryAfterSeconds`. A batch above the rate changes nothing.
+- The database keeps the count of each minute, so several replicas use one limit. If the clock of one replica is already in the next minute, the other replicas also use that minute.
+- `artifactserver data import` waits for the retry time and then sends the same batch again.
 - A write above the installation quota fails with `DATA_QUOTA_EXCEEDED`. The server compares the sum of the artifact counters in the transaction of the write. Writes that run at the same time in different artifacts can exceed the limit by their own size.
 
 ### Live updates

@@ -342,6 +342,9 @@ Start with a small, explicit tool surface:
 | `data_batch` | Apply 1 to 50 writes in one transaction, or none of them. |
 | `data_replace_text` | Replace one passage in a text field of a document. |
 | `data_delete` | Delete one document at an expected revision. |
+| `data_rules` | Show the access levels of each collection, and what the caller can do in it. |
+| `data_usage` | Measure the shared collections and the totals, and return the limits. |
+| `data_whoami` | Show the role and the visitor ID of the caller. |
 | `data_profiles` | Return the names of visitors who accepted the declaration, without an email address or an account ID. |
 | `artifact_version_list` | List immutable saved versions and their exact content addresses. Use `artifact_open` when a user needs an authorized browser address. |
 | `artifact_diff` | Return a bounded comparison summary and a link to the full comparison. |

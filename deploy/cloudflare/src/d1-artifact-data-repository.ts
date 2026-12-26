@@ -1,10 +1,12 @@
 import type {DocumentAddress} from "../../../src/core/artifact-data.js";
+import type {DataQuotaExceeded} from "../../../src/core/errors.js";
 import {artifactActionKinds} from "../../../src/core/model.js";
 import type {
   ApplyDocumentBatch,
   ArtifactDataRepository,
   BatchDocumentWrite,
   DeleteArtifactDocument,
+  DocumentQuotaLimits,
   PutArtifactDocument,
 } from "../../../src/core/ports.js";
 import {
@@ -20,9 +22,15 @@ import {
   documentConsentRowSchema,
   documentPageFromRows,
   documentRevisionRowSchema,
+  collectionUsageRowSchema,
+  documentWriteCountRowSchema,
+  visitorIdRowSchema,
+  installationBytesRowSchema,
+  installationQuotaFailure,
   quotaFailure,
   storedDocumentFromRow,
 } from "../../../src/storage/artifact-document-row.js";
+import {countDocumentWritesStatement} from "../../../src/storage/artifact-document-schema.js";
 
 const documentColumns = `
   document.collection AS collection,
@@ -164,7 +172,7 @@ export function createD1ArtifactDataRepository(
         return documentRevisionRowSchema.parse(receipt?.results[0]).revision;
       } catch (cause) {
         if (isRefusedReceipt(cause)) return null;
-        throw quotaFailure(cause, command.limits) ?? cause;
+        throw d1QuotaFailure(cause, command.limits) ?? cause;
       }
     },
     countDocuments: async (area) => {
@@ -178,6 +186,11 @@ export function createD1ArtifactDataRepository(
       `).bind(area.artifactId, scope, owner).all();
       return artifactDocumentCountRowSchema.array().parse(results);
     },
+    countDocumentWrites: async ({artifactId, minute, principalId, writes}) =>
+      documentWriteCountRowSchema.nullable().parse(
+        await database.prepare(countDocumentWritesStatement)
+          .bind(principalId, minute, writes, artifactId).first(),
+      ),
     deleteDocument: async (command) => {
       const deletion = database.prepare(`
         DELETE FROM artifact_documents
@@ -236,6 +249,31 @@ export function createD1ArtifactDataRepository(
           WHERE artifact_id = ?
         `).bind(artifactId).first(),
       ) ?? {documentBytes: 0, documentCount: 0},
+    findInstallationBytes: async () =>
+      installationBytesRowSchema.parse(
+        await database.prepare(`
+          SELECT COALESCE(sum(document_bytes), 0) AS installationBytes
+          FROM artifact_runtime
+        `).first(),
+      ).installationBytes,
+    findVisitorId: async (artifactId, principalId) =>
+      visitorIdRowSchema.nullable().parse(
+        await database.prepare(`
+          SELECT visitor_id AS visitorId
+          FROM artifact_visitors
+          WHERE artifact_id = ? AND principal_id = ?
+        `).bind(artifactId, principalId).first(),
+      )?.visitorId ?? null,
+    measureCollections: async (artifactId) => {
+      const {results} = await database.prepare(`
+        SELECT scope, collection, count(*) AS documentCount,
+          sum(size_bytes) AS documentBytes
+        FROM artifact_documents
+        WHERE artifact_id = ?
+        GROUP BY scope, collection
+      `).bind(artifactId).all();
+      return collectionUsageRowSchema.array().parse(results);
+    },
     listAcceptedVisitors: async (artifactId, declarationHash) => {
       const {results} = await database.prepare(`
         SELECT principal_id AS principalId, visitor_id AS visitorId
@@ -302,11 +340,16 @@ export function createD1ArtifactDataRepository(
           ...(command.expectedRevision === null
             ? insertStatements(command)
             : [updateStatement(command)]),
+          installationSpaceStatement(
+            database,
+            command.address.area.artifactId,
+            command.limits,
+          ),
         ]);
         return documentRevisionRowSchema.nullable()
           .parse(next?.results[0] ?? null)?.revision ?? null;
       } catch (cause) {
-        throw quotaFailure(cause, command.limits) ?? cause;
+        throw d1QuotaFailure(cause, command.limits) ?? cause;
       }
     },
     recordConsent: async (command) => {
@@ -395,6 +438,37 @@ function batchReceiptStatement(
   );
 }
 
+/**
+ * End a batch of statements after its change if the installation has no space for
+ * it. The limit of the artifact is then null, and its NOT NULL constraint rolls
+ * everything back.
+ */
+function installationSpaceStatement(
+  database: D1Database,
+  artifactId: string,
+  limits: DocumentQuotaLimits,
+): D1PreparedStatement {
+  return database.prepare(`
+    UPDATE artifact_runtime SET maximum_document_bytes = NULL
+    WHERE artifact_id = ?
+      AND (SELECT sum(document_bytes) FROM artifact_runtime) > ?
+  `).bind(artifactId, limits.installationBytes);
+}
+
+function d1QuotaFailure(
+  cause: unknown,
+  limits: DocumentQuotaLimits,
+): DataQuotaExceeded | null {
+  if (
+    cause instanceof Error && cause.message.includes(
+      "NOT NULL constraint failed: artifact_runtime.maximum_document_bytes",
+    )
+  ) {
+    return installationQuotaFailure(limits);
+  }
+  return quotaFailure(cause, limits);
+}
+
 function isRefusedReceipt(cause: unknown): boolean {
   return cause instanceof Error && (
     cause.message.includes(
@@ -471,6 +545,7 @@ function batchWriteStatements(
       ]
       : []),
     ...command.writes.map((write) => batchWriteStatement(database, command, write)),
+    installationSpaceStatement(database, command.artifactId, command.limits),
   ];
 }
 

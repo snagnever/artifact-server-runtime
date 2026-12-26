@@ -28,9 +28,11 @@ Do not allow another path below `/api`. If the installation must have no public 
 
 ## Set and watch the limits
 
-The three limits apply to each artifact. [Limit artifact documents](./deployment.md#limit-artifact-documents) lists the variables. There is no limit for the installation, and no limit on the number of writes in a minute. One person can use the full quota of an artifact that lets them write.
+[Limit artifact documents](./deployment.md#limit-artifact-documents) lists the variables. Three limits apply to each artifact, and one limits the documents of all artifacts together. A person or a service key can also make a limited number of writes per minute in each artifact. One person can still use the full quota of an artifact that lets them write.
 
-`GET /api/v1/artifacts/:artifactId/runtime` returns the current use and the limits in `usage`. MCP `artifact_get` returns the same values. A write above a limit fails with `DATA_QUOTA_EXCEEDED` and changes nothing.
+`GET /api/v1/artifacts/:artifactId/runtime` returns the current use and the limits in `usage`. MCP `artifact_get` returns the same values. A write above a size limit fails with `DATA_QUOTA_EXCEEDED` and changes nothing. No route returns the use of the installation. In the metadata database, it is the sum of `document_bytes` in the table `artifact_runtime`.
+
+A write above the rate fails with `DATA_RATE_LIMITED` until the next minute starts. The answer has HTTP 429 and a `Retry-After` header.
 
 ## Back up and restore
 
@@ -51,4 +53,4 @@ The server has no action that deletes all documents of one person. An administra
 
 ## Upgrade
 
-The migrations add empty tables, so existing artifacts need no change. Make a backup before the upgrade. Do not start an earlier release on the upgraded database. To go back, restore the backup.
+The migrations add empty tables and columns, so existing artifacts need no change. Make a backup before the upgrade. Do not start an earlier release on the upgraded database. To go back, restore the backup.

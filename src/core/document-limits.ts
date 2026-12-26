@@ -2,26 +2,41 @@ import {Result} from "effect";
 
 import type {DocumentLimits} from "./artifact-data.js";
 
-/** One setting that changes a limit for the documents of each artifact. */
+/** One setting that changes a limit for documents. */
 interface DocumentLimitSetting {
   readonly field: string;
   readonly maximum: number;
+  readonly minimum: number;
 }
 
 const settings = {
   artifactBytes: {
     field: "ARTIFACT_SERVER_DOCUMENT_TOTAL_LIMIT_BYTES",
     maximum: 1024 ** 4,
+    minimum: 1,
   },
   artifactDocuments: {
     field: "ARTIFACT_SERVER_DOCUMENT_COUNT_LIMIT",
     maximum: 10_000_000,
+    minimum: 1,
   },
   // The bridge of a page accepts no message above 300 KiB, so an operator can
   // only lower this limit.
   documentBytes: {
     field: "ARTIFACT_SERVER_DOCUMENT_SIZE_LIMIT_BYTES",
     maximum: 256 * 1024,
+    minimum: 1,
+  },
+  installationBytes: {
+    field: "ARTIFACT_SERVER_DOCUMENT_INSTALLATION_LIMIT_BYTES",
+    maximum: 1024 ** 5,
+    minimum: 1,
+  },
+  // The largest batch has 50 writes, and a lower limit would always refuse it.
+  writesPerMinute: {
+    field: "ARTIFACT_SERVER_DOCUMENT_WRITES_PER_MINUTE",
+    maximum: 1_000_000,
+    minimum: 50,
   },
 } as const satisfies Record<keyof DocumentLimits, DocumentLimitSetting>;
 
@@ -43,20 +58,22 @@ export function readDocumentLimits(
   const readLimit = (
     name: keyof DocumentLimits,
   ): Result.Result<number, InvalidDocumentLimit> => {
-    const {field, maximum} = settings[name];
+    const {field, maximum, minimum} = settings[name];
     const value = configured[field];
     if (value === undefined || value === "") return Result.succeed(defaults[name]);
     const limit = Number(value);
-    return Number.isInteger(limit) && limit >= 1 && limit <= maximum
+    return Number.isInteger(limit) && limit >= minimum && limit <= maximum
       ? Result.succeed(limit)
       : Result.fail({
         field,
-        message: `${field} must be an integer from 1 through ${maximum}.`,
+        message: `${field} must be an integer from ${minimum} through ${maximum}.`,
       });
   };
   return Result.all({
     artifactBytes: readLimit("artifactBytes"),
     artifactDocuments: readLimit("artifactDocuments"),
     documentBytes: readLimit("documentBytes"),
+    installationBytes: readLimit("installationBytes"),
+    writesPerMinute: readLimit("writesPerMinute"),
   });
 }

@@ -83,7 +83,7 @@ export async function performPublicly(
   if (!isRead || request.scope === "personal") {
     throw new PageRequestRefused("access_denied");
   }
-  const collection = `/data/shared/${encodeURIComponent(request.collection)}`;
+  const collection = `/data/shared/${request.collection.split("/").map(encodeURIComponent).join("/")}`;
   if (request.operation === "get") {
     return read(
       artifactId,

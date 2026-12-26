@@ -59,5 +59,6 @@ artifactserver data import ./tasks \
 - The command reads only the files directly in the directory. It lists the names that it ignored.
 - An existing document stops the import. Add `--replace` to replace existing documents. The command never deletes a document.
 - The command sends batches of up to 50 documents. If a batch fails, that batch writes nothing, and the command stops. The output says how many documents the earlier batches wrote.
+- At the limit of writes per minute, the command waits and then continues. By default, it writes 300 documents per minute.
 
 Run `artifactserver --help` or `artifactserver <command> --help` for the complete command reference.
