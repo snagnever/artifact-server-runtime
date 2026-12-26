@@ -5460,6 +5460,7 @@ requirements:
       behavior: {id: RTM-007-B, description: "A person without an account opens the viewer for a public artifact and the page shows documents from a public collection."}
       failure: {id: RTM-007-F, description: "That person cannot write, read a member or manager collection, or use a personal area, and loses the viewer and its data when the artifact stops being public or an administrator disables public links."}
     deployments: *all
-    status: specified
+    status: implementing
+    proof_gap: RTM-007-B and RTM-007-F pass in Chromium on a local installation with SQLite. An administrator disables each public link with the make-private action, because AUTH-006 has no installation-wide switch yet. Other browsers and live deployments have no evidence.
     depends_on: [RTM-006, AUTH-003, AUTH-004, AUTH-006, AUTH-007]
     evidence: []

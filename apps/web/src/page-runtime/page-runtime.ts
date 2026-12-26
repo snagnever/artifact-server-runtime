@@ -14,7 +14,7 @@ import {
 /*
  * The script that a published page includes from
  * `/.artifactserver/runtime.js`. It runs in the untrusted page, so it holds no
- * credential, and Review checks every message again.
+ * credential, and the application checks every message again.
  */
 
 const connectionTimeoutMilliseconds = 5_000;
@@ -73,7 +73,7 @@ interface PendingRequest {
 type SendRequest = (message: PageOperation) => Promise<PageResult>;
 
 /**
- * Offer one port to Review and return a function that sends requests on it.
+ * Offer one port to the parent window and return a function that sends requests on it.
  * Requests wait for the connection, and at most 32 of them are open at a time.
  */
 function openConnection(): SendRequest {
@@ -109,7 +109,10 @@ function openConnection(): SendRequest {
   const key = document
     .querySelector(`meta[name="${connectionKeyMetaName}"]`)
     ?.getAttribute("content") ?? null;
-  if (key === null || window.parent === window) {
+  // Review gives its page a key and an opaque origin. A page without both can
+  // have a connection only in the public viewer, which shares public documents.
+  const mayConnect = key !== null || window.origin !== "null";
+  if (!mayConnect || window.parent === window) {
     becomeUnavailable();
   } else {
     const {port1, port2} = new MessageChannel();
@@ -130,7 +133,7 @@ function openConnection(): SendRequest {
     }, {once: true});
     port1.start();
     window.parent.postMessage(
-      {key, protocol: bridgeProtocolVersion, type: connectMessageType},
+      {key: key ?? undefined, protocol: bridgeProtocolVersion, type: connectMessageType},
       "*",
       [port2],
     );

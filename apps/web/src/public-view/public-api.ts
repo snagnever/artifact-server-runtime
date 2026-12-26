@@ -1,0 +1,87 @@
+import {z} from "zod";
+
+import {
+  pageErrorCode,
+  type PageRequest,
+  PageRequestRefused,
+} from "@/page-runtime/connection";
+import type {JsonValue, PageResult} from "@/page-runtime/protocol";
+
+/*
+ * The reads of a person without an account. No request sends a cookie, so a
+ * signed-in person gets the same answers as each other visitor.
+ */
+
+const publicArtifactSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  pageUrl: z.url(),
+}).strict();
+
+/** The public artifact that the viewer shows. */
+export type PublicArtifact = z.infer<typeof publicArtifactSchema>;
+
+const documentSchema = z.object({
+  author: z.string(),
+  collection: z.string(),
+  createdAt: z.string(),
+  id: z.string(),
+  revision: z.number(),
+  updatedAt: z.string(),
+  value: z.record(z.string(), z.custom<JsonValue>()),
+}).strict();
+
+const documentPageSchema = z.object({
+  documents: z.array(documentSchema),
+  nextCursor: z.string().nullable(),
+}).strict();
+
+const errorSchema = z.object({error: z.object({code: z.string()}).loose()});
+
+async function read<Schema extends z.ZodType>(
+  artifactId: string,
+  path: string,
+  schema: Schema,
+): Promise<z.infer<Schema>> {
+  const response = await fetch(
+    `/api/v1/public/artifacts/${encodeURIComponent(artifactId)}${path}`,
+    {cache: "no-store", credentials: "omit"},
+  );
+  const body: unknown = await response.json();
+  if (!response.ok) {
+    const failure = errorSchema.safeParse(body);
+    throw new PageRequestRefused(
+      failure.success ? pageErrorCode(failure.data.error.code) : "failed",
+    );
+  }
+  return schema.parse(body);
+}
+
+/** Read the name and the current page of a public artifact. */
+export function readPublicArtifact(artifactId: string): Promise<PublicArtifact> {
+  return read(artifactId, "", publicArtifactSchema);
+}
+
+/** Perform one request of the page as a person without an account. */
+export async function performPublicly(
+  artifactId: string,
+  request: PageRequest,
+): Promise<PageResult> {
+  if (request.operation === "whoami") return {manager: false, visitorId: null};
+  const isRead = request.operation === "get" || request.operation === "list";
+  if (!isRead || request.scope === "personal") {
+    throw new PageRequestRefused("access_denied");
+  }
+  const collection = `/data/shared/${encodeURIComponent(request.collection)}`;
+  if (request.operation === "get") {
+    return read(
+      artifactId,
+      `${collection}/${encodeURIComponent(request.documentId)}`,
+      documentSchema,
+    );
+  }
+  const query = new URLSearchParams();
+  if (request.cursor !== undefined) query.set("cursor", request.cursor);
+  if (request.limit !== undefined) query.set("limit", String(request.limit));
+  return read(artifactId, `${collection}?${query}`, documentPageSchema);
+}

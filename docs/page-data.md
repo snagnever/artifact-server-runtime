@@ -27,7 +27,7 @@ An HTML page can keep JSON documents on the server. A poll can store votes, a ch
 
 4. Open the artifact in Review. Review asks each person one time whether the page can use the data.
 
-The script works only in Review. In a raw version link, each request fails with `unavailable`. Publish the page with `reviewMode` `interact` if people must use its controls immediately. See [Review mode](./review-mode.md).
+The script works in Review and in the public viewer. In a raw version link, each request fails with `unavailable`. Publish the page with `reviewMode` `interact` if people must use its controls immediately. See [Review mode](./review-mode.md).
 
 ## Read and write documents
 
@@ -58,6 +58,20 @@ await personal("drafts").merge("current", {text: "Hello"});
 - In a collection with `write` `author`, a person can create a document with any free ID. For one vote for each person, use `visitorId` as the ID and count only documents where `id` equals `author`.
 - A page receives no change automatically. Call `list` again to read new documents.
 
+## Share data without an account
+
+A person without an account can read a collection with `read` `public`:
+
+1. Declare the collection, for example `"news": {"read": "public", "write": "manager"}`.
+2. Give the artifact a public link.
+3. Share the artifact link, `/artifacts/:artifactId`. It opens the public viewer at `/view/:artifactId`.
+
+In the viewer, a page can call `list` and `get` for `public` collections. `whoami` returns `{visitorId: null, manager: false}`, also for a signed-in person. Each other operation fails with `access_denied`, so show the controls that write only if `visitorId` is not `null`. Open links to other sites in a new tab with `target="_blank"`.
+
+Everyone who has the link can read each document of a `public` collection. If you remove the public link, the viewer and its data stop.
+
+A reverse proxy that requires a sign-in must allow `/artifacts/*`, `/view/*`, `/api/v1/public/*`, `/assets/*`, `/favicon.svg`, and the content hosts without one.
+
 ## Handle a failure
 
 A failed promise has an error with one of these codes in `code`:
@@ -65,7 +79,7 @@ A failed promise has an error with one of these codes in `code`:
 | Code | Cause |
 | --- | --- |
 | `consent_required` | The person did not allow the data. The person can change the answer in **Details**. |
-| `unavailable` | The page is not in Review, the artifact has no declaration, or the preview opened another page. |
+| `unavailable` | The page is not in Review or in the public viewer, the artifact has no declaration, the preview in Review opened another page, or the artifact is not available any more. |
 | `not_declared` | The declaration does not name the collection or the personal area. |
 | `access_denied` | The access level does not allow the operation. |
 | `not_found` | The document does not exist. |
@@ -76,6 +90,8 @@ A failed promise has an error with one of these codes in `code`:
 | `failed` | Another failure occurred. |
 
 ## Limits of a page with data
+
+These limits apply in Review. A page cannot submit a `<form>`, and the `submit` event does not occur. Use a button with `type="button"` and its `click` event. `alert`, `confirm`, `prompt`, and `localStorage` do not work there either.
 
 A page of an artifact with a declaration can load images, fonts, and media only from the files of its own version, `data:`, and `blob:`. It cannot embed a page of another artifact. This stops the page from sending documents to another host. Publish each image and font with the artifact.
 

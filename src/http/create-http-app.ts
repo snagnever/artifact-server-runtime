@@ -66,6 +66,7 @@ import {
   ContentAccessService,
   isPreviewLeaseToken,
   previewLeaseTokenPattern,
+  type PublicArtifact,
 } from "../application/content-access.js";
 import {
   isLiveContentToken,
@@ -225,6 +226,9 @@ const commitUploadSchema = z.object({
 // a prefix and gives the documents of a personal collection to the area route.
 const artifactDataRoute =
   "/api/v1/artifacts/:artifactId/data/:scope{(?:personal|shared)}";
+
+/** The reads that a person without an account can do on a public artifact. */
+const publicArtifactRoute = "/api/v1/public/artifacts/:artifactId";
 
 const contentTokenSchema = z
   .string()
@@ -866,6 +870,88 @@ export function createHttpApp(
         "application-shell",
       );
     },
+  );
+
+  app.on(["GET", "HEAD"], "/view/:artifactId", async (context) => {
+    const current = await findPublicArtifact(
+      context,
+      dependencies,
+      context.req.param("artifactId"),
+    );
+    if (current === null) return artifactMissingResponse(context);
+    if (!current.sharesDocuments) {
+      return redirectToPublicArtifact(context, dependencies, current);
+    }
+    return serveWebAsset(
+      context,
+      dependencies,
+      "/public-view.html",
+      "public-viewer",
+      publicViewerContentSecurityPolicy(
+        dependencies.contentDomain,
+        current.version.contentToken,
+      ),
+    );
+  });
+
+  // These routes come before the authentication of `/api/*`. They ignore each
+  // credential, so a page learns nothing about the person who opens it.
+  app.use(`${publicArtifactRoute}/*`, async (context, next) => {
+    await next();
+    context.header("Cache-Control", "private, no-store");
+  });
+
+  app.get(publicArtifactRoute, async (context) => {
+    const current = await findPublicArtifact(
+      context,
+      dependencies,
+      context.req.param("artifactId"),
+    );
+    if (current === null) return artifactMissingResponse(context);
+    return context.json({
+      id: current.artifact.id,
+      name: current.artifact.name,
+      pageUrl: versionBrowserUrl(
+        responseApplicationUrl(context, dependencies),
+        dependencies.contentDomain,
+        current.version.contentToken,
+      ),
+    });
+  });
+
+  app.get(`${publicArtifactRoute}/data/shared/:collection`, async (context) => {
+    const {cursor, limit} = documentPageQuerySchema.parse(context.req.query());
+    const page = await runHttpApplicationEffect(
+      context,
+      dependencies,
+      ArtifactDataService.use((data) =>
+        data.listPublicDocuments({
+          after: cursor ?? null,
+          artifactId: context.req.param("artifactId"),
+          collection: context.req.param("collection"),
+          limit,
+        })
+      ),
+    );
+    return context.json({documents: page.documents, nextCursor: page.nextAfter});
+  });
+
+  app.get(
+    `${publicArtifactRoute}/data/shared/:collection/:documentId`,
+    async (context) =>
+      context.json(
+        await runHttpApplicationEffect(
+          context,
+          dependencies,
+          ArtifactDataService.use((data) =>
+            data.getPublicDocument({
+              artifactId: context.req.param("artifactId"),
+              collection: context.req.param("collection"),
+              documentId: context.req.param("documentId"),
+            })
+          ),
+        ),
+      ),
   );
 
   app.on(["GET", "HEAD"], "/workbench", (context) => {
@@ -2876,12 +2962,10 @@ export function createHttpApp(
         contentAccess.resolvePublicArtifact(context.req.param("artifactId"))
       ),
     );
-    const versionUrl = versionBrowserUrl(
-      responseApplicationUrl(context, dependencies),
-      dependencies.contentDomain,
-      current.version.contentToken,
+    return context.redirect(
+      publicArtifactUrl(context, dependencies, current),
+      302,
     );
-    return context.redirect(versionUrl, 302);
   });
 
   app.notFound((context) =>
@@ -2989,6 +3073,17 @@ async function resolvePublicShortLink(
   if (!shortLinkArtifactIdPattern.test(artifactId)) {
     return artifactMissingResponse(context);
   }
+  const current = await findPublicArtifact(context, dependencies, artifactId);
+  if (current === null) return artifactMissingResponse(context);
+  return redirectToPublicArtifact(context, dependencies, current);
+}
+
+/** Resolve a public artifact, or null for an unknown one and a private one. */
+async function findPublicArtifact(
+  context: Context,
+  dependencies: HttpAppDependencies,
+  artifactId: string,
+): Promise<PublicArtifact | null> {
   const outcome = await runHttpApplicationEffect(
     context,
     dependencies,
@@ -3005,18 +3100,40 @@ async function resolvePublicShortLink(
       )
     ),
   );
-  if (outcome.kind !== "public") return artifactMissingResponse(context);
+  return outcome.kind === "public" ? outcome.current : null;
+}
+
+function redirectToPublicArtifact(
+  context: Context,
+  dependencies: HttpAppDependencies,
+  current: PublicArtifact,
+): Response {
   const redirect = context.redirect(
-    versionBrowserUrl(
-      responseApplicationUrl(context, dependencies),
-      dependencies.contentDomain,
-      outcome.current.version.contentToken,
-    ),
+    publicArtifactUrl(context, dependencies, current),
     302,
   );
   // A revoked or unpublished link must not survive in a browser or proxy cache.
   redirect.headers.set("Cache-Control", "no-store");
   return redirect;
+}
+
+/**
+ * Where a public link opens. The version address has no connection to the
+ * documents, so an artifact with a public collection opens in the viewer.
+ */
+function publicArtifactUrl(
+  context: Context,
+  dependencies: HttpAppDependencies,
+  {artifact, sharesDocuments, version}: PublicArtifact,
+): string {
+  const applicationUrl = responseApplicationUrl(context, dependencies);
+  return sharesDocuments
+    ? new URL(`/view/${artifact.id}`, applicationUrl).toString()
+    : versionBrowserUrl(
+      applicationUrl,
+      dependencies.contentDomain,
+      version.contentToken,
+    );
 }
 
 function apiBearerChallenge(
@@ -4594,6 +4711,28 @@ function dataReviewFrameContentSecurityPolicy(
   ].join("; ");
 }
 
+/**
+ * The policy of the public viewer. It shows only the current version, and it
+ * has no control that another site could misuse in a frame, so any site can
+ * embed it, as any site can embed a public version.
+ */
+function publicViewerContentSecurityPolicy(
+  contentDomain: string,
+  contentToken: string,
+): string {
+  const host = `${contentToken}.${contentDomain}`;
+  return [
+    "default-src 'none'",
+    "base-uri 'none'",
+    "connect-src 'self'",
+    "form-action 'none'",
+    `frame-src http://${host}:* https://${host}`,
+    "img-src 'self'",
+    "script-src 'self'",
+    "style-src 'self'",
+  ].join("; ");
+}
+
 /** Where every content host delivers the script that connects a page. */
 const pageRuntimePath = "/.artifactserver/runtime.js";
 
@@ -4611,6 +4750,7 @@ type WebAssetKind =
   | "application-shell"
   | "page-runtime"
   | "public-file"
+  | "public-viewer"
   | "review-frame"
   | "static-asset";
 
@@ -4643,6 +4783,11 @@ async function serveWebAsset(
     // `crossorigin` attribute.
     headers.set("Access-Control-Allow-Origin", "*");
     headers.set("Cross-Origin-Resource-Policy", "cross-origin");
+  }
+  if (kind === "public-viewer") {
+    // A stored copy must not outlive the public link.
+    headers.set("Cache-Control", "no-store");
+    headers.set("X-Robots-Tag", "noindex, nofollow");
   }
   copyAssetHeader(asset.headers, headers, "ETag");
   const assetEtag = headers.get("ETag");

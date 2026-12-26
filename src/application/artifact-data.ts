@@ -45,9 +45,10 @@ import {
   managesArtifactRuntime,
   type RuntimeCollectionAccess,
   type RuntimeDeclaration,
+  runtimeReadLevels,
 } from "../core/artifact-runtime.js";
 import {
-  type ArtifactNotFound,
+  ArtifactNotFound,
   type ArtifactRepositoryFailure,
   type AuthorizationDenied,
   ConsentRequired,
@@ -101,17 +102,36 @@ export interface ReadArtifactDataCommand {
   readonly scope: DocumentScope;
 }
 
-/** Selects one page of the documents in one collection. */
-export interface ListDocumentsCommand extends ReadArtifactDataCommand {
+interface DocumentPageRequest {
   /** Return only documents after this ID, or start at the first one. */
   readonly after: string | null;
-  readonly collection: string;
   readonly limit: number;
+}
+
+/** Selects one page of the documents in one collection. */
+export interface ListDocumentsCommand
+  extends ReadArtifactDataCommand, DocumentPageRequest {
+  readonly collection: string;
 }
 
 /** Selects one document. */
 export interface ReadDocumentCommand extends ReadArtifactDataCommand {
   readonly collection: string;
+  readonly documentId: string;
+}
+
+/** Selects one public collection for a person without an account. */
+export interface ReadPublicCollectionCommand {
+  readonly artifactId: string;
+  readonly collection: string;
+}
+
+/** Selects one page of the documents in one public collection. */
+export interface ListPublicDocumentsCommand
+  extends ReadPublicCollectionCommand, DocumentPageRequest {}
+
+/** Selects one document in one public collection. */
+export interface ReadPublicDocumentCommand extends ReadPublicCollectionCommand {
   readonly documentId: string;
 }
 
@@ -207,6 +227,14 @@ export type ArtifactDataFailure =
   | ProjectManagementFailure
   | RuntimeNotDeclared;
 
+/** Expected failures of a read without an account. */
+export type PublicDataFailure =
+  | ArtifactNotFound
+  | ArtifactRepositoryFailure
+  | DataAccessDenied
+  | InvalidDocument
+  | RuntimeNotDeclared;
+
 /** Expected failures of a change to one document. */
 export type DocumentChangeFailure = ArtifactDataFailure | DocumentConflict;
 
@@ -218,6 +246,10 @@ interface ArtifactDataOperations {
   readonly getDocument: (
     command: ReadDocumentCommand,
   ) => Effect.Effect<ArtifactDocument, ArtifactDataFailure | DocumentNotFound>;
+  /** Read one document of a public collection without an account. */
+  readonly getPublicDocument: (
+    command: ReadPublicDocumentCommand,
+  ) => Effect.Effect<ArtifactDocument, DocumentNotFound | PublicDataFailure>;
   /** List the collections that the principal can read, with their counts. */
   readonly listCollections: (
     command: ReadArtifactDataCommand,
@@ -225,6 +257,10 @@ interface ArtifactDataOperations {
   readonly listDocuments: (
     command: ListDocumentsCommand,
   ) => Effect.Effect<DocumentPage, ArtifactDataFailure | InvalidPagination>;
+  /** List the documents of a public collection without an account. */
+  readonly listPublicDocuments: (
+    command: ListPublicDocumentsCommand,
+  ) => Effect.Effect<DocumentPage, InvalidPagination | PublicDataFailure>;
   readonly writeDocument: (
     command: WriteDocumentCommand,
   ) => Effect.Effect<
@@ -372,42 +408,88 @@ function makeArtifactDataService(
     },
   );
 
+  const readPage = Effect.fnUntraced(function*(
+    area: DocumentArea,
+    collection: string,
+    {after, limit}: DocumentPageRequest,
+  ): Effect.fn.Return<DocumentPage, ArtifactRepositoryFailure> {
+    const {documents, hasMore} = yield* repository.listDocuments({
+      after,
+      area,
+      collection,
+      limit,
+      maximumBytes: maximumDocumentPageBytes,
+    });
+    return {
+      documents: documents.map(({document}) => document),
+      nextAfter: hasMore ? documents.at(-1)?.document.id ?? null : null,
+    };
+  });
+
   const listDocuments = Effect.fn("ArtifactDataService.listDocuments")(
     function*(command: ListDocumentsCommand) {
       const {artifact} = yield* requireReadableArtifact(command);
       const area = yield* documentArea(command);
       const collection = yield* parseCollectionName(command.collection);
-      const after = command.after === null
-        ? null
-        : yield* parseDocumentId(command.after);
-      if (
-        !Number.isInteger(command.limit) || command.limit < 1 ||
-        command.limit > maximumDocumentPageSize
-      ) {
-        return yield* new InvalidPagination({
-          message: `A page can have 1 to ${maximumDocumentPageSize} documents.`,
-        });
-      }
+      const page = yield* parsePageRequest(command);
       const permissions = permissionsFor(
         command,
         artifact,
         yield* requireRuntime(command.principal, artifact),
       );
       yield* requireRead(command.scope, permissions);
-      const {documents, hasMore} = yield* repository.listDocuments({
-        after,
-        area,
-        collection,
-        limit: command.limit,
-        maximumBytes: maximumDocumentPageBytes,
-      });
-      if (!permissions.declared && after === null && documents.length === 0) {
+      const {documents, nextAfter} = yield* readPage(area, collection, page);
+      if (!permissions.declared && page.after === null && documents.length === 0) {
         return yield* notDeclared(command.scope);
       }
-      return {
-        documents: documents.map(({document}) => document),
-        nextAfter: hasMore ? documents.at(-1)?.document.id ?? null : null,
+      return {documents, nextAfter};
+    },
+  );
+
+  /**
+   * Admit a read without an account. The public link and the declaration are
+   * read again for each request, so a change of one of them applies at once.
+   */
+  const requirePublicArea = Effect.fn("ArtifactDataService.requirePublicArea")(
+    function*({artifactId, collection}: ReadPublicCollectionCommand) {
+      const {artifact} = yield* visibility.requirePublicArtifact(artifactId).pipe(
+        // Without an account, an artifact that is not public does not exist.
+        Effect.catchTag("ContentSessionRequired", () =>
+          Effect.fail(new ArtifactNotFound({
+            message: "The artifact does not exist.",
+          }))),
+      );
+      const {declaration} = yield* repository.findRuntime(
+        artifact.projectId,
+        artifact.id,
+      );
+      const access = declaredAccess(declaration, collection);
+      if (access === null) return yield* notDeclared(documentScopes.shared);
+      if (access.read !== runtimeReadLevels.public) return yield* accessDenied();
+      const area: DocumentArea = {
+        artifactId: artifact.id,
+        ownerPrincipalId: null,
+        scope: documentScopes.shared,
       };
+      return area;
+    },
+  );
+
+  const listPublicDocuments = Effect.fn(
+    "ArtifactDataService.listPublicDocuments",
+  )(function*(command: ListPublicDocumentsCommand) {
+    const collection = yield* parseCollectionName(command.collection);
+    const page = yield* parsePageRequest(command);
+    return yield* readPage(yield* requirePublicArea(command), collection, page);
+  });
+
+  const getPublicDocument = Effect.fn("ArtifactDataService.getPublicDocument")(
+    function*(command: ReadPublicDocumentCommand) {
+      const collection = yield* parseCollectionName(command.collection);
+      const documentId = yield* parseDocumentId(command.documentId);
+      const area = yield* requirePublicArea(command);
+      const stored = yield* repository.findDocument({area, collection, documentId});
+      return stored === null ? yield* documentNotFound() : stored.document;
     },
   );
 
@@ -424,9 +506,7 @@ function makeArtifactDataService(
       const stored = yield* repository.findDocument(address);
       if (stored !== null) return stored.document;
       if (!permissions.declared) return yield* notDeclared(command.scope);
-      return yield* new DocumentNotFound({
-        message: "The document does not exist.",
-      });
+      return yield* documentNotFound();
     },
   );
 
@@ -530,8 +610,10 @@ function makeArtifactDataService(
   return ArtifactDataService.of({
     deleteDocument,
     getDocument,
+    getPublicDocument,
     listCollections,
     listDocuments,
+    listPublicDocuments,
     writeDocument,
   });
 }
@@ -671,6 +753,24 @@ function nextValue(
   return command.mode === documentWriteModes.merge
     ? mergeDocumentValue(stored?.document.value ?? {}, value)
     : value;
+}
+
+const parsePageRequest = Effect.fnUntraced(function*(
+  {after, limit}: DocumentPageRequest,
+): Effect.fn.Return<DocumentPageRequest, InvalidDocument | InvalidPagination> {
+  const parsedAfter = after === null ? null : yield* parseDocumentId(after);
+  if (
+    !Number.isInteger(limit) || limit < 1 || limit > maximumDocumentPageSize
+  ) {
+    return yield* new InvalidPagination({
+      message: `A page can have 1 to ${maximumDocumentPageSize} documents.`,
+    });
+  }
+  return {after: parsedAfter, limit};
+});
+
+function documentNotFound(): DocumentNotFound {
+  return new DocumentNotFound({message: "The document does not exist."});
 }
 
 function notDeclared(scope: DocumentScope): RuntimeNotDeclared {

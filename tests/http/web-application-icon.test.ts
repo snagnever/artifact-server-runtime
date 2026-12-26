@@ -36,9 +36,9 @@ describe("application icon", () => {
     await rm(webAssetsRoot, {force: true, recursive: true});
   });
 
-  test("both HTML shells link an icon the web build ships", async () => {
+  test("every HTML shell links an icon the web build ships", async () => {
     const shells = await Promise.all(
-      ["review.html", "review-frame.html"].map((shell) =>
+      ["public-view.html", "review.html", "review-frame.html"].map((shell) =>
         readFile(path.join(repositoryRoot, "apps/web", shell), "utf8")
       ),
     );
