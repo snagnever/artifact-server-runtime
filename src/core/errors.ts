@@ -22,6 +22,8 @@ export const errorCodes = {
   fileAlreadyExists: "FILE_ALREADY_EXISTS",
   fileNotEditable: "FILE_NOT_EDITABLE",
   fileNotFound: "FILE_NOT_FOUND",
+  folderAlreadyExists: "FOLDER_ALREADY_EXISTS",
+  folderNotFound: "FOLDER_NOT_FOUND",
   idempotencyConflict: "IDEMPOTENCY_CONFLICT",
   identityAdmissionDenied: "IDENTITY_ADMISSION_DENIED",
   identityConflict: "IDENTITY_CONFLICT",
@@ -33,6 +35,7 @@ export const errorCodes = {
   invalidRuntimeDeclaration: "INVALID_RUNTIME_DECLARATION",
   invalidDispatch: "INVALID_DISPATCH",
   invalidDocument: "INVALID_DOCUMENT",
+  libraryLimitReached: "LIBRARY_LIMIT_REACHED",
   invalidInput: "INVALID_INPUT",
   invalidLinkPath: "INVALID_LINK_PATH",
   invalidManifestPath: "INVALID_MANIFEST_PATH",
@@ -216,6 +219,30 @@ export class FileAlreadyExists extends Schema.TaggedError<FileAlreadyExists>()(
 /** The file is not text, is not valid UTF-8, or is too large to edit. */
 export class FileNotEditable extends Schema.TaggedError<FileNotEditable>()(
   "FileNotEditable",
+  messageField,
+) {}
+
+/** The project has no folder with this ID. */
+export class FolderNotFound extends Schema.TaggedError<FolderNotFound>()(
+  "FolderNotFound",
+  messageField,
+) {}
+
+/** Another folder of the project has this name, without regard to case. */
+export class FolderNameTaken extends Schema.TaggedError<FolderNameTaken>()(
+  "FolderNameTaken",
+  messageField,
+) {}
+
+/** A folder name is empty, is too long, or has control characters. */
+export class InvalidFolderName extends Schema.TaggedError<InvalidFolderName>()(
+  "InvalidFolderName",
+  messageField,
+) {}
+
+/** A project has the maximum of folders, or a person the maximum of pins. */
+export class LibraryLimitReached extends Schema.TaggedError<LibraryLimitReached>()(
+  "LibraryLimitReached",
   messageField,
 ) {}
 
@@ -530,6 +557,14 @@ export class ArtifactRepositoryFailure extends Schema.TaggedError<ArtifactReposi
       "listArtifactActions",
       "listArtifactAcceptedVisitors",
       "listArtifactDocuments",
+      "createFolder",
+      "deleteFolder",
+      "findArtifactPlacement",
+      "findFolder",
+      "listFolders",
+      "moveArtifact",
+      "renameFolder",
+      "setArtifactPin",
       "listArtifacts",
       "listCommentReplies",
       "listCommentThreads",
@@ -669,6 +704,10 @@ const artifactServerFailureSchema = Schema.Union([
   VersionNotFound,
   FileNotFound,
   FileAlreadyExists,
+  FolderNameTaken,
+  FolderNotFound,
+  InvalidFolderName,
+  LibraryLimitReached,
   FileNotEditable,
   InvalidFileInput,
   TextNotFound,

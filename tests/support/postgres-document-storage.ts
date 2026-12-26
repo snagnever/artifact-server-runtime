@@ -3,6 +3,7 @@ import {randomUUID} from "node:crypto";
 import {Effect, Redacted} from "effect";
 import {SqlClient} from "effect/unstable/sql/SqlClient";
 
+import {PostgresArtifactLibraryRepository} from "../../src/storage/postgres-artifact-library-repository.js";
 import {PostgresArtifactDataRepository} from "../../src/storage/postgres-artifact-data-repository.js";
 import {PostgresArtifactRepository} from "../../src/storage/postgres-artifact-repository.js";
 import {PostgresDatabase} from "../../src/storage/postgres-database.js";
@@ -51,6 +52,10 @@ export function attachPostgresDocumentStorage(databaseUrl: string): DocumentStor
           documentInstallationId,
         ),
         identityRepository: new PostgresIdentityRepository(
+          database,
+          documentInstallationId,
+        ),
+        library: new PostgresArtifactLibraryRepository(
           database,
           documentInstallationId,
         ),

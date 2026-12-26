@@ -10,6 +10,8 @@ import {
   ArtifactDataFixture,
   browserPerson,
 } from "../../../tests/support/artifact-data.js";
+import {defineArtifactLibraryContract} from
+  "../../../tests/support/artifact-library-contract.js";
 import {defineArtifactDocumentContract} from
   "../../../tests/support/artifact-document-contract.js";
 import {
@@ -17,6 +19,8 @@ import {
   type DocumentStorage,
   type StoredRow,
 } from "../../../tests/support/document-storage.js";
+import {createD1ArtifactLibraryRepository} from
+  "../src/d1-artifact-library-repository.js";
 import {createD1ArtifactDataRepository} from "../src/d1-artifact-data-repository.js";
 import {createD1ArtifactRepository} from "../src/d1-artifact-repository.js";
 import {createD1IdentityRepository} from "../src/d1-identity-repository.js";
@@ -57,6 +61,7 @@ async function openD1DocumentStorage(): Promise<D1DocumentStorage> {
       close: async () => undefined,
       documents: createD1ArtifactDataRepository(database),
       identityRepository: createD1IdentityRepository(database),
+      library: createD1ArtifactLibraryRepository(database),
       repository: createD1ArtifactRepository(database, documentInstallationId),
     }),
     database,
@@ -68,6 +73,11 @@ async function openD1DocumentStorage(): Promise<D1DocumentStorage> {
 }
 
 defineArtifactDocumentContract({
+  name: "Cloudflare D1",
+  openStorage: openD1DocumentStorage,
+});
+
+defineArtifactLibraryContract({
   name: "Cloudflare D1",
   openStorage: openD1DocumentStorage,
 });

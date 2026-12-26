@@ -380,6 +380,12 @@ artifact_read_file
 artifact_copy_files
 artifact_set_visibility
 artifact_set_tags
+artifact_set_folder
+artifact_set_pinned
+folder_list
+folder_create
+folder_rename
+folder_delete
 artifact_set_review_mode
 artifact_set_runtime
 data_list

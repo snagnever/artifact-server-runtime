@@ -141,6 +141,7 @@ import {
   artifactDocumentCounterStatements,
   artifactDocumentTableStatements,
 } from "./artifact-document-schema.js";
+import {artifactLibraryTableStatements} from "./artifact-library-schema.js";
 import {requiredSqliteSchemaVersion} from "./sqlite-schema.js";
 import type {
   ListPublicLinks,
@@ -174,6 +175,7 @@ import {
 } from "../git-history/git-history-mirror.js";
 import {
   accessSettingSql,
+  pinnedFilterParameters,
   restrictedScopeParameters,
   storedAccessSetting,
 } from "./restricted-access-storage.js";
@@ -200,6 +202,7 @@ const routingModeSchema = z.enum([routingModes.static, routingModes.spa]);
 const artifactActionKindSchema = z.enum([
   artifactActionKinds.capture,
   artifactActionKinds.changeAccess,
+  artifactActionKinds.changeFolder,
   artifactActionKinds.changeReviewMode,
   artifactActionKinds.changeRuntime,
   artifactActionKinds.changeTags,
@@ -300,6 +303,8 @@ const artifactRowSchema = z.object({
 });
 const artifactListRowSchema = artifactRowSchema.extend({
   commentCount: z.number().int().nonnegative(),
+  folderId: z.string().nullable(),
+  pinned: z.literal([0, 1]).transform((value) => value === 1),
   versionCount: z.number().int().positive(),
 });
 const artifactTagRowSchema = z.object({
@@ -2019,6 +2024,12 @@ export class SqliteArtifactRepository implements
           artifact.accessSetting,
         );
         this.#database
+          .prepare("DELETE FROM artifact_folder_items WHERE artifact_id = ?")
+          .run(command.artifactId);
+        this.#database
+          .prepare("DELETE FROM artifact_pins WHERE artifact_id = ?")
+          .run(command.artifactId);
+        this.#database
           .prepare("DELETE FROM artifact_documents WHERE artifact_id = ?")
           .run(command.artifactId);
         this.#database
@@ -2171,6 +2182,15 @@ export class SqliteArtifactRepository implements
                   AND comment_threads.artifact_id = artifacts.id
               ) AS commentCount,
               (
+                SELECT folder_id FROM artifact_folder_items
+                WHERE artifact_folder_items.artifact_id = artifacts.id
+              ) AS folderId,
+              EXISTS (
+                SELECT 1 FROM artifact_pins
+                WHERE artifact_pins.principal_id = ?
+                  AND artifact_pins.artifact_id = artifacts.id
+              ) AS pinned,
+              (
                 SELECT COUNT(*) FROM versions
                 WHERE versions.project_id = artifacts.project_id
                   AND versions.artifact_id = artifacts.id
@@ -2197,11 +2217,15 @@ export class SqliteArtifactRepository implements
                 )
               )
           ) AS artifact_catalog
-          WHERE ${commentFilterSql} AND ${cursorSql}
+          WHERE ${commentFilterSql}
+            AND (? IS NULL OR folderId = ?)
+            AND (? IS NULL OR pinned = ?)
+            AND ${cursorSql}
           ORDER BY ${orderSql}
           LIMIT ?`,
         )
         .all(
+          command.readerPrincipalId,
           command.projectId,
           ...restrictedScopeParameters(command.restrictedScope),
           command.search ?? null,
@@ -2209,6 +2233,9 @@ export class SqliteArtifactRepository implements
           command.search ?? null,
           tagFilterJson,
           tagFilterJson,
+          command.folderId,
+          command.folderId,
+          ...pinnedFilterParameters(command.pinned),
           ...cursorParameters,
           command.limit + 1,
       );
@@ -5302,6 +5329,7 @@ export class SqliteArtifactRepository implements
     this.#addArtifactOwnerIfMissing();
     this.#addArtifactRuntimeTablesIfMissing();
     this.#addArtifactDocumentTablesIfMissing();
+    this.#database.exec(artifactLibraryTableStatements.join(";\n"));
     this.#database.exec(`
       CREATE INDEX IF NOT EXISTS projects_active_created
         ON projects (archived_at, created_at, id);

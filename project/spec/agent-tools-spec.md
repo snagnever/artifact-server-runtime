@@ -89,7 +89,7 @@ The new version copies the manifest of the current version and replaces one entr
 
 ## Library
 
-`artifact_list` accepts three more filters: `query`, `folderId`, and `pinned`. `query` finds a part of the artifact name. It uses the normalization of the project search in the browser, and it runs before pagination.
+`artifact_list` accepts three more filters: `query`, `folderId`, and `pinned`. `query` finds a part of the artifact name. It also finds a complete tag, as the project search in the browser does. It uses the same normalization, and it runs before pagination. A cursor belongs to its filters, and the server refuses it for another list with `INVALID_INPUT`.
 
 ### Folders
 
@@ -102,11 +102,19 @@ A folder belongs to one project. An artifact is in one folder or in no folder.
 - Deletion of a folder deletes no artifact. Its artifacts are then in no folder.
 - A move creates no version, and new versions and restores do not change the folder. A move of an artifact to another project is not possible.
 
-The tools are `folder_list`, `folder_create`, `folder_rename`, `folder_delete`, and `artifact_set_folder`. A person or a service principal that can change the tags of an artifact can also change its folder. The server records each change of a folder as an action.
+The tools are `folder_list`, `folder_create`, `folder_rename`, `folder_delete`, and `artifact_set_folder`. A person or a service principal that can change the tags of an artifact can also change its folder. The server records each move of an artifact as an action.
+
+The folder tools and `artifact_set_pinned` set a state, as the project tools do. They need no idempotency key: a repeated call gives the same state or `FOLDER_ALREADY_EXISTS`.
+
+| Code | HTTP | Cause |
+| --- | --- | --- |
+| `FOLDER_NOT_FOUND` | 404 | The project has no folder with this ID. |
+| `FOLDER_ALREADY_EXISTS` | 409 | A folder of the project has this name. |
+| `LIBRARY_LIMIT_REACHED` | 409 | The project has 500 folders, or the person has 100 pinned artifacts. |
 
 ### Pinned artifacts
 
-`artifact_set_pinned` pins an artifact for the caller, or removes the pin. Only the caller sees this state. A person has a maximum of 100 pinned artifacts. A pin on an artifact that the person can no longer read does not appear in a list. A pin creates no action record.
+`artifact_set_pinned` pins an artifact for the caller, or removes the pin. Only the caller sees this state. A person has a maximum of 100 pinned artifacts. A pin on an artifact that the person can no longer read does not appear in a list and does not count for the maximum. A pin creates no action record.
 
 ## Templates
 

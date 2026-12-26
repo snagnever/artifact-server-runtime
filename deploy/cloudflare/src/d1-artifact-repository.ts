@@ -34,6 +34,7 @@ import {normalizeArtifactSearchText} from
   "../../../src/application/artifact-tags.js";
 import {
   accessSettingSql,
+  pinnedFilterParameters,
   restrictedScopeParameters,
   storedAccessSetting,
 } from "../../../src/storage/restricted-access-storage.js";
@@ -176,6 +177,7 @@ const uploadStatusSchema = z.enum([
 ]);
 const actionSchema = z.enum([
   artifactActionKinds.changeAccess,
+  artifactActionKinds.changeFolder,
   artifactActionKinds.changeReviewMode,
   artifactActionKinds.changeRuntime,
   artifactActionKinds.changeTags,
@@ -316,6 +318,8 @@ const artifactRowSchema = z.object({
 });
 const artifactListRowSchema = artifactRowSchema.extend({
   commentCount: z.coerce.number().int().nonnegative(),
+  folderId: z.string().nullable(),
+  pinned: z.literal([0, 1]).transform((value) => value === 1),
   versionCount: z.coerce.number().int().positive(),
 });
 const tagRowSchema = z.object({artifactId: z.string(), tag: z.string()});
@@ -2616,6 +2620,15 @@ export function createD1ArtifactRepository(
                 AND comment_threads.artifact_id = artifacts.id
             ) AS commentCount,
             (
+              SELECT folder_id FROM artifact_folder_items
+              WHERE artifact_folder_items.artifact_id = artifacts.id
+            ) AS folderId,
+            EXISTS (
+              SELECT 1 FROM artifact_pins
+              WHERE artifact_pins.principal_id = ?
+                AND artifact_pins.artifact_id = artifacts.id
+            ) AS pinned,
+            (
               SELECT COUNT(*) FROM versions
               WHERE versions.project_id = artifacts.project_id
                 AND versions.artifact_id = artifacts.id
@@ -2636,9 +2649,13 @@ export function createD1ArtifactRepository(
                 AND artifact_tags.tag IN (SELECT value FROM json_each(?))
             ))
         ) AS artifact_catalog
-        WHERE ${commentFilterSql} AND ${cursorSql}
+        WHERE ${commentFilterSql}
+          AND (? IS NULL OR folderId = ?)
+          AND (? IS NULL OR pinned = ?)
+          AND ${cursorSql}
         ORDER BY ${orderSql} LIMIT ?
       `).bind(
+        command.readerPrincipalId,
         command.projectId,
         ...restrictedScopeParameters(command.restrictedScope),
         command.search ?? null,
@@ -2646,6 +2663,9 @@ export function createD1ArtifactRepository(
         command.search ?? null,
         tagFilterJson,
         tagFilterJson,
+        command.folderId,
+        command.folderId,
+        ...pinnedFilterParameters(command.pinned),
         ...cursorParameters,
         command.limit + 1,
       ).all<z.input<typeof artifactListRowSchema>>();
@@ -3138,6 +3158,10 @@ export function createD1ArtifactRepository(
             artifactActionKinds.delete,
             artifact.accessSetting,
           ),
+          database.prepare("DELETE FROM artifact_folder_items WHERE artifact_id = ?")
+            .bind(command.artifactId),
+          database.prepare("DELETE FROM artifact_pins WHERE artifact_id = ?")
+            .bind(command.artifactId),
           database.prepare("DELETE FROM artifact_documents WHERE artifact_id = ?")
             .bind(command.artifactId),
           database.prepare("DELETE FROM artifact_visitors WHERE artifact_id = ?")

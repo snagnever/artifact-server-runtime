@@ -1,6 +1,9 @@
 import {useCallback, useDeferredValue, useEffect, useRef, useState, type Dispatch, type SetStateAction} from "react";
 
+import type {ArtifactPlacement} from "@/api/library";
 import {api, type ArtifactDetails, type ArtifactPage} from "@/api/client";
+
+import {useProjectFolders} from "./use-project-folders.ts";
 
 type ArtifactListLoadResult = "failed" | "loaded" | "skipped";
 type CatalogCommentFilter = "all" | "with" | "without";
@@ -28,6 +31,9 @@ export function useArtifactCatalog(
   const [catalogTagFilters, setCatalogTagFilters] = useState<readonly string[]>([]);
   const [catalogKnownTags, setCatalogKnownTags] = useState<readonly string[]>([]);
   const [catalogSort, setCatalogSort] = useState<CatalogSort>("newest");
+  const [catalogFolder, setCatalogFolder] = useState<string | null>(null);
+  const [pinnedOnly, setPinnedOnly] = useState(false);
+  const folders = useProjectFolders(projectId);
   const [listLoading, setListLoading] = useState(true);
   const [listError, setListError] = useState<CatalogFailure | null>(null);
   const [catalogRefreshState, setCatalogRefreshState] = useState<CatalogRefreshState>(
@@ -38,7 +44,8 @@ export function useArtifactCatalog(
   const catalogRequestGenerationRef = useRef(0);
   const scrollTop = useRef(0);
   const searchInput = useRef<HTMLInputElement>(null);
-  const constrained = searchQuery !== "" || catalogCommentFilter !== "all" || catalogTagFilters.length > 0;
+  const constrained = searchQuery !== "" || catalogCommentFilter !== "all" || catalogTagFilters.length > 0 ||
+    catalogFolder !== null || pinnedOnly;
   useEffect(() => {
     if (details === null || details.artifact.tags.length === 0) return;
     setCatalogKnownTags((current) => [
@@ -65,6 +72,8 @@ export function useArtifactCatalog(
     try {
       const page = await api.artifacts(projectId, cursor, catalogTagFilters, searchQuery, {
         comments: catalogCommentFilter,
+        folderId: catalogFolder,
+        pinned: pinnedOnly,
         sort: catalogSort,
       });
       if (requestGeneration !== catalogRequestGenerationRef.current) return "skipped";
@@ -102,7 +111,7 @@ export function useArtifactCatalog(
         setListLoading(false);
       }
     }
-  }, [catalogCommentFilter, catalogSort, catalogTagFilters, projectId, searchQuery, setSelectedArtifactId]);
+  }, [catalogCommentFilter, catalogFolder, pinnedOnly, catalogSort, catalogTagFilters, projectId, searchQuery, setSelectedArtifactId]);
 
   const refreshArtifacts = useCallback(async (): Promise<void> => {
     if (listLoading) return;
@@ -142,6 +151,8 @@ export function useArtifactCatalog(
   const clearFilters = useCallback((): void => {
     setCatalogCommentFilter("all");
     setCatalogTagFilters([]);
+    setCatalogFolder(null);
+    setPinnedOnly(false);
   }, []);
   const clearSearchAndFilters = useCallback((): void => {
     setQuery("");
@@ -157,6 +168,14 @@ export function useArtifactCatalog(
       ? {...item, artifact}
       : item));
   };
+  /** Show a new folder or pin, and drop the row if it left a filter. */
+  const placementChanged = ({artifactId, folder, pinned}: ArtifactPlacement): void => {
+    setItems((current) => current.map((item) => item.artifact.id === artifactId
+      ? {...item, folderId: folder?.id ?? null, pinned}
+      : item));
+    void folders.reload();
+    if (catalogFolder !== null || pinnedOnly) void loadArtifacts(null);
+  };
   const removeArtifact = (id: string): void => {
     setItems((current) => current.filter(({artifact}) => artifact.id !== id));
     void loadArtifacts(null);
@@ -168,12 +187,16 @@ export function useArtifactCatalog(
     commentFilter: catalogCommentFilter,
     constrained,
     error: listError,
+    folderFilter: catalogFolder,
+    folders,
     incrementCommentTotal,
     items,
     knownTags: catalogKnownTags,
     loadMore: () => nextCursor === null || listLoading ? undefined : loadArtifacts(nextCursor),
     loading: listLoading,
     nextCursor,
+    pinnedOnly,
+    placementChanged,
     query,
     refresh: refreshArtifacts,
     refreshState: catalogRefreshState,
@@ -183,6 +206,8 @@ export function useArtifactCatalog(
     scrollTop,
     searchInput,
     setCommentFilter: setCatalogCommentFilter,
+    setFolderFilter: setCatalogFolder,
+    setPinnedOnly,
     setQuery,
     setSort: setCatalogSort,
     setTagFilters: setCatalogTagFilters,
