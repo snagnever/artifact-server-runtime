@@ -9,6 +9,8 @@ import type { ContentAccessService } from "./content-access.js";
 import type { ArtifactCommentService } from "./artifact-comments.js";
 import type { ArtifactManagementService } from "./artifact-management.js";
 import type {ArtifactDataService} from "./artifact-data.js";
+import type {ArtifactCapabilityService} from "./artifact-capability.js";
+import type {ArtifactPeopleService} from "./artifact-people.js";
 import type {ArtifactRuntimeService} from "./artifact-runtime.js";
 import type { CompareArtifactService } from "./compare-artifact.js";
 import type { InstallationAccessService } from "./installation-access.js";
@@ -24,9 +26,11 @@ import type {PublicLinkAdministrationService} from
 /** Application services shared by every Artifact Server entry point. */
 export type ApplicationServices =
   | AgentDispatchService
+  | ArtifactCapabilityService
   | ArtifactCommentService
   | ArtifactDataService
   | ArtifactManagementService
+  | ArtifactPeopleService
   | ArtifactRuntimeService
   | AuthenticationService
   | AuthorizationService

@@ -1,10 +1,12 @@
 import {createHash} from "node:crypto";
 
-import {Effect, Schema, SchemaIssue} from "effect";
+import {Effect, Predicate, Schema, SchemaIssue} from "effect";
 
 import {
   type HashedRuntimeDeclaration,
-  type RuntimeCollectionAccess,
+  type RuntimeCapabilities,
+  type RuntimeCapabilityName,
+  type RuntimeData,
   type RuntimeDeclaration,
   runtimeReadLevels,
   runtimeWriteLevels,
@@ -19,31 +21,48 @@ export const runtimeCollectionName = /^[a-z][a-z0-9_-]{0,63}$/u;
 
 const maximumReportedPathLength = 200;
 
-const declarationSchema = Schema.Struct({
-  data: Schema.Struct({
-    collections: Schema.Record(
-      Schema.String.check(Schema.isPattern(runtimeCollectionName)),
-      Schema.Struct({
-        read: Schema.Literals([
-          runtimeReadLevels.public,
-          runtimeReadLevels.member,
-          runtimeReadLevels.manager,
-        ]),
-        write: Schema.Literals([
-          runtimeWriteLevels.member,
-          runtimeWriteLevels.author,
-          runtimeWriteLevels.manager,
-        ]),
-      }),
-    ),
-    personal: Schema.optionalKey(Schema.Boolean),
-  }),
-  version: Schema.Literal(1),
+/** The capabilities that this server implements, in the order of the documentation. */
+export const availableCapabilities = [
+  "profile",
+] as const satisfies readonly RuntimeCapabilityName[];
+
+const dataSchema = Schema.Struct({
+  collections: Schema.Record(
+    Schema.String.check(Schema.isPattern(runtimeCollectionName)),
+    Schema.Struct({
+      read: Schema.Literals([
+        runtimeReadLevels.public,
+        runtimeReadLevels.member,
+        runtimeReadLevels.manager,
+      ]),
+      write: Schema.Literals([
+        runtimeWriteLevels.member,
+        runtimeWriteLevels.author,
+        runtimeWriteLevels.manager,
+      ]),
+    }),
+  ),
+  personal: Schema.optionalKey(Schema.Boolean),
 });
 
-const decodeDeclaration = Schema.decodeUnknownEffect(declarationSchema, {
-  onExcessProperty: "error",
+const capabilitiesSchema = Schema.Struct({
+  profile: Schema.optionalKey(Schema.Struct({
+    email: Schema.optionalKey(Schema.Boolean),
+  })),
 });
+
+const decodeVersion1 = Schema.decodeUnknownEffect(
+  Schema.Struct({data: dataSchema, version: Schema.Literal(1)}),
+  {onExcessProperty: "error"},
+);
+const decodeVersion2 = Schema.decodeUnknownEffect(
+  Schema.Struct({
+    capabilities: Schema.optionalKey(capabilitiesSchema),
+    data: Schema.optionalKey(dataSchema),
+    version: Schema.Literal(2),
+  }),
+  {onExcessProperty: "error"},
+);
 const formatIssue = SchemaIssue.makeFormatterStandardSchemaV1();
 
 /**
@@ -56,19 +75,23 @@ export const parseRuntimeDeclaration = Effect.fn("parseRuntimeDeclaration")(
   function*(
     candidate: Schema.Json,
   ): Effect.fn.Return<HashedRuntimeDeclaration, InvalidRuntimeDeclaration> {
-    const {data} = yield* decodeDeclaration(candidate).pipe(
-      Effect.mapError(({issue}) => invalidDeclaration(issue)),
-    );
-    if (Object.keys(data.collections).length > maximumRuntimeCollections) {
+    const isVersion2 = Predicate.hasProperty(candidate, "version") &&
+      candidate.version === 2;
+    const declaration = isVersion2
+      ? canonicalVersion2(
+        yield* decodeVersion2(candidate).pipe(Effect.mapError(invalidDeclaration)),
+      )
+      : canonicalVersion1(
+        yield* decodeVersion1(candidate).pipe(Effect.mapError(invalidDeclaration)),
+      );
+    if (
+      Object.keys(declaration.data.collections).length > maximumRuntimeCollections
+    ) {
       return yield* new InvalidRuntimeDeclaration({
         message:
           `A runtime declaration can have at most ${maximumRuntimeCollections} collections.`,
       });
     }
-    const declaration = canonicalDeclaration(
-      data.collections,
-      data.personal ?? false,
-    );
     return {
       declaration,
       declarationHash: createHash("sha256")
@@ -78,32 +101,66 @@ export const parseRuntimeDeclaration = Effect.fn("parseRuntimeDeclaration")(
   },
 );
 
-/** Build the declaration with sorted keys at each level. */
-function canonicalDeclaration(
-  collections: Readonly<Record<string, RuntimeCollectionAccess>>,
-  personal: boolean,
+/** Version 1 must keep this form, because each stored answer names its hash. */
+function canonicalVersion1(
+  {data}: {readonly data: typeof dataSchema.Type},
 ): RuntimeDeclaration {
+  return {data: canonicalData(data), version: 1};
+}
+
+function canonicalVersion2({capabilities, data}: {
+  readonly capabilities?: typeof capabilitiesSchema.Type;
+  readonly data?: typeof dataSchema.Type;
+}): RuntimeDeclaration {
   return {
-    data: {
-      collections: Object.fromEntries(
-        Object.entries(collections)
-          .toSorted(([left], [right]) => left < right ? -1 : 1)
-          .map(([name, {read, write}]) => [name, {read, write}]),
-      ),
-      personal,
-    },
-    version: 1,
+    capabilities: canonicalCapabilities(capabilities ?? {}),
+    data: canonicalData(data ?? {collections: {}}),
+    version: 2,
   };
 }
 
-function invalidDeclaration(issue: SchemaIssue.Issue): InvalidRuntimeDeclaration {
+/** Build the data with sorted keys at each level. */
+function canonicalData(
+  {collections, personal}: typeof dataSchema.Type,
+): RuntimeData {
+  return {
+    collections: Object.fromEntries(
+      Object.entries(collections)
+        .toSorted(([left], [right]) => left < right ? -1 : 1)
+        .map(([name, {read, write}]) => [name, {read, write}]),
+    ),
+    personal: personal ?? false,
+  };
+}
+
+/** Build the capabilities with sorted keys and with each default. */
+function canonicalCapabilities(
+  {profile}: typeof capabilitiesSchema.Type,
+): RuntimeCapabilities {
+  const capabilities: {
+    -readonly [Name in RuntimeCapabilityName]?: Required<RuntimeCapabilities>[Name];
+  } = {};
+  if (profile !== undefined) {
+    capabilities.profile = {email: profile.email ?? false};
+  }
+  return capabilities;
+}
+
+function invalidDeclaration(
+  {issue}: {readonly issue: SchemaIssue.Issue},
+): InvalidRuntimeDeclaration {
   const first = formatIssue(issue).issues.at(0);
   const path = (first?.path ?? []).map(String);
   const location = path.join(".").slice(0, maximumReportedPathLength);
   // A collection name that fails the pattern is reported as an excess property.
   const invalidName = path.length === 3 && path[1] === "collections" &&
     !runtimeCollectionName.test(path[2] ?? "");
-  const reason = invalidName
+  const [section, capability = ""] = path;
+  const unknownCapability = section === "capabilities" && path.length === 2 &&
+    !availableCapabilities.some((name) => name === capability);
+  const reason = unknownCapability
+    ? `This server does not have this capability. It has: ${availableCapabilities.join(", ")}`
+    : invalidName
     ? "A collection name must start with a lowercase letter and contain only lowercase letters, digits, \"_\", and \"-\", up to 64 characters"
     : first?.message ?? "Expected a runtime declaration";
   return new InvalidRuntimeDeclaration({

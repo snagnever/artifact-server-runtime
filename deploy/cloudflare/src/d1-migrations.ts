@@ -9,13 +9,14 @@ import {defaultGitHistoryMaximumCopiedFiles} from
 
 import {
   artifactConsentStatements,
+  artifactEmailConsentStatement,
   artifactDocumentWriteKeyStatements,
   artifactDocumentCounterStatements,
   artifactDocumentTableStatements,
 } from "../../../src/storage/artifact-document-schema.js";
 
 /** D1 schema revision required by the Cloudflare runtime. */
-export const requiredD1SchemaVersion = 16;
+export const requiredD1SchemaVersion = 17;
 
 /** SQL literal list of every action kind the ledger accepts. */
 const actionKindList = [
@@ -1005,6 +1006,9 @@ async function addArtifactDocumentsIfMissing(database: D1Database): Promise<void
     ...(hasColumn(visitorColumns, "consent_declaration_hash")
       ? []
       : artifactConsentStatements),
+    ...(hasColumn(visitorColumns, "consent_email")
+      ? []
+      : [artifactEmailConsentStatement]),
     ...(hasColumn(documentColumns, "last_write_key")
       ? []
       : artifactDocumentWriteKeyStatements),

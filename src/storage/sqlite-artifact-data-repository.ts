@@ -9,6 +9,7 @@ import type {
 } from "../core/artifact-data.js";
 import {artifactActionKinds} from "../core/model.js";
 import type {
+  AcceptedVisitor,
   ArtifactDataRepository,
   ArtifactDocumentCount,
   ArtifactDocumentPage,
@@ -18,6 +19,7 @@ import type {
   RecordDocumentConsent,
 } from "../core/ports.js";
 import {
+  acceptedVisitorRowSchema,
   artifactDocumentCountRowSchema,
   artifactDocumentPageRowSchema,
   artifactDocumentRowSchema,
@@ -140,7 +142,8 @@ export class SqliteArtifactDataRepository implements ArtifactDataRepository {
     return documentConsentRowSchema.nullable().parse(
       this.#database.prepare(`
         SELECT consent_declaration_hash AS declarationHash,
-          consent_granted AS granted, visitor_id AS visitorId
+          consent_email AS emailGranted, consent_granted AS granted,
+          visitor_id AS visitorId
         FROM artifact_visitors
         WHERE artifact_id = ? AND principal_id = ?
           AND consent_declaration_hash IS NOT NULL
@@ -169,6 +172,20 @@ export class SqliteArtifactDataRepository implements ArtifactDataRepository {
         WHERE artifact_id = ?
       `).get(artifactId) ?? null,
     ) ?? {documentBytes: 0, documentCount: 0};
+  }
+
+  async listAcceptedVisitors(
+    artifactId: string,
+    declarationHash: string,
+  ): Promise<readonly AcceptedVisitor[]> {
+    return acceptedVisitorRowSchema.array().parse(
+      this.#database.prepare(`
+        SELECT principal_id AS principalId, visitor_id AS visitorId
+        FROM artifact_visitors
+        WHERE artifact_id = ? AND consent_declaration_hash = ?
+          AND consent_granted = 1
+      `).all(artifactId, declarationHash),
+    );
   }
 
   async listDocuments(query: ListArtifactDocuments): Promise<ArtifactDocumentPage> {
@@ -221,20 +238,23 @@ export class SqliteArtifactDataRepository implements ArtifactDataRepository {
     const recorded = this.#database.prepare(`
       INSERT INTO artifact_visitors (
         artifact_id, principal_id, visitor_id, created_at,
-        consent_declaration_hash, consent_granted, consent_answered_at
+        consent_declaration_hash, consent_granted, consent_email,
+        consent_answered_at
       )
-      SELECT artifact_id, ?, ?, ?, declaration_hash, ?, ?
+      SELECT artifact_id, ?, ?, ?, declaration_hash, ?, ?, ?
       FROM artifact_runtime
       WHERE artifact_id = ? AND declaration_hash = ?
       ON CONFLICT (artifact_id, principal_id) DO UPDATE SET
         consent_declaration_hash = excluded.consent_declaration_hash,
         consent_granted = excluded.consent_granted,
+        consent_email = excluded.consent_email,
         consent_answered_at = excluded.consent_answered_at
     `).run(
       command.principalId,
       command.visitorId,
       command.answeredAt,
       command.granted ? 1 : 0,
+      command.emailGranted ? 1 : 0,
       command.answeredAt,
       command.artifactId,
       command.declarationHash,
