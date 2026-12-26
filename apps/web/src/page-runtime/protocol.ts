@@ -34,6 +34,22 @@ export const maximumUploadBytes = 20 * 1024 * 1024;
 /** The longest comment that a page can propose, in characters. */
 export const maximumProposedCharacters = 8_192;
 
+/** The largest text of all files together that a page can publish. */
+export const maximumPublicationTextBytes = 1024 * 1024;
+
+/** The largest request that publishes files, as UTF-8 JSON. */
+export const maximumPublicationRequestBytes = 1_400_000;
+
+/** The most files that one publication can change, and also that it can remove. */
+export const maximumPublicationFiles = 50;
+
+/** One text file that a page publishes. */
+export interface PublishedText {
+  readonly mediaType?: string | undefined;
+  readonly path: string;
+  readonly text: string;
+}
+
 /** One element of a page that a comment points to. */
 export interface CommentTarget {
   /** Words for an element without a text. */
@@ -162,6 +178,7 @@ export type PageResult =
   | Readonly<Partial<Record<DeviceUse, DevicePermission>>>
   | {readonly text: string}
   | {readonly name: string; readonly size: number}
+  | {readonly number: number; readonly versionId: string}
   | PageFile
   | PageSelf
   | readonly PagePerson[]
@@ -224,6 +241,11 @@ export type PageOperation =
     readonly target?: CommentTarget | undefined;
   }
   | {readonly operation: "interface.open"; readonly panel: string}
+  | {
+    readonly files: readonly PublishedText[];
+    readonly operation: "publish.save";
+    readonly remove?: readonly string[] | undefined;
+  }
   | {readonly operation: "profile.find"; readonly text: string}
   | {readonly operation: "profile.get"; readonly visitorIds: readonly string[]}
   | (QueryOptions & {

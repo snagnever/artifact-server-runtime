@@ -103,6 +103,7 @@ export function registerArtifactTextTools(context: ToolGroupContext): void {
             principal,
             projectId: input.projectId,
             routingMode: input.routingMode,
+            source: "agent",
             target,
           })
         )),

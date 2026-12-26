@@ -19,13 +19,14 @@ import {
 } from "../../../src/storage/artifact-document-schema.js";
 import {artifactLibraryTableStatements} from
   "../../../src/storage/artifact-library-schema.js";
+import {publishedByPageStatement} from "../../../src/storage/page-publication-schema.js";
 import {
   uploadedFileCounterStatements,
   uploadedFileTableStatements,
 } from "../../../src/storage/uploaded-file-schema.js";
 
 /** D1 schema revision required by the Cloudflare runtime. */
-export const requiredD1SchemaVersion = 22;
+export const requiredD1SchemaVersion = 23;
 
 /** SQL literal list of every action kind the ledger accepts. */
 const actionKindList = [
@@ -675,6 +676,7 @@ export async function migrateD1(
     await database.batch(artifactLibraryTableStatements.map((statement) =>
       database.prepare(statement)
     ));
+    await addPublishedByPageIfMissing(database);
   }
   await database.batch([
     database.prepare(`
@@ -993,6 +995,15 @@ async function acceptCurrentActionsIfNeeded(database: D1Database): Promise<void>
   await database.batch(
     rebuildActionsStatements.map((statement) => database.prepare(statement)),
   );
+}
+
+/** Mark the versions that a page published. */
+async function addPublishedByPageIfMissing(database: D1Database): Promise<void> {
+  const columns = await database
+    .prepare("PRAGMA table_info(versions)")
+    .all<{name: string}>();
+  if (hasColumn(columns, "published_by_page")) return;
+  await database.prepare(publishedByPageStatement).run();
 }
 
 /**

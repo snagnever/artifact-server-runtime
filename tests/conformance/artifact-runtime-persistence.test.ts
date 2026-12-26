@@ -126,11 +126,14 @@ describe("artifact runtime persistence", () => {
         DROP TABLE artifact_visitors;
         DROP TABLE artifact_runtime_changes;
         DROP TABLE artifact_runtime;
+        ALTER TABLE versions DROP COLUMN published_by_page;
         PRAGMA user_version = 15;
       `);
     } finally {database.close();}
     repository = new SqliteArtifactRepository(databasePath);
     expect(await repository.findRuntime(projectId, "art_runtime")).toEqual(noRuntime);
+    expect((await repository.listArtifactVersions(projectId, "art_runtime"))
+      .map(({publishedByPage}) => publishedByPage)).toEqual([false]);
     await repository.changeRuntime({...action("after_upgrade"), runtime});
     expect(await repository.findRuntime(projectId, "art_runtime"))
       .toEqual({artifactId: "art_runtime", ...runtime});

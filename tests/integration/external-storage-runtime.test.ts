@@ -372,7 +372,8 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
         const sql = yield* SqlClient;
         yield* sql.withTransaction(Effect.gen(function*() {
           // Migrations 14 (artifact owners), 15 (artifact runtime), 16
-          // (artifact documents), 20 (document batches), 21 (library), 22 (document write counts), 23 (uploaded files), and 24 (collection revisions) follow review mode, so roll them back first.
+          // (artifact documents), 20 (document batches), 21 (library), 22 (document write counts), 23 (uploaded files), 24 (collection revisions), and 25 (page publications) follow review mode, so roll them back first.
+          yield* sql.unsafe("ALTER TABLE versions DROP COLUMN published_by_page");
           yield* sql.unsafe("DROP TABLE artifact_pins, artifact_folder_actions, artifact_folder_items, artifact_folders");
           yield* sql.unsafe("DROP TABLE artifact_collection_revisions, artifact_files, artifact_document_write_counts, artifact_document_batches, artifact_documents, artifact_visitors, artifact_runtime_changes, artifact_runtime");
           yield* sql.unsafe("DROP INDEX artifacts_project_owner_active_created");
@@ -726,7 +727,8 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
           "ALTER TABLE idempotency_records DROP COLUMN project_id CASCADE",
           "ALTER TABLE idempotency_records DROP COLUMN review_mode",
           "ALTER TABLE versions DROP COLUMN project_id CASCADE",
-         "ALTER TABLE idempotency_records DROP COLUMN restricted",
+          "ALTER TABLE versions DROP COLUMN published_by_page",
+          "ALTER TABLE idempotency_records DROP COLUMN restricted",
           "ALTER TABLE artifacts DROP COLUMN restricted",
           "ALTER TABLE artifacts DROP COLUMN owner_principal_id",
           "ALTER TABLE staged_uploads DROP COLUMN grant_digest",

@@ -96,6 +96,7 @@ const actionPageSchema = z.object({
     action: z.string(),
     artifactId: z.string().min(1),
     authorizedByPrincipalId: z.string().nullable(),
+    byPage: z.literal(false),
     createdAt: z.iso.datetime(),
     id: z.string().min(1),
     idempotencyKey: z.string().min(1),

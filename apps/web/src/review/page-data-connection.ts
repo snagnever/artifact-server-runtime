@@ -14,19 +14,18 @@ import {PageWatches, type WatchSource} from "@/page-runtime/watches";
 import {saveDownload} from "@/page-runtime/downloads";
 import {type DeviceRequest, neededUses, useDevice} from "./page-device-requests.ts";
 import type {SendMotion} from "./page-motion.ts";
+import {publishFromPage, type PageVersion} from "./page-publication.ts";
 import type {PageActions} from "./use-page-actions.ts";
 import type {PageDataSession} from "./use-page-data.ts";
 
-/** The artifact that Review opened. A request can never name another one. */
-interface PageArtifact {
-  readonly artifactId: string;
+/** The version that Review shows. A request can never name another one. */
+interface PageArtifact extends PageVersion {
   /** Set while a manager uses the page as a member. */
   readonly asRole: "member" | null;
-  readonly projectId: string;
 }
 
 /** What the page can do in Review itself. */
-type ReviewActions = Pick<PageActions, "comments" | "confirmations" | "motion" | "openPanel">;
+type ReviewActions = Pick<PageActions, "comments" | "confirmations" | "motion" | "openPanel" | "publications">;
 
 /** What one connection uses to perform the requests of its page. */
 interface PageConnectionContext {
@@ -44,11 +43,11 @@ const changePauseMilliseconds = 1_000;
 type LocalRequest =
   | DeviceRequest
   | Extract<PageRequest, {
-    operation: "comments.open" | "comments.propose" | "downloads.save" | "interface.open";
+    operation: "comments.open" | "comments.propose" | "downloads.save" | "interface.open" | "publish.save";
   }>;
 
 function isLocalRequest(request: PageRequest): request is LocalRequest {
-  return /^(?:comments|device|downloads|interface)\./u.test(request.operation);
+  return /^(?:comments|device|downloads|interface|publish)\./u.test(request.operation);
 }
 
 async function performLocally(
@@ -76,11 +75,17 @@ async function performLocally(
     actions.openPanel(request.panel);
     return null;
   }
+  if (request.operation === "publish.save") {
+    if (!actions.publications.allowed()) throw new PageRequestRefused("access_denied");
+    const published = await publishFromPage(artifact, actions.confirmations(), request);
+    actions.publications.open();
+    return published;
+  }
   return useDevice(actions, request, sendMotion);
 }
 
 function declaresRequest(
-  {comments, device, downloads, interface: panels}: RuntimeCapabilities,
+  {comments, device, downloads, interface: panels, publish}: RuntimeCapabilities,
   request: LocalRequest,
 ): boolean {
   if (request.operation === "comments.open" || request.operation === "comments.propose") {
@@ -88,6 +93,7 @@ function declaresRequest(
   }
   if (request.operation === "downloads.save") return downloads !== undefined;
   if (request.operation === "interface.open") return panels !== undefined;
+  if (request.operation === "publish.save") return publish !== undefined;
   const declared: readonly DeviceUse[] = device?.use ?? [];
   return neededUses(request).every((use) => declared.includes(use));
 }

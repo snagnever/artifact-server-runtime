@@ -83,6 +83,8 @@ export interface RuntimeCapabilities {
     /** Whether Review also asks for the email address of the person. */
     readonly email: boolean;
   };
+  /** The page publishes a version, and the person accepts each change. */
+  readonly publish?: Readonly<Record<string, never>>;
 }
 
 /** The name of one capability of a page. */
