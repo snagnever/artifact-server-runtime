@@ -13,6 +13,7 @@ import type {
 /** A question that the person accepted. */
 export interface AcceptedQuestion {
   readonly agentId: string;
+  readonly reference: string | null;
   readonly schema: DocumentValue | null;
   readonly text: string;
 }
@@ -62,7 +63,7 @@ export class PageQuestions {
 
   /** Show the question to the person, and wait for the answer of the agent. */
   async ask(
-    {question, schema, text}: AskRequest,
+    {question, reference, schema, text}: AskRequest,
     confirmations: PageConfirmations,
   ): Promise<AgentAnswer> {
     if (this.#calls.has(question)) throw new PageRequestRefused("invalid_request");
@@ -76,7 +77,7 @@ export class PageQuestions {
     this.#calls.set(question, null);
     try {
       const id = await this.#confirm(
-        {question, schema: schema ?? null, text},
+        {question, reference: reference ?? null, schema: schema ?? null, text},
         confirmations,
       );
       this.#calls.set(question, id);
@@ -116,10 +117,8 @@ export class PageQuestions {
 
   /** Returns the ID of the question that the person sent. */
   async #confirm(
-    {question, schema, text}: {
+    {question, reference, schema, text}: Omit<AcceptedQuestion, "agentId"> & {
       readonly question: number;
-      readonly schema: DocumentValue | null;
-      readonly text: string;
     },
     confirmations: PageConfirmations,
   ): Promise<string> {
@@ -146,7 +145,7 @@ export class PageQuestions {
           const key = idempotencyKeys.get(agentId) ?? crypto.randomUUID();
           idempotencyKeys.set(agentId, key);
           try {
-            sentId = await this.#source.ask({agentId, schema, text}, key);
+            sentId = await this.#source.ask({agentId, reference, schema, text}, key);
             return {result: {sent: true}};
           } catch (cause) {
             return cause instanceof PageRequestRefused && cause.code === "rate_limited"
@@ -168,7 +167,7 @@ export class PageQuestions {
     if (question.answer === null) {
       throw new PageRequestRefused(question.state === "canceled" ? "declined" : "failed");
     }
-    return {...question.answer, id};
+    return {id, reference: question.reference, ...question.answer};
   }
 
   /** Read the questions after a pause. Null if the read can succeed later. */

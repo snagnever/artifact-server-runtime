@@ -712,6 +712,7 @@ const pageQuestionSchema = z.object({
   answer: z.object({text: z.string(), value: z.json()}).nullable(),
   createdAt: z.string(),
   id: z.string(),
+  reference: z.string().nullable(),
   state: z.enum(["answered", "canceled", "failed", "reading", "waiting"]),
   text: z.string(),
 });
@@ -1843,6 +1844,7 @@ export const api = {
     artifactId: string,
     question: {
       readonly agentId: string;
+      readonly reference: string | null;
       readonly schema: DocumentValue | null;
       readonly text: string;
       readonly versionId: string;

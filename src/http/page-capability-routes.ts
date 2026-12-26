@@ -18,6 +18,7 @@ import {PageMessageService} from "../application/page-messages.js";
 import {PagePublicationService} from "../application/page-publication.js";
 import {PageQuestionService} from "../application/page-questions.js";
 import {ProjectFileService} from "../application/project-files.js";
+import {maximumReferenceCharacters} from "../core/page-questions.js";
 import type {HttpEnvironment} from "./create-http-app.js";
 
 const peopleRoute = "/api/v1/artifacts/:artifactId/people";
@@ -58,6 +59,7 @@ const pageMessageSchema = z.object({
 // The question service is the single authority for the sizes and the schema.
 const pageQuestionSchema = z.object({
   agentId: z.string().min(1).max(200),
+  reference: z.string().min(1).max(maximumReferenceCharacters).nullable().default(null),
   schema: jsonValueSchema.nullable().default(null),
   text: z.string(),
   versionId: z.string().min(1).max(200),

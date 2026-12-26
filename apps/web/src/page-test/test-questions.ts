@@ -3,7 +3,7 @@ import type {ReachableAgent} from "../page-runtime/agent-message.ts";
 import {PageRequestRefused} from "../page-runtime/connection.ts";
 import type {AskedQuestion} from "../page-runtime/protocol.ts";
 import type {AcceptedQuestion, QuestionSource} from "../review/page-questions.ts";
-import type {TestAnswers} from "./settings.ts";
+import type {TestAnswers, TestSettings} from "./settings.ts";
 
 type StoredQuestion = AskedQuestion & {readonly schemaText: string | null};
 
@@ -18,25 +18,36 @@ export const testAgent: ReachableAgent = {
 /** The questions of the page, with the answers that the settings give. */
 export class TestQuestions implements QuestionSource {
   readonly #answers: () => TestAnswers;
+  readonly #storage: Storage | null;
+  readonly #storageKey: string;
   readonly pauseMilliseconds = 100;
   /** The answer that did not match, so that the console names it one time. */
   #refusedAnswer: string | null = null;
   #questions: readonly StoredQuestion[] = [];
 
-  constructor(answers: () => TestAnswers) {
+  constructor(
+    {visitor}: TestSettings,
+    storage: Storage | null,
+    answers: () => TestAnswers,
+  ) {
     this.#answers = answers;
+    this.#storage = storage;
+    this.#storageKey = `artifact-server-page-test-questions-${visitor.visitorId}`;
+    // Only this class writes under its key.
+    this.#questions = JSON.parse(storage?.getItem(this.#storageKey) ?? "[]");
   }
 
-  async ask({schema, text}: AcceptedQuestion): Promise<string> {
+  async ask({reference, schema, text}: AcceptedQuestion): Promise<string> {
     const id = `dsp_test_${this.#questions.length + 1}`;
-    this.#questions = [...this.#questions, {
+    this.#keep([...this.#questions, {
       answer: null,
       createdAt: new Date().toISOString(),
       id,
+      reference,
       schemaText: schema === null ? null : JSON.stringify(schema),
       state: "waiting",
       text,
-    }];
+    }]);
     return id;
   }
 
@@ -44,11 +55,11 @@ export class TestQuestions implements QuestionSource {
     if (!this.#questions.some(({id}) => id === questionId)) {
       throw new PageRequestRefused("invalid_request");
     }
-    this.#questions = this.#questions.map((question) =>
+    this.#keep(this.#questions.map((question) =>
       question.id === questionId && question.state === "waiting"
         ? {...question, state: "canceled"}
         : question
-    );
+    ));
   }
 
   async findAgents(): Promise<readonly ReachableAgent[]> {
@@ -56,8 +67,19 @@ export class TestQuestions implements QuestionSource {
   }
 
   async list(): Promise<readonly AskedQuestion[]> {
-    this.#questions = this.#questions.map((question) => this.#answer(question));
+    this.#keep(this.#questions.map((question) => this.#answer(question)));
     return this.#questions.map(({schemaText: _schemaText, ...question}) => question);
+  }
+
+  /** The questions continue after a reload of the page, as they do on the server. */
+  #keep(questions: readonly StoredQuestion[]): void {
+    this.#questions = questions;
+    this.#storage?.setItem(this.#storageKey, JSON.stringify(questions));
+  }
+
+  /** Forget the questions. */
+  reset(): void {
+    this.#storage?.removeItem(this.#storageKey);
   }
 
   #answer(question: StoredQuestion): StoredQuestion {

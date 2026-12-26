@@ -1,3 +1,4 @@
+import {maximumReferenceCharacters} from "../../../../src/core/page-questions.js";
 import {z} from "zod";
 
 import {
@@ -209,6 +210,7 @@ const pageRequestSchema = z.discriminatedUnion("operation", [
     id: requestIdSchema,
     operation: z.literal("agent.ask"),
     question: requestIdSchema,
+    reference: z.string().min(1).max(maximumReferenceCharacters).optional(),
     schema: z.record(z.string(), documentValue).optional(),
     text: z.string().trim().min(1),
   }).strict(),

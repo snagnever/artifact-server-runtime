@@ -5838,8 +5838,9 @@ requirements:
       behavior: {id: RTM-022-B, description: "An agent takes a confirmed question through dispatch_inbox and answers it, and the page shows the text or the JSON value, also after the page opens again."}
       failure: {id: RTM-022-F, description: "A refused confirmation sends nothing, an agent of another person is not offered and cannot answer, another member cannot read the question or the answer, an answer that does not match the schema is refused, and without a connected agent the call is unavailable."}
     deployments: *all
-    status: specified
-    depends_on: [RTM-012, RTM-020, DSP-005]
+    status: implementing
+    proof_gap: RTM-022-B and RTM-022-F pass in Chromium against a local server with an agent that calls dispatch_inbox. The same storage contract passes on SQLite, Postgres, and D1. Claude Desktop, Claude Code, Codex, OpenCode, other browsers, and live deployments have no evidence.
+    depends_on: [RTM-020, DSP-002, DSP-005]
     evidence: []
 
   - id: RTM-024
@@ -5881,5 +5882,5 @@ requirements:
     deployments: *all
     status: implementing
     proof_gap: RTM-026-B and RTM-026-F pass in Chromium against a local server. Other browsers have no evidence.
-    depends_on: [RTM-006, RTM-007, RTM-010, RTM-012, RTM-014, RTM-020, RTM-021]
+    depends_on: [RTM-006, RTM-007, RTM-010, RTM-012, RTM-014, RTM-020, RTM-021, RTM-022]
     evidence: []

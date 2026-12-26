@@ -53,6 +53,8 @@ export interface AskPageQuestionCommand extends CapabilityCommand {
   /** The agent that the person selected. */
   readonly agentId: string;
   readonly idempotencyKey: string;
+  /** A text for the page alone, such as the ID of a row. */
+  readonly reference: string | null;
   /** The JSON Schema of the answer as text. Null accepts each text. */
   readonly schemaJson: string | null;
   readonly text: string;
@@ -217,7 +219,7 @@ export class PageQuestionService extends Context.Service<
         const ask = Effect.fn("PageQuestionService.ask")(function*(
           command: AskPageQuestionCommand,
         ): Effect.fn.Return<string, PageQuestionFailure> {
-          const {agentId, principal, schemaJson, versionId} = command;
+          const {agentId, principal, reference, schemaJson, versionId} = command;
           const artifact = yield* requirePerson(command);
           const idempotencyKey = yield* parseIdempotencyKey(command.idempotencyKey);
           const text = command.text.trim();
@@ -277,6 +279,7 @@ export class PageQuestionService extends Context.Service<
               artifactId: artifact.id,
               artifactName: artifact.name,
               kind: agentDispatchKinds.pageQuestion,
+              reference,
               schemaJson,
               text,
               versionId: saved.version.id,
@@ -441,6 +444,7 @@ function questionOf(stored: StoredPageQuestion, now: number): PageQuestion {
       : {text: answerText, value: "value" in check ? check.value : null},
     createdAt,
     id,
+    reference: content?.reference ?? null,
     state: stateOf(stored, now),
     text: content?.text ?? "",
   };
@@ -448,7 +452,7 @@ function questionOf(stored: StoredPageQuestion, now: number): PageQuestion {
 
 function readContent(
   contentJson: string | null,
-): Pick<PageQuestionContent, "schemaJson" | "text"> | null {
+): Pick<PageQuestionContent, "reference" | "schemaJson" | "text"> | null {
   return contentJson === null ? null : JSON.parse(contentJson);
 }
 

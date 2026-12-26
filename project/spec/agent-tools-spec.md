@@ -155,7 +155,7 @@ The server includes no ready templates and no editor for documents or slides.
 - The server checks access when it creates a notice and when the agent claims it. After the agent loses access, the server deletes the subscription and its notices. A later watch sees only later comments.
 - Deletion of the artifact or of the registered agent deletes the subscription. The server deletes a registered agent that did not read its mailbox for 7 days.
 - `artifact_watch` and `artifact_unwatch` set a state and need no idempotency key. One subscription more than the maximum fails with `WATCH_LIMIT_REACHED` (409).
-- A mailbox belongs to a service principal with the capability `agent:connect`, as for a dispatch. A watch also needs the right to read comments. An API key of a member has no mailbox.
+- A mailbox belongs to an API key with the capability `agent:connect`, as for a dispatch. A watch also needs the right to read comments. With a key of a member, the comments of that member are own comments and create no notice.
 
 The server does not call the agent. The agent reads its mailbox, as decision 0021 requires.
 

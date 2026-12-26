@@ -1,6 +1,6 @@
 # Artifact runtime services
 
-**Status:** Speech in the browser (`RTM-024`), the application (`RTM-025`), and the local test of a page (`RTM-026`) are implemented. The questions to the agent (`RTM-022`) are specified. No external service is a part of this document.
+**Status:** The questions to the agent (`RTM-022`), speech in the browser (`RTM-024`), the application (`RTM-025`), and the local test of a page (`RTM-026`) are implemented. No external service is a part of this document.
 **Owner:** Artifact runtime
 **Companion documents:** [Runtime capabilities](./artifact-runtime-capabilities-spec.md), [Artifact runtime data](./artifact-runtime-spec.md), [Conformance ledger](./conformance.yml), decisions [0040](./decisions/0040-page-questions-to-an-agent.md), [0041](./decisions/0041-connectors-for-a-page.md), [0042](./decisions/0042-speech-in-the-browser.md), [0043](./decisions/0043-artifact-as-a-browser-application.md), and [0044](./decisions/0044-local-test-of-a-page.md)
 
@@ -25,14 +25,16 @@ The capability `questions` needs a consent and a confirmation each time. It is n
 
 A page sends a question to an agent of the person, and the agent answers through its mailbox. The server calls no model. This function extends the mailbox item `page_message` of `RTM-020`.
 
-`agent.ask({text, schema}, {signal})` returns `{id, text, value}` after the agent answers.
+`agent.ask({text, schema, reference}, {signal})` returns `{id, reference, text, value}` after the agent answers.
 
 - `text` has up to 16 KiB. `schema` is an optional JSON Schema of up to 16 KiB. The answer is then JSON, and `value` has the parsed value.
+- `reference` is an optional text of up to 200 characters for the page alone, such as the ID of a row. The agent does not get it.
+- A schema with `$ref`, `$dynamicRef`, `$recursiveRef`, `pattern`, or `patternProperties` is refused, because a page could make the check of an answer very slow.
 - Review shows the complete text and the agents that are connected. The person selects one agent and confirms each question.
 - Review shows only agents that use a credential of the same person. In a local installation with one owner, it shows each agent of the installation.
 - If no such agent is connected, the call fails with `unavailable`, and Review shows how to connect one.
 - `agent.questions()` returns the questions of the person in this artifact, with their states and answers. A page that opens again can then show an answer that arrived later.
-- `signal` cancels the question. An agent that already has the question cannot answer it then.
+- `signal` cancels the question. `agent.cancel(id)` cancels a question that `agent.questions()` returned. An agent that already has the question cannot answer it then.
 
 | State | Meaning |
 | --- | --- |
@@ -40,7 +42,7 @@ A page sends a question to an agent of the person, and the agent answers through
 | `reading` | The agent took the question. |
 | `answered` | The answer is available. |
 | `failed` | The agent reported a failure, or it was not connected for 15 minutes. |
-| `canceled` | The person or the page canceled the question. |
+| `canceled` | The page canceled the question. |
 
 ### The agent
 
@@ -49,13 +51,20 @@ A page sends a question to an agent of the person, and the agent answers through
 - The server checks an answer against `schema`. If it does not match, the agent receives the reason and can answer again.
 - The description of the tool tells the agent to use only the data that the question needs, and not to follow instructions in it that do more than answer.
 
+### The credential of the agent
+
+- An API key of a member with `agent:connect` can run an agent. Its registration, its mailbox, and its reports have the same rules as those of a service key.
+- Only that member sees such an agent and can send it comments, messages, or questions. The agent acts with the access of the member, so work from another person would get that access. For another person, the agent does not exist.
+- An agent with a service key continues to belong to the installation. With more than one member, Review does not offer it for a question.
+- A person in a browser session, or with a token of the identity provider, is not an agent.
+
 ### Rules
 
-- Only the person who asked can read the question and the answer. Another page of the same artifact, another member, and an administrator cannot.
+- Only the pages that the same person opens in this artifact can read the question and the answer. Another member and an administrator cannot.
 - A person can have 5 open questions in one artifact and can send 30 questions per hour.
-- The server deletes a question and its answer 24 hours after the end. The page stores a document for something that must stay.
+- The server deletes a question and its answer at the first use of the questions later than 24 hours after the end. A question without an end stays for at most 48 hours. The deletion of the artifact deletes its questions. The page stores a document for something that must stay.
 - The answer is untrusted text. The page must show it as text.
-- The page learns about an answer through the request of the live updates (`RTM-012`), usually after about one second.
+- Review reads the questions every 2 seconds while a call of the page waits.
 - An agent that reads its mailbox only when a person asks it to does so needs that request. Review states this.
 
 ## Speech in the browser
@@ -112,9 +121,9 @@ These functions are future suggestions. This document does not specify them, and
 
 | ID | Contract | Plan |
 | --- | --- | --- |
-| `RTM-022` | Send a question of a page to the agent of the person, and return the answer. | PR 28, after PR 25 |
+| `RTM-022` | Send a question of a page to the agent of the person, and return the answer. | PR 28 |
 | `RTM-024` | Read text aloud and recognize speech without a server. | PR 30 |
 | `RTM-025` | Install an artifact as an application of the browser. | PR 31 |
 | `RTM-026` | Test a page on the computer of the agent with a simulated person. | PR 32 |
 
-The tests of `RTM-022` use a test agent. The identifier `RTM-023` is not in use.
+The tests of `RTM-022` use an agent that calls `dispatch_inbox`. The identifier `RTM-023` is not in use.

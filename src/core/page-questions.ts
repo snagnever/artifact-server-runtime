@@ -27,6 +27,8 @@ export interface PageQuestion {
   } | null;
   readonly createdAt: string;
   readonly id: string;
+  /** The text that the page gave with the question, such as the ID of a row. */
+  readonly reference: string | null;
   readonly state: PageQuestionState;
   readonly text: string;
 }
@@ -99,6 +101,9 @@ export const maximumOpenQuestions = 5;
 
 /** The most questions that one person can send in one artifact in one hour. */
 export const maximumQuestionsPerHour = 30;
+
+/** The longest reference of a question. */
+export const maximumReferenceCharacters = 200;
 
 /** The largest question, and the largest schema of an answer, as UTF-8. */
 export const maximumQuestionBytes = 16 * 1024;

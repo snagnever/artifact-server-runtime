@@ -600,6 +600,8 @@ export interface PageMessageContent extends PageText {
 /** A question whose answer goes to the page. */
 export interface PageQuestionContent extends PageText {
   readonly kind: typeof agentDispatchKinds.pageQuestion;
+  /** A text for the page alone, such as the ID of a row. The agent does not get it. */
+  readonly reference: string | null;
   /** The JSON Schema of the answer as text. Null accepts each text. */
   readonly schemaJson: string | null;
 }

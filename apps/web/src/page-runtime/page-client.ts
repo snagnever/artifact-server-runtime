@@ -123,7 +123,12 @@ export interface PageRuntime {
     readonly send: (message: {readonly text: string}) => Promise<PageResult>;
     /** Wait for the answer of the agent that the person selects. */
     readonly ask: (
-      question: {readonly schema?: DocumentValue; readonly text: string},
+      question: {
+        /** A text for the page alone, such as the ID of a row. */
+        readonly reference?: string;
+        readonly schema?: DocumentValue;
+        readonly text: string;
+      },
       options?: {readonly signal?: AbortSignal},
     ) => Promise<PageResult>;
     readonly cancel: (questionId: string) => Promise<PageResult>;
@@ -407,11 +412,11 @@ function targetOf(element: Element | null | undefined) {
 /** Create the function that asks an agent and that a signal can cancel. */
 function askWith(send: SendRequest): PageRuntime["agent"]["ask"] {
   let lastQuestion = 0;
-  return async ({schema, text}, {signal} = {}) => {
+  return async ({reference, schema, text}, {signal} = {}) => {
     signal?.throwIfAborted();
     lastQuestion += 1;
     const question = lastQuestion;
-    const answer = send({operation: "agent.ask", question, schema, text});
+    const answer = send({operation: "agent.ask", question, reference, schema, text});
     if (signal === undefined) return answer;
     return new Promise((resolve, reject) => {
       const cancel = (): void => {

@@ -34,6 +34,7 @@ const questionsSchema = z.object({
     answer: z.object({text: z.string(), value: z.json()}).strict().nullable(),
     createdAt: z.iso.datetime(),
     id: z.string(),
+    reference: z.string().nullable(),
     state: z.string(),
     text: z.string(),
   }).strict()),
@@ -124,16 +125,24 @@ describe("questions of a page to an agent", () => {
     await accept(page);
     const {agent} = await inbox(ben, {operation: "list"});
     const key = crypto.randomUUID();
-    const first = await ask(page, {agentId: agent.id, schema}, key);
+    const first = await ask(page, {agentId: agent.id, reference: "row-1", schema}, key);
     expect(first.status).toBe(201);
     const {id: questionId} = sentSchema.parse(await first.json());
-    expect(sentSchema.parse(await (await ask(page, {agentId: agent.id, schema}, key)).json()))
+    expect(sentSchema.parse(await (await ask(page, {agentId: agent.id, reference: "row-1", schema}, key)).json()))
       .toEqual({id: questionId});
-    expect(await questions(page)).toMatchObject([{answer: null, id: questionId, state: "waiting", text}]);
+    expect(await questions(page)).toMatchObject([{
+      answer: null,
+      id: questionId,
+      reference: "row-1",
+      state: "waiting",
+      text,
+    }]);
 
     expect((await inbox(ben, {operation: "list"})).inbox)
       .toMatchObject([{id: questionId, kind: "page_question", senderDisplayName: "Ben"}]);
-    expect((await inbox(ben, {operation: "claim"})).claimed).toMatchObject({
+    const {claimed} = await inbox(ben, {operation: "claim"});
+    expect(JSON.stringify(claimed)).not.toContain("row-1");
+    expect(claimed).toMatchObject({
       artifactId: artifact.id,
       dispatchId: questionId,
       kind: "page_question",
@@ -194,7 +203,7 @@ describe("questions of a page to an agent", () => {
     const sent = await Promise.all(
       Array.from({length: 6}, async () => (await ask(page, {agentId})).status),
     );
-    expect(sent.toSorted()).toEqual([201, 201, 201, 201, 201, 429]);
+    expect(sent.toSorted((left, right) => left - right)).toEqual([201, 201, 201, 201, 201, 429]);
     expect(await questions(page)).toHaveLength(5);
     await declare({presence: {topics: []}});
     await accept(page);

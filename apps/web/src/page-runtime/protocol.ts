@@ -215,6 +215,8 @@ export interface ReceivedEvent {
 /** The answer of an agent to a question of the page. */
 export interface AgentAnswer {
   readonly id: string;
+  /** The text that the page gave with the question. */
+  readonly reference: string | null;
   readonly text: string;
   /** The parsed JSON of an answer with a schema. Null for other answers. */
   readonly value: JsonValue;
@@ -222,9 +224,10 @@ export interface AgentAnswer {
 
 /** One question of the person in this artifact. */
 export interface AskedQuestion {
-  readonly answer: Omit<AgentAnswer, "id"> | null;
+  readonly answer: Omit<AgentAnswer, "id" | "reference"> | null;
   readonly createdAt: string;
   readonly id: string;
+  readonly reference: string | null;
   readonly state: "answered" | "canceled" | "failed" | "reading" | "waiting";
   readonly text: string;
 }
@@ -341,6 +344,7 @@ export type PageOperation =
   | {
     readonly operation: "agent.ask";
     readonly question: number;
+    readonly reference?: string | undefined;
     readonly schema?: DocumentValue | undefined;
     readonly text: string;
   }

@@ -24,7 +24,7 @@ One send is one bundle is one dispatch is one message to the host. Bundles are n
 
 A bridge needs two values: the installation origin and a service token whose principal holds the `agent:connect` capability. Send the token as `Authorization: Bearer <token>` on every request.
 
-Register, claim, report, disconnect, and the beacon require `agent:connect`. Direct human sessions are not agents and are refused. Sending and canceling a dispatch are human actions and are never available to an agent token.
+Register, claim, report, disconnect, and the beacon require `agent:connect`. Direct human sessions are not agents and are refused. An API key of a member can run an agent. Only that member sees this agent and can send it work. Sending and canceling a dispatch are human actions and are never available to an agent token.
 
 Agent rows are scoped to the registering principal. Another principal presenting the same connection key registers its own separate agent and can never reclaim this one or its queue. Acting on an agent that belongs to another principal answers `404 AGENT_NOT_FOUND` with no disclosure.
 
@@ -86,6 +86,8 @@ A successful claim sets the dispatch to `claimed` under a five-minute lease. Whi
 Treat `404` or `403` on this route as an instruction to register again on the next pass. The agent row was reaped or now belongs to another principal, and polling that ID again can never succeed.
 
 A dispatch with a `content` of the kind `page_message` is a text that a person sent from a page. Its `threadIds` are empty, and its `note` has the complete message for the agent, so a bridge that knows only comments can deliver it.
+
+The kind `page_question` is a question of a page that waits for an answer. Its `note` also has the instruction for the answer. The agent answers with the MCP tool `dispatch_inbox` and the operation `answer`, and it needs the same API key as the bridge.
 
 ### 3. Report delivered or failed
 

@@ -20,6 +20,7 @@ const contentSchema = z.discriminatedUnion("kind", [
   z.object({
     ...pageText,
     kind: z.literal(agentDispatchKinds.pageQuestion),
+    reference: z.string().nullable(),
     schemaJson: z.string().nullable(),
   }),
 ]);
