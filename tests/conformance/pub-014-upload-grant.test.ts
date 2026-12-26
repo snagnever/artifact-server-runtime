@@ -28,6 +28,7 @@ import {createLocalApplicationLayer} from "../../src/local/create-local-applicat
 import {LocalBlobStore} from "../../src/storage/local-blob-store.js";
 import {LocalStagingStore} from "../../src/storage/local-staging-store.js";
 import {SqliteArtifactLibraryStorage} from "../../src/storage/sqlite-artifact-library-repository.js";
+import {SqlitePagePresenceRepository} from "../../src/storage/sqlite-page-presence-repository.js";
 import {SqliteUploadedFileRepository} from "../../src/storage/sqlite-uploaded-file-repository.js";
 import {SqliteArtifactDataRepository} from "../../src/storage/sqlite-artifact-data-repository.js";
 import {SqliteArtifactRepository} from "../../src/storage/sqlite-artifact-repository.js";
@@ -88,6 +89,7 @@ describe("upload grants: staged upload service", () => {
   let documents: SqliteArtifactDataRepository;
   let library: SqliteArtifactLibraryStorage;
   let files: SqliteUploadedFileRepository;
+  let presence: SqlitePagePresenceRepository;
   let repository: SqliteArtifactRepository;
   let runtime: ApplicationRuntime;
 
@@ -99,6 +101,7 @@ describe("upload grants: staged upload service", () => {
     documents = new SqliteArtifactDataRepository(databasePath);
     library = new SqliteArtifactLibraryStorage(databasePath);
     files = new SqliteUploadedFileRepository(databasePath);
+    presence = new SqlitePagePresenceRepository(databasePath);
     identityRepository = new SqliteIdentityRepository(databasePath);
     runtime = ManagedRuntime.make(createLocalApplicationLayer({
       apiToken: Redacted.make("test-api-token"),
@@ -109,6 +112,7 @@ describe("upload grants: staged upload service", () => {
       documents,
       library: library.repository,
       files,
+      presence,
       externalApiBearerVerifier: null,
       externalMcpBearerVerifier: null,
       externalMcpOAuthVerifier: null,
@@ -129,6 +133,7 @@ describe("upload grants: staged upload service", () => {
     documents.close();
     library.close();
     files.close();
+    presence.close();
     identityRepository.close();
     repository.close();
     await rm(dataDirectory, {force: true, recursive: true});

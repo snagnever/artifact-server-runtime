@@ -6,6 +6,11 @@ import {
   type DocumentChanges,
   type ListChangesCommand,
 } from "./artifact-data.js";
+import {
+  type PagePresence,
+  type PagePresenceFailure,
+  PagePresenceService,
+} from "./page-presence.js";
 import type {ArtifactRepositoryFailure} from "../core/errors.js";
 import type {Principal} from "../core/identity.js";
 
@@ -24,6 +29,17 @@ export interface ChangeWait<Failure, Services> {
   readonly seconds: number;
 }
 
+/** Selects the changes, and optionally the presence after a position. */
+export interface WatchChangesCommand extends ListChangesCommand {
+  /** Null reads no presence. An empty position starts at the last event. */
+  readonly presenceCursor: string | null;
+}
+
+/** The changed collections, and the presence if the caller selected it. */
+export interface WatchedChanges extends DocumentChanges {
+  readonly presence: PagePresence | null;
+}
+
 /**
  * List the changes that the caller can read, and wait for one if there is none.
  *
@@ -32,22 +48,39 @@ export interface ChangeWait<Failure, Services> {
  * no change. A change that the caller cannot read does not end the wait.
  */
 export const watchChanges = Effect.fn("watchChanges")(function*<Failure, Services>(
-  command: ListChangesCommand,
+  {presenceCursor, ...command}: WatchChangesCommand,
   {authenticate, mayWait, seconds}: ChangeWait<Failure, Services>,
 ): Effect.fn.Return<
-  DocumentChanges,
-  ArtifactDataFailure | Failure,
-  ArtifactDataService | Services
+  WatchedChanges,
+  ArtifactDataFailure | Failure | PagePresenceFailure,
+  ArtifactDataService | PagePresenceService | Services
 > {
   const data = yield* ArtifactDataService;
+  const presence = yield* PagePresenceService;
+  const read = Effect.fnUntraced(function*(next: ListChangesCommand) {
+    const changes = yield* data.listChanges(next);
+    const watched: WatchedChanges = {
+      ...changes,
+      presence: presenceCursor === null
+        ? null
+        : yield* presence.read({...next, cursor: presenceCursor}),
+    };
+    return watched;
+  });
   const endsAt = (yield* Clock.currentTimeMillis) + seconds * 1000;
-  let changes = yield* data.listChanges(command);
+  let changes = yield* read(command);
   while (
-    changes.collections?.length === 0 && mayWait() &&
+    changes.collections?.length === 0 && hasNoNews(changes.presence) && mayWait() &&
     endsAt > (yield* Clock.currentTimeMillis)
   ) {
-    yield* awaitRevision(command.artifactId, changes.revision, mayWait, endsAt);
-    changes = yield* data.listChanges({
+    yield* awaitChange(
+      command.artifactId,
+      changes.revision,
+      presenceCursor,
+      mayWait,
+      endsAt,
+    );
+    changes = yield* read({
       ...command,
       after: changes.revision,
       principal: yield* authenticate,
@@ -56,19 +89,31 @@ export const watchChanges = Effect.fn("watchChanges")(function*<Failure, Service
   return changes;
 });
 
-/** Wait until the revision is another one, or until the wait must end. */
-const awaitRevision = Effect.fnUntraced(function*(
+function hasNoNews(presence: PagePresence | null): boolean {
+  return presence === null || (presence.people === null && presence.events.length === 0);
+}
+
+/** Wait until the revision or the presence is another one, or until the wait must end. */
+const awaitChange = Effect.fnUntraced(function*(
   artifactId: string,
   revision: number,
+  presenceCursor: string | null,
   mayWait: () => boolean,
   endsAt: number,
-): Effect.fn.Return<void, ArtifactRepositoryFailure, ArtifactDataService> {
+): Effect.fn.Return<
+  void,
+  ArtifactRepositoryFailure,
+  ArtifactDataService | PagePresenceService
+> {
   const data = yield* ArtifactDataService;
-  let current: number | null = revision;
-  while (current === revision && mayWait()) {
+  const presence = yield* PagePresenceService;
+  let changed = false;
+  while (!changed && mayWait()) {
     const remaining = endsAt - (yield* Clock.currentTimeMillis);
     if (remaining <= 0) return;
     yield* Effect.sleep(Math.min(remaining, revisionReadMilliseconds));
-    current = yield* data.findLastRevision(artifactId);
+    changed = (yield* data.findLastRevision(artifactId)) !== revision ||
+      (presenceCursor !== null &&
+        (yield* presence.hasChanged(artifactId, presenceCursor)));
   }
 });

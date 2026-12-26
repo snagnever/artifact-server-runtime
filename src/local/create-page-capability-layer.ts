@@ -2,6 +2,7 @@ import {Effect, Layer} from "effect";
 
 import {ArtifactCapabilityService} from "../application/artifact-capability.js";
 import {ArtifactPeopleService} from "../application/artifact-people.js";
+import {PagePresenceService} from "../application/page-presence.js";
 import {
   type UploadedFileDependencies,
   UploadedFileService,
@@ -15,6 +16,7 @@ import type {IdentityRepository} from "../core/identity-ports.js";
 import type {
   ArtifactDataRepository,
   ArtifactRuntimeRepository,
+  PagePresenceRepository,
   UploadedFileRepository,
 } from "../core/ports.js";
 
@@ -25,6 +27,7 @@ export interface PageCapabilityAdapters {
   readonly fileSupport: Omit<UploadedFileDependencies, "repository">;
   readonly identityRepository: IdentityRepository;
   readonly installationId: string;
+  readonly presence: PagePresenceRepository;
   readonly runtimes: Pick<ArtifactRuntimeRepository, "findRuntime">;
 }
 
@@ -36,6 +39,7 @@ export function createPageCapabilityLayer(
     fileSupport,
     identityRepository,
     installationId,
+    presence,
     runtimes,
   }: PageCapabilityAdapters,
 ) {
@@ -96,7 +100,37 @@ export function createPageCapabilityLayer(
       }),
     },
   });
-  return Layer.mergeAll(peopleLayer, fileLayer).pipe(
+  const presenceLayer = PagePresenceService.layer({
+    clock: fileSupport.clock,
+    repository: {
+      deleteExpired: (now) => storageEffect(
+        "deleteExpiredPagePresence",
+        () => presence.deleteExpired(now),
+      ),
+      findLastEvent: (artifactId) => storageEffect(
+        "findLastPageEvent",
+        () => presence.findLastEvent(artifactId),
+      ),
+      listEvents: (artifactId, after, now, limit) => storageEffect(
+        "listPageEvents",
+        () => presence.listEvents(artifactId, after, now, limit),
+      ),
+      listPresence: (artifactId, now, limit) => storageEffect(
+        "listPagePresence",
+        () => presence.listPresence(artifactId, now, limit),
+      ),
+      renewPresence: (command) => storageEffect(
+        "renewPagePresence",
+        () => presence.renewPresence(command),
+      ),
+      sendEvent: (command) => storageEffect(
+        "sendPageEvent",
+        () => presence.sendEvent(command),
+      ),
+    },
+  });
+  return Layer.mergeAll(presenceLayer, fileLayer).pipe(
+    Layer.provideMerge(peopleLayer),
     Layer.provideMerge(capabilityLayer),
   );
 }

@@ -195,6 +195,20 @@ export interface ProjectFilePart extends Omit<ProjectFile, "path"> {
   readonly versionId: string;
 }
 
+/** One person who has the page open. */
+export interface PresentPerson {
+  readonly name?: string | undefined;
+  readonly state: DocumentValue;
+  readonly visitorId: string;
+}
+
+/** One event of another open page. */
+export interface ReceivedEvent {
+  readonly topic: string;
+  readonly value: JsonValue;
+  readonly visitorId: string;
+}
+
 /** What each operation returns to the page. */
 export type PageResult =
   | null
@@ -294,6 +308,11 @@ export type PageOperation =
     readonly watch: number;
   })
   | {readonly operation: "unwatch"; readonly watch: number}
+  /** With a topic, the page also expects the events of this topic. */
+  | {readonly operation: "presence.start"; readonly topic?: string | undefined}
+  | {readonly operation: "presence.stop"}
+  | {readonly operation: "presence.set"; readonly state: DocumentValue}
+  | {readonly operation: "events.send"; readonly topic: string; readonly value: JsonValue}
   | {
     readonly collection: string;
     readonly cursor?: string | undefined;
@@ -324,8 +343,19 @@ export type PageWatchEvent =
   | {readonly error: {readonly code: PageErrorCode}; readonly watch: number}
   | {readonly value: PageResult; readonly watch: number};
 
+/** New people and events, or the reason why the presence ended. */
+export interface PagePresenceEvent {
+  readonly presence:
+    | {readonly error: {readonly code: PageErrorCode}}
+    | {
+      readonly events: readonly ReceivedEvent[];
+      /** Null if the people did not change. */
+      readonly people: readonly PresentPerson[] | null;
+    };
+}
+
 /** A message that the application sends without a request. */
-export type PageEvent = PageMotionEvent | PageWatchEvent;
+export type PageEvent = PageMotionEvent | PagePresenceEvent | PageWatchEvent;
 
 /** Refuse one port, so that its page does not wait for an answer. */
 export function refusePort(port: MessagePort): void {

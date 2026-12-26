@@ -1,3 +1,4 @@
+import type {PageEvent, PresenceEntry, StoredPageEvent} from "./page-presence.js";
 import type {StoredUploadedFile, UploadedFilePosition} from "./uploaded-files.js";
 import type {
   CollectionReference,
@@ -1085,6 +1086,47 @@ export interface UploadedFileRepository {
    * project does not accept work. Fails without a change above the quota.
    */
   reserveFile(command: ReserveUploadedFile): Promise<boolean>;
+}
+
+/** The entry of one person, until it expires. */
+export interface RenewPresence extends Pick<PresenceEntry, "visitorId"> {
+  /** Null keeps the state, or stores an empty one in a new entry. */
+  readonly state: PresenceEntry["state"] | null;
+  readonly artifactId: string;
+  readonly expiresAt: string;
+  readonly principalId: string;
+}
+
+/** One new event, unless its person already has the most events that stay. */
+export interface SendPageEvent extends PageEvent {
+  readonly artifactId: string;
+  readonly expiresAt: string;
+  readonly maximumEvents: number;
+  readonly principalId: string;
+  readonly sentAt: string;
+}
+
+/**
+ * Persistent capabilities required by the presence and the events of pages.
+ * The rows are temporary: no read returns an expired one.
+ */
+export interface PagePresenceRepository {
+  /** Delete each expired row of the installation. */
+  deleteExpired(now: string): Promise<void>;
+  /** Return the number of the last event that is stored, or null. */
+  findLastEvent(artifactId: string): Promise<number | null>;
+  /** List the first events after a number, in their order. */
+  listEvents(
+    artifactId: string,
+    after: number,
+    now: string,
+    limit: number,
+  ): Promise<readonly StoredPageEvent[]>;
+  /** List the people of one artifact in a fixed order. */
+  listPresence(artifactId: string, now: string, limit: number): Promise<readonly PresenceEntry[]>;
+  renewPresence(command: RenewPresence): Promise<void>;
+  /** Store one event. Returns false, and stores nothing, above the limit. */
+  sendEvent(command: SendPageEvent): Promise<boolean>;
 }
 
 /** Persistent capabilities required by private browser content sessions. */

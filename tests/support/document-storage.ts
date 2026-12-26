@@ -7,6 +7,7 @@ import type {ApplicationAdapters} from "../../src/local/create-local-application
 import {SqliteArtifactLibraryStorage} from "../../src/storage/sqlite-artifact-library-repository.js";
 import {SqliteArtifactDataRepository} from "../../src/storage/sqlite-artifact-data-repository.js";
 import {SqliteArtifactRepository} from "../../src/storage/sqlite-artifact-repository.js";
+import {SqlitePagePresenceRepository} from "../../src/storage/sqlite-page-presence-repository.js";
 import {SqliteUploadedFileRepository} from "../../src/storage/sqlite-uploaded-file-repository.js";
 import {SqliteIdentityRepository} from "../../src/storage/sqlite-identity-repository.js";
 
@@ -15,7 +16,7 @@ export const documentInstallationId = "document-installation";
 
 /** The adapters of one server process. */
 export interface DocumentStorageConnection extends
-  Pick<ApplicationAdapters, "documents" | "files" | "identityRepository" | "library">
+  Pick<ApplicationAdapters, "documents" | "files" | "identityRepository" | "library" | "presence">
 {
   readonly repository: ApplicationAdapters["repository"] &
     ApplicationAdapters["dispatches"];
@@ -51,12 +52,14 @@ export async function openSqliteDocumentStorage(): Promise<DocumentStorage> {
       const documents = new SqliteArtifactDataRepository(databasePath);
       const library = new SqliteArtifactLibraryStorage(databasePath);
       const files = new SqliteUploadedFileRepository(databasePath);
+      const presence = new SqlitePagePresenceRepository(databasePath);
       const identityRepository = new SqliteIdentityRepository(databasePath);
       return {
         close: async () => {
           documents.close();
           library.close();
           files.close();
+          presence.close();
           identityRepository.close();
           repository.close();
         },
@@ -64,6 +67,7 @@ export async function openSqliteDocumentStorage(): Promise<DocumentStorage> {
         files,
         identityRepository,
         library: library.repository,
+        presence,
         repository,
       };
     },

@@ -47,6 +47,7 @@ import {createArtifactLibraryLayer} from "./create-artifact-library-layer.js";
 import {createArtifactDataLayer} from "./create-artifact-data-layer.js";
 import {createPageCapabilityLayer} from "./create-page-capability-layer.js";
 import type {ArtifactCapabilityService} from "../application/artifact-capability.js";
+import type {PagePresenceService} from "../application/page-presence.js";
 import type {UploadedFileService} from "../application/uploaded-files.js";
 import type {ArtifactPeopleService} from "../application/artifact-people.js";
 import {
@@ -155,6 +156,7 @@ import type {
   ProjectRepository,
   SourceBindingRepository,
   StagedUploadRepository,
+  PagePresenceRepository,
   UploadedFileRepository,
   StagingStore,
 } from "../core/ports.js";
@@ -202,6 +204,8 @@ export interface ApplicationAdapters {
   readonly library: ArtifactLibraryRepository;
   /** Persistence for the records of uploaded files. */
   readonly files: UploadedFileRepository;
+  /** Persistence for the presence and the events of pages. */
+  readonly presence: PagePresenceRepository;
   readonly ids: IdGenerator;
   readonly identityRepository: IdentityRepository;
   readonly installationId: string;
@@ -259,6 +263,7 @@ export function createApplicationLayer(
   | ArtifactDataService
   | ArtifactLibraryService
   | ArtifactPeopleService
+  | PagePresenceService
   | UploadedFileService
   | AuthenticationService
   | ArtifactCommentService
@@ -1243,6 +1248,7 @@ export function createApplicationLayer(
     },
     identityRepository: adapters.identityRepository,
     installationId: adapters.installationId,
+    presence: adapters.presence,
     runtimes: adapters.repository,
   }).pipe(
     Layer.provideMerge(Layer.mergeAll(policyLayer, projectLayer)),

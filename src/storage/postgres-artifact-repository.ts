@@ -1798,6 +1798,12 @@ export class PostgresArtifactRepository implements
         yield* sql`DELETE FROM artifact_collection_revisions
           WHERE installation_id = ${installationId}
             AND artifact_id = ${command.artifactId}`;
+        yield* sql`DELETE FROM artifact_presence
+          WHERE installation_id = ${installationId}
+            AND artifact_id = ${command.artifactId}`;
+        yield* sql`DELETE FROM artifact_page_events
+          WHERE installation_id = ${installationId}
+            AND artifact_id = ${command.artifactId}`;
         yield* sql`DELETE FROM artifact_visitors
           WHERE installation_id = ${installationId}
             AND artifact_id = ${command.artifactId}`;

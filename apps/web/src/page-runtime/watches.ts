@@ -1,10 +1,18 @@
 import {type PageRequest, PageRequestRefused} from "./connection.ts";
-import {maximumWatches, type PageErrorCode, type PageResult, type PageWatchEvent} from "./protocol.ts";
+import {
+  maximumWatches,
+  type PageErrorCode,
+  type PageResult,
+  type PageWatchEvent,
+  type PresentPerson,
+  type ReceivedEvent,
+} from "./protocol.ts";
 
 /*
  * The watches of one page. One reader asks which collections changed, and each
  * watch of a changed collection then runs its query again. The changes contain
- * no document, so the server checks the access for each query.
+ * no document, so the server checks the access for each query. The same reader
+ * also carries the presence, so that a page needs one open request at most.
  */
 
 /** The collections that changed after a revision. Null means all of them. */
@@ -13,7 +21,23 @@ export interface PageChanges {
     readonly collection: string;
     readonly scope: "personal" | "shared";
   }[] | null;
+  /** Present if the read selected the presence. */
+  readonly presence?: PresenceChange | undefined;
   readonly revision: number;
+}
+
+/** The people and the events after a position. */
+export interface PresenceChange {
+  readonly cursor: string;
+  readonly events: readonly (ReceivedEvent & {readonly page: string})[];
+  /** Null if the people did not change. */
+  readonly people: readonly PresentPerson[] | null;
+}
+
+/** Receives the presence until it ends. */
+export interface PresenceReceiver {
+  readonly end: (code: PageErrorCode) => void;
+  readonly receive: (change: PresenceChange) => void;
 }
 
 /** The request that starts one watch. */
@@ -24,9 +48,13 @@ export interface WatchSource {
   /** The time between two reads of the changes. */
   readonly pauseMilliseconds: number;
   readonly query: (request: WatchRequest) => Promise<PageResult>;
-  /** Read the changes after a revision. Null reads only the current revision. */
+  /**
+   * Read the changes after a revision. Null reads only the current revision.
+   * With a position, also read the presence. An empty one starts the presence.
+   */
   readonly readChanges: (
     after: number | null,
+    presence: string | null,
     signal: AbortSignal,
   ) => Promise<PageChanges>;
 }
@@ -42,12 +70,20 @@ interface ChangeReader {
   readonly stop: AbortController;
 }
 
+interface OpenPresence {
+  cursor: string;
+  readonly receiver: PresenceReceiver;
+}
+
 const firstRetryMilliseconds = 1_000;
 const longestRetryMilliseconds = 60_000;
 
 /** Runs the watches of one page until its connection closes. */
 export class PageWatches {
   readonly #open = new Map<number, OpenWatch>();
+  /** Ends the open request, so that the next one has the current selection. */
+  #interruption = new AbortController();
+  #presence: OpenPresence | null = null;
   #reader: ChangeReader | null = null;
   readonly #send: (event: PageWatchEvent) => void;
   readonly #source: WatchSource;
@@ -77,25 +113,68 @@ export class PageWatches {
   /** End one watch. The reader stops with the last one. */
   stop(watch: number): void {
     this.#open.delete(watch);
-    if (this.#open.size === 0) this.close();
+    this.#closeWithoutUse();
+  }
+
+  /** Read the presence too. A second call starts again with the new receiver. */
+  startPresence(receiver: PresenceReceiver): void {
+    this.#presence = {cursor: "", receiver};
+    if (this.#reader === null) this.#startReader();
+    else this.#interruption.abort();
+  }
+
+  hasPresence(): boolean {
+    return this.#presence !== null;
+  }
+
+  stopPresence(): void {
+    this.#presence = null;
+    this.#closeWithoutUse();
+  }
+
+  #closeWithoutUse(): void {
+    if (this.#open.size === 0 && this.#presence === null) this.close();
   }
 
   close(): void {
     this.#open.clear();
+    this.#presence = null;
     this.#reader?.stop.abort();
     this.#reader = null;
   }
 
   #startReader(): ChangeReader {
     const stop = new AbortController();
-    const reader = {current: this.#source.readChanges(null, stop.signal), stop};
+    const presence = this.#presence;
+    const current = this.#source.readChanges(null, presence?.cursor ?? null, stop.signal);
+    const reader = {current, stop};
     this.#reader = reader;
-    void reader.current.then(
-      ({revision}) => this.#readLater(reader, revision, 0),
+    void current.then(
+      (changes) => {
+        this.#deliverPresence(presence, changes);
+        this.#readLater(reader, changes.revision, 0);
+        return null;
+      },
       // Each watch that waits for the revision reports this failure.
-      () => null,
+      (cause: unknown) => {
+        if (reader === this.#reader) this.#endPresence(endingCode(cause) ?? "failed");
+        return null;
+      },
     );
     return reader;
+  }
+
+  #deliverPresence(presence: OpenPresence | null, changes: PageChanges): void {
+    if (presence === null || presence !== this.#presence) return;
+    if (changes.presence === undefined) return;
+    presence.cursor = changes.presence.cursor;
+    presence.receiver.receive(changes.presence);
+  }
+
+  #endPresence(code: PageErrorCode): void {
+    const presence = this.#presence;
+    this.stopPresence();
+    presence?.receiver.end(code);
   }
 
   #readLater(reader: ChangeReader, revision: number, failures: number): void {
@@ -115,19 +194,23 @@ export class PageWatches {
       );
       return;
     }
-    const hidden = new AbortController();
-    const hide = (): void => hidden.abort();
+    const interruption = new AbortController();
+    this.#interruption = interruption;
+    const presence = this.#presence;
+    const hide = (): void => interruption.abort();
     document.addEventListener("visibilitychange", hide, {once: true});
     try {
       const changes = await this.#source.readChanges(
         revision,
-        AbortSignal.any([hidden.signal, reader.stop.signal]),
+        presence?.cursor ?? null,
+        AbortSignal.any([interruption.signal, reader.stop.signal]),
       );
+      this.#deliverPresence(presence, changes);
       // A failed query keeps the revision, so the next read repeats the change.
       await this.#repeatQueries(changes);
       this.#readLater(reader, changes.revision, 0);
     } catch (cause) {
-      if (hidden.signal.aborted) return this.#read(reader, revision, 0);
+      if (interruption.signal.aborted) return this.#read(reader, revision, 0);
       const code = endingCode(cause);
       if (code === null) this.#readLater(reader, revision, failures + 1);
       else if (reader === this.#reader) this.#endAll(code);
@@ -161,7 +244,8 @@ export class PageWatches {
 
   #endAll(code: PageErrorCode): void {
     for (const watch of this.#open.keys()) this.#send({error: {code}, watch});
-    this.close();
+    this.#open.clear();
+    this.#endPresence(code);
   }
 }
 

@@ -5,6 +5,12 @@ interface NamedQuery {
   readonly sql: string;
 }
 
+/** Presence and events live for one minute at most, so a restored copy can lose them. */
+export const temporaryTables: readonly string[] = [
+  "artifact_page_events",
+  "artifact_presence",
+];
+
 const stateQueries: readonly NamedQuery[] = [
   {name: "artifact_server_schema", sql: "SELECT * FROM artifact_server_schema ORDER BY component"},
   {name: "projects", sql: "SELECT * FROM projects ORDER BY id"},
@@ -72,7 +78,7 @@ export interface StateDigest {
   readonly tableRows: Readonly<Record<string, number>>;
 }
 
-/** Digest every table, so that a restored database can match its source. */
+/** Digest every table with lasting rows, so that a restored database can match its source. */
 export async function readStateDigest(database: D1Database): Promise<StateDigest> {
   const tables = await Promise.all([
     ...stateQueries.map(async ({name, sql}): Promise<TableDigest> => {

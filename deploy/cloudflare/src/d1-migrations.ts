@@ -19,6 +19,7 @@ import {
 } from "../../../src/storage/artifact-document-schema.js";
 import {artifactLibraryTableStatements} from
   "../../../src/storage/artifact-library-schema.js";
+import {pagePresenceTableStatements} from "../../../src/storage/page-presence-schema.js";
 import {publishedByPageStatement} from "../../../src/storage/page-publication-schema.js";
 import {
   uploadedFileCounterStatements,
@@ -26,7 +27,7 @@ import {
 } from "../../../src/storage/uploaded-file-schema.js";
 
 /** D1 schema revision required by the Cloudflare runtime. */
-export const requiredD1SchemaVersion = 23;
+export const requiredD1SchemaVersion = 24;
 
 /** SQL literal list of every action kind the ledger accepts. */
 const actionKindList = [
@@ -1009,7 +1010,8 @@ async function addPublishedByPageIfMissing(database: D1Database): Promise<void> 
 /**
  * Add the document tables, their triggers, the counters, the consent of each
  * visitor, the last write key of each document, the receipts of batches, the
- * write counts, the uploaded files, and the last revision of each collection.
+ * write counts, the uploaded files, the last revision of each collection, and
+ * the presence and events of pages.
  * The shared schema statements cannot contain them, because a trigger has a
  * semicolon in its body and an older database already has `artifact_runtime`
  * without counters.
@@ -1045,6 +1047,7 @@ async function addArtifactDocumentsIfMissing(database: D1Database): Promise<void
       : artifactDocumentWriteKeyStatements),
     ...(hasColumn(runtimeColumns, "file_count") ? [] : uploadedFileCounterStatements),
     ...uploadedFileTableStatements,
+    ...pagePresenceTableStatements,
     ...(hasColumn(revisionColumns, "revision")
       ? []
       : artifactCollectionRevisionStatements),

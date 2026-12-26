@@ -149,6 +149,7 @@ import {
   uploadedFileCounterStatements,
   uploadedFileTableStatements,
 } from "./uploaded-file-schema.js";
+import {pagePresenceTableStatements} from "./page-presence-schema.js";
 import {actionByPageSql, publishedByPageStatement} from "./page-publication-schema.js";
 import {requiredSqliteSchemaVersion} from "./sqlite-schema.js";
 import type {
@@ -2056,6 +2057,12 @@ export class SqliteArtifactRepository implements
           .run(command.artifactId);
         this.#database
           .prepare("DELETE FROM artifact_collection_revisions WHERE artifact_id = ?")
+          .run(command.artifactId);
+        this.#database
+          .prepare("DELETE FROM artifact_presence WHERE artifact_id = ?")
+          .run(command.artifactId);
+        this.#database
+          .prepare("DELETE FROM artifact_page_events WHERE artifact_id = ?")
           .run(command.artifactId);
         this.#database
           .prepare("DELETE FROM artifact_visitors WHERE artifact_id = ?")
@@ -5476,6 +5483,7 @@ export class SqliteArtifactRepository implements
       });
     }
     this.#database.exec(uploadedFileTableStatements.join(";\n"));
+    this.#database.exec(pagePresenceTableStatements.join(";\n"));
     if (this.#tableColumns("artifact_collection_revisions").length === 0) {
       this.#transaction(() => {
         this.#database.exec(artifactCollectionRevisionStatements.join(";\n"));

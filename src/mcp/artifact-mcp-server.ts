@@ -50,6 +50,8 @@ import {
   maximumQueryFieldKeys,
 } from "../application/document-query.js";
 import {
+  eventTopicPattern,
+  maximumEventTopics,
   maximumProjectFileArtifacts,
   maximumRuntimeCollections,
   runtimeArtifactId,
@@ -241,6 +243,12 @@ const runtimeCapabilitiesSchema = z.object({
     ),
   }).strict().exactOptional().describe(
     "The page opens the share, comments, and people panels of Review.",
+  ),
+  presence: z.object({
+    topics: z.array(z.string().regex(eventTopicPattern)).max(maximumEventTopics).exactOptional()
+      .describe("The names of the events that the page sends, for example [\"cursor\"]. The default is an empty list."),
+  }).strict().exactOptional().describe(
+    "The open pages of the artifact show who has the page open and exchange temporary events.",
   ),
   profile: z.object({
     email: z.boolean().exactOptional().describe(

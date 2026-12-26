@@ -188,6 +188,23 @@ const pageRequestSchema = z.discriminatedUnion("operation", [
     operation: z.literal("unwatch"),
     watch: watchNumber,
   }).strict(),
+  z.object({
+    id: requestIdSchema,
+    operation: z.literal("presence.start"),
+    topic: z.string().max(64).optional(),
+  }).strict(),
+  z.object({id: requestIdSchema, operation: z.literal("presence.stop")}).strict(),
+  z.object({
+    id: requestIdSchema,
+    operation: z.literal("presence.set"),
+    state: z.record(z.string(), documentValue),
+  }).strict(),
+  z.object({
+    id: requestIdSchema,
+    operation: z.literal("events.send"),
+    topic: z.string().max(64),
+    value: documentValue,
+  }).strict(),
   z.object({...documentTarget, id: requestIdSchema, operation: z.literal("get")}).strict(),
   z.object({
     ...documentTarget,

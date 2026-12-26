@@ -15,6 +15,7 @@ import {saveDownload} from "@/page-runtime/downloads";
 import {type DeviceRequest, neededUses, useDevice} from "./page-device-requests.ts";
 import type {SendMotion} from "./page-motion.ts";
 import {publishFromPage, type PageVersion} from "./page-publication.ts";
+import {PagePresence, type PresenceSource} from "./page-presence.ts";
 import type {PageActions} from "./use-page-actions.ts";
 import type {PageDataSession} from "./use-page-data.ts";
 
@@ -31,6 +32,7 @@ type ReviewActions = Pick<PageActions, "comments" | "confirmations" | "motion" |
 interface PageConnectionContext {
   readonly actions: ReviewActions;
   readonly artifact: PageArtifact;
+  readonly presence: PagePresence;
   readonly requireConsent: PageDataSession["requireConsent"];
   readonly sendMotion: SendMotion;
   readonly watches: PageWatches;
@@ -99,8 +101,8 @@ function declaresRequest(
 }
 
 async function callServer(
-  {artifact, watches}: PageConnectionContext,
-  request: Exclude<PageRequest, LocalRequest | {operation: "unwatch" | "whoami"}>,
+  {artifact, presence, watches}: PageConnectionContext,
+  request: Exclude<PageRequest, LocalRequest | {operation: "presence.stop" | "unwatch" | "whoami"}>,
 ): Promise<PageResult> {
   const {artifactId, projectId} = artifact;
   switch (request.operation) {
@@ -131,6 +133,22 @@ async function callServer(
         throw new PageRequestRefused("too_large");
       }
       return api.uploadFile(artifact, request);
+    case "presence.start": {
+      const {declaration} = await api.artifactRuntime(projectId, artifactId);
+      const declared = declaration?.capabilities.presence;
+      const {topic} = request;
+      if (declared === undefined || (topic !== undefined && !declared.topics.includes(topic))) {
+        throw new PageRequestRefused("not_declared");
+      }
+      await presence.start();
+      return null;
+    }
+    case "presence.set":
+      await presence.set(request.state);
+      return null;
+    case "events.send":
+      await presence.send(request.topic, request.value);
+      return null;
     case "watch":
       return watches.start(request);
     default:
@@ -161,10 +179,14 @@ async function perform(
   context: PageConnectionContext,
   request: PageRequest,
 ): Promise<PageResult> {
-  const {artifact, requireConsent, watches} = context;
+  const {artifact, presence, requireConsent, watches} = context;
   if (isLocalRequest(request)) return performLocally(context, request);
   if (request.operation === "unwatch") {
     watches.stop(request.watch);
+    return null;
+  }
+  if (request.operation === "presence.stop") {
+    presence.stop();
     return null;
   }
   if (request.operation === "whoami") {
@@ -199,8 +221,16 @@ function watchSource(artifact: PageArtifact): WatchSource {
     pauseMilliseconds: changePauseMilliseconds,
     query: ({operation: _operation, watch: _watch, ...query}) =>
       refusing(api.queryDocuments({...artifact, ...query}, query)),
-    readChanges: (after, signal) =>
-      refusing(api.dataChanges(artifact, after, signal)),
+    readChanges: (after, presence, signal) =>
+      refusing(api.dataChanges(artifact, after, presence, signal)),
+  };
+}
+
+/** Write the presence of the person who uses Review. */
+function presenceSource({artifactId, projectId}: PageArtifact): PresenceSource {
+  return {
+    enter: (state) => refusing(api.enterPage(projectId, artifactId, state)),
+    send: (event) => refusing(api.sendPageEvent(projectId, artifactId, event)),
   };
 }
 
@@ -223,15 +253,20 @@ export function connectReviewPage(
 ): () => void {
   return connectPage(port, (send) => {
     const watches = new PageWatches(watchSource(artifact), send);
+    const presence = new PagePresence(presenceSource(artifact), watches, send);
     const context: PageConnectionContext = {
       actions,
       artifact,
+      presence,
       requireConsent,
       sendMotion: (motion) => send({motion}),
       watches,
     };
     return {
-      close: () => watches.close(),
+      close: () => {
+        presence.close();
+        watches.close();
+      },
       perform: (request) => refusing(perform(context, request)),
     };
   });

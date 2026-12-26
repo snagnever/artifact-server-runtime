@@ -1,6 +1,6 @@
 # Artifact runtime capabilities
 
-**Status:** Queries (`RTM-008`), batches (`RTM-009`), nested paths and roles (`RTM-010`), the write rate and the installation quota (`RTM-011`), live updates (`RTM-012`), version 2 of the declaration (`RTM-013`), the person (`RTM-014`), downloads and the interface (`RTM-015`), the device (`RTM-016`), uploaded files (`RTM-017`), comments (`RTM-018`), publication (`RTM-019`), and project files (`RTM-021`) are implemented. Each other requirement of this document is specified.
+**Status:** Queries (`RTM-008`), batches (`RTM-009`), nested paths and roles (`RTM-010`), the write rate and the installation quota (`RTM-011`), live updates (`RTM-012`), version 2 of the declaration (`RTM-013`), the person (`RTM-014`), downloads and the interface (`RTM-015`), the device (`RTM-016`), uploaded files (`RTM-017`), comments (`RTM-018`), publication (`RTM-019`), presence and events (`RTM-020`, without `agent.send`), and project files (`RTM-021`) are implemented. Each other requirement of this document is specified.
 **Owner:** Artifact runtime
 **Companion documents:** [Artifact runtime data](./artifact-runtime-spec.md), [Agent tools](./agent-tools-spec.md), [Conformance ledger](./conformance.yml), [Decision 0039](./decisions/0039-agent-text-tools-and-page-capabilities.md)
 
@@ -281,12 +281,19 @@ The declaration is `"publish": {}`. The public viewer has no publication. The co
 `events.send(topic, value)` sends a JSON value of up to 4 KiB to the other open pages of the artifact. `events.on(topic, callback)` receives them. The declaration names the topics.
 
 - Presence and events use the request of the live updates. They usually arrive after about one second.
-- An entry of presence expires 30 seconds after its last renewal. An event expires after 60 seconds. The server then deletes the row.
+- An entry of presence expires 30 seconds after its last renewal. An event expires after 60 seconds. No read returns an expired row. The next renewal, event, or read of presence in the installation deletes it.
+- Review renews the entry every 10 seconds while its browser tab is visible. A person appears after the first call of `presence.watch`, `presence.set`, or `events.on`. A person who closes the page, hides the tab, or loses the access disappears at most 30 seconds later.
+- One person has one entry in an artifact, also with several open tabs. The last state applies.
+- `PUT /api/v1/artifacts/:artifactId/presence` renews the entry, and `POST .../page-events` sends an event. Both accept only a browser session with the consent of the person. `GET .../data/changes?presence=<position>` also returns the people and the events after a position. An empty position starts at the last event.
+- An event contains a random ID of the open page, so that Review can drop the events of the page itself. The page does not get this ID.
+- The public viewer has no presence and no events.
 - An event can be lost or arrive twice. The page stores a document for something that must stay.
 - One person can send 60 events per minute in one artifact.
-- Backups and recovery checks exclude these rows.
+- Recovery checks exclude these rows. A database backup can contain them, but they are expired when it is restored.
 
-With `agent: true`, `agent.send({text})` sends a text of up to 2,000 characters to an agent that the person selects. The person confirms the text. It arrives in `dispatch_inbox` as an item of the kind `page_message`, with the person, the artifact, and the notice for page content.
+The declaration is `"presence": {"topics": ["cursor"]}`, with at most 20 topics.
+
+This part is specified and not implemented: with `agent: true`, `agent.send({text})` sends a text of up to 2,000 characters to an agent that the person selects. The person confirms the text. It arrives in `dispatch_inbox` as an item of the kind `page_message`, with the person, the artifact, and the notice for page content.
 
 ### Project files
 

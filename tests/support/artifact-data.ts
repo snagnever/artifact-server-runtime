@@ -15,6 +15,7 @@ import type {BatchWrite} from "../../src/application/document-batch.js";
 import type {DocumentQuery} from "../../src/application/document-query.js";
 import {ArtifactRuntimeService} from "../../src/application/artifact-runtime.js";
 import {StagedUploadService} from "../../src/application/staged-upload.js";
+import {PagePresenceService} from "../../src/application/page-presence.js";
 import {UploadedFileService} from "../../src/application/uploaded-files.js";
 import type {
   DocumentLimits,
@@ -86,6 +87,7 @@ type DocumentServices =
   | ArtifactDataService
   | ArtifactManagementService
   | ArtifactRuntimeService
+  | PagePresenceService
   | StagedUploadService
   | UploadedFileService;
 
@@ -442,6 +444,27 @@ export class ArtifactDataFixture {
     ));
   }
 
+  /** Show the person with a state, and renew the entry. */
+  enter(principal: Principal, state: Schema.Json = {}) {
+    return this.#useDocuments(principal, PagePresenceService.use((presence) =>
+      presence.enter({...this.#target(principal), state})
+    ));
+  }
+
+  /** Read the presence and the events after a position. */
+  presence(principal: Principal, cursor = "") {
+    return this.#useDocuments(principal, PagePresenceService.use((presence) =>
+      presence.read({...this.#target(principal), cursor})
+    ));
+  }
+
+  /** Send one event to the other open pages. */
+  sendEvent(principal: Principal, topic: string, value: Schema.Json) {
+    return this.#useDocuments(principal, PagePresenceService.use((presence) =>
+      presence.send({...this.#target(principal), page: principal.id, topic, value})
+    ));
+  }
+
   /** Read the quota use that the runtime state reports. */
   usage(principal: Principal) {
     return this.attempt(ArtifactRuntimeService.use((runtime) =>
@@ -516,7 +539,7 @@ async function startDocumentServer(
   clock: Clock,
 ): Promise<DocumentServer> {
   const directory = await mkdtemp(path.join(tmpdir(), "document-server-"));
-  const {close, documents, files, identityRepository, library, repository} =
+  const {close, documents, files, identityRepository, library, presence, repository} =
     await storage.connect();
   const runtime = ManagedRuntime.make(createApplicationLayer({
     apiToken: Redacted.make("document-api-token"),
@@ -528,6 +551,7 @@ async function startDocumentServer(
     documents,
     library,
     files,
+    presence,
     externalApiBearerVerifier: null,
     externalMcpBearerVerifier: null,
     externalMcpOAuthVerifier: null,

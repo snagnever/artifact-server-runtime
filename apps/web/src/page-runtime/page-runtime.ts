@@ -5,13 +5,16 @@ import {
   connectionKeyMetaName,
   connectMessageType,
   maximumOpenRequests,
+  type DocumentValue,
   type JsonValue,
   type MotionSample,
   type PageErrorCode,
   type PageEvent,
   type PageOperation,
+  type PagePresenceEvent,
   type PageResponse,
   type PageResult,
+  type PresentPerson,
   type PublishedText,
   type QueryOptions,
 } from "./protocol.ts";
@@ -40,6 +43,17 @@ type DocumentScope = "personal" | "shared";
 
 /** Receives the first result of a watch, and one more after each change. */
 type WatchCallback = (result: PageResult) => void;
+
+/** Receives the people who have the page open, after each change. */
+type PeopleCallback = (people: readonly PresentPerson[]) => void;
+
+/** Receives one event of another open page. */
+type EventCallback = (value: JsonValue, sender: {readonly visitorId: string}) => void;
+
+/** Receives the people, or the events of one topic. */
+type PresenceListener =
+  | {readonly callback: PeopleCallback; readonly onError: WatchErrorCallback; readonly topic: null}
+  | {readonly callback: EventCallback; readonly onError: WatchErrorCallback; readonly topic: string};
 
 /** Receives the reason if the watch ends without a call of the page. */
 type WatchErrorCallback = (error: PageDataError) => void;
@@ -106,8 +120,22 @@ interface PageRuntime {
     /** The address of a file on the content host of the page. */
     readonly url: (fileId: string) => string;
   };
+  readonly events: {
+    /** Receive the events of a topic. The returned function ends it. */
+    readonly on: (
+      topic: string,
+      callback: EventCallback,
+      onError?: WatchErrorCallback,
+    ) => () => void;
+    readonly send: (topic: string, value: JsonValue) => Promise<PageResult>;
+  };
   readonly interface: {
     readonly open: (panel: string) => Promise<PageResult>;
+  };
+  readonly presence: {
+    readonly set: (state: DocumentValue) => Promise<PageResult>;
+    /** Receive the people who have the page open. The returned function ends it. */
+    readonly watch: (callback: PeopleCallback, onError?: WatchErrorCallback) => () => void;
   };
   readonly profile: {
     readonly find: (text: string) => Promise<PageResult>;
@@ -164,6 +192,8 @@ interface PendingRequest {
 type SendRequest = (message: PageOperation) => Promise<PageResult>;
 
 interface PageConnection {
+  /** Receive the presence until the returned function ends it. */
+  readonly listen: (listener: PresenceListener) => () => void;
   /** Set the receiver of each movement that Review sends. */
   readonly receiveMotion: (callback: MotionCallback | null) => void;
   readonly send: SendRequest;
@@ -188,6 +218,9 @@ function openConnection(): PageConnection {
   const waiting: PendingRequest[] = [];
   const open = new Map<number, PendingRequest>();
   const watches = new Map<number, WatchReceiver>();
+  const listeners = new Set<PresenceListener>();
+  /** The people of the last event, for a listener that starts later. */
+  let people: readonly PresentPerson[] | null = null;
   let lastWatch = 0;
   let motionCallback: MotionCallback | null = null;
   let port: MessagePort | null = null;
@@ -214,7 +247,39 @@ function openConnection(): PageConnection {
     receiver?.onError(error);
   };
 
+  const endListener = (listener: PresenceListener): boolean => {
+    const ended = listeners.delete(listener);
+    if (listeners.size === 0) people = null;
+    return ended;
+  };
+
+  const receivePresence = ({presence}: PagePresenceEvent): void => {
+    // A callback can add a listener, and this event is not for it.
+    const current = [...listeners];
+    if ("error" in presence) {
+      const error = new PageDataError(presence.error.code);
+      for (const listener of current) {
+        if (endListener(listener)) listener.onError(error);
+      }
+      return;
+    }
+    if (presence.people !== null && current.length > 0) people = presence.people;
+    for (const listener of current) {
+      if (listener.topic === null) {
+        if (presence.people !== null) listener.callback(presence.people);
+      } else {
+        for (const {topic, value, visitorId} of presence.events) {
+          if (topic === listener.topic) listener.callback(value, {visitorId});
+        }
+      }
+    }
+  };
+
   const receive = (response: PageEvent | PageResponse): void => {
+    if ("presence" in response) {
+      receivePresence(response);
+      return;
+    }
     if ("motion" in response) {
       motionCallback?.(response.motion);
       return;
@@ -288,6 +353,25 @@ function openConnection(): PageConnection {
     });
   };
   return {
+    listen: (listener) => {
+      listeners.add(listener);
+      if (listener.topic === null && people !== null) {
+        const known = people;
+        queueMicrotask(() => {
+          if (listeners.has(listener)) listener.callback(known);
+        });
+      }
+      void send({operation: "presence.start", topic: listener.topic ?? undefined}).catch(
+        (error: PageDataError) => {
+          if (endListener(listener)) listener.onError(error);
+        },
+      );
+      return () => {
+        if (endListener(listener) && listeners.size === 0) {
+          void send({operation: "presence.stop"}).catch(() => null);
+        }
+      };
+    },
     receiveMotion: (callback) => {
       motionCallback = callback;
     },
@@ -316,7 +400,7 @@ function targetOf(element: Element | null | undefined) {
   return target;
 }
 
-function createRuntime({receiveMotion, send, watch}: PageConnection): PageRuntime {
+function createRuntime({listen, receiveMotion, send, watch}: PageConnection): PageRuntime {
   const collectionOf = (scope: DocumentScope) => (collection: string): Collection => {
     const target = {collection, scope};
     const documents: Collection = {
@@ -401,8 +485,19 @@ function createRuntime({receiveMotion, send, watch}: PageConnection): PageRuntim
       url: (fileId: string) =>
         new URL(`/.artifactserver/files/${encodeURIComponent(fileId)}`, document.baseURI).href,
     }),
+    events: Object.freeze({
+      on: (topic: string, callback: EventCallback, onError: WatchErrorCallback = reportError) =>
+        listen({callback, onError, topic}),
+      send: (topic: string, value: JsonValue) =>
+        send({operation: "events.send", topic, value}),
+    }),
     interface: Object.freeze({
       open: (panel: string) => send({operation: "interface.open", panel}),
+    }),
+    presence: Object.freeze({
+      set: (state: DocumentValue) => send({operation: "presence.set", state}),
+      watch: (callback: PeopleCallback, onError: WatchErrorCallback = reportError) =>
+        listen({callback, onError, topic: null}),
     }),
     profile: Object.freeze({
       find: (text: string) => send({operation: "profile.find", text}),
