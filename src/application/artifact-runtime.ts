@@ -3,7 +3,7 @@ import {createHash} from "node:crypto";
 import {Context, DateTime, Effect, Layer, type Schema} from "effect";
 
 import type {ApplicationClock} from "./application-clock.js";
-import {type FindDocumentConsent, readConsentState} from "./artifact-consent.js";
+import {type FindDocumentConsent, readCallerConsent} from "./artifact-consent.js";
 import {ArtifactVisibilityService} from "./artifact-visibility.js";
 import {
   type AuthorizationOperations,
@@ -21,6 +21,7 @@ import {
   type DocumentLimits,
   type DocumentQuotaUsage,
   type DocumentUsage,
+  type RuntimeViewer,
 } from "../core/artifact-data.js";
 import {
   type ArtifactRuntime,
@@ -109,6 +110,7 @@ export interface ArtifactRuntimeState extends ArtifactRuntime {
   /** Whether a page can use the documents for the caller. */
   readonly consent: ConsentState;
   readonly usage: DocumentQuotaUsage;
+  readonly viewer: RuntimeViewer;
 }
 
 /** Expected failures of the artifact runtime operations. */
@@ -191,17 +193,22 @@ function makeArtifactRuntimeService(
         repository.findRuntime(artifact.projectId, artifact.id),
         repository.findDocumentUsage(artifact.id),
       ], {concurrency: "unbounded"});
+      const consent = yield* readCallerConsent(
+        repository.findConsent,
+        command.principal,
+        runtime,
+      );
       const state: ArtifactRuntimeState = {
         ...runtime,
-        consent: yield* readConsentState(
-          repository.findConsent,
-          command.principal,
-          runtime,
-        ),
+        consent: consent.state,
         usage: {
           ...usage,
           maximumDocumentBytes: limits.artifactBytes,
           maximumDocumentCount: limits.artifactDocuments,
+        },
+        viewer: {
+          manager: managesArtifactRuntime(command.principal, artifact),
+          visitorId: consent.visitorId,
         },
       };
       return state;

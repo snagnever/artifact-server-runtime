@@ -358,6 +358,17 @@ describe("artifact documents over HTTP", () => {
       .toEqual({code: "PROJECT_ARCHIVED", status: 409});
   });
 
+  test("RTM-004: the personal area lists and returns its documents", async () => {
+    const ben = await acceptedBrowser(member);
+    await data(ben, "PUT", "/personal/drafts/current", {value: {text: "mine"}});
+    expect(await answer(data(ben, "GET", "/personal/drafts"))).toMatchObject({
+      body: {documents: [{id: "current", value: {text: "mine"}}], nextCursor: null},
+      status: 200,
+    });
+    expect(await answer(data(ben, "GET", "/personal/drafts/current")))
+      .toMatchObject({body: {id: "current", value: {text: "mine"}}, status: 200});
+  });
+
   test("RTM-004: no cache keeps an answer of a data route", async () => {
     const ben = browser(member);
     const cacheControl = async (path: string) =>

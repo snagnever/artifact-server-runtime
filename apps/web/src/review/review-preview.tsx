@@ -1,21 +1,27 @@
-import { useEffect, useRef, useState, type ComponentProps } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 
 import {
   api, ApiError,
   type ArtifactVersion,
 } from "@/api/client";
 
+import {connectPage} from "./page-data-connection.ts";
+import {PageDataRequest} from "./page-data-consent.tsx";
 import {
   PreviewState,
   ReviewDocumentFrame,
   TerminalPreviewState,
   versionLeaseBase,
+  type PageDataBinding,
   type PreviewActions,
   type PreviewDocument,
   type PreviewEntry,
   type ReviewFrameBindings,
 } from "./review-document-frame.tsx";
 
+import {refusePort} from "@/page-runtime/protocol";
+
+import type { PageDataSession } from "./use-page-data.ts";
 import type { MarkdownPreview as MarkdownPreviewComponent } from "./markdown-preview.tsx";
 
 /** Render one exact immutable manifest entry in the Artifact Server preview surface. */
@@ -36,6 +42,7 @@ export function ReviewPreview({
   selectionRequest,
   onUnanchoredChange,
   opening,
+  pageData,
   projectId,
   readOnly,
   selectedThreadId,
@@ -50,6 +57,7 @@ export function ReviewPreview({
   readonly onSelectPath: (path: string) => void;
   readonly onViewFiles: () => void;
   readonly opening: boolean;
+  readonly pageData: PageDataSession;
   readonly projectId: string;
   readonly selectedPath: string | null;
   readonly version: ArtifactVersion | null;
@@ -109,6 +117,7 @@ export function ReviewPreview({
         bindings={bindings}
         entry={entry}
         key={identity}
+        pageData={pageData}
         projectId={projectId}
         version={version}
       />
@@ -170,6 +179,7 @@ function HtmlPreview({
   artifactId,
   bindings,
   entry,
+  pageData,
   projectId,
   version,
 }: {
@@ -177,10 +187,14 @@ function HtmlPreview({
   readonly artifactId: string;
   readonly bindings: ReviewFrameBindings;
   readonly entry: PreviewEntry;
+  readonly pageData: PageDataSession;
   readonly projectId: string;
   readonly version: ArtifactVersion;
 }) {
   const [previewDocument, setPreviewDocument] = useState<PreviewDocument | null>(null);
+  const [leaseToken, setLeaseToken] = useState<string | null>(null);
+  const binding = usePageConnection({artifactId, leaseToken, pageData, projectId});
+  const {load: loadPageData} = pageData;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -189,7 +203,9 @@ function HtmlPreview({
     let current = true;
     void (async () => {
       try {
-        const [html, resolvedBase] = await Promise.all([
+        // The declaration decides which hosts the page can use, so a page never
+        // opens before Review knows it.
+        const [html, resolvedBase, runtime] = await Promise.all([
           api.versionFile(
             projectId,
             artifactId,
@@ -197,8 +213,12 @@ function HtmlPreview({
             entry.path,
           ),
           versionLeaseBase(projectId, artifactId, version.version.id),
+          loadPageData(),
         ]);
         if (current) {
+          setLeaseToken(runtime.declaration === null
+            ? null
+            : new URL(resolvedBase).hostname.split(".", 1)[0] ?? null);
           setPreviewDocument({
             baseHref: documentBaseUrl(resolvedBase, entry.path),
             entryPath: entry.path,
@@ -217,7 +237,7 @@ function HtmlPreview({
     return () => {
       current = false;
     };
-  }, [artifactId, attempt, entry.path, projectId, version.version.id]);
+  }, [artifactId, attempt, entry.path, loadPageData, projectId, version.version.id]);
 
   if (loading) {
     return (
@@ -245,12 +265,48 @@ function HtmlPreview({
     );
   }
   return (
-    <ReviewDocumentFrame
-      bindings={bindings}
-      previewDocument={previewDocument}
-      title={`${version.version.artifactId} version ${version.version.number}`}
-    />
+    <div className="as-html-preview">
+      <PageDataRequest session={pageData} />
+      <ReviewDocumentFrame
+        bindings={bindings}
+        pageData={binding}
+        previewDocument={previewDocument}
+        title={`${version.version.artifactId} version ${version.version.number}`}
+      />
+    </div>
   );
+}
+
+/**
+ * Connect the first port that the page of one mounted preview offers, and
+ * refuse each other one. Returns null for an artifact without a declaration.
+ */
+function usePageConnection({
+  artifactId,
+  leaseToken,
+  pageData: {requireConsent, withdraw},
+  projectId,
+}: {
+  readonly artifactId: string;
+  readonly leaseToken: string | null;
+  readonly pageData: PageDataSession;
+  readonly projectId: string;
+}): PageDataBinding | null {
+  const closeRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => {
+    closeRef.current?.();
+    withdraw();
+  }, [withdraw]);
+  return useMemo(() => leaseToken === null ? null : {
+    leaseToken,
+    onConnect: (port) => {
+      if (closeRef.current === null) {
+        closeRef.current = connectPage(port, {artifactId, projectId}, requireConsent);
+      } else {
+        refusePort(port);
+      }
+    },
+  }, [artifactId, leaseToken, projectId, requireConsent]);
 }
 
 function documentBaseUrl(versionBaseUrl: string, entryPath: string): string {

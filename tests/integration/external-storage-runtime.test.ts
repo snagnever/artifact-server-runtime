@@ -511,6 +511,7 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
         maximumDocumentBytes: 100 * 1024 * 1024,
         maximumDocumentCount: 25_000,
       },
+      viewer: {manager: true, visitorId: null},
     });
     const actions = await authenticatedFetch(
       firstServer.baseUrl,

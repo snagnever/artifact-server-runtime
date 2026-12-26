@@ -65,6 +65,7 @@ import {
 import {
   ContentAccessService,
   isPreviewLeaseToken,
+  previewLeaseTokenPattern,
 } from "../application/content-access.js";
 import {
   isLiveContentToken,
@@ -220,8 +221,10 @@ const commitUploadSchema = z.object({
   ]),
 }).strict();
 /** The documents of one artifact in the shared or the personal area. */
+// The group is necessary. Without it, the router reads the first alternative as
+// a prefix and gives the documents of a personal collection to the area route.
 const artifactDataRoute =
-  "/api/v1/artifacts/:artifactId/data/:scope{personal|shared}";
+  "/api/v1/artifacts/:artifactId/data/:scope{(?:personal|shared)}";
 
 const contentTokenSchema = z
   .string()
@@ -296,6 +299,9 @@ const writeDocumentSchema = z.object({
 const deleteDocumentSchema = z.object({
   expectedRevision: z.number().optional(),
 }).strict();
+const reviewFrameQuerySchema = z.object({
+  dataLease: z.string().regex(previewLeaseTokenPattern).optional(),
+});
 const documentScopeSchema = z.enum([documentScopes.personal, documentScopes.shared]);
 const documentPageQuerySchema = z.object({
   cursor: z.string().optional(),
@@ -767,6 +773,11 @@ export function createHttpApp(
       dependencies.contentDomain,
     );
     if (contentToken !== null) {
+      // The same public file on every content host. Published files cannot use
+      // its path, and it needs no session, because it contains no artifact data.
+      if (requestUrl.pathname === pageRuntimePath && isReadMethod(context.req.method)) {
+        return serveWebAsset(context, dependencies, "/page-runtime.js", "page-runtime");
+      }
       if (isPreviewLeaseToken(contentToken)) {
         return servePreviewLeaseContent(
           context,
@@ -822,8 +833,24 @@ export function createHttpApp(
   app.on(
     ["GET", "HEAD"],
     "/review-frame",
-    (context) =>
-      serveWebAsset(context, dependencies, "/review-frame.html", "review-frame"),
+    async (context) => {
+      // Review names the preview lease of a page that can use documents. The
+      // frame then accepts no other content host.
+      const {dataLease} = reviewFrameQuerySchema.parse(context.req.query());
+      return serveWebAsset(
+        context,
+        dependencies,
+        "/review-frame.html",
+        "review-frame",
+        dataLease === undefined
+          ? reviewFrameContentSecurityPolicy(dependencies.contentDomain)
+          : dataReviewFrameContentSecurityPolicy(
+            dependencies.contentDomain,
+            dataLease,
+            responseApplicationUrl(context, dependencies),
+          ),
+      );
+    },
   );
 
   app.on(
@@ -3976,7 +4003,20 @@ async function servePreviewLeaseContent(
     ),
   );
   if (content === null) return versionNotFoundResponse();
-  return serveStoredVersionContent(context, content, false, true, dependencies);
+  const response = await serveStoredVersionContent(
+    context,
+    content,
+    false,
+    true,
+    dependencies,
+  );
+  if (content.declaresRuntime) {
+    response.headers.set(
+      "Content-Security-Policy",
+      dataPagePolicy(dependencies.contentDomain, leaseToken).join("; "),
+    );
+  }
+  return response;
 }
 
 async function serveStoredVersionContent(
@@ -4512,11 +4552,64 @@ function reviewFrameContentSecurityPolicy(contentDomain: string): string {
   ].join("; ");
 }
 
+/**
+ * The policy of a page that can read documents. Its only network source is the
+ * preview lease of its own version, so a page cannot send the documents of a
+ * person to another host in the address of an image, or through a frame of
+ * another artifact. The review frame and each file of the lease use it, because
+ * a nested frame of the page does not inherit the policy of the review frame.
+ */
+function dataPagePolicy(contentDomain: string, leaseToken: string): readonly string[] {
+  const host = `${leaseToken}.${contentDomain}`;
+  const lease = `http://${host}:* https://${host}`;
+  return [
+    "default-src 'none'",
+    `script-src 'unsafe-inline' ${lease}`,
+    `style-src 'unsafe-inline' ${lease}`,
+    `img-src ${lease} data: blob:`,
+    `font-src ${lease} data: blob:`,
+    `media-src ${lease} data: blob:`,
+    `connect-src ${lease}`,
+    `frame-src ${lease}`,
+  ];
+}
+
+/** The review frame also loads its own code and icon from the application. */
+function dataReviewFrameContentSecurityPolicy(
+  contentDomain: string,
+  leaseToken: string,
+  applicationUrl: URL,
+): string {
+  const ownSources = new Map([
+    ["img-src", new URL("/favicon.svg", applicationUrl).href],
+    ["script-src", "'self'"],
+    ["style-src", "'self'"],
+  ]);
+  return [
+    ...dataPagePolicy(contentDomain, leaseToken).map((directive) => {
+      const source = ownSources.get(directive.split(" ", 1)[0] ?? "");
+      return source === undefined ? directive : `${directive} ${source}`;
+    }),
+    "frame-ancestors 'self'",
+  ].join("; ");
+}
+
+/** Where every content host delivers the script that connects a page. */
+const pageRuntimePath = "/.artifactserver/runtime.js";
+
+function isReadMethod(method: string): boolean {
+  return method === "GET" || method === "HEAD";
+}
+
 /** The only web assets readable across origins: the isolated diagram renderer. */
 const markdownDiagramAssetPrefix = "/assets/markdown-diagram/";
 
+const applicationContentSecurityPolicy =
+  "default-src 'self'; base-uri 'none'; connect-src 'self'; font-src 'self'; form-action 'self'; frame-ancestors 'none'; img-src 'self' data:; object-src 'none'; script-src 'self'; style-src 'self'";
+
 type WebAssetKind =
   | "application-shell"
+  | "page-runtime"
   | "public-file"
   | "review-frame"
   | "static-asset";
@@ -4526,6 +4619,7 @@ async function serveWebAsset(
   dependencies: HttpAppDependencies,
   assetPath: string,
   kind: WebAssetKind,
+  contentSecurityPolicy: string = applicationContentSecurityPolicy,
 ): Promise<Response> {
   if (dependencies.webAssets === undefined) return context.notFound();
   const method = context.req.method === "HEAD" ? "HEAD" : "GET";
@@ -4535,9 +4629,7 @@ async function serveWebAsset(
     "Cache-Control": kind === "static-asset"
       ? "public, max-age=31536000, immutable"
       : "no-cache, must-revalidate",
-    "Content-Security-Policy": kind === "review-frame"
-      ? reviewFrameContentSecurityPolicy(dependencies.contentDomain)
-      : "default-src 'self'; base-uri 'none'; connect-src 'self'; font-src 'self'; form-action 'self'; frame-ancestors 'none'; img-src 'self' data:; object-src 'none'; script-src 'self'; style-src 'self'",
+    "Content-Security-Policy": contentSecurityPolicy,
     "Referrer-Policy": "no-referrer",
     "X-Content-Type-Options": "nosniff",
   });
@@ -4545,6 +4637,12 @@ async function serveWebAsset(
     // Review renders Mermaid in an opaque, credential-less frame that loads
     // this public renderer as ES modules, which browsers fetch with CORS.
     headers.set("Access-Control-Allow-Origin", "*");
+  }
+  if (kind === "page-runtime") {
+    // A page in Review has an opaque origin, and it can load the script with a
+    // `crossorigin` attribute.
+    headers.set("Access-Control-Allow-Origin", "*");
+    headers.set("Cross-Origin-Resource-Policy", "cross-origin");
   }
   copyAssetHeader(asset.headers, headers, "ETag");
   const assetEtag = headers.get("ETag");

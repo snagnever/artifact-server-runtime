@@ -185,7 +185,8 @@ describe("artifact runtime persistence", () => {
         principalId: "publisher",
         visitorId: "vis_new",
       })).toBe(true);
-      expect(await documents.findConsent("art_runtime", "publisher")).toEqual(consent);
+      expect(await documents.findConsent("art_runtime", "publisher"))
+        .toEqual({...consent, visitorId: "vis_publisher"});
       expect(await documents.findDocument(write("first").address))
         .toMatchObject({document: {author: "vis_publisher"}});
     } finally {documents.close();}

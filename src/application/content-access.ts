@@ -22,6 +22,7 @@ import {
   type PublishedVersion,
   type VersionContent,
 } from "../core/model.js";
+import type {ArtifactRuntime} from "../core/artifact-runtime.js";
 import type {
   CreateContentBootstrap,
   CreatePreviewLease,
@@ -42,6 +43,9 @@ const bootstrapLifetimeMilliseconds = 2 * 60 * 1_000;
 const contentSessionLifetimeMilliseconds = 15 * 60 * 1_000;
 /** Distinguishes short-lived Review leases from immutable content tokens. */
 export const previewLeaseTokenPrefix = "review-";
+
+/** The exact form of a lease token, which is one lowercase DNS label. */
+export const previewLeaseTokenPattern = /^review-[a-f0-9]{56}$/u;
 
 /** Return whether a content-host token represents a Review preview lease. */
 export function isPreviewLeaseToken(token: string): boolean {
@@ -84,11 +88,21 @@ export interface ContentAccessRepository {
     tokenDigest: string,
     requestTime: string,
   ) => Effect.Effect<ContentSessionRecord | null, ArtifactRepositoryFailure>;
+  readonly findRuntime: (
+    projectId: string,
+    artifactId: string,
+  ) => Effect.Effect<ArtifactRuntime, ArtifactRepositoryFailure>;
   readonly findVersionContent: (
     contentToken: string,
     path: string,
     fallback: VersionContentFallback,
   ) => Effect.Effect<VersionContent | null, ArtifactRepositoryFailure>;
+}
+
+/** One file that a Review lease delivers. */
+export interface PreviewContent extends VersionContent {
+  /** Whether the artifact has a runtime declaration, so pages can use data. */
+  readonly declaresRuntime: boolean;
 }
 
 /** The only repository-level fallback allowed for one content lookup. */
@@ -174,7 +188,7 @@ export type ContentAccessFailure =
 interface ContentAccessOperations {
   readonly authorizePreviewContent: (
     command: AuthorizePreviewContentCommand,
-  ) => Effect.Effect<VersionContent | null, ContentAccessFailure>;
+  ) => Effect.Effect<PreviewContent | null, ContentAccessFailure>;
   readonly authorizeVersionContent: (
     command: AuthorizeVersionContentCommand,
   ) => Effect.Effect<VersionContent | null, ContentAccessFailure>;
@@ -402,9 +416,14 @@ function makeContentAccessService(
       || content.artifactId !== lease.artifactId
       || content.versionId !== lease.versionId
     ) return yield* sessionRequired();
-    yield* visibility.requireContentHolder(lease.principalId, content);
+    // An agent can set the declaration after Review opened the lease, so each
+    // read checks it again.
+    const [runtime] = yield* Effect.all([
+      dependencies.repository.findRuntime(content.projectId, content.artifactId),
+      visibility.requireContentHolder(lease.principalId, content),
+    ], {concurrency: "unbounded"});
     yield* Effect.annotateCurrentSpan({"artifact.project.id": content.projectId});
-    return content;
+    return {...content, declaresRuntime: runtime.declaration !== null};
   });
 
   const resolvePublicArtifact = (artifactId: string) =>

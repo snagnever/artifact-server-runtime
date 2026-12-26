@@ -3,7 +3,7 @@ import {Effect} from "effect";
 import {
   type ConsentState,
   consentStates,
-  type DocumentConsent,
+  type VisitorConsent,
 } from "../core/artifact-data.js";
 import type {ArtifactRuntime} from "../core/artifact-runtime.js";
 import type {ArtifactRepositoryFailure} from "../core/errors.js";
@@ -16,22 +16,35 @@ import {
 export type FindDocumentConsent = (
   artifactId: string,
   principalId: string,
-) => Effect.Effect<DocumentConsent | null, ArtifactRepositoryFailure>;
+) => Effect.Effect<VisitorConsent | null, ArtifactRepositoryFailure>;
+
+/** The consent of one caller, with the caller's own ID for the artifact. */
+export interface CallerConsent {
+  readonly state: ConsentState;
+  /** Null until the person answers a declaration in a browser session. */
+  readonly visitorId: string | null;
+}
 
 /**
  * Compare the last answer of a caller with the current declaration.
  *
  * A page acts only through a browser session, so an API key needs no consent.
  */
-export const readConsentState = Effect.fnUntraced(function*(
+export const readCallerConsent = Effect.fnUntraced(function*(
   findConsent: FindDocumentConsent,
   principal: Principal,
   {artifactId, declarationHash}: ArtifactRuntime,
-): Effect.fn.Return<ConsentState, ArtifactRepositoryFailure> {
+): Effect.fn.Return<CallerConsent, ArtifactRepositoryFailure> {
   if (declarationHash === null || !isInteractiveSessionPrincipal(principal)) {
-    return consentStates.notRequired;
+    return {state: consentStates.notRequired, visitorId: null};
   }
   const answer = yield* findConsent(artifactId, principal.id);
-  if (answer?.declarationHash !== declarationHash) return consentStates.required;
-  return answer.granted ? consentStates.granted : consentStates.refused;
+  const visitorId = answer?.visitorId ?? null;
+  if (answer?.declarationHash !== declarationHash) {
+    return {state: consentStates.required, visitorId};
+  }
+  return {
+    state: answer.granted ? consentStates.granted : consentStates.refused,
+    visitorId,
+  };
 });

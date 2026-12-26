@@ -810,6 +810,11 @@ export function createApplicationLayer(
           try: () => adapters.repository.findPreviewLease(tokenDigest, requestTime),
           catch: (cause) => repositoryFailure("findPreviewLease", cause),
         }),
+      findRuntime: (projectId, artifactId) =>
+        Effect.tryPromise({
+          try: () => adapters.repository.findRuntime(projectId, artifactId),
+          catch: (cause) => repositoryFailure("findArtifactRuntime", cause),
+        }),
       findVersionContent: (contentToken, requestedPath, fallback) =>
         Effect.tryPromise({
           try: () =>

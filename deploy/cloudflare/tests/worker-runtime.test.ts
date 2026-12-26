@@ -274,6 +274,7 @@ describe("Cloudflare Worker runtime", () => {
           maximumDocumentBytes: 10 * 1024 * 1024,
           maximumDocumentCount: 500,
         },
+        viewer: {manager: true, visitorId: null},
       });
     const actions = await worker.fetch(`${artifactUrl}/actions`, {headers});
     expect(actionListSchema.parse(await actions.json()).actions.map(({action}) => action).toSorted())

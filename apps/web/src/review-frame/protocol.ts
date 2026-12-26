@@ -5,6 +5,11 @@ import type {
   HtmlElementAnchor,
 } from "@plannotator/ui/components/html-viewer";
 
+import {
+  bridgeProtocolVersion,
+  connectMessageType,
+} from "@/page-runtime/protocol";
+
 /** Protocol version carried by every host <-> review-frame message. */
 export const reviewProtocolVersion = 1;
 
@@ -95,6 +100,8 @@ export const hostMessageSchema = z.discriminatedUnion("type", [
     annotateModeActive: z.boolean().optional(),
     annotations: z.array(reviewAnnotationSchema),
     baseHref: z.string().nullable(),
+    /** The page can connect to the documents of its artifact. */
+    connectsData: z.boolean().optional(),
     entryPath: z.string(),
     html: z.string(),
     isLight: z.boolean(),
@@ -161,8 +168,20 @@ export function isOpenableUrl(value: string): boolean {
   }
 }
 
+/** The message with which the page script offers one port. */
+export const pageConnectSchema = z.object({
+  key: z.string(),
+  protocol: z.literal(bridgeProtocolVersion),
+  type: z.literal(connectMessageType),
+}).strict();
+
 /** Every message the review frame sends back to the host. */
 export const frameMessageSchema = z.discriminatedUnion("type", [
+  z.object({
+    /** Carries the one port of the page as its transferred object. */
+    type: z.literal("as-review-data-connect"),
+    v: versionSchema,
+  }).strict(),
   z.object({
     type: z.literal("as-review-ready"),
     v: versionSchema,

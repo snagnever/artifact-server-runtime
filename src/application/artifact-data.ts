@@ -3,7 +3,7 @@ import {createHash} from "node:crypto";
 import {Context, DateTime, Effect, Layer, Random, type Schema} from "effect";
 
 import type {ApplicationClock} from "./application-clock.js";
-import {type FindDocumentConsent, readConsentState} from "./artifact-consent.js";
+import {type FindDocumentConsent, readCallerConsent} from "./artifact-consent.js";
 import {
   ArtifactVisibilityService,
   type VisibleArtifact,
@@ -312,13 +312,13 @@ function makeArtifactDataService(
         artifact.projectId,
         artifact.id,
       );
-      const consent = yield* readConsentState(
+      const {state} = yield* readCallerConsent(
         repository.findConsent,
         principal,
         runtime,
       );
       if (
-        consent === consentStates.refused || consent === consentStates.required
+        state === consentStates.refused || state === consentStates.required
       ) {
         return yield* new ConsentRequired({
           message:

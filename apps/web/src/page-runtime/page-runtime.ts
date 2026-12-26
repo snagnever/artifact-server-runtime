@@ -1,0 +1,182 @@
+import {
+  bridgeProtocolVersion,
+  type ConnectionAnswer,
+  connectionKeyMetaName,
+  connectMessageType,
+  maximumOpenRequests,
+  type JsonValue,
+  type PageErrorCode,
+  type PageOperation,
+  type PageResponse,
+  type PageResult,
+} from "./protocol.ts";
+
+/*
+ * The script that a published page includes from
+ * `/.artifactserver/runtime.js`. It runs in the untrusted page, so it holds no
+ * credential, and Review checks every message again.
+ */
+
+const connectionTimeoutMilliseconds = 5_000;
+
+interface ListOptions {
+  readonly cursor?: string | null;
+  readonly limit?: number;
+}
+
+interface ChangeOptions {
+  readonly expectedRevision?: number;
+}
+
+type DocumentScope = "personal" | "shared";
+
+/** The documents of one collection. */
+interface Collection {
+  readonly delete: (documentId: string, options?: ChangeOptions) => Promise<PageResult>;
+  readonly get: (documentId: string) => Promise<PageResult>;
+  readonly list: (options?: ListOptions) => Promise<PageResult>;
+  readonly merge: (documentId: string, value: JsonValue, options?: ChangeOptions) => Promise<PageResult>;
+  readonly set: (documentId: string, value: JsonValue, options?: ChangeOptions) => Promise<PageResult>;
+}
+
+interface PageRuntime {
+  readonly data: {
+    readonly personal: (collection: string) => Collection;
+    readonly shared: (collection: string) => Collection;
+    readonly whoami: () => Promise<PageResult>;
+  };
+}
+
+declare global {
+  interface Window {
+    artifactServer?: PageRuntime;
+  }
+}
+
+/** The failure of one request. A page reads the reason in `code`. */
+class PageDataError extends Error {
+  readonly code: PageErrorCode;
+
+  constructor(code: PageErrorCode) {
+    super(`The artifact data request failed: ${code}.`);
+    this.name = "PageDataError";
+    this.code = code;
+  }
+}
+
+interface PendingRequest {
+  readonly message: PageOperation;
+  readonly reject: (error: PageDataError) => void;
+  readonly resolve: (value: PageResult) => void;
+}
+
+type SendRequest = (message: PageOperation) => Promise<PageResult>;
+
+/**
+ * Offer one port to Review and return a function that sends requests on it.
+ * Requests wait for the connection, and at most 32 of them are open at a time.
+ */
+function openConnection(): SendRequest {
+  const waiting: PendingRequest[] = [];
+  const open = new Map<number, PendingRequest>();
+  let port: MessagePort | null = null;
+  let unavailable = false;
+  let lastId = 0;
+
+  const sendWaiting = (): void => {
+    if (port === null) return;
+    for (const request of waiting.splice(0, maximumOpenRequests - open.size)) {
+      lastId += 1;
+      open.set(lastId, request);
+      port.postMessage({...request.message, id: lastId});
+    }
+  };
+
+  const becomeUnavailable = (): void => {
+    unavailable = true;
+    for (const request of waiting.splice(0)) request.reject(new PageDataError("unavailable"));
+  };
+
+  const receive = (response: PageResponse): void => {
+    const request = open.get(response.id);
+    if (request === undefined) return;
+    open.delete(response.id);
+    if (response.ok) request.resolve(response.value);
+    else request.reject(new PageDataError(response.error.code));
+    sendWaiting();
+  };
+
+  const key = document
+    .querySelector(`meta[name="${connectionKeyMetaName}"]`)
+    ?.getAttribute("content") ?? null;
+  if (key === null || window.parent === window) {
+    becomeUnavailable();
+  } else {
+    const {port1, port2} = new MessageChannel();
+    const timeout = window.setTimeout(() => {
+      port1.close();
+      becomeUnavailable();
+    }, connectionTimeoutMilliseconds);
+    port1.addEventListener("message", ({data}: MessageEvent<ConnectionAnswer>) => {
+      window.clearTimeout(timeout);
+      if (data.type !== "ready") {
+        port1.close();
+        becomeUnavailable();
+        return;
+      }
+      port1.addEventListener("message", (event: MessageEvent<PageResponse>) => receive(event.data));
+      port = port1;
+      sendWaiting();
+    }, {once: true});
+    port1.start();
+    window.parent.postMessage(
+      {key, protocol: bridgeProtocolVersion, type: connectMessageType},
+      "*",
+      [port2],
+    );
+  }
+
+  return async (message) => {
+    let snapshot: PageOperation;
+    try {
+      // The page can change its value while the request waits.
+      snapshot = JSON.parse(JSON.stringify(message));
+    } catch {
+      throw new PageDataError("invalid_request");
+    }
+    if (unavailable) throw new PageDataError("unavailable");
+    return new Promise((resolve, reject) => {
+      waiting.push({message: snapshot, reject, resolve});
+      sendWaiting();
+    });
+  };
+}
+
+function createRuntime(send: SendRequest): PageRuntime {
+  const collectionOf = (scope: DocumentScope) => (collection: string): Collection => {
+    const target = {collection, scope};
+    const documents: Collection = {
+      delete: (documentId, {expectedRevision} = {}) =>
+        send({...target, documentId, expectedRevision, operation: "delete"}),
+      get: (documentId) => send({...target, documentId, operation: "get"}),
+      // The last page has a null cursor. Without a cursor, a list starts again.
+      list: ({cursor, limit} = {}) =>
+        send({...target, cursor: cursor ?? undefined, limit, operation: "list"}),
+      merge: (documentId, value, {expectedRevision} = {}) =>
+        send({...target, documentId, expectedRevision, operation: "merge", value}),
+      set: (documentId, value, {expectedRevision} = {}) =>
+        send({...target, documentId, expectedRevision, operation: "set", value}),
+    };
+    return Object.freeze(documents);
+  };
+  return Object.freeze({
+    data: Object.freeze({
+      personal: collectionOf("personal"),
+      shared: collectionOf("shared"),
+      whoami: () => send({operation: "whoami"}),
+    }),
+  });
+}
+
+// Review accepts one port, so a second copy of the script must not open another.
+window.artifactServer ??= createRuntime(openConnection());

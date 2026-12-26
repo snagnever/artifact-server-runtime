@@ -7,9 +7,12 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 
+import { refusePort } from "@/page-runtime/protocol";
+
 import { withBaseHref } from "./base-href.ts";
 import {
   hostMessageSchema,
+  pageConnectSchema,
   reviewAnchorFrom,
   reviewLinkSchema,
   reviewProtocolVersion,
@@ -57,12 +60,19 @@ function toAnnotation(review: ReviewAnnotation): Annotation {
   return annotation;
 }
 
-function sessionFrom(init: ReviewInit): ReviewSession {
+/** Whether a message came from the document that the viewer renders. */
+function cameFromViewer(event: MessageEvent<unknown>): boolean {
+  return event.origin === "null"
+    && Array.from(document.querySelectorAll("iframe"))
+      .some((frame) => frame.contentWindow === event.source);
+}
+
+function sessionFrom(init: ReviewInit, connectionKey: string | null): ReviewSession {
   return {
     annotateModeActive: init.annotateModeActive ?? true,
     annotations: init.annotations.map(toAnnotation),
     entryPath: init.entryPath,
-    html: withBaseHref(init.html, init.baseHref),
+    html: withBaseHref(init.html, init.baseHref, connectionKey),
     linkRelay: init.linkRelay ?? false,
     readOnly: init.readOnly,
     supportsAnnotateMode: init.annotateModeActive !== undefined,
@@ -91,9 +101,13 @@ export function ReviewFrame(): React.ReactNode {
   const draftRef = useRef<HtmlDraft | null>(null);
   const selectedRef = useRef<string | null>(null);
   const paintedIdsRef = useRef<ReadonlySet<string>>(new Set<string>());
+  const connectionKeyRef = useRef<string | null>(null);
 
-  const send = useCallback((message: FrameMessage): void => {
-    window.parent.postMessage(message, window.location.origin);
+  const send = useCallback((
+    message: FrameMessage,
+    transfer: readonly Transferable[] = [],
+  ): void => {
+    window.parent.postMessage(message, window.location.origin, [...transfer]);
   }, []);
 
   useEffect(() => {
@@ -111,7 +125,10 @@ export function ReviewFrame(): React.ReactNode {
         paintedIdsRef.current = new Set(
           message.annotations.filter((item) => item.anchor !== null).map((item) => item.threadId),
         );
-        setSession(sessionFrom(message));
+        connectionKeyRef.current = message.connectsData === true
+          ? crypto.randomUUID()
+          : null;
+        setSession(sessionFrom(message, connectionKeyRef.current));
         return;
       }
       if (message.type === "as-review-theme") {
@@ -159,6 +176,25 @@ export function ReviewFrame(): React.ReactNode {
     };
   }, [send]);
 
+  // The page that this frame mounted offers one port. The key separates it from
+  // a page that the preview navigated to, which has the same window. A nested
+  // page has another window. This frame never reads a message from the port.
+  useEffect(() => {
+    const onMessage = (event: MessageEvent<unknown>): void => {
+      const [port] = event.ports;
+      if (port === undefined) return;
+      const connect = pageConnectSchema.safeParse(event.data);
+      if (!connect.success) return;
+      if (connect.data.key === connectionKeyRef.current && cameFromViewer(event)) {
+        send({type: "as-review-data-connect", v: reviewProtocolVersion}, [port]);
+      } else {
+        refusePort(port);
+      }
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, [send]);
+
   // Only a generated Markdown document carries the link relay script. Any
   // other document's messages are ignored, and every relayed link is
   // revalidated here and again by the host before it is opened or selected.
@@ -166,10 +202,7 @@ export function ReviewFrame(): React.ReactNode {
   useEffect(() => {
     if (!linkRelay) return undefined;
     const onMessage = (event: MessageEvent<unknown>): void => {
-      if (event.origin !== "null") return;
-      const fromViewer = Array.from(document.querySelectorAll("iframe"))
-        .some((frame) => frame.contentWindow === event.source);
-      if (!fromViewer) return;
+      if (!cameFromViewer(event)) return;
       const parsed = documentLinkSchema.safeParse(event.data);
       if (!parsed.success) return;
       const link = reviewLinkSchema.safeParse(parsed.data.kind === "external"
