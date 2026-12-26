@@ -134,17 +134,18 @@ async function spawnManagedService(
   const log = await open(logPath, "a", 0o600);
   try {
     await log.chmod(0o600);
+    const service = orphanedCommand(invocation.command, [
+      ...invocation.prefixArguments,
+      "start",
+      "--data",
+      dataDirectory,
+      "--port",
+      "0",
+      "--managed",
+    ]);
     const child = spawn(
-      invocation.command,
-      [
-        ...invocation.prefixArguments,
-        "start",
-        "--data",
-        dataDirectory,
-        "--port",
-        "0",
-        "--managed",
-      ],
+      service.command,
+      service.args,
       {
         detached: true,
         env: {
@@ -159,6 +160,17 @@ async function spawnManagedService(
   } finally {
     await log.close();
   }
+}
+
+/**
+ * Start the service through a shell that ends immediately, so that the service
+ * is not a descendant of the AI client. OpenCode ends every descendant of its
+ * MCP servers when it closes, and other clients can use the same service.
+ */
+function orphanedCommand(command: string, args: readonly string[]) {
+  return process.platform === "win32"
+    ? {args: [...args], command}
+    : {args: ["-c", '"$@" &', "sh", command, ...args], command: "/bin/sh"};
 }
 
 async function waitForHealthyService(

@@ -45,13 +45,17 @@ export async function toolResult<Value extends object>(
   }
 }
 
-/** A successful result; without a summary the text is the JSON value. */
+/**
+ * A successful result. The text always holds the complete JSON value, because
+ * some clients, such as OpenCode, do not give structured content to the model.
+ * A summary comes before it as its own text item.
+ */
 export function successResult<Value extends object>(value: Value, summary?: string) {
+  const texts = summary === undefined
+    ? [JSON.stringify(value)]
+    : [summary, JSON.stringify(value)];
   return {
-    content: [{
-      text: summary ?? JSON.stringify(value),
-      type: "text" as const,
-    }],
+    content: texts.map((text) => ({text, type: "text" as const})),
     structuredContent: value,
   };
 }

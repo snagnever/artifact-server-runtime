@@ -610,11 +610,10 @@ async function inspectNativeClient(
   );
   if (result.exitCode !== 0) {
     const diagnostic = `${result.stdout}\n${result.stderr}`.trim();
+    // The clients can print warnings before this line and advice after it.
     const notFound = client === "codex"
-      ? /^Error: No MCP server named '.+' found\.$/u.test(diagnostic)
-      : /^No MCP server named ".+"(?:\.|\. Configured servers: .*)$/u.test(
-        diagnostic,
-      );
+      ? /^Error: No MCP server named '.+' found\.$/mu.test(diagnostic)
+      : /^No MCP server named ".+"\./mu.test(diagnostic);
     if (notFound) return {exists: false, output: diagnostic, parsed: null};
     throw new Error(
       `${displayName(client)} MCP inspection failed${
