@@ -1,6 +1,6 @@
 # Kit: the fixed part as CSS
 
-Copy the style sheet into a `<style>` element. Remove unused parts. A design system of the project replaces this kit. Your own rules win over the kit, because it is in a cascade layer. Set the variables first.
+Copy the style sheet into a `<style>` element. Remove unused parts. A design system of the project replaces it. Your own rules win over it, because it is in a cascade layer. Set the variables.
 
 ```css
 @layer kit {
@@ -37,7 +37,7 @@ Copy the style sheet into a `<style>` element. Remove unused parts. A design sys
   h1 { font-size: var(--title); line-height: 1.1; letter-spacing: -0.02em; }
   h2 { font-size: calc(var(--size) * 1.5); line-height: 1.2; }
   h3 { font-size: var(--size); }
-  p, li, dd { max-width: 42rem; text-wrap: pretty; }
+  p, dd, li:not([class]) { max-width: 42rem; text-wrap: pretty; }
   a { color: var(--accent); text-underline-offset: 0.2em; }
   img, svg { max-width: 100%; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -64,7 +64,7 @@ Copy the style sheet into a `<style>` element. Remove unused parts. A design sys
   .workspace > * { padding: 16px 20px 104px; }
   .panel { position: sticky; top: var(--bar); max-height: calc(100vh - var(--bar)); overflow-y: auto; background: var(--surface); border-inline-start: 1px solid var(--border); }
 
-  /* Facts, tables, rows, and cards */
+  /* Content */
   .facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; }
   .facts dt { color: var(--muted); }
   .facts dd { margin: 0; }
@@ -81,17 +81,18 @@ Copy the style sheet into a `<style>` element. Remove unused parts. A design sys
   .card { display: block; padding: 8px 12px; background: var(--surface);
     border: 1px solid var(--border); border-radius: var(--radius); }
   .category { border-inline-start: 4px solid var(--category, var(--border)); }
-  .status { font-weight: 600; }
+  .pic { display: grid; width: 44px; color: var(--category, var(--accent));
+    background: color-mix(in srgb, currentColor 13%, var(--surface)); }
   .good { color: var(--good); } .warn { color: var(--warn); } .bad { color: var(--bad); }
 
-  .message { position: sticky; top: 0; z-index: 3; padding: 8px 12px;
+  .message { position: sticky; top: var(--bar); z-index: 3; padding: 8px 12px;
     background: var(--text); color: var(--background); }
 
   /* Controls */
   button, .button, input, select, textarea { font: inherit; min-height: var(--control);
     padding: 4px 12px; border: 1px solid var(--muted); border-radius: var(--radius);
     background: var(--surface); color: var(--text); }
-  button, .button { cursor: pointer; font-weight: 600; }
+  button, .button { cursor: pointer; font-weight: 600; border-color: var(--border); }
   .button { display: inline-flex; align-items: center; text-decoration: none; }
   .primary { background: var(--fill); border-color: var(--fill); color: var(--on-fill); }
   .segments { display: inline-flex; }
@@ -101,11 +102,10 @@ Copy the style sheet into a `<style>` element. Remove unused parts. A design sys
   .chip::before { content: ""; width: 10px; height: 10px; border-radius: 50%;
     background: var(--category, var(--muted)); }
   .chip[aria-pressed="false"] { color: var(--muted); text-decoration: line-through; }
-  summary { padding-block: 8px; cursor: pointer; font-weight: 600; }
   dialog { width: min(32rem, calc(100% - 32px)); padding: 24px; color: inherit;
     border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
 
-  @media (max-width: 56rem) {
+  @media (max-width: 62rem) {
     .page { padding-inline: 16px; }
     .split, .workspace { grid-template-columns: minmax(0, 1fr); }
     .panel { position: static; max-height: none; border-inline-start: 0; border-top: 1px solid var(--border); }
@@ -123,16 +123,16 @@ Copy the style sheet into a `<style>` element. Remove unused parts. A design sys
 - A reading page is `<main class="page">` with `header` and `section` elements. A work page has `<body class="work">`, a `.bar`, and a `<main class="workspace">` with the view and an `<aside class="panel">`.
 - Set a category on the item: `<a class="card category" style="--category: var(--series-1)">`. A `.code` in it and a `.chip` take it.
 - `.segments` holds buttons for one choice, `.chip` is a filter. Both use `aria-pressed`. Use `.primary` one time in each view.
-- If the accent is too light for text, such as yellow, set `--fill` and `--on-fill` for the main button, and a darker `--accent` for links.
-- `.message` says what changed and holds **Undo**.
-- `.records` on a table makes each row a block on a phone. Write the name of the column in `data-label` of each `td`.
-- `--bar` is the height of the sticky bar. Set it to the true height.
-- Write each state in words: `<span class="status bad">4 days late</span>`.
-- For another ground, define the six colors again for both themes after the kit. Check them and the state colors with `palette_check`.
+- If the accent is too light for text, set `--fill` and `--on-fill` for the main button, and a darker `--accent`.
+- `.message` says what changed and holds **Undo**. `.pic` holds a line drawing (SVG with `currentColor`).
+- `.records` on a table makes each row a block on a phone. Put the column name in `data-label` of each `td`.
+- Set `--bar` to the true height of the sticky bar.
+- Write each state in words: `<b class="bad">4 days late</b>`.
+- For another ground, define the six colors again for both themes. Check all colors with `palette_check`.
 
 ## Fonts
 
-With a shell, put two or three font files in the page as data. Let a script insert the base64, and publish with `artifact_create_upload`.
+With a shell, let a script put two or three font files in the page as data. Publish with `artifact_create_upload`.
 
 ```sh
 npm pack @fontsource/archivo && tar xzf fontsource-archivo-*.tgz

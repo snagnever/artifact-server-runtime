@@ -43,6 +43,10 @@ Choose the type by what the reader does, not by the name that the user gives the
 - First screen: the work itself. A short title, the main control, and the list. No introduction.
 - Put items that need attention first, then the others. Keep the action on the same row as its item.
 - Search and filters are above the list, and the count of results changes with them.
+- If the items have dates, draw them on one scale with a line for today. The reader then sees what is late without reading each date.
+- If the items are objects that people take, give each type one color and one simple line drawing or a photo. A list of only names and buttons looks unfinished. These colors are readable on the kit: `#2b61a3 #7a4795 #5c6a14 #9a5200 #1a7170`, and in the dark theme `#8db8ec #cfa3e6 #bccb6a #f0b26a #74cccb`. Some look alike to a person who sees colors differently, so write the type too.
+- Offer a second grouping if the reader has a second question, such as "by person" beside "by date".
+- A panel is never an empty form. At the start it shows the most urgent item with its action and the related items. The form opens from the action on an item and already knows the item. On a phone, open the panel in a `dialog`, not below the list. Offer the usual values as buttons.
 - After an action, change the row immediately, say what changed, and offer **Undo**. Ask for a confirmation only if undo is not possible.
 
 ### Collection: the reader looks for one thing
@@ -74,7 +78,7 @@ Choose the type by what the reader does, not by the name that the user gives the
 | A sequence | `ol`, or a timeline if the distance in time is important |
 | A number that decides something | Large text in a sentence: "38 of the 60 minutes" |
 | A trend or a comparison of amounts | A chart: read the guide `charts` |
-| A warning that changes what the reader does | `.note`, at most one on each screen |
+| A warning that changes what the reader does | One sentence with `.warn`, at most one on each screen |
 | Detail for a few readers | `details` |
 | Two connected parts, one of them smaller | `.split`, the larger part first |
 

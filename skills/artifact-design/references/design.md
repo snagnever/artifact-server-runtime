@@ -31,14 +31,14 @@ Choose the register before the layout. A page can have a work part and a reading
 | Title | 24 to 28 px, one line | 34 to 56 px, larger only for an announcement |
 | Order | Bar of controls, main view, panel with the details | One column with wide tables and charts |
 
-A work page is dense because the reader compares things. Align everything, use one line weight, and keep the labels quiet.
+A work page is dense because the reader compares things. Align everything, use one line weight, and keep the labels quiet. Put each list in a `--surface` box on the tinted ground. The accent is a deep color, and only the main button is filled with it. No dark or bright band repeats on the page.
 
 ## Scales
 
 - Space: 4, 8, 12, 16, 24, 40, 64, 104 px. A value between two steps looks like an error.
 - Weight: regular, and one strong weight.
 - Text width: 42rem at most. Tables, charts, maps, and lists use the full width.
-- Text starts at the same left edge as the tables and charts. Center only a very short page, such as an invitation.
+- Text starts at the same left edge as the tables and charts.
 - Large text needs a line height of 1.1 and slightly tighter letters (-0.02em). Text needs 1.45 to 1.55.
 - Use `tabular-nums` and right alignment for numbers in a column.
 
@@ -70,13 +70,12 @@ A page uses three roles of type: the voice for titles, a neutral family for text
 | Bookish | Fraunces, `"Iowan Old Style", "Palatino Linotype", serif` | Culture, personal money, food, history |
 | Editorial | Source Serif 4, `Charter, Cambria, serif` | Decisions, reports, analysis, opinion |
 | Signage | Archivo, `"Arial Narrow", Arial, sans-serif` | Places, travel, catalogs, events |
-| Technical | Barlow Condensed, `"DIN Alternate", Bahnschrift, sans-serif` | Vehicles, workshops, sport: things with painted numbers |
 | Warm | Nunito Sans, `Seravek, "Gill Sans", Calibri, sans-serif` | Health, school, community |
 | Neutral | IBM Plex Sans, `system-ui, sans-serif` | Software, and a tool that people use each day |
 
 For text and codes, IBM Plex Sans and IBM Plex Mono, or `system-ui` and `ui-monospace`, work with each voice. The guide `kit` says how to put a font in the page. If you cannot send files, use the system fonts of the row, and look at the result: a replacement font has another width.
 
-**Signature.** Give the page one element that only this subject can have, and that carries information: the number plate of an item, a tide line behind the hours, threads between the cards of an argument. Show it one time at full strength. If you find none, use a strong title and no decoration. A signature must not make a number or an instruction harder to read.
+**Signature.** Give the page one element that only this subject can have, and that carries information: a tide line behind the hours, threads between the cards of an argument, one ruler of days for all deadlines. It is a view of the data, not a picture of an object: a film strip behind the numbers or a yellow tape measure as a calendar looks like a costume. On a work page, draw it with the text, border, and category colors. Test it: without it, the reader must lose a fact. If you find none, use a strong title.
 
 ## Avoid the generic look
 

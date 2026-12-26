@@ -1,6 +1,6 @@
 # Check: look at the page before you give the link
 
-Correct HTML can still look wrong. Look at the published version, because Review blocks some things that work on your computer.
+Correct HTML can still look wrong. The first version almost always has defects, so plan to look, correct, and look again. Look at the published version, because Review blocks some things that work on your computer.
 
 Test a page with data or capabilities before the publication. `artifactRuntime.bridge.test` in `artifact_capabilities` has a script that simulates the person, the documents, and the answers in your browser, and that blocks what Review blocks. With it, check the first visit, a refusal, a failure, and the change of another person.
 

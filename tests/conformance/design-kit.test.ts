@@ -15,6 +15,10 @@ const modes = {
 const kitColor = (mode: "dark" | "light", name: string) =>
   new RegExp(`--${name}: (#[0-9a-f]{6});`, "u").exec(modes[mode])?.[1] ?? `no ${name}`;
 
+/** The category colors of the guide layouts: first the light set, then the dark set. */
+const categorySets = [...(guideText("layouts") ?? "").matchAll(/`(#[0-9a-f]{6}(?: #[0-9a-f]{6})+)`/gu)]
+  .map(([, set = ""]) => set.split(" "));
+
 /** The background, surface, text, muted text, and accent of each theme in one mode. */
 const themeColors = (mode: "dark" | "light") =>
   (guideText("themes") ?? "").split("\n")
@@ -28,6 +32,11 @@ describe("design kit", () => {
       const color = (name: string) => kitColor(mode, name);
       const states = ["good", "warn", "bad"].map(color);
       const own = ["background", "surface", "text", "muted", "accent"].map(color);
+      const categories = categorySets[mode === "light" ? 0 : 1] ?? [];
+      expect(categories).toHaveLength(5);
+      for (const ground of own.slice(0, 2)) {
+        expect(checkPalette({background: ground, colors: categories, kind: "text"}).problems).toEqual([]);
+      }
       const grounds = [own, ...themeColors(mode)];
       expect(grounds).toHaveLength(7);
       for (const [background = "", surface = "", ...texts] of grounds) {
