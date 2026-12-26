@@ -814,6 +814,27 @@ function ArtifactReview({
     setVersions(history);
     updateArtifact(latest.artifact);
   };
+  const openPublishedVersion = async (): Promise<void> => {
+    if (selectedArtifactId === null) return;
+    try {
+      const [latest, history] = await Promise.all([
+        api.artifact(projectId, selectedArtifactId),
+        api.versions(projectId, selectedArtifactId),
+      ]);
+      if (activeArtifact.current !== selectedArtifactId) return;
+      const {current} = latest;
+      setDetails(latest);
+      setVersions(history);
+      updateArtifact(latest.artifact);
+      setSelectedVersionId(current.version.id);
+      setSelectedPath((path) =>
+        current.manifest.entries.some((entry) => entry.path === path) ? path : null
+      );
+    } catch {
+      if (activeArtifact.current !== selectedArtifactId) return;
+      setDetailError(new Error("The page published a new version, but Review could not open it. Reload Review."));
+    }
+  };
   const transferOwnership = async (ownerPrincipalId: string): Promise<void> => {
     if (details === null) return;
     const {artifact} = details;
@@ -898,6 +919,9 @@ function ArtifactReview({
         target === null ? null : activePath,
         idempotencyKey,
       ),
+  }, {
+    allowed: selectedProject?.archivedAt === null,
+    open: () => void openPublishedVersion(),
   });
   const hiddenButtons = useHiddenPanelButtons(
     selectedArtifactId, pageData.runtime, previewKind === "html",

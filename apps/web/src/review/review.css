@@ -2053,6 +2053,55 @@ select:focus-visible {
   line-height: 1.45;
 }
 
+.as-page-data .as-page-changes {
+  max-width: none;
+}
+
+.as-page-changes summary {
+  cursor: pointer;
+}
+
+.as-page-changes summary strong {
+  display: inline;
+}
+
+.as-page-changes summary span {
+  display: block;
+  padding-inline-start: 1rem;
+}
+
+.as-page-changes .as-line-diff {
+  background: var(--as-canvas);
+  border: 1px solid var(--as-border);
+  font-family: var(--as-font-mono, monospace);
+  font-size: 0.75rem;
+  margin: 0.5rem 0 0;
+  max-height: 40vh;
+  overflow: auto;
+  padding: 0.5rem 0;
+}
+
+.as-page-changes .as-line-diff span {
+  color: var(--as-text);
+  display: block;
+  inline-size: max-content;
+  min-inline-size: 100%;
+  padding-inline: 0.75rem;
+  white-space: pre;
+}
+
+.as-page-changes .as-line-diff [data-kind="added"] {
+  background: color-mix(in oklab, var(--as-iris) 22%, transparent);
+}
+
+.as-page-changes .as-line-diff [data-kind="removed"] {
+  background: color-mix(in oklab, var(--as-love) 22%, transparent);
+}
+
+.as-page-changes .as-line-diff [data-kind="hidden"] {
+  color: var(--as-subtle);
+}
+
 .as-page-data__choice {
   align-items: center;
   display: flex;

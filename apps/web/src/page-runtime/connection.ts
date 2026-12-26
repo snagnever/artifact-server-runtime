@@ -7,6 +7,8 @@ import {
   maximumOpenRequests,
   maximumProposedCharacters,
   maximumRecordingSeconds,
+  maximumPublicationFiles,
+  maximumPublicationRequestBytes,
   maximumRequestBytes,
   type PageErrorCode,
   type PageEvent,
@@ -53,6 +55,8 @@ const queryOptions = {
   }).strict()).max(10).optional(),
 };
 const watchNumber = z.number().int().positive();
+
+const publishedPath = z.string().min(1).max(1_024);
 
 const commentTargetSchema = z.object({
   label: z.string().max(64),
@@ -125,6 +129,16 @@ const pageRequestSchema = z.discriminatedUnion("operation", [
     panel: z.enum(pagePanels),
   }).strict(),
   z.object({
+    files: z.array(z.object({
+      mediaType: z.string().trim().min(1).max(200).optional(),
+      path: publishedPath,
+      text: z.string(),
+    }).strict()).min(1).max(maximumPublicationFiles),
+    id: requestIdSchema,
+    operation: z.literal("publish.save"),
+    remove: z.array(publishedPath).max(maximumPublicationFiles).optional(),
+  }).strict(),
+  z.object({
     id: requestIdSchema,
     operation: z.literal("profile.find"),
     text: z.string(),
@@ -181,6 +195,7 @@ export type PageRequest = z.infer<typeof pageRequestSchema>;
 
 const pageErrorCodes = new Map<string, PageErrorCode>([
   ["ARTIFACT_NOT_FOUND", "unavailable"],
+  ["AUTHORIZATION_DENIED", "access_denied"],
   ["CONSENT_REQUIRED", "consent_required"],
   ["DATA_ACCESS_DENIED", "access_denied"],
   ["DATA_QUOTA_EXCEEDED", "quota_exceeded"],
@@ -194,6 +209,9 @@ const pageErrorCodes = new Map<string, PageErrorCode>([
   ["INVALID_CAPABILITY_REQUEST", "invalid_request"],
   ["INVALID_DOCUMENT", "invalid_request"],
   ["INVALID_INPUT", "invalid_request"],
+  ["INVALID_MANIFEST_PATH", "invalid_request"],
+  ["PROJECT_ARCHIVED", "access_denied"],
+  ["PUBLISH_CONFLICT", "conflict"],
   ["RUNTIME_NOT_DECLARED", "not_declared"],
 ]);
 
@@ -304,6 +322,9 @@ function readMessage({data}: MessageEvent<unknown>): {
   return {
     content: attached.success ? {...parsed.data, content: attached.data.content} : content,
     id: parsed.data.id,
-    tooLarge: new TextEncoder().encode(text).byteLength > maximumRequestBytes,
+    tooLarge: new TextEncoder().encode(text).byteLength >
+      (parsed.data["operation"] === "publish.save"
+        ? maximumPublicationRequestBytes
+        : maximumRequestBytes),
   };
 }

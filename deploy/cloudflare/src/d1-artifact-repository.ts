@@ -38,6 +38,7 @@ import {
   restrictedScopeParameters,
   storedAccessSetting,
 } from "../../../src/storage/restricted-access-storage.js";
+import {actionByPageSql} from "../../../src/storage/page-publication-schema.js";
 import {
   accessSettings,
   reviewModes,
@@ -332,6 +333,7 @@ const versionRowSchema = z.object({
   manifestDigest: z.string(),
   number: z.number().int().positive(),
   projectId: z.string(),
+  publishedByPage: z.coerce.boolean(),
   publisherPrincipalId: z.string(),
   routingMode: routingModeSchema,
 });
@@ -355,6 +357,7 @@ const actionRowSchema = z.object({
   action: actionSchema,
   artifactId: z.string(),
   authorizedByPrincipalId: z.string().nullable(),
+  byPage: z.coerce.boolean(),
   createdAt: z.string(),
   id: z.string(),
   idempotencyKey: z.string(),
@@ -561,6 +564,7 @@ const versionSelect = `
   SELECT id, project_id AS projectId, artifact_id AS artifactId, number,
     manifest_digest AS manifestDigest, entry_path AS entryPath,
     routing_mode AS routingMode, content_token AS contentToken,
+    published_by_page AS publishedByPage,
     publisher_principal_id AS publisherPrincipalId, created_at AS createdAt
   FROM versions
 `;
@@ -864,7 +868,7 @@ export function createD1ArtifactRepository(
     manifestDigest: string,
     commitTime: string,
   ): Promise<void> => {
-    if (source.kind === "stored_files") return;
+    if (source.kind !== "staged_upload") return;
     const row = await database.prepare(`
       SELECT u.status, u.expires_at AS expiresAt,
         u.manifest_digest AS manifestDigest,
@@ -1010,7 +1014,7 @@ export function createD1ArtifactRepository(
   ];
   const sealUploadStatements = (
     {source, versionId}: CommitNewArtifact | CommitArtifactVersion,
-  ): readonly D1PreparedStatement[] => source.kind === "stored_files" ? [] : [
+  ): readonly D1PreparedStatement[] => source.kind !== "staged_upload" ? [] : [
     database.prepare(`
       UPDATE staged_uploads SET status = 'committed', committed_version_id = ?
       WHERE project_id = ? AND id = ? AND principal_id = ? AND status = 'open'
@@ -1020,7 +1024,7 @@ export function createD1ArtifactRepository(
     command: CommitNewArtifact | CommitArtifactVersion,
   ): readonly D1PreparedStatement[] => {
     const {source} = command;
-    const sealedUpload = source.kind === "stored_files"
+    const sealedUpload = source.kind !== "staged_upload"
       ? {bindings: [], predicate: ""}
       : {
         bindings: [
@@ -1094,8 +1098,9 @@ export function createD1ArtifactRepository(
     database.prepare(`
       INSERT INTO versions (
         id, project_id, artifact_id, number, manifest_digest, entry_path,
-        routing_mode, content_token, publisher_principal_id, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        routing_mode, content_token, publisher_principal_id,
+        published_by_page, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).bind(
       command.versionId,
       command.projectId,
@@ -1106,6 +1111,7 @@ export function createD1ArtifactRepository(
       command.manifest.routingMode,
       command.contentToken,
       command.principalId,
+      command.source.kind === "page" ? 1 : 0,
       command.createdAt,
     ),
     ...insertRowsStatements(
@@ -2705,6 +2711,7 @@ export function createD1ArtifactRepository(
           version.entry_path AS entryPath,
           version.routing_mode AS routingMode,
           version.content_token AS contentToken,
+          version.published_by_page AS publishedByPage,
           version.publisher_principal_id AS publisherPrincipalId,
           version.created_at AS versionCreatedAt
         FROM artifacts artifact
@@ -2748,7 +2755,8 @@ export function createD1ArtifactRepository(
         SELECT id, project_id AS projectId, artifact_id AS artifactId,
           version_id AS versionId, action, principal_id AS principalId,
           authorized_by_principal_id AS authorizedByPrincipalId,
-          idempotency_key AS idempotencyKey, created_at AS createdAt
+          idempotency_key AS idempotencyKey, created_at AS createdAt,
+          ${actionByPageSql} AS byPage
         FROM actions WHERE project_id = ? AND artifact_id = ?
           AND (? IS NULL OR created_at < ? OR (created_at = ? AND id < ?))
         ORDER BY created_at DESC, id DESC LIMIT ?

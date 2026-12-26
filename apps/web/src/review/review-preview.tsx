@@ -201,7 +201,9 @@ function HtmlPreview({
 }) {
   const [previewDocument, setPreviewDocument] = useState<PreviewDocument | null>(null);
   const [leaseToken, setLeaseToken] = useState<string | null>(null);
-  const binding = usePageConnection({artifactId, leaseToken, pageActions, pageData, projectId});
+  const binding = usePageConnection({
+    artifactId, leaseToken, pageActions, pageData, projectId, versionId: version.version.id,
+  });
   const {load: loadPageData} = pageData;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
@@ -298,14 +300,16 @@ function usePageConnection({
   pageActions,
   pageData: {asMember, requireConsent, withdraw},
   projectId,
+  versionId,
 }: {
   readonly artifactId: string;
   readonly leaseToken: string | null;
   readonly pageActions: PageActions;
   readonly pageData: PageDataSession;
   readonly projectId: string;
+  readonly versionId: string;
 }): PageDataBinding | null {
-  const {comments, confirmations, motion, openPanel} = pageActions;
+  const {comments, confirmations, motion, openPanel, publications} = pageActions;
   const closeRef = useRef<(() => void) | null>(null);
   useEffect(() => () => {
     closeRef.current?.();
@@ -320,9 +324,9 @@ function usePageConnection({
       if (closeRef.current === null) {
         closeRef.current = connectReviewPage(
           port,
-          {artifactId, asRole: asMember ? "member" : null, projectId},
+          {artifactId, asRole: asMember ? "member" : null, projectId, versionId},
           requireConsent,
-          {comments, confirmations, motion, openPanel},
+          {comments, confirmations, motion, openPanel, publications},
         );
       } else {
         refusePort(port);
@@ -337,7 +341,9 @@ function usePageConnection({
     motion,
     openPanel,
     projectId,
+    publications,
     requireConsent,
+    versionId,
   ]);
 }
 
