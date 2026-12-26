@@ -32,7 +32,10 @@ const storedDeclarationSchema: z.ZodType<RuntimeDeclaration> =
         downloads: z.object({}).strict().exactOptional(),
         files: storedAccessSchema.exactOptional(),
         interface: z.object({hide: z.array(z.enum(runtimePanels))}).exactOptional(),
-        presence: z.object({topics: z.array(z.string())}).exactOptional(),
+        presence: z.object({
+          agent: z.literal(true).exactOptional(),
+          topics: z.array(z.string()),
+        }).exactOptional(),
         profile: z.object({email: z.boolean()}).exactOptional(),
         projectFiles: z.object({artifacts: z.array(z.string())}).exactOptional(),
         publish: z.object({}).strict().exactOptional(),

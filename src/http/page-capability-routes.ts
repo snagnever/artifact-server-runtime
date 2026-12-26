@@ -14,6 +14,7 @@ import type {
 } from "../application/authentication.js";
 import type {Principal} from "../core/identity.js";
 import {PagePresenceService} from "../application/page-presence.js";
+import {PageMessageService} from "../application/page-messages.js";
 import {PagePublicationService} from "../application/page-publication.js";
 import {ProjectFileService} from "../application/project-files.js";
 import type {HttpEnvironment} from "./create-http-app.js";
@@ -21,6 +22,7 @@ import type {HttpEnvironment} from "./create-http-app.js";
 const peopleRoute = "/api/v1/artifacts/:artifactId/people";
 const publicationRoute = "/api/v1/artifacts/:artifactId/page-publications";
 
+const messagesRoute = "/api/v1/artifacts/:artifactId/page-messages";
 const presenceRoute = "/api/v1/artifacts/:artifactId/presence";
 const pageEventsRoute = "/api/v1/artifacts/:artifactId/page-events";
 const projectFilesRoute = "/api/v1/artifacts/:artifactId/project-files/:sourceArtifactId";
@@ -45,6 +47,12 @@ const pagePublicationSchema = z.object({
 }).strict();
 // The presence service is the single authority for the sizes and the topics.
 const presenceSchema = z.object({state: jsonValueSchema}).strict();
+// The message service is the single authority for the length of a text.
+const pageMessageSchema = z.object({
+  agentId: z.string().min(1).max(200),
+  text: z.string(),
+  versionId: z.string().min(1).max(200),
+}).strict();
 const pageEventSchema = z.object({
   page: z.string().min(1).max(100),
   topic: z.string().max(100),
@@ -160,6 +168,20 @@ export function registerPageCapabilityRoutes(
       PagePresenceService.use((presence) => presence.send({...target(context), ...event})),
     );
     return context.body(null, 204);
+  });
+
+  app.post(messagesRoute, boundedJsonBody, async (context) => {
+    const message = pageMessageSchema.parse(await context.req.json());
+    const idempotencyKey = idempotencyKeySchema.parse(
+      context.req.header("idempotency-key"),
+    );
+    const {dispatch, replayed} = await run(
+      context,
+      PageMessageService.use((messages) =>
+        messages.send({...target(context), ...message, idempotencyKey})
+      ),
+    );
+    return context.json({dispatchId: dispatch.id}, replayed ? 200 : 201);
   });
 
   app.post(publicationRoute, boundedJsonBody, async (context) => {

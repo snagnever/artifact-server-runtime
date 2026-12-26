@@ -189,10 +189,11 @@ const capabilityPage = `
   <h1 id="title">Order</h1><p id="result"></p>
   <script>
     const {
-      comments, device, downloads, events, interface: panels, presence, profile, publish,
+      agent, comments, device, downloads, events, interface: panels, presence, profile, publish,
     } = window.artifactServer;
     const title = document.getElementById("title");
     const calls = {
+      agent: () => agent.send({text: "Correct the order."}),
       comment: () => comments.propose({body: "Please check.", element: title}),
       dictate: () => device.listen({language: "en"}),
       download: () => downloads.save({content: "a,b", mediaType: "text/csv", name: "../list.csv"}),
@@ -243,7 +244,7 @@ const capabilityDeclaration = {
     device: {use: ["camera", "microphone", "motion", "speech"]},
     downloads: {},
     interface: {hide: []},
-    presence: {topics: ["hint"]},
+    presence: {agent: true, topics: ["hint"]},
     profile: {email: true},
     publish: {},
   },
@@ -384,6 +385,7 @@ test.describe("The local test of a page", () => {
       await page.getByRole("button", {exact: true, name}).click();
       await expect(result).toHaveText(`${name} ${JSON.stringify(answer)}`);
     };
+    await use("agent", {sent: true});
     await use("comment", {stored: true});
     await use("dictate", {text: "This is a test sentence."});
     await use("download", {name: "list.csv", size: 3});
@@ -410,9 +412,10 @@ test.describe("The local test of a page", () => {
       email: "ada@example.test",
     });
     await control(page, "configure", {
-      answers: {refuse: ["downloads"]},
+      answers: {refuse: ["agent", "downloads"]},
       failures: {"publish.save": "conflict"},
     });
+    await use("agent", "declined");
     await use("download", "declined");
     await use("publish", "conflict");
     const calls = await control(page, "calls");

@@ -132,7 +132,7 @@ The script `/page-test.js` of the server takes the place of `runtime.js` in a te
 | `projectFiles` | The other artifacts that the person can open: `[{"artifactId": "art_example", "name": "Prices", "files": [{"path": "data.json", "mediaType": "application/json", "text": "{}"}]}]`. |
 | `answers.consent` | Whether the person allows the data. |
 | `answers.email` | Whether the person allows the email address. |
-| `answers.refuse` | The confirmations that the person refuses: `comments`, `device`, `downloads`, `publish`. |
+| `answers.refuse` | The confirmations that the person refuses: `agent`, `comments`, `device`, `downloads`, `publish`. |
 | `answers.speech` | The text that `device.listen` returns. |
 | `failures` | The code that each call of an operation gets, such as `{"set": "quota_exceeded", "files.upload": "too_large"}`. The operation is the name of the function, without `data`, `shared`, and `personal`. For `presence.watch` and `events.on`, it is `presence.start`. |
 
@@ -147,6 +147,7 @@ A test can use `window.artifactServerTest` in the console or in a script:
 The access levels, the revisions, the queries, and the error codes are those of the server. The test also blocks what Review blocks: other hosts, `localStorage`, dialogs, and forms. These parts are different from the server:
 
 - The documents stay until the tab closes. Uploaded files do not stay after a reload.
+- No agent receives the message of `agent.send`. The call returns `{sent: true}`. Set `failures` to `{"agent.send": "unavailable"}` to see the state without a connected agent.
 - There is no quota and no limit for the writes in one minute. Use `failures` to see these states.
 - `downloads.save` saves no file. `publish.save` changes no file and does not start the page again. To see the page after a publication, change the file and reload.
 - The photo, the recording, and the movement are always the same.
@@ -331,6 +332,19 @@ await events.send("wave", {text: "Hello"});
 - Changes and events arrive after 1 to 2 seconds. An event can be lost, and a page that opens later does not get it. Store in a document each thing that must stay.
 - A person appears after the page first calls `presence.watch`, `presence.set`, or `events.on`. The person disappears at most 30 seconds after the page closes, the browser tab is hidden, or the access ends. When the tab is visible again, the person returns with the last state that this page set.
 - `presence.watch` and `events.on` return a function that ends them. Both take `onError` as the last parameter, as [`watch`](#show-the-changes-of-other-people) does.
+
+### Messages to an agent
+
+With `"presence": {"agent": true}`, a page proposes a message to an agent:
+
+```js
+await window.artifactServer.agent.send({text: "Publish the list with the new prices."});
+```
+
+- The text has at most 2,000 characters. Review shows the complete text. The person selects one of the connected agents and sends the message, or refuses it.
+- The result is `{sent: true}`. The call fails with `declined` if the person refuses, and with `unavailable` if no agent is connected.
+- The page does not learn the name of the agent and gets no answer. Ask the agent in the text to do something that the person can see, such as a new version, a document, or a reply to a comment.
+- The agent gets the message from its mailbox. See [Messages from a page](mcp.md#messages-from-a-page).
 
 ### Files of other artifacts
 

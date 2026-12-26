@@ -118,6 +118,10 @@ export interface PageRuntime {
     /** The address of a file on the content host of the page. */
     readonly url: (fileId: string) => string;
   };
+  readonly agent: {
+    /** Review shows the text, and the person selects the agent and sends it. */
+    readonly send: (message: {readonly text: string}) => Promise<PageResult>;
+  };
   readonly events: {
     /** Receive the events of a topic. The returned function ends it. */
     readonly on: (
@@ -479,6 +483,9 @@ export function createRuntime(
         });
       },
       url: fileUrl,
+    }),
+    agent: Object.freeze({
+      send: async ({text}: {readonly text: string}) => send({operation: "agent.send", text}),
     }),
     events: Object.freeze({
       on: (topic: string, callback: EventCallback, onError: WatchErrorCallback = reportError) =>

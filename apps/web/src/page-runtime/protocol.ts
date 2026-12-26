@@ -31,6 +31,9 @@ export const maximumDownloadBytes = 50 * 1024 * 1024;
 /** The largest file that a page can store in its artifact. */
 export const maximumUploadBytes = 20 * 1024 * 1024;
 
+/** The longest message that a page can propose for an agent, in characters. */
+export const maximumAgentMessageCharacters = 2_000;
+
 /** The longest comment that a page can propose, in characters. */
 export const maximumProposedCharacters = 8_192;
 
@@ -216,6 +219,7 @@ export type PageResult =
   | Readonly<Partial<Record<DeviceUse, DevicePermission>>>
   | {readonly text: string}
   | {readonly name: string; readonly size: number}
+  | {readonly sent: true}
   | {readonly number: number; readonly versionId: string}
   | PageFile
   | ProjectFileList
@@ -312,6 +316,8 @@ export type PageOperation =
   | {readonly operation: "presence.start"; readonly topic?: string | undefined}
   | {readonly operation: "presence.stop"}
   | {readonly operation: "presence.set"; readonly state: DocumentValue}
+  /** Propose a message that the person sends to an agent. */
+  | {readonly operation: "agent.send"; readonly text: string}
   | {readonly operation: "events.send"; readonly topic: string; readonly value: JsonValue}
   | {
     readonly collection: string;

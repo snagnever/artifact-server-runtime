@@ -84,6 +84,7 @@ import {
 import {StagedUploadService} from "../application/staged-upload.js";
 import {
   accessSettings,
+  agentDispatchKinds,
   agentDispatchStates,
   agentEvidenceKinds,
   commentClearScopes,
@@ -193,9 +194,11 @@ import {capabilityGuide, capabilityGuideSchema} from "./page-capability-guide.js
 import {pageTestGuide, pageTestGuideSchema} from "./page-test-guide.js";
 import {
   renderBundleMessage,
+  sanitizeBundleText,
   type BundleItem,
   type RenderableBundle,
 } from "./dispatch-bundle-message.js";
+import {pageMessageNotice, renderPageMessage} from "./page-message-text.js";
 import {
   appendToolResultNudge,
   composeToolResultNudge,
@@ -264,6 +267,9 @@ const runtimeCapabilitiesSchema = z.object({
     "The page opens the share, comments, and people panels of Review.",
   ),
   presence: z.object({
+    agent: z.boolean().exactOptional().describe(
+      "Whether the page can also propose a message that the person sends to an agent. The default is false.",
+    ),
     topics: z.array(z.string().regex(eventTopicPattern)).max(maximumEventTopics).exactOptional()
       .describe("The names of the events that the page sends, for example [\"cursor\"]. The default is an empty list."),
   }).strict().exactOptional().describe(
@@ -547,10 +553,29 @@ const mailboxDispatchItemSchema = z.object({
   note: z.string().nullable(),
   threadCount: z.number().int().positive(),
 }).strict();
+const pageMessageItemSchema = z.object({
+  artifactId: z.string(),
+  createdAt: z.string(),
+  id: z.string(),
+  kind: z.literal(agentDispatchKinds.pageMessage),
+  senderDisplayName: z.string(),
+}).strict();
 const mailboxInboxItemSchema = z.discriminatedUnion("kind", [
   mailboxDispatchItemSchema,
+  pageMessageItemSchema,
   waitingNoticeSchema,
 ]);
+const pageMessageClaimSchema = z.object({
+  artifactId: z.string(),
+  dispatchId: z.string(),
+  kind: z.literal(agentDispatchKinds.pageMessage),
+  message: z.string().describe("The message for the agent, with its sender, its artifact, and its text."),
+  notice: z.string(),
+  projectId: z.string(),
+  senderDisplayName: z.string(),
+  text: z.string(),
+  versionId: z.string(),
+}).strict();
 const mailboxDispatchClaimSchema = z.object({
   dispatchId: z.string(),
   kind: z.literal("dispatch"),
@@ -566,6 +591,7 @@ const mailboxDispatchClaimSchema = z.object({
 }).strict();
 const mailboxClaimSchema = z.discriminatedUnion("kind", [
   mailboxDispatchClaimSchema,
+  pageMessageClaimSchema,
   claimedNoticeSchema,
 ]);
 const mailboxReportSchema = z.object({
@@ -759,6 +785,7 @@ export function createArtifactMcpServer(
         dependencies,
         AgentDispatchService.use((dispatches) =>
           dispatches.listDispatches({
+            kind: null,
             agentId: own.agent.id,
             cursor: null,
             limit: maximumCommentPageSize,
@@ -2600,6 +2627,7 @@ export function createArtifactMcpServer(
           dependencies,
           AgentDispatchService.use((agents) =>
             agents.listDispatches({
+              kind: null,
               agentId,
               cursor,
               limit: maximumCommentPageSize,
@@ -2617,13 +2645,23 @@ export function createArtifactMcpServer(
           ? (left.id < right.id ? -1 : 1)
           : (left.createdAt < right.createdAt ? -1 : 1)
       )
-      .map((dispatch) => ({
-        createdAt: dispatch.createdAt,
-        id: dispatch.id,
-        kind: "dispatch" as const,
-        note: dispatch.note,
-        threadCount: dispatch.threadIds.length,
-      }));
+      .map((dispatch): z.infer<typeof mailboxInboxItemSchema> =>
+        dispatch.content === null
+          ? {
+            createdAt: dispatch.createdAt,
+            id: dispatch.id,
+            kind: "dispatch",
+            note: dispatch.note,
+            threadCount: dispatch.threadIds.length,
+          }
+          : {
+            artifactId: dispatch.content.artifactId,
+            createdAt: dispatch.createdAt,
+            id: dispatch.id,
+            kind: dispatch.content.kind,
+            senderDisplayName: dispatch.sender.displayName,
+          }
+      );
   };
 
   const notices = mailboxNotices(toolGroup);
@@ -2798,7 +2836,7 @@ export function createArtifactMcpServer(
     {
       title: "Agent dispatch inbox",
       description:
-        "This caller's mailbox for annotation bundles a reviewer dispatched to it, and for notices about new comments on artifacts from artifact_watch. list registers the caller as a passive mailbox-tier agent and shows its queued dispatches and notices; claim takes the oldest queued dispatch, or the oldest notice if no dispatch waits, and returns its message; delivered and failed report the outcome of a claimed item with its dispatchId. A claim lasts 5 minutes, and you hold one claim at a time. After reporting a dispatch delivered, address every thread in the bundle: comment_reply with what you did, then comment_resolve. A notice collects the new comments of one artifact and gets its dispatchId at the claim. Read its threads with comment_get, and report delivered to say that you read them; an answer is your choice. The server knows an ID only until its report or the end of its claim.",
+        "This caller's mailbox for annotation bundles a reviewer dispatched to it, for messages that a person sent to it from a page, and for notices about new comments on artifacts from artifact_watch. list registers the caller as a passive mailbox-tier agent and shows its queued dispatches and notices; people can send to you only in the 90 seconds after your last list or claim; claim takes the oldest queued dispatch, or the oldest notice if no dispatch waits, and returns its message; delivered and failed report the outcome of a claimed item with its dispatchId. A claim lasts 5 minutes, and you hold one claim at a time. After reporting a dispatch delivered, address every thread in the bundle: comment_reply with what you did, then comment_resolve. A page_message has no threads: report it delivered, then do what the person asks. If you cannot do it, report failed in place of delivered, because delivered is the last report. The page gets no answer, so give the result in a place that the person can see, such as the artifact. A notice collects the new comments of one artifact and gets its dispatchId at the claim. Read its threads with comment_get, and report delivered to say that you read them; an answer is your choice. The server knows an ID only until its report or the end of its claim.",
       inputSchema: z.discriminatedUnion("operation", [
         z.object({
           agentName: mailboxAgentNameSchema,
@@ -2864,6 +2902,27 @@ export function createArtifactMcpServer(
             return {
               agent: mailboxAgentProjection(agent),
               claimed: notice === null ? null : claimedNoticeProjection(notice),
+              inbox: null,
+              operation: "claim",
+              report: null,
+            };
+          }
+          if (dispatch.content !== null) {
+            const {artifactId, kind, text, versionId} = dispatch.content;
+            const senderDisplayName = dispatch.sender.displayName;
+            return {
+              agent: mailboxAgentProjection(agent),
+              claimed: {
+                artifactId,
+                dispatchId: dispatch.id,
+                kind,
+                message: renderPageMessage(dispatch.content, senderDisplayName),
+                notice: pageMessageNotice,
+                projectId: dispatch.projectId,
+                senderDisplayName,
+                text: sanitizeBundleText(text),
+                versionId,
+              },
               inbox: null,
               operation: "claim",
               report: null,
@@ -3208,7 +3267,7 @@ function mailboxSummary(answer: MailboxAnswer): string {
         : answer.claimed.message;
     case "delivered":
       if (isNoticeId(answer.report?.dispatchId)) return "The notice is closed.";
-      return `Dispatch ${answer.report?.dispatchId ?? ""} is delivered. Now address each thread: comment_reply with what you did, then comment_resolve.`;
+      return `Dispatch ${answer.report?.dispatchId ?? ""} is delivered. For a bundle, now address each thread: comment_reply with what you did, then comment_resolve. For a page message, now do what the person asks.`;
     case "failed":
       if (isNoticeId(answer.report?.dispatchId)) return "The notice is closed.";
       return `Dispatch ${answer.report?.dispatchId ?? ""} is failed and will not be redelivered.`;

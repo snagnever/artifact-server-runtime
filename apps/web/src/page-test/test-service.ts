@@ -60,7 +60,7 @@ type PresenceRequest = Extract<
 type ReviewRequest =
   | DeviceRequest
   | Extract<PageRequest, {
-    operation: "comments.open" | "comments.propose" | "downloads.save" | "interface.open" | "publish.save";
+    operation: "agent.send" | "comments.open" | "comments.propose" | "downloads.save" | "interface.open" | "publish.save";
   }>;
 
 /** Answer the requests of a page in the place of Review and of the server. */
@@ -204,7 +204,7 @@ function worksInPublicViewer({operation}: PageRequest): boolean {
 }
 
 function isReviewRequest(request: PageRequest): request is ReviewRequest {
-  return /^(?:comments|device|downloads|interface|publish)\./u.test(request.operation);
+  return /^(?:agent|comments|device|downloads|interface|publish)\./u.test(request.operation);
 }
 
 function isProfileRequest(request: PageRequest): request is ProfileRequest {
@@ -283,6 +283,11 @@ async function performInReview(
   // The public viewer asks no question about the declaration.
   if (settings.visitor.role !== "public") requireConsent(settings);
   switch (request.operation) {
+    case "agent.send":
+      return confirmations.confirm("agent", {
+        kind: "agentMessage",
+        message: {agents: [], send: async () => true, text: request.text},
+      });
     case "comments.open": return null;
     case "comments.propose":
       return confirmations.confirm("comments", {
@@ -307,6 +312,7 @@ async function performInReview(
 function declaresRequest({declaration}: TestSettings, request: ReviewRequest): boolean {
   const capabilities = declaredCapabilities(declaration);
   switch (request.operation) {
+    case "agent.send": return capabilities.presence?.agent === true;
     case "comments.open":
     case "comments.propose": return capabilities.comments !== undefined;
     case "downloads.save": return capabilities.downloads !== undefined;
@@ -386,7 +392,9 @@ async function answerQuestion(
   {answers}: TestSettings,
   {answer, question}: OpenConfirmation,
 ): Promise<void> {
-  const capability = question.kind === "comment"
+  const capability = question.kind === "agentMessage"
+    ? "agent"
+    : question.kind === "comment"
     ? "comments"
     : question.kind === "download"
     ? "downloads"
@@ -398,6 +406,7 @@ async function answerQuestion(
     return;
   }
   switch (question.kind) {
+    case "agentMessage": return answer({result: {sent: true}});
     case "comment": return answer({result: {stored: true}});
     case "permissions":
       return answer({

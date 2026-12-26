@@ -29,6 +29,8 @@ import {
   type AgentBeaconState,
   type AgentCapabilityDeclaration,
   type AgentDispatchCreation,
+  type AgentDispatchKind,
+  agentDispatchKinds,
   type AgentDispatchPage,
   type AgentDispatchRecord,
   type AgentDispatchState,
@@ -37,6 +39,7 @@ import {
   type CommentAuthor,
   normalizeAgentCapabilities,
   type PageCursor,
+  type PageMessageContent,
   type RegisteredAgentKind,
   registeredAgentKindPattern,
   type RegisteredAgentPresence,
@@ -192,6 +195,15 @@ export interface CreateDispatchCommand {
   readonly threadIds: readonly string[];
 }
 
+/** Input for sending the accepted text of a page to one agent. */
+export interface SendPageMessageCommand {
+  readonly agentId: string;
+  readonly content: PageMessageContent;
+  readonly idempotencyKey: string;
+  readonly principal: Principal;
+  readonly projectId: string;
+}
+
 /** Input for one single-shot claim of the oldest queued dispatch. */
 export interface ClaimDispatchCommand {
   readonly agentId: string;
@@ -227,6 +239,8 @@ export interface ReadDispatchCommand {
 export interface ListDispatchesCommand {
   readonly agentId: string | null;
   readonly cursor: PageCursor | null;
+  /** Only the mailbox of an agent reads the text of a page message. */
+  readonly kind: AgentDispatchKind | null;
   readonly limit: number;
   readonly principal: Principal;
   readonly projectId: string | null;
@@ -280,6 +294,9 @@ interface AgentDispatchOperations {
   readonly reportFailed: (
     command: ReportFailedCommand,
   ) => Effect.Effect<AgentDispatchRecord, AgentDispatchFailure>;
+  readonly sendPageMessage: (
+    command: SendPageMessageCommand,
+  ) => Effect.Effect<AgentDispatchCreation, AgentDispatchFailure>;
 }
 
 /** Owns the agent registry and dispatch mailbox for one installation. */
@@ -572,6 +589,7 @@ function makeAgentDispatchService(
       return yield* dependencies.repository.createDispatch({
         agentDisplayName: agent.displayName,
         agentId: agent.id,
+        content: null,
         createdAt: yield* now(),
         id: dependencies.ids.agentDispatchId(),
         idempotencyKey,
@@ -585,6 +603,50 @@ function makeAgentDispatchService(
       });
     },
   );
+
+  const sendPageMessage = Effect.fn("AgentDispatchService.sendPageMessage")(
+    function*(command: SendPageMessageCommand) {
+      yield* authorization.requireDispatchSend(command.principal);
+      const idempotencyKey = yield* parseIdempotencyKey(command.idempotencyKey);
+      const agent = yield* requireAgent(command.agentId);
+      return yield* dependencies.repository.createDispatch({
+        agentDisplayName: agent.displayName,
+        agentId: agent.id,
+        content: command.content,
+        createdAt: yield* now(),
+        id: dependencies.ids.agentDispatchId(),
+        idempotencyKey,
+        installationId: dependencies.installationId,
+        note: null,
+        projectId: command.projectId,
+        restrictedScope: visibility.listingScope(command.principal),
+        sender: dispatchSender(command.principal),
+        threadIds: [],
+      });
+    },
+  );
+
+  /** The text of a page message is private to its sender and its agent. */
+  const requireReadableDispatch = Effect.fn(
+    "AgentDispatchService.requireReadableDispatch",
+  )(function*(principal: Principal, dispatch: AgentDispatchRecord): Effect.fn.Return<
+    AgentDispatchRecord,
+    AgentDispatchRepositoryFailure
+  > {
+    if (
+      dispatch.content === null || dispatch.sender.principalId === principal.id
+    ) {
+      return dispatch;
+    }
+    const agent = yield* dependencies.repository.findAgent(
+      dependencies.installationId,
+      dispatch.agentId,
+    );
+    if (agent?.principalId === principal.id) return dispatch;
+    return yield* new AgentDispatchNotFound({
+      message: "The dispatch does not exist.",
+    });
+  });
 
   const claimDispatch = Effect.fn("AgentDispatchService.claimDispatch")(
     function*(command: ClaimDispatchCommand) {
@@ -638,10 +700,9 @@ function makeAgentDispatchService(
       );
       yield* authorization.requireDispatchSend(command.principal);
       const canceledAt = yield* now();
-      const dispatch = yield* requireProjectDispatch(
-        project.id,
-        command.dispatchId,
-        canceledAt,
+      const dispatch = yield* requireReadableDispatch(
+        command.principal,
+        yield* requireProjectDispatch(project.id, command.dispatchId, canceledAt),
       );
       return yield* dependencies.repository.cancelDispatch({
         canceledAt,
@@ -660,10 +721,22 @@ function makeAgentDispatchService(
       );
       yield* authorization.requireArtifactRead(command.principal);
       const limit = yield* requirePageSize(command.limit);
+      let {kind} = command;
+      if (kind !== agentDispatchKinds.comments) {
+        // Other callers read only comment bundles, which name no text.
+        const agent = command.agentId === null
+          ? null
+          : yield* dependencies.repository.findAgent(
+            dependencies.installationId,
+            command.agentId,
+          );
+        if (agent?.principalId !== command.principal.id) kind = agentDispatchKinds.comments;
+      }
       return yield* dependencies.repository.listDispatches({
         agentId: command.agentId,
         cursor: command.cursor,
         installationId: dependencies.installationId,
+        kind,
         limit,
         now: yield* now(),
         projectId: project.id,
@@ -679,10 +752,9 @@ function makeAgentDispatchService(
         command.projectId,
       );
       yield* authorization.requireArtifactRead(command.principal);
-      return yield* requireProjectDispatch(
-        project.id,
-        command.dispatchId,
-        yield* now(),
+      return yield* requireReadableDispatch(
+        command.principal,
+        yield* requireProjectDispatch(project.id, command.dispatchId, yield* now()),
       );
     },
   );
@@ -699,6 +771,7 @@ function makeAgentDispatchService(
     registerAgent,
     reportDelivered,
     reportFailed,
+    sendPageMessage,
   });
 }
 

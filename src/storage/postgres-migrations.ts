@@ -2,6 +2,7 @@ import {Effect} from "effect";
 import * as Migrator from "effect/unstable/sql/Migrator";
 import {SqlClient} from "effect/unstable/sql/SqlClient";
 
+import {agentDispatchContentStatements} from "./agent-dispatch-content.js";
 import {normalizeArtifactSearchText} from "../application/artifact-tags.js";
 import {defaultGitHistoryMaximumCopiedFiles} from
   "../git-history/git-history-capability.js";
@@ -1130,6 +1131,12 @@ const addCommentWatches = Effect.gen(function*() {
     ON comment_watch_items (installation_id, thread_id)`;
 });
 
+/** Let a dispatch carry the message of a page in place of comment threads. */
+const addAgentDispatchContent = Effect.gen(function*() {
+  const sql = yield* SqlClient;
+  for (const statement of agentDispatchContentStatements) yield* sql.unsafe(statement);
+});
+
 const migrationLoader = Migrator.fromRecord({
   "0001_initial_shared_schema": initialSchema,
   "0002_project_scoped_artifacts": addProjectScope,
@@ -1159,10 +1166,11 @@ const migrationLoader = Migrator.fromRecord({
   "0026_artifact_templates": addArtifactTemplates,
   "0027_page_presence": addPagePresence,
   "0028_comment_watches": addCommentWatches,
+  "0029_agent_dispatch_content": addAgentDispatchContent,
 });
 
 /** Schema revision required by this Artifact Server build. */
-export const requiredPostgresSchemaVersion = 28;
+export const requiredPostgresSchemaVersion = 29;
 
 /** Migration compatibility observed without changing Postgres. */
 export interface PostgresMigrationStatus {
@@ -1301,6 +1309,9 @@ export const readPostgresMigrationStatus = Effect.gen(function*() {
   }, {
     migration_id: 28,
     name: "comment_watches",
+  }, {
+    migration_id: 29,
+    name: "agent_dispatch_content",
   }] as const;
   const observedRequiredHistory = rows.filter(
     (row) => row.migration_id <= requiredPostgresSchemaVersion,

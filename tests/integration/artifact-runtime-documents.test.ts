@@ -12,6 +12,7 @@ import {ArtifactDataFixture, browserPerson} from "../support/artifact-data.js";
 import {defineArtifactDocumentContract} from "../support/artifact-document-contract.js";
 import {defineCommentWatchContract} from "../support/comment-watch-contract.js";
 import {defineArtifactLibraryContract} from "../support/artifact-library-contract.js";
+import {definePageMessageContract} from "../support/page-message-contract.js";
 import {definePagePresenceContract} from "../support/page-presence-contract.js";
 import {definePagePublicationContract} from "../support/page-publication-contract.js";
 import {defineUploadedFileContract} from "../support/uploaded-file-contract.js";
@@ -54,6 +55,8 @@ const openStorage = () => createPostgresDocumentStorage(
 defineArtifactDocumentContract({name: "Postgres", openStorage});
 defineArtifactLibraryContract({name: "Postgres", openStorage});
 defineUploadedFileContract({name: "Postgres", openStorage});
+definePageMessageContract({name: "Postgres", openStorage});
+
 definePagePresenceContract({name: "Postgres", openStorage});
 
 definePagePublicationContract({name: "Postgres", openStorage});
@@ -162,6 +165,7 @@ test("RTM-003: a Postgres database from before the document tables keeps its dec
     });
     await storage.execute(`DO $$ BEGIN
       ${dropUploadedFiles}
+      ALTER TABLE agent_dispatches DROP COLUMN kind, DROP COLUMN content_json;
       DROP TABLE comment_watch_items, comment_watches, artifact_templates, artifact_origins, artifact_pins, artifact_folder_actions, artifact_folder_items, artifact_folders;
       DROP TABLE artifact_collection_revisions, artifact_document_write_counts,
         artifact_document_batches,
@@ -207,6 +211,7 @@ test("RTM-004: a visitor of a Postgres database from before the consent columns 
     expect(before).toHaveLength(1);
     await storage.execute(`DO $$ BEGIN
       ${dropUploadedFiles}
+      ALTER TABLE agent_dispatches DROP COLUMN kind, DROP COLUMN content_json;
       DROP TABLE comment_watch_items, comment_watches, artifact_templates, artifact_origins, artifact_pins, artifact_folder_actions, artifact_folder_items, artifact_folders;
       DROP TABLE artifact_collection_revisions, artifact_document_batches,
         artifact_document_write_counts;
@@ -247,6 +252,7 @@ test("RTM-005: a document of a Postgres database from before the last write key 
     const before = await fixture.get(owner, "board", "first");
     await storage.execute(`DO $$ BEGIN
       ${dropUploadedFiles}
+      ALTER TABLE agent_dispatches DROP COLUMN kind, DROP COLUMN content_json;
       DROP TABLE comment_watch_items, comment_watches, artifact_templates, artifact_origins, artifact_pins, artifact_folder_actions, artifact_folder_items, artifact_folders;
       DROP TABLE artifact_collection_revisions, artifact_document_batches,
         artifact_document_write_counts;

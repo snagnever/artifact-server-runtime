@@ -103,6 +103,15 @@ function DeclaredCapabilities({capabilities, projectFiles}: {
           </span>
         </li>
       )}
+      {presence?.agent === true ? (
+        <li>
+          <strong>Messages to an agent</strong>
+          <span>
+            The page can propose a message. You read each message, select the
+            agent, and send it yourself.
+          </span>
+        </li>
+      ) : null}
       {device?.use.map((use) => (
         <li key={use}>
           <strong>{deviceWords[use].title}</strong>

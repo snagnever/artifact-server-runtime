@@ -85,6 +85,7 @@ const agentListSchema = z.object({
 }).strict();
 const dispatchSchema = z.object({
   addressedAt: z.iso.datetime().nullable(),
+  content: z.null(),
   agentDisplayName: z.string(),
   agentId: z.string(),
   canceledAt: z.iso.datetime().nullable(),
@@ -502,7 +503,7 @@ describe("Cloudflare D1 agent dispatch", () => {
       try {
         expect(schemaVersionRowSchema.parse(upgraded.prepare(
           "SELECT version FROM artifact_server_schema WHERE component = 'runtime'",
-        ).get()).version).toBe(26);
+        ).get()).version).toBe(27);
         expect(z.array(tableColumnRowSchema)
           .parse(upgraded.prepare("PRAGMA table_info(comment_threads)").all())
           .map(({name}) => name)).toContain("dispatch_id");

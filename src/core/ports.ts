@@ -22,6 +22,7 @@ import type {
 import type {
   AccessSetting,
   AgentDispatchCreation,
+  AgentDispatchKind,
   AgentDispatchPage,
   AgentDispatchRecord,
   AgentDispatchState,
@@ -35,6 +36,7 @@ import type {
   CanonicalManifest,
   CommentAuthor,
   DispatchedThreadFilter,
+  PageMessageContent,
   CommentReplyCreation,
   CommentReplyRecord,
   CommentThreadCreation,
@@ -554,6 +556,8 @@ export interface RegisterAgent {
 export interface CreateAgentDispatch {
   readonly agentDisplayName: string;
   readonly agentId: string;
+  /** Null for a bundle of comment threads. */
+  readonly content: PageMessageContent | null;
   readonly createdAt: string;
   readonly id: string;
   readonly idempotencyKey: string;
@@ -609,6 +613,8 @@ export interface ListAgentDispatches {
   readonly agentId: string | null;
   readonly cursor: PageCursor | null;
   readonly installationId: string;
+  /** Null reads each kind. */
+  readonly kind: AgentDispatchKind | null;
   readonly limit: number;
   /** Read time used to apply lazy dispatch transitions before shaping. */
   readonly now: string;

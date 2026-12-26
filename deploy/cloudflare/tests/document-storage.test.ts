@@ -16,6 +16,8 @@ import {defineArtifactLibraryContract} from
   "../../../tests/support/artifact-library-contract.js";
 import {defineArtifactDocumentContract} from
   "../../../tests/support/artifact-document-contract.js";
+import {definePageMessageContract} from
+  "../../../tests/support/page-message-contract.js";
 import {definePagePresenceContract} from
   "../../../tests/support/page-presence-contract.js";
 import {definePagePublicationContract} from
@@ -95,6 +97,11 @@ defineArtifactLibraryContract({
 });
 
 defineUploadedFileContract({
+  name: "Cloudflare D1",
+  openStorage: openD1DocumentStorage,
+});
+
+definePageMessageContract({
   name: "Cloudflare D1",
   openStorage: openD1DocumentStorage,
 });

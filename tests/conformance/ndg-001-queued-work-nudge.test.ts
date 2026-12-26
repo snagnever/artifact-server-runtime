@@ -102,7 +102,7 @@ describe("queued-work nudges on MCP tool results", () => {
     expect(queued.content).toHaveLength(2);
     const queuedNudge = queued.content[1]?.text ?? "";
     expect(queuedNudge.startsWith(nudgeHeading)).toBe(true);
-    expect(queuedNudge).toContain("2 review bundles are queued for your inbox");
+    expect(queuedNudge).toContain("2 items are queued for your inbox");
     expect(queuedNudge).toContain('dispatch_inbox {"operation": "claim"}');
     expect(queuedNudge.length).toBeLessThanOrEqual(maximumNudgeCharacters);
     expect(queued.content.filter((item) => item.text.includes(nudgeHeading)))
@@ -119,7 +119,7 @@ describe("queued-work nudges on MCP tool results", () => {
       .toBe(olderDispatch.id);
     const oneQueued = await callTool(installation.apiToken, "project_list", {});
     expect(oneQueued.content).toHaveLength(2);
-    expect(oneQueued.content[1]?.text).toContain("1 review bundle is queued");
+    expect(oneQueued.content[1]?.text).toContain("1 item is queued");
     expect(oneQueued.content[1]?.text).not.toContain("not fully resolved");
 
     // Settle the first bundle, then claim the second: with nothing queued,
@@ -184,7 +184,7 @@ describe("queued-work nudges on MCP tool results", () => {
     // The queue is live: an unrelated success carries the nudge...
     const success = await callTool(installation.apiToken, "project_list", {});
     expect(success.content).toHaveLength(2);
-    expect(success.content[1]?.text).toContain("1 review bundle is queued");
+    expect(success.content[1]?.text).toContain("1 item is queued");
 
     // ...an error result carries only its own message...
     const failed = await callTool(installation.apiToken, "comment_resolve", {

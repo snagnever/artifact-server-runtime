@@ -372,7 +372,8 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
         const sql = yield* SqlClient;
         yield* sql.withTransaction(Effect.gen(function*() {
           // Migrations 14 (artifact owners), 15 (artifact runtime), 16
-          // (artifact documents), 20 (document batches), 21 (library), 22 (document write counts), 23 (uploaded files), 24 (collection revisions), 25 (page publications), 26 (artifact templates), 27 (page presence), and 28 (comment watches) follow review mode, so roll them back first.
+          // (artifact documents), 20 (document batches), 21 (library), 22 (document write counts), 23 (uploaded files), 24 (collection revisions), 25 (page publications), 26 (artifact templates), 27 (page presence), 28 (comment watches), and 29 (content of dispatches) follow review mode, so roll them back first.
+          yield* sql.unsafe("ALTER TABLE agent_dispatches DROP COLUMN kind, DROP COLUMN content_json");
           yield* sql.unsafe("ALTER TABLE versions DROP COLUMN published_by_page");
           yield* sql.unsafe("DROP TABLE comment_watch_items, comment_watches, artifact_templates, artifact_origins, artifact_pins, artifact_folder_actions, artifact_folder_items, artifact_folders");
           yield* sql.unsafe("DROP TABLE artifact_presence, artifact_page_events, artifact_collection_revisions, artifact_files, artifact_document_write_counts, artifact_document_batches, artifact_documents, artifact_visitors, artifact_runtime_changes, artifact_runtime");
@@ -2850,6 +2851,7 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
       const sent = await repository.createDispatch({
         agentDisplayName: reregistered.displayName,
         agentId: agent.id,
+        content: null,
         createdAt: at(1_000),
         id: `dsp_${randomUUID()}`,
         idempotencyKey: sendKey,
@@ -2869,6 +2871,7 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
       const replayedSend = await repository.createDispatch({
         agentDisplayName: reregistered.displayName,
         agentId: agent.id,
+        content: null,
         createdAt: at(1_100),
         id: `dsp_${randomUUID()}`,
         idempotencyKey: sendKey,
@@ -2905,6 +2908,7 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
       await expect(repository.createDispatch({
         agentDisplayName: reregistered.displayName,
         agentId: agent.id,
+        content: null,
         createdAt: at(1_200),
         id: `dsp_${randomUUID()}`,
         idempotencyKey: `dispatch-send-${randomUUID()}`,
@@ -2969,6 +2973,7 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
       const second = await repository.createDispatch({
         agentDisplayName: reregistered.displayName,
         agentId: agent.id,
+        content: null,
         createdAt: at(5_000),
         id: `dsp_${randomUUID()}`,
         idempotencyKey: `dispatch-send-${randomUUID()}`,
@@ -3032,6 +3037,7 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
 
       const firstPage = await repository.listDispatches({
         agentId: null,
+        kind: null,
         cursor: null,
         installationId: dispatchIdentity.installationId,
         limit: 1,
@@ -3045,6 +3051,7 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
       expect(firstPage.nextCursor).not.toBeNull();
       const secondPage = await repository.listDispatches({
         agentId: agent.id,
+        kind: null,
         cursor: firstPage.nextCursor,
         installationId: dispatchIdentity.installationId,
         limit: 1,
@@ -3130,6 +3137,7 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
       const send = (threadId: string) => repository.createDispatch({
         agentDisplayName: agent.displayName,
         agentId: agent.id,
+        content: null,
         createdAt: now(),
         id: `dsp_${randomUUID()}`,
         idempotencyKey: `dispatch-deletion-send-${randomUUID()}`,

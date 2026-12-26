@@ -31,7 +31,10 @@ export const commentWatchCapability = {
 
 /** The name that an agent shows to people, for each tool that registers it. */
 export const mailboxAgentNameSchema = z.string().trim().min(1).max(120)
-  .nullable().default(null);
+  .nullable().default(null)
+  .describe(
+    "The name that people see for your mailbox. Send the same name in each list and claim call of dispatch_inbox; without it, the name becomes \"mailbox agent\".",
+  );
 
 /** One waiting notice in the list of `dispatch_inbox`. */
 export const waitingNoticeSchema = z.object({
@@ -128,9 +131,7 @@ export function registerCommentWatchTools(
       description:
         "Get a notice in your dispatch_inbox for new comments and replies on an artifact. Comments that exist now and your own comments create no notice. The server does not call you: use dispatch_inbox with operation claim to get the oldest notice. The subscription ends if you lose access to the artifact, if the artifact is deleted, or if you use no dispatch_inbox for 7 days. The server then deletes the waiting notice, and you must call artifact_watch again after you get access. A repeated call changes nothing.",
       inputSchema: z.object({
-        agentName: mailboxAgentNameSchema.describe(
-          "The name that people see for your mailbox. Send the same name in each list and claim call of dispatch_inbox; without it, the name becomes \"mailbox agent\".",
-        ),
+        agentName: mailboxAgentNameSchema,
         artifactId: artifactIdSchema,
         projectId: optionalProjectIdSchema,
       }).strict(),

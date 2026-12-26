@@ -85,6 +85,8 @@ A successful claim sets the dispatch to `claimed` under a five-minute lease. Whi
 
 Treat `404` or `403` on this route as an instruction to register again on the next pass. The agent row was reaped or now belongs to another principal, and polling that ID again can never succeed.
 
+A dispatch with a `content` of the kind `page_message` is a text that a person sent from a page. Its `threadIds` are empty, and its `note` has the complete message for the agent, so a bridge that knows only comments can deliver it.
+
 ### 3. Report delivered or failed
 
 ```text
@@ -133,6 +135,7 @@ Answers `204`. A courtesy teardown that deletes the agent row when the host sess
 | `claimed` | `queued` | The five-minute lease expires. |
 | `claimed` | `delivered` | The bridge reports delivered. |
 | `delivered` | `addressed` | Every thread in the bundle is resolved. Inferred, never reported. |
+| `claimed` | `addressed` | The bridge reports a page message delivered. It has no threads. |
 | `queued`, `claimed`, `delivered` | `failed` | The bridge reports failed, or the target agent's heartbeat is more than 15 minutes stale while the dispatch is still queued. |
 | `queued`, `claimed` | `canceled` | A human cancels. |
 

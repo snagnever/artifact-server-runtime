@@ -104,6 +104,7 @@ const capabilitiesSchema = Schema.Struct({
     ]))),
   })),
   presence: Schema.optionalKey(Schema.Struct({
+    agent: Schema.optionalKey(Schema.Boolean),
     topics: Schema.optionalKey(
       Schema.Array(Schema.String.check(Schema.isPattern(eventTopicPattern)))
         .check(Schema.isMaxLength(maximumEventTopics)),
@@ -248,7 +249,9 @@ function canonicalCapabilities(
     capabilities.interface = {hide: [...new Set(panels.hide)].toSorted()};
   }
   if (presence !== undefined) {
-    capabilities.presence = {topics: [...new Set(presence.topics)].toSorted()};
+    const topics = [...new Set(presence.topics)].toSorted();
+    // Without messages to an agent, a declaration keeps the hash that people accepted.
+    capabilities.presence = presence.agent === true ? {agent: true, topics} : {topics};
   }
   if (profile !== undefined) {
     capabilities.profile = {email: profile.email ?? false};

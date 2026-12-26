@@ -18,6 +18,7 @@ import type {PagePresenceService} from "./page-presence.js";
 import type {UploadedFileService} from "./uploaded-files.js";
 import type {ArtifactPeopleService} from "./artifact-people.js";
 import type {ArtifactTextService} from "./artifact-text.js";
+import type {PageMessageService} from "./page-messages.js";
 import type {PagePublicationService} from "./page-publication.js";
 import type {ProjectFileService} from "./project-files.js";
 import type {ArtifactRuntimeService} from "./artifact-runtime.js";
@@ -43,6 +44,7 @@ export type ApplicationServices =
   | CommentWatchService
   | ArtifactManagementService
   | ArtifactPeopleService
+  | PageMessageService
   | PagePublicationService
   | ProjectFileService
   | PagePresenceService

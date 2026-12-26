@@ -73,7 +73,7 @@ export function composeToolResultNudge(
   if (facts.queuedBundles > 0) {
     return bounded([
       nudgeHeading,
-      `${pluralized(facts.queuedBundles, "review bundle")} ` +
+      `${pluralized(facts.queuedBundles, "item")} ` +
         `${facts.queuedBundles === 1 ? "is" : "are"} queued for your inbox. ` +
         'Call dispatch_inbox {"operation": "claim"} to pick up the oldest.',
     ].join("\n"));

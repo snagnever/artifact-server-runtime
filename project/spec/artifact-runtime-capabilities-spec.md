@@ -1,6 +1,6 @@
 # Artifact runtime capabilities
 
-**Status:** Queries (`RTM-008`), batches (`RTM-009`), nested paths and roles (`RTM-010`), the write rate and the installation quota (`RTM-011`), live updates (`RTM-012`), version 2 of the declaration (`RTM-013`), the person (`RTM-014`), downloads and the interface (`RTM-015`), the device (`RTM-016`), uploaded files (`RTM-017`), comments (`RTM-018`), publication (`RTM-019`), presence and events (`RTM-020`, without `agent.send`), and project files (`RTM-021`) are implemented. Each other requirement of this document is specified.
+**Status:** Queries (`RTM-008`), batches (`RTM-009`), nested paths and roles (`RTM-010`), the write rate and the installation quota (`RTM-011`), live updates (`RTM-012`), version 2 of the declaration (`RTM-013`), the person (`RTM-014`), downloads and the interface (`RTM-015`), the device (`RTM-016`), uploaded files (`RTM-017`), comments (`RTM-018`), publication (`RTM-019`), presence and events (`RTM-020`), and project files (`RTM-021`) are implemented. Each other requirement of this document is specified.
 **Owner:** Artifact runtime
 **Companion documents:** [Artifact runtime data](./artifact-runtime-spec.md), [Agent tools](./agent-tools-spec.md), [Runtime services](./artifact-runtime-services-spec.md), [Conformance ledger](./conformance.yml), [Decision 0039](./decisions/0039-agent-text-tools-and-page-capabilities.md)
 
@@ -293,7 +293,13 @@ The declaration is `"publish": {}`. The public viewer has no publication. The co
 
 The declaration is `"presence": {"topics": ["cursor"]}`, with at most 20 topics.
 
-This part is specified and not implemented: with `agent: true`, `agent.send({text})` sends a text of up to 2,000 characters to an agent that the person selects. The person confirms the text. It arrives in `dispatch_inbox` as an item of the kind `page_message`, with the person, the artifact, and the notice for page content.
+With `agent: true`, `agent.send({text})` sends a text of up to 2,000 characters to a connected agent that the person selects. The person sees the complete text and confirms it each time.
+
+- The message arrives in `dispatch_inbox` as an item of the kind `page_message`, with the person, the artifact, the version, and the notice for page content. A bridge over HTTP gets the same text as the `note` of a dispatch with no threads.
+- `POST /api/v1/artifacts/:artifactId/page-messages` accepts the message. It needs a browser session and the consent of the person.
+- The page gets `{sent: true}` and never the name of an agent, its ID, or an answer. Without a connected agent, the call fails with `unavailable`.
+- A message has no threads, so the delivery report moves it to `addressed`.
+- Only the sender and the principal of the agent can read or cancel the message. The dispatch list of Review does not show it. The deletion of the artifact deletes it.
 
 ### Project files
 

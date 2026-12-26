@@ -79,7 +79,11 @@ export interface RuntimeCapabilities {
     readonly hide: readonly RuntimePanel[];
   };
   /** The open pages of the artifact show each other and exchange events. */
-  readonly presence?: {readonly topics: readonly string[]};
+  readonly presence?: {
+    /** Present if the page can also propose a message to an agent. */
+    readonly agent?: true;
+    readonly topics: readonly string[];
+  };
   /** The page gets the name and the role of the person. */
   readonly profile?: {
     /** Whether Review also asks for the email address of the person. */

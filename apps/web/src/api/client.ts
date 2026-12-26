@@ -763,7 +763,10 @@ const runtimeCapabilitiesSchema = z.object({
   downloads: z.object({}).optional(),
   files: runtimeAccessSchema.optional(),
   interface: z.object({hide: z.array(z.enum(pagePanels))}).optional(),
-  presence: z.object({topics: z.array(z.string())}).optional(),
+  presence: z.object({
+    agent: z.literal(true).optional(),
+    topics: z.array(z.string()),
+  }).optional(),
   profile: z.object({email: z.boolean()}).optional(),
   projectFiles: z.object({artifacts: z.array(z.string())}).optional(),
   publish: z.object({}).optional(),
@@ -1792,6 +1795,17 @@ export const api = {
   ) => requestNoContent(
     `/api/v1/artifacts/${encodeURIComponent(artifactId)}/presence?${projectQuery(projectId)}`,
     {body: JSON.stringify({state}), headers: mutationHeaders(), method: "PUT"},
+  ),
+  /** Send the text of a page that the person accepted to one agent. */
+  sendPageMessage: (
+    projectId: string,
+    artifactId: string,
+    message: {readonly agentId: string; readonly text: string; readonly versionId: string},
+    idempotencyKey: string,
+  ) => request(
+    z.object({dispatchId: z.string()}),
+    `/api/v1/artifacts/${encodeURIComponent(artifactId)}/page-messages?${projectQuery(projectId)}`,
+    {body: JSON.stringify(message), headers: mutationHeaders(idempotencyKey), method: "POST"},
   ),
   sendPageEvent: (
     projectId: string,

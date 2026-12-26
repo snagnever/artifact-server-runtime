@@ -176,6 +176,13 @@ value)`. Add `"profile": {}` to get the names. The entries and the events are
 temporary: use a document for each thing that must stay. Do not send each
 movement of the pointer, because one person can send 60 events in 60 seconds.
 
+## Send a message to an agent
+
+`"presence": {"agent": true}` gives the page `agent.send({text})`. Review shows
+the text, and the person selects a connected agent and sends it. The page gets
+`{sent: true}` and no answer, so say in the text where the result must appear.
+Handle `declined` and `unavailable`.
+
 ## Read files of other artifacts
 
 `"projectFiles": {"artifacts": ["art_example"]}` gives the page

@@ -29,6 +29,7 @@ const errorCodes = [
 
 /** Each operation that a page can request. The type finds a missing one. */
 const operationNames = {
+  "agent.send": "agent.send",
   capabilities: "capabilities",
   "comments.open": "comments.open",
   "comments.propose": "comments.propose",
@@ -72,7 +73,7 @@ const answersSchema = z.object({
   /** Whether the person allows the page to read the email address. */
   email: z.boolean().exactOptional(),
   /** The capabilities whose confirmations the person refuses. */
-  refuse: z.array(z.enum(["comments", "device", "downloads", "publish"])).exactOptional(),
+  refuse: z.array(z.enum(["agent", "comments", "device", "downloads", "publish"])).exactOptional(),
   /** What the person says after a request for speech. */
   speech: z.string().trim().min(1).exactOptional(),
 }).strict();

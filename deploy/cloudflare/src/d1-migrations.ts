@@ -19,6 +19,7 @@ import {
 } from "../../../src/storage/artifact-document-schema.js";
 import {artifactLibraryTableStatements} from
   "../../../src/storage/artifact-library-schema.js";
+import {agentDispatchContentStatements} from "../../../src/storage/agent-dispatch-content.js";
 import {pagePresenceTableStatements} from "../../../src/storage/page-presence-schema.js";
 import {publishedByPageStatement} from "../../../src/storage/page-publication-schema.js";
 import {
@@ -31,7 +32,7 @@ import {commentWatchTableStatements} from
   "../../../src/storage/comment-watch-schema.js";
 
 /** D1 schema revision required by the Cloudflare runtime. */
-export const requiredD1SchemaVersion = 26;
+export const requiredD1SchemaVersion = 27;
 
 /** SQL literal list of every action kind the ledger accepts. */
 const actionKindList = [
@@ -687,6 +688,7 @@ export async function migrateD1(
       ].map((statement) => database.prepare(statement)),
     );
     await addPublishedByPageIfMissing(database);
+    await addAgentDispatchContentIfMissing(database);
   }
   await database.batch([
     database.prepare(`
@@ -1014,6 +1016,17 @@ async function addPublishedByPageIfMissing(database: D1Database): Promise<void> 
     .all<{name: string}>();
   if (hasColumn(columns, "published_by_page")) return;
   await database.prepare(publishedByPageStatement).run();
+}
+
+/** Let a dispatch carry the message of a page in place of comment threads. */
+async function addAgentDispatchContentIfMissing(database: D1Database): Promise<void> {
+  const columns = await database
+    .prepare("PRAGMA table_info(agent_dispatches)")
+    .all<{name: string}>();
+  if (hasColumn(columns, "content_json")) return;
+  await database.batch(
+    agentDispatchContentStatements.map((statement) => database.prepare(statement)),
+  );
 }
 
 /**
