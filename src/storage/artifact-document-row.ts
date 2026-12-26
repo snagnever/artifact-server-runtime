@@ -76,6 +76,15 @@ export const artifactDocumentUsageRowSchema = z.object({
   documentCount: z.coerce.number().int().nonnegative(),
 });
 
+/** Validates the use of one collection. */
+export const collectionUsageRowSchema = artifactDocumentUsageRowSchema.extend({
+  collection: z.string(),
+  scope: z.enum(documentScopes),
+});
+
+/** Validates the ID of one principal for an artifact. */
+export const visitorIdRowSchema = z.object({visitorId: z.string()});
+
 /** Validates the write count of one principal. */
 export const documentWriteCountRowSchema = z.object({
   minute: z.coerce.number().int().nonnegative(),

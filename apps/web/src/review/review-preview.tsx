@@ -8,7 +8,7 @@ import {
 import {connectReviewPage} from "./page-data-connection.ts";
 import {PageConfirmationRequest} from "./page-confirmation.tsx";
 import {MotionNotice} from "./page-device.tsx";
-import {PageDataRequest} from "./page-data-consent.tsx";
+import {MemberViewNotice, PageDataRequest} from "./page-data-consent.tsx";
 import {
   PreviewState,
   ReviewDocumentFrame,
@@ -121,7 +121,7 @@ export function ReviewPreview({
         artifactId={artifactId}
         bindings={bindings}
         entry={entry}
-        key={identity}
+        key={pageData.asMember ? `${identity} as member` : identity}
         pageActions={pageActions}
         pageData={pageData}
         projectId={projectId}
@@ -274,6 +274,7 @@ function HtmlPreview({
   }
   return (
     <div className="as-html-preview">
+      <MemberViewNotice session={pageData} />
       <PageDataRequest session={pageData} />
       <PageConfirmationRequest open={pageActions.confirmation} />
       {pageActions.motionActive ? <MotionNotice motion={pageActions.motion} /> : null}
@@ -295,7 +296,7 @@ function usePageConnection({
   artifactId,
   leaseToken,
   pageActions,
-  pageData: {requireConsent, withdraw},
+  pageData: {asMember, requireConsent, withdraw},
   projectId,
 }: {
   readonly artifactId: string;
@@ -319,7 +320,7 @@ function usePageConnection({
       if (closeRef.current === null) {
         closeRef.current = connectReviewPage(
           port,
-          {artifactId, projectId},
+          {artifactId, asRole: asMember ? "member" : null, projectId},
           requireConsent,
           {confirmations, motion, openPanel},
         );
@@ -327,7 +328,16 @@ function usePageConnection({
         refusePort(port);
       }
     },
-  }, [artifactId, confirmations, leaseToken, motion, openPanel, projectId, requireConsent]);
+  }, [
+    artifactId,
+    asMember,
+    confirmations,
+    leaseToken,
+    motion,
+    openPanel,
+    projectId,
+    requireConsent,
+  ]);
 }
 
 function documentBaseUrl(versionBaseUrl: string, entryPath: string): string {

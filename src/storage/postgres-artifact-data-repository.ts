@@ -5,6 +5,7 @@ import {z} from "zod";
 import type {
   DocumentAddress,
   DocumentArea,
+  CollectionUsage,
   DocumentUsage,
   StoredDocument,
   VisitorConsent,
@@ -40,7 +41,9 @@ import {
   documentConsentRowSchema,
   documentPageFromRows,
   documentRevisionRowSchema,
+  collectionUsageRowSchema,
   documentWriteCountRowSchema,
+  visitorIdRowSchema,
   installationBytesRowSchema,
   installationQuotaFailure,
   quotaFailure,
@@ -141,6 +144,30 @@ export class PostgresArtifactDataRepository implements ArtifactDataRepository {
       [this.#installationId, artifactId, principalId, minute, writes],
     );
     return documentWriteCountRowSchema.nullable().parse(rows[0] ?? null);
+  }
+
+  async findVisitorId(
+    artifactId: string,
+    principalId: string,
+  ): Promise<string | null> {
+    const rows = await this.#query(
+      `SELECT visitor_id AS "visitorId"
+       FROM artifact_visitors
+       WHERE installation_id = $1 AND artifact_id = $2 AND principal_id = $3`,
+      [this.#installationId, artifactId, principalId],
+    );
+    return visitorIdRowSchema.nullable().parse(rows[0] ?? null)?.visitorId ?? null;
+  }
+
+  async measureCollections(artifactId: string): Promise<readonly CollectionUsage[]> {
+    return collectionUsageRowSchema.array().parse(await this.#query(
+      `SELECT scope AS "scope", collection AS "collection",
+        count(*) AS "documentCount", sum(size_bytes) AS "documentBytes"
+       FROM artifact_documents
+       WHERE installation_id = $1 AND artifact_id = $2
+       GROUP BY scope, collection`,
+      [this.#installationId, artifactId],
+    ));
   }
 
   async findInstallationBytes(): Promise<number> {

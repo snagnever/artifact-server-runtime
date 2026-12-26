@@ -75,9 +75,17 @@ export function createArtifactDataLayer(
         "findArtifactRuntime",
         () => runtimes.findRuntime(projectId, artifactId),
       ),
+      findVisitorId: (artifactId, principalId) => storageEffect(
+        "findArtifactVisitor",
+        () => documents.findVisitorId(artifactId, principalId),
+      ),
       listDocuments: (query) => storageEffect(
         "listArtifactDocuments",
         () => documents.listDocuments(query),
+      ),
+      measureCollections: (artifactId) => storageEffect(
+        "measureArtifactCollections",
+        () => documents.measureCollections(artifactId),
       ),
       putDocument: (command) => changeEffect(
         "putArtifactDocument",

@@ -5612,7 +5612,8 @@ requirements:
       behavior: {id: RTM-010-B, description: "A page uses nested collections under a declared path pattern, and data_rules, data_usage, and data_whoami describe the access and the use for the caller."}
       failure: {id: RTM-010-F, description: "An undeclared nested path is refused, overlapping patterns are refused in the declaration, a manager with the member role gets the same refusals as a member, and a member cannot select a higher role."}
     deployments: *all
-    status: specified
+    status: implementing
+    proof_gap: RTM-010-B and RTM-010-F pass over HTTP and MCP on a local installation. The shared contract runs nested collections and their use on SQLite, Postgres, and the local D1. Chromium runs View as member in Review and a nested collection in the public viewer. Live deployments have no evidence.
     depends_on: [RTM-008, RTM-013]
     evidence: []
 

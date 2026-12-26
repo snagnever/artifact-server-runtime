@@ -413,6 +413,74 @@ export function defineArtifactDocumentContract(
         expect(second.nextCursor).toBeNull();
       });
 
+      test("RTM-010: nested collections are separate, and their use adds up under the declared path", async () => {
+        const nested = await fixture.sibling(ada);
+        await nested.declare(ada, {
+          data: {
+            collections: {
+              "boards": {read: "member", write: "member"},
+              "boards/{board}/cards": {read: "member", write: "author"},
+              "staff": {read: "manager", write: "member"},
+            },
+            personal: true,
+          },
+          version: 2,
+        });
+        expect(await nested.identify(ben)).toEqual({role: "member", visitorId: null});
+        const none = {documentBytes: 0, documentCount: 0};
+        expect(await nested.measure(ben)).toMatchObject({
+          personal: none,
+          shared: [{collection: "boards", ...none}, {collection: "boards/{board}/cards", ...none}],
+          total: none,
+        });
+        const value = valueOfSize(20);
+        const longId = "b".repeat(128);
+        await nested.set(ada, "boards", "one", value);
+        await nested.set(ben, "boards/one/cards", "same", value);
+        await nested.set(ada, "boards/two/cards", "same", value);
+        await nested.set(ada, `boards/${longId}/cards`, longId, value);
+        await nested.set(ada, "staff", "secret", value);
+        await nested.set(ada, "notes/a/parts", "same", value, personal);
+        await nested.set(ben, "notes", "same", value, personal);
+        expect(await nested.list(ben, "boards/one/cards"))
+          .toMatchObject({documents: [{collection: "boards/one/cards", id: "same"}]});
+        expect(await nested.get(ben, `boards/${longId}/cards`, longId))
+          .toMatchObject({id: longId, value});
+        // The document `boards` stays separate from the collections below it.
+        await nested.delete(ada, "boards", "one");
+        expect(await nested.collections(ben)).toEqual([
+          {collection: "boards", documentCount: 0},
+          {collection: `boards/${longId}/cards`, documentCount: 1},
+          {collection: "boards/one/cards", documentCount: 1},
+          {collection: "boards/two/cards", documentCount: 1},
+        ]);
+        const forMember = {
+          personal: {documentBytes: 40, documentCount: 2},
+          shared: [
+            {collection: "boards", declared: true, ...none},
+            {collection: "boards/{board}/cards", declared: true, documentBytes: 60, documentCount: 3},
+          ],
+          total: {documentBytes: 120, documentCount: 6},
+        };
+        expect(await nested.measure(ben)).toMatchObject(forMember);
+        expect(await nested.as("member").measure(ada)).toMatchObject(forMember);
+        const staff = {collection: "staff", documentBytes: 20, documentCount: 1};
+        expect(await nested.measure(ada)).toMatchObject({
+          shared: [...forMember.shared, {...staff, declared: true}],
+        });
+        const card = z.object({author: z.string()}).loose()
+          .parse(await nested.get(ada, "boards/one/cards", "same"));
+        expect(await nested.identify(ben)).toEqual({role: "member", visitorId: card.author});
+
+        // A manager still finds the documents of a removed path.
+        await nested.declare(ada, {data: {collections: {}}, version: 2});
+        expect(await nested.measure(ben)).toMatchObject({shared: []});
+        expect(await nested.measure(ada)).toMatchObject({shared: [
+          {collection: "boards/{}/cards", declared: false, documentCount: 3},
+          {...staff, declared: false},
+        ]});
+      });
+
       test("RTM-005: a retry returns the result of the last write with its key, and never replaces a later write", async () => {
         const replica = await fixture.replica();
         const key = {idempotencyKey: "contract-write-key-1"};

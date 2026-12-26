@@ -56,6 +56,10 @@ Call `artifact_get` immediately before a write to obtain the current version ID.
 - `data_batch`: apply 1 to 50 writes completely or not at all. Use it to store initial documents, or when several documents must change together. Each write has `op`, `scope`, `collection`, `documentId`, and `expectedRevision`. `set` and `merge` have `value`. `replace_text` has `field`, `oldText`, and `newText`. If one write fails, correct the write at `error.index` and send the complete batch with a new key.
 - After `DATA_RATE_LIMITED` from a `data_*` tool, wait for `error.retryAfterSeconds` and repeat the call. Each entry of a batch counts as one write.
 - `data_replace_text`: replace one passage in a text field. `oldText` must occur exactly once, so add text around a passage that repeats.
+- `data_rules`: show the access levels, and what you can do. Call it before you write to the artifact of another person, and after `DATA_ACCESS_DENIED`.
+- `data_usage`: show the size of each collection and every limit. Call it before you write many documents, and after `DATA_QUOTA_EXCEEDED`.
+- `data_whoami`: show your role and your visitor ID, which is the `author` of your documents.
+- `asRole` with `member` or `public` gives a `data_*` tool the rules of a lower role. Use it with reads to test the declaration that you set. An allowed write is real, so delete a test document after the test.
 - `data_delete`: delete one document at the revision that you read. Do this only when the user asked for the deletion.
 - `artifact_restore_version`: make an existing saved version current. This restores an artifact version; it does not restore a server backup. When the user identifies the target relatively, such as "the older of the latest two," run `artifact_version_list` again immediately before the restore and confirm that the chosen version still has that relationship to the current version. An optimistic current-version guard alone does not preserve a relative description.
 - `artifact_delete`: use only for an explicit request to delete one artifact. Repeat the artifact name, server, and project before the destructive call. This does not delete the installation.

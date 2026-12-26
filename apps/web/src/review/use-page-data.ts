@@ -6,6 +6,8 @@ import {api, ApiError, type ArtifactRuntime} from "@/api/client";
 export interface PageDataSession {
   /** Store the answer of the person to the declaration that Review shows. */
   readonly answer: (granted: boolean, shareEmail?: boolean) => Promise<void>;
+  /** A manager uses the page with the rules of a member. */
+  readonly asMember: boolean;
   /** A page waits for the first answer of the person. */
   readonly asking: boolean;
   readonly error: Error | null;
@@ -19,6 +21,8 @@ export interface PageDataSession {
   readonly requireConsent: () => Promise<ArtifactRuntime | null>;
   /** The last declaration and answer that Review read, or null before that. */
   readonly runtime: ArtifactRuntime | null;
+  /** Start or end the use of the page as a member. The page opens again. */
+  readonly viewAsMember: (asMember: boolean) => void;
   /** Remove the question of a preview that closed. */
   readonly withdraw: () => void;
 }
@@ -45,6 +49,7 @@ export function usePageData(
   artifactId: string | null,
 ): PageDataSession {
   const [state, setState] = useState(initialState);
+  const [asMember, viewAsMember] = useState(false);
   const generation = useRef(0);
   const questionGeneration = useRef(0);
   const question = useRef<Promise<Accepted> | null>(null);
@@ -58,6 +63,7 @@ export function usePageData(
 
   useEffect(() => {
     setState(initialState);
+    viewAsMember(false);
     return () => {
       generation.current += 1;
       withdraw();
@@ -126,7 +132,7 @@ export function usePageData(
   }, [artifactId, load, projectId, runtime]);
 
   return useMemo(
-    () => ({...state, answer, load, requireConsent, withdraw}),
-    [answer, load, requireConsent, state, withdraw],
+    () => ({...state, answer, asMember, load, requireConsent, viewAsMember, withdraw}),
+    [answer, asMember, load, requireConsent, state, withdraw],
   );
 }
