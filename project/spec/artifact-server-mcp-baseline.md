@@ -331,6 +331,7 @@ Start with a small, explicit tool surface:
 | `artifact_set_runtime` | Set, replace, or remove the runtime declaration of an artifact, without creating a version or changing saved files. |
 | `data_list` | List the collections of the shared or the personal area, or one page of documents. |
 | `data_get` | Read one document with its revision. |
+| `data_query` | Return the documents of one collection that match conditions, in the order of a field. |
 | `data_write` | Create, replace, or merge into one document at an expected revision, with an idempotency key. |
 | `data_delete` | Delete one document at an expected revision. |
 | `artifact_version_list` | List immutable saved versions and their exact content addresses. Use `artifact_open` when a user needs an authorized browser address. |

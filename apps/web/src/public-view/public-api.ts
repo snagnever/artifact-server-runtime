@@ -42,10 +42,11 @@ async function read<Schema extends z.ZodType>(
   artifactId: string,
   path: string,
   schema: Schema,
+  options: Pick<RequestInit, "body" | "headers" | "method"> = {},
 ): Promise<z.infer<Schema>> {
   const response = await fetch(
     `/api/v1/public/artifacts/${encodeURIComponent(artifactId)}${path}`,
-    {cache: "no-store", credentials: "omit"},
+    {...options, cache: "no-store", credentials: "omit"},
   );
   const body: unknown = await response.json();
   if (!response.ok) {
@@ -68,7 +69,8 @@ export async function performPublicly(
   request: PageRequest,
 ): Promise<PageResult> {
   if (request.operation === "whoami") return {manager: false, visitorId: null};
-  const isRead = request.operation === "get" || request.operation === "list";
+  const isRead = request.operation === "get" || request.operation === "list" ||
+    request.operation === "query";
   if (!isRead || request.scope === "personal") {
     throw new PageRequestRefused("access_denied");
   }
@@ -79,6 +81,14 @@ export async function performPublicly(
       `${collection}/${encodeURIComponent(request.documentId)}`,
       documentSchema,
     );
+  }
+  if (request.operation === "query") {
+    const {cursor, limit, orderBy, where} = request;
+    return read(artifactId, `${collection}/query`, documentPageSchema, {
+      body: JSON.stringify({cursor, limit, orderBy, where}),
+      headers: {"Content-Type": "application/json"},
+      method: "POST",
+    });
   }
   const query = new URLSearchParams();
   if (request.cursor !== undefined) query.set("cursor", request.cursor);
