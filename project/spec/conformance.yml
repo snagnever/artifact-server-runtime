@@ -5572,7 +5572,8 @@ requirements:
       behavior: {id: AGT-008-B, description: "A comment and a reply arrive in one notice, a second claim does not return that notice after its report, and the threads stay open in the normal views."}
       failure: {id: AGT-008-F, description: "An agent that loses access gets no notice for later or waiting comments, its own comments create no notice, and an expired claim returns the notice to the queue once."}
     deployments: *all
-    status: specified
+    status: implementing
+    proof_gap: AGT-008-B and AGT-008-F pass over MCP on a local installation with SQLite, and a Chromium test sends a comment of a person in Review to an agent. The storage contract also passes on Postgres and on the local D1. Live deployments have no evidence.
     depends_on: [DSP-005, DSP-006, CMT-001, VIS-002]
     evidence: []
 

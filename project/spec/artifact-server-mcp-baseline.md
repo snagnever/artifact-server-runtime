@@ -337,6 +337,7 @@ Start with a small, explicit tool surface:
 | `template_list`, `template_get` | List the templates of a project, or read one with its files and its runtime declaration. |
 | `artifact_create_from_template` | Create an independent artifact from the current version of a template. |
 | `artifact_set_template` | Mark an artifact as a template with a description, or remove the mark. |
+| `artifact_watch`, `artifact_unwatch` | Start or end the notices about new comments on an artifact in the mailbox of the caller. |
 | `artifact_set_review_mode` | Set whether HTML Review opens the artifact in Annotate or Interact mode, without creating a version or changing saved files. |
 | `artifact_set_runtime` | Set, replace, or remove the runtime declaration of an artifact, without creating a version or changing saved files. |
 | `data_list` | List the collections of the shared or the personal area, or one page of documents. |

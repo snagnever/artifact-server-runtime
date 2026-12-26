@@ -147,11 +147,15 @@ The server includes no ready templates and no editor for documents or slides.
 
 - A new comment thread or a new reply after the subscription creates one notice. The caller's own comments create none.
 - The mailbox keeps one open notice for each artifact. More comments add to that notice until the agent claims it. A notice has a maximum of 100 comment references and then states that more comments exist.
-- `dispatch_inbox` returns a notice as an item of the kind `comment_notice`. The claim, the lease, and the report of a dispatch also apply to it. A claim that expires returns the notice to the queue.
+- `dispatch_inbox` returns a notice as an item of the kind `comment_notice`. The claim, the lease, and the report of a dispatch also apply to it. A claim that expires returns the notice to the queue, where it joins the comments that came later.
+- A mailbox holds one claim at a time. A dispatch that a person sent comes before a notice.
+- Each claim gives the notice a new ID. After a report with `delivered` or `failed`, the server deletes the notice.
 - A notice does not consume the threads. They stay in the normal views, unlike the threads of a dispatch that a person sends.
 - A notice contains thread IDs. The agent reads the text with `comment_get`, so the current access rules apply to each read.
-- The server checks access when it creates a notice and when the agent claims it. After the agent loses access, the server deletes the subscription and its open notice.
-- Deletion of the artifact or of the registered agent deletes the subscription.
+- The server checks access when it creates a notice and when the agent claims it. After the agent loses access, the server deletes the subscription and its notices. A later watch sees only later comments.
+- Deletion of the artifact or of the registered agent deletes the subscription. The server deletes a registered agent that did not read its mailbox for 7 days.
+- `artifact_watch` and `artifact_unwatch` set a state and need no idempotency key. One subscription more than the maximum fails with `WATCH_LIMIT_REACHED` (409).
+- A mailbox belongs to a service principal with the capability `agent:connect`, as for a dispatch. A watch also needs the right to read comments. An API key of a member has no mailbox.
 
 The server does not call the agent. The agent reads its mailbox, as decision 0021 requires.
 

@@ -51,6 +51,7 @@ const inboxAnswerSchema = z.object({
   agent: mailboxAgentSchema,
   claimed: z.object({
     dispatchId: z.string(),
+    kind: z.literal("dispatch"),
     message: z.string(),
     note: z.string().nullable(),
     projectId: z.string(),
@@ -64,6 +65,7 @@ const inboxAnswerSchema = z.object({
   inbox: z.array(z.object({
     createdAt: z.string(),
     id: z.string(),
+    kind: z.literal("dispatch"),
     note: z.string().nullable(),
     threadCount: z.number().int().positive(),
   }).strict()).nullable(),
@@ -186,12 +188,14 @@ describe("mailbox-tier dispatch inbox over MCP", () => {
       {
         createdAt: olderDispatch.createdAt,
         id: olderDispatch.id,
+        kind: "dispatch",
         note: olderDispatch.note,
         threadCount: 2,
       },
       {
         createdAt: youngerDispatch.createdAt,
         id: youngerDispatch.id,
+        kind: "dispatch",
         note: null,
         threadCount: 1,
       },

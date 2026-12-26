@@ -161,6 +161,17 @@ import {
 import {registerArtifactGuideTool} from "./artifact-guide-tool.js";
 import {registerUploadedFileTools} from "./uploaded-file-tools.js";
 import {
+  claimedNoticeProjection,
+  claimedNoticeSchema,
+  commentWatchCapability,
+  isNoticeId,
+  mailboxAgentNameSchema,
+  mailboxNotices,
+  registerCommentWatchTools,
+  waitingNoticeProjection,
+  waitingNoticeSchema,
+} from "./comment-watch-tools.js";
+import {
   registerArtifactTemplateTools,
   templateCapability,
   templateStateSchema,
@@ -514,7 +525,6 @@ async function collectCursorPages<T>(
   await collect(null);
   return collected;
 }
-const mailboxAgentNameSchema = z.string().trim().min(1).max(120);
 const mailboxDispatchIdSchema = z.string().min(1).max(200);
 const mailboxAnchorSchema = z.object({originalText: z.string()}).loose();
 const mailboxAgentSchema = z.object({
@@ -530,14 +540,20 @@ const mailboxAgentSchema = z.object({
   id: z.string(),
   kind: z.string(),
 }).strict();
-const mailboxInboxItemSchema = z.object({
+const mailboxDispatchItemSchema = z.object({
   createdAt: z.string(),
   id: z.string(),
+  kind: z.literal("dispatch"),
   note: z.string().nullable(),
   threadCount: z.number().int().positive(),
 }).strict();
-const mailboxClaimSchema = z.object({
+const mailboxInboxItemSchema = z.discriminatedUnion("kind", [
+  mailboxDispatchItemSchema,
+  waitingNoticeSchema,
+]);
+const mailboxDispatchClaimSchema = z.object({
   dispatchId: z.string(),
+  kind: z.literal("dispatch"),
   message: z.string(),
   note: z.string().nullable(),
   projectId: z.string(),
@@ -548,6 +564,10 @@ const mailboxClaimSchema = z.object({
     threadId: z.string(),
   }).strict()),
 }).strict();
+const mailboxClaimSchema = z.discriminatedUnion("kind", [
+  mailboxDispatchClaimSchema,
+  claimedNoticeSchema,
+]);
 const mailboxReportSchema = z.object({
   dispatchId: z.string(),
   state: z.enum([
@@ -838,6 +858,7 @@ export function createArtifactMcpServer(
         }).strict(),
         library: libraryCapability.schema,
         templates: templateCapability.schema,
+        commentWatch: commentWatchCapability.schema,
         publishing: z.object({
           acceptsInlineContent: z.literal(true),
           localPathTool: z.literal(false),
@@ -2599,9 +2620,30 @@ export function createArtifactMcpServer(
       .map((dispatch) => ({
         createdAt: dispatch.createdAt,
         id: dispatch.id,
+        kind: "dispatch" as const,
         note: dispatch.note,
         threadCount: dispatch.threadIds.length,
       }));
+  };
+
+  const notices = mailboxNotices(toolGroup);
+  registerCommentWatchTools(toolGroup, registerMailboxAgent);
+
+  /** End a claimed notice. Null if the ID names no notice of the caller. */
+  const reportMailboxNotice = async (
+    agent: RegisteredAgentRecord,
+    noticeId: string,
+    operation: "delivered" | "failed",
+  ): Promise<MailboxAnswer | null> => {
+    const mailbox = {agentId: agent.id, principal: identity.principal};
+    if (!await notices.report(mailbox, noticeId)) return null;
+    return {
+      agent: mailboxAgentProjection(agent),
+      claimed: null,
+      inbox: null,
+      operation,
+      report: {dispatchId: noticeId, state: operation},
+    };
   };
 
   /**
@@ -2756,14 +2798,14 @@ export function createArtifactMcpServer(
     {
       title: "Agent dispatch inbox",
       description:
-        "This caller's mailbox for annotation bundles a reviewer dispatched to it. list registers the caller as a passive mailbox-tier agent and shows its queued dispatches; claim takes the oldest queued dispatch and returns the rendered bundle message; delivered and failed report the outcome of a claimed dispatch. After reporting delivered, address every thread in the bundle: comment_reply with what you did, then comment_resolve.",
+        "This caller's mailbox for annotation bundles a reviewer dispatched to it, and for notices about new comments on artifacts from artifact_watch. list registers the caller as a passive mailbox-tier agent and shows its queued dispatches and notices; claim takes the oldest queued dispatch, or the oldest notice if no dispatch waits, and returns its message; delivered and failed report the outcome of a claimed item with its dispatchId. A claim lasts 5 minutes, and you hold one claim at a time. After reporting a dispatch delivered, address every thread in the bundle: comment_reply with what you did, then comment_resolve. A notice collects the new comments of one artifact and gets its dispatchId at the claim. Read its threads with comment_get, and report delivered to say that you read them; an answer is your choice. The server knows an ID only until its report or the end of its claim.",
       inputSchema: z.discriminatedUnion("operation", [
         z.object({
-          agentName: mailboxAgentNameSchema.nullable().default(null),
+          agentName: mailboxAgentNameSchema,
           operation: z.literal("list"),
         }).strict(),
         z.object({
-          agentName: mailboxAgentNameSchema.nullable().default(null),
+          agentName: mailboxAgentNameSchema,
           operation: z.literal("claim"),
         }).strict(),
         z.object({
@@ -2793,27 +2835,35 @@ export function createArtifactMcpServer(
           return {
             agent: mailboxAgentProjection(agent),
             claimed: null,
-            inbox: await listMailboxInbox(agent.id),
+            inbox: [
+              ...await listMailboxInbox(agent.id),
+              ...(await notices.list({
+                agentId: agent.id,
+                principal: identity.principal,
+              })).map(waitingNoticeProjection),
+            ],
             operation: "list",
             report: null,
           };
         }
         case "claim": {
           const agent = await registerMailboxAgent(input.agentName);
-          const dispatch = await runMcpApplicationEffect(
-            dependencies,
-            AgentDispatchService.use((agents) =>
-              agents.claimDispatch({
-                agentId: agent.id,
-                bumpHeartbeat: true,
-                principal: identity.principal,
-              })
-            ),
-          );
+          const mailbox = {agentId: agent.id, principal: identity.principal};
+          // A mailbox holds one claim at a time, and a person's dispatch
+          // comes before a notice.
+          const dispatch = await notices.holds(mailbox)
+            ? null
+            : await runMcpApplicationEffect(
+              dependencies,
+              AgentDispatchService.use((agents) =>
+                agents.claimDispatch({...mailbox, bumpHeartbeat: true})
+              ),
+            );
           if (dispatch === null) {
+            const notice = await notices.claim(mailbox);
             return {
               agent: mailboxAgentProjection(agent),
-              claimed: null,
+              claimed: notice === null ? null : claimedNoticeProjection(notice),
               inbox: null,
               operation: "claim",
               report: null,
@@ -2830,11 +2880,12 @@ export function createArtifactMcpServer(
             agent: mailboxAgentProjection(agent),
             claimed: {
               dispatchId: dispatch.id,
+              kind: "dispatch",
               message: renderBundleMessage(assembled.bundle, "mailbox"),
               note: dispatch.note,
               projectId: dispatch.projectId,
               threadIds: [...dispatch.threadIds],
-              threads: assembled.threads,
+              threads: [...assembled.threads],
             },
             inbox: null,
             operation: "claim",
@@ -2843,6 +2894,12 @@ export function createArtifactMcpServer(
         }
         case "delivered": {
           const agent = await requireRegisteredMailboxAgent();
+          const notice = await reportMailboxNotice(
+            agent,
+            input.dispatchId,
+            "delivered",
+          );
+          if (notice !== null) return notice;
           const dispatch = await runMcpApplicationEffect(
             dependencies,
             AgentDispatchService.use((agents) =>
@@ -2863,6 +2920,12 @@ export function createArtifactMcpServer(
         }
         default: {
           const agent = await requireRegisteredMailboxAgent();
+          const notice = await reportMailboxNotice(
+            agent,
+            input.dispatchId,
+            "failed",
+          );
+          if (notice !== null) return notice;
           const dispatch = await runMcpApplicationEffect(
             dependencies,
             AgentDispatchService.use((agents) =>
@@ -2993,6 +3056,7 @@ function capabilities(
     deployment: {mode},
     library: libraryCapability.value,
     templates: templateCapability.value,
+    commentWatch: commentWatchCapability.value,
     publishing: {
       acceptsInlineContent: true as const,
       localPathTool: false as const,
@@ -3105,24 +3169,8 @@ function linkedPublicationProjection(
 /** One dispatch_inbox answer; exactly one operation section is filled. */
 interface MailboxAnswer {
   readonly agent: ReturnType<typeof mailboxAgentProjection>;
-  readonly claimed: {
-    readonly dispatchId: string;
-    readonly message: string;
-    readonly note: string | null;
-    readonly projectId: string;
-    readonly threadIds: readonly string[];
-    readonly threads: readonly {
-      readonly artifactId: string;
-      readonly path: string | null;
-      readonly threadId: string;
-    }[];
-  } | null;
-  readonly inbox: readonly {
-    readonly createdAt: string;
-    readonly id: string;
-    readonly note: string | null;
-    readonly threadCount: number;
-  }[] | null;
+  readonly claimed: z.infer<typeof mailboxClaimSchema> | null;
+  readonly inbox: readonly z.infer<typeof mailboxInboxItemSchema>[] | null;
   readonly operation: "claim" | "delivered" | "failed" | "list";
   readonly report: {
     readonly dispatchId: string;
@@ -3156,14 +3204,16 @@ function mailboxSummary(answer: MailboxAnswer): string {
   switch (answer.operation) {
     case "claim":
       return answer.claimed === null
-        ? "The inbox is empty: no dispatch is queued for this mailbox agent."
+        ? "Nothing to claim: the inbox is empty, or you hold a claim that you did not report."
         : answer.claimed.message;
     case "delivered":
+      if (isNoticeId(answer.report?.dispatchId)) return "The notice is closed.";
       return `Dispatch ${answer.report?.dispatchId ?? ""} is delivered. Now address each thread: comment_reply with what you did, then comment_resolve.`;
     case "failed":
+      if (isNoticeId(answer.report?.dispatchId)) return "The notice is closed.";
       return `Dispatch ${answer.report?.dispatchId ?? ""} is failed and will not be redelivered.`;
     default:
-      return `The inbox holds ${answer.inbox?.length ?? 0} queued dispatch(es).`;
+      return `The inbox holds ${answer.inbox?.length ?? 0} waiting item(s).`;
   }
 }
 

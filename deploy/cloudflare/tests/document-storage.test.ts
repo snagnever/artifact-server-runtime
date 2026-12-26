@@ -10,6 +10,8 @@ import {
   ArtifactDataFixture,
   browserPerson,
 } from "../../../tests/support/artifact-data.js";
+import {defineCommentWatchContract} from
+  "../../../tests/support/comment-watch-contract.js";
 import {defineArtifactLibraryContract} from
   "../../../tests/support/artifact-library-contract.js";
 import {defineArtifactDocumentContract} from
@@ -103,6 +105,11 @@ definePagePresenceContract({
 });
 
 definePagePublicationContract({
+  name: "Cloudflare D1",
+  openStorage: openD1DocumentStorage,
+});
+
+defineCommentWatchContract({
   name: "Cloudflare D1",
   openStorage: openD1DocumentStorage,
 });

@@ -41,10 +41,12 @@ import {
   ArtifactManagementService,
 } from "../application/artifact-management.js";
 import type {ArtifactDataService} from "../application/artifact-data.js";
+import type {CommentWatchService} from "../application/comment-watch.js";
 import type {ArtifactTemplateService} from "../application/artifact-template.js";
 import type {ArtifactLibraryService} from "../application/artifact-library.js";
 import type {ArtifactLibraryRepository} from "../core/artifact-library.js";
 import {createArtifactLibraryLayer} from "./create-artifact-library-layer.js";
+import {createCommentWatchLayer} from "./create-comment-watch-layer.js";
 import {createArtifactTemplateLayer} from "./create-artifact-template-layer.js";
 import {createArtifactDataLayer} from "./create-artifact-data-layer.js";
 import {createPageCapabilityLayer} from "./create-page-capability-layer.js";
@@ -265,6 +267,7 @@ export function createApplicationLayer(
   | ArtifactDataService
   | ArtifactLibraryService
   | ArtifactTemplateService
+  | CommentWatchService
   | ArtifactPeopleService
   | PagePresenceService
   | UploadedFileService
@@ -1347,6 +1350,9 @@ export function createApplicationLayer(
   }).pipe(
     Layer.provideMerge(Layer.mergeAll(policyLayer, projectLayer, publishLayer)),
   );
+  const commentWatchLayer = createCommentWatchLayer(adapters).pipe(
+    Layer.provideMerge(Layer.mergeAll(policyLayer, projectLayer)),
+  );
   const templateLayer = createArtifactTemplateLayer({
     clock: adapters.clock,
     findRuntime: (projectId, artifactId) =>
@@ -1370,6 +1376,7 @@ export function createApplicationLayer(
     authenticationLayer,
     capabilityLayer,
     commentLayer,
+    commentWatchLayer,
     dataLayer,
     dispatchLayer,
     fileLayer,

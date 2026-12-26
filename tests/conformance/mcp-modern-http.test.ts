@@ -252,6 +252,8 @@ describe("modern MCP HTTP", () => {
       "comment_update",
       "comment_delete",
       "comment_clear",
+      "artifact_watch",
+      "artifact_unwatch",
       "dispatch_inbox",
     ]);
     expect(tools.some((tool) => tool.name.includes("inline"))).toBe(false);
