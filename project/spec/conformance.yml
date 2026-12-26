@@ -4574,7 +4574,7 @@ requirements:
 
   - id: SCP-002
     kind: exclusion
-    behavior: The first release has no custom PDF or office viewer, media conversion, adaptive streaming, thumbnailing, transcription, ZIP browsing, server-side document or Markdown conversion, standalone source-file highlighting, or binary-media comparison engine. Review renders declared Markdown in the browser (MDV-001).
+    behavior: The first release has no custom PDF or office viewer, media conversion, adaptive streaming, thumbnailing, transcription, ZIP browsing, server-side document or Markdown conversion, standalone source-file highlighting, or binary-media comparison engine. Review renders declared Markdown in the browser (MDV-001). Speech recognition and reading aloud use the browser of the person, and the server receives no audio (RTM-016, RTM-024).
     owner: product-core
     source: {file: artifact-server-product-spec.html, anchor: scope}
     acceptance:
@@ -4626,7 +4626,7 @@ requirements:
 
   - id: SCP-006
     kind: exclusion
-    behavior: Artifact Server does not automatically change firewalls or create a general-purpose tunnel into a customer's network.
+    behavior: Artifact Server does not automatically change firewalls or create a general-purpose tunnel into a customer's network. The server sends a request for a page only to the model provider and the MCP servers that the operator configured (RTM-022, RTM-023).
     owner: deployment
     source: {file: artifact-server-product-spec.html, anchor: scope}
     acceptance:
@@ -4639,7 +4639,7 @@ requirements:
 
   - id: SCP-007
     kind: exclusion
-    behavior: The server does not fetch arbitrary URLs supplied by a client as a publishing mechanism.
+    behavior: The server does not fetch arbitrary URLs supplied by a client as a publishing mechanism. A page, an artifact, or a client cannot supply an address for the model or for a connector (RTM-022, RTM-023).
     owner: publishing
     source: {file: artifact-server-product-spec.html, anchor: scope}
     acceptance:
@@ -5793,4 +5793,56 @@ requirements:
     deployments: *all
     status: specified
     depends_on: [RTM-013, AGT-003, VIS-002]
+    evidence: []
+
+  - id: RTM-022
+    kind: security
+    behavior: A page can ask the model provider that the operator configured, and the server counts the tokens under a limit for each person and for the installation.
+    owner: artifact-runtime
+    source: {file: artifact-runtime-services-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: RTM-022-B, description: "A page gets text in parts, a JSON value that matches its schema, and an answer about an image from a test provider, and the stored count is the count of the provider."}
+      failure: {id: RTM-022-F, description: "The key is absent from the page, each answer, the database, and the logs; a question above a limit does not reach the provider, also with several questions at the same time; without a provider or a declaration the call is refused."}
+    deployments: *all
+    status: specified
+    depends_on: [RTM-013, SEC-001]
+    evidence: []
+
+  - id: RTM-023
+    kind: security
+    behavior: A page can call the declared tools of an MCP server that the operator listed, with the account that each person connected.
+    owner: artifact-runtime
+    source: {file: artifact-runtime-services-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: RTM-023-B, description: "Two people connect different accounts of a test server, and the same page gets the data of each account; the person confirms a call that can change something."}
+      failure: {id: RTM-023-F, description: "A tool or a server without a declaration is refused before a request leaves, no answer or page has a token, a stored token does not work for another person, and a redirect or an authorization address on an unlisted private host gets no request."}
+    deployments: *all
+    status: specified
+    depends_on: [RTM-013, SEC-001, SCP-006]
+    evidence: []
+
+  - id: RTM-024
+    kind: behavior
+    behavior: A page can read text aloud and get text from speech with the functions of the browser, and the server receives no audio.
+    owner: artifact-runtime
+    source: {file: artifact-runtime-services-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: RTM-024-B, description: "In Review, a page starts and stops the speech output of the browser and shows the text of a recognized sentence."}
+      failure: {id: RTM-024-F, description: "Without a voice or without speech recognition, the page gets a clear state and still accepts typed text, and no request with audio or spoken text reaches the server."}
+    deployments: *all
+    status: specified
+    depends_on: [RTM-016]
+    evidence: []
+
+  - id: RTM-025
+    kind: behavior
+    behavior: A person can install an artifact as an application of the browser that opens the current version of that artifact in Review.
+    owner: artifact-runtime
+    source: {file: artifact-runtime-services-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: RTM-025-B, description: "Chromium offers the installation of two artifacts as two applications, and each application opens its own artifact in a window with the name and the icon of that artifact."}
+      failure: {id: RTM-025-F, description: "A person without access gets no manifest, title, or icon, no other page of the application origin offers an installation, and a removed artifact shows the answer for an unknown artifact."}
+    deployments: *all
+    status: specified
+    depends_on: [SEC-001, VIS-002]
     evidence: []

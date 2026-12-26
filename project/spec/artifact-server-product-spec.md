@@ -602,7 +602,7 @@ These items can change implementation cost or hosting viability and must be reso
 - Source-code builds or package installation.
 - Backend code, dedicated databases, server functions, or server-side rendering for an artifact. Decision 0038 allows one shared document store.
 - Custom PDF or office-document viewers.
-- Media conversion, adaptive streaming, thumbnails, or transcription.
+- Media conversion, adaptive streaming, thumbnails, or transcription by the server. Decision 0042 uses the speech functions of the browser.
 - ZIP extraction or archive browsing.
 - Server-side Markdown or document conversion, MDX execution, or syntax highlighting for standalone source files.
 - Image, PDF, audio, video, or archive comparison engines.
@@ -610,4 +610,4 @@ These items can change implementation cost or hosting viability and must be reso
 - General-purpose source-code hosting.
 - Arbitrary add-ons that run inside Artifact Server.
 - Automatic firewall changes or a general-purpose tunnel into the customer's network. An optional connector may expose only the paired Artifact Server service.
-- Server-side fetching of arbitrary URLs.
+- Server-side fetching of arbitrary URLs. Decisions 0040 and 0041 allow requests only to services that the operator configured.
