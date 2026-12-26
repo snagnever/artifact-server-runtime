@@ -57,7 +57,7 @@ const guides = {
   },
   files: {
     declaration:
-      '"files": {"read": "member", "write": "author"}. The levels are the ones of a shared collection. With write author, each person can delete only the files that they uploaded.',
+      '"files": {"read": "member", "write": "author"}. The levels are the ones of a shared collection. With write author, each person can delete only the files that they uploaded, and the owner and the administrators can delete each file.',
     interface: [
       "await window.artifactServer.files.upload(blob, {name}) stores one Blob or File in the artifact and returns {id, name, mediaType, size, sha256, author, createdAt}. name is optional for a File. The media type is blob.type.",
       "await window.artifactServer.files.list({cursor, limit}) returns {files, nextCursor} with the newest file first; limit is at most 200, and nextCursor is null at the end. await window.artifactServer.files.delete(id) returns {existed}.",
@@ -65,7 +65,7 @@ const guides = {
       "The default limits are 20 MiB for one file, 5,000 files, and 1 GiB for each artifact (100 MiB on Cloudflare). Above them, upload fails with too_large or quota_exceeded.",
       "Images, audio, video, PDF, and plain text open in the browser. Each other type only downloads. An SVG file with a script, an event attribute, or an external reference fails with file_refused.",
       "Without an account, a page can list and show files only if read is public, and upload and delete fail with access_denied.",
-      "An agent uses the same files with file_upload, file_list, file_read, file_copy, and file_delete.",
+      "An agent uses the same files with file_upload, file_list, file_read, file_copy, and file_delete. The author is then the visitor ID of the agent's principal, and profile.get returns its name only after that person accepted the declaration in Review.",
     ],
   },
 } satisfies Record<

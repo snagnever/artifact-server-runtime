@@ -46,11 +46,11 @@ export function registerUploadedFileTools(context: ToolGroupContext): void {
     {
       title: "Upload a file to an artifact",
       description:
-        "Plan the upload of one file, such as an image, to the uploaded files of an artifact. The runtime declaration must name the files capability. Then send the exact bytes in one request: PUT to uploadUrl with Authorization: Bearer <uploadGrant.token>. That request returns the file with its ID. The file does not exist before it. The grant works only for this file and until expiresAt; never print it. A page of the artifact shows the file at path. To change the files of a published version, use artifact_create_upload instead.",
+        "Plan the upload of one file, such as an image, to the uploaded files of an artifact. The runtime declaration must name the files capability. Then send the exact bytes in one request: PUT to uploadUrl with Authorization: Bearer <uploadGrant.token>. Other headers are not necessary. That request returns the file with its ID. The file does not exist before it. The grant works only for this file, one time, and until expiresAt; never print it. After an answer INVALID_INPUT, the bytes do not match the plan, and the same grant accepts the correct bytes. After FILE_REFUSED, the server does not accept the file: an SVG file must have no script, event attribute, or external reference. artifact_capabilities has the size limits. A page of the artifact shows the file at path. To change the files of a published version, use artifact_create_upload instead.",
       inputSchema: z.object({
         artifactId: artifactIdSchema,
         mediaType: z.string().min(1).max(200).describe("For example image/png."),
-        name: z.string().min(1).max(1_000).describe(
+        name: z.string().min(1).max(maximumFileNameLength).describe(
           `The file name without a path, at most ${maximumFileNameLength} characters.`,
         ),
         projectId: optionalProjectIdSchema,
@@ -157,7 +157,7 @@ export function registerUploadedFileTools(context: ToolGroupContext): void {
     {
       title: "Copy an uploaded file",
       description:
-        "Copy one uploaded file to the uploaded files of another artifact. The server uses the stored bytes. The copy has a new ID, and the source does not change. Both artifacts need the files capability. Each call makes a new copy, so check file_list before you retry.",
+        "Copy one uploaded file to the uploaded files of another artifact. The server uses the stored bytes. The copy has a new ID, and its author is the caller. The source does not change, and documents that refer to it are not copied. Both artifacts need the files capability. Each call makes a new copy, so check file_list before you retry.",
       inputSchema: oneFileSchema.extend({
         toArtifactId: artifactIdSchema.describe("The artifact that gets the copy."),
         toProjectId: optionalProjectIdSchema.describe(
@@ -183,7 +183,7 @@ export function registerUploadedFileTools(context: ToolGroupContext): void {
     {
       title: "Delete an uploaded file",
       description:
-        "Permanently delete one uploaded file. Its address stops working at once. The deletion of an absent file succeeds with existed false, so a retry is safe.",
+        "Permanently delete one uploaded file. The write level of the files capability applies, and with author, a caller who is not a manager can delete only its own files. Its address stops working at once. The deletion of an absent file succeeds with existed false, so a retry is safe.",
       inputSchema: oneFileSchema.strict(),
       outputSchema: z.object({existed: z.boolean()}).strict(),
       annotations: destructiveWriteAnnotations,
