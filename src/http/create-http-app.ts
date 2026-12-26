@@ -54,6 +54,10 @@ import {
 } from "../application/artifact-data.js";
 import {ArtifactRuntimeService} from "../application/artifact-runtime.js";
 import {
+  documentOrderDirections,
+  documentQueryOperators,
+} from "../application/document-query.js";
+import {
   type MakePublicLinkPrivateResult,
   PublicLinkAdministrationService,
   type PublicLinkInventoryPage,
@@ -311,6 +315,22 @@ const documentPageQuerySchema = z.object({
   cursor: z.string().optional(),
   limit: z.coerce.number().default(defaultDocumentPageSize),
 });
+// The document service is the authority for the limits of a query.
+const documentQueryFieldSchema = z.array(z.string());
+const queryDocumentsSchema = z.object({
+  cursor: z.string().nullable().default(null),
+  limit: z.number().default(defaultDocumentPageSize),
+  orderBy: z.object({
+    direction: z.enum(documentOrderDirections)
+      .default(documentOrderDirections.asc),
+    field: documentQueryFieldSchema,
+  }).strict().nullable().default(null),
+  where: z.array(z.object({
+    field: documentQueryFieldSchema,
+    op: z.enum(documentQueryOperators),
+    value: z.custom<Schema.Json>((value) => value !== undefined),
+  }).strict()).default([]),
+}).strict();
 const comparisonQuerySchema = z.object({
   fromVersionId: z.string().min(1).max(200),
   toVersionId: z.string().min(1).max(200),
@@ -935,6 +955,27 @@ export function createHttpApp(
     );
     return context.json({documents: page.documents, nextCursor: page.nextAfter});
   });
+
+  app.post(
+    `${publicArtifactRoute}/data/shared/:collection/query`,
+    boundedJsonBody,
+    async (context) => {
+      const query = queryDocumentsSchema.parse(await context.req.json());
+      return context.json(
+        await runHttpApplicationEffect(
+          context,
+          dependencies,
+          ArtifactDataService.use((data) =>
+            data.queryPublicDocuments({
+              ...query,
+              artifactId: context.req.param("artifactId"),
+              collection: context.req.param("collection"),
+            })
+          ),
+        ),
+      );
+    },
+  );
 
   app.get(
     `${publicArtifactRoute}/data/shared/:collection/:documentId`,
@@ -2574,6 +2615,27 @@ export function createHttpApp(
         ),
       ),
     ));
+
+  app.post(
+    `${artifactDataRoute}/:collection/query`,
+    boundedJsonBody,
+    async (context) => {
+      const query = queryDocumentsSchema.parse(await context.req.json());
+      return context.json(
+        await runHttpApplicationEffect(
+          context,
+          dependencies,
+          ArtifactDataService.use((data) =>
+            data.queryDocuments({
+              ...query,
+              ...requestedDocuments(context),
+              collection: context.req.param("collection"),
+            })
+          ),
+        ),
+      );
+    },
+  );
 
   app.on(
     ["PATCH", "PUT"],

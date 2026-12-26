@@ -9,6 +9,7 @@ import {
   type PageOperation,
   type PageResponse,
   type PageResult,
+  type QueryOptions,
 } from "./protocol.ts";
 
 /*
@@ -24,6 +25,9 @@ interface ListOptions {
   readonly limit?: number;
 }
 
+/** The options of a query. The last page of a query has a null cursor. */
+type PageQuery = Omit<QueryOptions, "cursor"> & {readonly cursor?: string | null};
+
 interface ChangeOptions {
   readonly expectedRevision?: number;
 }
@@ -36,6 +40,7 @@ interface Collection {
   readonly get: (documentId: string) => Promise<PageResult>;
   readonly list: (options?: ListOptions) => Promise<PageResult>;
   readonly merge: (documentId: string, value: JsonValue, options?: ChangeOptions) => Promise<PageResult>;
+  readonly query: (options?: PageQuery) => Promise<PageResult>;
   readonly set: (documentId: string, value: JsonValue, options?: ChangeOptions) => Promise<PageResult>;
 }
 
@@ -167,6 +172,15 @@ function createRuntime(send: SendRequest): PageRuntime {
         send({...target, cursor: cursor ?? undefined, limit, operation: "list"}),
       merge: (documentId, value, {expectedRevision} = {}) =>
         send({...target, documentId, expectedRevision, operation: "merge", value}),
+      query: ({cursor, limit, orderBy, where} = {}) =>
+        send({
+          ...target,
+          cursor: cursor ?? undefined,
+          limit,
+          operation: "query",
+          orderBy,
+          where,
+        }),
       set: (documentId, value, {expectedRevision} = {}) =>
         send({...target, documentId, expectedRevision, operation: "set", value}),
     };

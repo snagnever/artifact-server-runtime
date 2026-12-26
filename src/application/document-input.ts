@@ -83,7 +83,8 @@ export function mergeDocumentValue(
   return Object.fromEntries(merged);
 }
 
-function isJsonObject(value: Schema.Json): value is DocumentValue {
+/** Tell an object from an array and from each other JSON value. */
+export function isJsonObject(value: Schema.Json): value is DocumentValue {
   return Predicate.isObject(value);
 }
 
