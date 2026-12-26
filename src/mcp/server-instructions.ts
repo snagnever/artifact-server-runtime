@@ -16,7 +16,7 @@ const summary = [
 ];
 
 const workflow = [
-  "To publish, use artifact_publish_text for small text files that you write, artifact_edit_text to change passages of a published text file, and artifact_create_upload for files on disk, binary files, and more than 1 MiB. No tool accepts base64. Never replace a file with text from memory: read it with artifact_read_file first.",
+  "To publish, use artifact_publish_text for small text files that you write, artifact_edit_text to change passages of a published text file, and artifact_create_upload for files on disk, binary files, and more than 1 MiB. Before you write an HTML page, read artifact_guide. No tool accepts base64. Never replace a file with text from memory: read it with artifact_read_file first.",
   "Saved versions never change. Before you make a new version, call artifact_get and send its current version ID as expectedCurrentVersionId. On a conflict, inspect the new current version before you retry.",
   "Send a new idempotencyKey for each operation. Repeat a key only to retry the same input.",
   "Omit projectId only if the installation has one active project. Otherwise, choose one from project_list. artifact_capabilities shows the limits.",

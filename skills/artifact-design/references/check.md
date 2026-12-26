@@ -1,0 +1,45 @@
+# Check: look at the page before you give the link
+
+Correct HTML can still look wrong. Look at the published version, because Review blocks some things that work on your computer.
+
+## With a browser
+
+1. Publish the page and open the Review link. If Review asks you to sign in, use `artifact_open` and open its `browserUrl`. `links.version` needs a sign-in too. It shows the raw page, so it does not show the limits of Review and has no stored data. Do not give this address to the user.
+2. Wait until the page is ready: wait for an element or a text of the page, not for a fixed time.
+3. Capture an image at these three settings, and look at each image:
+   - 1280 px wide, light theme
+   - 1280 px wide, dark theme
+   - 400 px wide, one of the themes
+4. Read the browser console. A blocked script, font, or image appears there. One 401 message of Review itself is normal without a session.
+5. Use each control one time: buttons, filters, tabs, and links to sections. Use the Tab key to reach them.
+6. For a page with data, check the first visit, the state without documents, and a stored change after you open the page again.
+7. Correct the page, publish a new version, and look again at what you changed.
+
+Look for these problems in the images:
+
+- text that is cut, that overlaps, or that leaves its container
+- a horizontal scroll bar at 400 px
+- text that is hard to read in one theme, or a white box in the dark theme
+- a font that did not load
+- an empty area where an image or a chart must be
+- labels of a chart or a diagram that touch each other
+- one part that is much heavier than the others without a reason
+
+With Playwright, set the theme with `page.emulateMedia({colorScheme: "dark"})` and the width with `page.setViewportSize({width: 400, height: 800})`. In a script that finds elements, first look at the image or read the page, and then choose the selectors.
+
+## Without a browser
+
+You cannot see the page, so check the source and say this to the user:
+
+1. Read the published file with `artifact_read_file`. Do not check your memory of it.
+2. Find each `src`, `href`, `url(`, `@import`, and `fetch(`. Each one must point to a file of the same version, or to a `data:` address.
+3. Check that no script uses `localStorage`, `alert`, `confirm`, `prompt`, or a form submission.
+4. Check that each color comes from a variable, and that the dark theme sets each variable.
+5. Check that each fixed width is smaller than 400 px or is in a container that scrolls.
+6. Check that each ID in the script exists in the HTML.
+
+## Tell the user
+
+Give the Review link first. Then say in one or two sentences what you checked and what you did not check. For example: "I looked at it in light and dark themes and on a narrow screen. I did not test the vote with two people."
+
+Source: the sequence is adapted and changed from webapp-testing in github.com/anthropics/skills, Apache License 2.0.

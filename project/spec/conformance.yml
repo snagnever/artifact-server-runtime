@@ -5589,6 +5589,20 @@ requirements:
     depends_on: [MCP-004]
     evidence: []
 
+  - id: AGT-010
+    kind: behavior
+    behavior: An agent reads a short guide for one topic before it writes a page, and the guide describes what this server does.
+    owner: mcp
+    source: {file: agent-tools-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: AGT-010-B, description: "Without a topic, the tool lists every guide of the skill. With a topic, it returns the exact text of the skill in at most 8 KiB."}
+      failure: {id: AGT-010-F, description: "The tool refuses an unknown topic, and the examples in the guides use no resource or function that Review blocks."}
+    deployments: *all
+    status: implementing
+    proof_gap: AGT-010-B and AGT-010-F pass on a local installation. A browser test in Chromium checks the blocked functions that the guide names. Live deployments and other browsers have no evidence.
+    depends_on: [MCP-004, AGT-009]
+    evidence: []
+
   - id: RTM-008
     kind: behavior
     behavior: A query filters, sorts, and pages the documents of one collection with the same result on SQLite, Postgres, and D1.
