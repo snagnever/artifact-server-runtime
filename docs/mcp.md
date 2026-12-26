@@ -143,6 +143,19 @@ The new artifact gets the files, the runtime declaration, the review mode, and t
 
 Only the owner of an artifact, an administrator, or a service key with `artifact:manage:any` can change the mark. The mark does not change who can read the artifact. `artifact_get` returns the mark and the template of an artifact in `template`.
 
+### Learn about new comments
+
+`artifact_watch` subscribes the mailbox of the caller to the comments of an artifact. `artifact_unwatch` ends the subscription.
+
+1. Call `artifact_watch` with the `artifactId`.
+2. Call `dispatch_inbox` with `{"operation": "claim"}` from time to time. The server does not call the agent.
+3. If `claimed.kind` is `comment_notice`, read each thread with `comment_get`.
+4. Call `dispatch_inbox` with `{"operation": "delivered", "dispatchId": "ntc_…"}`.
+
+One notice collects the new comments and replies of one artifact until the claim. It names at most 100 comments, and `moreComments` says that the artifact has more. The caller's own comments create no notice, and the threads stay open for everyone. A claim that has no report in 5 minutes returns to the queue. Dispatches that a person sent come first.
+
+A mailbox can watch 100 artifacts. The subscription ends if the caller loses access to the artifact or does not use `dispatch_inbox` for 7 days. The mailbox needs a service API key with `agent:connect` and `artifact:read`. An API key of a member has no mailbox.
+
 ### Set the runtime declaration
 
 `artifact_set_runtime` sets, replaces, or removes the runtime declaration of an artifact. The declaration names shared collections with their access levels, and it can enable a personal area. Only the artifact's owner, an administrator, or a service key with `artifact:manage:any` can change it. `artifact_get` returns the declaration, its hash, and the use of the document quota. People in a browser session can read and write documents through the HTTP API after they accept the declaration. A page in Review can use the documents of its artifact with the script `/.artifactserver/runtime.js`. A person without an account can read `public` collections through the public link. See [Page data](./page-data.md). The HTTP equivalent is `PUT /api/v1/artifacts/:artifactId/runtime`. See the [artifact runtime specification](../project/spec/artifact-runtime-spec.md).
@@ -230,6 +243,7 @@ opens its raw immutable content. Agents should hand people the Review URL.
 | Projects | `project_list`, `project_create`, `project_rename`, `project_archive`, `project_unarchive` |
 | Folders | `folder_list`, `folder_create`, `folder_rename`, `folder_delete` |
 | Templates | `template_list`, `template_get`, `artifact_create_from_template`, `artifact_set_template` |
+| Comment notices | `artifact_watch`, `artifact_unwatch`; `dispatch_inbox` returns the notices |
 | Artifacts | `artifact_list`, `artifact_get`, `artifact_open`, `artifact_version_list`, `artifact_diff` |
 | Publication | `artifact_create_upload`, `artifact_commit_upload`, `artifact_publish_text`, `artifact_edit_text`, `artifact_copy_files` |
 | Management | `artifact_set_visibility`, `artifact_set_tags`, `artifact_set_folder`, `artifact_set_pinned`, `artifact_set_review_mode`, `artifact_set_runtime`, `artifact_restore_version`, `artifact_delete` |

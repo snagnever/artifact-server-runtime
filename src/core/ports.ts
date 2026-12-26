@@ -1,6 +1,7 @@
 import type {PageEvent, PresenceEntry, StoredPageEvent} from "./page-presence.js";
 import type {StoredUploadedFile, UploadedFilePosition} from "./uploaded-files.js";
 import type {TemplateSource} from "./artifact-template.js";
+import type {CommentWatchRepository} from "./comment-watch.js";
 import type {
   CollectionReference,
   DocumentAddress,
@@ -623,6 +624,8 @@ export interface ListAgentDispatches {
  * agent_unavailable failure, addressed inference) before shaping.
  */
 export interface AgentDispatchRepository {
+  /** The subscriptions of the mailboxes to artifact comments. */
+  readonly commentWatches: CommentWatchRepository;
   cancelDispatch(command: CancelAgentDispatch): Promise<AgentDispatchRecord>;
   /**
    * Claim the oldest queued dispatch. A heartbeat attempt (the first attempt
@@ -1193,6 +1196,7 @@ export interface Clock {
 export interface IdGenerator {
   agentDispatchId(): string;
   artifactId(): string;
+  commentNoticeId(): string;
   commentReplyId(): string;
   commentThreadId(): string;
   contentToken(): string;

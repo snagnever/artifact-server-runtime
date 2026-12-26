@@ -27,9 +27,11 @@ import {
 } from "../../../src/storage/uploaded-file-schema.js";
 import {artifactTemplateTableStatements} from
   "../../../src/storage/artifact-template-schema.js";
+import {commentWatchTableStatements} from
+  "../../../src/storage/comment-watch-schema.js";
 
 /** D1 schema revision required by the Cloudflare runtime. */
-export const requiredD1SchemaVersion = 25;
+export const requiredD1SchemaVersion = 26;
 
 /** SQL literal list of every action kind the ledger accepts. */
 const actionKindList = [
@@ -678,8 +680,11 @@ export async function migrateD1(
     await acceptCurrentActionsIfNeeded(database);
     await addArtifactDocumentsIfMissing(database);
     await database.batch(
-      [...artifactLibraryTableStatements, ...artifactTemplateTableStatements]
-        .map((statement) => database.prepare(statement)),
+      [
+        ...artifactLibraryTableStatements,
+        ...artifactTemplateTableStatements,
+        ...commentWatchTableStatements,
+      ].map((statement) => database.prepare(statement)),
     );
     await addPublishedByPageIfMissing(database);
   }

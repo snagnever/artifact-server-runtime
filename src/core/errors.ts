@@ -58,6 +58,7 @@ export const errorCodes = {
   projectSelectionRequired: "PROJECT_SELECTION_REQUIRED",
   runtimeNotDeclared: "RUNTIME_NOT_DECLARED",
   templateNotFound: "TEMPLATE_NOT_FOUND",
+  watchLimitReached: "WATCH_LIMIT_REACHED",
   textNotFound: "TEXT_NOT_FOUND",
   textNotUnique: "TEXT_NOT_UNIQUE",
   uploadClosed: "UPLOAD_CLOSED",
@@ -261,6 +262,12 @@ export class InvalidTemplateDescription
 /** A project has the maximum of folders or templates, or a person of pins. */
 export class LibraryLimitReached extends Schema.TaggedError<LibraryLimitReached>()(
   "LibraryLimitReached",
+  messageField,
+) {}
+
+/** A mailbox has the maximum of watched artifacts. */
+export class WatchLimitReached extends Schema.TaggedError<WatchLimitReached>()(
+  "WatchLimitReached",
   messageField,
 ) {}
 
@@ -637,6 +644,11 @@ export class ArtifactRepositoryFailure extends Schema.TaggedError<ArtifactReposi
       "findFolder",
       "listFolders",
       "listTemplates",
+      "claimCommentNotice",
+      "listCommentNotices",
+      "reportCommentNotice",
+      "unwatchArtifact",
+      "watchArtifact",
       "moveArtifact",
       "renameFolder",
       "setArtifactPin",
@@ -800,6 +812,7 @@ const artifactServerFailureSchema = Schema.Union([
   InvalidTemplateDescription,
   TemplateNotFound,
   LibraryLimitReached,
+  WatchLimitReached,
   FileNotEditable,
   InvalidFileInput,
   TextNotFound,
