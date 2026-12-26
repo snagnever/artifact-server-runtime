@@ -1,6 +1,6 @@
 # Artifact runtime capabilities
 
-**Status:** Version 2 of the declaration (`RTM-013`) and the person (`RTM-014`) are implemented. The other requirements are specified.
+**Status:** Queries (`RTM-008`), version 2 of the declaration (`RTM-013`), and the person (`RTM-014`) are implemented. Each other requirement of this document is specified.
 **Owner:** Artifact runtime
 **Companion documents:** [Artifact runtime data](./artifact-runtime-spec.md), [Agent tools](./agent-tools-spec.md), [Conformance ledger](./conformance.yml), [Decision 0039](./decisions/0039-agent-text-tools-and-page-capabilities.md)
 
@@ -26,11 +26,19 @@ This document extends [Artifact runtime data](./artifact-runtime-spec.md). The t
 - `op` is `eq`, `ne`, `lt`, `lte`, `gt`, `gte`, `in`, `contains`, or `exists`. `in` accepts 1 to 20 values. `contains` finds a value in an array.
 - `value` is a string of up to 1,024 characters, a finite number, a Boolean, or `null`. `exists` accepts a Boolean.
 - A comparison matches only values of the same JSON type. A field that is absent matches only `exists` with `false`. This rule also applies to `ne`.
-- Numbers compare as 64-bit floating-point numbers. Strings compare by their UTF-8 bytes.
+- Numbers compare as 64-bit floating-point numbers. Strings compare by code point, which is the order of their UTF-8 bytes.
+- A string sorts by its first 256 UTF-16 code units, because the cursor contains the last order value. Conditions compare the complete string.
 - The order of types is `null`, `false`, `true`, numbers, and strings. Documents with an object, an array, or no value in the order field come last in both directions. The document ID decides between equal values, in ascending order.
 - A cursor belongs to one query. The server refuses it with another query.
+- The server refuses an invalid query or cursor with `INVALID_DOCUMENT`.
 
-The page of results has the size limit of a list. The three databases return the same documents in the same order. A query needs the read access of the collection. No index exists, so a query reads up to all documents of the collection.
+The page of results has the size limit of a list. The three databases return the same documents in the same order. A query needs the read access of the collection.
+
+The server reads the collection in ID order, 1,000 documents or 1 MiB at a time, and compares the values itself. The JSON functions of SQLite and Postgres differ in their types and their text order, and Postgres refuses some valid characters. No index exists, so a query can read all documents of the collection. A query without `orderBy` stops when its page is full. The reads are not one snapshot: a document that changes during a query appears in one of its two states. A document whose order value changes between two pages can appear twice or not at all.
+
+On 2026-12-26, a query with an order over 12,000 documents of 4 KB took about 0.25 seconds on SQLite on a cloud machine. This is a measurement and not a limit.
+
+A query without an account makes at most 4 such reads. If more documents remain, it fails with `DOCUMENT_TOO_LARGE`. The public viewer uses `POST /api/v1/public/artifacts/:artifactId/data/shared/:collection/query`.
 
 ### Batch
 

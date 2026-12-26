@@ -18,6 +18,11 @@ import {
   parseDocumentId,
   parseDocumentValue,
 } from "./document-input.js";
+import {
+  type DocumentQuery,
+  type DocumentSelectionPage,
+  selectDocuments,
+} from "./document-query.js";
 import {parseIdempotencyKey} from "./idempotency-key.js";
 import {
   type ProjectManagementFailure,
@@ -87,6 +92,12 @@ export const maximumDocumentPageSize = 200;
 /** A page ends before its documents exceed this size, except the first one. */
 export const maximumDocumentPageBytes = 1024 * 1024;
 
+/** The documents that a query reads from the database at a time. */
+const queryReadSize = 1_000;
+
+/** The reads of a query without an account. Each one has at most 1 MiB. */
+const maximumPublicQueryReads = 4;
+
 /**
  * How often one change starts again after another write to the same document.
  * The random pause before each new attempt has a limit that doubles.
@@ -114,6 +125,18 @@ export interface ListDocumentsCommand
   readonly collection: string;
 }
 
+interface DocumentQueryRequest extends DocumentQuery {
+  /** Continue after the page that returned this cursor. */
+  readonly cursor: string | null;
+  readonly limit: number;
+}
+
+/** Selects one page of the documents in one collection that match a query. */
+export interface QueryDocumentsCommand
+  extends ReadArtifactDataCommand, DocumentQueryRequest {
+  readonly collection: string;
+}
+
 /** Selects one document. */
 export interface ReadDocumentCommand extends ReadArtifactDataCommand {
   readonly collection: string;
@@ -129,6 +152,10 @@ export interface ReadPublicCollectionCommand {
 /** Selects one page of the documents in one public collection. */
 export interface ListPublicDocumentsCommand
   extends ReadPublicCollectionCommand, DocumentPageRequest {}
+
+/** Selects the documents in one public collection that match a query. */
+export interface QueryPublicDocumentsCommand
+  extends ReadPublicCollectionCommand, DocumentQueryRequest {}
 
 /** Selects one document in one public collection. */
 export interface ReadPublicDocumentCommand extends ReadPublicCollectionCommand {
@@ -261,6 +288,20 @@ interface ArtifactDataOperations {
   readonly listPublicDocuments: (
     command: ListPublicDocumentsCommand,
   ) => Effect.Effect<DocumentPage, InvalidPagination | PublicDataFailure>;
+  /** Filter and sort the documents of one collection. */
+  readonly queryDocuments: (
+    command: QueryDocumentsCommand,
+  ) => Effect.Effect<DocumentSelectionPage, ArtifactDataFailure | InvalidPagination>;
+  /**
+   * Query a public collection without an account. It fails with
+   * `DocumentTooLarge` if the server must read too many documents.
+   */
+  readonly queryPublicDocuments: (
+    command: QueryPublicDocumentsCommand,
+  ) => Effect.Effect<
+    DocumentSelectionPage,
+    DocumentTooLarge | InvalidPagination | PublicDataFailure
+  >;
   readonly writeDocument: (
     command: WriteDocumentCommand,
   ) => Effect.Effect<
@@ -447,6 +488,69 @@ function makeArtifactDataService(
   );
 
   /**
+   * Read the collection in pages and collect the documents that match. If a
+   * document changes during the query, the query sees one of its two states.
+   */
+  const runQuery = Effect.fnUntraced(function*(
+    area: DocumentArea,
+    collection: string,
+    request: DocumentQueryRequest,
+    maximumReads: number,
+  ) {
+    yield* parsePageRequest({after: null, limit: request.limit});
+    const selection = yield* selectDocuments(
+      {artifactId: area.artifactId, collection, scope: area.scope},
+      request,
+      {...request, maximumBytes: maximumDocumentPageBytes},
+    );
+    let after = selection.startAfter;
+    let found = after !== null;
+    for (let reads = 1;; reads += 1) {
+      const {documents, hasMore} = yield* repository.listDocuments({
+        after,
+        area,
+        collection,
+        limit: queryReadSize,
+        maximumBytes: maximumDocumentPageBytes,
+      });
+      for (const {document} of documents) selection.offer(document);
+      found ||= documents.length > 0;
+      if (!hasMore || selection.isComplete()) {
+        return {found, page: selection.page()};
+      }
+      if (reads === maximumReads) {
+        return yield* new DocumentTooLarge({
+          message:
+            "The collection is too large for a query without an account. Use a list.",
+        });
+      }
+      after = documents.at(-1)?.document.id ?? null;
+    }
+  });
+
+  const queryDocuments = Effect.fn("ArtifactDataService.queryDocuments")(
+    function*(command: QueryDocumentsCommand) {
+      const {artifact} = yield* requireReadableArtifact(command);
+      const area = yield* documentArea(command);
+      const collection = yield* parseCollectionName(command.collection);
+      const permissions = permissionsFor(
+        command,
+        artifact,
+        yield* requireRuntime(command.principal, artifact),
+      );
+      yield* requireRead(command.scope, permissions);
+      const {found, page} = yield* runQuery(
+        area,
+        collection,
+        command,
+        Number.POSITIVE_INFINITY,
+      ).pipe(Effect.catchTag("DocumentTooLarge", Effect.die));
+      if (!permissions.declared && !found) return yield* notDeclared(command.scope);
+      return page;
+    },
+  );
+
+  /**
    * Admit a read without an account. The public link and the declaration are
    * read again for each request, so a change of one of them applies at once.
    */
@@ -481,6 +585,19 @@ function makeArtifactDataService(
     const collection = yield* parseCollectionName(command.collection);
     const page = yield* parsePageRequest(command);
     return yield* readPage(yield* requirePublicArea(command), collection, page);
+  });
+
+  const queryPublicDocuments = Effect.fn(
+    "ArtifactDataService.queryPublicDocuments",
+  )(function*(command: QueryPublicDocumentsCommand) {
+    const collection = yield* parseCollectionName(command.collection);
+    const {page} = yield* runQuery(
+      yield* requirePublicArea(command),
+      collection,
+      command,
+      maximumPublicQueryReads,
+    );
+    return page;
   });
 
   const getPublicDocument = Effect.fn("ArtifactDataService.getPublicDocument")(
@@ -614,6 +731,8 @@ function makeArtifactDataService(
     listCollections,
     listDocuments,
     listPublicDocuments,
+    queryDocuments,
+    queryPublicDocuments,
     writeDocument,
   });
 }

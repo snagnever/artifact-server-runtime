@@ -1,6 +1,7 @@
 import {afterAll, beforeAll, describe, expect, test} from "vitest";
 import {z} from "zod";
 
+import type {DocumentQuery} from "../../src/application/document-query.js";
 import type {PutArtifactDocument} from "../../src/core/ports.js";
 import {ArtifactDataFixture, browserPerson} from "./artifact-data.js";
 import type {DocumentStorage} from "./document-storage.js";
@@ -40,6 +41,82 @@ const writtenSchema = z.object({
   revision: z.number(),
   updatedAt: z.string(),
 }).strict();
+
+const queryPageSchema = z.object({
+  documents: z.array(z.object({id: z.string()}).loose()),
+  nextCursor: z.string().nullable(),
+}).strict();
+
+/** Values of each JSON type in one field, and texts that databases sort differently. */
+const queryValues = {
+  absent: {other: 1},
+  array: {field: ["red", 7, null], nested: {deep: 2}},
+  emoji: {field: "\u{1F600}"},
+  empty: {field: ""},
+  false: {field: false},
+  lower: {field: "a"},
+  minus: {field: -1.5},
+  nul: {field: "a\u0000b"},
+  null: {field: null},
+  object: {field: {"0": "zero"}, nested: {deep: 10}},
+  private: {field: "\uFFFD"},
+  seven: {field: 7, nested: {deep: 1}},
+  text7: {field: "7"},
+  true: {field: true},
+  upper: {field: "B"},
+} as const;
+
+const inFieldOrder =
+  "null false true minus seven empty text7 upper lower nul private emoji";
+const withoutOrder = "absent array object";
+const field = ["field"];
+
+/** Each query with the IDs that every database must return. */
+const queryCases = [
+  {expected: Object.keys(queryValues).join(" ")},
+  {expected: `${inFieldOrder} ${withoutOrder}`, orderBy: {direction: "asc", field}},
+  {
+    expected: `${inFieldOrder.split(" ").toReversed().join(" ")} ${withoutOrder}`,
+    orderBy: {direction: "desc", field},
+  },
+  {expected: "seven", where: [{field, op: "eq", value: 7}]},
+  {expected: "text7", where: [{field, op: "eq", value: "7"}]},
+  {expected: "null", where: [{field, op: "eq", value: null}]},
+  {expected: "nul", where: [{field, op: "eq", value: "a\u0000b"}]},
+  {expected: "minus", where: [{field, op: "ne", value: 7}]},
+  {expected: "true", where: [{field, op: "ne", value: false}]},
+  {expected: "minus", where: [{field, op: "lt", value: 7}]},
+  {expected: "minus seven", where: [{field, op: "lte", value: 7}]},
+  {expected: "emoji private", where: [{field, op: "gt", value: "b"}]},
+  {expected: "lower nul", where: [
+    {field, op: "gte", value: "a"},
+    {field, op: "lt", value: "b"},
+  ]},
+  {expected: "null seven true", where: [
+    {field, op: "in", value: [7, true, null, "none"]},
+  ]},
+  {expected: "array", where: [{field, op: "contains", value: "red"}]},
+  {expected: "array", where: [{field, op: "contains", value: null}]},
+  {expected: "", where: [{field, op: "contains", value: "7"}]},
+  {expected: "absent", where: [{field, op: "exists", value: false}]},
+  {expected: "", where: [{field: ["field", "1"], op: "exists", value: true}]},
+  {expected: "object", where: [{field: ["field", "0"], op: "eq", value: "zero"}]},
+  {expected: "", where: [{field: ["constructor"], op: "exists", value: true}]},
+  {expected: "seven array object absent emoji empty", orderBy: {
+    direction: "asc",
+    field: ["nested", "deep"],
+  }, where: [{field: ["$id"], op: "in", value: [
+    "absent",
+    "array",
+    "emoji",
+    "empty",
+    "object",
+    "seven",
+  ]}]},
+  {expected: "upper true text7", orderBy: {direction: "desc", field: ["$id"]}, where: [
+    {field: ["$id"], op: "gt", value: "seven"},
+  ]},
+] satisfies readonly (Partial<DocumentQuery> & {readonly expected: string})[];
 
 /** One database product that must store documents with the same results. */
 export interface ArtifactDocumentContract {
@@ -255,6 +332,56 @@ export function defineArtifactDocumentContract(
         expect(await fixture.list(ada, "large", {...personal, after: "4"}))
           .toMatchObject({documents: [{id: "5"}], nextAfter: null});
         await expectExactCounters();
+      });
+
+      /** Read each page of a query, three documents at a time. */
+      const queriedIds = async (
+        query: Partial<DocumentQuery>,
+        cursor?: string,
+      ): Promise<readonly string[]> => {
+        const options = {...personal, ...query, limit: 3};
+        const page = queryPageSchema.parse(await fixture.query(
+          ada,
+          "queries",
+          cursor === undefined ? options : {...options, cursor},
+        ));
+        const ids = page.documents.map(({id}) => id);
+        return page.nextCursor === null
+          ? ids
+          : [...ids, ...await queriedIds(query, page.nextCursor)];
+      };
+
+      test("RTM-008: a query gives the same documents in the same order for every operator, type, and direction", async () => {
+        await Promise.all(Object.entries(queryValues).map(([id, value]) =>
+          fixture.set(ada, "queries", id, value, personal)
+        ));
+        const results = await Promise.all(queryCases.map(async ({expected, ...query}) => ({
+          expected,
+          ids: (await queriedIds(query)).join(" "),
+          query,
+        })));
+        expect(results).toEqual(
+          queryCases.map(({expected, ...query}) => ({expected, ids: expected, query})),
+        );
+      });
+
+      test("RTM-008: a query reads every document of a collection with many documents, and ends a page before 1 MiB", async () => {
+        const large = "x".repeat(200 * 1024);
+        await Promise.all(idsFrom("n", 9).map((id, index) =>
+          fixture.set(ada, "heavy", id, {large, rank: 9 - index}, personal)
+        ));
+        const byRank = {field: ["rank"], direction: "asc"} as const;
+        const first = queryPageSchema.parse(
+          await fixture.query(ada, "heavy", {...personal, orderBy: byRank}),
+        );
+        expect(first.documents.map(({id}) => id)).toEqual(["n8", "n7", "n6", "n5", "n4"]);
+        const second = queryPageSchema.parse(await fixture.query(ada, "heavy", {
+          ...personal,
+          cursor: first.nextCursor ?? "",
+          orderBy: byRank,
+        }));
+        expect(second.documents.map(({id}) => id)).toEqual(["n3", "n2", "n1", "n0"]);
+        expect(second.nextCursor).toBeNull();
       });
 
       test("RTM-005: a retry returns the result of the last write with its key, and never replaces a later write", async () => {

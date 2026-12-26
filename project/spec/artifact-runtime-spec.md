@@ -174,6 +174,7 @@ A person without an account uses these routes on the application origin, under `
 | `GET /` | Read `{id, name, pageUrl}`. `pageUrl` is the address of the current version. |
 | `GET /data/shared/:collection` | List documents of a `public` collection. |
 | `GET /data/shared/:collection/:documentId` | Read one document of a `public` collection. |
+| `POST /data/shared/:collection/query` | Query a `public` collection within the limit for reads without an account. |
 
 The routes ignore each credential, so a signed-in person gets the same answers. No other method and no list of collections exists there. An artifact without a public link gives the answer for an unknown artifact. The server reads the public link and the declaration for each request.
 
@@ -201,6 +202,7 @@ Other failures reach the page as `failed`, without the server message. The page 
 | `artifact_set_runtime` | Set or remove the declaration. |
 | `data_list` | List collections or one page of documents. |
 | `data_get` | Read one document. |
+| `data_query` | Filter and sort the documents of one collection. See [runtime capabilities](./artifact-runtime-capabilities-spec.md#query). |
 | `data_write` | Replace a document or merge into it. |
 | `data_delete` | Delete one document. |
 
@@ -280,7 +282,7 @@ Artifacts without a declaration keep their current policy. The policy does not s
 - The viewer shows the version address in a sandboxed frame. The page keeps the origin of its version. It cannot navigate the viewer.
 - The page script offers a port without a key, because the review frame did not mount the page. The viewer accepts a port only from its own frame and from the origin of the version. Each other port is refused.
 - A page that opens another page of the same version connects again. The new port replaces the earlier one.
-- `list` and `get` work for `public` collections. `whoami` returns `{visitorId: null, manager: false}`. Each other operation, and each other declared collection, fails with `access_denied`.
+- `list`, `query`, and `get` work for `public` collections. `whoami` returns `{visitorId: null, manager: false}`. Each other operation, and each other declared collection, fails with `access_denied`.
 - The viewer sends no cookie. A signed-in person is anonymous there, so the viewer needs no consent.
 - The viewer keeps no copy after the artifact stops being public. An open page then gets `unavailable` for each request.
 

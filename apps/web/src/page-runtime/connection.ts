@@ -32,6 +32,8 @@ const expectedRevision = z.number().int().nonnegative().optional();
 // A schema for JSON would drop a `__proto__` member and recurse into any depth.
 const documentValue = z.custom<JsonValue>((value) => value !== undefined);
 
+const queryField = z.array(z.string().max(64)).max(4);
+
 const pageRequestSchema = z.discriminatedUnion("operation", [
   z.object({id: requestIdSchema, operation: z.literal("whoami")}).strict(),
   z.object({id: requestIdSchema, operation: z.literal("capabilities")}).strict(),
@@ -52,6 +54,22 @@ const pageRequestSchema = z.discriminatedUnion("operation", [
     id: requestIdSchema,
     limit: z.number().int().positive().optional(),
     operation: z.literal("list"),
+  }).strict(),
+  z.object({
+    ...collectionTarget,
+    cursor: z.string().max(4_096).optional(),
+    id: requestIdSchema,
+    limit: z.number().int().positive().optional(),
+    operation: z.literal("query"),
+    orderBy: z.object({
+      direction: z.enum(["asc", "desc"]).optional(),
+      field: queryField,
+    }).strict().optional(),
+    where: z.array(z.object({
+      field: queryField,
+      op: z.enum(["contains", "eq", "exists", "gt", "gte", "in", "lt", "lte", "ne"]),
+      value: documentValue,
+    }).strict()).max(10).optional(),
   }).strict(),
   z.object({...documentTarget, id: requestIdSchema, operation: z.literal("get")}).strict(),
   z.object({

@@ -211,6 +211,7 @@ describe("modern MCP HTTP", () => {
       "artifact_set_runtime",
       "data_list",
       "data_get",
+      "data_query",
       "data_write",
       "data_delete",
       "data_profiles",

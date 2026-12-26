@@ -50,6 +50,7 @@ await personal("drafts").merge("current", {text: "Hello"});
 | --- | --- |
 | `get(id)` | One document: `{id, collection, value, revision, author, createdAt, updatedAt}`. |
 | `list({limit, cursor})` | `{documents, nextCursor}`. `nextCursor` is `null` on the last page. A page has 100 documents by default and at most 200. |
+| `query({where, orderBy, limit, cursor})` | `{documents, nextCursor}` with the documents that match. See [Find documents](#find-documents). |
 | `set(id, value, {expectedRevision})` | `{id, collection, revision, updatedAt}`. It replaces the value. |
 | `merge(id, value, {expectedRevision})` | The same result as `set`. `null` deletes a member. |
 | `delete(id, {expectedRevision})` | `{existed}`. |
@@ -58,7 +59,30 @@ await personal("drafts").merge("current", {text: "Hello"});
 - `expectedRevision` is optional. Send the revision that the page read to detect a change by another person. Send `0` if the document must not exist.
 - `author` and `visitorId` are IDs that apply to one artifact. Without the `profile` capability, the page receives no name and no email address. It never receives an account ID.
 - In a collection with `write` `author`, a person can create a document with any free ID. For one vote for each person, use `visitorId` as the ID and count only documents where `id` equals `author`.
-- A page receives no change automatically. Call `list` again to read new documents.
+- A page receives no change automatically. Call `list` or `query` again to read new documents.
+
+## Find documents
+
+`query` returns the documents that match every condition in `where`, in the order of `orderBy`:
+
+```js
+const {documents, nextCursor} = await shared("tasks").query({
+  where: [
+    {field: ["status"], op: "eq", value: "open"},
+    {field: ["due"], op: "lt", value: "2027-01-01"},
+  ],
+  orderBy: {field: ["due"], direction: "asc"},
+  limit: 20,
+});
+```
+
+- `field` is a list of 1 to 4 keys, from the outside to the inside of the value: `["address", "city"]`. `["$id"]`, `["$author"]`, `["$createdAt"]`, and `["$updatedAt"]` select a field of the document itself.
+- `op` is `eq`, `ne`, `lt`, `lte`, `gt`, `gte`, `in`, `contains`, or `exists`. `in` needs an array of 1 to 20 values. `contains` finds one value in a stored array. `exists` needs `true` or `false`.
+- A condition matches only a value of the same JSON type. The text `"7"` does not match the number `7`. A missing field matches only `exists` with `false`, and it does not match `ne`.
+- The order is `null`, `false`, `true`, numbers, then texts. Documents without such a value come last in both directions, so leave out an unknown date instead of writing `null`. Documents with the same value, and all documents without `orderBy`, are in the order of their ID. A text sorts by its first 256 characters.
+- Dates sort correctly as ISO 8601 text, for example `2027-01-31`.
+- Send `nextCursor` as `cursor` with the same `where` and `orderBy` to read the next page. If a document changes between two pages, it can appear twice or not at all.
+- A query has at most 10 conditions. It can read every document of the collection, so a large collection takes more time.
 
 ## Use capabilities
 
@@ -100,7 +124,7 @@ A person without an account can read a collection with `read` `public`:
 2. Give the artifact a public link.
 3. Share the artifact link, `/artifacts/:artifactId`. It opens the public viewer at `/view/:artifactId`.
 
-In the viewer, a page can call `list` and `get` for `public` collections. `whoami` returns `{visitorId: null, manager: false}`, also for a signed-in person. Each other operation fails with `access_denied`, so show the controls that write only if `visitorId` is not `null`. Open links to other sites in a new tab with `target="_blank"`.
+In the viewer, a page can call `list`, `query`, and `get` for `public` collections. `query` fails with `too_large` if the collection has more than about 4,000 documents or 4 MiB. `whoami` returns `{visitorId: null, manager: false}`, also for a signed-in person. Each other operation fails with `access_denied`, so show the controls that write only if `visitorId` is not `null`. Open links to other sites in a new tab with `target="_blank"`.
 
 Everyone who has the link can read each document of a `public` collection. If you remove the public link, the viewer and its data stop.
 
@@ -119,7 +143,7 @@ A failed promise has an error with one of these codes in `code`:
 | `not_found` | The document does not exist. |
 | `conflict` | `expectedRevision` is not the current revision. |
 | `quota_exceeded` | The artifact has no space for the write. |
-| `too_large` | The document or the request is too large. |
+| `too_large` | The document or the request is too large, or a query in the public viewer must read too many documents. |
 | `invalid_request` | A name, an ID, a value, or an option is not valid. |
 | `failed` | Another failure occurred. |
 

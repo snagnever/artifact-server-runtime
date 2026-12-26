@@ -11,6 +11,7 @@ import {
   type ReadDocumentCommand,
 } from "../../src/application/artifact-data.js";
 import {ArtifactManagementService} from "../../src/application/artifact-management.js";
+import type {DocumentQuery} from "../../src/application/document-query.js";
 import {ArtifactRuntimeService} from "../../src/application/artifact-runtime.js";
 import {StagedUploadService} from "../../src/application/staged-upload.js";
 import type {DocumentLimits} from "../../src/core/artifact-data.js";
@@ -267,6 +268,28 @@ export class ArtifactDataFixture {
       collection,
       limit: options.limit ?? 100,
       scope: options.scope ?? documentScopes.shared,
+    })));
+  }
+
+  query(
+    principal: Principal,
+    collection: string,
+    options: {
+      readonly cursor?: string;
+      readonly limit?: number;
+      readonly orderBy?: DocumentQuery["orderBy"];
+      readonly scope?: ReadDocumentCommand["scope"];
+      readonly where?: DocumentQuery["where"];
+    } = {},
+  ) {
+    return this.#useDocuments(principal, ArtifactDataService.use((data) => data.queryDocuments({
+      ...this.#target(principal),
+      collection,
+      cursor: options.cursor ?? null,
+      limit: options.limit ?? 100,
+      orderBy: options.orderBy ?? null,
+      scope: options.scope ?? documentScopes.shared,
+      where: options.where ?? [],
     })));
   }
 

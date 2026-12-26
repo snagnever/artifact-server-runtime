@@ -86,11 +86,34 @@ export type PageResult =
   | {readonly existed: boolean}
   | {readonly manager: boolean; readonly visitorId: string | null};
 
+/** One condition of a query. */
+export interface QueryCondition {
+  readonly field: readonly string[];
+  readonly op: "contains" | "eq" | "exists" | "gt" | "gte" | "in" | "lt" | "lte" | "ne";
+  readonly value: JsonValue;
+}
+
+/** Which documents a query returns. The server checks every part of it. */
+export interface QueryOptions {
+  readonly cursor?: string | undefined;
+  readonly limit?: number | undefined;
+  readonly orderBy?: {
+    readonly direction?: "asc" | "desc" | undefined;
+    readonly field: readonly string[];
+  } | undefined;
+  readonly where?: readonly QueryCondition[] | undefined;
+}
+
 /** One request without its ID. */
 export type PageOperation =
   | {readonly operation: "capabilities" | "profile.me" | "whoami"}
   | {readonly operation: "profile.find"; readonly text: string}
   | {readonly operation: "profile.get"; readonly visitorIds: readonly string[]}
+  | (QueryOptions & {
+    readonly collection: string;
+    readonly operation: "query";
+    readonly scope: "personal" | "shared";
+  })
   | {
     readonly collection: string;
     readonly cursor?: string | undefined;
