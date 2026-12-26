@@ -25,6 +25,9 @@ patchedDependencies:
   '@plannotator/ui@0.31.0':
     hash: 4a3b7b8cfd2b2a63bda76fb0d56a6f7b16b56c51d9f976aa454bc9aadbabb575
     path: apps/web/patches/plannotator-ui-0.31.0.patch
+  miniflare@5.20260811.1-alpha:
+    hash: ef16d2491b8866b825c517411d4c45dae5651000d358c9ae5fb15a6a3b344db1
+    path: deploy/cloudflare/patches/miniflare-5.20260811.1-alpha.patch
 
 importers:
 
@@ -14886,7 +14889,7 @@ snapshots:
 
   mimic-response@3.1.0: {}
 
-  miniflare@5.20260811.1-alpha(@types/node@26.6.0):
+  miniflare@5.20260811.1-alpha(patch_hash=ef16d2491b8866b825c517411d4c45dae5651000d358c9ae5fb15a6a3b344db1)(@types/node@26.6.0):
     dependencies:
       '@cspotcode/source-map-support': 0.8.1
       sharp: 0.35.6(@types/node@26.6.0)
@@ -16992,7 +16995,7 @@ snapshots:
       '@cloudflare/unenv-preset': 2.16.1(unenv@2.0.0-rc.24)(workerd@1.20260811.1)
       blake3-wasm: 2.1.5
       esbuild: 0.28.1
-      miniflare: 5.20260811.1-alpha(@types/node@26.6.0)
+      miniflare: 5.20260811.1-alpha(patch_hash=ef16d2491b8866b825c517411d4c45dae5651000d358c9ae5fb15a6a3b344db1)(@types/node@26.6.0)
       path-to-regexp: 6.3.0
       unenv: 2.0.0-rc.24
       workerd: 1.20260811.1
@@ -17010,7 +17013,7 @@ snapshots:
       '@cloudflare/unenv-preset': 2.16.1(unenv@2.0.0-rc.24)(workerd@1.20260811.1)
       blake3-wasm: 2.1.5
       esbuild: 0.28.1
-      miniflare: 5.20260811.1-alpha(@types/node@26.6.0)
+      miniflare: 5.20260811.1-alpha(patch_hash=ef16d2491b8866b825c517411d4c45dae5651000d358c9ae5fb15a6a3b344db1)(@types/node@26.6.0)
       path-to-regexp: 6.3.0
       unenv: 2.0.0-rc.24
       workerd: 1.20260811.1

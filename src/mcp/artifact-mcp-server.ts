@@ -212,6 +212,9 @@ const runtimeCapabilitiesSchema = z.object({
   }).strict().exactOptional().describe(
     "Review uses the device for the page, and the page gets only the results that the person accepted.",
   ),
+  comments: z.object({}).strict().exactOptional().describe(
+    "The page opens the comment field of Review or proposes a comment, and the person posts each one. The page cannot read comments.",
+  ),
   downloads: z.object({}).strict().exactOptional().describe(
     "The page offers files, and the person confirms each one before Review saves it.",
   ),
