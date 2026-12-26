@@ -5817,7 +5817,8 @@ requirements:
       behavior: {id: RTM-024-B, description: "In Review, a page starts and stops the speech output of the browser and shows the text of a recognized sentence."}
       failure: {id: RTM-024-F, description: "Without a voice or without speech recognition, the page gets a clear state and still accepts typed text, and no request with audio or spoken text reaches the server."}
     deployments: *all
-    status: specified
+    status: implementing
+    proof_gap: RTM-024-B and RTM-024-F pass in Chromium with a speech output and a speech recognition of the test. A manual check on December 26, 2026 measured the sound of a local voice in Chromium 159 on Linux, in Review and at a public address. Other browsers, other systems, and live deployments have no evidence.
     depends_on: [RTM-016]
     evidence: []
 

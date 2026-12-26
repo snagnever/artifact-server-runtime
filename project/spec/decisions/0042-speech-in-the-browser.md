@@ -37,4 +37,8 @@ cost for each minute, but the operator must run one more program.
 - Some browsers have no speech recognition. The page must accept typed text.
 - A browser can send speech or text to a service of its vendor.
 - The page cannot save the audio that it reads aloud.
-- The test machine has no voice, so the sound has no automatic proof.
+- Chromium continues to read after Review removes the frame of the page. Review
+  then cancels the reading. This also ends a reading of another page in the same
+  Review window, such as the second page of a comparison.
+- The automatic tests use a speech output of the test. The sound has only a manual
+  check, with a local voice on Linux.

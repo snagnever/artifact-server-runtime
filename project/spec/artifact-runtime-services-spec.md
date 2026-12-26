@@ -1,6 +1,6 @@
 # Artifact runtime services
 
-**Status:** Specified. No external service is a part of this document.
+**Status:** Speech in the browser (`RTM-024`) is implemented. Each other requirement of this document is specified. No external service is a part of this document.
 **Owner:** Artifact runtime
 **Companion documents:** [Runtime capabilities](./artifact-runtime-capabilities-spec.md), [Artifact runtime data](./artifact-runtime-spec.md), [Conformance ledger](./conformance.yml), decisions [0040](./decisions/0040-page-questions-to-an-agent.md), [0041](./decisions/0041-connectors-for-a-page.md), [0042](./decisions/0042-speech-in-the-browser.md), and [0043](./decisions/0043-artifact-as-a-browser-application.md)
 
@@ -63,7 +63,8 @@ A page sends a question to an agent of the person, and the agent answers through
 - `device.listen` (`RTM-016`) stays the way to get text from speech.
 - A page reads text aloud with `window.speechSynthesis`. This function exists in the page frame, and it needs no capability, no consent, and no server.
 - The voices come from the browser and the operating system. A voice with `localService: false` sends the text to a service of its vendor. The guide for agents tells the page to prefer a local voice.
-- A page must hide its button if `speechSynthesis` is absent or has no voice.
+- A page must hide its button if `speechSynthesis` is absent or has no voice. The voices can arrive after the page loads.
+- Review ends the reading when the person leaves the page or opens another version. Chromium does not do this for a removed frame.
 - The server receives and stores no audio, and it calls no speech provider.
 
 ## Application

@@ -229,6 +229,47 @@ With `"device": {"use": ["camera", "microphone", "speech", "motion"]}`, Review u
 - `declined` means that the person or the browser refused. `unavailable` means that the browser or the device does not have the function. A computer usually has no motion sensor. Give another way to enter the data.
 - A browser gives the camera and the microphone only to an HTTPS address and to `localhost`.
 
+### Read text aloud
+
+A page reads text aloud with `window.speechSynthesis`, a function of the browser. It needs no capability and no consent, and Artifact Server receives no text and no audio.
+
+```html
+<button id="read" type="button" hidden>Read aloud</button>
+<button id="stop" type="button" hidden>Stop</button>
+<p id="text">Good morning.</p>
+<script>
+  const speech = window.speechSynthesis;
+  const read = document.getElementById("read");
+  const stop = document.getElementById("stop");
+  const findVoice = () => {
+    const voices = speech.getVoices().filter(({lang}) => lang.startsWith("en"));
+    return voices.find(({localService}) => localService) ?? voices[0];
+  };
+  const showRead = () => { read.hidden = findVoice() === undefined; };
+  if (speech) {
+    showRead();
+    speech.addEventListener("voiceschanged", showRead);
+  }
+  read.addEventListener("click", () => {
+    const part = new SpeechSynthesisUtterance(document.getElementById("text").textContent);
+    part.voice = findVoice();
+    part.lang = part.voice.lang;
+    part.addEventListener("start", () => { stop.hidden = false; });
+    part.addEventListener("end", () => { stop.hidden = true; });
+    part.addEventListener("error", () => { stop.hidden = true; });
+    speech.cancel();
+    speech.speak(part);
+  });
+  stop.addEventListener("click", () => speech.cancel());
+</script>
+```
+
+- The voices come from the browser and the operating system. The list can be empty when the page loads, and some computers have no voice. Keep the text visible.
+- A voice with `localService` `false` sends the text to a service of its vendor. The example prefers a local voice.
+- `speak` works only after the person selects something in the page.
+- `cancel` causes an `error` event and no `end` event.
+- Review ends the reading when the person leaves the page.
+
 ## Share data without an account
 
 A person without an account can read a collection with `read` `public`:
