@@ -4,7 +4,7 @@ Correct HTML can still look wrong. Look at the published version, because Review
 
 ## With a browser
 
-1. Publish the page and open the Review link. If Review asks you to sign in, use `artifact_open` and open its `browserUrl`. `links.version` needs a sign-in too. It shows the raw page, so it does not show the limits of Review and has no stored data. Do not give this address to the user.
+1. Publish the page and open the Review link. If Review asks you to sign in, use `artifact_open` and open its `browserUrl`. The address works one time: keep the same browser context, or call `artifact_open` again. `links.version` needs a sign-in too. It shows the raw page, so it does not show the limits of Review and has no stored data. Do not give this address to the user.
 2. Wait until the page is ready: wait for an element or a text of the page, not for a fixed time.
 3. Capture an image at these three settings, and look at each image:
    - 1280 px wide, light theme

@@ -65,7 +65,12 @@ For a new artifact, `artifact_commit_upload` accepts `target.reviewMode` as `ann
 | --- | --- |
 | `pages` | What a page can load, and what Review blocks. |
 | `design` | Design system of the project, colors, type, layout, themes, accessibility, and words. |
+| `themes` | Six sets of colors and type, for light and dark. |
+| `charts` | Form, title, and colors of a chart. |
+| `diagrams` | When to draw a diagram, and how to make it in SVG. |
 | `check` | How to look at the published page before the user gets its link. |
+
+`palette_check` calculates whether the colors of a chart or of text work on one background. It checks the contrast of WCAG 2.2, and the difference between the colors for typical vision and for three types of color vision deficiency.
 
 The guides are in English. They tell the agent to write the page in the language of the user. The same texts are the skill [`artifact-design`](../skills/artifact-design/SKILL.md), for an agent that can install skills. The skill names the sources of adapted text and their license.
 
@@ -204,7 +209,7 @@ opens its raw immutable content. Agents should hand people the Review URL.
 
 | Group | Tools |
 | --- | --- |
-| Discovery | `artifact_capabilities`, `artifact_guide` |
+| Discovery | `artifact_capabilities`, `artifact_guide`, `palette_check` |
 | Projects | `project_list`, `project_create`, `project_rename`, `project_archive`, `project_unarchive` |
 | Folders | `folder_list`, `folder_create`, `folder_rename`, `folder_delete` |
 | Artifacts | `artifact_list`, `artifact_get`, `artifact_open`, `artifact_version_list`, `artifact_diff` |
