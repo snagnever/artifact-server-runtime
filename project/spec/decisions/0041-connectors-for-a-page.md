@@ -1,43 +1,50 @@
-# 0041: A page can call MCP tools with the account of the person
+# 0041: A page calls no connector now
 
-**Status:** Proposed. The operator must choose who adds a server.
+**Status:** Accepted
 **Date:** December 26, 2026
 
-Clarifies SCP-006 and SCP-007. Recorded as RTM-023. The contract is in the
-[runtime services spec](../artifact-runtime-services-spec.md#connectors).
+Keeps SCP-006 and SCP-007 without a change. The status of the page functions is
+in the [runtime services spec](../artifact-runtime-services-spec.md#not-included).
 
 ## Decision
 
-The operator lists remote MCP servers. Each person connects a listed server
-with their own account. A page calls only the tools that its declaration names.
-The server keeps the tokens encrypted and makes the calls.
+A page cannot call an MCP server or another external service. The server
+sends no request for a page. No requirement and no code prepares this function.
 
-## Choices of the operator
+Vitor made this choice on December 26, 2026: connectors are a future
+suggestion.
 
-| Option | What it needs | Effect |
-| --- | --- | --- |
-| A list of the operator, with the account of each person (recommended) | A list, an encryption key, and sometimes a client ID for a server | Requests leave only to listed hosts |
-| Each person adds an address | The same key, and a filter for private addresses and changed DNS answers | A person can make the server call an unknown host |
-| One account for the installation | One credential for each server | Each person acts as the same account |
-| No connectors now | Nothing | Plan PR 29 waits |
+## The way that exists
+
+An agent reads the data with its own connectors and writes it in the documents
+of the page with `data_write`. The page shows the data of the last write, and
+live updates (`RTM-012`) show a new write in an open page.
+
+The data is not current at each opening. An agent must write it again. All
+persons who can read the document see the data of the account of the agent.
 
 ## Why
 
-A page has no network access, and it must not have a token. The server is then
-the only place that can call another service. A list of hosts keeps SCP-006: the
-server is not a proxy for an arbitrary host.
+Connectors need a sign-in for each person, and the server must keep tokens. That
+is the largest cost of this phase, and the present use does not need it.
 
-One shared account would hide who made a change in the other service. It would
-also give a person data that their own account cannot read.
+## Future suggestion: connectors
 
-Local MCP servers of a person are outside this decision. The server cannot
-start or reach a program on the computer of the person.
+A later decision can add this function. The study of December 26, 2026 found:
 
-## Limits
-
-- Client ID Metadata Documents need a public HTTPS address. A local
-  installation needs a client ID from the operator or Dynamic Client
-  Registration, which is deprecated.
-- `readOnlyHint` comes from the listed server. A server with a false hint
-  avoids the confirmation. The operator decides which servers to trust.
-- A person who can read the database and the encryption key can read the tokens.
+- **Who adds a server:** the operator lists remote MCP servers, and each person
+  connects their own account. A list keeps SCP-006, because the server is then
+  not a proxy for an arbitrary host. An address from a person needs a filter for
+  private addresses and changed DNS answers. One shared account would hide who
+  made a change, and it would show data that a person cannot read.
+- **What a page calls:** only the tools that its declaration names. A tool
+  without `readOnlyHint: true` needs a confirmation each time. A server with a
+  false hint avoids the confirmation.
+- **Tokens:** the server encrypts each token with a key of the operator, for one
+  person, one server, and one issuer. No page, log, or result has a token.
+- **Sign-in:** the MCP version `2026-07-28` prefers Client ID Metadata Documents,
+  which need a public HTTPS address of the installation. It marks Dynamic Client
+  Registration as deprecated. A local installation then needs a client ID from
+  the operator.
+- **Local MCP servers:** the server cannot start or reach a program on the
+  computer of a person.

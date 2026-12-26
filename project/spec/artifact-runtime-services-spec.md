@@ -1,12 +1,12 @@
 # Artifact runtime services
 
-**Status:** The application (`RTM-025`) and the questions to the agent (`RTM-022`) are specified. The connectors (`RTM-023`) and speech in the browser (`RTM-024`) are proposed: the operator has not made the choices in decisions 0041 and 0042. The ledger lists all four as `specified`. No code for the connectors starts before the choice.
+**Status:** Specified. No external service is a part of this document.
 **Owner:** Artifact runtime
 **Companion documents:** [Runtime capabilities](./artifact-runtime-capabilities-spec.md), [Artifact runtime data](./artifact-runtime-spec.md), [Conformance ledger](./conformance.yml), decisions [0040](./decisions/0040-page-questions-to-an-agent.md), [0041](./decisions/0041-connectors-for-a-page.md), [0042](./decisions/0042-speech-in-the-browser.md), and [0043](./decisions/0043-artifact-as-a-browser-application.md)
 
 ## Outcome
 
-A page asks the agent of the person a question, calls a tool with the account of the person, and reads text aloud. A person installs an artifact as an application of the browser. The page receives no key and no token.
+A page asks the agent of the person a question and reads text aloud. A person installs an artifact as an application of the browser. The server calls no external service, and it needs no key.
 
 This document extends [Runtime capabilities](./artifact-runtime-capabilities-spec.md). The declaration, the consent request, the confirmations, and the errors of that document apply here.
 
@@ -14,18 +14,12 @@ This document extends [Runtime capabilities](./artifact-runtime-capabilities-spe
 {
   "version": 2,
   "capabilities": {
-    "questions": {},
-    "connectors": {"servers": [{"server": "tracker", "tools": ["list_issues", "create_issue"]}]}
+    "questions": {}
   }
 }
 ```
 
-| Capability | Needs a configuration of the operator | Confirmation each time | Public viewer |
-| --- | --- | --- | --- |
-| `questions` | No. The person connects an agent. | Yes | Not available |
-| `connectors` | Yes | For each tool that can change something | Not available |
-
-If the operator did not configure connectors, their calls fail with `unavailable`. `artifact_capabilities` states whether connectors are configured. It never states a key, an address, or a token.
+The capability `questions` needs a consent and a confirmation each time. It is not available in the public viewer. Speech and the application need no capability.
 
 ## Questions to the agent
 
@@ -64,55 +58,6 @@ A page sends a question to an agent of the person, and the agent answers through
 - The page learns about an answer through the request of the live updates (`RTM-012`), usually after about one second.
 - An agent that reads its mailbox only when a person asks it to does so needs that request. Review states this.
 
-A model provider that answers immediately is a future suggestion in [decision 0040](./decisions/0040-page-questions-to-an-agent.md#future-suggestion-a-model-provider). It is not specified.
-
-## Connectors
-
-A connector is a remote MCP server that the operator listed. Each person connects it with their own account. A page calls only the tools that its declaration names.
-
-| Page call | Result |
-| --- | --- |
-| `connectors.status()` | The declared servers, and whether the person connected each one. |
-| `connectors.connect(server)` | Opens the connection window of Review. |
-| `connectors.describe(server)` | The declared tools, with their descriptions and input schemas. |
-| `connectors.call(server, tool, arguments)` | The result of the tool, up to 1 MiB. |
-
-- The declaration names up to 5 servers and up to 20 tools for each server. An unknown server is valid in the declaration, and its calls fail with `unavailable`.
-- A tool without `readOnlyHint: true` needs a confirmation each time. Review shows the server, the tool, and the exact arguments.
-- A tool that the declaration does not name fails with `not_declared`. The server refuses it before a request leaves.
-- The arguments have a limit of 256 KiB. One call has a maximum time of 60 seconds. One person can make 60 calls per minute.
-- A call that needs an answer from the person during its execution fails with `failed`. This version does not support such calls.
-- The result is untrusted content. The page must show text as text.
-
-### Configuration
-
-`ARTIFACT_SERVER_CONNECTORS_FILE` names a JSON file with up to 20 servers. Each entry has `name`, `title`, `url`, and optional `clientId`, `clientSecretFile`, and `scopes`. `ARTIFACT_SERVER_CONNECTOR_KEY` or `_FILE` has a key of 32 random bytes in base64. If a server is listed and the key is absent, the application does not start.
-
-- The server sends requests only to a listed address and to the authorization server that this address names. It follows no redirect to another host.
-- The authorization server must have an HTTPS address. The server refuses a private, loopback, or metadata address, unless the operator listed the same host.
-- No page, artifact, HTTP client, or MCP client can add an address.
-
-### Authorization
-
-The server is an MCP client of the version `2026-07-28`, with OAuth 2.1, PKCE, and the resource parameter.
-
-1. It uses the `clientId` of the operator, if one exists.
-2. If not, it uses a Client ID Metadata Document at `/.well-known/artifactserver/connector-client.json`. This needs a public HTTPS address of the installation.
-3. If not, it uses Dynamic Client Registration. The MCP specification marks it as deprecated.
-4. If none works, the connection fails, and Review asks the person to tell the operator.
-
-- An installation on a local address cannot use the second way, because the authorization server cannot read the document.
-- The callback checks `state`, `iss`, and the session of the person who started the connection.
-- A credential belongs to one person, one listed server, and one issuer. A change of the issuer deletes it.
-
-### Tokens
-
-- The server encrypts each token with AES-256-GCM. The person, the server, and the issuer are authenticated data, so a row cannot serve another person.
-- No page, Review response, MCP result, log, or export has a token. An administrator cannot read or use the token of another person.
-- The connection ends when the person ends it, when an administrator removes the person, or when the operator removes the server from the list. The server deletes the row and tries to revoke the token.
-- A backup has the encrypted rows and not the key. A restore with another key asks each person to connect again.
-- The action ledger records a connection, its end, and each call that needed a confirmation. It has the server and the tool, and not the arguments.
-
 ## Speech in the browser
 
 - `device.listen` (`RTM-016`) stays the way to get text from speech.
@@ -139,13 +84,20 @@ A person installs an artifact as an application of the browser. It opens in its 
 
 A page needs no capability for this function, and it cannot start the installation.
 
+## Not included
+
+These functions are future suggestions. This document does not specify them, and no code prepares them.
+
+- A model provider that answers immediately, with a limit: [decision 0040](./decisions/0040-page-questions-to-an-agent.md#future-suggestion-a-model-provider).
+- Connectors that call an MCP server with the account of the person: [decision 0041](./decisions/0041-connectors-for-a-page.md#future-suggestion-connectors). An agent can write data from its own connectors in the documents of the page.
+- A speech provider: [decision 0042](./decisions/0042-speech-in-the-browser.md).
+
 ## Conformance
 
 | ID | Contract | Plan |
 | --- | --- | --- |
 | `RTM-022` | Send a question of a page to the agent of the person, and return the answer. | PR 28, after PR 25 |
-| `RTM-023` | Call declared tools with the account of the person. | PR 29 |
 | `RTM-024` | Read text aloud and recognize speech without a server. | PR 30 |
 | `RTM-025` | Install an artifact as an application of the browser. | PR 31 |
 
-The tests use a test agent and a local MCP server with OAuth. They do not prove the behavior of a real service.
+The tests of `RTM-022` use a test agent. The identifier `RTM-023` is not in use.

@@ -4626,7 +4626,7 @@ requirements:
 
   - id: SCP-006
     kind: exclusion
-    behavior: Artifact Server does not automatically change firewalls or create a general-purpose tunnel into a customer's network. The server sends a request for a page only to the MCP servers that the operator configured (RTM-023).
+    behavior: Artifact Server does not automatically change firewalls or create a general-purpose tunnel into a customer's network.
     owner: deployment
     source: {file: artifact-server-product-spec.html, anchor: scope}
     acceptance:
@@ -4639,7 +4639,7 @@ requirements:
 
   - id: SCP-007
     kind: exclusion
-    behavior: The server does not fetch arbitrary URLs supplied by a client as a publishing mechanism. A page, an artifact, or a client cannot supply an address for a connector (RTM-023).
+    behavior: The server does not fetch arbitrary URLs supplied by a client as a publishing mechanism.
     owner: publishing
     source: {file: artifact-server-product-spec.html, anchor: scope}
     acceptance:
@@ -5806,19 +5806,6 @@ requirements:
     deployments: *all
     status: specified
     depends_on: [RTM-012, RTM-020, DSP-005]
-    evidence: []
-
-  - id: RTM-023
-    kind: security
-    behavior: A page can call the declared tools of an MCP server that the operator listed, with the account that each person connected.
-    owner: artifact-runtime
-    source: {file: artifact-runtime-services-spec.md, anchor: conformance}
-    acceptance:
-      behavior: {id: RTM-023-B, description: "Two people connect different accounts of a test server, and the same page gets the data of each account; the person confirms a call that can change something."}
-      failure: {id: RTM-023-F, description: "A tool or a server without a declaration is refused before a request leaves, no answer or page has a token, a stored token does not work for another person, and a redirect or an authorization address on an unlisted private host gets no request."}
-    deployments: *all
-    status: specified
-    depends_on: [RTM-013, SEC-001, SCP-006]
     evidence: []
 
   - id: RTM-024
