@@ -20,6 +20,8 @@ const publicArtifactSchema = z.object({
   id: z.string(),
   name: z.string(),
   pageUrl: z.url(),
+  /** The address in Review if a part of the page needs a sign-in. */
+  reviewUrl: z.url().nullable(),
 }).strict();
 
 /** The public artifact that the viewer shows. */

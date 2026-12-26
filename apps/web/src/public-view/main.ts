@@ -45,7 +45,7 @@ const pagePermissions = [
 ];
 
 function showPage(artifact: PublicArtifact): void {
-  const {name, pageUrl} = artifact;
+  const {name, pageUrl, reviewUrl} = artifact;
   const frame = document.createElement("iframe");
   frame.allowFullscreen = true;
   frame.sandbox.add(...pagePermissions);
@@ -82,7 +82,24 @@ function showPage(artifact: PublicArtifact): void {
 
   frame.src = pageUrl;
   document.title = name;
-  document.body.replaceChildren(question, frame);
+  document.body.replaceChildren(
+    ...reviewUrl === null ? [] : [signInNotice(reviewUrl)],
+    question,
+    frame,
+  );
+}
+
+/** Tell the person where the page has the data that the viewer refuses. */
+function signInNotice(reviewUrl: string): HTMLElement {
+  const notice = document.createElement("p");
+  notice.className = "sign-in-notice";
+  const link = document.createElement("a");
+  link.href = reviewUrl;
+  link.textContent = "Open in Review";
+  // Another site can embed the viewer, but not Review.
+  link.target = "_top";
+  notice.append("Some data of this page needs a sign-in. ", link);
+  return notice;
 }
 
 async function start(): Promise<void> {

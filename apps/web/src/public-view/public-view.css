@@ -23,6 +23,14 @@ iframe {
   padding: 2rem;
 }
 
+.sign-in-notice {
+  border-bottom: 1px solid GrayText;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  margin: 0;
+  padding: 0.5rem 1rem;
+}
+
 .download-question {
   border-bottom: 1px solid GrayText;
   font-size: 0.875rem;

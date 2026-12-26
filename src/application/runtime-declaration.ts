@@ -3,6 +3,7 @@ import {createHash} from "node:crypto";
 import {Effect, Predicate, Schema, SchemaIssue} from "effect";
 
 import {
+  declaredCapabilities,
   type HashedRuntimeDeclaration,
   type RuntimeCapabilities,
   type RuntimeCapabilityName,
@@ -56,6 +57,23 @@ export const publicViewerCapabilities: readonly RuntimeCapabilityName[] = [
   "downloads",
   "files",
 ];
+
+/**
+ * Whether the declaration has a part that the public viewer refuses, such as a
+ * collection for members. A person gets it only in Review, after a sign-in.
+ */
+export function needsSignIn(declaration: RuntimeDeclaration | null): boolean {
+  if (declaration === null) return false;
+  const {files, ...capabilities} = declaredCapabilities(declaration);
+  const areas = Object.values(declaration.data.collections);
+  if (files !== undefined) areas.push(files);
+  return declaration.data.personal
+    || areas.some(({read, write}) =>
+      read !== runtimeReadLevels.public || write !== runtimeWriteLevels.manager
+    )
+    // The viewer saves files, and it has no panel that a page can open.
+    || Object.keys(capabilities).some((name) => name !== "downloads" && name !== "interface");
+}
 
 const collectionAccessSchema = Schema.Struct({
   read: Schema.Literals([

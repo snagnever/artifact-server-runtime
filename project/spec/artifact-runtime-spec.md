@@ -298,13 +298,15 @@ Artifacts without a declaration keep their current policy. The policy does not s
 
 ## Public viewer
 
-`/view/:artifactId` on the application origin shows the current version of an artifact with a public link. It needs no account. The artifact links `/artifacts/:artifactId` and `/review/:artifactId` open the viewer if the declaration has a `public` collection. If it has none, the three addresses open the version address, which has no bridge. An artifact without a public link gets the answer for an unknown artifact.
+`/view/:artifactId` on the application origin shows the current version of an artifact with a public link. It needs no account. The artifact links `/artifacts/:artifactId` and `/review/:artifactId` open the viewer if a person without an account can use a part of the declaration, or if a part needs a sign-in. Otherwise the three addresses open the version address, which has no bridge. An artifact without a public link gets the answer for an unknown artifact.
 
 - The viewer shows the version address in a sandboxed frame. The page keeps the origin of its version. It cannot navigate the viewer.
 - The page script offers a port without a key, because the review frame did not mount the page. The viewer accepts a port only from its own frame and from the origin of the version. Each other port is refused.
 - A page that opens another page of the same version connects again. The new port replaces the earlier one.
 - `list`, `query`, and `get` work for `public` collections. `whoami` returns `{visitorId: null, manager: false}`. Each other operation, and each other declared collection, fails with `access_denied`.
 - The viewer sends no cookie. A signed-in person is anonymous there, so the viewer needs no consent.
+- A part needs a sign-in if the viewer refuses it: a personal area, a collection that members or authors can write, a collection without `read` `public`, or a capability that works only in Review. The viewer then shows a link to the current version in Review.
+- `/artifacts/:artifactId` and `/review/:artifactId` open Review, not the viewer, if the browser has a valid session, a part needs a sign-in, and no collection is `public`. The viewer would have no document for the page. `/view/:artifactId` always opens the viewer.
 - The viewer keeps no copy after the artifact stops being public. An open page then gets `unavailable` for each request.
 
 The frame has no content policy of its own, because each document that the page can read there is public. The policy of the viewer limits its frame to the version address, so a link to another site must open a new tab.

@@ -478,6 +478,8 @@ A person without an account can read a collection with `read` `public`:
 
 In the viewer, a page can call `list`, `query`, `get`, and `watch` for `public` collections, and `files.list` and `files.url` if `files` has `read` `public`. `query` fails with `too_large` if the collection has more than about 4,000 documents or 4 MiB. `whoami` returns `{visitorId: null, manager: false}`, also for a signed-in person. Each other operation fails with `access_denied`, so show the controls that write only if `visitorId` is not `null`. Open links to other sites in a new tab with `target="_blank"`.
 
+If a part of the page needs a sign-in, the viewer shows the link **Open in Review**. Examples are a collection with `read` `member` and a collection that members can write. If no collection is `public`, the artifact link opens Review for a person who is signed in.
+
 Everyone who has the link can read each document of a `public` collection. If you remove the public link, the viewer and its data stop.
 
 A reverse proxy that requires a sign-in must allow `/artifacts/*`, `/view/*`, `/api/v1/public/*`, `/assets/*`, `/favicon.svg`, and the content hosts without one.
