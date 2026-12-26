@@ -72,6 +72,8 @@ export interface StoredDocument {
 export interface DocumentConsent {
   /** The declaration that the person answered. */
   readonly declarationHash: string;
+  /** Whether the page can also get the person's email address. */
+  readonly emailGranted: boolean;
   readonly granted: boolean;
 }
 

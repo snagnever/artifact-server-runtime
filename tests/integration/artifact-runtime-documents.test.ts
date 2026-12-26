@@ -181,6 +181,7 @@ test("RTM-004: a visitor of a Postgres database from before the consent columns 
     await storage.execute(`DO $$ BEGIN
       DROP TABLE artifact_document_batches;
       ALTER TABLE artifact_visitors
+        DROP COLUMN consent_email,
         DROP COLUMN consent_answered_at,
         DROP COLUMN consent_granted,
         DROP COLUMN consent_declaration_hash;
@@ -219,6 +220,7 @@ test("RTM-005: a document of a Postgres database from before the last write key 
       ALTER TABLE artifact_documents
         DROP COLUMN last_write_digest,
         DROP COLUMN last_write_key;
+      ALTER TABLE artifact_visitors DROP COLUMN consent_email;
       DELETE FROM artifact_server_postgres_migrations WHERE migration_id >= 18;
     END $$`);
     const migrated = await PostgresDatabase.open({
@@ -227,6 +229,8 @@ test("RTM-005: a document of a Postgres database from before the last write key 
     }, "apply");
     await migrated.close();
     expect(await fixture.get(owner, "board", "first")).toEqual(before);
+    // The answer from before the email question stays valid.
+    expect(await fixture.consent(owner)).toBe("granted");
     const keyed = {expectedRevision: 1, idempotencyKey: "after-the-upgrade"};
     expect(await fixture.set(owner, "board", "first", {n: 2}, keyed))
       .toMatchObject({replayed: false, revision: 2});

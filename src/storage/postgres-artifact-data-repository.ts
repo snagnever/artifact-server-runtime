@@ -13,6 +13,7 @@ import {artifactActionKinds} from "../core/model.js";
 import type {
   AppliedDocumentBatch,
   ApplyDocumentBatch,
+  AcceptedVisitor,
   ArtifactDataRepository,
   ArtifactDocumentCount,
   ArtifactDocumentPage,
@@ -23,6 +24,7 @@ import type {
   RecordDocumentConsent,
 } from "../core/ports.js";
 import {
+  acceptedVisitorRowSchema,
   artifactDocumentCountRowSchema,
   artifactDocumentPageRowSchema,
   artifactDocumentRowSchema,
@@ -162,7 +164,8 @@ export class PostgresArtifactDataRepository implements ArtifactDataRepository {
   ): Promise<VisitorConsent | null> {
     const rows = await this.#query(
       `SELECT consent_declaration_hash AS "declarationHash",
-        consent_granted AS "granted", visitor_id AS "visitorId"
+        consent_email AS "emailGranted", consent_granted AS "granted",
+        visitor_id AS "visitorId"
        FROM artifact_visitors
        WHERE installation_id = $1 AND artifact_id = $2 AND principal_id = $3
          AND consent_declaration_hash IS NOT NULL`,
@@ -244,6 +247,19 @@ export class PostgresArtifactDataRepository implements ArtifactDataRepository {
       {documentBytes: 0, documentCount: 0};
   }
 
+  async listAcceptedVisitors(
+    artifactId: string,
+    declarationHash: string,
+  ): Promise<readonly AcceptedVisitor[]> {
+    return acceptedVisitorRowSchema.array().parse(await this.#query(
+      `SELECT principal_id AS "principalId", visitor_id AS "visitorId"
+       FROM artifact_visitors
+       WHERE installation_id = $1 AND artifact_id = $2
+         AND consent_declaration_hash = $3 AND consent_granted`,
+      [this.#installationId, artifactId, declarationHash],
+    ));
+  }
+
   async listDocuments(query: ListArtifactDocuments): Promise<ArtifactDocumentPage> {
     const {owner, scope} = documentAreaColumns(query.area);
     // One extra row shows whether documents remain after the page.
@@ -303,16 +319,19 @@ export class PostgresArtifactDataRepository implements ArtifactDataRepository {
     const recorded = await this.#query(
       `INSERT INTO artifact_visitors (
          installation_id, artifact_id, principal_id, visitor_id, created_at,
-         consent_declaration_hash, consent_granted, consent_answered_at
+         consent_declaration_hash, consent_granted, consent_answered_at,
+         consent_email
        )
-       SELECT installation_id, artifact_id, $3, $4, $5, declaration_hash, $6, $5
+       SELECT installation_id, artifact_id, $3, $4, $5, declaration_hash, $6, $5,
+         $8
        FROM artifact_runtime
        WHERE installation_id = $1 AND artifact_id = $2 AND declaration_hash = $7
        FOR KEY SHARE
        ON CONFLICT (installation_id, artifact_id, principal_id) DO UPDATE SET
          consent_declaration_hash = excluded.consent_declaration_hash,
          consent_granted = excluded.consent_granted,
-         consent_answered_at = excluded.consent_answered_at
+         consent_answered_at = excluded.consent_answered_at,
+         consent_email = excluded.consent_email
        RETURNING principal_id`,
       [
         this.#installationId,
@@ -322,6 +341,7 @@ export class PostgresArtifactDataRepository implements ArtifactDataRepository {
         command.answeredAt,
         command.granted,
         command.declarationHash,
+        command.emailGranted,
       ],
     );
     return recorded.length === 1;

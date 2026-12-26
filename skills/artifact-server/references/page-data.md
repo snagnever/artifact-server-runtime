@@ -79,6 +79,28 @@ A new version keeps the declaration and the documents.
 - Call `list` or `query` again to see changes of other people. The page receives none
   automatically.
 
+## Use the name of the person
+
+A version 2 declaration can name capabilities. `artifactRuntime.capabilities` in
+`artifact_capabilities` lists the ones that the server has, with their calls.
+
+```json
+{
+  "version": 2,
+  "data": {"collections": {"guests": {"read": "member", "write": "author"}}},
+  "capabilities": {"profile": {"email": false}}
+}
+```
+
+- `profile.me()` returns `{visitorId, name, role}`. `profile.get(ids)` returns
+  the names for the authors of documents, and `profile.find(text)` searches.
+- A page finds only people who accepted the declaration. Show a neutral text for
+  an ID without a name.
+- Name only the capabilities that the page needs. Review lists each one to each
+  person, and each change of the declaration asks each person again.
+- Set `email` to `true` only if the user needs email addresses. The person
+  answers that question separately, so the page must work without the address.
+
 ## Verify
 
 Call `artifact_get` and confirm the declaration. Then call `data_list` for each

@@ -28,6 +28,7 @@ export const errorCodes = {
   identityProviderFailure: "IDENTITY_PROVIDER_FAILURE",
   interactiveLoginUnavailable: "INTERACTIVE_LOGIN_UNAVAILABLE",
   invalidComment: "INVALID_COMMENT",
+  invalidCapabilityRequest: "INVALID_CAPABILITY_REQUEST",
   invalidRuntimeDeclaration: "INVALID_RUNTIME_DECLARATION",
   invalidDispatch: "INVALID_DISPATCH",
   invalidDocument: "INVALID_DOCUMENT",
@@ -248,6 +249,12 @@ export class InvalidRuntimeDeclaration extends Schema.TaggedError<InvalidRuntime
 /** A collection name, a document ID, or a document value is not valid. */
 export class InvalidDocument extends Schema.TaggedError<InvalidDocument>()(
   "InvalidDocument",
+  messageField,
+) {}
+
+/** A request of a page capability has a value that is not valid. */
+export class InvalidCapabilityRequest extends Schema.TaggedError<InvalidCapabilityRequest>()(
+  "InvalidCapabilityRequest",
   messageField,
 ) {}
 
@@ -514,6 +521,7 @@ export class ArtifactRepositoryFailure extends Schema.TaggedError<ArtifactReposi
       "deleteArtifact",
       "listAgentDispatches",
       "listArtifactActions",
+      "listArtifactAcceptedVisitors",
       "listArtifactDocuments",
       "listArtifacts",
       "listCommentReplies",
@@ -629,6 +637,7 @@ const artifactServerFailureSchema = Schema.Union([
   InvalidArtifactTags,
   InvalidRuntimeDeclaration,
   InvalidDocument,
+  InvalidCapabilityRequest,
   ConsentRequired,
   DataAccessDenied,
   RuntimeNotDeclared,

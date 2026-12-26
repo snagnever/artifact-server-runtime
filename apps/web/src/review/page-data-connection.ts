@@ -18,6 +18,29 @@ async function callServer(
   artifact: PageArtifact,
   request: Exclude<PageRequest, {operation: "whoami"}>,
 ): Promise<PageResult> {
+  const {artifactId, projectId} = artifact;
+  switch (request.operation) {
+    case "capabilities": {
+      const {declaration} = await api.artifactRuntime(projectId, artifactId);
+      return Object.keys(declaration?.capabilities ?? {});
+    }
+    case "profile.me":
+      return api.profile(projectId, artifactId);
+    case "profile.find":
+      return (await api.people(projectId, artifactId, {text: request.text})).people;
+    case "profile.get": {
+      const {visitorIds} = request;
+      return (await api.people(projectId, artifactId, {visitorIds})).people;
+    }
+    default:
+      return callDocuments(artifact, request);
+  }
+}
+
+async function callDocuments(
+  artifact: PageArtifact,
+  request: Extract<PageRequest, {collection: string}>,
+): Promise<PageResult> {
   const {collection, scope} = request;
   const target = {...artifact, collection, scope};
   if (request.operation === "list") return api.documents(target, request);

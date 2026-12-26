@@ -184,6 +184,7 @@ The routes ignore each credential, so a signed-in person gets the same answers. 
 | Server code | HTTP | Page code | Cause |
 | --- | --- | --- | --- |
 | `INVALID_RUNTIME_DECLARATION` | 400 | — | The declaration is not valid. |
+| `INVALID_CAPABILITY_REQUEST` | 400 | `invalid_request` | A value for a page capability is not valid. |
 | `INVALID_DOCUMENT` | 400 | `invalid_request` | The name, ID, value, or depth is not valid. |
 | `CONSENT_REQUIRED` | 403 | `consent_required` | The person has not accepted the current declaration. |
 | `DATA_ACCESS_DENIED` | 403 | `access_denied` | The access level refuses the operation. |

@@ -169,7 +169,12 @@ export class ArtifactDataFixture {
   }
 
   /** Answer the declaration with this hash, or the current one, for a person. */
-  async answer(principal: Principal, granted: boolean, declarationHash?: string) {
+  async answer(
+    principal: Principal,
+    granted: boolean,
+    declarationHash?: string,
+    emailGranted = false,
+  ) {
     const answered = this.attempt(ArtifactRuntimeService.use((runtime) =>
       Effect.gen({self: this}, function*() {
         const target = this.#target(principal);
@@ -178,6 +183,7 @@ export class ArtifactDataFixture {
         return yield* runtime.answerConsent({
           ...target,
           declarationHash: hash,
+          emailGranted,
           granted,
         });
       })

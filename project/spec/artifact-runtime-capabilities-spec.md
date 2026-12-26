@@ -1,6 +1,6 @@
 # Artifact runtime capabilities
 
-**Status:** Queries (`RTM-008`) and batches (`RTM-009`) are implemented. Each other requirement of this document is specified.
+**Status:** Queries (`RTM-008`), batches (`RTM-009`), version 2 of the declaration (`RTM-013`), and the person (`RTM-014`) are implemented. Each other requirement of this document is specified.
 **Owner:** Artifact runtime
 **Companion documents:** [Artifact runtime data](./artifact-runtime-spec.md), [Agent tools](./agent-tools-spec.md), [Conformance ledger](./conformance.yml), [Decision 0039](./decisions/0039-agent-text-tools-and-page-capabilities.md)
 
@@ -141,7 +141,7 @@ The public viewer reads `GET /api/v1/public/artifacts/:artifactId/data/changes?a
 ```
 
 - Version 1 declarations stay valid, with the same meaning and the same hash.
-- In version 2, `data` and `capabilities` are optional. An absent capability is not available to the page.
+- In version 2, `data` and `capabilities` are optional. The stored declaration states each default. An absent capability is not available to the page.
 - The server refuses a capability that it does not implement. `artifact_capabilities` lists the available ones in `artifactRuntime.capabilities`.
 - Review lists each capability in the consent request, in words that describe its effect.
 - The page reads the available names from `window.artifactServer.capabilities()`. A call of another capability fails with `not_declared`.
@@ -170,6 +170,8 @@ A capability that is not available in the public viewer fails with `access_denie
 - A page finds only people who accepted the current declaration of the same artifact. It does not find a person who refused, did not answer, or left the installation.
 - `find` needs at least 2 characters and returns a maximum of 20 people. `get` accepts up to 100 IDs.
 - With `email: true`, the consent request has a separate question for the email address. The person can refuse it and accept the rest. `me()` then has no `email` field. `find` and `get` never return an email address.
+- `GET /api/v1/artifacts/:artifactId/people/me` serves `me`. `POST /people/find` accepts `{text}`, and `POST /people/get` accepts `{visitorIds}`. A search uses `POST`, so no name reaches an address or an access log. Both return `{people}`.
+- `PUT /runtime/consent` accepts `email` with the answer to the separate question. `GET /runtime` returns it as `emailGranted`.
 - Without the capability, `whoami` continues to return only the visitor ID and the manager state.
 - MCP `data_profiles` returns the names for visitor IDs under the same rules. Its result has the notice for visitor content.
 

@@ -79,7 +79,14 @@ export const artifactDocumentUsageRowSchema = z.object({
 /** Validates a stored answer. SQLite and D1 keep a Boolean as 0 or 1. */
 export const documentConsentRowSchema = z.object({
   declarationHash: z.string(),
+  emailGranted: z.coerce.boolean(),
   granted: z.coerce.boolean(),
+  visitorId: z.string(),
+});
+
+/** Validates one person who accepted a declaration. */
+export const acceptedVisitorRowSchema = z.object({
+  principalId: z.string(),
   visitorId: z.string(),
 });
 

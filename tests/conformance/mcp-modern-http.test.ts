@@ -216,6 +216,7 @@ describe("modern MCP HTTP", () => {
       "data_batch",
       "data_replace_text",
       "data_delete",
+      "data_profiles",
       "artifact_set_tags",
       "artifact_restore_version",
       "artifact_delete",

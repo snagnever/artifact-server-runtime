@@ -136,6 +136,7 @@ import {
 import { createManifest } from "../manifest/create-manifest.js";
 import {
   artifactConsentStatements,
+  artifactEmailConsentStatement,
   artifactDocumentBatchStatements,
   artifactDocumentWriteKeyStatements,
   artifactDocumentCounterStatements,
@@ -5400,6 +5401,9 @@ export class SqliteArtifactRepository implements
       this.#transaction(() => {
         this.#database.exec(artifactConsentStatements.join(";\n"));
       });
+    }
+    if (!this.#tableColumns("artifact_visitors").includes("consent_email")) {
+      this.#database.exec(artifactEmailConsentStatement);
     }
     if (!this.#tableColumns("artifact_documents").includes("last_write_key")) {
       this.#transaction(() => {

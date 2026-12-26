@@ -45,10 +45,17 @@ interface Collection {
 }
 
 interface PageRuntime {
+  /** The names of the capabilities that the page can use here. */
+  readonly capabilities: () => Promise<PageResult>;
   readonly data: {
     readonly personal: (collection: string) => Collection;
     readonly shared: (collection: string) => Collection;
     readonly whoami: () => Promise<PageResult>;
+  };
+  readonly profile: {
+    readonly find: (text: string) => Promise<PageResult>;
+    readonly get: (visitorIds: readonly string[]) => Promise<PageResult>;
+    readonly me: () => Promise<PageResult>;
   };
 }
 
@@ -187,10 +194,16 @@ function createRuntime(send: SendRequest): PageRuntime {
     return Object.freeze(documents);
   };
   return Object.freeze({
+    capabilities: () => send({operation: "capabilities"}),
     data: Object.freeze({
       personal: collectionOf("personal"),
       shared: collectionOf("shared"),
       whoami: () => send({operation: "whoami"}),
+    }),
+    profile: Object.freeze({
+      find: (text: string) => send({operation: "profile.find", text}),
+      get: (visitorIds: readonly string[]) => send({operation: "profile.get", visitorIds}),
+      me: () => send({operation: "profile.me"}),
     }),
   });
 }

@@ -259,6 +259,53 @@ export function defineArtifactDocumentContract(
         await fixture.delete(consenting, "board", "accepted");
       });
 
+      test("RTM-014: only the people who accepted this declaration are listed, and the email answer is separate", async () => {
+        const [first, second, refusing] = ["first", "second", "refusing"]
+          .map((label) => browserPerson(`contract-listed-${label}`));
+        if (first === undefined || second === undefined || refusing === undefined) {
+          throw new Error("The test needs three people.");
+        }
+        const {close, documents, repository} = await fixture.storage.connect();
+        try {
+          const {id: artifactId, projectId} = fixture.artifact;
+          const {declarationHash} = await repository.findRuntime(projectId, artifactId);
+          if (declarationHash === null) throw new Error("No declaration is stored.");
+          const record = (principalId: string, granted: boolean, emailGranted: boolean) =>
+            documents.recordConsent({
+              answeredAt: "2026-12-26T00:00:00.000Z",
+              artifactId,
+              declarationHash,
+              emailGranted,
+              granted,
+              principalId,
+              visitorId: `vis_${principalId}`,
+            });
+          await record(first.id, true, true);
+          await record(second.id, true, false);
+          await record(refusing.id, false, false);
+          expect(await documents.findConsent(artifactId, first.id))
+            .toMatchObject({emailGranted: true, granted: true});
+          expect(await documents.findConsent(artifactId, second.id))
+            .toMatchObject({emailGranted: false, granted: true});
+          const listed = await documents.listAcceptedVisitors(artifactId, declarationHash);
+          const ours = listed.filter(({principalId}) =>
+            principalId.startsWith("contract-listed-"));
+          expect(ours.map(({principalId}) => principalId).toSorted())
+            .toEqual([first.id, second.id]);
+          expect(ours).toContainEqual({
+            principalId: first.id,
+            visitorId: `vis_${first.id}`,
+          });
+          await record(first.id, true, false);
+          expect(await documents.findConsent(artifactId, first.id))
+            .toMatchObject({emailGranted: false});
+          expect(await documents.listAcceptedVisitors(artifactId, "0".repeat(64)))
+            .toEqual([]);
+        } finally {
+          await close();
+        }
+      });
+
       test("each personal area is separate from the shared area and from other people", async () => {
         await fixture.set(ada, "votes", "same", {from: "shared"});
         await fixture.set(ada, "votes", "same", {from: "ada"}, personal);

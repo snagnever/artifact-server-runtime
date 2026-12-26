@@ -72,6 +72,7 @@ An artifact with a runtime declaration stores JSON documents. These tools read a
 | `data_batch` | Apply 1 to 50 writes in one transaction, or none of them. |
 | `data_replace_text` | Replace one passage in a text field of a document. |
 | `data_delete` | Delete one document. |
+| `data_profiles` | Return the names for visitor IDs, if the declaration has the `profile` capability. |
 
 `scope` is `shared` or `personal`. A person's own credential reaches only that person's personal area. A service key has no personal area.
 
@@ -119,7 +120,7 @@ opens its raw immutable content. Agents should hand people the Review URL.
 | Artifacts | `artifact_list`, `artifact_get`, `artifact_open`, `artifact_version_list`, `artifact_diff` |
 | Publication | `artifact_create_upload`, `artifact_commit_upload` |
 | Management | `artifact_set_visibility`, `artifact_set_tags`, `artifact_set_review_mode`, `artifact_set_runtime`, `artifact_restore_version`, `artifact_delete` |
-| Documents | `data_list`, `data_get`, `data_query`, `data_write`, `data_batch`, `data_replace_text`, `data_delete` |
+| Documents | `data_list`, `data_get`, `data_query`, `data_write`, `data_batch`, `data_replace_text`, `data_delete`, `data_profiles` |
 | Comments | `comment_list`, `comment_get`, `comment_create`, `comment_reply`, `comment_update`, `comment_resolve`, `comment_delete` |
 | Git history planning | `project_git_history_status`, `project_git_history_estimate` |
 

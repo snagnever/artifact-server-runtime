@@ -36,6 +36,18 @@ const queryField = z.array(z.string().max(64)).max(4);
 
 const pageRequestSchema = z.discriminatedUnion("operation", [
   z.object({id: requestIdSchema, operation: z.literal("whoami")}).strict(),
+  z.object({id: requestIdSchema, operation: z.literal("capabilities")}).strict(),
+  z.object({id: requestIdSchema, operation: z.literal("profile.me")}).strict(),
+  z.object({
+    id: requestIdSchema,
+    operation: z.literal("profile.find"),
+    text: z.string(),
+  }).strict(),
+  z.object({
+    id: requestIdSchema,
+    operation: z.literal("profile.get"),
+    visitorIds: z.array(z.string().max(200)).max(100),
+  }).strict(),
   z.object({
     ...collectionTarget,
     cursor: z.string().max(128).optional(),
@@ -86,6 +98,7 @@ const pageErrorCodes = new Map<string, PageErrorCode>([
   ["DOCUMENT_CONFLICT", "conflict"],
   ["DOCUMENT_NOT_FOUND", "not_found"],
   ["DOCUMENT_TOO_LARGE", "too_large"],
+  ["INVALID_CAPABILITY_REQUEST", "invalid_request"],
   ["INVALID_DOCUMENT", "invalid_request"],
   ["INVALID_INPUT", "invalid_request"],
   ["RUNTIME_NOT_DECLARED", "not_declared"],

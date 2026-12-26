@@ -17,6 +17,7 @@ import {
   TextNotUnique,
 } from "../core/errors.js";
 import type {ApplyDocumentBatch} from "../core/ports.js";
+import {findPassage} from "../core/text-passage.js";
 import {
   isJsonObject,
   mergeDocumentValue,
@@ -163,13 +164,13 @@ const replaceText = Effect.fnUntraced(function*(
   if (oldText === "") {
     return yield* new InvalidDocument({message: "The text to replace is empty."});
   }
-  const start = current.indexOf(oldText);
-  if (start === -1) {
+  const {count, first: start} = findPassage(current, oldText);
+  if (count === 0) {
     return yield* new TextNotFound({
       message: "The text to replace does not occur in the field.",
     });
   }
-  if (current.includes(oldText, start + 1)) {
+  if (count > 1) {
     return yield* new TextNotUnique({
       message:
         "The text to replace occurs more than once in the field. Add text around it.",

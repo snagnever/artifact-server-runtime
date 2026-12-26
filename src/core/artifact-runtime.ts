@@ -35,13 +35,38 @@ export interface RuntimeCollectionAccess {
   readonly write: RuntimeWriteLevel;
 }
 
-/** The validated declaration that enables data for one artifact. */
-export interface RuntimeDeclaration {
-  readonly data: {
-    readonly collections: Readonly<Record<string, RuntimeCollectionAccess>>;
-    readonly personal: boolean;
+/** The documents that one declaration enables. */
+export interface RuntimeData {
+  readonly collections: Readonly<Record<string, RuntimeCollectionAccess>>;
+  readonly personal: boolean;
+}
+
+/** The settings of each capability that a declaration can name. */
+export interface RuntimeCapabilities {
+  /** The page gets the name and the role of the person. */
+  readonly profile?: {
+    /** Whether Review also asks for the email address of the person. */
+    readonly email: boolean;
   };
-  readonly version: 1;
+}
+
+/** The name of one capability of a page. */
+export type RuntimeCapabilityName = keyof RuntimeCapabilities;
+
+/** The validated declaration that enables data for one artifact. */
+export type RuntimeDeclaration =
+  | {readonly data: RuntimeData; readonly version: 1}
+  | {
+    readonly capabilities: RuntimeCapabilities;
+    readonly data: RuntimeData;
+    readonly version: 2;
+  };
+
+/** The capabilities that a declaration names. Version 1 names none. */
+export function declaredCapabilities(
+  declaration: RuntimeDeclaration | null,
+): RuntimeCapabilities {
+  return declaration?.version === 2 ? declaration.capabilities : {};
 }
 
 /** One validated declaration with the hash of its canonical JSON. */

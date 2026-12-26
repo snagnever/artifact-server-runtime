@@ -336,6 +336,7 @@ Start with a small, explicit tool surface:
 | `data_batch` | Apply 1 to 50 writes in one transaction, or none of them. |
 | `data_replace_text` | Replace one passage in a text field of a document. |
 | `data_delete` | Delete one document at an expected revision. |
+| `data_profiles` | Return the names of visitors who accepted the declaration, without an email address or an account ID. |
 | `artifact_version_list` | List immutable saved versions and their exact content addresses. Use `artifact_open` when a user needs an authorized browser address. |
 | `artifact_diff` | Return a bounded comparison summary and a link to the full comparison. |
 | `artifact_restore_version` | Make an existing immutable version current again. |

@@ -69,6 +69,8 @@ export async function performPublicly(
   request: PageRequest,
 ): Promise<PageResult> {
   if (request.operation === "whoami") return {manager: false, visitorId: null};
+  // No capability that the server implements works without an account.
+  if (request.operation === "capabilities") return [];
   const isRead = request.operation === "get" || request.operation === "list" ||
     request.operation === "query";
   if (!isRead || request.scope === "personal") {
