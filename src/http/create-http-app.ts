@@ -3168,14 +3168,37 @@ export function createHttpApp(
   });
 
   app.get("/artifacts/:artifactId", async (context) => {
-    const current = await runHttpApplicationEffect(
+    const artifactId = context.req.param("artifactId");
+    const principal = await findSessionPrincipal(context, dependencies);
+    const found = await runHttpApplicationEffect(
       context,
       dependencies,
       ContentAccessService.use((contentAccess) =>
-        contentAccess.resolvePublicArtifact(context.req.param("artifactId"))
+        contentAccess.resolvePublicArtifact(artifactId).pipe(
+          Effect.map((current) => ({current, kind: "public"}) as const),
+          // Without a public link, only a signed-in person can open the
+          // artifact. A person who cannot see it gets the same answer as one
+          // without a session.
+          Effect.catchTag("ContentSessionRequired", (refused) =>
+            principal === null
+              ? Effect.fail(refused)
+              : contentAccess.resolveMemberArtifact({artifactId, principal}).pipe(
+                Effect.map((current) => ({current, kind: "member"}) as const),
+                Effect.catchTags({
+                  ArtifactNotFound: () => Effect.fail(refused),
+                  AuthorizationDenied: () => Effect.fail(refused),
+                  ProjectNotFound: () => Effect.fail(refused),
+                }),
+              )),
+        )
       ),
     );
-    return redirectArtifactLink(context, dependencies, current);
+    return found.kind === "public"
+      ? redirectArtifactLink(context, dependencies, found.current)
+      : redirectWithoutStorage(
+        context,
+        currentReviewUrl(context, dependencies, found.current),
+      );
   });
 
   app.notFound((context) =>
@@ -3302,7 +3325,7 @@ async function redirectArtifactLink(
 ): Promise<Response> {
   if (
     current.needsSignIn && !current.sharesDocuments
-    && await hasApplicationSession(context, dependencies)
+    && await findSessionPrincipal(context, dependencies) !== null
   ) {
     return redirectWithoutStorage(
       context,
@@ -3312,21 +3335,21 @@ async function redirectArtifactLink(
   return redirectToPublicArtifact(context, dependencies, current);
 }
 
-/** Whether the browser of this request has a valid session. */
-async function hasApplicationSession(
+/** The person of a valid session in the browser of this request, or null. */
+async function findSessionPrincipal(
   context: Context,
   dependencies: HttpAppDependencies,
-): Promise<boolean> {
+): Promise<Principal | null> {
   const token = sessionTokenSchema.safeParse(
     getCookie(context, applicationCookieNames(dependencies).session),
   );
-  if (!token.success) return false;
+  if (!token.success) return null;
   return runHttpApplicationEffect(
     context,
     dependencies,
     authenticateSession(token.data).pipe(
-      Effect.as(true),
-      Effect.catchTag("AuthenticationRequired", () => Effect.succeed(false)),
+      Effect.map(({principal}) => principal),
+      Effect.catchTag("AuthenticationRequired", () => Effect.succeed(null)),
     ),
   );
 }
@@ -3334,7 +3357,7 @@ async function hasApplicationSession(
 function currentReviewUrl(
   context: Context,
   dependencies: HttpAppDependencies,
-  {artifact, version}: PublicArtifact,
+  {artifact, version}: PublishedVersion,
 ): string {
   return artifactReviewUrl(
     responseApplicationUrl(context, dependencies),

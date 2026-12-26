@@ -212,6 +212,12 @@ export interface AuthorizePreviewContentCommand {
   readonly token: Redacted.Redacted;
 }
 
+/** Input for the artifact link, which names no project. */
+export interface ResolveMemberArtifactCommand {
+  readonly artifactId: string;
+  readonly principal: Principal;
+}
+
 /** Expected failures from private and public content access. */
 export type ContentAccessFailure =
   | ArtifactNotFound
@@ -242,6 +248,10 @@ interface ContentAccessOperations {
   readonly issuePreviewLease: (
     command: IssuePreviewLeaseCommand,
   ) => Effect.Effect<IssuedPreviewLease, ContentAccessFailure>;
+  /** Read the current version of an artifact that the person can open. */
+  readonly resolveMemberArtifact: (
+    command: ResolveMemberArtifactCommand,
+  ) => Effect.Effect<PublishedVersion, ContentAccessFailure>;
   readonly resolvePublicArtifact: (
     artifactId: string,
   ) => Effect.Effect<PublicArtifact, ContentAccessFailure>;
@@ -503,6 +513,22 @@ function makeContentAccessService(
     },
   );
 
+  const resolveMemberArtifact = Effect.fn(
+    "ContentAccessService.resolveMemberArtifact",
+  )(function*({artifactId, principal}: ResolveMemberArtifactCommand) {
+    const current = yield* visibility.requireCurrentVersion(
+      principal,
+      null,
+      artifactId,
+    );
+    yield* projects.getProject({
+      principal,
+      projectId: current.artifact.projectId,
+    });
+    yield* authorization.requireContentSession(principal, current.artifact);
+    return current;
+  });
+
   const resolvePublicArtifact = Effect.fn(
     "ContentAccessService.resolvePublicArtifact",
   )(function*(artifactId: string) {
@@ -532,6 +558,7 @@ function makeContentAccessService(
     exchangeContentBootstrap,
     issueContentBootstrap,
     issuePreviewLease,
+    resolveMemberArtifact,
     resolvePublicArtifact,
   });
 }
