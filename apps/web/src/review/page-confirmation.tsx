@@ -12,6 +12,7 @@ import {AgentQuestionQuestion} from "./page-agent-question-question.tsx";
 import {anchorOfTarget} from "./page-comments.ts";
 import {PublicationQuestion} from "./page-publication-question.tsx";
 import {DeviceQuestion} from "./page-device.tsx";
+import {openAddress} from "./review-links.ts";
 import {selectionExcerpt} from "./review-selection.tsx";
 
 /** Ask the person, outside the preview, before Review acts for the page. */
@@ -39,6 +40,9 @@ function Question({answer, question}: Pick<OpenConfirmation, "answer" | "questio
   }
   if (question.kind === "download") {
     return <DownloadQuestion answer={answer} file={question.file} />;
+  }
+  if (question.kind === "link") {
+    return <LinkQuestion address={question.address} answer={answer} />;
   }
   if (question.kind === "publication") {
     return <PublicationQuestion answer={answer} publication={question.publication} />;
@@ -83,6 +87,39 @@ function CommentQuestion({answer, comment}: {
         }}
         submitLabel="Post comment"
       />
+    </>
+  );
+}
+
+function LinkQuestion({address, answer}: {
+  readonly address: URL;
+  readonly answer: (answer: ConfirmationAnswer) => void;
+}) {
+  return (
+    <>
+      <h2>Open a link from this page?</h2>
+      <p>This page can read stored data, and an address can carry data to another site. Check the complete address first.</p>
+      <ul className="as-page-data__list">
+        <li>
+          <strong>{address.protocol === "mailto:" ? "Email" : address.host}</strong>
+          <span className="as-page-data__address">{address.href}</span>
+        </li>
+      </ul>
+      <div className="as-page-data__actions">
+        <button
+          className="as-button as-button--primary"
+          onClick={() => {
+            openAddress(address);
+            answer({result: null});
+          }}
+          type="button"
+        >
+          Open link
+        </button>
+        <button className="as-button" onClick={() => answer({code: "declined"})} type="button">
+          Don’t open
+        </button>
+      </div>
     </>
   );
 }

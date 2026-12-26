@@ -75,12 +75,7 @@ function withResolvedDocumentResources(
     }
   }
   embedPageRuntime(parsed, baseHref);
-  // A page with a connection has the documents of people. An address that it
-  // chooses could send them to another site, so its links stay in the frame.
-  const linkHandlers = connectionKey === null
-    ? [installFragmentLinks, installExternalLinks]
-    : [installFragmentLinks];
-  for (const handler of linkHandlers) {
+  for (const handler of [installFragmentLinks, installExternalLinks]) {
     const script = parsed.createElement("script");
     script.textContent = `(${handler.toString()})();`;
     parsed.body.append(script);

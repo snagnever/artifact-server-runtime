@@ -2048,6 +2048,10 @@ select:focus-visible {
   color: var(--as-subtle);
 }
 
+.as-page-data__address {
+  overflow-wrap: anywhere;
+}
+
 .as-inspector-section .as-page-data__list {
   font-size: 0.875rem;
   line-height: 1.45;

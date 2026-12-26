@@ -457,6 +457,14 @@ A page reads text aloud with `window.speechSynthesis`, a function of the browser
 - `cancel` causes an `error` event and no `end` event.
 - Review ends the reading when the person leaves the page.
 
+### Links to other sites
+
+A link to another site needs no capability. After a click, Review shows the complete address, and the person confirms it. The address then opens in a new tab.
+
+- The rule applies to `http`, `https`, and `mailto` addresses.
+- After 3 refusals in a row, Review opens no link until the person opens the artifact again.
+- Use `target="_blank"` for each link, because the public viewer needs it. The public viewer asks no question.
+
 ## Install a page as an app
 
 A person can install an artifact as an application of the browser. It opens in its own window with the name of the artifact. No declaration is necessary, and an artifact without data has the same function.
