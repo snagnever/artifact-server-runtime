@@ -53,6 +53,7 @@ Limits:
 - Claude Code first gives the model only the names of the tools. The model loads each tool with a search before the first call.
 - For a tool with structured content, the model gets only that content. It does not see the notice about queued review work, which is a separate text. Ask the agent to call `dispatch_inbox`, or use the [channel bridge](../integrations/claude-channel/README.md).
 - In `claude -p`, permit the tools with `--allowedTools "mcp__artifact-server__*"`.
+- Claude Code 2.1.331 and later can show the page guides as the skill `artifact-server:artifact-design`. It does not show skills of an MCP server in `claude -p`. For the other conditions, see [where MCP skills are supported](https://code.claude.com/docs/en/mcp#requirements-for-skills-from-mcp-servers).
 
 ## Codex
 
@@ -152,6 +153,16 @@ Limits from the documentation of Claude:
 - The local bridge works only in Claude Desktop. It is not available on claude.ai or in the mobile app.
 
 Sources: [custom connectors](https://claude.com/docs/connectors/custom), [use of connectors](https://support.claude.com/en/articles/11175166-use-connectors-to-extend-claude-s-capabilities), and [local MCP servers](https://modelcontextprotocol.io/docs/develop/connect-local-servers).
+
+### The skill in the Code tab
+
+The server offers the page guides also as the skill `artifact-server:artifact-design`. The Code tab does not show this skill if the server is only in the configuration file of the app. Add the server to Claude Code also, and then start a new session in the Code tab:
+
+```sh
+artifactserver connect claude
+```
+
+In the test on 2026-12-26, with Claude Code 2.1.358 in the Code tab and the server in both configurations, a new session listed the skill and loaded it. A session from before the change did not. Without the skill, the agent reads the same guides with `artifact_guide`.
 
 ### Pages in the built-in browser
 
