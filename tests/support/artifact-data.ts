@@ -312,6 +312,13 @@ export class ArtifactDataFixture {
     ));
   }
 
+  /** List the collections that changed after a revision. */
+  changes(principal: Principal, after: number | null) {
+    return this.#useDocuments(principal, ArtifactDataService.use((data) =>
+      data.listChanges({...this.#target(principal), after})
+    ));
+  }
+
   collections(principal: Principal, scope: ReadDocumentCommand["scope"] = "shared") {
     return this.#useDocuments(principal, ArtifactDataService.use((data) =>
       data.listCollections({...this.#target(principal), scope})

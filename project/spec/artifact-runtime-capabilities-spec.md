@@ -1,6 +1,6 @@
 # Artifact runtime capabilities
 
-**Status:** Queries (`RTM-008`), batches (`RTM-009`), nested paths and roles (`RTM-010`), the write rate and the installation quota (`RTM-011`), version 2 of the declaration (`RTM-013`), the person (`RTM-014`), downloads and the interface (`RTM-015`), the device (`RTM-016`), and uploaded files (`RTM-017`) are implemented. Each other requirement of this document is specified.
+**Status:** Queries (`RTM-008`), batches (`RTM-009`), nested paths and roles (`RTM-010`), the write rate and the installation quota (`RTM-011`), live updates (`RTM-012`), version 2 of the declaration (`RTM-013`), the person (`RTM-014`), downloads and the interface (`RTM-015`), the device (`RTM-016`), and uploaded files (`RTM-017`) are implemented. Each other requirement of this document is specified.
 **Owner:** Artifact runtime
 **Companion documents:** [Artifact runtime data](./artifact-runtime-spec.md), [Agent tools](./agent-tools-spec.md), [Conformance ledger](./conformance.yml), [Decision 0039](./decisions/0039-agent-text-tools-and-page-capabilities.md)
 
@@ -123,17 +123,23 @@ A manager can use the page as a member with **View as member** in the Details pa
 
 ### Live updates
 
-Each change of a document, including a deletion, increases the revision counter of the artifact. The server stores the last revision of each collection.
+Each change of a document, including a deletion, increases the revision counter of the artifact. The server stores the last revision of each collection. It keeps the entry of a collection without documents for the next 1,000 revisions of the artifact.
 
-`GET /api/v1/artifacts/:artifactId/data/changes?after=REVISION&wait=SECONDS` returns `{revision, collections}`. `collections` names each collection with a later revision that the caller can read. It names personal collections only to their person. It contains no document.
+`GET /api/v1/artifacts/:artifactId/data/changes?after=REVISION&wait=SECONDS` returns `{revision, collections}`. `collections` names each collection with a later revision that the caller can read. Each entry has `scope` and `collection`. It names personal collections only to their person. It contains no document.
 
-- `wait` is 0 to 25. The server answers at the first change, or when the time ends.
+- Without `after`, the answer has the current revision and no collection.
+- `collections` is `null` if `after` is more than 1,000 revisions old, or later than the current revision. Then each collection can have a change.
+- `wait` is 0 to 25, and 0 is the default. The server answers at the first change that the caller can read, or when the time ends. A change that the caller cannot read does not end the wait.
+- A server that stops answers each request that waits.
+- The route accepts `asRole`.
 - The server reads the counter once per second while a request waits. No replica needs a message from another replica.
 - The server checks the session, the consent, the visibility gate, and the declaration again before each answer. A caller that lost access gets the answer for that state, and no name of a collection.
 - Review keeps one request open for each artifact that has a watch. It stops while the browser tab is hidden, and it reads once when the tab is visible again.
-- After a failure, Review waits 1 second, and then twice as long after each new failure, up to 60 seconds.
+- Review waits 1 second between an answer and the next request.
+- After a failure, Review waits 1 second, and then twice as long after each new failure, up to 60 seconds. A lost session is such a failure, because the person can sign in again.
+- If the server refuses the changes because of the consent, the declaration, or the access, Review ends every watch of the page.
 
-The page uses `shared("votes").watch(options, callback)`. `options` is a query. The script calls `callback` with the first result and after each change of the collection. It returns a function that ends the watch. A page has a maximum of 20 watches. An agent has no watch tool, because `data_query` with `$updatedAt` gives the changed documents.
+The page uses `shared("votes").watch(options, callback, onError)`. `options` is a query without a cursor. The script calls `callback` with the first result and after each change of the collection. It returns a function that ends the watch. It calls `onError` if the watch cannot start or if it ends without a call of the page. A page has a maximum of 20 watches, and one more fails with `limit_reached`. An agent has no watch tool, because `data_query` with `$updatedAt` gives the changed documents.
 
 The public viewer reads `GET /api/v1/public/artifacts/:artifactId/data/changes?after=REVISION` every 10 seconds while the page is visible. This route does not wait and names only `public` collections.
 

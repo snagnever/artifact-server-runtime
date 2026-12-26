@@ -163,8 +163,8 @@ describe("batches of artifact documents", () => {
       structured: {
         replayed: false,
         results: [
-          {collection: "config", existed: false, id: "theme", op: "set", revision: 3},
-          {collection: "board", existed: true, id: "plan", op: "replace_text", revision: 4},
+          {collection: "config", existed: false, id: "theme", op: "set", revision: 4},
+          {collection: "board", existed: true, id: "plan", op: "replace_text", revision: 5},
           {collection: "board", existed: true, id: "old", op: "delete", revision: null},
         ],
       },
@@ -174,7 +174,7 @@ describe("batches of artifact documents", () => {
       .toEqual({...result, replayed: true});
     expect(await read("board", "plan")).toMatchObject({
       document: {
-        revision: 4,
+        revision: 5,
         value: {body: "Clean the wall, then paint the door.", n: 1},
       },
     });
@@ -184,7 +184,7 @@ describe("batches of artifact documents", () => {
       artifactId: artifact.id,
       collection: "board",
       documentId: "plan",
-      expectedRevision: 4,
+      expectedRevision: 5,
       field: ["body"],
       idempotencyKey: "agent-replace-key-01",
       newText: "",
@@ -194,10 +194,10 @@ describe("batches of artifact documents", () => {
     const replaced = await client.mcp(member, "data_replace_text", replacement);
     expect(replaced).toMatchObject({
       isError: false,
-      structured: {collection: "board", id: "plan", replayed: false, revision: 5},
+      structured: {collection: "board", id: "plan", replayed: false, revision: 6},
     });
     expect((await client.mcp(member, "data_replace_text", replacement)).structured)
-      .toMatchObject({replayed: true, revision: 5});
+      .toMatchObject({replayed: true, revision: 6});
     expect(await read("board", "plan"))
       .toMatchObject({document: {value: {body: "Clean the wall."}}});
 

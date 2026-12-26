@@ -63,7 +63,7 @@ Review follows the theme of the system of the person. Define the colors one time
 }
 ```
 
-Do not invert the light colors. Choose the dark values, and check each pair again. If the design needs one fixed theme, set `color-scheme` to that theme and set the background and the text color of `body`.
+Always set the background and the text color of `body`, both from variables. Do not invert the light colors. Choose the dark values, and check each pair again. If the design needs one fixed theme, set `color-scheme` to that theme.
 
 ## Accessibility
 

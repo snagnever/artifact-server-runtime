@@ -1,5 +1,6 @@
 import type {StoredUploadedFile, UploadedFilePosition} from "./uploaded-files.js";
 import type {
+  CollectionReference,
   DocumentAddress,
   DocumentArea,
   DocumentConsent,
@@ -785,6 +786,14 @@ export interface ListArtifactDocuments {
   readonly maximumBytes: number;
 }
 
+/** Selects the collections with a change after one revision. */
+export interface ListChangedCollections {
+  readonly after: number;
+  readonly artifactId: string;
+  /** Include the personal area of this principal. Null includes none. */
+  readonly personalOwnerId: string | null;
+}
+
 /** One page of documents. */
 export interface ArtifactDocumentPage {
   readonly documents: readonly StoredDocument[];
@@ -973,11 +982,24 @@ export interface ArtifactDataRepository {
   findDocumentUsage(artifactId: string): Promise<DocumentUsage>;
   /** Read the total size of the documents of all artifacts. */
   findInstallationBytes(): Promise<number>;
+  /**
+   * Read the revision of the last change of an artifact, or null if it never had
+   * a declaration. A write and a deletion each take a new revision.
+   */
+  findLastRevision(artifactId: string): Promise<number | null>;
   /** List every person whose last answer accepted exactly this declaration. */
   listAcceptedVisitors(
     artifactId: string,
     declarationHash: string,
   ): Promise<readonly AcceptedVisitor[]>;
+  /**
+   * List the shared collections, and the personal collections of one principal,
+   * that changed after a revision. A collection that became empty is in the list
+   * only for the next `keptEmptyCollectionRevisions` revisions.
+   */
+  listChangedCollections(
+    query: ListChangedCollections,
+  ): Promise<readonly CollectionReference[]>;
   listDocuments(query: ListArtifactDocuments): Promise<ArtifactDocumentPage>;
   /**
    * Store one document and return its new revision. Returns null, and changes

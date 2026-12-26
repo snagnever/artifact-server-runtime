@@ -27,6 +27,12 @@ A person without an account opens `/artifacts/:artifactId`, which redirects to `
 
 Do not allow another path below `/api`. If the installation must have no public data, do not allow these paths, and make each public link private in **Settings > Public links**. The server has no installation-wide switch for public links yet.
 
+## Allow requests that wait
+
+A page that watches its documents keeps one request to `/api/v1/artifacts/:artifactId/data/changes` open in each visible browser tab. The server answers after at most 25 seconds. If your reverse proxy ends a request earlier, set its read timeout to 30 seconds or more. Otherwise Review shows the changes later.
+
+While a request waits, the server reads one row of the metadata database each second. On Cloudflare, each read is a D1 query, so many open pages increase the use of D1. The public viewer does not wait. It sends one short request every 10 seconds.
+
 ## Set and watch the limits
 
 [Limit artifact documents and files](./deployment.md#limit-artifact-documents-and-files) lists the variables. The limits for documents and for uploaded files apply to each artifact. One more limit applies to the documents of all artifacts together. A person or a service key can also make a limited number of writes per minute in each artifact. One person can still use the full quota of an artifact that lets them write.

@@ -126,7 +126,7 @@
   }
 
   async function refresh() {
-    if (busy || document.hidden) return;
+    if (busy) return;
     const found = await readVotes();
     if (!busy) show(found);
   }
@@ -134,9 +134,9 @@
   async function start() {
     try {
       ({visitorId} = await whoami());
-      await refresh();
-      // The server sends no change to the page, so it reads the votes again.
-      setInterval(() => refresh().catch(showError), 10_000);
+      // The first call is immediate, and one more follows each change. A result
+      // has at most 200 votes, so the page reads all of them itself.
+      votes.watch({limit: 1}, () => refresh().catch(showError), showError);
     } catch (error) {
       showError(error);
     }

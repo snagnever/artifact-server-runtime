@@ -44,6 +44,8 @@ const note = (server: ArtifactDataFixture, id: string, person = ada) =>
 const idsFrom = (prefix: string, count: number) =>
   Array.from({length: count}, (_, index) => `${prefix}${index}`);
 
+const sharedCollection = (collection: string) => ({collection, scope: "shared"});
+
 const usageSchema = z.object({
   documentBytes: z.number(),
   documentCount: z.number(),
@@ -55,6 +57,12 @@ const writtenSchema = z.object({
   replayed: z.boolean(),
   revision: z.number(),
   updatedAt: z.string(),
+}).strict();
+
+const changesSchema = z.object({
+  collections: z.array(z.object({collection: z.string(), scope: z.string()}))
+    .nullable(),
+  revision: z.number(),
 }).strict();
 
 const batchResultSchema = z.object({
@@ -231,9 +239,9 @@ export function defineArtifactDocumentContract(
           .toEqual({existed: true});
         expect(await fixture.get(ada, "board", "exact")).toBe("DocumentNotFound");
         await expectExactCounters();
-        // A new document never repeats a revision.
+        // The deletion has revision 3, and a new document never repeats a revision.
         expect(await fixture.set(ada, "board", "exact", {}, {expectedRevision: 0}))
-          .toMatchObject({revision: 3});
+          .toMatchObject({revision: 4});
         await fixture.delete(ada, "board", "exact");
       });
 
@@ -685,7 +693,8 @@ export function defineArtifactDocumentContract(
         if (first === undefined) throw new Error("The batch has no result.");
         // Both servers received the batch, and one of them applied it.
         expect(second).toEqual({...first, replayed: !first.replayed});
-        const firstRevision = gone + 1;
+        // The deletion takes the first revision of the batch.
+        const firstRevision = gone + 2;
         expect(first.results.map(({existed, id, op, revision}) => [id, op, existed, revision]))
           .toEqual([
             ["batch-new", "set", false, firstRevision],
@@ -873,10 +882,10 @@ export function defineArtifactDocumentContract(
         set("d", 40),
         set("a", 10),
         remove("c"),
-      ])).toMatchObject({results: [{revision: 4}, {revision: 5}, {revision: 6}, {revision: null}]});
+      ])).toMatchObject({results: [{revision: 5}, {revision: 6}, {revision: 7}, {revision: null}]});
       expect(await usage()).toMatchObject({documentBytes: 200, documentCount: 3});
-      expect(await fixture.get(ada, "board", "a")).toMatchObject({revision: 6});
-      expect(await fixture.get(ada, "board", "b")).toMatchObject({revision: 4});
+      expect(await fixture.get(ada, "board", "a")).toMatchObject({revision: 7});
+      expect(await fixture.get(ada, "board", "b")).toMatchObject({revision: 5});
     }, contractTimeoutMilliseconds);
 
     test("RTM-009: simultaneous batches from two servers apply completely, one after the other", async () => {
@@ -958,7 +967,7 @@ export function defineArtifactDocumentContract(
       expect(await first.batch(ada, "contract-rate-batch-1", pair)).toBe("DataRateLimited");
       expect(await second.merge(ada, "board", "b", {})).toBe("DataRateLimited");
       expect(await first.delete(ada, "board", "b")).toBe("DataRateLimited");
-      expect(await second.get(ada, "board", "b")).toMatchObject({revision: 3});
+      expect(await second.get(ada, "board", "b")).toMatchObject({revision: 4});
 
       // Another person and another artifact have their own count.
       expect(await note(first, "ben", ben)).toMatchObject({id: "ben"});
@@ -1017,6 +1026,60 @@ export function defineArtifactDocumentContract(
         .toMatchObject({revision: 3});
     }, contractTimeoutMilliseconds);
 
+    test("RTM-012: each write and each deletion gives its collection a new revision", async () => {
+      const first = await start();
+      const second = await first.replica();
+      /** Run one change on the second server, and list what a person sees. */
+      const after = async (change: () => Promise<object | string>, reader = ada) => {
+        const {revision} = changesSchema.parse(await first.changes(reader, null));
+        await change();
+        const changes = changesSchema.parse(await first.changes(reader, revision));
+        return {collections: changes.collections, taken: changes.revision - revision};
+      };
+
+      expect(await first.changes(ada, null)).toEqual({collections: [], revision: 0});
+      expect(await after(() => note(second, "a")))
+        .toEqual({collections: [sharedCollection("board")], taken: 1});
+      expect(await after(() => second.merge(ben, "board", "a", {n: 1})))
+        .toEqual({collections: [sharedCollection("board")], taken: 1});
+      // Another person learns that the artifact changed, but not where.
+      const draft = () => second.set(ben, "drafts", "mine", {}, personal);
+      expect(await after(draft)).toEqual({collections: [], taken: 1});
+      expect(await after(draft, ben))
+        .toEqual({collections: [{collection: "drafts", scope: "personal"}], taken: 1});
+      expect(await after(() => second.delete(ada, "board", "a")))
+        .toEqual({collections: [sharedCollection("board")], taken: 1});
+      expect(await after(() => second.delete(ada, "board", "a")))
+        .toEqual({collections: [], taken: 0});
+      expect(await after(() => second.set(ada, "board", "a", {}, {expectedRevision: 9})))
+        .toEqual({collections: [], taken: 0});
+      await second.set(ada, "votes", "old", {});
+      expect(await after(() => second.batch(ada, "contract-revision-batch", [
+        createDocument("large", valueOfSize(100)),
+        createDocument("small", {}),
+        {collection: "votes", documentId: "old", expectedRevision: null, op: "delete", scope: "shared"},
+      ]))).toEqual({collections: [sharedCollection("board"), sharedCollection("votes")], taken: 3});
+      // The last revision of a collection is the highest one of its documents.
+      const {revision} = changesSchema.parse(await first.changes(ada, null));
+      expect(await first.changes(ada, revision - 1))
+        .toEqual({collections: [sharedCollection("board")], revision});
+      expect(await first.changes(ada, revision + 1))
+        .toEqual({collections: null, revision});
+
+      // The server forgets the empty collection after 1,000 more revisions.
+      await first.execute(
+        "UPDATE artifact_runtime SET last_revision = last_revision + 1000",
+      );
+      expect(await first.changes(ada, revision))
+        .toMatchObject({collections: [], revision: revision + 1000});
+      await second.delete(ada, "board", "small");
+      expect(await first.changes(ada, revision))
+        .toEqual({collections: null, revision: revision + 1001});
+      expect(await first.rows(
+        "SELECT collection FROM artifact_collection_revisions ORDER BY collection",
+      )).toEqual([{collection: "board"}, {collection: "drafts"}]);
+    }, contractTimeoutMilliseconds);
+
     test("simultaneous merges from two servers into one document all apply", async () => {
       const first = await start();
       const second = await first.replica();
@@ -1053,6 +1116,8 @@ export function defineArtifactDocumentContract(
       expect(await first.rows(
         `SELECT artifact_id FROM artifact_runtime WHERE artifact_id = '${first.artifact.id}'`,
       )).toEqual([]);
+      expect(await first.rows("SELECT collection FROM artifact_collection_revisions"))
+        .toEqual([]);
     }, contractTimeoutMilliseconds);
   });
 }
