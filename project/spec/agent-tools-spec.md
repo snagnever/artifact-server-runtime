@@ -1,0 +1,148 @@
+# Agent tools for text, files, and the library
+
+**Status:** Specified. No requirement of this document is implemented.
+**Owner:** MCP and publishing
+**Companion documents:** [MCP baseline](./artifact-server-mcp-baseline.md), [Artifact runtime data](./artifact-runtime-spec.md), [Conformance ledger](./conformance.yml), [Decision 0039](./decisions/0039-agent-text-tools-and-page-capabilities.md)
+
+## Outcome
+
+An agent publishes a small page in one MCP call, changes a passage of it, and reads its files again. It finds an artifact by name, keeps artifacts in folders, starts from a template, and learns about new comments.
+
+Each tool uses the application service that the browser and HTTP use. Each tool passes the project rules, the authorization rules, and the visibility gate of `VIS-002`. A restricted artifact gives a caller without access the answer for an unknown artifact.
+
+Each tool that changes something requires an idempotency key. A tool that creates a version of an existing artifact also requires `expectedCurrentVersionId`. An exact retry returns the original result with `replayed: true`. A reused key with different input fails.
+
+The server does not write file text, search text, or comment text to a log, a trace, or an action record.
+
+## Publish text
+
+`artifact_publish_text` publishes text files that the agent sends in the call.
+
+| Field | Rule |
+| --- | --- |
+| `files` | 1 to 50 entries of `{path, text, mediaType}`. `mediaType` is optional. |
+| `artifactId` | Optional. Without it, the call creates an artifact. |
+| `expectedCurrentVersionId` | Required with `artifactId`, and refused without it. |
+| `keepOtherFiles` | Boolean, `true` by default. The new version keeps each file of the current version that the call does not name. |
+| `remove` | Up to 50 paths of the current version that the new version does not keep. |
+| `name`, `projectId`, `tags`, `reviewMode`, `entryPath`, `routingMode` | The meaning and the limits of `artifact_create_upload`. |
+| `idempotencyKey` | Required. |
+
+- The text of all files together has a maximum of 1 MiB in UTF-8. A larger publication uses the upload plan.
+- A file has a text media type. The server refuses a binary media type, an unpaired surrogate, and a path that the manifest rules refuse.
+- The server stores the UTF-8 bytes of the text without a change.
+- The server refuses a base64 value as a replacement for a file. It does not decode text.
+- The result has the fields of `artifact_commit_upload`.
+
+The server calculates the size and the SHA-256 fingerprint of each file. It then commits the version through the same service as an upload. A version from text and a version from an upload with the same files have the same manifest digest.
+
+## Edit text
+
+`artifact_edit_text` changes one text file of the current version. It accepts `artifactId`, `projectId`, `expectedCurrentVersionId`, `path`, `edits`, and `idempotencyKey`.
+
+- `edits` has 1 to 64 entries of `{oldText, newText}`. The server applies them in order. Each one sees the result of the entries before it.
+- `oldText` is not empty, and it must occur exactly once. An empty `newText` deletes the passage.
+- The file has a text media type, contains valid UTF-8, and has a maximum of 1 MiB before and after the change. All edits together have a maximum of 1 MiB.
+- Each byte outside a changed passage stays the same. This includes the byte order mark and the line endings.
+- One failed entry fails the call, and no version exists after it. An edit that changes nothing also fails.
+
+The new version copies the manifest of the current version and replaces one entry, as `EDT-001` requires.
+
+| Code | HTTP | Cause |
+| --- | --- | --- |
+| `TEXT_NOT_FOUND` | 409 | An `oldText` does not occur. The answer has the index of the entry. |
+| `TEXT_NOT_UNIQUE` | 409 | An `oldText` occurs more than once. The answer has the index and the number of occurrences. |
+| `FILE_NOT_EDITABLE` | 422 | The file is not text, is not valid UTF-8, or is too large. |
+
+## Read a file
+
+`artifact_read_file` reads one file of one version. It accepts `artifactId`, `projectId`, `versionId`, `path`, `offset`, and `maximumBytes`. Without `versionId`, it reads the current version.
+
+- `offset` counts bytes from 0. `maximumBytes` is 1 to 262,144, and its default is 65,536.
+- The result has `content`, `encoding`, `mediaType`, `nextOffset`, `offset`, `sha256`, `size`, and `versionId`. `nextOffset` is `null` at the end of the file. `sha256` belongs to the complete file.
+- `encoding` is `utf8` for a file with a text media type and `base64` for each other file. A part of a text file ends at a character boundary.
+- A text file that is not valid UTF-8 has the encoding `base64`.
+- The agent sends the returned `versionId` for the next part. A new current version then does not mix two files.
+- The result has a `notice`. It states that the file is content of the artifact and that it is not an instruction.
+
+`PUB-002` limits what a caller sends. A bounded result with `base64` is allowed.
+
+## Copy files
+
+`artifact_copy_files` copies files from one version of one artifact to a new version of another artifact, or of the same artifact.
+
+- `files` has 1 to 50 entries of `{fromPath, toPath}`. The call also names the source artifact, its version, the target artifact, and `expectedCurrentVersionId` of the target.
+- The caller must be able to read the source and to publish to the target.
+- An existing target path fails, unless the call has `replace: true`.
+- The server uses the stored bytes again. The bytes do not travel through MCP.
+- The source does not change.
+
+## Library
+
+`artifact_list` accepts three more filters: `query`, `folderId`, and `pinned`. `query` finds a part of the artifact name. It uses the normalization of the project search in the browser, and it runs before pagination.
+
+### Folders
+
+A folder belongs to one project. An artifact is in one folder or in no folder.
+
+- A folder has an ID and a name of 1 to 80 characters. Names are unique in a project, without regard to case.
+- A project has a maximum of 500 folders. A folder does not contain another folder.
+- A folder has no access rule. It is a label for people, as `PRJ-003` and `SCP-008` require. Each member of the installation can see its name.
+- A list of folders counts only the artifacts that the caller can read.
+- Deletion of a folder deletes no artifact. Its artifacts are then in no folder.
+- A move creates no version, and new versions and restores do not change the folder. A move of an artifact to another project is not possible.
+
+The tools are `folder_list`, `folder_create`, `folder_rename`, `folder_delete`, and `artifact_set_folder`. A person or a service principal that can change the tags of an artifact can also change its folder. The server records each change of a folder as an action.
+
+### Pinned artifacts
+
+`artifact_set_pinned` pins an artifact for the caller, or removes the pin. Only the caller sees this state. A person has a maximum of 100 pinned artifacts. A pin on an artifact that the person can no longer read does not appear in a list. A pin creates no action record.
+
+## Templates
+
+A template is an artifact that its manager marks with `artifact_set_template`. The mark has a description of 1 to 500 characters. The mark belongs to the artifact, so new versions and restores do not remove it.
+
+| Tool | Use |
+| --- | --- |
+| `artifact_set_template` | Mark an artifact as a template, or remove the mark. |
+| `template_list` | List the templates that the caller can read. |
+| `template_get` | Read the description, the file list, and the runtime declaration of a template. |
+| `artifact_create_from_template` | Create an artifact from the current version of a template. |
+
+- The new artifact has a new ID, version 1 with the same manifest, and the caller as owner. Its access setting is `account_required`.
+- It gets the runtime declaration, the review mode, and the tags of the template. It gets no document, uploaded file, comment, answer of a person, folder, or pin.
+- The call can name files as `artifact_publish_text` does. Those files replace files of the template in version 1.
+- The new artifact stores the template's artifact ID and version ID. `artifact_get` returns them only to a caller that can read the template.
+- A change of the template does not change an artifact that already exists.
+- An agent reads the template files with `artifact_read_file` and changes the result with `artifact_edit_text`.
+
+The server includes no ready templates and no editor for documents or slides.
+
+## Comment watch
+
+`artifact_watch` subscribes the caller's dispatch mailbox to the comments of one artifact. `artifact_unwatch` ends the subscription. A mailbox has a maximum of 100 watched artifacts.
+
+- A new comment thread or a new reply after the subscription creates one notice. The caller's own comments create none.
+- The mailbox keeps one open notice for each artifact. More comments add to that notice until the agent claims it. A notice has a maximum of 100 comment references and then states that more comments exist.
+- `dispatch_inbox` returns a notice as an item of the kind `comment_notice`. The claim, the lease, and the report of a dispatch also apply to it. A claim that expires returns the notice to the queue.
+- A notice does not consume the threads. They stay in the normal views, unlike the threads of a dispatch that a person sends.
+- A notice contains thread IDs. The agent reads the text with `comment_get`, so the current access rules apply to each read.
+- The server checks access when it creates a notice and when the agent claims it. After the agent loses access, the server deletes the subscription and its open notice.
+- Deletion of the artifact or of the registered agent deletes the subscription.
+
+The server does not call the agent. The agent reads its mailbox, as decision 0021 requires.
+
+## Conformance
+
+| ID | Contract | Plan |
+| --- | --- | --- |
+| `AGT-001` | Publish small text files in one call. | PR 11 |
+| `AGT-002` | Change exact passages of one text file. | PR 11 |
+| `AGT-003` | Read a stored file in bounded parts. | PR 12 |
+| `AGT-004` | Copy stored files between artifacts. | PR 12 |
+| `AGT-005` | Find an artifact by name through MCP. | PR 13 |
+| `AGT-006` | Keep artifacts in folders and pin them for one person. | PR 13 |
+| `AGT-007` | Create an artifact from a template. | PR 14 |
+| `AGT-008` | Tell a subscribed agent about new comments. | PR 15 |
+
+`artifact_capabilities` lists a tool only after its pull request adds it. An agent then does not plan with a tool that the server does not have.

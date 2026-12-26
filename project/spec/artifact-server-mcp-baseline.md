@@ -8,7 +8,7 @@
 
 Artifact Server exposes one MCP control endpoint at `POST /mcp`. It uses the same artifact, version, permission, and comparison services as the browser application and normal HTTP API. MCP does not implement a second copy of product logic.
 
-Large website and file bytes do not travel inside MCP messages. MCP starts an upload, returns short-lived upload instructions with an upload grant that authorizes only that upload's file uploads, and later commits the uploaded files as an immutable version.
+Large website and file bytes do not travel inside MCP messages. Decision 0039 allows two tools to accept up to 1 MiB of text files; see the [agent tools spec](./agent-tools-spec.md). MCP starts an upload, returns short-lived upload instructions with an upload grant that authorizes only that upload's file uploads, and later commits the uploaded files as an immutable version.
 
 The deployment chooses its authorization mode:
 
@@ -388,7 +388,8 @@ results use private cache scope.
 
 Publishing always starts from an actual file or finished directory selected on
 the client. MCP does not accept raw HTML, CSS, JavaScript, base64 file contents,
-or an arbitrary client path. The authenticated Artifact Server CLI owns the
+or an arbitrary client path. The bounded text tools of the
+[agent tools spec](./agent-tools-spec.md) are the only exception for text. The authenticated Artifact Server CLI owns the
 normal local-file path. It uploads the selected bytes through the returned
 upload plan, then calls the corresponding commit operation. An MCP client whose
 own runtime already has the bytes may use `artifact_create_upload` and

@@ -545,12 +545,12 @@ requirements:
 
   - id: PUB-002
     kind: behavior
-    behavior: Public clients publish one actual file or finished directory through a file-upload transport. JSON and MCP schemas do not accept raw source strings or base64-wrapped file contents.
+    behavior: Public clients publish one actual file or finished directory through a file-upload transport. JSON and MCP schemas do not accept raw source strings or base64-wrapped file contents. The bounded text tools of AGT-001 and AGT-002 are the only exception, and they accept no base64 file contents.
     owner: publishing
     source: {file: artifact-server-product-spec.html, anchor: architecture}
     acceptance:
       behavior: {id: PUB-002-B, description: "Publish one ordinary file and one large multi-file fixture through the advertised upload plan without asking the user for a manifest, fingerprint, upload ID, or size threshold."}
-      failure: {id: PUB-002-F, description: "Reject raw source strings, base64-wrapped file contents, and oversized MCP payloads with instructions for the supported file-upload path."}
+      failure: {id: PUB-002-F, description: "Reject raw source strings in every operation except the bounded text tools, and reject base64-wrapped file contents and oversized MCP payloads in every operation, with instructions for the supported file-upload path."}
     deployments: *all
     status: behavior_verified
     depends_on: [PUB-001]
@@ -2188,7 +2188,7 @@ requirements:
 
   - id: MCP-006
     kind: behavior
-    behavior: The initial MCP surface supports capabilities, list, get, open, upload creation, upload commit, visibility, tags, version list, diff, restore, and delete. It has no local-path, raw-text, base64, or inline-content publishing tool.
+    behavior: The initial MCP surface supports capabilities, list, get, open, upload creation, upload commit, visibility, tags, version list, diff, restore, and delete. It has no local-path or base64 publishing tool. Decision 0039 adds tools under AGT-001 through AGT-008, and only its two bounded text tools accept file text.
     owner: mcp
     source: {file: artifact-server-product-spec.html, anchor: mcp}
     acceptance:
@@ -2206,12 +2206,12 @@ requirements:
 
   - id: MCP-007
     kind: behavior
-    behavior: MCP carries instructions, file metadata, and bounded results while file bytes and complete directories use the server's upload plan.
+    behavior: MCP carries instructions, file metadata, and bounded results while file bytes and complete directories use the server's upload plan. Small text files can also use the bounded text tools of AGT-001 and AGT-002.
     owner: mcp
     source: {file: artifact-server-product-spec.html, anchor: mcp}
     acceptance:
       behavior: {id: MCP-007-B, description: "Publish one small file and one large complete site from filesystem inputs while the client selects the advertised upload transport."}
-      failure: {id: MCP-007-F, description: "Raw content and oversized MCP input are rejected before memory or message limits are exceeded and return the supported upload path."}
+      failure: {id: MCP-007-F, description: "Raw content outside the bounded text tools and oversized MCP input are rejected before memory or message limits are exceeded and return the supported upload path."}
     deployments: *all
     status: behavior_verified
     depends_on: [MCP-003, PUB-002]
@@ -4587,12 +4587,12 @@ requirements:
 
   - id: SCP-003
     kind: exclusion
-    behavior: Artifact Server does not store notifications, workspace collaboration, or workspace membership.
+    behavior: Artifact Server does not store notifications for people, workspace collaboration, or workspace membership. The mailbox of an agent (AGT-008) and the temporary presence of a page (RTM-020) are not such records.
     owner: product-core
     source: {file: artifact-server-product-spec.html, anchor: scope}
     acceptance:
-      behavior: {id: SCP-003-B, description: "Inspect product records and APIs and observe artifact metadata, versions, storage, access, audit, comment threads on its own versions, and pairing references only."}
-      failure: {id: SCP-003-F, description: "No Artifact Server endpoint or database table can create or become the authority for notification, workspace collaboration, or workspace membership records."}
+      behavior: {id: SCP-003-B, description: "Inspect product records and APIs and observe artifact metadata, versions, storage, access, audit, comment threads on its own versions, agent mailboxes, page data, and pairing references only."}
+      failure: {id: SCP-003-F, description: "No Artifact Server endpoint or database table can create or become the authority for a person's notification, workspace collaboration, or workspace membership records."}
     deployments: *all
     status: specified
     depends_on: [PLN-003]
@@ -5140,12 +5140,12 @@ requirements:
 
   - id: EDT-003
     kind: constraint
-    behavior: Editing is limited to text media types within the documented size bound, is verified like any publish, and has no MCP tool because MCP arguments never carry file contents.
+    behavior: Editing is limited to text media types within the documented size bound, and is verified like any publish. The only MCP editing tool is the bounded text tool of AGT-002.
     owner: publishing
     source: {file: local-workspace-spec.md, anchor: conformance-requirements-to-add}
     acceptance:
       behavior: {id: EDT-003-B, description: "Edit a markdown, plain-text, and JSON entry within the size bound through the staging-upload flow and verify the committed bytes hash-match the upload."}
-      failure: {id: EDT-003-F, description: "An edit of a binary media type or an oversize text entry is rejected, and no MCP tool accepts edited file contents as an argument."}
+      failure: {id: EDT-003-F, description: "An edit of a binary media type or an oversize text entry is rejected, and no MCP tool except the bounded text tools accepts file contents as an argument."}
     deployments: *all
     status: specified
     depends_on: [EDT-001, MAN-001]
@@ -5463,4 +5463,290 @@ requirements:
     status: implementing
     proof_gap: RTM-007-B and RTM-007-F pass in Chromium on a local installation with SQLite. An administrator disables each public link with the make-private action, because AUTH-006 has no installation-wide switch yet. Other browsers and live deployments have no evidence.
     depends_on: [RTM-006, AUTH-003, AUTH-004, AUTH-006, AUTH-007]
+    evidence: []
+
+  - id: AGT-001
+    kind: behavior
+    behavior: An agent can publish 1 to 50 text files with a total of at most 1 MiB in one MCP call, through the same commit, authorization, and retry rules as an upload.
+    owner: publishing
+    source: {file: agent-tools-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: AGT-001-B, description: "An agent creates an artifact and then a new version from text in one call each; the manifest digest equals the digest of an upload with the same files, files that the call does not name stay in the new version, and an exact retry returns the original result."}
+      failure: {id: AGT-001-F, description: "A call above the size or file limit, a binary media type, an invalid path, a stale expected current-version ID, a reused key with different input, and a caller without the right to publish create no version, and no text appears in logs or action records."}
+    deployments: *all
+    status: specified
+    depends_on: [PUB-001, PUB-002, PUB-006, MAN-001, MCP-008]
+    evidence: []
+
+  - id: AGT-002
+    kind: behavior
+    behavior: An agent can change exact passages of one text file of the current version, and every byte outside those passages stays the same.
+    owner: publishing
+    source: {file: agent-tools-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: AGT-002-B, description: "An agent changes two passages of a file with a byte order mark and CRLF line endings in one call, and the new version differs from the base only in those passages of that file."}
+      failure: {id: AGT-002-F, description: "An absent passage, a passage that occurs twice, a binary or oversized file, an edit without a change, and a stale expected current-version ID create no version and return the documented error."}
+    deployments: *all
+    status: specified
+    depends_on: [AGT-001, EDT-001, EDT-002]
+    evidence: []
+
+  - id: AGT-003
+    kind: behavior
+    behavior: An agent can read one file of one version in bounded parts that join to the exact stored bytes.
+    owner: mcp
+    source: {file: agent-tools-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: AGT-003-B, description: "An agent reads a large text file and a binary file in parts, joins them, and gets the stored SHA-256 fingerprint; no part of the text file splits a character."}
+      failure: {id: AGT-003-F, description: "An unknown path, an offset after the end, a part above the limit, and an unknown version fail; a restricted artifact answers a caller without access like an unknown artifact."}
+    deployments: *all
+    status: specified
+    depends_on: [VIS-002, MCP-009, CNT-004]
+    evidence: []
+
+  - id: AGT-004
+    kind: behavior
+    behavior: An agent can copy stored files between versions of artifacts that it can read and publish to, without a transfer of the bytes through MCP.
+    owner: publishing
+    source: {file: agent-tools-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: AGT-004-B, description: "An agent copies files from one artifact to a new version of another; the fingerprints are equal and the source does not change."}
+      failure: {id: AGT-004-F, description: "A source without read access, a target without publish access, an existing target path without replace, and a stale target version create no version."}
+    deployments: *all
+    status: specified
+    depends_on: [AGT-003, PUB-001, MCP-008]
+    evidence: []
+
+  - id: AGT-005
+    kind: behavior
+    behavior: An agent can find an artifact by a part of its name, with the same normalization as the project search in the browser, before pagination.
+    owner: mcp
+    source: {file: agent-tools-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: AGT-005-B, description: "A search finds an artifact that is not on the first page of the unfiltered list, and its cursor continues the same search."}
+      failure: {id: AGT-005-F, description: "A search never returns or counts a restricted artifact that the caller cannot read, and a cursor of another search is refused."}
+    deployments: *all
+    status: specified
+    depends_on: [ART-008, VIS-002, MCP-009]
+    evidence: []
+
+  - id: AGT-006
+    kind: behavior
+    behavior: A project can keep artifacts in folders without an access rule, and each person can pin artifacts that only that person sees as pinned.
+    owner: artifact-core
+    source: {file: agent-tools-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: AGT-006-B, description: "A member creates a folder and moves an artifact into it through MCP and the browser; a new version and a restore keep the folder; a pin of one person does not appear for another person."}
+      failure: {id: AGT-006-F, description: "Deletion of a folder deletes no artifact, a folder of another project is refused, a folder count does not reveal a restricted artifact, and a folder never changes who can read an artifact."}
+    deployments: *all
+    status: specified
+    depends_on: [PRJ-003, SCP-008, ART-008, VIS-002]
+    evidence: []
+
+  - id: AGT-007
+    kind: behavior
+    behavior: A manager can mark an artifact as a template, and a caller that can read it can create an independent artifact from its current version.
+    owner: artifact-core
+    source: {file: agent-tools-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: AGT-007-B, description: "A new artifact from a template opens with the same files, declaration, and tags; a later change of either artifact does not change the other."}
+      failure: {id: AGT-007-F, description: "A restricted template is absent from the list and answers like an unknown artifact for a caller without access; a new artifact contains no document, uploaded file, comment, or answer of a person from the template."}
+    deployments: *all
+    status: specified
+    depends_on: [AGT-001, RTM-001, VIS-002]
+    evidence: []
+
+  - id: AGT-008
+    kind: behavior
+    behavior: An agent can watch the comments of an artifact, and each new comment of another author reaches its dispatch mailbox without a change of the comment thread.
+    owner: agent-dispatch
+    source: {file: agent-tools-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: AGT-008-B, description: "A comment and a reply arrive in one notice, a second claim does not return that notice after its report, and the threads stay open in the normal views."}
+      failure: {id: AGT-008-F, description: "An agent that loses access gets no notice for later or waiting comments, its own comments create no notice, and an expired claim returns the notice to the queue once."}
+    deployments: *all
+    status: specified
+    depends_on: [DSP-005, DSP-006, CMT-001, VIS-002]
+    evidence: []
+
+  - id: RTM-008
+    kind: behavior
+    behavior: A query filters, sorts, and pages the documents of one collection with the same result on SQLite, Postgres, and D1.
+    owner: artifact-runtime
+    source: {file: artifact-runtime-capabilities-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: RTM-008-B, description: "One shared contract runs each operator and each order over values of mixed types, and it returns the same documents in the same order on the three databases through HTTP, MCP, and the page."}
+      failure: {id: RTM-008-F, description: "A caller without read access, an unknown operator, an oversized query, and a cursor of another query are refused, and a value cannot change the database statement."}
+    deployments: *all
+    status: specified
+    depends_on: [RTM-002, RTM-003, RTM-005, RTM-006]
+    evidence: []
+
+  - id: RTM-009
+    kind: behavior
+    behavior: A batch applies up to 50 document writes in one transaction, or applies none of them.
+    owner: artifact-runtime
+    source: {file: artifact-runtime-capabilities-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: RTM-009-B, description: "An agent changes documents in several collections with one batch, loses the response, retries, and gets the original result; the CLI imports a directory of JSON files."}
+      failure: {id: RTM-009-F, description: "A batch in which one entry has a conflict, no access, a missing text passage, or an excess of the quota changes no document and no counter, and the error has the index of that entry."}
+    deployments: *all
+    status: specified
+    depends_on: [RTM-002, RTM-003, RTM-005]
+    evidence: []
+
+  - id: RTM-010
+    kind: security
+    behavior: Path rules apply to nested collections, and a manager can use a lower role that receives exactly the answers of that role.
+    owner: artifact-runtime
+    source: {file: artifact-runtime-capabilities-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: RTM-010-B, description: "A page uses nested collections under a declared path pattern, and data_rules, data_usage, and data_whoami describe the access and the use for the caller."}
+      failure: {id: RTM-010-F, description: "An undeclared nested path is refused, overlapping patterns are refused in the declaration, a manager with the member role gets the same refusals as a member, and a member cannot select a higher role."}
+    deployments: *all
+    status: specified
+    depends_on: [RTM-008, RTM-013]
+    evidence: []
+
+  - id: RTM-011
+    kind: security
+    behavior: The server limits document writes per minute for each principal and artifact, and it limits the document size of the installation.
+    owner: artifact-runtime
+    source: {file: artifact-runtime-capabilities-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: RTM-011-B, description: "Writes below the limits succeed, and writes after the end of the minute succeed again on an installation with several replicas."}
+      failure: {id: RTM-011-F, description: "Writes above the rate are refused on every route and tool with a retry time, one principal cannot use the rate of another, and a write above the installation quota changes no document or counter."}
+    deployments: *all
+    status: specified
+    depends_on: [RTM-003, RTM-009]
+    evidence: []
+
+  - id: RTM-012
+    kind: security
+    behavior: A page can watch its documents and receive the changes of other people without a reload, with an access check before each answer.
+    owner: artifact-runtime
+    source: {file: artifact-runtime-capabilities-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: RTM-012-B, description: "Two browsers show the same new, changed, and deleted document without a reload, also when two server processes share one database."}
+      failure: {id: RTM-012-F, description: "A person who loses access, consent, or the session receives no later change and no collection name, and a page above the limit of watches is refused."}
+    deployments: *all
+    status: specified
+    depends_on: [RTM-006, RTM-007, RTM-008]
+    evidence: []
+
+  - id: RTM-013
+    kind: security
+    behavior: Version 2 of the declaration names the capabilities of a page, and a page can use a capability only when it is declared, accepted, and available.
+    owner: artifact-runtime
+    source: {file: artifact-runtime-capabilities-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: RTM-013-B, description: "A version 1 declaration keeps its hash and its answers after an upgrade, and the consent request of a version 2 declaration describes each capability."}
+      failure: {id: RTM-013-F, description: "An unknown or unavailable capability is refused in the declaration, a call of an undeclared capability is refused by the server or Review, and three refused confirmations in a row end the use of that capability."}
+    deployments: *all
+    status: specified
+    depends_on: [RTM-001, RTM-004, RTM-006]
+    evidence: []
+
+  - id: RTM-014
+    kind: security
+    behavior: A page gets the name and the role of the person, and the names of other people who accepted the same declaration.
+    owner: artifact-runtime
+    source: {file: artifact-runtime-capabilities-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: RTM-014-B, description: "A page shows the names of two people after both accepted, and an email address only after its own answer."}
+      failure: {id: RTM-014-F, description: "Without consent a page gets no name, a search never returns a person who did not accept, and no call returns the email address or the account ID of another person."}
+    deployments: *all
+    status: specified
+    depends_on: [RTM-013, AUTH-001]
+    evidence: []
+
+  - id: RTM-015
+    kind: security
+    behavior: A page can offer a file that Review saves after a confirmation, and it can open the share, comment, and people panels of Review.
+    owner: artifact-runtime
+    source: {file: artifact-runtime-capabilities-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: RTM-015-B, description: "A person saves a text file and a binary file with the exact bytes of the page, and a page with hidden Review buttons opens each panel."}
+      failure: {id: RTM-015-F, description: "No file is saved without a confirmation, a name cannot contain a path, a file above the limit is refused, and the person can always show the Review buttons again."}
+    deployments: *all
+    status: specified
+    depends_on: [RTM-013]
+    evidence: []
+
+  - id: RTM-016
+    kind: security
+    behavior: Review uses the camera, the microphone, speech recognition, and motion for a page, and the page receives only the accepted result.
+    owner: artifact-runtime
+    source: {file: artifact-runtime-capabilities-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: RTM-016-B, description: "With a test device in Chromium, a page with the declaration receives a photo and a recording that the person accepted."}
+      failure: {id: RTM-016-F, description: "A page without the declaration is refused, the page frame has no browser permission, a refused photo does not reach the page, and leaving the artifact ends the use of the device."}
+    deployments: *all
+    status: specified
+    depends_on: [RTM-013, SEC-001]
+    evidence: []
+
+  - id: RTM-017
+    kind: security
+    behavior: An artifact can keep uploaded files under its access levels and a quota, and its content host serves them read-only.
+    owner: artifact-runtime
+    source: {file: artifact-runtime-capabilities-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: RTM-017-B, description: "A person uploads an image that appears after a reload, and an agent uploads, lists, reads, copies, and deletes files."}
+      failure: {id: RTM-017-F, description: "An SVG file with a script or an external reference, a file above a limit, and a write without access are refused; an HTML file never runs; and a deleted file is not available at its earlier address."}
+    deployments: *all
+    status: specified
+    depends_on: [RTM-013, RTM-003, AUTH-013, CNT-004, PUB-014]
+    evidence: []
+
+  - id: RTM-018
+    kind: security
+    behavior: A page can open the comment field and propose a comment, and Review stores it with the person as author only after the person accepts the text.
+    owner: artifact-runtime
+    source: {file: artifact-runtime-capabilities-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: RTM-018-B, description: "An accepted proposal appears in Review at the marked element with the person as author and a record that a page proposed it."}
+      failure: {id: RTM-018-F, description: "A refused proposal stores nothing, a page cannot read or change a comment, and a proposal cannot name another author or artifact."}
+    deployments: *all
+    status: specified
+    depends_on: [RTM-013, CMT-001, CMT-003]
+    evidence: []
+
+  - id: RTM-019
+    kind: security
+    behavior: A page can publish a new version of its own artifact with the rights of the person, after the person accepts the list of changed files.
+    owner: artifact-runtime
+    source: {file: artifact-runtime-capabilities-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: RTM-019-B, description: "A page saves an edited list as a new version, and Review opens it; the version names the person as publisher."}
+      failure: {id: RTM-019-F, description: "A refused confirmation, a person without the right to publish, and a newer current version create no version, and the page cannot change its declaration or access setting."}
+    deployments: *all
+    status: specified
+    depends_on: [RTM-013, AGT-001]
+    evidence: []
+
+  - id: RTM-020
+    kind: security
+    behavior: A page can show who has it open and exchange temporary events, and the server deletes these entries after they expire.
+    owner: artifact-runtime
+    source: {file: artifact-runtime-capabilities-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: RTM-020-B, description: "Two browsers show the presence of each other and exchange an event, also through two server processes; a person sends a confirmed message to an agent's mailbox."}
+      failure: {id: RTM-020-F, description: "An expired entry is absent from the database, an undeclared topic and an excess of events are refused, and a person who loses access disappears and receives no event."}
+    deployments: *all
+    status: specified
+    depends_on: [RTM-012, RTM-014, DSP-005]
+    evidence: []
+
+  - id: RTM-021
+    kind: security
+    behavior: A page can read the current files of declared artifacts of the same project with the access of the person who has the page open.
+    owner: artifact-runtime
+    source: {file: artifact-runtime-capabilities-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: RTM-021-B, description: "A page reads a file of a declared artifact in parts and gets the exact bytes."}
+      failure: {id: RTM-021-F, description: "An undeclared artifact and an artifact of another project are refused, and a restricted artifact answers like an unknown one and is not named in the consent request."}
+    deployments: *all
+    status: specified
+    depends_on: [RTM-013, AGT-003, VIS-002]
     evidence: []

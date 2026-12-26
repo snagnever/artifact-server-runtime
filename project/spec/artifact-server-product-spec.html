@@ -2988,7 +2988,7 @@ v12-7f3a.content.example.net</code></pre>
               <ul>
                 <li>Resolve which local or team server the user means before reading, publishing, or opening an artifact.</li>
                 <li>Ask the server what it supports before choosing an upload method.</li>
-                <li>Publish one actual file or one finished directory through <code>artifactserver publish</code>. Do not place a local path, raw source text, or base64 file contents in remote MCP arguments.</li>
+                <li>Publish one actual file or one finished directory through <code>artifactserver publish</code>. Do not place a local path, raw source text, or base64 file contents in remote MCP arguments. The two bounded text tools of decision 0039 are the only exception.</li>
                 <li>Choose the supported upload method without asking the user to construct a manifest, fingerprint, or upload session.</li>
                 <li>Return the artifact link and exact saved version after publishing.</li>
                 <li>Route an explicit server-operation request to its separate internal reference.</li>
@@ -3874,7 +3874,7 @@ artifact_delete</code></pre>
             <article class="scope-panel no-panel">
               <h3>Not included</h3>
               <ul>
-                <li>Review status, notifications, or workspace collaboration. Plannotator provides these features. Artifact Server does store comment threads on its own artifact versions.</li>
+                <li>Review status, notifications for people, or workspace collaboration. Plannotator provides these features. Artifact Server does store comment threads on its own artifact versions.</li>
                 <li>A general-purpose Git service for arbitrary source-code repositories. Optional Git handoff exists only for Artifact Server artifacts.</li>
                 <li>Installing packages or turning source code into a finished application.</li>
                 <li>Code inside an artifact that must run on the server, or a dedicated database for an artifact.</li>
