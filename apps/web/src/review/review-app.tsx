@@ -1885,6 +1885,7 @@ function ArtifactReview({
               ) : inspectorTab === "details" ? (
                 <DetailsInspector
                   canManage={canManageArtifacts}
+                  catalog={catalog}
                   details={details}
                   linkedArtifacts={session.capabilities.linkedArtifacts}
                   onCapture={captureLinkedArtifact}

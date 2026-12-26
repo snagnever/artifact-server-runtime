@@ -150,6 +150,7 @@ import {
 } from "./artifact-runtime-row.js";
 import {
   accessSettingSql,
+  pinnedFilterParameters,
   restrictedScopeParameters,
   storedAccessSetting,
 } from "./restricted-access-storage.js";
@@ -183,6 +184,7 @@ const uploadStatusSchema = z.enum([
 ]);
 const artifactActionKindSchema = z.enum([
   artifactActionKinds.changeAccess,
+  artifactActionKinds.changeFolder,
   artifactActionKinds.changeReviewMode,
   artifactActionKinds.changeRuntime,
   artifactActionKinds.changeTags,
@@ -263,6 +265,8 @@ const artifactRowSchema = z.object({
 });
 const artifactListRowSchema = artifactRowSchema.extend({
   commentCount: z.coerce.number().int().nonnegative(),
+  folderId: z.string().nullable(),
+  pinned: z.boolean(),
   versionCount: z.coerce.number().int().positive(),
 });
 const artifactTagRowSchema = z.object({artifactId: z.string(), tag: z.string()});
@@ -1768,6 +1772,12 @@ export class PostgresArtifactRepository implements
           WHERE installation_id = ${installationId}
             AND artifact_id = ${command.artifactId}
           FOR UPDATE`;
+        yield* sql`DELETE FROM artifact_folder_items
+          WHERE installation_id = ${installationId}
+            AND artifact_id = ${command.artifactId}`;
+        yield* sql`DELETE FROM artifact_pins
+          WHERE installation_id = ${installationId}
+            AND artifact_id = ${command.artifactId}`;
         yield* sql`DELETE FROM artifact_documents
           WHERE installation_id = ${installationId}
             AND artifact_id = ${command.artifactId}`;
@@ -1942,6 +1952,14 @@ export class PostgresArtifactRepository implements
       queryParameters.push(...restrictedScopeParameters(command.restrictedScope));
       const restrictedAllPlaceholder = `$${queryParameters.length - 1}`;
       const restrictedOwnerPlaceholder = `$${queryParameters.length}`;
+      queryParameters.push(
+        command.readerPrincipalId,
+        command.folderId,
+        ...pinnedFilterParameters(command.pinned).slice(0, 1),
+      );
+      const readerPlaceholder = `$${queryParameters.length - 2}`;
+      const folderPlaceholder = `$${queryParameters.length - 1}`;
+      const pinnedPlaceholder = `$${queryParameters.length}`;
       const rows = yield* sql.unsafe<object>(
         `SELECT * FROM (
           SELECT id, project_id AS "projectId", name,
@@ -1956,6 +1974,17 @@ export class PostgresArtifactRepository implements
                 AND comment_threads.project_id = artifacts.project_id
                 AND comment_threads.artifact_id = artifacts.id
             ) AS "commentCount",
+            (
+              SELECT folder_id FROM artifact_folder_items
+              WHERE artifact_folder_items.installation_id = artifacts.installation_id
+                AND artifact_folder_items.artifact_id = artifacts.id
+            ) AS "folderId",
+            EXISTS (
+              SELECT 1 FROM artifact_pins
+              WHERE artifact_pins.installation_id = artifacts.installation_id
+                AND artifact_pins.principal_id = ${readerPlaceholder}::text
+                AND artifact_pins.artifact_id = artifacts.id
+            ) AS pinned,
             (
               SELECT COUNT(*)::int FROM versions
               WHERE versions.installation_id = artifacts.installation_id
@@ -1982,7 +2011,10 @@ export class PostgresArtifactRepository implements
                 AND artifact_tags.tag IN (SELECT jsonb_array_elements_text($4::jsonb))
             ))
         ) AS artifact_catalog
-        WHERE ${commentFilterSql} AND ${cursorSql}
+        WHERE ${commentFilterSql}
+          AND (${folderPlaceholder}::text IS NULL OR "folderId" = ${folderPlaceholder}::text)
+          AND (${pinnedPlaceholder}::int IS NULL OR pinned = (${pinnedPlaceholder}::int = 1))
+          AND ${cursorSql}
         ORDER BY ${orderSql}
         LIMIT ${limitPlaceholder}`,
         queryParameters,

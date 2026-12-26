@@ -320,7 +320,7 @@ Start with a small, explicit tool surface:
 | Tool | Purpose |
 | --- | --- |
 | `artifact_capabilities` | Report the upload workflow, deployment mode, sharing settings, and current limits. |
-| `artifact_list` | Find artifacts the current principal may access. |
+| `artifact_list` | Find artifacts the current principal may access, by name, tag, folder, or pin. |
 | `artifact_get` | Read artifact metadata, the current immutable version, its complete manifest, its exact full-screen Review link, its runtime declaration, and its use of the document quota. |
 | `artifact_open` | Return the exact full-screen Review link and raw content link for the selected artifact and exact version when requested. The client opens them on the user's computer and prefers Review for human handoff. |
 | `artifact_create_upload` | Create an expiring upload handle, a direct-upload plan, and an upload grant for its file uploads. |
@@ -331,6 +331,9 @@ Start with a small, explicit tool surface:
 | `artifact_copy_files` | Copy stored files from one version to a new version of another artifact, without a transfer of the bytes through MCP. |
 | `artifact_set_visibility` | Change between account-required and public-link access when permitted. A public link opens only the current version. Warn that public copies cannot be recalled and perform the configured CDN purge when returning to account-required. |
 | `artifact_set_tags` | Replace the artifact's normalized tag set without changing its saved files. |
+| `folder_list`, `folder_create`, `folder_rename`, `folder_delete` | List and change the folders of a project. A folder has no access rule, and its deletion deletes no artifact. |
+| `artifact_set_folder` | Put an artifact in one folder or in no folder, without creating a version. |
+| `artifact_set_pinned` | Pin an artifact for the current principal only. |
 | `artifact_set_review_mode` | Set whether HTML Review opens the artifact in Annotate or Interact mode, without creating a version or changing saved files. |
 | `artifact_set_runtime` | Set, replace, or remove the runtime declaration of an artifact, without creating a version or changing saved files. |
 | `data_list` | List the collections of the shared or the personal area, or one page of documents. |

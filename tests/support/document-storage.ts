@@ -4,6 +4,7 @@ import path from "node:path";
 import {DatabaseSync, type SQLOutputValue} from "node:sqlite";
 
 import type {ApplicationAdapters} from "../../src/local/create-local-application-layer.js";
+import {SqliteArtifactLibraryStorage} from "../../src/storage/sqlite-artifact-library-repository.js";
 import {SqliteArtifactDataRepository} from "../../src/storage/sqlite-artifact-data-repository.js";
 import {SqliteArtifactRepository} from "../../src/storage/sqlite-artifact-repository.js";
 import {SqliteIdentityRepository} from "../../src/storage/sqlite-identity-repository.js";
@@ -13,7 +14,7 @@ export const documentInstallationId = "document-installation";
 
 /** The adapters of one server process. */
 export interface DocumentStorageConnection extends
-  Pick<ApplicationAdapters, "documents" | "identityRepository">
+  Pick<ApplicationAdapters, "documents" | "identityRepository" | "library">
 {
   readonly repository: ApplicationAdapters["repository"] &
     ApplicationAdapters["dispatches"];
@@ -47,15 +48,18 @@ export async function openSqliteDocumentStorage(): Promise<DocumentStorage> {
         documentInstallationId,
       );
       const documents = new SqliteArtifactDataRepository(databasePath);
+      const library = new SqliteArtifactLibraryStorage(databasePath);
       const identityRepository = new SqliteIdentityRepository(databasePath);
       return {
         close: async () => {
           documents.close();
+          library.close();
           identityRepository.close();
           repository.close();
         },
         documents,
         identityRepository,
+        library: library.repository,
         repository,
       };
     },

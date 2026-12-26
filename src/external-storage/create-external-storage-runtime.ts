@@ -30,6 +30,8 @@ import {
   structuredLoggingLayer,
 } from "../observability/application-observability.js";
 import {createApplicationLayer} from "../local/create-local-application-layer.js";
+import {PostgresArtifactLibraryRepository} from
+  "../storage/postgres-artifact-library-repository.js";
 import {PostgresArtifactDataRepository} from
   "../storage/postgres-artifact-data-repository.js";
 import {PostgresArtifactRepository} from "../storage/postgres-artifact-repository.js";
@@ -194,6 +196,10 @@ export async function createExternalStorageRuntime(
       dispatches: repository,
       documentLimits: config.documentLimits ?? defaultDocumentLimits,
       documents: new PostgresArtifactDataRepository(
+        database,
+        config.installationId,
+      ),
+      library: new PostgresArtifactLibraryRepository(
         database,
         config.installationId,
       ),

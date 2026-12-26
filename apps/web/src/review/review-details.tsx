@@ -6,11 +6,14 @@ import {formatTimestamp, sourceDriftDescription, sourceFreshnessLabel} from "@/l
 import {CopyField} from "./copy-field.tsx";
 import {InspectorSection} from "./inspector-section.tsx";
 import {PageDataInspector} from "./page-data-consent.tsx";
+import {LibraryInspector} from "./review-library.tsx";
+import type {ArtifactCatalog} from "./use-artifact-catalog.ts";
 import {ArtifactOwner} from "./review-owner.tsx";
 import type {PageDataSession} from "./use-page-data.ts";
 
 export function DetailsInspector({
   canManage,
+  catalog,
   details,
   linkedArtifacts,
   onCapture,
@@ -23,6 +26,7 @@ export function DetailsInspector({
   viewer,
 }: {
   readonly canManage: boolean;
+  readonly catalog: ArtifactCatalog;
   readonly details: ArtifactDetails;
   readonly linkedArtifacts: boolean;
   readonly onCapture: () => Promise<void>;
@@ -68,6 +72,12 @@ export function DetailsInspector({
         canManage={canManage}
         key={details.artifact.id}
         onChange={onTagsChange}
+      />
+      <LibraryInspector
+        artifact={details.artifact}
+        canManage={canManage}
+        catalog={catalog}
+        key={`library-${details.artifact.id}`}
       />
       <PageDataInspector session={pageData} />
       {details.sourceBinding === undefined ? null : (

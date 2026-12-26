@@ -22,6 +22,7 @@ export type ReviewMode = (typeof reviewModes)[keyof typeof reviewModes];
 export const artifactActionKinds = {
   capture: "capture",
   changeAccess: "change_access",
+  changeFolder: "change_folder",
   changeReviewMode: "change_review_mode",
   changeRuntime: "change_runtime",
   changeTags: "change_tags",
@@ -130,6 +131,8 @@ export interface PageCursor {
   readonly id: string;
   /** Optional aggregate rank used by non-chronological keyset queries. */
   readonly rank?: number;
+  /** The digest of the filters and the order that the cursor continues. */
+  readonly selection?: string;
 }
 
 /** One immutable attribution record for an artifact mutation. */
@@ -148,6 +151,10 @@ export interface ArtifactActionRecord {
 /** One active artifact with exact aggregate data needed by list surfaces. */
 export interface ArtifactListItem extends ArtifactRecord {
   readonly commentCount: number;
+  /** The folder of the artifact, or null. */
+  readonly folderId: string | null;
+  /** Whether the reader pinned the artifact. */
+  readonly pinned: boolean;
   readonly versionCount: number;
 }
 

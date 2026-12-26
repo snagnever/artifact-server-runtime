@@ -11,6 +11,7 @@ import {defaultProjectId} from "../../src/core/model.js";
 import type {PutArtifactDocument} from "../../src/core/ports.js";
 import {createManifest} from "../../src/manifest/create-manifest.js";
 import {SqliteArtifactDataRepository} from "../../src/storage/sqlite-artifact-data-repository.js";
+import {SqliteArtifactLibraryStorage} from "../../src/storage/sqlite-artifact-library-repository.js";
 import {SqliteArtifactRepository} from "../../src/storage/sqlite-artifact-repository.js";
 
 const projectId = defaultProjectId;
@@ -262,6 +263,45 @@ describe("artifact runtime persistence", () => {
       expect(await documents.findDocumentBatch("art_runtime", "publisher", "key"))
         .toBeNull();
     } finally {documents.close();}
+  });
+
+  test("AGT-006: a database from before the library keeps its artifact and accepts a folder and a pin", async () => {
+    repository.close();
+    const database = new DatabaseSync(databasePath);
+    try {
+      database.exec(`
+        DROP TABLE artifact_pins;
+        DROP TABLE artifact_folder_actions;
+        DROP TABLE artifact_folder_items;
+        DROP TABLE artifact_folders;
+        PRAGMA user_version = 21;
+      `);
+    } finally {database.close();}
+    repository = new SqliteArtifactRepository(databasePath);
+    const library = new SqliteArtifactLibraryStorage(databasePath);
+    const artifactId = "art_runtime";
+    const folder = {createdAt, id: "fld_upgrade", name: "Upgrade", projectId};
+    try {
+      const author = {
+        authorizedByPrincipalId: null,
+        changedAt: createdAt,
+        principalId: "publisher",
+      };
+      expect(await library.repository.createFolder({
+        author,
+        folder,
+        maximumFolders: 1,
+        nameKey: "upgrade",
+      })).toEqual({folder, kind: "saved"});
+      expect(await library.repository.moveArtifact({
+        artifactId,
+        author,
+        folderId: folder.id,
+        projectId,
+      })).toBe(true);
+      expect(await library.repository.findPlacement(artifactId, "publisher"))
+        .toEqual({folder, pinned: false});
+    } finally {library.close();}
   });
 
   test("a write or deletion that another declaration allowed changes nothing", async () => {

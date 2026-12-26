@@ -15,15 +15,18 @@ import {
   artifactDocumentCounterStatements,
   artifactDocumentTableStatements,
 } from "../../../src/storage/artifact-document-schema.js";
+import {artifactLibraryTableStatements} from
+  "../../../src/storage/artifact-library-schema.js";
 
 /** D1 schema revision required by the Cloudflare runtime. */
-export const requiredD1SchemaVersion = 18;
+export const requiredD1SchemaVersion = 19;
 
 /** SQL literal list of every action kind the ledger accepts. */
 const actionKindList = [
   "'publish'",
   "'restore'",
   "'change_access'",
+  "'change_folder'",
   "'change_review_mode'",
   "'change_runtime'",
   "'change_tags'",
@@ -663,6 +666,9 @@ export async function migrateD1(
     await addArtifactOwnerIfMissing(database);
     await acceptCurrentActionsIfNeeded(database);
     await addArtifactDocumentsIfMissing(database);
+    await database.batch(artifactLibraryTableStatements.map((statement) =>
+      database.prepare(statement)
+    ));
   }
   await database.batch([
     database.prepare(`

@@ -1,6 +1,6 @@
 import {Popover} from "@base-ui/react/popover";
 import {
-  Cancel01Icon, Comment01Icon, FilterIcon, Globe02Icon,
+  Cancel01Icon, Comment01Icon, FilterIcon, Globe02Icon, PinIcon,
   Search01Icon, SecurityLockIcon, Tick02Icon,
 } from "@hugeicons/core-free-icons";
 import {HugeiconsIcon} from "@hugeicons/react";
@@ -8,6 +8,7 @@ import {useLayoutEffect, useRef} from "react";
 
 import type {ArtifactDetails} from "@/api/client";
 import {accessSettingLabel, formatTimestamp} from "@/lib/presentation";
+import {CatalogLibraryFilters} from "./review-library.tsx";
 import type {ArtifactCatalog} from "./use-artifact-catalog.ts";
 
 const catalogDate = new Intl.DateTimeFormat(undefined, {day: "numeric", month: "short"});
@@ -23,7 +24,7 @@ export function CatalogBrowser({
   readonly versionCount: number;
 }) {
   const {items, query, searchInput, setQuery, constrained, loading, nextCursor, error, scrollTop} = catalog;
-  const pinned = !constrained && details !== null && !items.some(({artifact}) => artifact.id === details.artifact.id);
+  const openOutside = !constrained && details !== null && !items.some(({artifact}) => artifact.id === details.artifact.id);
   const list = useRef<HTMLDivElement>(null);
   const nextFocus = useRef<number | null>(null);
   const pagination = useRef<HTMLButtonElement>(null);
@@ -89,7 +90,7 @@ export function CatalogBrowser({
           ref={list}
         >
           {firstLoad ? <InlineState description="Reading this project." title="Loading artifacts" /> : null}
-          {pinned && !firstLoad ? (
+          {openOutside && !firstLoad ? (
             <>
               <p className="as-catalog-pinned">Open outside loaded results</p>
               <CatalogRow
@@ -101,7 +102,7 @@ export function CatalogBrowser({
               />
             </>
           ) : null}
-          {empty && !pinned ? (
+          {empty && !openOutside ? (
             constrained ? (
               <div className="as-catalog-empty">
                 <InlineState
@@ -116,12 +117,13 @@ export function CatalogBrowser({
               <InlineState description="Publish an artifact to see it here." title="No artifacts yet" />
             )
           ) : null}
-          {items.map(({artifact, commentCount, versionCount: total}) => (
+          {items.map(({artifact, commentCount, pinned, versionCount: total}) => (
             <CatalogRow
               artifact={artifact}
               commentCount={commentCount}
               key={artifact.id}
               onClick={() => onSelect(artifact.id, artifact.currentVersionId)}
+              pinned={pinned}
               selected={artifact.id === selectedArtifactId}
               versionCount={total}
             />
@@ -163,8 +165,14 @@ export function CatalogBrowser({
 }
 
 function ActiveCriteria({catalog}: {readonly catalog: ArtifactCatalog}) {
-  const {commentFilter, tagFilters, sort, searchInput} = catalog;
+  const {commentFilter, folderFilter, folders, pinnedOnly, tagFilters, sort, searchInput} = catalog;
+  const folder = folders.items.find(({id}) => id === folderFilter);
   const criteria = [
+    ...folderFilter === null ? [] : [{
+      label: `Folder: ${folder?.name ?? "unknown"}`,
+      remove: () => catalog.setFolderFilter(null),
+    }],
+    ...pinnedOnly ? [{label: "Pinned", remove: () => catalog.setPinnedOnly(false)}] : [],
     ...commentFilter === "all" ? [] : [{
       label: commentFilter === "with" ? "With comments" : "No comments",
       remove: () => catalog.setCommentFilter("all"),
@@ -202,11 +210,12 @@ function ActiveCriteria({catalog}: {readonly catalog: ArtifactCatalog}) {
 }
 
 function CatalogRow({
-  artifact, commentCount, selected, onClick, versionCount,
+  artifact, commentCount, pinned = false, selected, onClick, versionCount,
 }: {
   readonly artifact: ArtifactDetails["artifact"];
   readonly commentCount: number | null;
   readonly onClick: () => void;
+  readonly pinned?: boolean;
   readonly selected: boolean;
   readonly versionCount: number;
 }) {
@@ -219,7 +228,7 @@ function CatalogRow({
   return (
     <button
       aria-current={selected ? "true" : undefined}
-      aria-label={`${artifact.name} · ${access} · ${versionLabel} · ${discussionLabel}`}
+      aria-label={`${artifact.name} · ${access} · ${versionLabel} · ${discussionLabel}${pinned ? " · Pinned by you" : ""}`}
       className="as-artifact-card"
       data-selected={selected}
       data-result={commentCount === null ? undefined : true}
@@ -229,6 +238,11 @@ function CatalogRow({
     >
       <span className="as-artifact-card__title-row">
         <strong>{artifact.name}</strong>
+        {pinned ? (
+          <span className="as-catalog-pin" title="Pinned by you">
+            <HugeiconsIcon aria-hidden="true" icon={PinIcon} size={14} strokeWidth={1.8} />
+          </span>
+        ) : null}
         <span title={access}>
           <HugeiconsIcon aria-hidden="true" icon={isPublic ? Globe02Icon : SecurityLockIcon} size={15} strokeWidth={1.8} />
         </span>
@@ -254,7 +268,8 @@ function CatalogRow({
 
 function CatalogFilters({catalog}: {readonly catalog: ArtifactCatalog}) {
   const {commentFilter, knownTags, tagFilters, setTagFilters, setCommentFilter, sort, setSort} = catalog;
-  const activeFilterCount = Number(commentFilter !== "all") + tagFilters.length;
+  const activeFilterCount = Number(commentFilter !== "all") + tagFilters.length
+    + Number(catalog.folderFilter !== null) + Number(catalog.pinnedOnly);
   const tags = [...new Set([...knownTags, ...tagFilters])].toSorted();
   const toggleTag = (tag: string): void => {
     setTagFilters(
@@ -304,6 +319,7 @@ function CatalogFilters({catalog}: {readonly catalog: ArtifactCatalog}) {
                 <option value="comments">Most comments</option>
               </select>
             </label>
+            <CatalogLibraryFilters catalog={catalog} />
             {activeFilterCount === 0 ? null : (
               <div className="as-catalog-filter-popover__actions">
                 <button
