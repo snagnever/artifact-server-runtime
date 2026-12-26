@@ -167,9 +167,11 @@ test.describe("Publication by a page", () => {
     try {
       const viewer = await visitor.newPage();
       await viewer.goto(`${fixture.server.baseUrl}/view/${published.artifact.id}`);
-      await expect(viewer.getByRole("listitem")).toHaveText(["Milk", "Bread \u202Edaerb"]);
-      await viewer.getByRole("button", {exact: true, name: "Save"}).click();
-      await expect(viewer.locator("#result")).toHaveText('1 "Error: unavailable"');
+      const shown = viewer.frameLocator("body > iframe");
+      await expect(shown.getByRole("listitem")).toHaveText(["Milk", "Bread \u202Edaerb"]);
+      await shown.getByRole("button", {exact: true, name: "Save"}).click();
+      await expect(shown.locator("#result")).toHaveText('1 "Error: access_denied"');
+      await expect(viewer.getByRole("link", {name: "Open in Review"})).toBeVisible();
     } finally {
       await visitor.close();
     }
