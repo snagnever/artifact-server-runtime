@@ -158,8 +158,9 @@ describe("page capabilities over HTTP and MCP", () => {
       code: "INVALID_RUNTIME_DECLARATION",
       message: expect.stringMatching(/capabilities\.teleport.*It has: profile/u),
     });
+    expect((await refused({...profileDeclaration, version: 1})).message)
+      .toContain("Only version 2 can name capabilities");
     const others = await Promise.all([
-      refused({...profileDeclaration, version: 1}),
       refused({capabilities: {profile: {photo: true}}, version: 2}),
       refused({capabilities: {profile: {email: "yes"}}, version: 2}),
       refused({capabilities: {downloads: {automatic: true}}, version: 2}),

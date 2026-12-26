@@ -179,7 +179,9 @@ function invalidDeclaration(
   const [section, capability = ""] = path;
   const unknownCapability = section === "capabilities" && path.length === 2 &&
     !availableCapabilities.some((name) => name === capability);
-  const reason = unknownCapability
+  const reason = section === "capabilities" && path.length === 1
+    ? "Only version 2 can name capabilities"
+    : unknownCapability
     ? `This server does not have this capability. It has: ${availableCapabilities.join(", ")}`
     : invalidName
     ? "A collection name must start with a lowercase letter and contain only lowercase letters, digits, \"_\", and \"-\", up to 64 characters"

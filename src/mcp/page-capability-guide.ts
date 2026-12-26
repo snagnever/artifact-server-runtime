@@ -29,8 +29,8 @@ const guides = {
     declaration: '"downloads": {}. It has no settings.',
     interface: [
       "await window.artifactServer.downloads.save({name, content, mediaType}) offers one file; content is a string or a Blob of at most 50 MiB, and mediaType is optional",
-      "Review shows the name, the type, and the size, and the person confirms each file. The promise resolves with {name, size} after the person saves it. The name has no path separators and no control characters, so it can differ from the name that the page sent.",
-      "declined means that the person did not save the file. After 3 refusals in a row, each call fails with declined until the person opens the artifact again. conflict means that another confirmation is open, so offer one file at a time.",
+      "Review or the public viewer shows the name, the type, and the size, and the person confirms each file. The promise resolves with {name, size} after the person saves it. The name has no path separators and no control characters, so it can differ from the name that the page sent.",
+      "declined means that the person did not save the file. After 3 refusals in a row, each call fails with declined until the person opens the artifact again, so tell the person to open it again if no question appears. conflict means that another confirmation is open, so offer one file at a time.",
       "Call save from a click on a button. A download link of the page itself does not work in Review.",
     ],
   },

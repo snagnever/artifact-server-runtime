@@ -189,7 +189,10 @@ const runtimeCapabilitiesSchema = z.object({
   ),
 }).strict();
 const runtimeDeclarationSchema = z.discriminatedUnion("version", [
-  z.object({data: runtimeDataSchema, version: z.literal(1)}).strict(),
+  z.object({
+    data: runtimeDataSchema,
+    version: z.literal(1).describe("Version 1 has data only. Use version 2 to name capabilities."),
+  }).strict(),
   z.object({
     capabilities: runtimeCapabilitiesSchema.exactOptional().describe(
       "The capabilities that the page uses. Name only the ones that it needs, because Review lists each one to each person. artifact_capabilities describes them in artifactRuntime.capabilities.",
@@ -2787,12 +2790,13 @@ function capabilities(
           "await shared(collection).set(id, value, {expectedRevision}) and .merge(id, value, {expectedRevision}) return {id, collection, revision, updatedAt}; both create a missing document; expectedRevision is optional, and 0 means that the document must not exist",
           "await shared(collection).delete(id, {expectedRevision}) returns {existed}",
           "personal(collection) has the same methods for the person's own documents",
+          "await window.artifactServer.capabilities() returns an array with the names of the declared capabilities that work in this place, such as [\"downloads\"]; it asks no question, and the public viewer returns only the capabilities with publicViewer true; artifactRuntime.capabilities describes the calls of each one",
         ],
         rules: [
           "Load the script before the script of the page. It works in Review and in the public viewer, for an artifact with a runtime declaration.",
-          "A person without an account can read collections with read access public. Give the artifact a public link and share links.artifact, which opens the public viewer. There, whoami works, and list, query, and get work for public collections; query fails with too_large for a large collection. Each other request fails with access_denied, so show the controls that write only if visitorId is not null. links.version opens the page without documents. Call artifact_set_runtime immediately after you publish, because a page without a declaration gets unavailable.",
-          "Every value is a JSON object. A failed promise has the reason in error.code: consent_required, unavailable, not_declared, access_denied, not_found, conflict, quota_exceeded, too_large, invalid_request, or failed.",
-          "Review asks each person at the first request, and the request waits for the answer. After a refusal, requests fail with consent_required until the person allows the data in the Details panel of Review, so show a message for that code.",
+          "A person without an account can read collections with read access public. Give the artifact a public link and share links.artifact, which opens the public viewer. There, whoami works, and list, query, and get work for public collections; query fails with too_large for a large collection. Each other request for documents, and each capability with publicViewer false, fails with access_denied, so show the controls that write only if visitorId is not null. links.version opens the page without documents. Call artifact_set_runtime immediately after you publish, because a page without a declaration gets unavailable.",
+          "Every value is a JSON object. A failed promise has the reason in error.code: consent_required, declined, unavailable, not_declared, access_denied, not_found, conflict, quota_exceeded, too_large, invalid_request, or failed.",
+          "Review asks each person one time for the whole declaration, at the first request for documents or for a capability, and the request waits for the answer. A capability with a confirmation then also asks for each action. After a refusal, requests fail with consent_required until the person allows the data in the Details panel of Review, so show a message for that code.",
           "In a collection with write access author, any reader can create a document with any free ID. For one document per person, use visitorId as the ID, and count only documents where id equals author.",
           "The page can use inline scripts and styles. It can load scripts, styles, images, fonts, and media only from its own published files, and images, fonts, and media also from data: and blob:.",
           "The declaration and the documents belong to the artifact, so a new version keeps them.",
