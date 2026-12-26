@@ -38,6 +38,9 @@ const documentColumns = `
   document.revision AS revision,
   document.author_principal_id AS authorPrincipalId,
   visitor.visitor_id AS author,
+  document.last_writer_principal_id AS lastWriterPrincipalId,
+  document.last_write_key AS lastWriteKey,
+  document.last_write_digest AS lastWriteDigest,
   document.created_at AS createdAt,
   document.updated_at AS updatedAt`;
 
@@ -285,8 +288,9 @@ export class SqliteArtifactDataRepository implements ArtifactDataRepository {
         INSERT INTO artifact_documents (
           artifact_id, scope, owner_principal_id, collection, document_id,
           value_json, size_bytes, revision, author_principal_id,
-          last_writer_principal_id, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          last_writer_principal_id, created_at, updated_at, last_write_key,
+          last_write_digest
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(
         ...address,
         command.valueJson,
@@ -296,12 +300,15 @@ export class SqliteArtifactDataRepository implements ArtifactDataRepository {
         command.principalId,
         command.writtenAt,
         command.writtenAt,
+        command.writeKey?.idempotencyKey ?? null,
+        command.writeKey?.inputDigest ?? null,
       );
     } else {
       this.#database.prepare(`
         UPDATE artifact_documents
         SET value_json = ?, size_bytes = ?, revision = ?,
-          last_writer_principal_id = ?, updated_at = ?
+          last_writer_principal_id = ?, updated_at = ?, last_write_key = ?,
+          last_write_digest = ?
         WHERE ${oneDocument}
       `).run(
         command.valueJson,
@@ -309,6 +316,8 @@ export class SqliteArtifactDataRepository implements ArtifactDataRepository {
         next.revision,
         command.principalId,
         command.writtenAt,
+        command.writeKey?.idempotencyKey ?? null,
+        command.writeKey?.inputDigest ?? null,
         ...address,
       );
     }

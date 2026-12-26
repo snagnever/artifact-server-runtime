@@ -184,12 +184,16 @@ function makeAuthorizationService(
     yield* denied();
   });
 
-  // No API key can write documents until a capability for it exists (RTM-005).
   const requireDocumentWrite = Effect.fn(
     "AuthorizationService.requireDocumentWrite",
   )(function*(principal: Principal) {
     yield* requireInstallation(principal);
-    if (isDirectHumanPrincipal(principal)) return;
+    if (
+      isDirectHumanPrincipal(principal) ||
+      hasCapability(principal, principalCapabilities.writeArtifactData)
+    ) {
+      return;
+    }
     yield* denied();
   });
 

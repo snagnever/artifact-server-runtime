@@ -5391,7 +5391,7 @@ requirements:
       failure: {id: RTM-002-F, description: "A write outside the access level, a stale revision, an oversized document, and a write above the size or count quota change no document or counter; a manager and an administrator cannot list or read another person's personal documents."}
     deployments: *all
     status: implementing
-    proof_gap: RTM-002-B and RTM-002-F pass against the application service on SQLite, and the RTM-004 tests reach the service through HTTP. No MCP tool uses it yet, and live deployments have no evidence.
+    proof_gap: RTM-002-B and RTM-002-F pass against the application service on SQLite, and the RTM-004 and RTM-005 tests reach the service through HTTP and MCP. Live deployments have no evidence.
     depends_on: [RTM-001, VIS-002, SEC-002, ART-006]
     evidence: []
 
@@ -5432,7 +5432,8 @@ requirements:
       behavior: {id: RTM-005-B, description: "An agent writes initial documents, loses a response, retries with the same key and input, and receives the original result; results that contain document values state that visitors wrote the content."}
       failure: {id: RTM-005-F, description: "An agent cannot read another person's personal area or a restricted artifact without access; a service principal without artifact-data:write cannot write; and a retry after a later write conflicts without replacing it."}
     deployments: *all
-    status: specified
+    status: implementing
+    proof_gap: RTM-005-B and RTM-005-F pass over MCP on a local installation with SQLite. Safe retries also pass the shared contract on Postgres and on the local D1. Live deployments have no evidence.
     depends_on: [RTM-002, MCP-008, AUTH-009]
     evidence: []
 

@@ -42,6 +42,7 @@ const principalSchema = z.object({
     principalCapabilities.manageProjects,
     principalCapabilities.publishAnyArtifact,
     principalCapabilities.readArtifacts,
+    principalCapabilities.writeArtifactData,
     principalCapabilities.writeComments,
   ])),
   displayName: z.string().min(1),

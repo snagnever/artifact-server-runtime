@@ -244,6 +244,7 @@ describe("artifact runtime documents", () => {
     expect(merged).toEqual({
       collection: "answers",
       id: "ben",
+      replayed: false,
       revision: 3,
       updatedAt: expect.any(String),
     });
@@ -331,19 +332,31 @@ describe("artifact runtime documents", () => {
     const reader = serviceKey("reader", [principalCapabilities.readArtifacts]);
     const release = serviceKey("release", [principalCapabilities.manageAnyArtifact]);
     const unscoped = serviceKey("unscoped", []);
+    const writer = serviceKey("writer", [
+      principalCapabilities.readArtifacts,
+      principalCapabilities.writeArtifactData,
+    ]);
+    const writeOnly = serviceKey("write-only", [principalCapabilities.writeArtifactData]);
     expect(await fixture.get(reader, "votes", "ben")).toMatchObject({value: {choice: "b"}});
     expect(await fixture.list(reader, "answers")).toBe("DataAccessDenied");
     expect(await fixture.list(release, "answers")).toEqual(noDocuments);
     expect(await fixture.get(unscoped, "votes", "ben")).toBe("AuthorizationDenied");
     expect(await fixture.set(release, "votes", "bot", {}, {expectedRevision: 0}))
       .toBe("AuthorizationDenied");
+    expect(await fixture.set(writeOnly, "votes", "bot", {}, {expectedRevision: 0}))
+      .toBe("AuthorizationDenied");
+    expect(await fixture.set(writer, "votes", "ben", {}, {expectedRevision: 1}))
+      .toBe("DataAccessDenied");
+    expect(await fixture.set(writer, "votes", "bot", {}, {expectedRevision: 0}))
+      .toMatchObject({revision: 2});
     expect(await fixture.collections(release, "personal")).toBe("DataAccessDenied");
+    expect(await fixture.collections(writer, "personal")).toBe("DataAccessDenied");
 
     // Only a browser session can write without a revision.
     const {credential: _credential, ...token} = ben;
     expect(await fixture.set(token, "votes", "ben", {})).toBe("InvalidDocument");
     expect(await fixture.set(token, "votes", "ben", {}, {expectedRevision: 1}))
-      .toMatchObject({revision: 2});
+      .toMatchObject({revision: 3});
 
     await fixture.execute("UPDATE artifacts SET restricted = 1");
     expect(await fixture.get(ben, "votes", "ben")).toBe("ArtifactNotFound");

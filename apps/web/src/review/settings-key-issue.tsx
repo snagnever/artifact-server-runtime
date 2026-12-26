@@ -12,6 +12,7 @@ const permissions = {
   "content-session:issue": ["Issue content sessions", "Open content that requires an account."],
   "artifact:create": ["Create artifacts", "Publish new artifacts."],
   "artifact:publish:any": ["Publish versions", "Add versions to existing artifacts."],
+  "artifact-data:write": ["Write artifact data", "Create, change and delete documents in artifacts that store data."],
   "artifact:manage:any": ["Manage artifacts", "Restore versions, change access or tags, and delete artifacts."],
   "project:manage": ["Manage projects", "Create, rename, archive and reopen projects."],
   "comment:write": ["Manage comments", "Read, reply to and resolve comments."],
@@ -20,7 +21,7 @@ const permissions = {
 
 const groups = [
   {label: "Reading", items: ["artifact:read", "content-session:issue"]},
-  {label: "Publishing", items: ["artifact:create", "artifact:publish:any"]},
+  {label: "Publishing", items: ["artifact:create", "artifact:publish:any", "artifact-data:write"]},
   {label: "Administration", items: ["artifact:manage:any", "project:manage"]},
   {label: "Review", items: ["comment:write", "agent:connect"]},
 ] as const;

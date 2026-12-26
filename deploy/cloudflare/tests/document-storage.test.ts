@@ -189,3 +189,32 @@ it("RTM-004: a visitor of a D1 database from before the consent columns keeps it
     await fixture.close();
   }
 }, 60_000);
+
+it("RTM-005: a document of a D1 database from before the last write key keeps its value and accepts a key", async () => {
+  const storage = await openD1DocumentStorage();
+  const owner = browserPerson("write-key-owner");
+  const fixture = await ArtifactDataFixture.start(owner, {}, async () => storage);
+  try {
+    await fixture.declare(owner, {
+      data: {collections: {notes: {read: "member", write: "member"}}},
+      version: 1,
+    });
+    await fixture.set(owner, "notes", "first", {n: 1});
+    const before = await fixture.get(owner, "notes", "first");
+    await storage.database.batch([
+      "ALTER TABLE artifact_documents DROP COLUMN last_write_digest",
+      "ALTER TABLE artifact_documents DROP COLUMN last_write_key",
+      "UPDATE artifact_server_schema SET version = 15 WHERE component = 'runtime'",
+    ].map((statement) => storage.database.prepare(statement)));
+
+    await migrateD1(storage.database, documentInstallationId);
+    expect(await fixture.get(owner, "notes", "first")).toEqual(before);
+    const keyed = {expectedRevision: 1, idempotencyKey: "after-the-upgrade"};
+    expect(await fixture.set(owner, "notes", "first", {n: 2}, keyed))
+      .toMatchObject({replayed: false, revision: 2});
+    expect(await fixture.set(owner, "notes", "first", {n: 2}, keyed))
+      .toMatchObject({replayed: true, revision: 2});
+  } finally {
+    await fixture.close();
+  }
+}, 60_000);

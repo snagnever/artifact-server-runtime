@@ -483,6 +483,7 @@ const principalCapabilitySchema = z.enum([
   principalCapabilities.manageProjects,
   principalCapabilities.publishAnyArtifact,
   principalCapabilities.readArtifacts,
+  principalCapabilities.writeArtifactData,
   principalCapabilities.writeComments,
 ]);
 const issueApiKeySchema = z.object({
@@ -2467,24 +2468,30 @@ export function createHttpApp(
     boundedJsonBody,
     async (context) => {
       const body = writeDocumentSchema.parse(await context.req.json());
-      return context.json(
-        await runHttpApplicationEffect(
-          context,
-          dependencies,
-          ArtifactDataService.use((data) =>
-            data.writeDocument({
-              ...requestedDocuments(context),
-              collection: context.req.param("collection"),
-              documentId: context.req.param("documentId"),
-              expectedRevision: body.expectedRevision ?? null,
-              mode: context.req.method === "PATCH"
-                ? documentWriteModes.merge
-                : documentWriteModes.replace,
-              value: body.value,
-            })
-          ),
+      const written = await runHttpApplicationEffect(
+        context,
+        dependencies,
+        ArtifactDataService.use((data) =>
+          data.writeDocument({
+            ...requestedDocuments(context),
+            collection: context.req.param("collection"),
+            documentId: context.req.param("documentId"),
+            expectedRevision: body.expectedRevision ?? null,
+            // This route takes no key, so its writes are never a replay.
+            idempotencyKey: null,
+            mode: context.req.method === "PATCH"
+              ? documentWriteModes.merge
+              : documentWriteModes.replace,
+            value: body.value,
+          })
         ),
       );
+      return context.json({
+        collection: written.collection,
+        id: written.id,
+        revision: written.revision,
+        updatedAt: written.updatedAt,
+      });
     },
   );
 

@@ -27,6 +27,7 @@ export const principalCapabilities = {
   publishAnyArtifact: "artifact:publish:any",
   readArtifacts: "artifact:read",
   manageProjects: "project:manage",
+  writeArtifactData: "artifact-data:write",
   writeComments: "comment:write",
 } as const;
 

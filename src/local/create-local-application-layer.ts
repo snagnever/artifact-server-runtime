@@ -844,6 +844,7 @@ export function createApplicationLayer(
       principalCapabilities.manageProjects,
       principalCapabilities.publishAnyArtifact,
       principalCapabilities.readArtifacts,
+      principalCapabilities.writeArtifactData,
       principalCapabilities.writeComments,
     ],
     displayName: "Local",

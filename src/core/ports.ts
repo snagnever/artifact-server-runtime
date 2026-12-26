@@ -4,6 +4,7 @@ import type {
   DocumentConsent,
   DocumentLimits,
   DocumentUsage,
+  DocumentWriteKey,
   StoredDocument,
 } from "./artifact-data.js";
 import type {
@@ -790,6 +791,8 @@ export interface PutArtifactDocument {
   readonly projectId: string;
   readonly sizeBytes: number;
   readonly valueJson: string;
+  /** Replaces the key of the previous write, also if it is null. */
+  readonly writeKey: DocumentWriteKey | null;
   /** The visitor ID to store if the principal has none in this artifact. */
   readonly visitorId: string;
   readonly writtenAt: string;

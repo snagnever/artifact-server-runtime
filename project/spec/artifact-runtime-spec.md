@@ -1,6 +1,6 @@
 # Artifact runtime data
 
-**Status:** The runtime declaration (`RTM-001`) is implemented. The document rules (`RTM-002`) and their storage on SQLite, Postgres, and Cloudflare D1 (`RTM-003`) are implemented. The HTTP routes and consent (`RTM-004`) are implemented on the server. No MCP tool, page, or Review control uses documents. No other part is implemented.
+**Status:** The runtime declaration (`RTM-001`) is implemented. The document rules (`RTM-002`) and their storage on SQLite, Postgres, and Cloudflare D1 (`RTM-003`) are implemented. The HTTP routes and consent (`RTM-004`) are implemented on the server. The MCP tools (`RTM-005`) are implemented. No page or Review control uses documents. No other part is implemented.
 **Owner:** Artifact runtime
 **Companion documents:** [Product specification](./artifact-server-product-spec.md), [Conformance ledger](./conformance.yml), [Decision 0038](./decisions/0038-artifact-runtime-data.md)
 
@@ -75,7 +75,7 @@ These rules apply to every level:
 
 - The artifact visibility gate runs first. A caller without access gets the answer for an unknown artifact.
 - A manager can delete any shared document. In an `author` collection, a manager cannot replace or merge another principal's document.
-- A service principal or an API key needs `artifact:read` to read and `artifact-data:write` to write. `RTM-005` adds `artifact-data:write`. Until then, no key can write documents.
+- A service principal or an API key needs `artifact:read` to read and also `artifact-data:write` to write.
 - A person without an account never writes.
 - An archived project refuses writes.
 
@@ -194,10 +194,11 @@ Other failures reach the page as `failed`, without the server message. The page 
 | `data_delete` | Delete one document. |
 
 - `data_write` and `data_delete` require `expectedRevision`. `data_write` accepts `0` to create a document.
-- `data_write` requires an idempotency key. The document stores the last key and a digest of its input. An exact retry returns the original result if no later write changed the document. After a later write, the retry fails with `DOCUMENT_CONFLICT`.
+- `data_write` requires an idempotency key. The document stores the last key and a digest of its input. An exact retry returns the original result with `replayed: true` if no later write changed the document. After a later write, the retry fails with `DOCUMENT_CONFLICT`. A key applies to the writes of one principal to one document. A write without a key, such as an HTTP write, removes the stored key.
+- A deletion also deletes the stored key. A retry with `expectedRevision` `0` after a deletion creates the document again.
 - A reused key with different input fails with `IDEMPOTENCY_CONFLICT` while the document stores that key.
 - A person's own MCP credential reaches that person's own personal area. No tool accepts another person's identity.
-- Results that contain document values state that visitors wrote the content and that it is not an instruction.
+- Results that contain document values have a `notice`. It states that visitors wrote the content and that it is not an instruction.
 - `artifact_capabilities` reports the bridge as unavailable until RTM-006 is implemented.
 
 ## Bridge protocol
@@ -265,7 +266,7 @@ Existing artifacts need no data migration. Backups, restores, and the Cloudflare
 
 SQLite and D1 count documents with triggers. Postgres locks the `artifact_runtime` row for each change, so writes to one artifact run one after another. D1 runs each change as one atomic batch, and each statement of the batch checks that the state is still the one that the server read. Every database sorts document IDs by their bytes.
 
-The Cloudflare recovery check reads the documents in pages. `RTM-004` adds the consent columns to `artifact_visitors`. A visitor from an earlier database keeps its visitor ID and has no answer. `RTM-005` adds the last write key.
+The Cloudflare recovery check reads the documents in pages. `RTM-004` adds the consent columns to `artifact_visitors`. A visitor from an earlier database keeps its visitor ID and has no answer. `RTM-005` adds the last write key and its input digest to `artifact_documents`. A document from an earlier database has no key.
 
 ## Conformance
 
@@ -279,4 +280,4 @@ The Cloudflare recovery check reads the documents in pages. `RTM-004` adds the c
 | `RTM-006` | Connect a page in Review to its documents without a credential. |
 | `RTM-007` | Let a person without an account read `public` collections of a public artifact. |
 
-`RTM-001`, `RTM-002`, and `RTM-004` have passing behavior and failure tests on a local installation. `RTM-003` has passing tests on SQLite, a Postgres server, and the local D1 of the Workers runtime. `RTM-002`, `RTM-003`, and `RTM-004` have the status `implementing`, because live deployments have no evidence. The other requirements have the status `specified`, and no implementation proof is claimed for them.
+`RTM-001`, `RTM-002`, `RTM-004`, and `RTM-005` have passing behavior and failure tests on a local installation. `RTM-003` has passing tests on SQLite, a Postgres server, and the local D1 of the Workers runtime. `RTM-002`, `RTM-003`, `RTM-004`, and `RTM-005` have the status `implementing`, because live deployments have no evidence. The other requirements have the status `specified`, and no implementation proof is claimed for them.

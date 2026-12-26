@@ -831,6 +831,17 @@ const addArtifactConsent = Effect.gen(function*() {
     )`);
 });
 
+/** Store the idempotency key of the last write of each document. */
+const addArtifactDocumentWriteKey = Effect.gen(function*() {
+  const sql = yield* SqlClient;
+  yield* sql.unsafe(`ALTER TABLE artifact_documents
+    ADD COLUMN last_write_key TEXT,
+    ADD COLUMN last_write_digest TEXT,
+    ADD CONSTRAINT artifact_documents_last_write CHECK (
+      (last_write_key IS NULL) = (last_write_digest IS NULL)
+    )`);
+});
+
 const migrationLoader = Migrator.fromRecord({
   "0001_initial_shared_schema": initialSchema,
   "0002_project_scoped_artifacts": addProjectScope,
@@ -849,10 +860,11 @@ const migrationLoader = Migrator.fromRecord({
   "0015_artifact_runtime": addArtifactRuntime,
   "0016_artifact_documents": addArtifactDocuments,
   "0017_artifact_consent": addArtifactConsent,
+  "0018_artifact_document_write_key": addArtifactDocumentWriteKey,
 });
 
 /** Schema revision required by this Artifact Server build. */
-export const requiredPostgresSchemaVersion = 17;
+export const requiredPostgresSchemaVersion = 18;
 
 /** Migration compatibility observed without changing Postgres. */
 export interface PostgresMigrationStatus {
@@ -958,6 +970,9 @@ export const readPostgresMigrationStatus = Effect.gen(function*() {
   }, {
     migration_id: 17,
     name: "artifact_consent",
+  }, {
+    migration_id: 18,
+    name: "artifact_document_write_key",
   }] as const;
   const observedRequiredHistory = rows.filter(
     (row) => row.migration_id <= requiredPostgresSchemaVersion,

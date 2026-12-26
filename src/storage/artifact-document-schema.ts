@@ -95,3 +95,14 @@ export const artifactConsentStatements = [
     AND (consent_declaration_hash IS NULL) = (consent_answered_at IS NULL)
   )`,
 ] as const;
+
+/**
+ * Add the idempotency key of the last write of each document. Run these
+ * statements in one transaction, and only if the table `artifact_documents` has
+ * no `last_write_key` column.
+ */
+export const artifactDocumentWriteKeyStatements = [
+  "ALTER TABLE artifact_documents ADD COLUMN last_write_key TEXT",
+  `ALTER TABLE artifact_documents ADD COLUMN last_write_digest TEXT
+    CHECK ((last_write_key IS NULL) = (last_write_digest IS NULL))`,
+] as const;

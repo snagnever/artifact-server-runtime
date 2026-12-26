@@ -136,6 +136,7 @@ import {
 import { createManifest } from "../manifest/create-manifest.js";
 import {
   artifactConsentStatements,
+  artifactDocumentWriteKeyStatements,
   artifactDocumentCounterStatements,
   artifactDocumentTableStatements,
 } from "./artifact-document-schema.js";
@@ -5395,6 +5396,11 @@ export class SqliteArtifactRepository implements
         this.#database.exec(artifactConsentStatements.join(";\n"));
       });
     }
+    if (!this.#tableColumns("artifact_documents").includes("last_write_key")) {
+      this.#transaction(() => {
+        this.#database.exec(artifactDocumentWriteKeyStatements.join(";\n"));
+      });
+    }
   }
 
   #addArtifactReviewModeIfMissing(): void {
@@ -5994,6 +6000,7 @@ export class SqliteArtifactRepository implements
   #tableColumns(
     table:
       | "actions"
+      | "artifact_documents"
       | "artifact_runtime"
       | "artifact_visitors"
       | "artifacts"

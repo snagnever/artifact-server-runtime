@@ -182,6 +182,9 @@ test("RTM-004: a visitor of a Postgres database from before the consent columns 
         DROP COLUMN consent_answered_at,
         DROP COLUMN consent_granted,
         DROP COLUMN consent_declaration_hash;
+      ALTER TABLE artifact_documents
+        DROP COLUMN last_write_digest,
+        DROP COLUMN last_write_key;
       DELETE FROM artifact_server_postgres_migrations WHERE migration_id >= 17;
     END $$`);
     const migrated = await PostgresDatabase.open({
@@ -193,6 +196,39 @@ test("RTM-004: a visitor of a Postgres database from before the consent columns 
     expect(await fixture.answer(owner, true)).toMatchObject({consent: "granted"});
     expect(await fixture.set(owner, "board", "second", {})).toMatchObject({revision: 2});
     expect(await visitors()).toEqual(before);
+  } finally {
+    await fixture.close();
+  }
+});
+
+test("RTM-005: a document of a Postgres database from before the last write key keeps its value and accepts a key", async () => {
+  const owner = browserPerson("write-key-owner");
+  const storage = await openStorage();
+  const fixture = await ArtifactDataFixture.start(owner, {}, async () => storage);
+  try {
+    await fixture.declare(owner, {
+      data: {collections: {board: {read: "member", write: "member"}}},
+      version: 1,
+    });
+    await fixture.set(owner, "board", "first", {n: 1});
+    const before = await fixture.get(owner, "board", "first");
+    await storage.execute(`DO $$ BEGIN
+      ALTER TABLE artifact_documents
+        DROP COLUMN last_write_digest,
+        DROP COLUMN last_write_key;
+      DELETE FROM artifact_server_postgres_migrations WHERE migration_id >= 18;
+    END $$`);
+    const migrated = await PostgresDatabase.open({
+      maxConnections: 1,
+      url: Redacted.make(storage.databaseUrl),
+    }, "apply");
+    await migrated.close();
+    expect(await fixture.get(owner, "board", "first")).toEqual(before);
+    const keyed = {expectedRevision: 1, idempotencyKey: "after-the-upgrade"};
+    expect(await fixture.set(owner, "board", "first", {n: 2}, keyed))
+      .toMatchObject({replayed: false, revision: 2});
+    expect(await fixture.set(owner, "board", "first", {n: 2}, keyed))
+      .toMatchObject({replayed: true, revision: 2});
   } finally {
     await fixture.close();
   }

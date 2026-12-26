@@ -9,12 +9,13 @@ import {defaultGitHistoryMaximumCopiedFiles} from
 
 import {
   artifactConsentStatements,
+  artifactDocumentWriteKeyStatements,
   artifactDocumentCounterStatements,
   artifactDocumentTableStatements,
 } from "../../../src/storage/artifact-document-schema.js";
 
 /** D1 schema revision required by the Cloudflare runtime. */
-export const requiredD1SchemaVersion = 15;
+export const requiredD1SchemaVersion = 16;
 
 /** SQL literal list of every action kind the ledger accepts. */
 const actionKindList = [
@@ -981,10 +982,10 @@ async function acceptCurrentActionsIfNeeded(database: D1Database): Promise<void>
 }
 
 /**
- * Add the document tables, their triggers, the counters, and the consent of
- * each visitor. The shared schema
- * statements cannot contain them, because a trigger has a semicolon in its body
- * and an older database already has `artifact_runtime` without counters.
+ * Add the document tables, their triggers, the counters, the consent of each
+ * visitor, and the last write key of each document. The shared schema statements
+ * cannot contain them, because a trigger has a semicolon in its body and an
+ * older database already has `artifact_runtime` without counters.
  */
 async function addArtifactDocumentsIfMissing(database: D1Database): Promise<void> {
   const runtimeColumns = await database
@@ -992,6 +993,9 @@ async function addArtifactDocumentsIfMissing(database: D1Database): Promise<void
     .all<{name: string}>();
   const visitorColumns = await database
     .prepare("PRAGMA table_info(artifact_visitors)")
+    .all<{name: string}>();
+  const documentColumns = await database
+    .prepare("PRAGMA table_info(artifact_documents)")
     .all<{name: string}>();
   const statements = [
     ...(hasColumn(runtimeColumns, "last_revision")
@@ -1001,6 +1005,9 @@ async function addArtifactDocumentsIfMissing(database: D1Database): Promise<void
     ...(hasColumn(visitorColumns, "consent_declaration_hash")
       ? []
       : artifactConsentStatements),
+    ...(hasColumn(documentColumns, "last_write_key")
+      ? []
+      : artifactDocumentWriteKeyStatements),
   ];
   await database.batch(statements.map((statement) => database.prepare(statement)));
 }

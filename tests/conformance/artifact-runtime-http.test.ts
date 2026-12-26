@@ -303,17 +303,19 @@ describe("artifact documents over HTTP", () => {
     expect(new Set(hidden.map(({status}) => status))).toEqual(new Set([404]));
   });
 
-  test("RTM-004: an API key needs no consent, reads documents, and cannot write or answer", async () => {
+  test("RTM-004: an API key needs no consent, writes only with the capability, and cannot answer", async () => {
     const ben = await acceptedBrowser(member);
     await data(ben, "PUT", "/shared/board/note", {value: {text: "hello"}});
     expect((await readRuntime(member)).consent).toBe("not_required");
     expect(await answer(data(member, "GET", "/shared/board/note")))
       .toMatchObject({body: {value: {text: "hello"}}, status: 200});
     const denied = {code: "AUTHORIZATION_DENIED", status: 403};
-    expect(await refusal(data(member, "PUT", "/shared/board/note", {
-      expectedRevision: 1,
-      value: {},
-    }))).toEqual(denied);
+    const change = {expectedRevision: 1, value: {}};
+    const reader = await client.issueKey(member.memberId, "Reader", ["artifact:read"]);
+    expect(await refusal(data(reader, "PUT", "/shared/board/note", change)))
+      .toEqual(denied);
+    expect(await answer(data(member, "PUT", "/shared/board/note", change)))
+      .toMatchObject({body: {revision: 2}, status: 200});
     expect(await refusal(answerConsent(member, true))).toEqual(denied);
   });
 

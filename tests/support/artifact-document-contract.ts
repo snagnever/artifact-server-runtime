@@ -33,6 +33,14 @@ const usageSchema = z.object({
   documentCount: z.number(),
 }).loose();
 
+const writtenSchema = z.object({
+  collection: z.string(),
+  id: z.string(),
+  replayed: z.boolean(),
+  revision: z.number(),
+  updatedAt: z.string(),
+}).strict();
+
 /** One database product that must store documents with the same results. */
 export interface ArtifactDocumentContract {
   readonly name: string;
@@ -202,6 +210,62 @@ export function defineArtifactDocumentContract(
         await expectExactCounters();
       });
 
+      test("RTM-005: a retry returns the result of the last write with its key, and never replaces a later write", async () => {
+        const replica = await fixture.replica();
+        const key = {idempotencyKey: "contract-write-key-1"};
+        const create = {...key, expectedRevision: 0};
+        const [first, second] = await Promise.all([
+          fixture.set(ben, "board", "retried", {n: 1}, create),
+          replica.set(ben, "board", "retried", {n: 1}, create),
+        ]);
+        const {replayed, ...result} = writtenSchema.parse(first);
+        // Both servers received the write, and one of them applied it.
+        expect(second).toEqual({...result, replayed: !replayed});
+        const again = {...result, replayed: true};
+        expect(await fixture.set(ben, "board", "retried", {n: 1}, create)).toEqual(again);
+        expect(await fixture.get(ada, "board", "retried"))
+          .toMatchObject({revision: result.revision, value: {n: 1}});
+
+        // The same key with another value, mode, or revision is not a retry.
+        const reuses = [
+          await fixture.set(ben, "board", "retried", {n: 2}, create),
+          await fixture.merge(ben, "board", "retried", {n: 1}, create),
+          await fixture.set(ben, "board", "retried", {n: 1}, {
+            ...key,
+            expectedRevision: result.revision,
+          }),
+        ];
+        expect(reuses).toEqual(reuses.map(() => "IdempotencyConflict"));
+        // The key belongs to one principal and to one document.
+        expect(await fixture.set(ada, "board", "retried", {n: 1}, create))
+          .toBe("DocumentConflict");
+        expect(await fixture.set(ben, "board", "retried-too", {n: 1}, create))
+          .toMatchObject({replayed: false});
+
+        // A merge applies once, also if the retry comes from another server.
+        const merge = {
+          expectedRevision: result.revision,
+          idempotencyKey: "contract-write-key-2",
+        };
+        const merged = writtenSchema.parse(
+          await fixture.merge(ben, "board", "retried", {m: 1}, merge),
+        );
+        expect(await replica.merge(ben, "board", "retried", {m: 1}, merge))
+          .toEqual({...merged, replayed: true});
+        expect(await fixture.set(ben, "board", "retried", {n: 1}, create))
+          .toBe("DocumentConflict");
+
+        // A write without a key removes the stored key.
+        expect(await fixture.set(ben, "board", "retried", {n: 3}))
+          .toMatchObject({replayed: false});
+        expect(await fixture.merge(ben, "board", "retried", {m: 1}, merge))
+          .toBe("DocumentConflict");
+        expect(await fixture.get(ada, "board", "retried")).toMatchObject({value: {n: 3}});
+        await fixture.delete(ben, "board", "retried");
+        await fixture.delete(ben, "board", "retried-too");
+        await expectExactCounters();
+      });
+
       test("only the deletion of another person's document adds an action", async () => {
         const actions = () => fixture.rows(`
           SELECT principal_id, version_id FROM actions
@@ -250,6 +314,7 @@ export function defineArtifactDocumentContract(
             sizeBytes: 2,
             valueJson: "{}",
             visitorId: "vis_contract_new_writer",
+            writeKey: null,
             writtenAt: "2026-12-26T00:00:00.000Z",
           };
           const deletion = {

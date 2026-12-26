@@ -26,6 +26,9 @@ const documentColumns = `
   document.revision AS revision,
   document.author_principal_id AS authorPrincipalId,
   visitor.visitor_id AS author,
+  document.last_writer_principal_id AS lastWriterPrincipalId,
+  document.last_write_key AS lastWriteKey,
+  document.last_write_digest AS lastWriteDigest,
   document.created_at AS createdAt,
   document.updated_at AS updatedAt`;
 
@@ -90,9 +93,10 @@ export function createD1ArtifactDataRepository(
         INSERT INTO artifact_documents (
           artifact_id, scope, owner_principal_id, collection, document_id,
           value_json, size_bytes, revision, author_principal_id,
-          last_writer_principal_id, created_at, updated_at
+          last_writer_principal_id, created_at, updated_at, last_write_key,
+          last_write_digest
         )
-        SELECT ?, ?, ?, ?, ?, ?, ?, last_revision, ?, ?, ?, ?
+        SELECT ?, ?, ?, ?, ?, ?, ?, last_revision, ?, ?, ?, ?, ?, ?
         FROM artifact_runtime
         WHERE artifact_id = ? AND ${nothingChanged}
       `).bind(
@@ -103,6 +107,8 @@ export function createD1ArtifactDataRepository(
         command.principalId,
         command.writtenAt,
         command.writtenAt,
+        command.writeKey?.idempotencyKey ?? null,
+        command.writeKey?.inputDigest ?? null,
         artifactId,
         ...conditionValues(command),
       ),
@@ -113,7 +119,7 @@ export function createD1ArtifactDataRepository(
     database.prepare(`
       UPDATE artifact_documents
       SET value_json = ?, size_bytes = ?, last_writer_principal_id = ?,
-        updated_at = ?, revision = (
+        updated_at = ?, last_write_key = ?, last_write_digest = ?, revision = (
           SELECT last_revision FROM artifact_runtime
           WHERE artifact_runtime.artifact_id = artifact_documents.artifact_id
         )
@@ -123,6 +129,8 @@ export function createD1ArtifactDataRepository(
       command.sizeBytes,
       command.principalId,
       command.writtenAt,
+      command.writeKey?.idempotencyKey ?? null,
+      command.writeKey?.inputDigest ?? null,
       ...documentAddressValues(command.address),
       ...conditionValues(command),
     );
