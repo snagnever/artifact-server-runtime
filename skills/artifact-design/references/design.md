@@ -4,7 +4,7 @@
 
 1. The words of the user decide. If the user names a style, use it, also when this guide advises against it.
 2. Then look for the design system of the project: `DESIGN.md`, `AGENTS.md`, `CLAUDE.md`, a theme file, CSS variables, or an existing page. Use its colors, fonts, spacing, and components. Do not add a second style.
-3. Only then make your own choices. Tell the user in one sentence which direction you chose. Do not stop to ask for approval.
+3. Only then make your own choices. The guide `themes` has ready sets of colors if the subject suggests none. Tell the user in one sentence which direction you chose. Do not stop to ask for approval.
 
 ## Plan before you write
 
@@ -63,11 +63,11 @@ Review follows the theme of the system of the person. Define the colors one time
 }
 ```
 
-Do not invert the light colors. Choose the dark values, and check each pair again. If the design needs one fixed theme, set `color-scheme` to that theme and set the background and the text color of `body`.
+Always set the background and the text color of `body`, both from variables. Do not invert the light colors. Choose the dark values, and check each pair again. If the design needs one fixed theme, set `color-scheme` to that theme.
 
 ## Accessibility
 
-- Contrast: at least 4.5:1 for text, and 3:1 for large text, controls, and chart marks.
+- Contrast: at least 4.5:1 for text, and 3:1 for large text, controls, and chart marks. The tool `palette_check` calculates it.
 - Use real elements: `button`, `label`, `nav`, `main`, `table`, and headings in order.
 - Keep a visible focus style: `:focus-visible`.
 - Do not use color alone for a meaning. Add a word or a shape.

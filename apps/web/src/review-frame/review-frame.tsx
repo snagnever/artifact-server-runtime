@@ -22,10 +22,18 @@ import {
   type ReviewTheme,
 } from "./protocol.ts";
 
+/**
+ * A generated document, such as Markdown, asks the viewer for the theme of
+ * Review. It paints its own background. `HtmlViewer` reads the same tag.
+ */
+const reviewThemeTag = /<meta\b[^>]*\bname\s*=\s*["']?plannotator-theme\b[^>]*>/iu;
+
 interface ReviewSession {
   readonly annotateModeActive: boolean;
   readonly annotations: Annotation[];
   readonly entryPath: string;
+  /** Whether the page has the white canvas of a browser tab. */
+  readonly hasPageCanvas: boolean;
   readonly html: string;
   readonly linkRelay: boolean;
   readonly readOnly: boolean;
@@ -72,6 +80,7 @@ function sessionFrom(init: ReviewInit, connectionKey: string | null): ReviewSess
     annotateModeActive: init.annotateModeActive ?? true,
     annotations: init.annotations.map(toAnnotation),
     entryPath: init.entryPath,
+    hasPageCanvas: !reviewThemeTag.test(init.html),
     html: withBaseHref(init.html, init.baseHref, connectionKey),
     linkRelay: init.linkRelay ?? false,
     readOnly: init.readOnly,
@@ -286,27 +295,29 @@ export function ReviewFrame(): React.ReactNode {
   }
 
   return (
-    <HtmlViewer
-      annotateModeActive={session.annotateModeActive}
-      annotations={session.annotations}
-      fullViewport
-      hideControls
-      inputMethod="pinpoint"
-      mode="comment"
-      onDraftChange={handleDraft}
-      onAnnotateModeExit={session.supportsAnnotateMode
-        ? () => requestAnnotateMode(false)
-        : undefined}
-      onAnnotateModeToggle={session.supportsAnnotateMode
-        ? () => requestAnnotateMode(!session.annotateModeActive)
-        : undefined}
-      onSelectAnnotation={handleSelect}
-      onUnanchoredChange={handleUnanchored}
-      rawHtml={session.html}
-      readOnly={session.readOnly}
-      ref={viewerRef}
-      selectedAnnotationId={selectedThreadId}
-      title={`Artifact review: ${session.entryPath}`}
-    />
+    <div className="as-review-page" data-page-canvas={session.hasPageCanvas}>
+      <HtmlViewer
+        annotateModeActive={session.annotateModeActive}
+        annotations={session.annotations}
+        fullViewport
+        hideControls
+        inputMethod="pinpoint"
+        mode="comment"
+        onDraftChange={handleDraft}
+        onAnnotateModeExit={session.supportsAnnotateMode
+          ? () => requestAnnotateMode(false)
+          : undefined}
+        onAnnotateModeToggle={session.supportsAnnotateMode
+          ? () => requestAnnotateMode(!session.annotateModeActive)
+          : undefined}
+        onSelectAnnotation={handleSelect}
+        onUnanchoredChange={handleUnanchored}
+        rawHtml={session.html}
+        readOnly={session.readOnly}
+        ref={viewerRef}
+        selectedAnnotationId={selectedThreadId}
+        title={`Artifact review: ${session.entryPath}`}
+      />
+    </div>
   );
 }
