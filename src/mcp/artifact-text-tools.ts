@@ -73,7 +73,12 @@ export const textFileCapability = {
   },
 };
 
-const pathSchema = z.string().min(1).max(1_024);
+const pathSchema = z.string().min(1).max(1_024).describe(
+  "A relative path with \"/\" separators, such as assets/site.css.",
+);
+const retryKeySchema = idempotencyKeySchema.describe(
+  "A new unique value of 16 to 200 characters for each operation. Repeat it only to retry the same input.",
+);
 
 /** Register the only two MCP tools that accept file text (decision 0039). */
 export function registerArtifactTextTools(context: ToolGroupContext): void {
@@ -84,7 +89,7 @@ export function registerArtifactTextTools(context: ToolGroupContext): void {
     {
       title: "Publish text files",
       description:
-        "Publish small text files, such as an HTML page that you wrote, in one call. Without artifactId, the call creates an artifact and needs name. With artifactId and expectedCurrentVersionId, it creates a new version that keeps each file that you do not name. Use artifact_create_upload for a file that already exists on disk, for a binary file, and for more than 1 MiB of text. Never send base64. Returns a review URL for the exact version; give that URL to the user first. A retry with the same idempotency key and input returns the original result.",
+        "Publish small text files, such as an HTML page that you wrote, in one call. Without artifactId, the call creates an artifact and needs name. With artifactId and expectedCurrentVersionId, it creates a new version that keeps each file that you do not name. Use artifact_create_upload for a file that already exists on disk, for a binary file, and for more than 1 MiB of text. Never send base64. In Review, a page cannot submit a form element: use a button with type=button and its click event. Returns a review URL for the exact version; give that URL to the user first. A retry with the same idempotency key and input returns the original result.",
       inputSchema: z.object({
         artifactId: artifactIdSchema.nullable().default(null),
         entryPath: pathSchema.nullable().default(null).describe(
@@ -98,7 +103,7 @@ export function registerArtifactTextTools(context: ToolGroupContext): void {
           path: pathSchema,
           text: z.string(),
         }).strict()).min(1).max(maximumTextPublicationFiles),
-        idempotencyKey: idempotencyKeySchema,
+        idempotencyKey: retryKeySchema,
         keepOtherFiles: z.boolean().default(true).describe(
           "Only with artifactId: keep each file of the current version that the call does not name.",
         ),
@@ -112,7 +117,9 @@ export function registerArtifactTextTools(context: ToolGroupContext): void {
           .describe(
             "Only for a new artifact. Use interact for a page with controls. The default is annotate.",
           ),
-        routingMode: z.enum(["static", "spa"]).nullable().default(null),
+        routingMode: z.enum(["static", "spa"]).nullable().default(null).describe(
+          "Use spa for a page that handles its own paths. By default, a new version keeps the mode, and a new artifact uses static.",
+        ),
         tags: z.array(tagSchema).max(20).nullable().default(null).describe(
           "Only for a new artifact.",
         ),
@@ -153,7 +160,7 @@ export function registerArtifactTextTools(context: ToolGroupContext): void {
           oldText: z.string().min(1),
         }).strict()).min(1).max(maximumTextEdits),
         expectedCurrentVersionId: expectedVersionSchema,
-        idempotencyKey: idempotencyKeySchema,
+        idempotencyKey: retryKeySchema,
         path: pathSchema,
         projectId: optionalProjectIdSchema,
       }).strict(),

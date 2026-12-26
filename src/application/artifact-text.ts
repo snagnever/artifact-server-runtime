@@ -311,7 +311,7 @@ function makeArtifactTextService(
         const entry = manifest.entries.find(({path}) => path === command.path);
         if (entry === undefined) {
           return yield* new FileNotFound({
-            message: "The version has no file with this path.",
+            message: "The version has no file with this path. artifact_get lists the files of the current version.",
           });
         }
         const before = yield* readEditableText(entry);

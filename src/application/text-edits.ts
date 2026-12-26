@@ -46,7 +46,7 @@ export const applyTextEdits = Effect.fnUntraced(function*(
     if (count === 0) {
       return yield* new TextNotFound({
         message:
-          `edits[${index}].oldText does not occur in the file. No edit was saved.`,
+          `edits[${index}].oldText does not occur in the file. Copy the passage exactly, with its spaces and line endings. No edit was saved.`,
       });
     }
     if (count > 1) {

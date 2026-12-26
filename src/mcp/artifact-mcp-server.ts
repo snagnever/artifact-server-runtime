@@ -2659,6 +2659,7 @@ function capabilities(
       maximumUploadPlanRequestBytes,
       textFiles: textFileCapability.value,
       workflow: [
+        "For a small page that you write yourself, call artifact_publish_text and stop here. For files that exist, continue.",
         "Inspect one actual file or finished directory on the client.",
         "Call artifact_create_upload with portable file metadata.",
         "Upload each exact file to its returned uploadUrl with Authorization: Bearer <uploadGrant.token>.",
