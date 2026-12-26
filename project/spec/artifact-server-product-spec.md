@@ -602,7 +602,7 @@ These items can change implementation cost or hosting viability and must be reso
 - Source-code builds or package installation.
 - Backend code, dedicated databases, server functions, or server-side rendering for an artifact. Decision 0038 allows one shared document store.
 - Custom PDF or office-document viewers.
-- Media conversion, adaptive streaming, thumbnails, or transcription.
+- Media conversion, adaptive streaming, thumbnails, or transcription by the server. Decision 0042 uses the speech functions of the browser.
 - ZIP extraction or archive browsing.
 - Server-side Markdown or document conversion, MDX execution, or syntax highlighting for standalone source files.
 - Image, PDF, audio, video, or archive comparison engines.

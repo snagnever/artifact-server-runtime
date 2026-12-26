@@ -69,6 +69,7 @@ import {ReviewPreview} from "./review-preview.tsx";
 import {ReviewProjectPicker} from "./review-project-picker.tsx";
 import {
   isSettingsPath,
+  readApplicationArtifactId,
   readReviewLocation,
   rememberReview,
   reviewDestination,
@@ -86,6 +87,7 @@ import {AgentLogos} from "./review-share-agent.tsx";
 import {anchorOfTarget, proposedAnchor} from "./page-comments.ts";
 import {useSelectionEditor} from "./review-selection.tsx";
 import {ReviewKeyboardShortcuts, SingleKeyShortcuts, useReviewShortcuts} from "./review-shortcuts.tsx";
+import {isInstalledWindow, useApplicationWindow} from "./use-application-window.ts";
 import {useHiddenPanelButtons, usePageActions} from "./use-page-actions.ts";
 import {usePageData} from "./use-page-data.ts";
 import {phoneScreen, useReviewPanels} from "./use-review-panels.ts";
@@ -313,7 +315,20 @@ function ArtifactReview({
   readonly session: Session;
   readonly theme: ReviewTheme;
 }) {
-  const initialLocation = useMemo(readReviewLocation, []);
+  // An installed artifact has its own address and no way to another artifact.
+  const [applicationArtifactId] = useState(readApplicationArtifactId);
+  const inApplication = applicationArtifactId !== null;
+  const initialLocation = useMemo(() => {
+    const location = readReviewLocation();
+    return applicationArtifactId === null ? location : {
+      ...location,
+      artifactId: applicationArtifactId,
+      mode: "interact" as const,
+      path: null,
+      versionId: null,
+      view: "focus" as const,
+    };
+  }, [applicationArtifactId]);
   const initialProjectId = initialLocation.projectId
     ?? projects.find((project) => project.archivedAt === null)?.id
     ?? projects[0]?.id
@@ -351,7 +366,10 @@ function ArtifactReview({
   const [focusMode, setFocusMode] = useState(initialLocation.view === "focus");
   const [focusCommentsOpen, setFocusCommentsOpen] = useState(() => window.history.state === "review-comments");
   const sheetLocation = useRef<string | null>(focusCommentsOpen ? window.location.href : null);
-  const [focusControlsCollapsed, setFocusControlsCollapsed] = useState(false);
+  // The page of an installed artifact starts without the controls over it.
+  const [focusControlsCollapsed, setFocusControlsCollapsed] = useState(
+    () => inApplication && isInstalledWindow(),
+  );
   const [focusOptionsOpen, setFocusOptionsOpen] = useState(false);
   const [focusControlsInstant, setFocusControlsInstant] = useState(false);
   // Markdown Preview or Source; kept while moving between versions and files.
@@ -439,6 +457,7 @@ function ArtifactReview({
     versionId: selectedVersionId,
   });
   const pageData = usePageData(projectId, selectedArtifactId);
+  const applicationWindow = useApplicationWindow(inApplication ? details?.artifact ?? null : null);
   const [shareRequest, setShareRequest] = useState<ShareRequest | null>(null);
   const clearShareRequest = useCallback(() => setShareRequest(null), []);
   const openCommentCount = comments.threads.filter(
@@ -602,6 +621,7 @@ function ArtifactReview({
   }, [details, projectId, selectedArtifactId, selectedVersionId, selectedVersion?.version.id]);
 
   useEffect(() => {
+    if (inApplication) return;
     const href = reviewHref({
       artifactId: selectedArtifactId,
       mode: modeOverride,
@@ -621,7 +641,7 @@ function ArtifactReview({
       principalId: session.principal.id,
     });
   }, [
-    activePath, focusMode, modeOverride, projectId, selectedArtifactId, selectedPath, selectedVersion,
+    activePath, focusMode, inApplication, modeOverride, projectId, selectedArtifactId, selectedPath, selectedVersion,
     selectedVersionId, session.principal.id,
   ]);
 
@@ -643,6 +663,10 @@ function ArtifactReview({
         openedForSelection.current = false;
         focusCommentsButtonRef.current?.focus({preventScroll: true});
       }
+      return;
+    }
+    if (inApplication) {
+      setSelectedPath(null);
       return;
     }
     const restored = readReviewLocation();
@@ -751,7 +775,8 @@ function ArtifactReview({
   };
   const selectManifestPath = (path: string): void => {
     if (path === activePath) return;
-    window.history.pushState(null, "", reviewHref({
+    if (inApplication) window.history.pushState(null, "");
+    else window.history.pushState(null, "", reviewHref({
       artifactId: selectedArtifactId,
       mode: modeOverride,
       path,
@@ -915,6 +940,7 @@ function ArtifactReview({
     accessConcealed: peopleHidden,
     canManageAccess,
     concealed: shareHidden,
+    inApplication,
     onRequestOpened: clearShareRequest,
     principal: session.principal,
     details,
@@ -1071,21 +1097,31 @@ function ArtifactReview({
     setFocusMode(true);
   }, [modeOverride, projectId, selectedArtifactId, selectedPath, selectedVersionId]);
   const exitFocusMode = useCallback((): void => {
-    if (phoneScreen.matches) setCatalogOpen(false);
-    window.history.pushState(null, "", reviewHref({
+    const href = reviewHref({
       artifactId: selectedArtifactId,
       mode: modeOverride,
       path: selectedPath,
       projectId,
       versionId: selectedVersionId,
       view: null,
-    }));
+    });
+    if (inApplication) {
+      // Review is outside the installed window, so the browser opens it.
+      window.open(href, "_blank", "noopener");
+      return;
+    }
+    if (phoneScreen.matches) setCatalogOpen(false);
+    window.history.pushState(null, "", href);
     setFocusCommentsOpen(false);
     setFocusControlsCollapsed(false);
     setFocusMode(false);
-  }, [modeOverride, projectId, selectedArtifactId, selectedPath, selectedVersionId, setCatalogOpen]);
+  }, [
+    inApplication, modeOverride, projectId, selectedArtifactId, selectedPath, selectedVersionId,
+    setCatalogOpen,
+  ]);
   const viewFiles = (): void => {
     if (focusMode) exitFocusMode();
+    if (inApplication) return;
     if (phoneScreen.matches) setCatalogOpen(false);
     setInspectorTab("files");
     setInspectorOpen(true);
@@ -1110,9 +1146,10 @@ function ArtifactReview({
         else if (htmlAnnotateModeActive && (canToggleMode || detailLoading) && !annotationPaused) {
           changeHtmlAnnotateMode(false);
         }
-        else if (focusMode) exitFocusMode();
+        else if (focusMode && !inApplication) exitFocusMode();
         break;
       case "search":
+        if (inApplication) break;
         if (focusMode) exitFocusMode();
         if (overlay === "inspector") setInspectorOpen(false);
         setCatalogOpen(true);
@@ -1126,6 +1163,7 @@ function ArtifactReview({
         window.requestAnimationFrame(() => commentsInspectorRef.current?.compose());
         break;
       case "focus":
+        if (inApplication) break;
         if (focusMode) exitFocusMode();
         else if (selectedVersion !== null) enterFocusMode();
         break;
@@ -1139,7 +1177,7 @@ function ArtifactReview({
         break;
       case "previous":
       case "next": {
-        if (overlay === "inspector" || focusCommentsOpen || filteredOut) break;
+        if (inApplication || overlay === "inspector" || focusCommentsOpen || filteredOut) break;
         const next = catalogItems[selectedIndex + (command === "next" ? 1 : -1)];
         if (next !== undefined) selectArtifact(next.artifact.id, next.artifact.currentVersionId);
         break;
@@ -1527,6 +1565,15 @@ function ArtifactReview({
                     className="as-button as-focus-controls__button as-focus-controls__wide"
                     download={download}
                   />
+                  {applicationWindow.install === null ? null : (
+                    <button
+                      className="as-button as-focus-controls__button"
+                      onClick={applicationWindow.install}
+                      type="button"
+                    >
+                      Install as an app
+                    </button>
+                  )}
                   <Popover.Root open={focusOptionsOpen} onOpenChange={setFocusOptionsOpen}>
                     <Popover.Trigger aria-label="More" className="as-button as-focus-controls__more">
                       <HugeiconsIcon aria-hidden="true" icon={MoreHorizontalIcon} strokeWidth={1.8} />
@@ -1545,7 +1592,7 @@ function ArtifactReview({
                               Switch to {htmlAnnotateModeActive ? "Interact" : "Annotate"}
                             </button>
                           ) : null}
-                          <button
+                          {inApplication ? null : <button
                             disabled={selectedVersion === null}
                             onClick={() => {
                               setFocusOptionsOpen(false);
@@ -1554,9 +1601,19 @@ function ArtifactReview({
                             type="button"
                           >
                             View files
-                          </button>
+                          </button>}
                           <ReviewDownloadControl className="as-focus-options__download" download={download} />
-                          <button
+                          {inApplication ? (
+                            <button
+                              onClick={() => {
+                                setFocusOptionsOpen(false);
+                                exitFocusMode();
+                              }}
+                              type="button"
+                            >
+                              Open in Review
+                            </button>
+                          ) : <button
                             onClick={() => {
                               setFocusOptionsOpen(false);
                               exitFocusMode();
@@ -1568,13 +1625,13 @@ function ArtifactReview({
                             type="button"
                           >
                             Version history
-                          </button>
+                          </button>}
                           <button onClick={hideFocusControls} type="button">Hide viewer controls</button>
                         </Popover.Popup>
                       </Popover.Positioner>
                     </Popover.Portal>
                   </Popover.Root>
-                  <button
+                  {inApplication ? null : <button
                     aria-keyshortcuts={shortcuts.enabled ? "F" : undefined}
                     aria-label="Exit full screen"
                     className="as-button as-focus-controls__button as-focus-controls__exit"
@@ -1583,7 +1640,7 @@ function ArtifactReview({
                     type="button"
                   >
                     <HugeiconsIcon aria-hidden="true" icon={ArrowShrinkIcon} strokeWidth={1.8} />
-                  </button>
+                  </button>}
                   <button
                     aria-label="Hide viewer controls"
                     className="as-icon-button as-focus-controls__collapse"
@@ -1594,7 +1651,7 @@ function ArtifactReview({
                     <HugeiconsIcon aria-hidden="true" icon={ArrowDown01Icon} strokeWidth={1.8} />
                   </button>
                 </div>
-                {focusControlsCollapsed ? (
+                {focusControlsCollapsed && !inApplication ? (
                   <button
                     aria-keyshortcuts={shortcuts.enabled ? "F" : undefined}
                     aria-label="Exit full screen"
@@ -1755,7 +1812,7 @@ function ArtifactReview({
               <PreviewWelcome description="Loading artifact metadata and immutable history." title="Reading artifact" />
             ) : detailError !== null && selectedVersion === null ? (
               <PreviewWelcome
-                action={detailError instanceof ApiError && [403, 404, 410].includes(detailError.status) ? (
+                action={detailError instanceof ApiError && [403, 404, 410].includes(detailError.status) ? inApplication ? undefined : (
                   <button
                     className="as-button as-button--primary"
                     onClick={() => {

@@ -177,6 +177,11 @@ other calls in `artifactRuntime.capabilities`. Review shows the controls, so the
 page must not call `getUserMedia`. Handle `declined` and `unavailable`, and give
 another way to enter the same data.
 
+`device.listen()` gives text from speech. To read text aloud, use
+`window.speechSynthesis` in the page. It needs no capability. Show the button
+only when `getVoices()` has a voice for the language, and read the list again at
+each `voiceschanged` event. Prefer a voice with `localService` `true`.
+
 ## Verify
 
 Call `artifact_get` and confirm the declaration. Then call `data_list` for each

@@ -258,6 +258,11 @@ export function ReviewDocumentFrame({
     });
   }, [postToFrame, selectedThreadId, selectionRequest]);
 
+  // Chromium continues to read aloud after the frame of the page is gone.
+  useEffect(() => () => {
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  }, []);
+
   return (
     <iframe
       className="as-artifact-frame"

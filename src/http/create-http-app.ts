@@ -155,6 +155,7 @@ import {
   documentRevisionSchema,
   registerArtifactChangeRoutes,
 } from "./artifact-change-routes.js";
+import {registerArtifactApplicationRoutes} from "./artifact-application-routes.js";
 import {registerArtifactLibraryRoutes} from "./artifact-library-routes.js";
 import {
   type PageCapabilityRouteContext,
@@ -957,6 +958,11 @@ export function createHttpApp(
       );
     },
   );
+
+  // The window of an installed artifact. Review reads the artifact with the
+  // session of the person, so this answer is the same for each address.
+  app.on(["GET", "HEAD"], "/app/:artifactId", async (context) =>
+    serveWebAsset(context, dependencies, "/review.html", "application-shell"));
 
   app.on(["GET", "HEAD"], "/view/:artifactId", async (context) => {
     const current = await findPublicArtifact(
@@ -2671,6 +2677,7 @@ export function createHttpApp(
     }),
   };
   registerPageCapabilityRoutes(app, routeContext);
+  registerArtifactApplicationRoutes(app, routeContext);
   registerArtifactLibraryRoutes(app, routeContext);
   registerUploadedFileRoutes(app, routeContext);
   registerArtifactChangeRoutes(app, routeContext);
