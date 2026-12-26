@@ -85,6 +85,73 @@ The page uses the real ID, for example `shared("boards/roadmap/cards")`. Each pa
 
 The owner and the administrators can see the page as a member sees it. Open the artifact in Review, open **Details**, and select **View as member**. The page opens again with the rules of a member. Writes in this state are real. Select **Stop viewing as member** to end it.
 
+## Test a page on your computer
+
+The script `/page-test.js` of the server takes the place of `runtime.js` in a test. It has the same functions, and it answers them itself in the browser, with a simulated person, simulated documents, and simulated answers. The test needs no publication and no account, and it sends nothing to a server.
+
+1. Put the script and the settings in the directory of the page:
+
+   ```sh
+   mkdir -p page/.artifactserver
+   curl --fail --output page/.artifactserver/runtime.js "https://artifacts.example.com/page-test.js"
+   ```
+
+2. Write `page/.artifactserver/test.json`. Only `declaration` is necessary.
+
+   ```json
+   {
+     "declaration": {
+       "version": 2,
+       "data": {"collections": {"votes": {"read": "member", "write": "author"}}},
+       "capabilities": {"downloads": {}, "profile": {"email": false}}
+     },
+     "visitor": {"name": "Ana", "role": "member"},
+     "people": [{"visitorId": "vis_ben", "name": "Ben"}],
+     "documents": [
+       {"collection": "votes", "id": "vis_ben", "author": "vis_ben", "value": {"choice": "soup"}}
+     ],
+     "answers": {"consent": true, "refuse": ["downloads"]},
+     "failures": {"merge": "conflict"}
+   }
+   ```
+
+3. Serve the directory, and open `http://127.0.0.1:8000`:
+
+   ```sh
+   python3 -m http.server 8000 --bind 127.0.0.1 --directory page
+   ```
+
+4. Read the console of the browser. A message that starts with `Page test` names a wrong setting, or a function that does not work in Review.
+5. Delete `page/.artifactserver` before you publish. The server refuses a file in this directory.
+
+| Setting | Meaning |
+| --- | --- |
+| `visitor` | `name`, `email`, `visitorId`, and `role`: `member`, `manager`, or `public`. `public` is the public viewer. |
+| `people` | The other people whom `profile.find` and `profile.get` find. |
+| `documents` | The documents of the first visit. `scope` is `shared` or `personal`. |
+| `projectFiles` | The other artifacts that the person can open: `[{"artifactId": "art_example", "name": "Prices", "files": [{"path": "data.json", "mediaType": "application/json", "text": "{}"}]}]`. |
+| `answers.consent` | Whether the person allows the data. |
+| `answers.email` | Whether the person allows the email address. |
+| `answers.refuse` | The confirmations that the person refuses: `comments`, `device`, `downloads`, `publish`. |
+| `answers.speech` | The text that `device.listen` returns. |
+| `failures` | The code that each call of an operation gets, such as `{"set": "quota_exceeded", "files.upload": "too_large"}`. The operation is the name of the function, without `data`, `shared`, and `personal`. For `presence.watch` and `events.on`, it is `presence.start`. |
+
+A test can use `window.artifactServerTest` in the console or in a script:
+
+- `calls()` returns each request of the page with its `operation` and its `error`.
+- `changeAs(visitorId, {collection, id, value})` writes a document as another person. The value `null` deletes it. The watches of the page then get the change.
+- `presentAs(visitorId, state)` shows another person who has the page open. The state `null` removes the person. `sendAs(visitorId, topic, value)` sends an event from the page of that person.
+- `configure({answers, failures})` changes these settings while the page is open.
+- `documents()` returns each document of the test. `reset()` makes the next reload start again with `test.json`.
+
+The access levels, the revisions, the queries, and the error codes are those of the server. The test also blocks what Review blocks: other hosts, `localStorage`, dialogs, and forms. These parts are different from the server:
+
+- The documents stay until the tab closes. Uploaded files do not stay after a reload.
+- There is no quota and no limit for the writes in one minute. Use `failures` to see these states.
+- `downloads.save` saves no file. `publish.save` changes no file and does not start the page again. To see the page after a publication, change the file and reload.
+- The photo, the recording, and the movement are always the same.
+- The controls of Review do not appear. Open the published page in Review one time also.
+
 ## Find documents
 
 `query` returns the documents that match every condition in `where`, in the order of `orderBy`:

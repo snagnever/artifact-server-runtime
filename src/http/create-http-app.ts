@@ -921,6 +921,11 @@ export function createHttpApp(
   app.on(["GET", "HEAD"], "/favicon.svg", (context) =>
     serveWebAsset(context, dependencies, "/favicon.svg", "public-file"));
 
+  // An agent downloads this script to test a page on its own computer. It
+  // contains no data, so it needs no session.
+  app.on(["GET", "HEAD"], "/page-test.js", (context) =>
+    serveWebAsset(context, dependencies, "/page-test.js", "public-file"));
+
   app.on(
     ["GET", "HEAD"],
     "/review-frame",

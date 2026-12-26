@@ -1,12 +1,12 @@
 # Artifact runtime services
 
-**Status:** Speech in the browser (`RTM-024`) and the application (`RTM-025`) are implemented. The questions to the agent (`RTM-022`) are specified. No external service is a part of this document.
+**Status:** Speech in the browser (`RTM-024`), the application (`RTM-025`), and the local test of a page (`RTM-026`) are implemented. The questions to the agent (`RTM-022`) are specified. No external service is a part of this document.
 **Owner:** Artifact runtime
-**Companion documents:** [Runtime capabilities](./artifact-runtime-capabilities-spec.md), [Artifact runtime data](./artifact-runtime-spec.md), [Conformance ledger](./conformance.yml), decisions [0040](./decisions/0040-page-questions-to-an-agent.md), [0041](./decisions/0041-connectors-for-a-page.md), [0042](./decisions/0042-speech-in-the-browser.md), and [0043](./decisions/0043-artifact-as-a-browser-application.md)
+**Companion documents:** [Runtime capabilities](./artifact-runtime-capabilities-spec.md), [Artifact runtime data](./artifact-runtime-spec.md), [Conformance ledger](./conformance.yml), decisions [0040](./decisions/0040-page-questions-to-an-agent.md), [0041](./decisions/0041-connectors-for-a-page.md), [0042](./decisions/0042-speech-in-the-browser.md), [0043](./decisions/0043-artifact-as-a-browser-application.md), and [0044](./decisions/0044-local-test-of-a-page.md)
 
 ## Outcome
 
-A page asks the agent of the person a question and reads text aloud. A person installs an artifact as an application of the browser. The server calls no external service, and it needs no key.
+A page asks the agent of the person a question and reads text aloud. A person installs an artifact as an application of the browser. An agent tests a page on its own computer before the publication. The server calls no external service, and it needs no key.
 
 This document extends [Runtime capabilities](./artifact-runtime-capabilities-spec.md). The declaration, the consent request, the confirmations, and the errors of that document apply here.
 
@@ -86,6 +86,20 @@ A person installs an artifact as an application of the browser. It opens in its 
 
 A page needs no capability for this function, and it cannot start the installation.
 
+## Local test of a page
+
+An agent tests a page in its own browser, without a publication, an account, or a change on the server.
+
+- `GET /page-test.js` on the application origin returns the test script. It needs no session, because it contains no data. The agent puts it at `.artifactserver/runtime.js` next to the page, with the settings in `.artifactserver/test.json`, and serves the directory.
+- The script defines `window.artifactServer` with the same functions as `runtime.js`. The request checks, the declaration check, the access levels, the query, the merge, the live updates, the renewal of the presence, the confirmations, and the SVG check are the code of the server and of Review, not a second description of them.
+- The settings name the declaration, the person with the role `member`, `manager`, or `public`, the other people, the first documents, the answers of the person, and the operations that fail with a selected code.
+- With the role `member` or `manager`, the script blocks the functions that do not work in Review: browser storage, cookies, dialogs, and forms. Each role gets the content policy of a page with a declaration. A blocked use writes a message in the console.
+- `window.artifactServerTest` gives the agent the requests of the page and the documents, writes a document as another person, shows the presence of another person, sends an event from the page of that person, and changes the answers.
+- The documents stay in the `sessionStorage` of the test address. Uploaded files stay in the memory of the page.
+- The script sends nothing. If `test.json` is absent or not valid, the console has the reason, and each request of the page fails with `unavailable`.
+- The script does not work in a frame, so a published copy cannot show simulated answers in Review or in the public viewer. A publication refuses the directory `.artifactserver`.
+- The test has no quota, no limit of document writes for each minute, and no controls of Review. It does not replace the check of the published page.
+
 ## Not included
 
 These functions are future suggestions. This document does not specify them, and no code prepares them.
@@ -101,5 +115,6 @@ These functions are future suggestions. This document does not specify them, and
 | `RTM-022` | Send a question of a page to the agent of the person, and return the answer. | PR 28, after PR 25 |
 | `RTM-024` | Read text aloud and recognize speech without a server. | PR 30 |
 | `RTM-025` | Install an artifact as an application of the browser. | PR 31 |
+| `RTM-026` | Test a page on the computer of the agent with a simulated person. | PR 32 |
 
 The tests of `RTM-022` use a test agent. The identifier `RTM-023` is not in use.

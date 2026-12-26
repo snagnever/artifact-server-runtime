@@ -190,6 +190,7 @@ import {
   toolResult,
 } from "./tool-results.js";
 import {capabilityGuide, capabilityGuideSchema} from "./page-capability-guide.js";
+import {pageTestGuide, pageTestGuideSchema} from "./page-test-guide.js";
 import {
   renderBundleMessage,
   type BundleItem,
@@ -827,6 +828,7 @@ export function createArtifactMcpServer(
             interface: z.array(z.string()),
             rules: z.array(z.string()),
             script: z.string(),
+            test: pageTestGuideSchema,
           }).strict(),
           capabilities: z.array(capabilityGuideSchema),
           maximumCollections: z.number(),
@@ -877,6 +879,7 @@ export function createArtifactMcpServer(
     },
     () => successResult(
       capabilities(
+        applicationUrl,
         dependencies.mode,
         dependencies.linkedArtifacts === true,
         dependencies.gitHistory,
@@ -2995,6 +2998,7 @@ export function createArtifactMcpServer(
 }
 
 function capabilities(
+  applicationUrl: URL,
   mode: "local" | "remote",
   linkedArtifacts: boolean,
   gitHistory: GitHistoryCapability,
@@ -3023,7 +3027,7 @@ function capabilities(
           "A person without an account can read collections with read access public. Give the artifact a public link and share links.artifact, which opens the public viewer. There, whoami works, and list, query, get, and watch work for public collections; query fails with too_large for a large collection. Each other request for documents, and each capability with publicViewer false, fails with access_denied, so show the controls that write only if visitorId is not null. links.version opens the page without documents. Call artifact_set_runtime immediately after you publish, because a page without a declaration gets unavailable.",
           "Every value is a JSON object. A failed promise has the reason in error.code: consent_required, declined, unavailable, not_declared, access_denied, not_found, conflict, quota_exceeded, rate_limited, limit_reached, too_large, file_refused, invalid_request, or failed.",
           "Use watch instead of a timer to show the changes of other people. A page can have 20 watches at the same time, and one more fails with limit_reached. A change usually arrives in 1 to 3 seconds, and in the public viewer in about 10 seconds.",
-          "Review asks each person one time for the whole declaration, at the first request for documents or for a capability, and the request waits for the answer. A capability with a confirmation then also asks for each action. After a refusal, requests fail with consent_required until the person allows the data in the Details panel of Review, so show a message for that code.",
+          "Review asks each person one time for the whole declaration, at the first request for documents or for a capability, and the request waits for the answer. A capability with a confirmation then also asks for each action. After a refusal, requests fail with consent_required until the person allows the data in the Details panel of Review, so show a message for that code, and a button that calls again. A review link opens in full screen, and the person must first leave it to see Details.",
           "In a collection with write access author, any reader can create a document with any free ID. For one document per person, use visitorId as the ID, and count only documents where id equals author.",
           "The page can use inline scripts and styles. It can load scripts, styles, images, fonts, and media only from its own published files, and images, fonts, and media also from data:, blob:, and the uploaded files of its artifact.",
           "The declaration and the documents belong to the artifact, so a new version keeps them.",
@@ -3032,6 +3036,7 @@ function capabilities(
           "Publish the page with reviewMode interact when people must use its controls.",
         ],
         script: '<script src="/.artifactserver/runtime.js"></script>',
+        test: pageTestGuide(applicationUrl),
       },
       capabilities: capabilityGuide,
       maximumCollections: maximumRuntimeCollections,

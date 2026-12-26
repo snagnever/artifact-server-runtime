@@ -2,6 +2,8 @@
 
 Correct HTML can still look wrong. Look at the published version, because Review blocks some things that work on your computer.
 
+Test a page with data or capabilities before the publication. `artifactRuntime.bridge.test` in `artifact_capabilities` has a script that simulates the person, the documents, and the answers in your browser, and that blocks what Review blocks. With it, check the first visit, a refusal, a failure, and the change of another person.
+
 ## With a browser
 
 1. Publish the page and open the Review link. If Review asks you to sign in, use `artifact_open` and open its `browserUrl`. The address works one time: keep the same browser context, or call `artifact_open` again. It opens the raw page, which does not have the limits of Review and has no stored data. Do not give this address to the user. `links.version` also needs a sign-in.
@@ -12,7 +14,7 @@ Correct HTML can still look wrong. Look at the published version, because Review
    - 400 px wide, one of the themes
 4. Read the browser console. A blocked script, font, or image appears there. One 401 message of Review itself is normal without a session.
 5. Use each control one time: buttons, filters, tabs, and links to sections. Use the Tab key to reach them.
-6. For a page with data, check the first visit, the state without documents, and a stored change after you open the page again.
+6. For a page with data, check the first visit, the state without documents, and a stored change after you open the page again. If you cannot sign in to Review, use the local test for this step. The owner sees the page as a member does after **Details** > **View as member** in Review.
 7. If people will print the page, look at it with `page.emulateMedia({media: "print"})` or in a PDF.
 8. Correct the page, publish a new version, and look again at what you changed.
 
