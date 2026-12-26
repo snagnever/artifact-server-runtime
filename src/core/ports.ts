@@ -1,4 +1,11 @@
 import type {
+  DocumentAddress,
+  DocumentArea,
+  DocumentLimits,
+  DocumentUsage,
+  StoredDocument,
+} from "./artifact-data.js";
+import type {
   ArtifactRuntime,
   ArtifactRuntimeChange,
   HashedRuntimeDeclaration,
@@ -744,6 +751,86 @@ export interface ArtifactRuntimeRepository {
   findRuntime(projectId: string, artifactId: string): Promise<ArtifactRuntime>;
 }
 
+/** Selects one page of documents in document ID order. */
+export interface ListArtifactDocuments {
+  /** Return only documents after this ID, or start at the first one. */
+  readonly after: string | null;
+  readonly area: DocumentArea;
+  readonly collection: string;
+  readonly limit: number;
+  /** End the page before its documents exceed this size, except the first one. */
+  readonly maximumBytes: number;
+}
+
+/** One page of documents. */
+export interface ArtifactDocumentPage {
+  readonly documents: readonly StoredDocument[];
+  readonly hasMore: boolean;
+}
+
+/** The number of documents in one collection. */
+export interface ArtifactDocumentCount {
+  readonly collection: string;
+  readonly documentCount: number;
+}
+
+/**
+ * Values used to store one document, if nothing that the caller read has
+ * changed since then.
+ */
+export interface PutArtifactDocument {
+  readonly address: DocumentAddress;
+  /** The declaration that allowed the write. */
+  readonly declarationHash: string;
+  /** The revision that the caller read, or null if the document did not exist. */
+  readonly expectedRevision: number | null;
+  readonly limits: Pick<DocumentLimits, "artifactBytes" | "artifactDocuments">;
+  readonly principalId: string;
+  readonly projectId: string;
+  readonly sizeBytes: number;
+  readonly valueJson: string;
+  /** The visitor ID to store if the principal has none in this artifact. */
+  readonly visitorId: string;
+  readonly writtenAt: string;
+}
+
+/** Values used to delete one document, under the same condition as a write. */
+export interface DeleteArtifactDocument {
+  /**
+   * Set when a principal deletes another person's document. The deletion then
+   * records one `delete_runtime_document` action.
+   */
+  readonly action: {
+    readonly authorizedByPrincipalId: string | null;
+    readonly principalId: string;
+  } | null;
+  readonly address: DocumentAddress;
+  /** The declaration that allowed the deletion, or null if there was none. */
+  readonly declarationHash: string | null;
+  readonly deletedAt: string;
+  readonly expectedRevision: number;
+  readonly projectId: string;
+}
+
+/** Persistent capabilities required by the documents of artifacts. */
+export interface ArtifactDataRepository {
+  countDocuments(area: DocumentArea): Promise<readonly ArtifactDocumentCount[]>;
+  /**
+   * Delete one document. Returns false, and changes nothing, if the document or
+   * the declaration changed after the caller read them.
+   */
+  deleteDocument(command: DeleteArtifactDocument): Promise<boolean>;
+  findDocument(address: DocumentAddress): Promise<StoredDocument | null>;
+  findDocumentUsage(artifactId: string): Promise<DocumentUsage>;
+  listDocuments(query: ListArtifactDocuments): Promise<ArtifactDocumentPage>;
+  /**
+   * Store one document and return its new revision. Returns null, and changes
+   * nothing, if the document or the declaration changed after the caller read
+   * them. Fails without a change if the write exceeds the quota.
+   */
+  putDocument(command: PutArtifactDocument): Promise<number | null>;
+}
+
 /** Persistent capabilities required by private browser content sessions. */
 export interface ContentSessionRepository {
   createContentBootstrap(
@@ -813,4 +900,5 @@ export interface IdGenerator {
   stagedFileToken(): string;
   uploadId(): string;
   versionId(): string;
+  visitorId(): string;
 }

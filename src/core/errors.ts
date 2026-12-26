@@ -9,8 +9,13 @@ export const errorCodes = {
   authenticationRequired: "AUTHENTICATION_REQUIRED",
   commentNotFound: "COMMENT_NOT_FOUND",
   commentResolved: "COMMENT_RESOLVED",
+  dataAccessDenied: "DATA_ACCESS_DENIED",
+  dataQuotaExceeded: "DATA_QUOTA_EXCEEDED",
   dispatchNotFound: "DISPATCH_NOT_FOUND",
   dispatchStateConflict: "DISPATCH_STATE_CONFLICT",
+  documentConflict: "DOCUMENT_CONFLICT",
+  documentNotFound: "DOCUMENT_NOT_FOUND",
+  documentTooLarge: "DOCUMENT_TOO_LARGE",
   contentBootstrapRejected: "CONTENT_BOOTSTRAP_REJECTED",
   contentNotPublic: "CONTENT_NOT_PUBLIC",
   idempotencyConflict: "IDEMPOTENCY_CONFLICT",
@@ -22,6 +27,7 @@ export const errorCodes = {
   invalidComment: "INVALID_COMMENT",
   invalidRuntimeDeclaration: "INVALID_RUNTIME_DECLARATION",
   invalidDispatch: "INVALID_DISPATCH",
+  invalidDocument: "INVALID_DOCUMENT",
   invalidInput: "INVALID_INPUT",
   invalidLinkPath: "INVALID_LINK_PATH",
   invalidManifestPath: "INVALID_MANIFEST_PATH",
@@ -39,6 +45,7 @@ export const errorCodes = {
   projectConflict: "PROJECT_CONFLICT",
   projectNotFound: "PROJECT_NOT_FOUND",
   projectSelectionRequired: "PROJECT_SELECTION_REQUIRED",
+  runtimeNotDeclared: "RUNTIME_NOT_DECLARED",
   uploadClosed: "UPLOAD_CLOSED",
   uploadExpired: "UPLOAD_EXPIRED",
   uploadFileNotFound: "UPLOAD_FILE_NOT_FOUND",
@@ -235,6 +242,48 @@ export class InvalidRuntimeDeclaration extends Schema.TaggedError<InvalidRuntime
   messageField,
 ) {}
 
+/** A collection name, a document ID, or a document value is not valid. */
+export class InvalidDocument extends Schema.TaggedError<InvalidDocument>()(
+  "InvalidDocument",
+  messageField,
+) {}
+
+/** The access level of a collection refuses the operation. */
+export class DataAccessDenied extends Schema.TaggedError<DataAccessDenied>()(
+  "DataAccessDenied",
+  messageField,
+) {}
+
+/** The artifact's declaration does not enable the requested data. */
+export class RuntimeNotDeclared extends Schema.TaggedError<RuntimeNotDeclared>()(
+  "RuntimeNotDeclared",
+  messageField,
+) {}
+
+/** The requested document does not exist. */
+export class DocumentNotFound extends Schema.TaggedError<DocumentNotFound>()(
+  "DocumentNotFound",
+  messageField,
+) {}
+
+/** A document has another revision than the caller expects. */
+export class DocumentConflict extends Schema.TaggedError<DocumentConflict>()(
+  "DocumentConflict",
+  messageField,
+) {}
+
+/** A write exceeds the document quota of the artifact. */
+export class DataQuotaExceeded extends Schema.TaggedError<DataQuotaExceeded>()(
+  "DataQuotaExceeded",
+  messageField,
+) {}
+
+/** One document exceeds the size limit. */
+export class DocumentTooLarge extends Schema.TaggedError<DocumentTooLarge>()(
+  "DocumentTooLarge",
+  messageField,
+) {}
+
 /** An idempotency key does not meet the publishing contract. */
 export class InvalidIdempotencyKey extends Schema.TaggedError<InvalidIdempotencyKey>()(
   "InvalidIdempotencyKey",
@@ -401,6 +450,10 @@ export class ArtifactRepositoryFailure extends Schema.TaggedError<ArtifactReposi
       "findAgentDispatch",
       "findArtifact",
       "findArtifactForAdministration",
+      "countArtifactDocuments",
+      "deleteArtifactDocument",
+      "findArtifactDocument",
+      "findArtifactDocumentUsage",
       "findArtifactRuntime",
       "findArtifactViewer",
       "findGitHistoryRepository",
@@ -419,6 +472,7 @@ export class ArtifactRepositoryFailure extends Schema.TaggedError<ArtifactReposi
       "deleteArtifact",
       "listAgentDispatches",
       "listArtifactActions",
+      "listArtifactDocuments",
       "listArtifacts",
       "listCommentReplies",
       "listCommentThreads",
@@ -433,6 +487,7 @@ export class ArtifactRepositoryFailure extends Schema.TaggedError<ArtifactReposi
       "recordAgentActivity",
       "registerAgent",
       "removeExpiredStagedUpload",
+      "putArtifactDocument",
       "restoreVersion",
       "updateCommentReply",
       "updateCommentThread",
@@ -526,6 +581,13 @@ const artifactServerFailureSchema = Schema.Union([
   InvalidProjectName,
   InvalidArtifactTags,
   InvalidRuntimeDeclaration,
+  InvalidDocument,
+  DataAccessDenied,
+  RuntimeNotDeclared,
+  DocumentNotFound,
+  DocumentConflict,
+  DataQuotaExceeded,
+  DocumentTooLarge,
   InvalidIdempotencyKey,
   InvalidPagination,
   EmptyManifest,

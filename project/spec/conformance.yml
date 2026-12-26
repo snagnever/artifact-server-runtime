@@ -5390,7 +5390,8 @@ requirements:
       behavior: {id: RTM-002-B, description: "Two members write to one shared collection and read each other's documents, keep separate personal documents under the same collection and document ID, and receive increasing revisions; deleting the artifact deletes all of its documents."}
       failure: {id: RTM-002-F, description: "A write outside the access level, a stale revision, an oversized document, and a write above the size or count quota change no document or counter; a manager and an administrator cannot list or read another person's personal documents."}
     deployments: *all
-    status: specified
+    status: implementing
+    proof_gap: RTM-002-B and RTM-002-F pass against the application service on SQLite, but no server composes the service yet. Postgres, D1, and live deployments have no implementation.
     depends_on: [RTM-001, VIS-002, SEC-002, ART-006]
     evidence: []
 

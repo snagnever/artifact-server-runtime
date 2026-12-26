@@ -1,0 +1,105 @@
+import {Schema} from "effect";
+import {z} from "zod";
+
+import {
+  type DocumentArea,
+  type DocumentLimits,
+  documentScopes,
+  type StoredDocument,
+} from "../core/artifact-data.js";
+import {DataQuotaExceeded} from "../core/errors.js";
+import type {ArtifactDocumentPage} from "../core/ports.js";
+
+/** The owner column of a shared document. No principal has an empty ID. */
+export const sharedDocumentOwner = "";
+
+const decodeValue = Schema.decodeUnknownSync(
+  Schema.fromJsonString(Schema.JsonObject),
+);
+
+/** Validates the selected columns of one stored document. */
+export const artifactDocumentRowSchema = z.object({
+  author: z.string(),
+  authorPrincipalId: z.string(),
+  collection: z.string(),
+  createdAt: z.string(),
+  id: z.string(),
+  revision: z.number().int().positive(),
+  updatedAt: z.string(),
+  valueJson: z.string(),
+});
+
+/** Validates one row of a document page. */
+export const artifactDocumentPageRowSchema = artifactDocumentRowSchema.extend({
+  availableRows: z.number().int().positive(),
+});
+
+/** Validates one row of a document count. */
+export const artifactDocumentCountRowSchema = z.object({
+  collection: z.string(),
+  documentCount: z.number().int().positive(),
+});
+
+/** Validates the quota counters of one artifact. */
+export const artifactDocumentUsageRowSchema = z.object({
+  documentBytes: z.number().int().nonnegative(),
+  documentCount: z.number().int().nonnegative(),
+});
+
+/** Convert one stored row into a document. */
+export function storedDocumentFromRow(
+  row: z.infer<typeof artifactDocumentRowSchema>,
+): StoredDocument {
+  const {authorPrincipalId, valueJson, ...fields} = row;
+  return {
+    authorPrincipalId,
+    document: {
+      author: fields.author,
+      collection: fields.collection,
+      createdAt: fields.createdAt,
+      id: fields.id,
+      revision: fields.revision,
+      updatedAt: fields.updatedAt,
+      value: decodeValue(valueJson),
+    },
+  };
+}
+
+/** Convert the rows of one page into its documents. */
+export function documentPageFromRows(
+  rows: readonly z.infer<typeof artifactDocumentPageRowSchema>[],
+): ArtifactDocumentPage {
+  return {
+    documents: rows.map(({availableRows: _availableRows, ...row}) =>
+      storedDocumentFromRow(row)
+    ),
+    hasMore: (rows[0]?.availableRows ?? 0) > rows.length,
+  };
+}
+
+/** The scope and owner columns that select one area. */
+export function documentAreaColumns(area: DocumentArea) {
+  return area.scope === documentScopes.shared
+    ? {owner: sharedDocumentOwner, scope: area.scope}
+    : {owner: area.ownerPrincipalId, scope: area.scope};
+}
+
+/** Convert a violated quota constraint, named by the database, into a failure. */
+export function quotaFailure(
+  cause: unknown,
+  limits: Pick<DocumentLimits, "artifactBytes" | "artifactDocuments">,
+): DataQuotaExceeded | null {
+  if (!(cause instanceof Error)) return null;
+  if (cause.message.includes("artifact_runtime_document_count_quota")) {
+    return new DataQuotaExceeded({
+      message: `The artifact can hold at most ${limits.artifactDocuments} documents.`,
+    });
+  }
+  if (cause.message.includes("artifact_runtime_document_bytes_quota")) {
+    return new DataQuotaExceeded({
+      message:
+        `The documents of the artifact can use at most ${limits.artifactBytes} bytes.`,
+    });
+  }
+  return null;
+}

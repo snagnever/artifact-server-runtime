@@ -203,6 +203,7 @@ const artifactActionKindSchema = z.enum([
   artifactActionKinds.commentResolve,
   artifactActionKinds.commentUpdate,
   artifactActionKinds.delete,
+  artifactActionKinds.deleteRuntimeDocument,
   artifactActionKinds.link,
   artifactActionKinds.publish,
   artifactActionKinds.relink,
@@ -2010,6 +2011,12 @@ export class SqliteArtifactRepository implements
           "delete",
           artifact.accessSetting,
         );
+        this.#database
+          .prepare("DELETE FROM artifact_documents WHERE artifact_id = ?")
+          .run(command.artifactId);
+        this.#database
+          .prepare("DELETE FROM artifact_visitors WHERE artifact_id = ?")
+          .run(command.artifactId);
         this.#database
           .prepare("DELETE FROM artifact_runtime WHERE artifact_id = ?")
           .run(command.artifactId);
@@ -5285,6 +5292,7 @@ export class SqliteArtifactRepository implements
     this.#addStagedUploadGrantIfMissing();
     this.#addArtifactOwnerIfMissing();
     this.#addArtifactRuntimeTablesIfMissing();
+    this.#addArtifactDocumentTablesIfMissing();
     this.#database.exec(`
       CREATE INDEX IF NOT EXISTS projects_active_created
         ON projects (archived_at, created_at, id);
@@ -5365,6 +5373,86 @@ export class SqliteArtifactRepository implements
       ) STRICT;
       CREATE INDEX IF NOT EXISTS artifact_runtime_changes_artifact
         ON artifact_runtime_changes (artifact_id);
+    `);
+  }
+
+  /**
+   * The triggers count every document in the row of its artifact. The CHECK
+   * constraints of that row then refuse a write above the limits, in the same
+   * transaction. A deletion only lowers the counters, so it always succeeds.
+   */
+  #addArtifactDocumentTablesIfMissing(): void {
+    if (!this.#tableColumns("artifact_runtime").includes("last_revision")) {
+      this.#transaction(() => {
+        this.#database.exec(`
+          ALTER TABLE artifact_runtime ADD COLUMN last_revision
+            INTEGER NOT NULL DEFAULT 0 CHECK (last_revision >= 0);
+          ALTER TABLE artifact_runtime ADD COLUMN document_count
+            INTEGER NOT NULL DEFAULT 0 CHECK (document_count >= 0);
+          ALTER TABLE artifact_runtime ADD COLUMN document_bytes
+            INTEGER NOT NULL DEFAULT 0 CHECK (document_bytes >= 0);
+          ALTER TABLE artifact_runtime ADD COLUMN maximum_document_count
+            INTEGER NOT NULL DEFAULT 0
+            CONSTRAINT artifact_runtime_document_count_quota
+            CHECK (document_count <= maximum_document_count);
+          ALTER TABLE artifact_runtime ADD COLUMN maximum_document_bytes
+            INTEGER NOT NULL DEFAULT 0
+            CONSTRAINT artifact_runtime_document_bytes_quota
+            CHECK (document_bytes <= maximum_document_bytes);
+        `);
+      });
+    }
+    this.#database.exec(`
+      CREATE TABLE IF NOT EXISTS artifact_visitors (
+        artifact_id TEXT NOT NULL REFERENCES artifact_runtime(artifact_id),
+        principal_id TEXT NOT NULL,
+        visitor_id TEXT NOT NULL UNIQUE,
+        created_at TEXT NOT NULL,
+        PRIMARY KEY (artifact_id, principal_id)
+      ) STRICT;
+      CREATE TABLE IF NOT EXISTS artifact_documents (
+        artifact_id TEXT NOT NULL REFERENCES artifact_runtime(artifact_id),
+        scope TEXT NOT NULL CHECK (scope IN ('personal', 'shared')),
+        owner_principal_id TEXT NOT NULL,
+        collection TEXT NOT NULL,
+        document_id TEXT NOT NULL,
+        size_bytes INTEGER NOT NULL CHECK (size_bytes > 0),
+        revision INTEGER NOT NULL CHECK (revision > 0),
+        author_principal_id TEXT NOT NULL,
+        last_writer_principal_id TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        value_json TEXT NOT NULL,
+        PRIMARY KEY (
+          artifact_id, scope, owner_principal_id, collection, document_id
+        ),
+        FOREIGN KEY (artifact_id, author_principal_id)
+          REFERENCES artifact_visitors(artifact_id, principal_id),
+        CHECK ((scope = 'shared') = (owner_principal_id = ''))
+      ) STRICT;
+      CREATE TRIGGER IF NOT EXISTS artifact_documents_count_insert
+        AFTER INSERT ON artifact_documents
+        BEGIN
+          UPDATE artifact_runtime
+          SET document_count = document_count + 1,
+            document_bytes = document_bytes + NEW.size_bytes
+          WHERE artifact_id = NEW.artifact_id;
+        END;
+      CREATE TRIGGER IF NOT EXISTS artifact_documents_count_update
+        AFTER UPDATE OF size_bytes ON artifact_documents
+        BEGIN
+          UPDATE artifact_runtime
+          SET document_bytes = document_bytes - OLD.size_bytes + NEW.size_bytes
+          WHERE artifact_id = NEW.artifact_id;
+        END;
+      CREATE TRIGGER IF NOT EXISTS artifact_documents_count_delete
+        AFTER DELETE ON artifact_documents
+        BEGIN
+          UPDATE artifact_runtime
+          SET document_count = document_count - 1,
+            document_bytes = document_bytes - OLD.size_bytes
+          WHERE artifact_id = OLD.artifact_id;
+        END;
     `);
   }
 
@@ -5965,6 +6053,7 @@ export class SqliteArtifactRepository implements
   #tableColumns(
     table:
       | "actions"
+      | "artifact_runtime"
       | "artifacts"
       | "comment_threads"
       | "content_bootstraps"

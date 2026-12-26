@@ -1,0 +1,149 @@
+import type {Schema} from "effect";
+
+import {
+  type RuntimeCollectionAccess,
+  runtimeReadLevels,
+  runtimeWriteLevels,
+} from "./artifact-runtime.js";
+
+/** The two separate areas that hold the documents of an artifact. */
+export const documentScopes = {
+  personal: "personal",
+  shared: "shared",
+} as const;
+
+/** One area that holds documents. */
+export type DocumentScope = (typeof documentScopes)[keyof typeof documentScopes];
+
+/** The value of one document. */
+export type DocumentValue = typeof Schema.JsonObject.Type;
+
+/**
+ * Selects documents of one artifact in one area. A personal area always names
+ * the person who owns it, so no selection can reach every personal area.
+ */
+export type DocumentArea =
+  | {
+    readonly artifactId: string;
+    readonly ownerPrincipalId: null;
+    readonly scope: typeof documentScopes.shared;
+  }
+  | {
+    readonly artifactId: string;
+    readonly ownerPrincipalId: string;
+    readonly scope: typeof documentScopes.personal;
+  };
+
+/** Selects one document. */
+export interface DocumentAddress {
+  readonly area: DocumentArea;
+  readonly collection: string;
+  readonly documentId: string;
+}
+
+/** One stored document as a reader receives it. */
+export interface ArtifactDocument {
+  /** The visitor ID of the principal that created the document. */
+  readonly author: string;
+  readonly collection: string;
+  readonly createdAt: string;
+  readonly id: string;
+  readonly revision: number;
+  readonly updatedAt: string;
+  readonly value: DocumentValue;
+}
+
+/** One stored document with the account that created it. Never leaves the server. */
+export interface StoredDocument {
+  readonly authorPrincipalId: string;
+  readonly document: ArtifactDocument;
+}
+
+/** The limits that the operator sets for the documents of each artifact. */
+export interface DocumentLimits {
+  /** The largest total size of all documents of one artifact, in bytes. */
+  readonly artifactBytes: number;
+  /** The largest number of documents of one artifact. */
+  readonly artifactDocuments: number;
+  /** The largest size of one document, in bytes. */
+  readonly documentBytes: number;
+}
+
+/** The limits of an installation that sets no other values. */
+export const defaultDocumentLimits: DocumentLimits = {
+  artifactBytes: 100 * 1024 * 1024,
+  artifactDocuments: 25_000,
+  documentBytes: 256 * 1024,
+};
+
+/** What the documents of one artifact use of its quota. */
+export interface DocumentUsage {
+  readonly documentBytes: number;
+  readonly documentCount: number;
+}
+
+/** Which documents of a collection a principal can change. */
+export const documentReach = {
+  any: "any",
+  none: "none",
+  own: "own",
+} as const;
+
+/** One set of documents that a principal can change. */
+export type DocumentReach = (typeof documentReach)[keyof typeof documentReach];
+
+/** What one principal can do with the documents of one collection. */
+export interface CollectionPermissions {
+  /** False if the declaration does not name the collection or the area. */
+  readonly declared: boolean;
+  readonly delete: DocumentReach;
+  readonly read: boolean;
+  /** Covers replacement and merge. A principal that reaches `own` can create. */
+  readonly write: DocumentReach;
+}
+
+/**
+ * Apply the declared access levels of one shared collection.
+ *
+ * Documents of a collection that the declaration no longer names stay
+ * reachable for a manager, who can read and delete them.
+ */
+export function sharedCollectionPermissions(
+  access: RuntimeCollectionAccess | null,
+  isManager: boolean,
+): CollectionPermissions {
+  if (access === null) {
+    return {
+      declared: false,
+      delete: isManager ? documentReach.any : documentReach.none,
+      read: isManager,
+      write: documentReach.none,
+    };
+  }
+  const write = sharedWriteReach(access, isManager);
+  return {
+    declared: true,
+    delete: isManager ? documentReach.any : write,
+    read: isManager || access.read !== runtimeReadLevels.manager,
+    write,
+  };
+}
+
+/** Apply the declaration to the caller's own personal area. */
+export function personalAreaPermissions(declared: boolean): CollectionPermissions {
+  return {
+    declared,
+    delete: documentReach.any,
+    read: true,
+    write: declared ? documentReach.any : documentReach.none,
+  };
+}
+
+function sharedWriteReach(
+  access: RuntimeCollectionAccess,
+  isManager: boolean,
+): DocumentReach {
+  if (access.write === runtimeWriteLevels.member) return documentReach.any;
+  if (access.write === runtimeWriteLevels.author) return documentReach.own;
+  return isManager ? documentReach.any : documentReach.none;
+}
