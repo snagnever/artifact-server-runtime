@@ -151,6 +151,7 @@ import {
   registerArtifactLibraryTools,
 } from "./artifact-library-tools.js";
 import {registerArtifactGuideTool} from "./artifact-guide-tool.js";
+import {registerUploadedFileTools} from "./uploaded-file-tools.js";
 import {registerArtifactTextTools, textFileCapability} from "./artifact-text-tools.js";
 import {serverInstructions} from "./server-instructions.js";
 import type {ToolGroupContext} from "./tool-group.js";
@@ -187,10 +188,10 @@ const declaredFileSchema = z.object({
 }).strict();
 const runtimeCollectionSchema = z.object({
   read: z.enum(runtimeReadLevels).describe(
-    "Who can read the documents: anyone who can open the artifact (public), any signed-in reader (member), or the artifact's managers, which are its owner and administrators (manager).",
+    "Who can read the documents or the files: anyone who can open the artifact (public), any signed-in reader (member), or the artifact's managers, which are its owner and administrators (manager).",
   ),
   write: z.enum(runtimeWriteLevels).describe(
-    "Who can write documents: any signed-in reader (member), any signed-in reader but only to documents that they created (author; a manager can delete but not change the documents of other people), or the artifact's managers (manager).",
+    "Who can write documents, or upload and delete files: any signed-in reader (member), any signed-in reader but only for the documents and files that they created (author; a manager can delete but not change the ones of other people), or the artifact's managers (manager).",
   ),
 }).strict();
 const runtimeDataSchema = z.object({
@@ -211,6 +212,9 @@ const runtimeCapabilitiesSchema = z.object({
   ),
   downloads: z.object({}).strict().exactOptional().describe(
     "The page offers files, and the person confirms each one before Review saves it.",
+  ),
+  files: runtimeCollectionSchema.exactOptional().describe(
+    "The artifact keeps uploaded files, such as photos, outside its versions. read and write have the same levels as a collection, for files instead of documents.",
   ),
   interface: z.object({
     hide: z.array(z.enum(runtimePanels)).max(3).exactOptional().describe(
@@ -813,7 +817,7 @@ export function createArtifactMcpServer(
         dependencies.linkedArtifacts === true,
         dependencies.gitHistory,
       ),
-      "Artifact Server publishes actual files through an upload plan. artifact_publish_text and artifact_edit_text also accept small text files. No tool accepts base64 content."),
+      "Artifact Server publishes actual files through an upload plan. artifact_publish_text and artifact_edit_text also accept small text files. file_upload adds a file to the uploaded files that a page shows at run time, not to a version. No tool accepts base64 content."),
   );
 
   registerNudgedTool(
@@ -1519,6 +1523,7 @@ export function createArtifactMcpServer(
   registerArtifactFileTools(toolGroup);
   registerArtifactDataTools(toolGroup);
   registerArtifactLibraryTools(toolGroup);
+  registerUploadedFileTools(toolGroup);
 
   registerNudgedTool(
     "artifact_set_visibility",
@@ -2894,10 +2899,10 @@ function capabilities(
         rules: [
           "Load the script before the script of the page. It works in Review and in the public viewer, for an artifact with a runtime declaration.",
           "A person without an account can read collections with read access public. Give the artifact a public link and share links.artifact, which opens the public viewer. There, whoami works, and list, query, and get work for public collections; query fails with too_large for a large collection. Each other request for documents, and each capability with publicViewer false, fails with access_denied, so show the controls that write only if visitorId is not null. links.version opens the page without documents. Call artifact_set_runtime immediately after you publish, because a page without a declaration gets unavailable.",
-          "Every value is a JSON object. A failed promise has the reason in error.code: consent_required, declined, unavailable, not_declared, access_denied, not_found, conflict, quota_exceeded, rate_limited, too_large, invalid_request, or failed.",
+          "Every value is a JSON object. A failed promise has the reason in error.code: consent_required, declined, unavailable, not_declared, access_denied, not_found, conflict, quota_exceeded, rate_limited, too_large, file_refused, invalid_request, or failed.",
           "Review asks each person one time for the whole declaration, at the first request for documents or for a capability, and the request waits for the answer. A capability with a confirmation then also asks for each action. After a refusal, requests fail with consent_required until the person allows the data in the Details panel of Review, so show a message for that code.",
           "In a collection with write access author, any reader can create a document with any free ID. For one document per person, use visitorId as the ID, and count only documents where id equals author.",
-          "The page can use inline scripts and styles. It can load scripts, styles, images, fonts, and media only from its own published files, and images, fonts, and media also from data: and blob:.",
+          "The page can use inline scripts and styles. It can load scripts, styles, images, fonts, and media only from its own published files, and images, fonts, and media also from data:, blob:, and the uploaded files of its artifact.",
           "The declaration and the documents belong to the artifact, so a new version keeps them.",
           "In Review, only the first page that opens has a connection. Do not reload the page or navigate to another page.",
           "In Review, a page cannot submit a form element, and its submit event does not occur. Put type=button on each button and use its click event. alert, confirm, prompt, and localStorage do not work there either.",

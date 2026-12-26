@@ -14,6 +14,8 @@ import {defineArtifactLibraryContract} from
   "../../../tests/support/artifact-library-contract.js";
 import {defineArtifactDocumentContract} from
   "../../../tests/support/artifact-document-contract.js";
+import {defineUploadedFileContract} from
+  "../../../tests/support/uploaded-file-contract.js";
 import {
   documentInstallationId,
   type DocumentStorage,
@@ -23,6 +25,7 @@ import {createD1ArtifactLibraryRepository} from
   "../src/d1-artifact-library-repository.js";
 import {createD1ArtifactDataRepository} from "../src/d1-artifact-data-repository.js";
 import {createD1ArtifactRepository} from "../src/d1-artifact-repository.js";
+import {createD1UploadedFileRepository} from "../src/d1-uploaded-file-repository.js";
 import {createD1IdentityRepository} from "../src/d1-identity-repository.js";
 import {migrateD1} from "../src/d1-migrations.js";
 import {readStateDigest} from "../src/recovery-state.js";
@@ -60,6 +63,7 @@ async function openD1DocumentStorage(): Promise<D1DocumentStorage> {
     connect: async () => ({
       close: async () => undefined,
       documents: createD1ArtifactDataRepository(database),
+      files: createD1UploadedFileRepository(database),
       identityRepository: createD1IdentityRepository(database),
       library: createD1ArtifactLibraryRepository(database),
       repository: createD1ArtifactRepository(database, documentInstallationId),
@@ -78,6 +82,11 @@ defineArtifactDocumentContract({
 });
 
 defineArtifactLibraryContract({
+  name: "Cloudflare D1",
+  openStorage: openD1DocumentStorage,
+});
+
+defineUploadedFileContract({
   name: "Cloudflare D1",
   openStorage: openD1DocumentStorage,
 });
@@ -143,8 +152,13 @@ it("RTM-003: a D1 database from before the document tables keeps its declaration
     expect(olderActions).toMatch(/^CREATE TABLE actions_older/u);
     expect(olderActions).not.toContain("delete_runtime_document");
     await storage.database.batch([
+      "DROP TABLE artifact_files",
       "DROP TABLE artifact_documents",
       "DROP TABLE artifact_visitors",
+      "ALTER TABLE artifact_runtime DROP COLUMN maximum_file_bytes",
+      "ALTER TABLE artifact_runtime DROP COLUMN maximum_file_count",
+      "ALTER TABLE artifact_runtime DROP COLUMN file_bytes",
+      "ALTER TABLE artifact_runtime DROP COLUMN file_count",
       "ALTER TABLE artifact_runtime DROP COLUMN maximum_document_bytes",
       "ALTER TABLE artifact_runtime DROP COLUMN maximum_document_count",
       "ALTER TABLE artifact_runtime DROP COLUMN document_bytes",

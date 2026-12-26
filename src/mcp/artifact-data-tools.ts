@@ -88,8 +88,11 @@ export function registerArtifactDataTools(context: ToolGroupContext): void {
           documentBytes: z.number(),
           installationBytes: z.number(),
           writesPerMinute: z.number(),
+          fileBytes: z.number(),
+          files: z.number(),
+          filesBytes: z.number(),
         }).strict().describe(
-          "artifactBytes, artifactDocuments, and documentBytes limit one artifact and one document. installationBytes limits the documents of all artifacts together, and no tool shows how much of it is in use. writesPerMinute limits your writes in this artifact, and each entry of data_batch is one write.",
+          "artifactBytes, artifactDocuments, and documentBytes limit one artifact and one document. installationBytes limits the documents of all artifacts together, and no tool shows how much of it is in use. writesPerMinute limits your writes in this artifact, and each entry of data_batch is one write. fileBytes limits one uploaded file; files and filesBytes limit the number and the total size of the uploaded files of this artifact.",
         ),
         personal: usageSchema.describe("The personal areas of all people together."),
         shared: z.array(z.object({

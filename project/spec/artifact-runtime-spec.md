@@ -204,6 +204,9 @@ The routes ignore each credential, so a signed-in person gets the same answers. 
 | `DOCUMENT_TOO_LARGE` | 413 | `too_large` | The document or the batch exceeds the size limit. |
 | `TEXT_NOT_FOUND` | 409 | — | The text to replace does not occur in the field. |
 | `TEXT_NOT_UNIQUE` | 409 | — | The text to replace occurs more than once in the field. |
+| `FILE_NOT_FOUND` | 404 | `not_found` | The uploaded file does not exist. |
+| `FILE_TOO_LARGE` | 413 | `too_large` | The uploaded file exceeds the size limit. |
+| `FILE_REFUSED` | 422 | `file_refused` | The SVG file can run code or load another resource. |
 
 Other failures reach the page as `failed`, without the server message. The page code `unavailable` means that no bridge exists, or that the artifact is not available any more.
 

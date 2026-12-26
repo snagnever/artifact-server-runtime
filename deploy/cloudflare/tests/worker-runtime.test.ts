@@ -290,6 +290,7 @@ describe("Cloudflare Worker runtime", () => {
         expect(legacyActions).toMatch(/^CREATE TABLE actions_legacy/u);
         expect(legacyActions).not.toContain("change_runtime");
         database.exec(`
+          DROP TABLE artifact_files;
           DROP TABLE artifact_documents;
           DROP TABLE artifact_visitors;
           DROP TABLE artifact_runtime_changes;

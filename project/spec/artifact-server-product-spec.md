@@ -399,6 +399,11 @@ data_rules
 data_usage
 data_whoami
 data_profiles
+file_upload
+file_list
+file_read
+file_copy
+file_delete
 artifact_version_list
 artifact_diff
 artifact_restore_version

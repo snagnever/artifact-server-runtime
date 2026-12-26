@@ -18,6 +18,8 @@ export const errorCodes = {
   documentConflict: "DOCUMENT_CONFLICT",
   documentNotFound: "DOCUMENT_NOT_FOUND",
   documentTooLarge: "DOCUMENT_TOO_LARGE",
+  fileRefused: "FILE_REFUSED",
+  fileTooLarge: "FILE_TOO_LARGE",
   contentBootstrapRejected: "CONTENT_BOOTSTRAP_REJECTED",
   contentNotPublic: "CONTENT_NOT_PUBLIC",
   fileAlreadyExists: "FILE_ALREADY_EXISTS",
@@ -371,6 +373,18 @@ export class DataRateLimited extends Schema.TaggedError<DataRateLimited>()(
   },
 ) {}
 
+/** The server does not store a file with this content. */
+export class FileRefused extends Schema.TaggedError<FileRefused>()(
+  "FileRefused",
+  messageField,
+) {}
+
+/** One uploaded file exceeds the size limit. */
+export class FileTooLarge extends Schema.TaggedError<FileTooLarge>()(
+  "FileTooLarge",
+  messageField,
+) {}
+
 /** One document exceeds the size limit. */
 export class DocumentTooLarge extends Schema.TaggedError<DocumentTooLarge>()(
   "DocumentTooLarge",
@@ -565,7 +579,11 @@ export class ArtifactRepositoryFailure extends Schema.TaggedError<ArtifactReposi
       "findArtifactForAdministration",
       "countArtifactDocuments",
       "deleteArtifactDocument",
+      "completeUploadedFile",
+      "deleteUploadedFile",
       "findArtifactConsent",
+      "findUploadedFile",
+      "findUploadedFileReservation",
       "findArtifactDocument",
       "findArtifactDocumentUsage",
       "findArtifactVisitor",
@@ -598,6 +616,8 @@ export class ArtifactRepositoryFailure extends Schema.TaggedError<ArtifactReposi
       "moveArtifact",
       "renameFolder",
       "setArtifactPin",
+      "listUploadedFiles",
+      "reserveUploadedFile",
       "listArtifacts",
       "listCommentReplies",
       "listCommentThreads",
@@ -724,6 +744,8 @@ const artifactServerFailureSchema = Schema.Union([
   DataQuotaExceeded,
   DataRateLimited,
   DocumentTooLarge,
+  FileRefused,
+  FileTooLarge,
   InvalidIdempotencyKey,
   InvalidPagination,
   EmptyManifest,

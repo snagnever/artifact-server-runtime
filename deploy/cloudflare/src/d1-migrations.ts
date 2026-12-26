@@ -18,9 +18,13 @@ import {
 } from "../../../src/storage/artifact-document-schema.js";
 import {artifactLibraryTableStatements} from
   "../../../src/storage/artifact-library-schema.js";
+import {
+  uploadedFileCounterStatements,
+  uploadedFileTableStatements,
+} from "../../../src/storage/uploaded-file-schema.js";
 
 /** D1 schema revision required by the Cloudflare runtime. */
-export const requiredD1SchemaVersion = 20;
+export const requiredD1SchemaVersion = 21;
 
 /** SQL literal list of every action kind the ledger accepts. */
 const actionKindList = [
@@ -992,9 +996,10 @@ async function acceptCurrentActionsIfNeeded(database: D1Database): Promise<void>
 
 /**
  * Add the document tables, their triggers, the counters, the consent of each
- * visitor, the last write key of each document, and the receipts of batches. The shared schema statements
- * cannot contain them, because a trigger has a semicolon in its body and an
- * older database already has `artifact_runtime` without counters.
+ * visitor, the last write key of each document, the receipts of batches, and
+ * the uploaded files. The shared schema statements cannot contain them, because
+ * a trigger has a semicolon in its body and an older database already has
+ * `artifact_runtime` without counters.
  */
 async function addArtifactDocumentsIfMissing(database: D1Database): Promise<void> {
   const runtimeColumns = await database
@@ -1022,6 +1027,8 @@ async function addArtifactDocumentsIfMissing(database: D1Database): Promise<void
     ...(hasColumn(documentColumns, "last_write_key")
       ? []
       : artifactDocumentWriteKeyStatements),
+    ...(hasColumn(runtimeColumns, "file_count") ? [] : uploadedFileCounterStatements),
+    ...uploadedFileTableStatements,
   ];
   await database.batch(statements.map((statement) => database.prepare(statement)));
 }

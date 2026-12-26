@@ -32,6 +32,8 @@ import {
 import {createApplicationLayer} from "../local/create-local-application-layer.js";
 import {PostgresArtifactLibraryRepository} from
   "../storage/postgres-artifact-library-repository.js";
+import {PostgresUploadedFileRepository} from
+  "../storage/postgres-uploaded-file-repository.js";
 import {PostgresArtifactDataRepository} from
   "../storage/postgres-artifact-data-repository.js";
 import {PostgresArtifactRepository} from "../storage/postgres-artifact-repository.js";
@@ -203,6 +205,7 @@ export async function createExternalStorageRuntime(
         database,
         config.installationId,
       ),
+      files: new PostgresUploadedFileRepository(database, config.installationId),
       externalApiBearerVerifier: config.externalApiBearerVerifier ?? null,
       externalMcpBearerVerifier: config.externalMcpBearerVerifier ?? null,
       externalMcpOAuthVerifier: config.externalMcpOAuthVerifier ?? null,

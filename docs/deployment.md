@@ -56,9 +56,9 @@ An RDS IAM token is valid for 15 minutes and is checked only when a connection o
 
 `migrate`, `integrity check`, `config check`, and the serving processes all use the same settings. In the Helm chart, set `configuration.postgresAuth: rds-iam`; see the chart README.
 
-## Limit artifact documents
+## Limit artifact documents and files
 
-An artifact with a runtime declaration can store JSON documents. Set these variables to change the limits:
+An artifact with a runtime declaration can store JSON documents and uploaded files. Set these variables to change the limits:
 
 | Variable | Default | Largest value |
 | --- | --- | --- |
@@ -67,6 +67,9 @@ An artifact with a runtime declaration can store JSON documents. Set these varia
 | `ARTIFACT_SERVER_DOCUMENT_TOTAL_LIMIT_BYTES` | 104,857,600 bytes for each artifact (10,485,760 on Cloudflare) | 1,099,511,627,776 |
 | `ARTIFACT_SERVER_DOCUMENT_INSTALLATION_LIMIT_BYTES` | 10,737,418,240 bytes for all artifacts (262,144,000 on Cloudflare) | 1,125,899,906,842,624 |
 | `ARTIFACT_SERVER_DOCUMENT_WRITES_PER_MINUTE` | 300 writes of one person or service key in one artifact | 1,000,000 |
+| `ARTIFACT_SERVER_FILE_COUNT_LIMIT` | 5,000 uploaded files for each artifact | 1,000,000 |
+| `ARTIFACT_SERVER_FILE_SIZE_LIMIT_BYTES` | 20,971,520 bytes for one uploaded file | 20,971,520 |
+| `ARTIFACT_SERVER_FILE_TOTAL_LIMIT_BYTES` | 1,073,741,824 bytes for all uploaded files of one artifact (104,857,600 on Cloudflare) | 1,099,511,627,776 |
 
 Write each value as an integer without separators. The writes per minute are at least 50. The server does not start with a value out of range. If a size limit is below the current use, reads and deletions continue to work.
 

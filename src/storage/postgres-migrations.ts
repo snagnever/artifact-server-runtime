@@ -947,6 +947,44 @@ const addArtifactDocumentWriteCounts = Effect.gen(function*() {
   )`;
 });
 
+/** Store the records of uploaded files, with their counters and limits. */
+const addUploadedFiles = Effect.gen(function*() {
+  const sql = yield* SqlClient;
+  const statements = [
+    `ALTER TABLE artifact_runtime
+      ADD COLUMN file_count BIGINT NOT NULL DEFAULT 0 CHECK (file_count >= 0),
+      ADD COLUMN file_bytes BIGINT NOT NULL DEFAULT 0 CHECK (file_bytes >= 0),
+      ADD COLUMN maximum_file_count BIGINT NOT NULL DEFAULT 0,
+      ADD COLUMN maximum_file_bytes BIGINT NOT NULL DEFAULT 0,
+      ADD CONSTRAINT artifact_runtime_file_count_quota
+        CHECK (file_count <= maximum_file_count),
+      ADD CONSTRAINT artifact_runtime_file_bytes_quota
+        CHECK (file_bytes <= maximum_file_bytes)`,
+    `CREATE TABLE artifact_files (
+      installation_id TEXT NOT NULL,
+      artifact_id TEXT NOT NULL,
+      file_id TEXT COLLATE "C" NOT NULL,
+      name TEXT NOT NULL,
+      media_type TEXT NOT NULL,
+      size_bytes BIGINT NOT NULL CHECK (size_bytes >= 0),
+      sha256 TEXT NOT NULL,
+      author_principal_id TEXT NOT NULL,
+      created_at TEXT COLLATE "C" NOT NULL,
+      upload_expires_at TEXT COLLATE "C",
+      upload_grant_digest TEXT,
+      PRIMARY KEY (installation_id, artifact_id, file_id),
+      FOREIGN KEY (installation_id, artifact_id)
+        REFERENCES artifact_runtime(installation_id, artifact_id),
+      FOREIGN KEY (installation_id, artifact_id, author_principal_id)
+        REFERENCES artifact_visitors(installation_id, artifact_id, principal_id),
+      CHECK (upload_grant_digest IS NULL OR upload_expires_at IS NOT NULL)
+    )`,
+    `CREATE INDEX artifact_files_newest
+      ON artifact_files (installation_id, artifact_id, created_at DESC, file_id DESC)`,
+  ] as const;
+  for (const statement of statements) yield* sql.unsafe(statement);
+});
+
 const migrationLoader = Migrator.fromRecord({
   "0001_initial_shared_schema": initialSchema,
   "0002_project_scoped_artifacts": addProjectScope,
@@ -970,10 +1008,11 @@ const migrationLoader = Migrator.fromRecord({
   "0020_artifact_document_batches": addArtifactDocumentBatches,
   "0021_artifact_library": addArtifactLibrary,
   "0022_artifact_document_write_counts": addArtifactDocumentWriteCounts,
+  "0023_uploaded_files": addUploadedFiles,
 });
 
 /** Schema revision required by this Artifact Server build. */
-export const requiredPostgresSchemaVersion = 22;
+export const requiredPostgresSchemaVersion = 23;
 
 /** Migration compatibility observed without changing Postgres. */
 export interface PostgresMigrationStatus {
@@ -1094,6 +1133,9 @@ export const readPostgresMigrationStatus = Effect.gen(function*() {
   }, {
     migration_id: 22,
     name: "artifact_document_write_counts",
+  }, {
+    migration_id: 23,
+    name: "uploaded_files",
   }] as const;
   const observedRequiredHistory = rows.filter(
     (row) => row.migration_id <= requiredPostgresSchemaVersion,

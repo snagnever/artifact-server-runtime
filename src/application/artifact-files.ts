@@ -15,10 +15,7 @@ import type {
   PublishedVersion,
 } from "../core/model.js";
 import type {BlobByteRange} from "../core/ports.js";
-import {
-  maximumCopiedFiles,
-  maximumFilePartBytes,
-} from "../core/publishing-limits.js";
+import {maximumCopiedFiles} from "../core/publishing-limits.js";
 import {ArtifactVisibilityService} from "./artifact-visibility.js";
 import {
   type AuthorizationOperations,
@@ -32,15 +29,16 @@ import {
   type PublishArtifactFailure,
   PublishArtifactService,
 } from "./publish-artifact.js";
-import {decodeUtf8} from "./text-edits.js";
+import {
+  type EncodedFilePart,
+  readFilePart,
+  requirePartSize,
+} from "./file-part.js";
 import {
   makeVersionBases,
   prepareFromBase,
   prepareVersion,
 } from "./version-base.js";
-
-/** The most bytes of one UTF-8 character after its first byte. */
-const maximumContinuationBytes = 3;
 
 /** Input for reading one part of one saved file. */
 export interface ReadFileCommand {
@@ -55,13 +53,8 @@ export interface ReadFileCommand {
 }
 
 /** One part of a saved file. The size and the fingerprint are of the file. */
-export interface FilePart {
-  readonly content: string;
-  readonly encoding: "base64" | "utf8";
+export interface FilePart extends EncodedFilePart {
   readonly mediaType: string;
-  /** The offset of the next part, or null at the end of the file. */
-  readonly nextOffset: number | null;
-  readonly offset: number;
   readonly sha256: string;
   readonly size: number;
   readonly versionId: string;
@@ -189,42 +182,19 @@ function makeArtifactFileService(
     function*(
       command: ReadFileCommand,
     ): Effect.fn.Return<FilePart, ArtifactFileFailure> {
-      const {maximumBytes, offset} = command;
+      const {maximumBytes} = command;
       const saved = yield* requireReadableVersion(command.principal, command);
-      if (
-        !Number.isSafeInteger(maximumBytes) ||
-        maximumBytes < 1 ||
-        maximumBytes > maximumFilePartBytes
-      ) {
-        return yield* new InvalidFileInput({
-          message: `maximumBytes must be 1 to ${maximumFilePartBytes}.`,
-        });
-      }
+      yield* requirePartSize(maximumBytes);
       const entry = yield* requireFile(saved, command.path, "path");
-      if (!Number.isSafeInteger(offset) || offset < 0 || offset > entry.size) {
-        return yield* new InvalidFileInput({
-          message: `offset must be 0 to ${entry.size}, which is the size of the file.`,
-        });
-      }
-      const end = Math.min(entry.size, offset + maximumBytes + maximumContinuationBytes);
-      const bytes = end === offset
-        ? new Uint8Array()
-        : yield* dependencies.blobs.readRange(entry, {
-          endInclusive: end - 1,
-          start: offset,
-        });
-      const part = filePart(
-        bytes,
-        maximumBytes,
+      const part = yield* readFilePart(
+        entry,
+        command,
         isTextMediaType(entry.mediaType),
+        (range) => dependencies.blobs.readRange(entry, range),
       );
-      const next = offset + part.byteLength;
       return {
-        content: part.content,
-        encoding: part.encoding,
+        ...part,
         mediaType: entry.mediaType,
-        nextOffset: next === entry.size ? null : next,
-        offset,
         sha256: entry.sha256,
         size: entry.size,
         versionId: saved.version.id,
@@ -297,50 +267,4 @@ function requireFile(
         `The version has no file with the path that ${field} names. The current manifest from artifact_get lists the files of the current version.`,
     }))
     : Effect.succeed(entry);
-}
-
-/** The content of one part and the number of file bytes that it covers. */
-interface EncodedPart {
-  readonly byteLength: number;
-  readonly content: string;
-  readonly encoding: FilePart["encoding"];
-}
-
-/**
- * Encode one part. `bytes` can have a few bytes more than the maximum, so that
- * a part of a text file ends between two characters. A part always has at
- * least one character, also if that character is longer than the maximum.
- */
-function filePart(
-  bytes: Uint8Array,
-  maximumBytes: number,
-  isText: boolean,
-): EncodedPart {
-  if (isText) {
-    const part = bytes.subarray(0, characterBoundary(bytes, maximumBytes));
-    const content = decodeUtf8(part);
-    if (content !== null) {
-      return {byteLength: part.byteLength, content, encoding: "utf8"};
-    }
-  }
-  const part = bytes.subarray(0, maximumBytes);
-  return {
-    byteLength: part.byteLength,
-    content: Buffer.from(part).toString("base64"),
-    encoding: "base64",
-  };
-}
-
-function characterBoundary(bytes: Uint8Array, maximum: number): number {
-  if (bytes.byteLength <= maximum) return bytes.byteLength;
-  let end = maximum;
-  while (end > 0 && isContinuationByte(bytes[end])) end -= 1;
-  if (end > 0) return end;
-  end = maximum;
-  while (end < bytes.byteLength && isContinuationByte(bytes[end])) end += 1;
-  return end;
-}
-
-function isContinuationByte(byte: number | undefined): boolean {
-  return byte !== undefined && (byte & 0b1100_0000) === 0b1000_0000;
 }

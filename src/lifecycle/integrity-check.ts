@@ -49,6 +49,15 @@ const entryRowSchema = Schema.Struct({
   size: Schema.Int,
   versionId: Schema.String,
 });
+const uploadedFileRowSchema = Schema.Struct({
+  artifactId: Schema.String,
+  name: Schema.String,
+  sha256: Schema.String,
+  size: Schema.Int,
+});
+const decodeUploadedFileRows = Schema.decodeUnknownSync(
+  Schema.Array(uploadedFileRowSchema),
+);
 const decodeArtifactRows = Schema.decodeUnknownSync(Schema.Array(artifactRowSchema));
 const decodeVersionRows = Schema.decodeUnknownSync(Schema.Array(versionRowSchema));
 const decodeEntryRows = Schema.decodeUnknownSync(Schema.Array(entryRowSchema));
@@ -68,10 +77,14 @@ export type ProjectRow = typeof projectRowSchema.Type;
 /** Project-scoped references required by a deployment-native integrity reader. */
 export type ProjectReferenceRow = typeof projectReferenceRowSchema.Type;
 
+/** Uploaded-file fields required by a deployment-native integrity reader. */
+export type UploadedFileRow = typeof uploadedFileRowSchema.Type;
+
 /** Provider-neutral catalog consumed by the shared integrity checker. */
 export interface IntegrityCatalog {
   readonly artifacts: readonly ArtifactRow[];
   readonly entries: readonly EntryRow[];
+  readonly files: readonly UploadedFileRow[];
   readonly projects: readonly ProjectRow[];
   readonly projectReferences: readonly ProjectReferenceRow[];
   readonly versions: readonly VersionRow[];
@@ -239,6 +252,14 @@ function readCompactCatalog(databasePath: string): IntegrityCatalog {
         FROM manifest_entries
         ORDER BY version_id, path
       `).all()),
+      files: hasUploadedFiles(database)
+        ? decodeUploadedFileRows(database.prepare(`
+          SELECT artifact_id AS artifactId, name, sha256, size_bytes AS size
+          FROM artifact_files
+          WHERE upload_expires_at IS NULL
+          ORDER BY artifact_id, file_id
+        `).all())
+        : [],
       projects: decodeProjectRows(database.prepare(`
         SELECT id FROM projects ORDER BY id
       `).all()),
@@ -280,9 +301,28 @@ function readCompactCatalog(databasePath: string): IntegrityCatalog {
   }
 }
 
+/** An older database has no table for uploaded files until the server migrates it. */
+function hasUploadedFiles(database: DatabaseSync): boolean {
+  return database.prepare(
+    "SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'artifact_files'",
+  ).get() !== undefined;
+}
+
 function readExternalCatalog(installationId: string) {
   return Effect.gen(function*() {
     const sql = yield* SqlClient;
+    const [{exists: hasFiles} = {exists: false}] = yield* sql<{readonly exists: boolean}>`
+      SELECT to_regclass('artifact_files') IS NOT NULL AS "exists"
+    `.withoutTransform;
+    const files = hasFiles
+      ? yield* sql<UploadedFileRow>`
+        SELECT artifact_id AS "artifactId", name, sha256,
+          CAST(size_bytes AS DOUBLE PRECISION) AS size
+        FROM artifact_files
+        WHERE installation_id = ${installationId} AND upload_expires_at IS NULL
+        ORDER BY artifact_id, file_id
+      `.withoutTransform
+      : [];
     const [artifacts, versions, entries, projects, projectReferences] =
       yield* Effect.all([
       sql<ArtifactRow>`
@@ -346,6 +386,7 @@ function readExternalCatalog(installationId: string) {
     return {
       artifacts: decodeArtifactRows(artifacts),
       entries: decodeEntryRows(entries),
+      files: decodeUploadedFileRows(files),
       projects: decodeProjectRows(projects),
       projectReferences: decodeProjectReferenceRows(projectReferences),
       versions: decodeVersionRows(versions),
@@ -489,42 +530,56 @@ export const checkIntegrityCatalog = Effect.fn("checkIntegrityCatalog")(function
     }
   }
 
-  const uniqueBlobs = new Map<string, EntryRow>();
-  for (const entry of catalog.entries) {
-    const existing = uniqueBlobs.get(entry.sha256);
-    if (existing !== undefined && existing.size !== entry.size) {
-      const version = versions.get(entry.versionId);
+  const storedFiles: readonly StoredFileReference[] = [
+    ...catalog.entries.map((entry) => ({
+      artifactId: versions.get(entry.versionId)?.artifactId ?? "unknown",
+      path: entry.path,
+      sha256: entry.sha256,
+      size: entry.size,
+      versionId: entry.versionId,
+    })),
+    ...catalog.files.map(({artifactId, name, sha256, size}) => ({
+      artifactId,
+      path: name,
+      sha256,
+      size,
+      versionId: null,
+    })),
+  ];
+  const uniqueBlobs = new Map<string, StoredFileReference>();
+  for (const file of storedFiles) {
+    const existing = uniqueBlobs.get(file.sha256);
+    if (existing !== undefined && existing.size !== file.size) {
       problems.push({
-        artifactId: version?.artifactId ?? "unknown",
+        artifactId: file.artifactId,
         code: "blob_size_mismatch",
         message: "The same blob fingerprint is recorded with conflicting sizes.",
-        path: entry.path,
-        versionId: entry.versionId,
+        path: file.path,
+        versionId: file.versionId,
       });
     } else if (existing === undefined) {
-      uniqueBlobs.set(entry.sha256, entry);
+      uniqueBlobs.set(file.sha256, file);
     }
   }
   const blobVerifications = yield* Effect.forEach(
     [...uniqueBlobs.values()],
-    (entry) => Effect.promise(() => verifyBlob(blobs, entry)).pipe(
-      Effect.map((verification) => ({entry, verification})),
+    (file) => Effect.promise(() => verifyBlob(blobs, file)).pipe(
+      Effect.map((verification) => ({file, verification})),
     ),
     {concurrency: 4},
   );
   let blobsChecked = 0;
   let bytesChecked = 0;
-  for (const {entry, verification} of blobVerifications) {
+  for (const {file, verification} of blobVerifications) {
     if (verification.opened) blobsChecked += 1;
     bytesChecked += verification.bytesRead;
     if (verification.problem !== null) {
-      const version = versions.get(entry.versionId);
       problems.push({
-        artifactId: version?.artifactId ?? "unknown",
+        artifactId: file.artifactId,
         code: verification.problem,
         message: blobProblemMessage(verification.problem),
-        path: entry.path,
-        versionId: entry.versionId,
+        path: file.path,
+        versionId: file.versionId,
       });
     }
   }
@@ -539,6 +594,16 @@ export const checkIntegrityCatalog = Effect.fn("checkIntegrityCatalog")(function
   };
 });
 
+/** One record that refers to a blob: a file of a version, or an uploaded file. */
+interface StoredFileReference {
+  readonly artifactId: string;
+  readonly path: string;
+  readonly sha256: string;
+  readonly size: number;
+  /** Null for an uploaded file, which belongs to no version. */
+  readonly versionId: string | null;
+}
+
 interface BlobVerification {
   readonly bytesRead: number;
   readonly opened: boolean;
@@ -552,7 +617,7 @@ interface BlobVerification {
 
 async function verifyBlob(
   blobs: BlobStore,
-  entry: EntryRow,
+  entry: Pick<StoredFileReference, "sha256" | "size">,
 ): Promise<BlobVerification> {
   let opened: Awaited<ReturnType<BlobStore["open"]>>;
   try {

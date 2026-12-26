@@ -79,7 +79,18 @@ export function mayHoldContentSession(
   holder: ContentHolder,
   artifact: VisibilityFacts,
 ): boolean {
-  if (artifact.accessSetting !== accessSettings.restricted) return true;
+  return artifact.accessSetting !== accessSettings.restricted ||
+    managesAsHolder(holder, artifact);
+}
+
+/**
+ * Report whether the holder of an already-issued content session is the owner
+ * of the artifact or an administrator, and still an active member.
+ */
+export function managesAsHolder(
+  holder: ContentHolder,
+  artifact: Pick<VisibilityFacts, "ownerPrincipalId">,
+): boolean {
   // Service principals and installation tokens have no membership and never
   // see a restricted artifact, matching canSeeArtifact.
   if (holder.membership === null) return false;
