@@ -257,6 +257,9 @@ interface InProcessExternalStorageServer {
   stop(): Promise<void>;
 }
 
+const textDigest = (text: string) =>
+  createHash("sha256").update(text).digest("hex");
+
 describe.sequential("external-storage Postgres and S3 runtime", () => {
   let environment: IntegrationEnvironment;
   let s3Client: S3Client;
@@ -1101,6 +1104,76 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
     expect(listResult.structuredContent.artifacts).toContainEqual(
       expect.objectContaining({id: published.body.artifact.id}),
     );
+  });
+
+  test("AGT-001 AGT-002: text publications and edits through MCP commit once across Postgres replicas", async () => {
+    const identity = {
+      apiToken: managedTestKey("external-storage-text"),
+      installationId: `external-storage-text-${randomUUID()}`,
+    };
+    const [first, second] = await Promise.all([
+      startExternalStorageProcess(environment, identity),
+      startExternalStorageProcess(environment, identity),
+    ]);
+    const call = async (
+      baseUrl: string,
+      name: string,
+      input: McpTestParameterValue,
+    ) => {
+      const response = await externalStorageMcpRequest(
+        baseUrl,
+        identity.apiToken,
+        "tools/call",
+        {arguments: input, name},
+        name,
+      );
+      expect(response.status).toBe(200);
+      return z.object({
+        result: z.object({structuredContent: z.unknown()}).loose(),
+      }).loose().parse(await response.json()).result.structuredContent;
+    };
+    const versionSchema = z.object({
+      artifact: z.object({id: z.string()}).loose(),
+      replayed: z.boolean(),
+      version: z.object({id: z.string(), number: z.number()}).loose(),
+    }).loose();
+    const created = versionSchema.parse(await call(first.baseUrl, "artifact_publish_text", {
+      files: [
+        {path: "index.html", text: "<h1>First</h1>"},
+        {path: "site.css", text: "h1{color:red}"},
+      ],
+      idempotencyKey: "postgres-publish-text-1",
+      name: "Postgres text",
+    }));
+    const edit = {
+      artifactId: created.artifact.id,
+      edits: [{newText: "Second", oldText: "First"}],
+      expectedCurrentVersionId: created.version.id,
+      idempotencyKey: "postgres-edit-text-001",
+      path: "index.html",
+    };
+    // Both replicas get the same request at the same time.
+    const answers = (await Promise.all([first, second].map(({baseUrl}) =>
+      call(baseUrl, "artifact_edit_text", edit)
+    ))).map((answer) => versionSchema.parse(answer));
+    expect(answers.filter(({replayed}) => replayed)).toHaveLength(1);
+    expect(new Set(answers.map(({version}) => version.id)).size).toBe(1);
+    expect(await call(second.baseUrl, "artifact_edit_text", {
+      ...edit,
+      idempotencyKey: "postgres-edit-text-002",
+    })).toMatchObject({error: {code: "PUBLISH_CONFLICT"}});
+    expect(await call(second.baseUrl, "artifact_get", {artifactId: created.artifact.id}))
+      .toMatchObject({
+        current: {
+          manifest: {
+            entries: [
+              {path: "index.html", sha256: textDigest("<h1>Second</h1>")},
+              {path: "site.css", sha256: textDigest("h1{color:red}")},
+            ],
+          },
+          version: {number: 2},
+        },
+      });
   });
 
   test("external-storage foundation: a scoped identity adapter rejects a caller-selected installation", async () => {

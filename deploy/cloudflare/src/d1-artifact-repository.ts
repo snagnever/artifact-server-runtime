@@ -860,6 +860,7 @@ export function createD1ArtifactRepository(
     manifestDigest: string,
     commitTime: string,
   ): Promise<void> => {
+    if (source.kind === "stored_files") return;
     const row = await database.prepare(`
       SELECT u.status, u.expires_at AS expiresAt,
         u.manifest_digest AS manifestDigest,
@@ -1003,32 +1004,54 @@ export function createD1ArtifactRepository(
     `).bind(id, ...bindings),
     database.prepare("DELETE FROM mutation_checks WHERE id = ?").bind(id),
   ];
+  const sealUploadStatements = (
+    {source, versionId}: CommitNewArtifact | CommitArtifactVersion,
+  ): readonly D1PreparedStatement[] => source.kind === "stored_files" ? [] : [
+    database.prepare(`
+      UPDATE staged_uploads SET status = 'committed', committed_version_id = ?
+      WHERE project_id = ? AND id = ? AND principal_id = ? AND status = 'open'
+    `).bind(versionId, source.projectId, source.uploadId, source.principalId),
+  ];
   const publicationGuardStatements = (
     command: CommitNewArtifact | CommitArtifactVersion,
-  ): readonly D1PreparedStatement[] => mutationGuardStatements(
-    `publish:${command.projectId}:${command.idempotencyKey}`,
-    `SELECT 1 FROM artifacts a JOIN staged_uploads u ON u.id = ?
-      JOIN idempotency_records i
-        ON i.project_id = a.project_id AND i.idempotency_key = ?
-      WHERE a.project_id = ? AND a.id = ? AND a.current_version_id = ?
-        AND a.deleted_at IS NULL AND u.project_id = ? AND u.principal_id = ?
-        AND u.status = 'committed' AND u.committed_version_id = ?
-        AND i.input_digest = ? AND i.artifact_id = ? AND i.version_id = ?
-        AND i.operation = 'publish'`,
-    [
-      command.source.uploadId,
-      command.idempotencyKey,
-      command.projectId,
-      command.artifactId,
-      command.versionId,
-      command.source.projectId,
-      command.source.principalId,
-      command.versionId,
-      command.inputDigest,
-      command.artifactId,
-      command.versionId,
-    ],
-  );
+  ): readonly D1PreparedStatement[] => {
+    const {source} = command;
+    const sealedUpload = source.kind === "stored_files"
+      ? {bindings: [], predicate: ""}
+      : {
+        bindings: [
+          source.uploadId,
+          source.projectId,
+          source.principalId,
+          command.versionId,
+        ],
+        predicate: `AND EXISTS (
+          SELECT 1 FROM staged_uploads u
+          WHERE u.id = ? AND u.project_id = ? AND u.principal_id = ?
+            AND u.status = 'committed' AND u.committed_version_id = ?
+        )`,
+      };
+    return mutationGuardStatements(
+      `publish:${command.projectId}:${command.idempotencyKey}`,
+      `SELECT 1 FROM artifacts a
+        JOIN idempotency_records i
+          ON i.project_id = a.project_id AND i.idempotency_key = ?
+        WHERE a.project_id = ? AND a.id = ? AND a.current_version_id = ?
+          AND a.deleted_at IS NULL
+          AND i.input_digest = ? AND i.artifact_id = ? AND i.version_id = ?
+          AND i.operation = 'publish' ${sealedUpload.predicate}`,
+      [
+        command.idempotencyKey,
+        command.projectId,
+        command.artifactId,
+        command.versionId,
+        command.inputDigest,
+        command.artifactId,
+        command.versionId,
+        ...sealedUpload.bindings,
+      ],
+    );
+  };
   const managementGuardStatements = (
     command: {
       readonly artifactId: string;
@@ -2379,15 +2402,7 @@ export function createD1ArtifactRepository(
           `).bind(command.artifactId, tag)),
           actionStatement(command, command.versionId, artifactActionKinds.publish),
           idempotencyStatement(command, command.versionId, artifactActionKinds.publish),
-          database.prepare(`
-            UPDATE staged_uploads SET status = 'committed', committed_version_id = ?
-            WHERE project_id = ? AND id = ? AND principal_id = ? AND status = 'open'
-          `).bind(
-            command.versionId,
-            command.source.projectId,
-            command.source.uploadId,
-            command.source.principalId,
-          ),
+          ...sealUploadStatements(command),
           mirrorJobStatement(
             command.projectId,
             command.artifactId,
@@ -2442,15 +2457,7 @@ export function createD1ArtifactRepository(
           ...versionStatements(command, nextNumber),
           actionStatement(command, command.versionId, artifactActionKinds.publish),
           idempotencyStatement(command, command.versionId, artifactActionKinds.publish),
-          database.prepare(`
-            UPDATE staged_uploads SET status = 'committed', committed_version_id = ?
-            WHERE project_id = ? AND id = ? AND principal_id = ? AND status = 'open'
-          `).bind(
-            command.versionId,
-            command.source.projectId,
-            command.source.uploadId,
-            command.source.principalId,
-          ),
+          ...sealUploadStatements(command),
           mirrorJobStatement(
             command.projectId,
             command.artifactId,

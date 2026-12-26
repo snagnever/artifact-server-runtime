@@ -4,6 +4,18 @@ export const maximumDeclaredFiles = 10_000;
 /** Maximum JSON bytes accepted for a file-upload plan or MCP request. */
 export const maximumUploadPlanRequestBytes = 16 * 1_024 * 1_024;
 
+/** Maximum files that one text publication names, and also that it removes. */
+export const maximumTextPublicationFiles = 50;
+
+/** Maximum UTF-8 bytes of all text that one MCP call sends. */
+export const maximumTextPublicationBytes = 1_024 * 1_024;
+
+/** Maximum UTF-8 bytes of a file that a text edit reads or writes. */
+export const maximumEditableFileBytes = 1_024 * 1_024;
+
+/** Maximum passages that one text edit changes. */
+export const maximumTextEdits = 64;
+
 /** Maximum characters accepted in one comment thread or reply body. */
 export const maximumCommentBodyCharacters = 8_192;
 

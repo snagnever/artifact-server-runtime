@@ -55,10 +55,24 @@ export interface PublicationFileSource {
   open(): Effect.Effect<ReadableStream<Uint8Array>, StagingStorageFailure>;
 }
 
+/**
+ * A file whose bytes are already in the immutable blob store. Only an
+ * application service that read the entry from a saved version may create one.
+ */
+export interface StoredPublicationFile {
+  readonly path: string;
+  readonly sha256: string;
+  readonly size: number;
+  readonly stored: true;
+}
+
+/** One file of a publication: bytes to store, or bytes already stored. */
+export type PublicationFile = PublicationFileSource | StoredPublicationFile;
+
 /** Input for publishing an already parsed and fingerprinted artifact. */
 export interface PublishPreparedNewArtifactCommand {
   readonly accessSetting: AccessSetting;
-  readonly files: readonly PublicationFileSource[];
+  readonly files: readonly PublicationFile[];
   readonly idempotencyKey: string;
   readonly manifest: CanonicalManifest;
   readonly name: string;
@@ -73,7 +87,7 @@ export interface PublishPreparedNewArtifactCommand {
 export interface PublishPreparedVersionCommand {
   readonly artifactId: string;
   readonly expectedCurrentVersionId: string;
-  readonly files: readonly PublicationFileSource[];
+  readonly files: readonly PublicationFile[];
   readonly idempotencyKey: string;
   readonly manifest: CanonicalManifest;
   readonly principal: Principal;
@@ -189,7 +203,7 @@ function makePublishArtifactService(
   const storeFiles = Effect.fn("PublishArtifactService.storeFiles")(
     function*(
       manifest: CanonicalManifest,
-      files: readonly PublicationFileSource[],
+      files: readonly PublicationFile[],
     ): Effect.fn.Return<void, BlobStorageFailure | StagingStorageFailure> {
       const sources = publicationSourcesByPath(manifest, files);
       yield* Effect.forEach(
@@ -201,6 +215,7 @@ function makePublishArtifactService(
               new Error(`The publication source for ${entry.path} is missing.`),
             );
           }
+          if ("stored" in source) return Effect.void;
           return source.open().pipe(
             Effect.flatMap((body) => {
               const write = {
@@ -400,12 +415,12 @@ function artifactVersionInputDigest(input: ArtifactVersionDigestInput): string {
 
 function publicationSourcesByPath(
   manifest: CanonicalManifest,
-  files: readonly PublicationFileSource[],
-): ReadonlyMap<string, PublicationFileSource> {
+  files: readonly PublicationFile[],
+): ReadonlyMap<string, PublicationFile> {
   const manifestByPath = new Map(
     manifest.entries.map((entry) => [entry.path, entry] as const),
   );
-  const sources = new Map<string, PublicationFileSource>();
+  const sources = new Map<string, PublicationFile>();
   for (const file of files) {
     const entry = manifestByPath.get(file.path);
     if (

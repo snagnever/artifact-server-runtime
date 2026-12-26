@@ -33,7 +33,8 @@ steps separate and state which installation is affected before changing it.
 - Use the installed `artifactserver` CLI for files on the user's machine. Use
   the connected Artifact Server MCP for work that needs only server data.
 - Never replace a real file with inline HTML, base64, invented bytes, or a local
-  path sent to a remote MCP server.
+  path sent to a remote MCP server. `artifact_publish_text` is for small text
+  that you write in the conversation and that exists in no file.
 - Never read, print, request in chat, or write bearer tokens, API keys, cookies,
   or refresh tokens. The one exception is the `as_upg_` upload grant that
   `artifact_create_upload` returns: use it only in the `Authorization` header of

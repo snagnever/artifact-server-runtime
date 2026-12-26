@@ -54,6 +54,7 @@ export function artifactServerFailureResponse(failure: ArtifactServerFailure) {
     case "EmptyManifest":
     case "MissingManifestEntry":
     case "InvalidManifestFile":
+    case "InvalidTextInput":
     case "UploadedFileMismatch":
       return {code: errorCodes.invalidInput, message: failure.message, status: 422};
     case "InvalidRuntimeDeclaration":
@@ -106,6 +107,14 @@ export function artifactServerFailureResponse(failure: ArtifactServerFailure) {
       return {code: errorCodes.uploadNotFound, message: failure.message, status: 404};
     case "VersionNotFound":
       return {code: errorCodes.versionNotFound, message: failure.message, status: 404};
+    case "FileNotFound":
+      return {code: errorCodes.fileNotFound, message: failure.message, status: 404};
+    case "FileNotEditable":
+      return {code: errorCodes.fileNotEditable, message: failure.message, status: 422};
+    case "TextNotFound":
+      return {code: errorCodes.textNotFound, message: failure.message, status: 409};
+    case "TextNotUnique":
+      return {code: errorCodes.textNotUnique, message: failure.message, status: 409};
     case "InvalidLinkPath":
       return {code: errorCodes.invalidLinkPath, message: failure.message, status: 422};
     case "LinkPathOutsideRoots":
