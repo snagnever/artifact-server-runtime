@@ -49,6 +49,7 @@ import {
   type ArtifactRuntimeDependencies,
   ArtifactRuntimeService,
 } from "../application/artifact-runtime.js";
+import {ArtifactFileService} from "../application/artifact-files.js";
 import {ArtifactTextService} from "../application/artifact-text.js";
 import { AuthorizationService } from "../application/authorization.js";
 import {
@@ -139,6 +140,7 @@ import type {
   ArtifactDataRepository,
   ArtifactRepository,
   ArtifactRuntimeRepository,
+  BlobByteRange,
   BlobStore,
   Clock,
   CommentRepository,
@@ -249,6 +251,7 @@ export function createApplicationLayer(
   | ArtifactCommentService
   | ArtifactManagementService
   | ArtifactRuntimeService
+  | ArtifactFileService
   | ArtifactTextService
   | ArtifactVisibilityService
   | AuthorizationService
@@ -1285,6 +1288,16 @@ export function createApplicationLayer(
   const comparisonLayer = CompareArtifactService.layer(
     comparisonDependencies,
   ).pipe(Layer.provideMerge(Layer.mergeAll(policyLayer, projectLayer)));
+  const fileLayer = ArtifactFileService.layer({
+    blobs: {
+      readRange: (entry, range) => Effect.tryPromise({
+        try: () => readBlobRange(adapters.blobs, entry, range),
+        catch: (cause) => new BlobStorageFailure({cause, operation: "open"}),
+      }),
+    },
+  }).pipe(
+    Layer.provideMerge(Layer.mergeAll(policyLayer, projectLayer, publishLayer)),
+  );
   const textLayer = ArtifactTextService.layer({
     blobs: comparisonDependencies.blobs,
   }).pipe(
@@ -1296,6 +1309,7 @@ export function createApplicationLayer(
     commentLayer,
     dataLayer,
     dispatchLayer,
+    fileLayer,
     identityLayer,
     interactiveLoginLayer,
     stagedLayer,
@@ -1402,6 +1416,22 @@ async function readBlobBytes(
   if (bytes.byteLength !== entry.size) {
     throw new Error(
       `Stored blob ${entry.sha256} yielded ${bytes.byteLength} bytes but its manifest records ${entry.size}.`,
+    );
+  }
+  return bytes;
+}
+
+async function readBlobRange(
+  blobs: BlobStore,
+  entry: ManifestEntry,
+  range: BlobByteRange,
+): Promise<Uint8Array> {
+  const opened = await blobs.openRange(entry.sha256, range);
+  const expected = range.endInclusive - range.start + 1;
+  const bytes = new Uint8Array(await new Response(opened.body).arrayBuffer());
+  if (opened.size !== entry.size || bytes.byteLength !== expected) {
+    throw new Error(
+      `Stored blob ${entry.sha256} yielded ${bytes.byteLength} of ${expected} requested bytes.`,
     );
   }
   return bytes;

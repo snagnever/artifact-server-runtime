@@ -138,7 +138,12 @@ import {
   versionIdSchema,
   versionRecordSchema,
 } from "./artifact-tool-schemas.js";
+import {
+  registerArtifactFileTools,
+  storedFileCapability,
+} from "./artifact-file-tools.js";
 import {registerArtifactTextTools, textFileCapability} from "./artifact-text-tools.js";
+import type {ToolGroupContext} from "./tool-group.js";
 import {
   additiveWriteAnnotations,
   destructiveWriteAnnotations,
@@ -770,6 +775,7 @@ export function createArtifactMcpServer(
           localPathTool: z.literal(false),
           maximumDeclaredFiles: z.number(),
           maximumUploadPlanRequestBytes: z.number(),
+          storedFiles: storedFileCapability.schema,
           textFiles: textFileCapability.schema,
           workflow: z.array(z.string()),
         }),
@@ -1469,13 +1475,15 @@ export function createArtifactMcpServer(
     }, publicationSummary),
   );
 
-  registerArtifactTextTools({
+  const toolGroup: ToolGroupContext = {
     applicationUrl,
     contentDomain: dependencies.contentDomain,
     principal: identity.principal,
     register: registerNudgedTool,
     run: (effect) => runMcpApplicationEffect(dependencies, effect),
-  });
+  };
+  registerArtifactTextTools(toolGroup);
+  registerArtifactFileTools(toolGroup);
 
   registerNudgedTool(
     "artifact_set_visibility",
@@ -2829,7 +2837,7 @@ function agentInstructions(mode: "local" | "remote"): string {
     "Artifact Server stores actual files as immutable versions. Only artifact_publish_text and artifact_edit_text accept file text, up to 1 MiB in one call. No tool accepts base64 content. Never replace a file that exists with text that you write from memory.",
     "Start with artifact_capabilities when you do not know this installation's limits.",
     "Artifacts belong to projects. Omit projectId only when the installation has one active project; otherwise call project_list and choose explicitly.",
-    "Use artifact_publish_text for a small page that you write yourself, and artifact_edit_text to change exact passages of a published text file. Use the upload plan for a file or a directory that already exists, for a binary file, and for more than 1 MiB.",
+    "Use artifact_publish_text for a small page that you write yourself, and artifact_edit_text to change exact passages of a published text file. Read the file with artifact_read_file before you edit it. artifact_copy_files copies stored files between artifacts, also images. Use the upload plan for a file or a directory that already exists, for a binary file, and for more than 1 MiB.",
     "For the upload plan, inspect the selected file or finished directory on the client, compute each relative path, byte length, media type, and SHA-256 fingerprint, call artifact_create_upload, PUT the exact bytes to every returned uploadUrl with Authorization: Bearer <uploadGrant.token>, then call artifact_commit_upload. The upload grant works only for that upload; never print it or repeat it in chat.",
     "After publishing, always give the user links.review first so they can see the exact version full screen and comment. Mention links.version second when the raw artifact is useful. Do not put content bootstrap URLs or credentials in chat.",
     "When publishing a new version, first call artifact_get and pass its current version ID as expectedCurrentVersionId. On conflict, inspect the new current version before retrying.",
@@ -2902,6 +2910,7 @@ function capabilities(
       localPathTool: false as const,
       maximumDeclaredFiles,
       maximumUploadPlanRequestBytes,
+      storedFiles: storedFileCapability.value,
       textFiles: textFileCapability.value,
       workflow: [
         "For a small page that you write yourself, call artifact_publish_text and stop here. For files that exist, continue.",

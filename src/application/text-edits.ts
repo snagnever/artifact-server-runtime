@@ -1,6 +1,6 @@
 import {Effect} from "effect";
 
-import {InvalidTextInput, TextNotFound, TextNotUnique} from "../core/errors.js";
+import {InvalidFileInput, TextNotFound, TextNotUnique} from "../core/errors.js";
 import {findPassage} from "../core/text-passage.js";
 
 /** One exact passage and the text that replaces it. */
@@ -29,17 +29,17 @@ export function decodeUtf8(bytes: Uint8Array): string | null {
 export const applyTextEdits = Effect.fnUntraced(function*(
   original: string,
   edits: readonly TextEdit[],
-): Effect.fn.Return<string, InvalidTextInput | TextNotFound | TextNotUnique> {
+): Effect.fn.Return<string, InvalidFileInput | TextNotFound | TextNotUnique> {
   let text = original;
   for (const [index, {newText, oldText}] of edits.entries()) {
     if (oldText.length === 0) {
-      return yield* new InvalidTextInput({
+      return yield* new InvalidFileInput({
         message: `edits[${index}].oldText must not be empty.`,
       });
     }
     // A lone surrogate could match one half of a character in the file.
     if (!oldText.isWellFormed() || !newText.isWellFormed()) {
-      return yield* new InvalidTextInput({
+      return yield* new InvalidFileInput({
         message: `edits[${index}] contains an unpaired surrogate.`,
       });
     }
@@ -59,7 +59,7 @@ export const applyTextEdits = Effect.fnUntraced(function*(
     text = text.slice(0, start) + newText + text.slice(start + oldText.length);
   }
   if (text === original) {
-    return yield* new InvalidTextInput({
+    return yield* new InvalidFileInput({
       message: "The edits do not change the file.",
     });
   }

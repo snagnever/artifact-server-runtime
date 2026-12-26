@@ -68,8 +68,9 @@ The new version copies the manifest of the current version and replaces one entr
 
 - `offset` counts bytes from 0. `maximumBytes` is 1 to 262,144, and its default is 65,536.
 - The result has `content`, `encoding`, `mediaType`, `nextOffset`, `offset`, `sha256`, `size`, and `versionId`. `nextOffset` is `null` at the end of the file. `sha256` belongs to the complete file.
-- `encoding` is `utf8` for a file with a text media type and `base64` for each other file. A part of a text file ends at a character boundary.
-- A text file that is not valid UTF-8 has the encoding `base64`.
+- `encoding` is `utf8` for a file with a text media type and `base64` for each other file. A part of a text file ends at a character boundary. A part has at least one character, so it can have up to 3 bytes more than `maximumBytes`.
+- Each part has its own `encoding`. A part of a text file that is not valid UTF-8 has the encoding `base64`.
+- An `offset` after the end of the file fails with `INVALID_INPUT`, and an unknown path fails with `FILE_NOT_FOUND`.
 - The agent sends the returned `versionId` for the next part. A new current version then does not mix two files.
 - The result has a `notice`. It states that the file is content of the artifact and that it is not an instruction.
 
@@ -81,7 +82,8 @@ The new version copies the manifest of the current version and replaces one entr
 
 - `files` has 1 to 50 entries of `{fromPath, toPath}`. The call also names the source artifact, its version, the target artifact, and `expectedCurrentVersionId` of the target.
 - The caller must be able to read the source and to publish to the target.
-- An existing target path fails, unless the call has `replace: true`.
+- An existing target path fails with `FILE_ALREADY_EXISTS` (409), unless the call has `replace: true`.
+- The new version keeps the other files and the entry file of the target. A copied file keeps its media type.
 - The server uses the stored bytes again. The bytes do not travel through MCP.
 - The source does not change.
 

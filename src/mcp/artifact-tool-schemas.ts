@@ -18,6 +18,12 @@ export const optionalProjectIdSchema = projectIdSchema.nullable().default(null);
 export const versionIdSchema = z.string().min(1).max(200);
 export const idempotencyKeySchema = z.string().min(16).max(200);
 export const expectedVersionSchema = z.string().min(1).max(200);
+export const filePathSchema = z.string().min(1).max(1_024).describe(
+  "A relative path with \"/\" separators, such as assets/site.css.",
+);
+export const retryKeySchema = idempotencyKeySchema.describe(
+  "A new unique value of 16 to 200 characters for each operation. Repeat it only to retry the same input.",
+);
 export const tagSchema = z.string().min(1).max(200);
 export const artifactRecordSchema = z.object({
   accessSetting: accessSettingSchema,

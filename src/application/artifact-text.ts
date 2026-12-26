@@ -6,8 +6,7 @@ import {
   type BlobStorageFailure,
   FileNotEditable,
   FileNotFound,
-  InvalidTextInput,
-  PublishConflict,
+  InvalidFileInput,
   type TextNotFound,
   type TextNotUnique,
 } from "../core/errors.js";
@@ -18,7 +17,6 @@ import {
 } from "../core/media-types.js";
 import {
   accessSettings,
-  type ArtifactVersion,
   type CanonicalManifest,
   type ManifestEntry,
   type PublishedVersion,
@@ -26,7 +24,6 @@ import {
   type RoutingMode,
 } from "../core/model.js";
 import {
-  maximumDeclaredFiles,
   maximumEditableFileBytes,
   maximumTextEdits,
   maximumTextPublicationBytes,
@@ -37,16 +34,20 @@ import {
   type AuthorizationOperations,
   AuthorizationService,
 } from "./authorization.js";
-import {type ManifestFailure, parseManifest} from "./parse-manifest.js";
 import {
   type ProjectManagementFailure,
   ProjectManagementService,
 } from "./project-management.js";
 import {
-  type PublicationFile,
   type PublishArtifactFailure,
   PublishArtifactService,
 } from "./publish-artifact.js";
+import {
+  makeVersionBases,
+  prepareFromBase,
+  prepareVersion,
+  type WrittenFile,
+} from "./version-base.js";
 import {applyTextEdits, decodeUtf8, type TextEdit} from "./text-edits.js";
 
 const defaultTextMediaType = "text/plain; charset=utf-8";
@@ -117,7 +118,7 @@ export interface ArtifactTextDependencies {
 export type ArtifactTextFailure =
   | FileNotEditable
   | FileNotFound
-  | InvalidTextInput
+  | InvalidFileInput
   | ProjectManagementFailure
   | PublishArtifactFailure
   | TextNotFound
@@ -162,20 +163,6 @@ export class ArtifactTextService extends Context.Service<
     );
 }
 
-/** The files and the manifest of a version that is ready to commit. */
-interface PreparedVersion {
-  readonly files: readonly PublicationFile[];
-  readonly manifest: CanonicalManifest;
-}
-
-/** The version that a new version starts from. */
-interface VersionBase {
-  readonly projectId: string;
-  readonly saved: ArtifactVersion;
-  /** Whether the base is still the current version of the artifact. */
-  readonly current: boolean;
-}
-
 function makeArtifactTextService(
   dependencies: ArtifactTextDependencies,
   authorization: AuthorizationOperations,
@@ -183,55 +170,7 @@ function makeArtifactTextService(
   publish: PublishArtifactService["Service"],
   visibility: ArtifactVisibilityService["Service"],
 ): ArtifactTextOperations {
-  // An explicit project can be archived after a successful publication. The
-  // repository replays that exact result and rejects each new publication.
-  const resolveProject = (principal: Principal, projectId: string | null) =>
-    projectId === null
-      ? projects.resolveActiveProject({principal, projectId})
-      : projects.getProject({principal, projectId});
-
-  const requireBase = Effect.fn("ArtifactTextService.requireBase")(
-    function*(command: {
-      readonly artifactId: string;
-      readonly expectedCurrentVersionId: string;
-      readonly principal: Principal;
-      readonly projectId: string | null;
-    }): Effect.fn.Return<VersionBase, ArtifactTextFailure> {
-      const project = yield* resolveProject(command.principal, command.projectId);
-      const {artifact, saved} = yield* visibility.findVersion(
-        command.principal,
-        project.id,
-        command.artifactId,
-        command.expectedCurrentVersionId,
-      );
-      yield* authorization.requireVersionPublication(command.principal);
-      if (saved === null) return yield* moved(artifact.currentVersionId);
-      return {
-        current: artifact.currentVersionId === saved.version.id,
-        projectId: project.id,
-        saved,
-      };
-    },
-  );
-
-  /**
-   * Prepare from the expected version, not from the current one, so an exact
-   * retry prepares the same manifest and gets its original result. If that
-   * version is no longer current, a failure to prepare is a conflict.
-   */
-  const prepareFrom = (
-    base: VersionBase,
-    prepare: Effect.Effect<PreparedVersion, ArtifactTextFailure>,
-  ): Effect.Effect<PreparedVersion, ArtifactTextFailure> =>
-    base.current
-      ? prepare
-      : prepare.pipe(Effect.catchTag([
-        "FileNotEditable",
-        "FileNotFound",
-        "InvalidTextInput",
-        "TextNotFound",
-        "TextNotUnique",
-      ], () => moved(null)));
+  const bases = makeVersionBases(authorization, projects, visibility);
 
   const publishText = Effect.fn("ArtifactTextService.publishText")(
     function*(
@@ -245,13 +184,13 @@ function makeArtifactTextService(
       } as const;
       if (target.kind === "new_artifact") {
         yield* authorization.requireArtifactCreation(command.principal);
-        const project = yield* resolveProject(command.principal, command.projectId);
+        const project = yield* bases.resolveProject(command.principal, command.projectId);
         const texts = yield* parseTextFiles(command.files);
         const prepared = yield* prepareVersion({
           entryPath: command.entryPath ?? defaultEntryFor(texts),
-          kept: [],
+          stored: [],
           routingMode: command.routingMode ?? "static",
-          texts,
+          written: texts,
         });
         return yield* publish.publishPreparedNew({
           ...common,
@@ -263,9 +202,9 @@ function makeArtifactTextService(
           tags: target.tags,
         });
       }
-      const base = yield* requireBase({...command, ...target});
+      const base = yield* bases.require({...command, ...target});
       const {manifest} = base.saved;
-      const prepared = yield* prepareFrom(base, Effect.gen(function*() {
+      const prepared = yield* prepareFromBase(base, Effect.gen(function*() {
         const texts = yield* parseTextFiles(command.files);
         yield* requireRemovablePaths(manifest, texts, target.remove);
         const replaced = new Set([
@@ -283,9 +222,9 @@ function makeArtifactTextService(
             (paths.has(manifest.entryPath)
               ? manifest.entryPath
               : defaultEntryFor(texts)),
-          kept,
+          stored: kept,
           routingMode: command.routingMode ?? manifest.routingMode,
-          texts,
+          written: texts,
         });
       }));
       return yield* publish.publishPreparedVersion({
@@ -302,11 +241,11 @@ function makeArtifactTextService(
     function*(
       command: EditTextCommand,
     ): Effect.fn.Return<PublishedVersion, ArtifactTextFailure> {
-      const base = yield* requireBase(command);
+      const base = yield* bases.require(command);
       // A failed edit tells the caller what the file contains.
       yield* authorization.requireArtifactRead(command.principal);
       const {manifest} = base.saved;
-      const prepared = yield* prepareFrom(base, Effect.gen(function*() {
+      const prepared = yield* prepareFromBase(base, Effect.gen(function*() {
         yield* requireEditBounds(command.edits);
         const entry = manifest.entries.find(({path}) => path === command.path);
         if (entry === undefined) {
@@ -325,9 +264,9 @@ function makeArtifactTextService(
         }
         return yield* prepareVersion({
           entryPath: manifest.entryPath,
-          kept: manifest.entries.filter(({path}) => path !== entry.path),
+          stored: manifest.entries.filter(({path}) => path !== entry.path),
           routingMode: manifest.routingMode,
-          texts: [file],
+          written: [file],
         });
       }));
       return yield* publish.publishPreparedVersion({
@@ -369,17 +308,11 @@ function makeArtifactTextService(
   return ArtifactTextService.of({editText, publishText});
 }
 
-/** One text file with its fingerprint and the bytes to store. */
-interface PreparedTextFile {
-  readonly entry: Omit<ManifestEntry, "disposition">;
-  readonly source: PublicationFile;
-}
-
 function textFile(
   path: string,
   mediaType: string,
   text: string,
-): PreparedTextFile {
+): WrittenFile {
   const bytes = new TextEncoder().encode(text);
   const file = {
     path,
@@ -404,9 +337,9 @@ function textFile(
 
 const parseTextFiles = Effect.fnUntraced(function*(
   files: readonly TextFileInput[],
-): Effect.fn.Return<readonly PreparedTextFile[], InvalidTextInput> {
+): Effect.fn.Return<readonly WrittenFile[], InvalidFileInput> {
   if (files.length === 0 || files.length > maximumTextPublicationFiles) {
-    return yield* new InvalidTextInput({
+    return yield* new InvalidFileInput({
       message:
         `Send 1 to ${maximumTextPublicationFiles} text files. Use artifact_create_upload for more files.`,
     });
@@ -414,7 +347,7 @@ const parseTextFiles = Effect.fnUntraced(function*(
   const parsed = yield* Effect.forEach(files, parseTextFile);
   const total = parsed.reduce((sum, {entry}) => sum + entry.size, 0);
   if (total > maximumTextPublicationBytes) {
-    return yield* new InvalidTextInput({
+    return yield* new InvalidFileInput({
       message:
         `The text of all files together has ${total} bytes, and the maximum is ${maximumTextPublicationBytes}. Use artifact_create_upload.`,
     });
@@ -425,23 +358,23 @@ const parseTextFiles = Effect.fnUntraced(function*(
 const parseTextFile = Effect.fnUntraced(function*(
   file: TextFileInput,
   index: number,
-): Effect.fn.Return<PreparedTextFile, InvalidTextInput> {
+): Effect.fn.Return<WrittenFile, InvalidFileInput> {
   const mediaType = file.mediaType ?? knownMediaTypeForPath(file.path) ??
     defaultTextMediaType;
   if (!isTextMediaType(mediaType)) {
-    return yield* new InvalidTextInput({
+    return yield* new InvalidFileInput({
       message:
         `files[${index}] has no text media type. Use artifact_create_upload for a binary file.`,
     });
   }
   const charset = charsetPattern.exec(mediaType)?.[1]?.toLowerCase();
   if (charset !== undefined && charset !== "utf-8" && charset !== "utf8") {
-    return yield* new InvalidTextInput({
+    return yield* new InvalidFileInput({
       message: `files[${index}] must have the charset utf-8, because the server stores UTF-8.`,
     });
   }
   if (!file.text.isWellFormed()) {
-    return yield* new InvalidTextInput({
+    return yield* new InvalidFileInput({
       message: `The text of files[${index}] contains an unpaired surrogate.`,
     });
   }
@@ -450,11 +383,11 @@ const parseTextFile = Effect.fnUntraced(function*(
 
 const requireRemovablePaths = Effect.fnUntraced(function*(
   manifest: CanonicalManifest,
-  texts: readonly PreparedTextFile[],
+  texts: readonly WrittenFile[],
   remove: readonly string[],
-): Effect.fn.Return<void, InvalidTextInput> {
+): Effect.fn.Return<void, InvalidFileInput> {
   if (remove.length > maximumTextPublicationFiles) {
-    return yield* new InvalidTextInput({
+    return yield* new InvalidFileInput({
       message: `One call can remove at most ${maximumTextPublicationFiles} files.`,
     });
   }
@@ -462,7 +395,7 @@ const requireRemovablePaths = Effect.fnUntraced(function*(
   const published = new Set(texts.map(({entry}) => entry.path));
   const wrong = remove.findIndex((path) => !saved.has(path) || published.has(path));
   if (wrong !== -1) {
-    return yield* new InvalidTextInput({
+    return yield* new InvalidFileInput({
       message:
         `remove[${wrong}] must name a file of the current version that the call does not publish.`,
     });
@@ -472,9 +405,9 @@ const requireRemovablePaths = Effect.fnUntraced(function*(
 
 const requireEditBounds = Effect.fnUntraced(function*(
   edits: readonly TextEdit[],
-): Effect.fn.Return<void, InvalidTextInput> {
+): Effect.fn.Return<void, InvalidFileInput> {
   if (edits.length === 0 || edits.length > maximumTextEdits) {
-    return yield* new InvalidTextInput({
+    return yield* new InvalidFileInput({
       message: `Send 1 to ${maximumTextEdits} edits.`,
     });
   }
@@ -484,7 +417,7 @@ const requireEditBounds = Effect.fnUntraced(function*(
     0,
   );
   if (total > maximumTextPublicationBytes) {
-    return yield* new InvalidTextInput({
+    return yield* new InvalidFileInput({
       message:
         `All edits together have more than ${maximumTextPublicationBytes} bytes. Use artifact_create_upload.`,
     });
@@ -492,49 +425,10 @@ const requireEditBounds = Effect.fnUntraced(function*(
   return undefined;
 });
 
-const prepareVersion = Effect.fnUntraced(function*(input: {
-  readonly entryPath: string;
-  readonly kept: readonly ManifestEntry[];
-  readonly routingMode: RoutingMode;
-  readonly texts: readonly PreparedTextFile[];
-}): Effect.fn.Return<PreparedVersion, InvalidTextInput | ManifestFailure> {
-  const files = [...input.kept, ...input.texts.map(({entry}) => entry)];
-  if (files.length > maximumDeclaredFiles) {
-    return yield* new InvalidTextInput({
-      message: `A version can have at most ${maximumDeclaredFiles} files.`,
-    });
-  }
-  const manifest = yield* parseManifest({
-    entryPath: input.entryPath,
-    files,
-    routingMode: input.routingMode,
-  });
-  return {
-    files: [
-      ...input.kept.map(({path, sha256, size}) => ({
-        path,
-        sha256,
-        size,
-        stored: true as const,
-      })),
-      ...input.texts.map(({source}) => source),
-    ],
-    manifest,
-  };
-});
-
 /** The only file, or index.html. The manifest refuses it when it is absent. */
-function defaultEntryFor(texts: readonly PreparedTextFile[]): string {
+function defaultEntryFor(texts: readonly WrittenFile[]): string {
   const [first, ...others] = texts;
   return first !== undefined && others.length === 0
     ? first.entry.path
     : defaultEntryPath;
-}
-
-function moved(currentVersionId: string | null): Effect.Effect<never, PublishConflict> {
-  return Effect.fail(new PublishConflict({
-    message: currentVersionId === null
-      ? "The expected version is no longer the current version of the artifact."
-      : `The artifact moved to version ${currentVersionId}.`,
-  }));
 }
