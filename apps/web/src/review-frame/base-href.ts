@@ -1,3 +1,5 @@
+import pageRuntime from "virtual:page-runtime";
+
 import { connectionKeyMetaName } from "@/page-runtime/protocol";
 
 import { installFragmentLinks } from "./fragment-links.ts";
@@ -12,6 +14,8 @@ import { installFragmentLinks } from "./fragment-links.ts";
  */
 const absoluteHttpUrl = /^https?:\/\/[^\s"'<>]+$/u;
 const doctypeTag = /<!doctype\b[^>]*>/iu;
+/** Where every content host delivers the page runtime. */
+const pageRuntimePath = "/.artifactserver/runtime.js";
 const resourceUrlAttributes = [
   ["[src]", "src"],
   ["link[href]", "href"],
@@ -69,9 +73,30 @@ function withResolvedDocumentResources(
       }
     }
   }
+  embedPageRuntime(parsed, baseHref);
   const fragmentLinks = parsed.createElement("script");
   fragmentLinks.textContent = `(${installFragmentLinks.toString()})();`;
   parsed.body.append(fragmentLinks);
   const doctype = doctypeTag.exec(html)?.[0] ?? "";
   return `${doctype}${parsed.documentElement.outerHTML}`;
+}
+
+/**
+ * Put the text of the page runtime in the element that names its address.
+ *
+ * The built-in browser of Claude Desktop cancels each request that an opaque
+ * frame sends to the local computer. A page there got no script, so it had no
+ * documents. The address keeps the script of the server for a page that Review
+ * does not mount, and for the two pages that need a file: one with its own
+ * content policy, which can refuse inline code, and one that waits for the
+ * `load` event of the element.
+ */
+function embedPageRuntime(parsed: Document, baseHref: string): void {
+  if (parsed.querySelector('meta[http-equiv="content-security-policy" i]') !== null) return;
+  const address = new URL(pageRuntimePath, baseHref).href;
+  for (const script of parsed.querySelectorAll("script[src]:not([onload])")) {
+    if (script.getAttribute("src") !== address) continue;
+    script.removeAttribute("src");
+    script.textContent = pageRuntime;
+  }
 }

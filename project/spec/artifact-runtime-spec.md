@@ -237,6 +237,8 @@ Other failures reach the page as `failed`, without the server message. The page 
 
 The page includes `<script src="/.artifactserver/runtime.js"></script>`. The server delivers this static file on each version origin and preview lease. It is the same for every artifact and contains no credential. Published files cannot use the `.artifactserver` path segment, so the file never hides a published file. The server does not add the element to the HTML.
 
+Review puts the text of the same script in the element of the page that it mounts, in place of the address. The built-in browser of Claude Desktop cancels each request that an isolated page sends to the local computer, so the address alone gives no script there. The element keeps its address if the page has its own content policy in a `<meta>` element or if the element has an `onload` attribute. The element also keeps its address in the public viewer and in a page that the preview navigates to.
+
 ### Connection
 
 1. For an artifact with a declaration, the review frame adds `<meta name="artifact-server-runtime" content="KEY">` as the first element of the document that it mounts. The key is random, and each mount has a new one.
