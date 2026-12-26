@@ -83,6 +83,8 @@ export interface RuntimeCapabilities {
     /** Whether Review also asks for the email address of the person. */
     readonly email: boolean;
   };
+  /** The page reads the current files of these artifacts of its project. */
+  readonly projectFiles?: {readonly artifacts: readonly string[]};
   /** The page publishes a version, and the person accepts each change. */
   readonly publish?: Readonly<Record<string, never>>;
 }

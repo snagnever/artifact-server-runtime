@@ -23,6 +23,12 @@ import {InvalidRuntimeDeclaration} from "../core/errors.js";
 /** The most shared collections one declaration can name. */
 export const maximumRuntimeCollections = 50;
 
+/** The most other artifacts whose files one declaration can name. */
+export const maximumProjectFileArtifacts = 20;
+
+/** The form of an artifact ID in a declaration. */
+export const runtimeArtifactId = /^[A-Za-z0-9_-]{1,100}$/u;
+
 const maximumReportedPathLength = 200;
 
 /** The capabilities that this server implements, in the order of the documentation. */
@@ -34,6 +40,7 @@ export const availableCapabilities = [
   "files",
   "comments",
   "publish",
+  "projectFiles",
 ] as const satisfies readonly RuntimeCapabilityName[];
 
 /** The capabilities that also work for a person without an account. */
@@ -91,6 +98,11 @@ const capabilitiesSchema = Schema.Struct({
   })),
   profile: Schema.optionalKey(Schema.Struct({
     email: Schema.optionalKey(Schema.Boolean),
+  })),
+  projectFiles: Schema.optionalKey(Schema.Struct({
+    artifacts: Schema.NonEmptyArray(
+      Schema.String.check(Schema.isPattern(runtimeArtifactId)),
+    ).check(Schema.isMaxLength(maximumProjectFileArtifacts)),
   })),
   publish: Schema.optionalKey(noSettings),
 });
@@ -205,7 +217,7 @@ function canonicalData(
 /** Build the capabilities with sorted keys and with each default. */
 function canonicalCapabilities(
   {
-    comments, device, downloads, files, interface: panels, profile, publish,
+    comments, device, downloads, files, interface: panels, profile, projectFiles, publish,
   }: typeof capabilitiesSchema.Type,
 ): RuntimeCapabilities {
   const capabilities: {
@@ -224,6 +236,11 @@ function canonicalCapabilities(
   }
   if (profile !== undefined) {
     capabilities.profile = {email: profile.email ?? false};
+  }
+  if (projectFiles !== undefined) {
+    capabilities.projectFiles = {
+      artifacts: [...new Set(projectFiles.artifacts)].toSorted(),
+    };
   }
   if (publish !== undefined) capabilities.publish = {};
   return capabilities;

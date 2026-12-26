@@ -118,6 +118,10 @@ async function callServer(
       const {visitorIds} = request;
       return (await api.people(projectId, artifactId, {visitorIds})).people;
     }
+    case "projectFiles.list":
+      return api.projectFiles(projectId, artifactId, request.artifactId);
+    case "projectFiles.read":
+      return api.projectFile(projectId, artifactId, request);
     case "files.delete":
       return api.deleteFile(artifact, request.fileId);
     case "files.list":

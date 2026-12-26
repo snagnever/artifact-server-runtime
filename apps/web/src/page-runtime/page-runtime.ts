@@ -114,6 +114,14 @@ interface PageRuntime {
     readonly get: (visitorIds: readonly string[]) => Promise<PageResult>;
     readonly me: () => Promise<PageResult>;
   };
+  readonly projectFiles: {
+    readonly list: (artifactId: string) => Promise<PageResult>;
+    readonly read: (
+      artifactId: string,
+      path: string,
+      options?: {readonly offset?: number},
+    ) => Promise<PageResult>;
+  };
   readonly publish: {
     readonly save: (change: PublishedChange) => Promise<PageResult>;
   };
@@ -400,6 +408,14 @@ function createRuntime({receiveMotion, send, watch}: PageConnection): PageRuntim
       find: (text: string) => send({operation: "profile.find", text}),
       get: (visitorIds: readonly string[]) => send({operation: "profile.get", visitorIds}),
       me: () => send({operation: "profile.me"}),
+    }),
+    projectFiles: Object.freeze({
+      list: (artifactId: string) => send({artifactId, operation: "projectFiles.list"}),
+      read: (
+        artifactId: string,
+        path: string,
+        {offset}: {readonly offset?: number} = {},
+      ) => send({artifactId, offset, operation: "projectFiles.read", path}),
     }),
     publish: Object.freeze({
       save: async ({files, remove}: PublishedChange) =>

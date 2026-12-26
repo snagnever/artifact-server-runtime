@@ -28,6 +28,7 @@ const runtimeSchema = z.object({
 const runtimeStateSchema = runtimeSchema.extend({
   consent: z.literal("not_required"),
   emailGranted: z.literal(false),
+  projectFiles: z.null(),
   usage: z.object({
     documentBytes: z.number(),
     documentCount: z.number(),
@@ -119,7 +120,7 @@ describe("artifact runtime declaration", () => {
       `/api/v1/artifacts/${artifact.id}/runtime`,
     );
     expect(response.status).toBe(200);
-    const {emailGranted: _emailGranted, viewer: _viewer, ...runtime} = runtimeStateSchema.parse(await response.json());
+    const {emailGranted: _emailGranted, projectFiles: _projectFiles, viewer: _viewer, ...runtime} = runtimeStateSchema.parse(await response.json());
     return runtime;
   }
 
@@ -216,6 +217,7 @@ describe("artifact runtime declaration", () => {
     expect(artifactGetSchema.parse(details.structured).runtime).toEqual({
       declaration: change.declaration,
       declarationHash: change.declarationHash,
+      projectFiles: null,
       usage: unusedQuota,
     });
 

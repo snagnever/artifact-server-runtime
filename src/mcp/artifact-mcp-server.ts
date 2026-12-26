@@ -51,7 +51,11 @@ import {
   maximumQueryConditions,
   maximumQueryFieldKeys,
 } from "../application/document-query.js";
-import {maximumRuntimeCollections} from "../application/runtime-declaration.js";
+import {
+  maximumProjectFileArtifacts,
+  maximumRuntimeCollections,
+  runtimeArtifactId,
+} from "../application/runtime-declaration.js";
 import {documentScopes} from "../core/artifact-data.js";
 import {
   runtimeDeviceUses,
@@ -221,6 +225,14 @@ const runtimeCapabilitiesSchema = z.object({
   publish: z.object({}).strict().exactOptional().describe(
     "The page publishes a new version of its own artifact, and the person accepts each change in Review.",
   ),
+  projectFiles: z.object({
+    artifacts: z.array(z.string().regex(runtimeArtifactId))
+      .min(1).max(maximumProjectFileArtifacts).describe(
+        "The IDs of the other artifacts. They must be in the same project.",
+      ),
+  }).strict().exactOptional().describe(
+    "The page reads the files of the current versions of these artifacts. Each person reads only the artifacts that the person can open.",
+  ),
   comments: z.object({}).strict().exactOptional().describe(
     "The page opens the comment field of Review or proposes a comment, and the person posts each one. The page cannot read comments.",
   ),
@@ -263,6 +275,12 @@ const runtimeProjectionSchema = z.object({
   declarationHash: z.string().nullable(),
 }).strict();
 const runtimeStateSchema = runtimeProjectionSchema.extend({
+  projectFiles: z.object({
+    artifacts: z.array(z.object({artifactId: z.string(), name: z.string()}).strict()),
+    otherCount: z.number().int(),
+  }).strict().nullable().describe(
+    "The artifacts of the capability projectFiles that the caller can read. otherCount is the number of the declared IDs that do not exist in the project or that the caller cannot read. Null without the capability.",
+  ),
   usage: z.object({
     documentBytes: z.number(),
     documentCount: z.number(),
@@ -1191,6 +1209,7 @@ export function createArtifactMcpServer(
         runtime: {
           declaration: runtime.declaration,
           declarationHash: runtime.declarationHash,
+          projectFiles: runtime.projectFiles,
           usage: runtime.usage,
         },
         template: {
@@ -1641,7 +1660,7 @@ export function createArtifactMcpServer(
     {
       title: "Set or remove the runtime declaration",
       description:
-        "Declare the shared collections, their access levels, the personal area, and the page capabilities of an artifact, without changing saved files or versions. The declaration replaces the previous one; null removes it. Only the artifact's owner or an administrator can change it. Agents use the data with the data_* tools. An HTML page uses it in Review through one script: artifact_capabilities describes it in artifactRuntime.bridge. A version 1 declaration has data only. A version 2 declaration can also name capabilities, such as the name of the person: artifact_capabilities describes them in artifactRuntime.capabilities. Each change of the declaration asks each person again.",
+        "Declare the shared collections, their access levels, the personal area, and the page capabilities of an artifact, without changing saved files or versions. The declaration replaces the previous one; null removes it. Only the artifact's owner or an administrator can change it. Agents use the data with the data_* tools. An HTML page uses it in Review through one script: artifact_capabilities describes it in artifactRuntime.bridge. A version 1 declaration has data only. A version 2 declaration can also name capabilities, such as the name of the person, uploaded files, or the files of other artifacts: artifact_capabilities describes them in artifactRuntime.capabilities. Each change of the declaration asks each person again.",
       inputSchema: z.object({
         artifactId: artifactIdSchema,
         declaration: runtimeDeclarationSchema.nullable(),

@@ -5822,7 +5822,8 @@ requirements:
       behavior: {id: RTM-021-B, description: "A page reads a file of a declared artifact in parts and gets the exact bytes."}
       failure: {id: RTM-021-F, description: "An undeclared artifact and an artifact of another project are refused, and a restricted artifact answers like an unknown one and is not named in the consent request."}
     deployments: *all
-    status: specified
+    status: implementing
+    proof_gap: RTM-021-B and RTM-021-F pass in Chromium. Other browsers and live deployments have no evidence.
     depends_on: [RTM-013, AGT-003, VIS-002]
     evidence: []
 
