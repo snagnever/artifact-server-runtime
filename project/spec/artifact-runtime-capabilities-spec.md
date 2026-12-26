@@ -1,6 +1,6 @@
 # Artifact runtime capabilities
 
-**Status:** Queries (`RTM-008`), batches (`RTM-009`), nested paths and roles (`RTM-010`), the write rate and the installation quota (`RTM-011`), live updates (`RTM-012`), version 2 of the declaration (`RTM-013`), the person (`RTM-014`), downloads and the interface (`RTM-015`), the device (`RTM-016`), uploaded files (`RTM-017`), and comments (`RTM-018`) are implemented. Each other requirement of this document is specified.
+**Status:** Queries (`RTM-008`), batches (`RTM-009`), nested paths and roles (`RTM-010`), the write rate and the installation quota (`RTM-011`), live updates (`RTM-012`), version 2 of the declaration (`RTM-013`), the person (`RTM-014`), downloads and the interface (`RTM-015`), the device (`RTM-016`), uploaded files (`RTM-017`), comments (`RTM-018`), and publication (`RTM-019`) are implemented. Each other requirement of this document is specified.
 **Owner:** Artifact runtime
 **Companion documents:** [Artifact runtime data](./artifact-runtime-spec.md), [Agent tools](./agent-tools-spec.md), [Conformance ledger](./conformance.yml), [Decision 0039](./decisions/0039-agent-text-tools-and-page-capabilities.md)
 
@@ -267,7 +267,12 @@ The page cannot read, change, or resolve a comment, and it does not learn the te
 - Review shows the paths that the call adds, changes, and removes. The person can read the change before accepting it.
 - The person needs the right to publish a version. The version and its action record name the person as publisher and state that a page made the change.
 - The page cannot change its declaration, its access setting, or its tags.
-- After success, Review opens the new version.
+- After success, Review opens the new version. The result is `{number, versionId}`.
+- `POST /api/v1/artifacts/:artifactId/page-publications` accepts only a browser session with the consent of the person. A page has no other way to publish, and an API key has the ordinary publication tools.
+- The version has `publishedByPage: true`, and its action record has `byPage: true`.
+- Review shows each changed line. It makes the characters visible that change the direction of the text.
+
+The declaration is `"publish": {}`. The public viewer has no publication. The consent of each person stays valid after the publication, as it does after each other new version, because it applies to the declaration.
 
 ### Presence and events
 

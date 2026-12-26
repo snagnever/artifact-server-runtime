@@ -278,6 +278,7 @@ const versionRowSchema = z.object({
   id: z.string(),
   manifestDigest: z.string(),
   number: positiveIntegerSchema,
+  publishedByPage: z.coerce.boolean(),
   publisherPrincipalId: z.string(),
   projectId: z.string(),
   routingMode: routingModeSchema,
@@ -295,6 +296,7 @@ const publishedRowSchema = z.object({
   entryPath: z.string(),
   manifestDigest: z.string(),
   projectId: z.string(),
+  publishedByPage: z.coerce.boolean(),
   publisherPrincipalId: z.string(),
   routingMode: routingModeSchema,
   versionCreatedAt: z.string(),
@@ -342,6 +344,7 @@ const artifactActionRowSchema = z.object({
   action: artifactActionKindSchema,
   artifactId: z.string(),
   authorizedByPrincipalId: z.string().nullable(),
+  byPage: z.coerce.boolean(),
   createdAt: z.string(),
   id: z.string(),
   idempotencyKey: z.string(),
@@ -1341,6 +1344,7 @@ export class PostgresArtifactRepository implements
           1,
           command.manifest,
           command.principalId,
+          command.source,
         );
         yield* sql`UPDATE artifacts SET current_version_id = ${command.versionId}
           WHERE installation_id = ${installationId}
@@ -1432,6 +1436,7 @@ export class PostgresArtifactRepository implements
           nextNumber,
           command.manifest,
           command.principalId,
+          command.source,
         );
         const updated = yield* sql`UPDATE artifacts
           SET current_version_id = ${command.versionId}
@@ -1903,6 +1908,7 @@ export class PostgresArtifactRepository implements
           entry_path AS "entryPath",
           routing_mode AS "routingMode",
           content_token AS "contentToken",
+          published_by_page AS "publishedByPage",
           publisher_principal_id AS "publisherPrincipalId",
           project_id AS "projectId", created_at AS "createdAt"
          FROM versions
@@ -2063,6 +2069,7 @@ export class PostgresArtifactRepository implements
           version.entry_path AS "entryPath",
           version.routing_mode AS "routingMode",
           version.content_token AS "contentToken",
+          version.published_by_page AS "publishedByPage",
           version.publisher_principal_id AS "publisherPrincipalId",
           version.created_at AS "versionCreatedAt"
          FROM artifacts artifact
@@ -2113,7 +2120,12 @@ export class PostgresArtifactRepository implements
           version_id AS "versionId",
           action, principal_id AS "principalId",
           authorized_by_principal_id AS "authorizedByPrincipalId",
-          idempotency_key AS "idempotencyKey", created_at AS "createdAt"
+          idempotency_key AS "idempotencyKey", created_at AS "createdAt",
+          action = 'publish' AND EXISTS (
+            SELECT 1 FROM versions
+            WHERE versions.installation_id = actions.installation_id
+              AND versions.id = actions.version_id AND versions.published_by_page
+          ) AS "byPage"
          FROM actions
          WHERE installation_id = $1 AND project_id = $2 AND artifact_id = $3
            AND ($4::text IS NULL OR created_at < $4
@@ -3857,6 +3869,7 @@ export class PostgresArtifactRepository implements
         `SELECT id, artifact_id AS "artifactId", number,
           manifest_digest AS "manifestDigest", entry_path AS "entryPath",
           routing_mode AS "routingMode", content_token AS "contentToken",
+          published_by_page AS "publishedByPage",
           publisher_principal_id AS "publisherPrincipalId",
           project_id AS "projectId", created_at AS "createdAt"
          FROM versions
@@ -3930,6 +3943,7 @@ export class PostgresArtifactRepository implements
           v.id AS "versionId", v.number AS "versionNumber",
           v.manifest_digest AS "manifestDigest", v.entry_path AS "entryPath",
           v.routing_mode AS "routingMode", v.content_token AS "contentToken",
+          v.published_by_page AS "publishedByPage",
           v.publisher_principal_id AS "publisherPrincipalId",
           v.created_at AS "versionCreatedAt"
          FROM versions v
@@ -3963,6 +3977,7 @@ export class PostgresArtifactRepository implements
           id: parsed.versionId,
           manifestDigest: parsed.manifestDigest,
           number: parsed.versionNumber,
+          publishedByPage: parsed.publishedByPage,
           publisherPrincipalId: parsed.publisherPrincipalId,
           projectId: parsed.projectId,
           routingMode: parsed.routingMode,
@@ -4163,17 +4178,20 @@ export class PostgresArtifactRepository implements
     number: number,
     manifest: CommitNewArtifact["manifest"],
     publisherPrincipalId: string,
+    source: PublicationSource,
   ): Effect.Effect<void, unknown, SqlClient> {
     const installationId = this.#installationId;
     return Effect.gen({self: this}, function*() {
       const sql = yield* SqlClient;
       yield* sql`INSERT INTO versions (
         installation_id, project_id, id, artifact_id, number, manifest_digest, entry_path,
-        routing_mode, content_token, publisher_principal_id, created_at
+        routing_mode, content_token, publisher_principal_id,
+        published_by_page, created_at
       ) VALUES (
         ${installationId}, ${projectId}, ${versionId}, ${artifactId}, ${number},
         ${manifest.digest}, ${manifest.entryPath}, ${manifest.routingMode},
-        ${contentToken}, ${publisherPrincipalId}, ${createdAt}
+        ${contentToken}, ${publisherPrincipalId}, ${source.kind === "page"},
+        ${createdAt}
       )`;
       for (const entry of manifest.entries) {
         yield* sql`INSERT INTO manifest_entries (
@@ -4253,7 +4271,7 @@ export class PostgresArtifactRepository implements
     manifestDigest: string,
     commitTime: string,
   ): Effect.Effect<void, unknown, SqlClient> {
-    if (source.kind === "stored_files") return Effect.void;
+    if (source.kind !== "staged_upload") return Effect.void;
     const installationId = this.#installationId;
     return Effect.gen({self: this}, function*() {
       const sql = yield* SqlClient;
@@ -4316,7 +4334,7 @@ export class PostgresArtifactRepository implements
     source: PublicationSource,
     versionId: string,
   ): Effect.Effect<void, unknown, SqlClient> {
-    if (source.kind === "stored_files") return Effect.void;
+    if (source.kind !== "staged_upload") return Effect.void;
     const installationId = this.#installationId;
     return Effect.gen({self: this}, function*() {
       const sql = yield* SqlClient;

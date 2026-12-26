@@ -33,6 +33,7 @@ export const availableCapabilities = [
   "device",
   "files",
   "comments",
+  "publish",
 ] as const satisfies readonly RuntimeCapabilityName[];
 
 /** The capabilities that also work for a person without an account. */
@@ -91,6 +92,7 @@ const capabilitiesSchema = Schema.Struct({
   profile: Schema.optionalKey(Schema.Struct({
     email: Schema.optionalKey(Schema.Boolean),
   })),
+  publish: Schema.optionalKey(noSettings),
 });
 
 const decodeVersion1 = Schema.decodeUnknownEffect(
@@ -202,7 +204,9 @@ function canonicalData(
 
 /** Build the capabilities with sorted keys and with each default. */
 function canonicalCapabilities(
-  {comments, device, downloads, files, interface: panels, profile}: typeof capabilitiesSchema.Type,
+  {
+    comments, device, downloads, files, interface: panels, profile, publish,
+  }: typeof capabilitiesSchema.Type,
 ): RuntimeCapabilities {
   const capabilities: {
     -readonly [Name in RuntimeCapabilityName]?: Required<RuntimeCapabilities>[Name];
@@ -221,6 +225,7 @@ function canonicalCapabilities(
   if (profile !== undefined) {
     capabilities.profile = {email: profile.email ?? false};
   }
+  if (publish !== undefined) capabilities.publish = {};
   return capabilities;
 }
 

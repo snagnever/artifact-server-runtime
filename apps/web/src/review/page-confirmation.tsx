@@ -8,6 +8,7 @@ import type {ConfirmationAnswer, OpenConfirmation} from "@/page-runtime/confirma
 import type {OfferedDownload} from "@/page-runtime/downloads";
 
 import {anchorOfTarget} from "./page-comments.ts";
+import {PublicationQuestion} from "./page-publication-question.tsx";
 import {DeviceQuestion} from "./page-device.tsx";
 import {selectionExcerpt} from "./review-selection.tsx";
 
@@ -30,6 +31,9 @@ function Question({answer, question}: Pick<OpenConfirmation, "answer" | "questio
   }
   if (question.kind === "download") {
     return <DownloadQuestion answer={answer} file={question.file} />;
+  }
+  if (question.kind === "publication") {
+    return <PublicationQuestion answer={answer} publication={question.publication} />;
   }
   return <DeviceQuestion answer={answer} task={question} />;
 }

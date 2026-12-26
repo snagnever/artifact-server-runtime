@@ -18,6 +18,21 @@ export interface PageActions {
   /** Whether a page receives the movement of the device. */
   readonly motionActive: boolean;
   readonly openPanel: (panel: PagePanel) => void;
+  readonly publications: PagePublications;
+}
+
+/** What Review does with the versions that a page publishes. */
+export interface PublicationActions {
+  /** Whether the person can publish a version of this artifact. */
+  readonly allowed: boolean;
+  /** Show the version that is current now. */
+  readonly open: () => void;
+}
+
+/** The versions that a page publishes for the person. */
+interface PagePublications {
+  readonly allowed: () => boolean;
+  readonly open: () => void;
 }
 
 /** The comments that a page can start. It can read none of them. */
@@ -57,6 +72,7 @@ export function usePageActions(
   artifactId: string | null,
   openPanel: (panel: PagePanel) => void,
   commentActions: CommentActions,
+  publicationActions: PublicationActions,
 ): PageActions {
   const [confirmation, setConfirmation] = useState<OpenConfirmation | null>(null);
   const [motionActive, setMotionActive] = useState(false);
@@ -64,8 +80,10 @@ export function usePageActions(
   const current = useRef<PageConfirmations | null>(null);
   const open = useRef(openPanel);
   const commenting = useRef(commentActions);
+  const publishing = useRef(publicationActions);
   useEffect(() => {
     commenting.current = commentActions;
+    publishing.current = publicationActions;
     open.current = openPanel;
   });
   useEffect(() => () => {
@@ -98,9 +116,15 @@ export function usePageActions(
       });
     },
   }), [confirmations]);
+  const publications = useMemo((): PagePublications => ({
+    allowed: () => publishing.current.allowed,
+    open: () => publishing.current.open(),
+  }), []);
   return useMemo(
-    () => ({comments, confirmation, confirmations, motion, motionActive, openPanel: openForPage}),
-    [comments, confirmation, confirmations, motion, motionActive, openForPage],
+    () => ({
+      comments, confirmation, confirmations, motion, motionActive, openPanel: openForPage, publications,
+    }),
+    [comments, confirmation, confirmations, motion, motionActive, openForPage, publications],
   );
 }
 

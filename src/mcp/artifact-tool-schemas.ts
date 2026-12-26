@@ -50,6 +50,9 @@ export const versionRecordSchema = z.object({
   id: z.string(),
   manifestDigest: z.string(),
   number: z.number().int().positive(),
+  publishedByPage: z.boolean().describe(
+    "Whether a page of the artifact published this version, after the publisher accepted the change in Review.",
+  ),
   publisherPrincipalId: z.string(),
   projectId: z.string(),
   routingMode: z.enum(["static", "spa"]),

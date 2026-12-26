@@ -5,6 +5,7 @@ import {
   type DocumentValue,
   type JsonValue,
   pagePanels,
+  type PublishedText,
   type QueryOptions,
 } from "@/page-runtime/protocol";
 
@@ -169,6 +170,7 @@ const versionSchema = z.object({
   manifestDigest: z.string(),
   number: z.number(),
   projectId: z.string(),
+  publishedByPage: z.boolean(),
   publisherPrincipalId: z.string(),
   routingMode: z.enum(["static", "spa"]),
 });
@@ -330,6 +332,7 @@ export interface ArtifactAction {
     | "restore";
   readonly artifactId: string;
   readonly authorizedByPrincipalId: string | null;
+  readonly byPage: boolean;
   readonly createdAt: string;
   readonly id: string;
   readonly idempotencyKey: string;
@@ -436,6 +439,7 @@ const actionSchema: z.ZodType<ArtifactAction> = z.object({
   ]),
   artifactId: z.string(),
   authorizedByPrincipalId: z.string().nullable(),
+  byPage: z.boolean(),
   createdAt: z.string(),
   id: z.string(),
   idempotencyKey: z.string(),
@@ -758,6 +762,7 @@ const runtimeCapabilitiesSchema = z.object({
   files: runtimeAccessSchema.optional(),
   interface: z.object({hide: z.array(z.enum(pagePanels))}).optional(),
   profile: z.object({email: z.boolean()}).optional(),
+  publish: z.object({}).optional(),
 });
 
 const artifactRuntimeSchema = z.object({
@@ -1647,6 +1652,21 @@ export const api = {
     peopleSchema,
     `/api/v1/artifacts/${encodeURIComponent(artifactId)}/people/${"text" in query ? "find" : "get"}?${projectQuery(projectId)}`,
     {body: JSON.stringify(query), headers: mutationHeaders(), method: "POST"},
+  ),
+  /** Publish the files that a page made and the person accepted. */
+  publishFromPage: (
+    projectId: string,
+    artifactId: string,
+    change: {
+      readonly expectedCurrentVersionId: string;
+      readonly files: readonly PublishedText[];
+      readonly remove: readonly string[];
+    },
+    idempotencyKey: string,
+  ) => request(
+    z.object({number: z.number(), versionId: z.string()}),
+    `/api/v1/artifacts/${encodeURIComponent(artifactId)}/page-publications?${projectQuery(projectId)}`,
+    {body: JSON.stringify(change), headers: mutationHeaders(idempotencyKey), method: "POST"},
   ),
   /** Store one file. Its name goes in a header, so it reaches no access log. */
   uploadFile: (

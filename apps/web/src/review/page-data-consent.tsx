@@ -60,7 +60,9 @@ const deviceWords = {
 function DeclaredCapabilities(
   {capabilities}: {readonly capabilities: RuntimeCapabilities},
 ) {
-  const {comments, device, downloads, files, interface: panels, profile} = capabilities;
+  const {
+    comments, device, downloads, files, interface: panels, profile, publish,
+  } = capabilities;
   if (Object.keys(capabilities).length === 0) return null;
   return (
     <ul className="as-page-data__list">
@@ -99,6 +101,12 @@ function DeclaredCapabilities(
             {fileReaders[files.read]} {fileWriters[files.write]} The page can store
             a file that you give to it.
           </span>
+        </li>
+      )}
+      {publish === undefined ? null : (
+        <li>
+          <strong>New versions</strong>
+          <span>The page can change the files of this artifact as a new version. You read and accept each change. The version has your name as publisher.</span>
         </li>
       )}
       {panels === undefined ? null : (

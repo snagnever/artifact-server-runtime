@@ -88,6 +88,8 @@ export interface PublishTextCommand {
   readonly projectId: string | null;
   /** Null keeps the routing mode, or selects static for a new artifact. */
   readonly routingMode: RoutingMode | null;
+  /** Whether an agent or a page of the artifact sent the files. */
+  readonly source: "agent" | "page";
   readonly target: TextPublicationTarget;
 }
 
@@ -180,7 +182,7 @@ function makeArtifactTextService(
       const common = {
         idempotencyKey: command.idempotencyKey,
         principal: command.principal,
-        source: {kind: "stored_files"},
+        source: {kind: command.source === "page" ? "page" : "stored_files"},
       } as const;
       if (target.kind === "new_artifact") {
         yield* authorization.requireArtifactCreation(command.principal);
