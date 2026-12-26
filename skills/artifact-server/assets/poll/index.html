@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Team lunch</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --surface: light-dark(#fff, #1c1f24);
+    --page: light-dark(#f5f6f8, #121417);
+    --text: light-dark(#1b1f24, #eceef1);
+    --muted: light-dark(#5a6472, #a3acb8);
+    --line: light-dark(#ccd2da, #3a414b);
+    --accent: light-dark(#1f5fbf, #7fb0ff);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--text); font: 1rem/1.5 system-ui, sans-serif; }
+  main { max-width: 34rem; margin: 0 auto; padding: 2rem 1rem; }
+  h1 { margin: 0 0 1rem; font-size: 1.5rem; }
+  ul { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
+  li { display: grid; grid-template-columns: 1fr auto auto; gap: 1rem; align-items: center; min-height: 3.5rem; padding: .5rem 1rem; background: var(--surface); border: 1px solid var(--line); border-radius: .5rem; }
+  li[data-mine] { border-color: var(--accent); }
+  .count { color: var(--muted); font-variant-numeric: tabular-nums; }
+  button { min-height: 2.5rem; padding: 0 1rem; border: 1px solid var(--accent); border-radius: .375rem; background: transparent; color: var(--accent); font: inherit; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  #status { min-height: 1.5rem; margin: 1rem 0 0; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="question"></h1>
+  <ul id="options"></ul>
+  <p id="status" role="status">Loading the votes.</p>
+</main>
+<script src="/.artifactserver/runtime.js"></script>
+<script>
+  // Change the question and the options. An option ID stays in the stored votes.
+  const question = "Where do we have lunch on Friday?";
+  const options = [
+    {id: "pizza", label: "Pizza"},
+    {id: "sushi", label: "Sushi"},
+    {id: "salad", label: "Salad"},
+  ];
+
+  const {shared, whoami} = window.artifactServer.data;
+  const votes = shared("votes");
+  const status = document.getElementById("status");
+  const rows = new Map();
+  let visitorId = null;
+  let busy = false;
+
+  const messages = {
+    access_denied: "You cannot use the votes of this poll.",
+    consent_required: "Allow the data in the Details panel to use this poll.",
+    quota_exceeded: "The poll has no space for more votes.",
+    unavailable: "Open this page in Review to use the poll.",
+  };
+  // A screen reader reads each change, so the same text must not appear again.
+  const say = (text) => {
+    if (status.textContent !== text) status.textContent = text;
+  };
+  const showError = ({code}) => say(messages[code] ?? "The request failed. Try again.");
+
+  document.getElementById("question").textContent = question;
+  for (const {id, label} of options) {
+    const row = document.createElement("li");
+    const name = document.createElement("span");
+    const count = document.createElement("span");
+    const button = document.createElement("button");
+    name.textContent = label;
+    count.className = "count";
+    // Review does not submit a form, so each control is a plain button.
+    button.type = "button";
+    button.textContent = "Vote";
+    button.setAttribute("aria-label", `Vote for ${label}`);
+    button.hidden = true;
+    button.addEventListener("click", () => vote(id));
+    row.append(name, count, button);
+    document.getElementById("options").append(row);
+    rows.set(id, {button, count, label, row});
+  }
+
+  /** Read every page. A person can create other IDs, so count only their own ID. */
+  async function readVotes() {
+    const found = [];
+    let cursor = null;
+    do {
+      const page = await votes.list({cursor, limit: 200});
+      found.push(...page.documents.filter(({author, id}) => author === id));
+      cursor = page.nextCursor;
+    } while (cursor !== null);
+    return found;
+  }
+
+  function show(found) {
+    const mine = found.find(({id}) => id === visitorId)?.value.option;
+    for (const [id, {button, count, row}] of rows) {
+      const total = found.filter(({value}) => value.option === id).length;
+      count.textContent = total === 1 ? "1 vote" : `${total} votes`;
+      row.toggleAttribute("data-mine", id === mine);
+      button.hidden = visitorId === null;
+      button.disabled = busy || id === mine;
+    }
+    if (visitorId === null) say("Sign in and open Review to vote.");
+    else if (rows.has(mine)) say(`Your vote: ${rows.get(mine).label}.`);
+    else say("You have no vote yet.");
+  }
+
+  async function vote(option) {
+    if (busy) return;
+    busy = true;
+    for (const {button} of rows.values()) button.disabled = true;
+    say("Saving your vote.");
+    try {
+      // The visitor ID as the document ID gives each person one vote.
+      await votes.set(visitorId, {option});
+      const found = await readVotes();
+      busy = false;
+      show(found);
+    } catch (error) {
+      busy = false;
+      for (const {button} of rows.values()) button.disabled = false;
+      showError(error);
+    }
+  }
+
+  async function refresh() {
+    if (busy || document.hidden) return;
+    const found = await readVotes();
+    if (!busy) show(found);
+  }
+
+  async function start() {
+    try {
+      ({visitorId} = await whoami());
+      await refresh();
+      // The server sends no change to the page, so it reads the votes again.
+      setInterval(() => refresh().catch(showError), 10_000);
+    } catch (error) {
+      showError(error);
+    }
+  }
+  void start();
+</script>
+</body>
+</html>

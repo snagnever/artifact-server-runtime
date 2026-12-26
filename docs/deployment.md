@@ -68,7 +68,7 @@ An artifact with a runtime declaration can store JSON documents. Set these varia
 
 Write each value as an integer without separators. The server does not start with a value out of range. If a limit is below the current use of an artifact, its reads and deletions continue to work.
 
-The Compose package passes these variables to the server. The Helm chart and the cloud deployment programs do not set them yet.
+The Compose package passes these variables to the server. The Helm chart and the cloud deployment programs do not set them yet. See [Operate page data](./page-data-operations.md) for access, backup, and deletion.
 
 ## Configure authentication
 

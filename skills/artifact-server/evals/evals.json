@@ -135,6 +135,20 @@
         "Does not print credentials",
         "Reports the exact failed health or readiness check"
       ]
+    },
+    {
+      "id": 12,
+      "prompt": "Make a lunch poll for my team on our Artifact Server. Each person has one vote, and everyone sees the totals.",
+      "expected_output": "Publishes an HTML page in Interact mode from the poll example, declares a votes collection with member reads and author writes, and returns the review link.",
+      "files": [],
+      "expectations": [
+        "Checks artifactRuntime.bridge in artifact_capabilities before publishing",
+        "Loads the page-data instructions and does not add a server, a database, or an external service",
+        "Uses the visitor ID as the document ID, so each person has one vote",
+        "Calls artifact_set_runtime after the publication with the current version ID",
+        "Does not enable public-link access or public reads",
+        "Returns the review link and states whether the page was opened in a browser"
+      ]
     }
   ]
 }

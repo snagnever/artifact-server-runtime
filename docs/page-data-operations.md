@@ -1,0 +1,54 @@
+# Operate page data
+
+A published page can store JSON documents in the metadata database. No artifact has documents by default. The owner of an artifact, or an administrator, enables them with a declaration. See [Page data](./page-data.md) for the page itself.
+
+## Know who can read the documents
+
+| Documents | Who can read them through the server |
+| --- | --- |
+| Shared collection with `read` `public` | Everyone who can open the artifact. With a public link, this includes people without an account. |
+| Shared collection with `read` `member` | Each signed-in person, and each API key with `artifact:read`, that can open the artifact |
+| Shared collection with `read` `manager` | The owner and the administrators |
+| Personal documents | Only the person who wrote them |
+
+A person who can read the database or a backup can read every document. The server does not encrypt documents itself.
+
+Review asks each person before a page uses the data. A page receives a random visitor ID, and no name, email address, or account ID. An owner who knows who voted when can still guess the person behind a visitor ID.
+
+## Allow the public viewer through a proxy
+
+A person without an account opens `/artifacts/:artifactId`, which redirects to `/view/:artifactId` if the artifact has a public collection. If your reverse proxy requires a sign-in, allow these paths without one:
+
+- `/artifacts/*`, `/review/art_*`, and `/view/*`
+- `/api/v1/public/*`
+- `/assets/*` and `/favicon.svg`
+- each host of the content domain
+
+Do not allow another path below `/api`. If the installation must have no public data, do not allow these paths, and make each public link private in **Settings > Public links**. The server has no installation-wide switch for public links yet.
+
+## Set and watch the limits
+
+The three limits apply to each artifact. [Limit artifact documents](./deployment.md#limit-artifact-documents) lists the variables. There is no limit for the installation, and no limit on the number of writes in a minute. One person can use the full quota of an artifact that lets them write.
+
+`GET /api/v1/artifacts/:artifactId/runtime` returns the current use and the limits in `usage`. MCP `artifact_get` returns the same values. A write above a limit fails with `DATA_QUOTA_EXCEEDED` and changes nothing.
+
+## Back up and restore
+
+The documents, the declarations, the visitor IDs, and the answers of each person are in the metadata database. The [backup procedure](./deployment.md#back-up-the-installation) of the installation includes them. It needs no other step.
+
+A restore returns each document to the time of the backup. Votes and notes after that time are lost. A new artifact version does not store a copy of the documents, so a version restore does not change them.
+
+## Delete documents
+
+| Goal | Action |
+| --- | --- |
+| Delete one shared document | The owner or an administrator uses MCP `data_delete`, or `DELETE /api/v1/artifacts/:artifactId/data/shared/:collection/:documentId`. The action history records the deletion if another person wrote the document. |
+| Delete a personal document | Only the person who wrote it can delete it. |
+| Delete all documents of one artifact | Delete the artifact. This also deletes its declaration, its visitor IDs, and the answers of each person. |
+| Stop the use of the data, but keep it | Set the declaration to `null`. The stored documents continue to count against the quota. |
+
+The server has no action that deletes all documents of one person. An administrator who must do this deletes the artifacts that contain them, or asks the person to delete their personal documents before their access ends.
+
+## Upgrade
+
+The migrations add empty tables, so existing artifacts need no change. Make a backup before the upgrade. Do not start an earlier release on the upgraded database. To go back, restore the backup.

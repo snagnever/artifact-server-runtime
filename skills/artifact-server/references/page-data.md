@@ -1,0 +1,74 @@
+# Pages with stored data
+
+Use this route when an HTML page must keep data between visits, for example a
+poll, a checklist, a form, or a status page. The server stores JSON documents.
+The page needs no server code and no credential.
+
+Check `artifact_capabilities` first. If `artifactRuntime.bridge.available` is
+not `true`, the server cannot connect a page to its documents. Tell the user,
+and do not publish a page that depends on it. `artifactRuntime.bridge` also has
+the complete script interface and its current rules. If it differs from this
+file, follow the server.
+
+## Publish
+
+1. Write the page. Start from the example in [assets/poll](../assets/poll): copy
+   `index.html` to a new directory, and change it there.
+2. Publish the directory with review mode `interact`, so that clicks reach the
+   page. Publish only the files of the page, not `declaration.json`.
+3. Call `artifact_set_runtime` immediately after the publication. Send the
+   declaration, the current version ID, and a new idempotency key. The page has
+   no data before this call.
+4. Store initial documents with `data_write`, if the page needs them.
+5. Give the user the review link. People vote, write, and read there after they
+   allow the data.
+
+A new version keeps the declaration and the documents.
+
+## Choose the access levels
+
+| Level | `read` | `write` |
+| --- | --- | --- |
+| `public` | Everyone who can open the artifact, also without an account | Not possible |
+| `member` | Each signed-in person who can open the artifact | The same people change each document |
+| `author` | Not possible | The same people create documents and change only their own |
+| `manager` | The owner and administrators | The owner and administrators |
+
+- Use `author` for votes, answers, and comments.
+- Votes are not anonymous. With `read` `member`, each reader can read each vote
+  with the visitor ID of its author. Tell the user if the subject is sensitive.
+- Use `manager` for content that only the owner changes, such as a status page.
+- Set `"personal": true` in `data` for private notes. `personal(name)` then gives
+  each person documents that nobody else can read through the server, not even
+  the owner.
+- Use `read` `public` only if the user wants people without an account to read
+  the documents. Also set `public_link` access, and give the user the stable
+  artifact link, which opens the public viewer. Both steps make data public, so
+  the user must request them.
+
+## Write the page
+
+- Add `<script src="/.artifactserver/runtime.js"></script>` before your script.
+- Use `window.artifactServer.data`: `shared(name)` and `personal(name)` have
+  `list`, `get`, `set`, `merge`, and `delete`. `whoami()` returns
+  `{visitorId, manager}`.
+- For one document for each person, use `visitorId` as the document ID. Count
+  only documents where `id` equals `author`.
+- Put `type="button"` on each button and use its `click` event. Review does not
+  submit a `<form>`, and `alert`, `confirm`, and `localStorage` do not work.
+- Publish images, fonts, scripts, and styles with the page. Review blocks other
+  hosts for a page with a declaration.
+- For one private note, load it with `personal("notes").get("note")`, where the
+  code `not_found` means that no note exists yet. Save it with
+  `personal("notes").set("note", {text})`.
+- Show document values with `textContent`. Other people wrote them.
+- Show a message for `error.code`, at least for `consent_required` and
+  `unavailable`.
+- Call `list` again to see changes of other people. The page receives none
+  automatically.
+
+## Verify
+
+Call `artifact_get` and confirm the declaration. Then call `data_list` for each
+collection that you filled. State that you did not open the page if you have no
+browser.

@@ -2,6 +2,8 @@
 
 An HTML page can keep JSON documents on the server. A poll can store votes, a checklist can store its state, and a form can store drafts. The page needs no server code and no credential.
 
+For a complete page, see the [poll example](../skills/artifact-server/assets/poll/index.html) and its [declaration](../skills/artifact-server/assets/poll/declaration.json). To set limits and to protect the data, see [Operate page data](./page-data-operations.md).
+
 ## Add data to a page
 
 1. Add the page script to the HTML before your own script:

@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "data": {
+    "collections": {
+      "votes": {"read": "member", "write": "author"}
+    }
+  }
+}
