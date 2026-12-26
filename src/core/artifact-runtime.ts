@@ -51,8 +51,22 @@ export const runtimePanels = {
 /** One panel of Review that a page can open. */
 export type RuntimePanel = (typeof runtimePanels)[keyof typeof runtimePanels];
 
+/** The device functions that Review can use for a page. */
+export const runtimeDeviceUses = {
+  camera: "camera",
+  microphone: "microphone",
+  motion: "motion",
+  speech: "speech",
+} as const;
+
+/** One device function that Review can use for a page. */
+export type RuntimeDeviceUse =
+  (typeof runtimeDeviceUses)[keyof typeof runtimeDeviceUses];
+
 /** The settings of each capability that a declaration can name. */
 export interface RuntimeCapabilities {
+  /** Review uses these device functions for the page. */
+  readonly device?: {readonly use: readonly RuntimeDeviceUse[]};
   /** The page offers files, and the person saves each one after a confirmation. */
   readonly downloads?: Readonly<Record<string, never>>;
   /** The page opens the panels of Review. */

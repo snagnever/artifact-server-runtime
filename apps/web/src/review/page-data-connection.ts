@@ -1,12 +1,14 @@
-import {api, ApiError} from "@/api/client";
+import {api, ApiError, type RuntimeCapabilities} from "@/api/client";
 import {
   connectPage,
   pageErrorCode,
   type PageRequest,
   PageRequestRefused,
+  type SendMotion,
 } from "@/page-runtime/connection";
-import type {PageResult} from "@/page-runtime/protocol";
+import type {DeviceUse, PageResult} from "@/page-runtime/protocol";
 import {saveDownload} from "@/page-runtime/downloads";
+import {type DeviceRequest, neededUses, useDevice} from "./page-device-requests.ts";
 import type {PageActions} from "./use-page-actions.ts";
 import type {PageDataSession} from "./use-page-data.ts";
 
@@ -17,32 +19,48 @@ interface PageArtifact {
 }
 
 /** What the page can do in Review itself. */
-type ReviewActions = Pick<PageActions, "confirmations" | "openPanel">;
+type ReviewActions = Pick<PageActions, "confirmations" | "motion" | "openPanel">;
 
 /** A request that Review performs without the server. */
-type LocalRequest = Extract<
-  PageRequest,
-  {operation: "downloads.save" | "interface.open"}
->;
+type LocalRequest =
+  | DeviceRequest
+  | Extract<PageRequest, {operation: "downloads.save" | "interface.open"}>;
+
+function isLocalRequest(request: PageRequest): request is LocalRequest {
+  return /^(?:device|downloads|interface)\./u.test(request.operation);
+}
 
 async function performLocally(
   {artifactId, projectId}: PageArtifact,
   requireConsent: PageDataSession["requireConsent"],
   actions: ReviewActions,
   request: LocalRequest,
+  sendMotion: SendMotion,
 ): Promise<PageResult> {
-  const name = request.operation === "downloads.save" ? "downloads" : "interface";
   // An undeclared capability is refused before Review asks for consent.
   const {declaration} = await api.artifactRuntime(projectId, artifactId);
-  if (declaration?.capabilities[name] === undefined) {
+  if (!declaresRequest(declaration?.capabilities ?? {}, request)) {
     throw new PageRequestRefused("not_declared");
   }
   await acceptedRuntime(requireConsent);
   if (request.operation === "downloads.save") {
     return saveDownload(actions.confirmations(), request);
   }
-  actions.openPanel(request.panel);
-  return null;
+  if (request.operation === "interface.open") {
+    actions.openPanel(request.panel);
+    return null;
+  }
+  return useDevice(actions, request, sendMotion);
+}
+
+function declaresRequest(
+  {device, downloads, interface: panels}: RuntimeCapabilities,
+  request: LocalRequest,
+): boolean {
+  if (request.operation === "downloads.save") return downloads !== undefined;
+  if (request.operation === "interface.open") return panels !== undefined;
+  const declared: readonly DeviceUse[] = device?.use ?? [];
+  return neededUses(request).every((use) => declared.includes(use));
 }
 
 async function callServer(
@@ -92,9 +110,10 @@ async function perform(
   requireConsent: PageDataSession["requireConsent"],
   actions: ReviewActions,
   request: PageRequest,
+  sendMotion: SendMotion,
 ): Promise<PageResult> {
-  if (request.operation === "downloads.save" || request.operation === "interface.open") {
-    return performLocally(artifact, requireConsent, actions, request);
+  if (isLocalRequest(request)) {
+    return performLocally(artifact, requireConsent, actions, request, sendMotion);
   }
   if (request.operation === "whoami") {
     const {declaration, viewer} = await acceptedRuntime(requireConsent);
@@ -123,9 +142,9 @@ export function connectReviewPage(
   requireConsent: PageDataSession["requireConsent"],
   actions: ReviewActions,
 ): () => void {
-  return connectPage(port, async (request) => {
+  return connectPage(port, async (request, sendMotion) => {
     try {
-      return await perform(artifact, requireConsent, actions, request);
+      return await perform(artifact, requireConsent, actions, request, sendMotion);
     } catch (cause) {
       if (!(cause instanceof ApiError)) throw cause;
       throw new PageRequestRefused(pageErrorCode(cause.code));

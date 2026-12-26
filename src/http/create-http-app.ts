@@ -4899,7 +4899,7 @@ function isReadMethod(method: string): boolean {
 const markdownDiagramAssetPrefix = "/assets/markdown-diagram/";
 
 const applicationContentSecurityPolicy =
-  "default-src 'self'; base-uri 'none'; connect-src 'self'; font-src 'self'; form-action 'self'; frame-ancestors 'none'; img-src 'self' data:; object-src 'none'; script-src 'self'; style-src 'self'";
+  "default-src 'self'; base-uri 'none'; connect-src 'self'; font-src 'self'; form-action 'self'; frame-ancestors 'none'; img-src 'self' data:; media-src 'self' blob:; object-src 'none'; script-src 'self'; style-src 'self'";
 
 type WebAssetKind =
   | "application-shell"

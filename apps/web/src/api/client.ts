@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import {
+  deviceUses,
   type DocumentValue,
   type JsonValue,
   pagePanels,
@@ -751,6 +752,7 @@ const runtimeDataSchema = z.object({
 
 /** What a version 2 declaration asks for. Version 1 has data only. */
 const runtimeCapabilitiesSchema = z.object({
+  device: z.object({use: z.array(z.enum(deviceUses))}).optional(),
   downloads: z.object({}).optional(),
   interface: z.object({hide: z.array(z.enum(pagePanels))}).optional(),
   profile: z.object({email: z.boolean()}).optional(),

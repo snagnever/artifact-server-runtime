@@ -141,6 +141,24 @@ With `"interface": {"hide": []}`, `interface.open(panel)` opens the panel `share
 
 `hide` names the panels whose Review buttons are hidden, for example `{"hide": ["share", "comments"]}`. Draw your own buttons for them. The person can select **Show Review buttons** to get them back. Review hides no button while it shows a file that is not an HTML page.
 
+### The camera, the microphone, speech, and movement
+
+With `"device": {"use": ["camera", "microphone", "speech", "motion"]}`, Review uses the device for the page. Name only the functions that the page needs. The page itself has no permission, so `getUserMedia` fails there.
+
+| Call | Result |
+| --- | --- |
+| `device.takePhoto()` | One JPEG image as a `Blob`, at most 10 MiB. |
+| `device.recordAudio({maximumSeconds})` | One recording as a `Blob`, at most 300 seconds. The type depends on the browser. |
+| `device.listen({language})` | `{text}` from speech. |
+| `device.watchMotion(callback)` | `{stop}`. `callback` gets each movement, and `null` at the end. |
+| `device.request(names)` | One of `granted`, `denied`, or `unavailable` for each name. |
+
+- Review shows its controls above the page. The person accepts each result before the page gets it.
+- A photo has no place and no time of the camera, because Review makes a new image.
+- Speech recognition is a function of the browser, and the browser can send the audio to a service of its vendor. Review states this. Artifact Server receives no audio.
+- `declined` means that the person or the browser refused. `unavailable` means that the browser or the device does not have the function. A computer usually has no motion sensor. Give another way to enter the data.
+- A browser gives the camera and the microphone only to an HTTPS address and to `localhost`.
+
 ## Share data without an account
 
 A person without an account can read a collection with `read` `public`:
