@@ -6,6 +6,11 @@ import {z} from "zod";
 import {artifactGuideModule} from "../../scripts/build-artifact-guides.js";
 import {artifactGuides} from "../../src/mcp/artifact-guide-content.js";
 import {guideText, maximumGuideBytes} from "../../src/mcp/artifact-guide-tool.js";
+import {
+  pageFontHosts,
+  pageScriptHosts,
+  pageStyleHosts,
+} from "../../src/core/page-resource-hosts.js";
 import {type KeyActor, RestrictedAccessClient} from "../support/restricted-access.js";
 import {
   createTestInstallation,
@@ -18,6 +23,8 @@ import {
 const skillRoot = new URL("../../skills/artifact-design/", import.meta.url);
 const generatedPath = new URL("../../src/mcp/artifact-guide-content.ts", import.meta.url);
 const textAnswer = z.tuple([z.object({text: z.string(), type: z.literal("text")}).strict()]);
+/** An address that a page can load a library or a font from. */
+const permittedAddress = /https:\/\/(?:cdn\.jsdelivr\.net\/npm|fonts\.googleapis\.com)\//gu;
 const fencedExample = /```[a-z]+\n([\s\S]+?)```/gu;
 
 describe("page guides", () => {
@@ -58,12 +65,24 @@ describe("page guides", () => {
     expect(await readFile(generatedPath, "utf8")).toBe(await artifactGuideModule());
   });
 
+  test("AGT-010: the guide names exactly the public hosts that the policy permits", () => {
+    const rows = [...(guideText("libraries") ?? "").matchAll(/^\| (`[^|]+`) \| (yes)? ?\| (yes)? ?\| (yes)? ?\|$/gmu)];
+    const named = (column: number) => rows
+      .filter((row) => row[column] === "yes")
+      .flatMap(([, hosts = ""]) => [...hosts.matchAll(/`([^`]+)`/gu)].map(([, host]) => `https://${host}`))
+      .toSorted();
+    expect([2, 3, 4].map(named)).toEqual(
+      [pageScriptHosts, pageStyleHosts, pageFontHosts].map((hosts: readonly string[]) => hosts.toSorted()),
+    );
+  });
+
   test("AGT-010-F: an unknown topic is refused, and no example uses what Review blocks", async () => {
     const answer = await client.mcp(agent, "artifact_guide", {topic: "unknown"});
     expect(answer.isError).toBe(true);
     for (const {topic} of artifactGuides) {
       for (const [, example] of (guideText(topic) ?? "").matchAll(fencedExample)) {
-        expect(`${topic}: ${example}`).not.toMatch(/https?:|localStorage|<form|alert\(|window\.claude|data-theme/u);
+        const local = (example ?? "").replaceAll(permittedAddress, "");
+        expect(`${topic}: ${local}`).not.toMatch(/https?:|localStorage|<form|alert\(|window\.claude|data-theme/u);
       }
     }
   });

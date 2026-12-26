@@ -288,7 +288,11 @@ Each method returns a promise. A failed promise has an `Error` with the page cod
 
 ### Content policy
 
-For an artifact with a declaration, the only network source of the page is its own preview lease. This applies to scripts, styles, images, fonts, media, connections, and frames. Images, fonts, and media can also use `data:` and `blob:`. Review opens `/review-frame?dataLease=TOKEN`, and the server puts the host of that lease in the policy of the frame. The review frame can also load its own scripts, styles, and icon from the application.
+For an artifact with a declaration, the network source of the page is its own preview lease. This applies to scripts, styles, images, fonts, media, connections, and frames. Scripts, styles, and fonts can also come from a fixed list of public hosts. Images, fonts, and media can also use `data:` and `blob:`. Review opens `/review-frame?dataLease=TOKEN`, and the server puts the host of that lease in the policy of the frame. The review frame can also load its own scripts, styles, and icon from the application.
+
+The list is in `src/core/page-resource-hosts.ts`. It is the same for each page and each installation. It has the hosts and the types of resource that Claude permits in its artifacts: Google Fonts, cdnjs, jsDelivr, unpkg, and the script hosts of Tailwind, jQuery, and Plotly. Connections, images, media, and frames never use it.
+
+The list is an exception to the isolation of a page with documents. A script of the page can put a document in the address of a file on a listed host, and the operator of that host receives it. An author could read some of it, because anyone can publish a package on npm and jsDelivr shows public statistics for each file of a package. The person therefore trusts the author of the page when they accept the declaration. The policy still blocks a request to a host of the author, and a stylesheet or a library cannot load an image from another host.
 
 The policy does not stop an address that Review opens for the page. A click on a link to another site opens a new tab only after the person confirms the complete address, because the address can contain documents.
 
@@ -296,7 +300,7 @@ Each file of the lease gets the same policy, because a nested frame does not inh
 
 A policy with every content host is not sufficient. The page could then open a page of another artifact in a frame, send documents to it, and that page has no such policy. An artifact with a declaration therefore cannot show another artifact in a frame.
 
-Artifacts without a declaration keep their current policy. The policy does not stop a page that uses WebRTC or DNS prefetch.
+An artifact without a declaration can use the same list for scripts and styles. Its fonts, images, and media can come from each host. The policy does not stop a page that uses WebRTC or DNS prefetch.
 
 ## Public viewer
 
@@ -343,5 +347,6 @@ The Cloudflare recovery check reads the documents in pages. `RTM-004` adds the c
 | `RTM-005` | Give agents idempotent document tools without access to another person's personal area. |
 | `RTM-006` | Connect a page in Review to its documents without a credential. |
 | `RTM-007` | Let a person without an account read `public` collections of a public artifact. |
+| `RTM-027` | Let a page load scripts, styles, and fonts from a fixed list of public hosts. |
 
-`RTM-001`, `RTM-002`, `RTM-004`, and `RTM-005` have passing behavior and failure tests on a local installation. `RTM-006` and `RTM-007` have passing browser tests in Chromium on a local installation. `RTM-003` has passing tests on SQLite, a Postgres server, and the local D1 of the Workers runtime. `RTM-002`, `RTM-003`, `RTM-004`, `RTM-005`, `RTM-006`, and `RTM-007` have the status `implementing`, because live deployments have no evidence.
+`RTM-001`, `RTM-002`, `RTM-004`, and `RTM-005` have passing behavior and failure tests on a local installation. `RTM-006`, `RTM-007`, and `RTM-027` have passing browser tests in Chromium on a local installation. `RTM-003` has passing tests on SQLite, a Postgres server, and the local D1 of the Workers runtime. `RTM-002`, `RTM-003`, `RTM-004`, `RTM-005`, `RTM-006`, `RTM-007`, and `RTM-027` have the status `implementing`, because live deployments have no evidence.

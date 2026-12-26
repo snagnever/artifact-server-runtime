@@ -11,8 +11,8 @@
 
 | Resource | Rule |
 | --- | --- |
-| Scripts and styles | Only inline or from files of the same version. A script or a stylesheet of another host, such as a CDN, is blocked. |
-| Fonts | Publish the font file with the page and use `@font-face`, or use system fonts. The stylesheet of Google Fonts is blocked. |
+| Scripts and styles | Inline, from files of the same version, or from a short list of public hosts, such as jsDelivr and cdnjs. The guide `libraries` has the list. Each other host is blocked. |
+| Fonts | Google Fonts works: load its stylesheet and name system fonts after the family. You can also publish a font file with the page and use `@font-face`. |
 | Images, video, and audio | Publish the files with the page, or use `data:` and `blob:`. A page with a runtime declaration cannot load them from another host. |
 | Requests | `fetch` reads only files of the same version, such as `data.json`. A request to another host is blocked. |
 

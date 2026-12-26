@@ -175,7 +175,7 @@ A client puts the instructions of the server in the context of each conversation
 - The topics are `pages` (what a page can load and what Review blocks), `design`, `themes`, `charts`, `diagrams`, and `check` (how to look at the published page).
 - The source of the texts is the skill in `skills/artifact-design/`. `pnpm build:guides` writes them into `src/mcp/artifact-guide-content.ts`, because the Cloudflare Worker has no file system. A test fails if the two differ.
 - One guide has at most 8 KiB. The result is the text of the guide, without structured content, so a client does not get it twice.
-- A guide describes this server. It does not tell an agent to use a function that Review blocks. A browser test checks each blocked function that the guide `pages` names.
+- A guide describes this server. It does not tell an agent to use a function that Review blocks. A browser test checks each blocked function that the guide `pages` names. The guide `libraries` names the permitted hosts, and a test compares its list with the policy of the server.
 - The guides are in English and tell the agent to write the page in the language of the user.
 - `skills/artifact-design/NOTICE.md` names the source, the license, and the changes of adapted text.
 

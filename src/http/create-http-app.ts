@@ -179,6 +179,11 @@ import {
   maximumUploadPlanRequestBytes,
 } from "../core/publishing-limits.js";
 import {
+  pageFontHosts,
+  pageScriptHosts,
+  pageStyleHosts,
+} from "../core/page-resource-hosts.js";
+import {
   manifestPathFromUrl,
   parseManifestPath,
 } from "../manifest/create-manifest.js";
@@ -5041,7 +5046,7 @@ function isContentBootstrapRequest(requestUrl: URL): boolean {
 /**
  * The review frame renders one artifact version inside an opaque-origin
  * `srcdoc` sandbox. Relative resources resolve through an exact-version content
- * host, so the inherited policy permits network access only to configured
+ * host, so the inherited policy permits requests of scripts only to configured
  * content hosts. The frame still cannot reach the trusted application origin.
  */
 function reviewFrameContentSecurityPolicy(contentDomain: string): string {
@@ -5050,12 +5055,11 @@ function reviewFrameContentSecurityPolicy(contentDomain: string): string {
   const contentSources = `${httpContent} ${httpsContent}`;
   return [
     "default-src 'none'",
-    `script-src 'self' 'unsafe-inline' ${contentSources}`,
-    `style-src 'self' 'unsafe-inline' ${contentSources}`,
+    `script-src 'self' 'unsafe-inline' ${contentSources} ${pageScriptHosts.join(" ")}`,
+    `style-src 'self' 'unsafe-inline' ${contentSources} ${pageStyleHosts.join(" ")}`,
     // Preserve the viewer's existing support for authored remote images,
-    // fonts, and media. The lease host is still the only remote script,
-    // stylesheet, and fetch source, so artifact code cannot send lease-scoped
-    // data to arbitrary origins.
+    // fonts, and media. The lease host is still the only fetch source, and a
+    // short list of public hosts can also supply scripts and stylesheets.
     "img-src 'self' * data: blob:",
     "font-src * data:",
     "media-src * data: blob:",
@@ -5068,10 +5072,11 @@ function reviewFrameContentSecurityPolicy(contentDomain: string): string {
 }
 
 /**
- * The policy of a page that can read documents. Its only network source is the
- * preview lease of its own version, so a page cannot send the documents of a
- * person to another host in the address of an image, or through a frame of
- * another artifact. The review frame and each file of the lease use it, because
+ * The policy of a page that can read documents. Its network sources are the
+ * preview lease of its own version and a short list of public hosts for
+ * scripts, styles, and fonts. A page cannot send the documents of a person to
+ * a host of its author, or through a frame of another artifact. It can still
+ * put text in the address of a file on a listed host. The review frame and each file of the lease use it, because
  * a nested frame of the page does not inherit the policy of the review frame.
  */
 function dataPagePolicy(contentDomain: string, leaseToken: string): readonly string[] {
@@ -5079,10 +5084,10 @@ function dataPagePolicy(contentDomain: string, leaseToken: string): readonly str
   const lease = `http://${host}:* https://${host}`;
   return [
     "default-src 'none'",
-    `script-src 'unsafe-inline' ${lease}`,
-    `style-src 'unsafe-inline' ${lease}`,
+    `script-src 'unsafe-inline' ${lease} ${pageScriptHosts.join(" ")}`,
+    `style-src 'unsafe-inline' ${lease} ${pageStyleHosts.join(" ")}`,
     `img-src ${lease} data: blob:`,
-    `font-src ${lease} data: blob:`,
+    `font-src ${lease} data: blob: ${pageFontHosts.join(" ")}`,
     `media-src ${lease} data: blob:`,
     `connect-src ${lease}`,
     `frame-src ${lease}`,

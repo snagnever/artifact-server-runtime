@@ -80,8 +80,9 @@ A new version keeps the declaration and the documents.
   only documents where `id` equals `author`.
 - Put `type="button"` on each button and use its `click` event. Review does not
   submit a `<form>`, and `alert`, `confirm`, and `localStorage` do not work.
-- Publish images, fonts, scripts, and styles with the page. Review blocks other
-  hosts for a page with a declaration.
+- Publish images and media with the page. Review blocks other hosts for a page
+  with a declaration. Only Google Fonts and a short list of library hosts work:
+  see the topic `libraries` of `artifact_guide`.
 - For one private note, load it with `personal("notes").get("note")`, where the
   code `not_found` means that no note exists yet. Save it with
   `personal("notes").set("note", {text})`.
