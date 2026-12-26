@@ -108,6 +108,7 @@ const pageErrorCodes = new Map<string, PageErrorCode>([
   ["CONSENT_REQUIRED", "consent_required"],
   ["DATA_ACCESS_DENIED", "access_denied"],
   ["DATA_QUOTA_EXCEEDED", "quota_exceeded"],
+  ["DATA_RATE_LIMITED", "rate_limited"],
   ["DOCUMENT_CONFLICT", "conflict"],
   ["DOCUMENT_NOT_FOUND", "not_found"],
   ["DOCUMENT_TOO_LARGE", "too_large"],

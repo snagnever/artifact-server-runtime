@@ -12,6 +12,7 @@ export const errorCodes = {
   consentRequired: "CONSENT_REQUIRED",
   dataAccessDenied: "DATA_ACCESS_DENIED",
   dataQuotaExceeded: "DATA_QUOTA_EXCEEDED",
+  dataRateLimited: "DATA_RATE_LIMITED",
   dispatchNotFound: "DISPATCH_NOT_FOUND",
   dispatchStateConflict: "DISPATCH_STATE_CONFLICT",
   documentConflict: "DOCUMENT_CONFLICT",
@@ -327,10 +328,20 @@ export class DocumentConflict extends Schema.TaggedError<DocumentConflict>()(
   messageField,
 ) {}
 
-/** A write exceeds the document quota of the artifact. */
+/** A write exceeds the document quota of the artifact or of the installation. */
 export class DataQuotaExceeded extends Schema.TaggedError<DataQuotaExceeded>()(
   "DataQuotaExceeded",
   messageField,
+) {}
+
+/** A principal wrote too often in one artifact during the current minute. */
+export class DataRateLimited extends Schema.TaggedError<DataRateLimited>()(
+  "DataRateLimited",
+  {
+    ...messageField,
+    /** The seconds until the server accepts the writes of the principal again. */
+    retryAfterSeconds: Schema.Int,
+  },
 ) {}
 
 /** One document exceeds the size limit. */
@@ -566,7 +577,9 @@ export class ArtifactRepositoryFailure extends Schema.TaggedError<ArtifactReposi
       "registerAgent",
       "removeExpiredStagedUpload",
       "applyArtifactDocumentBatch",
+      "countArtifactDocumentWrites",
       "findArtifactDocumentBatch",
+      "findInstallationDocumentBytes",
       "findArtifactDocuments",
       "findArtifactDocumentUsage",
       "putArtifactDocument",
@@ -672,6 +685,7 @@ const artifactServerFailureSchema = Schema.Union([
   DocumentConflict,
   DocumentWriteRejected,
   DataQuotaExceeded,
+  DataRateLimited,
   DocumentTooLarge,
   InvalidIdempotencyKey,
   InvalidPagination,

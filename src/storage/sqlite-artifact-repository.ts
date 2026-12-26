@@ -138,6 +138,7 @@ import {
   artifactConsentStatements,
   artifactEmailConsentStatement,
   artifactDocumentBatchStatements,
+  artifactDocumentWriteCountStatement,
   artifactDocumentWriteKeyStatements,
   artifactDocumentCounterStatements,
   artifactDocumentTableStatements,
@@ -2024,6 +2025,9 @@ export class SqliteArtifactRepository implements
           .run(command.artifactId);
         this.#database
           .prepare("DELETE FROM artifact_document_batches WHERE artifact_id = ?")
+          .run(command.artifactId);
+        this.#database
+          .prepare("DELETE FROM artifact_document_write_counts WHERE artifact_id = ?")
           .run(command.artifactId);
         this.#database
           .prepare("DELETE FROM artifact_visitors WHERE artifact_id = ?")
@@ -5397,6 +5401,7 @@ export class SqliteArtifactRepository implements
     }
     this.#database.exec(artifactDocumentTableStatements.join(";\n"));
     this.#database.exec(artifactDocumentBatchStatements.join(";\n"));
+    this.#database.exec(artifactDocumentWriteCountStatement);
     if (
       !this.#tableColumns("artifact_visitors").includes("consent_declaration_hash")
     ) {

@@ -5623,7 +5623,8 @@ requirements:
       behavior: {id: RTM-011-B, description: "Writes below the limits succeed, and writes after the end of the minute succeed again on an installation with several replicas."}
       failure: {id: RTM-011-F, description: "Writes above the rate are refused on every route and tool with a retry time, one principal cannot use the rate of another, and a write above the installation quota changes no document or counter."}
     deployments: *all
-    status: specified
+    status: implementing
+    proof_gap: RTM-011-B passes on two servers with one SQLite database, and RTM-011-F passes over HTTP and MCP on a local installation. The shared contract runs the rate, its minutes, and the installation quota on SQLite, Postgres, and the local D1. A page in Chromium gets the code rate_limited. Live deployments have no evidence.
     depends_on: [RTM-003, RTM-009]
     evidence: []
 

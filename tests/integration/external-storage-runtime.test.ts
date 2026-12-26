@@ -373,7 +373,7 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
         yield* sql.withTransaction(Effect.gen(function*() {
           // Migrations 14 (artifact owners), 15 (artifact runtime), 16
           // (artifact documents), and 19 (document batches) follow review mode, so roll them back first.
-          yield* sql.unsafe("DROP TABLE artifact_document_batches, artifact_documents, artifact_visitors, artifact_runtime_changes, artifact_runtime");
+          yield* sql.unsafe("DROP TABLE artifact_document_write_counts, artifact_document_batches, artifact_documents, artifact_visitors, artifact_runtime_changes, artifact_runtime");
           yield* sql.unsafe("DROP INDEX artifacts_project_owner_active_created");
           yield* sql.unsafe("ALTER TABLE artifacts DROP COLUMN owner_principal_id, DROP COLUMN restricted");
           yield* sql.unsafe("ALTER TABLE idempotency_records DROP COLUMN restricted");
@@ -733,6 +733,7 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
           "ALTER TABLE artifacts DROP COLUMN review_mode",
           "ALTER TABLE artifacts DROP COLUMN project_id CASCADE",
           "ALTER TABLE login_attempts DROP COLUMN nonce",
+          "DROP TABLE artifact_document_write_counts",
           "DROP TABLE artifact_document_batches",
           "DROP TABLE artifact_documents",
           "DROP TABLE artifact_visitors",

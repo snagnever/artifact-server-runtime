@@ -118,6 +118,7 @@ describe("artifact runtime persistence", () => {
     try {
       database.exec(`
         DROP TABLE artifact_document_batches;
+        DROP TABLE artifact_document_write_counts;
         DROP TABLE artifact_documents;
         DROP TABLE artifact_visitors;
         DROP TABLE artifact_runtime_changes;
@@ -139,6 +140,7 @@ describe("artifact runtime persistence", () => {
     try {
       database.exec(`
         DROP TABLE artifact_document_batches;
+        DROP TABLE artifact_document_write_counts;
         DROP TABLE artifact_documents;
         DROP TABLE artifact_visitors;
         ALTER TABLE artifact_runtime DROP COLUMN maximum_document_bytes;
@@ -217,6 +219,7 @@ describe("artifact runtime persistence", () => {
     try {
       database.exec(`
         DROP TABLE artifact_document_batches;
+        DROP TABLE artifact_document_write_counts;
         ALTER TABLE artifact_visitors DROP COLUMN consent_email;
         PRAGMA user_version = 19;
       `);
@@ -246,6 +249,7 @@ describe("artifact runtime persistence", () => {
         ALTER TABLE artifact_documents DROP COLUMN last_write_digest;
         ALTER TABLE artifact_documents DROP COLUMN last_write_key;
         DROP TABLE artifact_document_batches;
+        DROP TABLE artifact_document_write_counts;
         PRAGMA user_version = 18;
       `);
     } finally {database.close();}
@@ -296,7 +300,7 @@ describe("artifact runtime persistence", () => {
       await repository.changeRuntime({...action("declared"), runtime});
       await documents.putDocument(write("first"));
       await documents.putDocument(write("second"));
-      const lowered = {artifactBytes: 1, artifactDocuments: 1};
+      const lowered = {artifactBytes: 1, artifactDocuments: 1, installationBytes: 1};
       await expect(documents.putDocument({
         ...write("first"),
         expectedRevision: 1,

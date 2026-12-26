@@ -168,7 +168,8 @@ A failed promise has an error with one of these codes in `code`:
 | `access_denied` | The access level does not allow the operation. |
 | `not_found` | The document does not exist. |
 | `conflict` | `expectedRevision` is not the current revision, or another confirmation is open. |
-| `quota_exceeded` | The artifact has no space for the write. |
+| `quota_exceeded` | The artifact or the installation has no space for the write. |
+| `rate_limited` | The person made too many writes in this minute. Wait for the next minute. |
 | `too_large` | The document, the file, or the request is too large, or a query in the public viewer must read too many documents. |
 | `invalid_request` | A name, an ID, a value, or an option is not valid. |
 | `failed` | Another failure occurred. |

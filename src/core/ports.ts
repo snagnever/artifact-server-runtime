@@ -789,6 +789,25 @@ export interface ArtifactDocumentCount {
   readonly documentCount: number;
 }
 
+/** The limits that the database checks in the transaction of a write. */
+export type DocumentQuotaLimits = Pick<
+  DocumentLimits,
+  "artifactBytes" | "artifactDocuments" | "installationBytes"
+>;
+
+/** The writes of one principal in one artifact during one minute. */
+export interface DocumentWriteCount {
+  /** The number of the minute since 1970-01-01T00:00:00Z. */
+  readonly minute: number;
+  readonly writes: number;
+}
+
+/** Values used to count writes before the server checks them. */
+export interface CountDocumentWrites extends DocumentWriteCount {
+  readonly artifactId: string;
+  readonly principalId: string;
+}
+
 /**
  * Values used to store one document, if nothing that the caller read has
  * changed since then.
@@ -799,7 +818,7 @@ export interface PutArtifactDocument {
   readonly declarationHash: string;
   /** The revision that the caller read, or null if the document did not exist. */
   readonly expectedRevision: number | null;
-  readonly limits: Pick<DocumentLimits, "artifactBytes" | "artifactDocuments">;
+  readonly limits: DocumentQuotaLimits;
   readonly principalId: string;
   readonly projectId: string;
   readonly sizeBytes: number;
@@ -876,7 +895,7 @@ export interface ApplyDocumentBatch {
   readonly deletions: readonly BatchDocumentDeletion[];
   /** Deletes the receipts of the artifact that are older. */
   readonly expireReceiptsBefore: string;
-  readonly limits: Pick<DocumentLimits, "artifactBytes" | "artifactDocuments">;
+  readonly limits: DocumentQuotaLimits;
   readonly principalId: string;
   readonly projectId: string;
   readonly receipt: DocumentBatchReceipt;
@@ -915,6 +934,12 @@ export interface ArtifactDataRepository {
   applyDocumentBatch(command: ApplyDocumentBatch): Promise<number | null>;
   countDocuments(area: DocumentArea): Promise<readonly ArtifactDocumentCount[]>;
   /**
+   * Add writes to the count of one principal in the current minute, and return
+   * the new count. Returns null if the artifact never had a declaration. If the
+   * clock of another server is ahead, the count can be of the next minute.
+   */
+  countDocumentWrites(command: CountDocumentWrites): Promise<DocumentWriteCount | null>;
+  /**
    * Delete one document. Returns false, and changes nothing, if the document or
    * the declaration changed after the caller read them.
    */
@@ -934,6 +959,8 @@ export interface ArtifactDataRepository {
     addresses: readonly DocumentAddress[],
   ): Promise<readonly (StoredDocument | null)[]>;
   findDocumentUsage(artifactId: string): Promise<DocumentUsage>;
+  /** Read the total size of the documents of all artifacts. */
+  findInstallationBytes(): Promise<number>;
   /** List every person whose last answer accepted exactly this declaration. */
   listAcceptedVisitors(
     artifactId: string,

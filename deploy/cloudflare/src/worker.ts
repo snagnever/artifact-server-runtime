@@ -69,8 +69,10 @@ export interface WorkerEnvironment {
   readonly ARTIFACT_SERVER_CLOUDFLARE_ARTIFACTS_NAMESPACE?: string;
   readonly ARTIFACT_SERVER_D1_DATABASE: D1Database;
   readonly ARTIFACT_SERVER_DOCUMENT_COUNT_LIMIT?: string | number;
+  readonly ARTIFACT_SERVER_DOCUMENT_INSTALLATION_LIMIT_BYTES?: string | number;
   readonly ARTIFACT_SERVER_DOCUMENT_SIZE_LIMIT_BYTES?: string | number;
   readonly ARTIFACT_SERVER_DOCUMENT_TOTAL_LIMIT_BYTES?: string | number;
+  readonly ARTIFACT_SERVER_DOCUMENT_WRITES_PER_MINUTE?: string | number;
   readonly ARTIFACT_SERVER_INSTALLATION_ID: string;
   readonly ARTIFACT_SERVER_OIDC_AUTO_ADMIT?: string;
   readonly ARTIFACT_SERVER_OIDC_ALLOWED_EMAIL_DOMAINS?: string;

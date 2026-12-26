@@ -42,6 +42,7 @@ export type PageErrorCode =
   | "not_declared"
   | "not_found"
   | "quota_exceeded"
+  | "rate_limited"
   | "too_large"
   | "unavailable";
 

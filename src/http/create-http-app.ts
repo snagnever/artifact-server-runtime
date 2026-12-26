@@ -3120,6 +3120,9 @@ export function createHttpApp(
       if (response.status === 401) {
         headers.set("Cache-Control", "private, no-store");
       }
+      if (response.retryAfterSeconds !== null) {
+        headers.set("Retry-After", String(response.retryAfterSeconds));
+      }
       if (error._tag === "AuthenticationRequired") {
         headers.set(
           "WWW-Authenticate",

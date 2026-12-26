@@ -21,6 +21,7 @@ import {
   type BatchWriteUsage,
   batchWriteValue,
   type DocumentBatchResult,
+  type DocumentSpace,
   documentValueBytes,
   findQuotaExcess,
   parseBatch,
@@ -74,6 +75,7 @@ import {
   ConsentRequired,
   DataAccessDenied,
   type DataQuotaExceeded,
+  DataRateLimited,
   DocumentConflict,
   DocumentNotFound,
   DocumentTooLarge,
@@ -95,7 +97,9 @@ import type {
   ApplyDocumentBatch,
   ArtifactDocumentCount,
   ArtifactDocumentPage,
+  CountDocumentWrites,
   DeleteArtifactDocument,
+  DocumentWriteCount,
   IdGenerator,
   ListArtifactDocuments,
   PutArtifactDocument,
@@ -122,6 +126,8 @@ const maximumPublicQueryReads = 4;
  */
 const maximumAttempts = 8;
 const firstPauseMilliseconds = 5;
+
+const millisecondsPerMinute = 60_000;
 
 interface ArtifactSelection {
   readonly artifactId: string;
@@ -254,6 +260,9 @@ export interface ArtifactDataDependencies {
     readonly countDocuments: (
       area: DocumentArea,
     ) => Effect.Effect<readonly ArtifactDocumentCount[], ArtifactRepositoryFailure>;
+    readonly countDocumentWrites: (
+      command: CountDocumentWrites,
+    ) => Effect.Effect<DocumentWriteCount | null, ArtifactRepositoryFailure>;
     readonly deleteDocument: (
       command: DeleteArtifactDocument,
     ) => Effect.Effect<boolean, ArtifactRepositoryFailure>;
@@ -272,6 +281,10 @@ export interface ArtifactDataDependencies {
     readonly findDocumentUsage: (
       artifactId: string,
     ) => Effect.Effect<DocumentUsage, ArtifactRepositoryFailure>;
+    readonly findInstallationBytes: () => Effect.Effect<
+      number,
+      ArtifactRepositoryFailure
+    >;
     readonly findRuntime: (
       projectId: string,
       artifactId: string,
@@ -305,7 +318,10 @@ export type PublicDataFailure =
   | RuntimeNotDeclared;
 
 /** Expected failures of a change to one document. */
-export type DocumentChangeFailure = ArtifactDataFailure | DocumentConflict;
+export type DocumentChangeFailure =
+  | ArtifactDataFailure
+  | DataRateLimited
+  | DocumentConflict;
 
 interface ArtifactDataOperations {
   /**
@@ -424,7 +440,7 @@ function makeArtifactDataService(
 
   const requireChangeableArtifact = Effect.fn(
     "ArtifactDataService.requireChangeableArtifact",
-  )(function*(command: ArtifactSelection) {
+  )(function*(command: ArtifactSelection, writes: number) {
     const {artifact, project} = yield* requireReadableArtifact(command);
     yield* authorization.requireDocumentWrite(command.principal);
     if (project.archivedAt !== null) {
@@ -432,7 +448,33 @@ function makeArtifactDataService(
         message: "The project is archived and cannot accept new work.",
       });
     }
+    yield* requireWriteRate(command, writes);
     return artifact;
+  });
+
+  /**
+   * Count the writes of a request, and refuse them above the limit of the
+   * minute. A write that the server refuses later also counts.
+   */
+  const requireWriteRate = Effect.fnUntraced(function*(
+    {artifactId, principal}: ArtifactSelection,
+    writes: number,
+  ) {
+    const now = DateTime.toEpochMillis(yield* dependencies.clock.now);
+    const counted = yield* repository.countDocumentWrites({
+      artifactId,
+      minute: Math.floor(now / millisecondsPerMinute),
+      principalId: principal.id,
+      writes,
+    });
+    if (counted === null || counted.writes <= limits.writesPerMinute) return;
+    const nextMinute = (counted.minute + 1) * millisecondsPerMinute;
+    const retryAfterSeconds = Math.ceil((nextMinute - now) / 1000);
+    yield* new DataRateLimited({
+      message:
+        `One person or service key can make ${limits.writesPerMinute} writes per minute in an artifact. Try again in ${retryAfterSeconds} seconds.`,
+      retryAfterSeconds,
+    });
   });
 
   /** Read the declaration, and refuse a page that the person did not accept. */
@@ -682,7 +724,7 @@ function makeArtifactDataService(
 
   const writeDocument = Effect.fn("ArtifactDataService.writeDocument")(
     function*(command: WriteDocumentCommand) {
-      const artifact = yield* requireChangeableArtifact(command);
+      const artifact = yield* requireChangeableArtifact(command, 1);
       yield* requireExpectedRevision(command);
       const address = yield* selectDocument(command);
       const value = yield* parseDocumentValue(command.value);
@@ -830,10 +872,23 @@ function makeArtifactDataService(
     return {address, permissions, write} satisfies AdmittedWrite;
   });
 
+  /** Calculate the space that the two quotas leave for one artifact. */
+  const findSpace = Effect.fnUntraced(function*(artifactId: string) {
+    const usage = yield* repository.findDocumentUsage(artifactId);
+    const installationBytes = yield* repository.findInstallationBytes();
+    return {
+      bytes: Math.min(
+        limits.artifactBytes - usage.documentBytes,
+        limits.installationBytes - installationBytes,
+      ),
+      documents: limits.artifactDocuments - usage.documentCount,
+    } satisfies DocumentSpace;
+  });
+
   const applyBatch = Effect.fn("ArtifactDataService.applyBatch")(
     function*(command: ApplyBatchCommand) {
       const {artifactId, principal, writes} = command;
-      const artifact = yield* requireChangeableArtifact(command);
+      const artifact = yield* requireChangeableArtifact(command, writes.length);
       const idempotencyKey = yield* parseIdempotencyKey(command.idempotencyKey);
       yield* parseBatch(writes);
       const inputDigest = batchDigest(writes);
@@ -881,10 +936,8 @@ function makeArtifactDataService(
           visitorId: dependencies.ids.visitorId(),
         }).pipe(
           Effect.catchTag("DataQuotaExceeded", (failure) =>
-            Effect.flatMap(repository.findDocumentUsage(artifactId), (usage) =>
-              Effect.fail(
-                rejectWrite(findQuotaExcess(prepared, usage, limits))(failure),
-              ))),
+            Effect.flatMap(findSpace(artifactId), (space) =>
+              Effect.fail(rejectWrite(findQuotaExcess(prepared, space))(failure)))),
         );
         return firstRevision === null
           ? null
@@ -896,7 +949,7 @@ function makeArtifactDataService(
   const deleteDocument = Effect.fn("ArtifactDataService.deleteDocument")(
     function*(command: ChangeDocumentCommand) {
       const {principal} = command;
-      const artifact = yield* requireChangeableArtifact(command);
+      const artifact = yield* requireChangeableArtifact(command, 1);
       yield* requireExpectedRevision(command);
       const address = yield* selectDocument(command);
       return yield* untilApplied(Effect.gen(function*() {

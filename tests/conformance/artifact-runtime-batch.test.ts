@@ -1,4 +1,3 @@
-import {spawn} from "node:child_process";
 import {mkdtemp, rm, writeFile} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import path from "node:path";
@@ -20,8 +19,8 @@ import {
   startTestServer,
   type TestInstallation,
 } from "../support/runtime-harness.js";
+import {runSourceCli} from "../support/source-cli.js";
 
-const repositoryRoot = path.resolve(import.meta.dirname, "../..");
 const declaration = {
   data: {
     collections: {
@@ -126,7 +125,7 @@ describe("batches of artifact documents", () => {
     })).structured;
 
   const importDirectory = (actor: KeyActor, ...options: readonly string[]) =>
-    runCli(
+    runSourceCli(
       [
         "data",
         "import",
@@ -312,35 +311,3 @@ describe("batches of artifact documents", () => {
     expect(await read("board", "rules")).toMatchObject({error: {code: "DOCUMENT_NOT_FOUND"}});
   });
 });
-
-function runCli(
-  commandArguments: readonly string[],
-  token: string,
-): Promise<{
-  readonly exitCode: number;
-  readonly stderr: string;
-  readonly stdout: string;
-}> {
-  return new Promise((resolve, reject) => {
-    const child = spawn(
-      path.join(repositoryRoot, "node_modules/.bin/tsx"),
-      [path.join(repositoryRoot, "src/cli/main.ts"), ...commandArguments],
-      {
-        env: {...process.env, ARTIFACT_SERVER_API_TOKEN: token},
-        stdio: ["ignore", "pipe", "pipe"],
-      },
-    );
-    const stdout: Uint8Array[] = [];
-    const stderr: Uint8Array[] = [];
-    child.stdout.on("data", (chunk: Buffer) => stdout.push(chunk));
-    child.stderr.on("data", (chunk: Buffer) => stderr.push(chunk));
-    child.on("error", reject);
-    child.on("close", (exitCode) => {
-      resolve({
-        exitCode: exitCode ?? -1,
-        stderr: Buffer.concat(stderr).toString("utf8"),
-        stdout: Buffer.concat(stdout).toString("utf8"),
-      });
-    });
-  });
-}

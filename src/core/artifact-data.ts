@@ -102,7 +102,7 @@ export const consentStates = {
 /** One state of the consent of one caller. */
 export type ConsentState = (typeof consentStates)[keyof typeof consentStates];
 
-/** The limits that the operator sets for the documents of each artifact. */
+/** The limits that the operator sets for documents. */
 export interface DocumentLimits {
   /** The largest total size of all documents of one artifact, in bytes. */
   readonly artifactBytes: number;
@@ -110,6 +110,10 @@ export interface DocumentLimits {
   readonly artifactDocuments: number;
   /** The largest size of one document, in bytes. */
   readonly documentBytes: number;
+  /** The largest total size of all documents of the installation, in bytes. */
+  readonly installationBytes: number;
+  /** The writes of one principal in one artifact in each minute. */
+  readonly writesPerMinute: number;
 }
 
 /** The limits of an installation that sets no other values. */
@@ -117,12 +121,15 @@ export const defaultDocumentLimits: DocumentLimits = {
   artifactBytes: 100 * 1024 * 1024,
   artifactDocuments: 25_000,
   documentBytes: 256 * 1024,
+  installationBytes: 10 * 1024 ** 3,
+  writesPerMinute: 300,
 };
 
 /** The default limits on Cloudflare, where one D1 database holds at most 10 GB. */
 export const cloudflareDocumentLimits: DocumentLimits = {
   ...defaultDocumentLimits,
   artifactBytes: 10 * 1024 * 1024,
+  installationBytes: 250 * 1024 * 1024,
 };
 
 /** What the documents of one artifact use of its quota. */

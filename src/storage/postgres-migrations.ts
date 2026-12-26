@@ -866,6 +866,21 @@ const addArtifactDocumentBatches = Effect.gen(function*() {
   )`;
 });
 
+/** Count the writes of each principal in each artifact in the last minute. */
+const addArtifactDocumentWriteCounts = Effect.gen(function*() {
+  const sql = yield* SqlClient;
+  yield* sql`CREATE TABLE artifact_document_write_counts (
+    installation_id TEXT NOT NULL,
+    artifact_id TEXT NOT NULL,
+    principal_id TEXT NOT NULL,
+    minute BIGINT NOT NULL,
+    write_count BIGINT NOT NULL CHECK (write_count >= 0),
+    PRIMARY KEY (installation_id, artifact_id, principal_id),
+    FOREIGN KEY (installation_id, artifact_id)
+      REFERENCES artifact_runtime(installation_id, artifact_id)
+  )`;
+});
+
 const migrationLoader = Migrator.fromRecord({
   "0001_initial_shared_schema": initialSchema,
   "0002_project_scoped_artifacts": addProjectScope,
@@ -887,10 +902,11 @@ const migrationLoader = Migrator.fromRecord({
   "0018_artifact_document_write_key": addArtifactDocumentWriteKey,
   "0019_artifact_email_consent": addArtifactEmailConsent,
   "0020_artifact_document_batches": addArtifactDocumentBatches,
+  "0021_artifact_document_write_counts": addArtifactDocumentWriteCounts,
 });
 
 /** Schema revision required by this Artifact Server build. */
-export const requiredPostgresSchemaVersion = 20;
+export const requiredPostgresSchemaVersion = 21;
 
 /** Migration compatibility observed without changing Postgres. */
 export interface PostgresMigrationStatus {
@@ -1005,6 +1021,9 @@ export const readPostgresMigrationStatus = Effect.gen(function*() {
   }, {
     migration_id: 20,
     name: "artifact_document_batches",
+  }, {
+    migration_id: 21,
+    name: "artifact_document_write_counts",
   }] as const;
   const observedRequiredHistory = rows.filter(
     (row) => row.migration_id <= requiredPostgresSchemaVersion,
