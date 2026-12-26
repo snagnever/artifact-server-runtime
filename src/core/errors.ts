@@ -12,6 +12,7 @@ export const errorCodes = {
   consentRequired: "CONSENT_REQUIRED",
   dataAccessDenied: "DATA_ACCESS_DENIED",
   dataQuotaExceeded: "DATA_QUOTA_EXCEEDED",
+  dataRateLimited: "DATA_RATE_LIMITED",
   dispatchNotFound: "DISPATCH_NOT_FOUND",
   dispatchStateConflict: "DISPATCH_STATE_CONFLICT",
   documentConflict: "DOCUMENT_CONFLICT",
@@ -24,6 +25,8 @@ export const errorCodes = {
   fileAlreadyExists: "FILE_ALREADY_EXISTS",
   fileNotEditable: "FILE_NOT_EDITABLE",
   fileNotFound: "FILE_NOT_FOUND",
+  folderAlreadyExists: "FOLDER_ALREADY_EXISTS",
+  folderNotFound: "FOLDER_NOT_FOUND",
   idempotencyConflict: "IDEMPOTENCY_CONFLICT",
   identityAdmissionDenied: "IDENTITY_ADMISSION_DENIED",
   identityConflict: "IDENTITY_CONFLICT",
@@ -35,6 +38,7 @@ export const errorCodes = {
   invalidRuntimeDeclaration: "INVALID_RUNTIME_DECLARATION",
   invalidDispatch: "INVALID_DISPATCH",
   invalidDocument: "INVALID_DOCUMENT",
+  libraryLimitReached: "LIBRARY_LIMIT_REACHED",
   invalidInput: "INVALID_INPUT",
   invalidLinkPath: "INVALID_LINK_PATH",
   invalidManifestPath: "INVALID_MANIFEST_PATH",
@@ -221,6 +225,30 @@ export class FileNotEditable extends Schema.TaggedError<FileNotEditable>()(
   messageField,
 ) {}
 
+/** The project has no folder with this ID. */
+export class FolderNotFound extends Schema.TaggedError<FolderNotFound>()(
+  "FolderNotFound",
+  messageField,
+) {}
+
+/** Another folder of the project has this name, without regard to case. */
+export class FolderNameTaken extends Schema.TaggedError<FolderNameTaken>()(
+  "FolderNameTaken",
+  messageField,
+) {}
+
+/** A folder name is empty, is too long, or has control characters. */
+export class InvalidFolderName extends Schema.TaggedError<InvalidFolderName>()(
+  "InvalidFolderName",
+  messageField,
+) {}
+
+/** A project has the maximum of folders, or a person the maximum of pins. */
+export class LibraryLimitReached extends Schema.TaggedError<LibraryLimitReached>()(
+  "LibraryLimitReached",
+  messageField,
+) {}
+
 /** Files, edits, or a file range that an agent sent break a documented rule. */
 export class InvalidFileInput extends Schema.TaggedError<InvalidFileInput>()(
   "InvalidFileInput",
@@ -329,10 +357,20 @@ export class DocumentConflict extends Schema.TaggedError<DocumentConflict>()(
   messageField,
 ) {}
 
-/** A write exceeds the document quota of the artifact. */
+/** A write exceeds the document quota of the artifact or of the installation. */
 export class DataQuotaExceeded extends Schema.TaggedError<DataQuotaExceeded>()(
   "DataQuotaExceeded",
   messageField,
+) {}
+
+/** A principal wrote too often in one artifact during the current minute. */
+export class DataRateLimited extends Schema.TaggedError<DataRateLimited>()(
+  "DataRateLimited",
+  {
+    ...messageField,
+    /** The seconds until the server accepts the writes of the principal again. */
+    retryAfterSeconds: Schema.Int,
+  },
 ) {}
 
 /** The server does not store a file with this content. */
@@ -568,6 +606,14 @@ export class ArtifactRepositoryFailure extends Schema.TaggedError<ArtifactReposi
       "listArtifactActions",
       "listArtifactAcceptedVisitors",
       "listArtifactDocuments",
+      "createFolder",
+      "deleteFolder",
+      "findArtifactPlacement",
+      "findFolder",
+      "listFolders",
+      "moveArtifact",
+      "renameFolder",
+      "setArtifactPin",
       "listUploadedFiles",
       "reserveUploadedFile",
       "listArtifacts",
@@ -586,7 +632,9 @@ export class ArtifactRepositoryFailure extends Schema.TaggedError<ArtifactReposi
       "registerAgent",
       "removeExpiredStagedUpload",
       "applyArtifactDocumentBatch",
+      "countArtifactDocumentWrites",
       "findArtifactDocumentBatch",
+      "findInstallationDocumentBytes",
       "findArtifactDocuments",
       "findArtifactDocumentUsage",
       "putArtifactDocument",
@@ -692,6 +740,7 @@ const artifactServerFailureSchema = Schema.Union([
   DocumentConflict,
   DocumentWriteRejected,
   DataQuotaExceeded,
+  DataRateLimited,
   DocumentTooLarge,
   FileRefused,
   FileTooLarge,
@@ -716,6 +765,10 @@ const artifactServerFailureSchema = Schema.Union([
   VersionNotFound,
   FileNotFound,
   FileAlreadyExists,
+  FolderNameTaken,
+  FolderNotFound,
+  InvalidFolderName,
+  LibraryLimitReached,
   FileNotEditable,
   InvalidFileInput,
   TextNotFound,

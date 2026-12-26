@@ -1,6 +1,6 @@
 # Artifact runtime capabilities
 
-**Status:** Queries (`RTM-008`), batches (`RTM-009`), version 2 of the declaration (`RTM-013`), the person (`RTM-014`), downloads and the interface (`RTM-015`), the device (`RTM-016`), and uploaded files (`RTM-017`) are implemented. Each other requirement of this document is specified.
+**Status:** Queries (`RTM-008`), batches (`RTM-009`), the write rate and the installation quota (`RTM-011`), version 2 of the declaration (`RTM-013`), the person (`RTM-014`), downloads and the interface (`RTM-015`), the device (`RTM-016`), and uploaded files (`RTM-017`) are implemented. Each other requirement of this document is specified.
 **Owner:** Artifact runtime
 **Companion documents:** [Artifact runtime data](./artifact-runtime-spec.md), [Agent tools](./agent-tools-spec.md), [Conformance ledger](./conformance.yml), [Decision 0039](./decisions/0039-agent-text-tools-and-page-capabilities.md)
 
@@ -97,9 +97,11 @@ A read, a write, or `data_rules` accepts `asRole` with `member` or `public`. The
 | Writes per minute for one principal in one artifact | 300 | `ARTIFACT_SERVER_DOCUMENT_WRITES_PER_MINUTE` |
 | Total size for the installation | 10 GiB, and 250 MiB on Cloudflare | `ARTIFACT_SERVER_DOCUMENT_INSTALLATION_LIMIT_BYTES` |
 
-- Each entry of a batch is one write. A refused write also counts.
-- A write above the rate fails with `DATA_RATE_LIMITED`, HTTP 429, a `Retry-After` header, and the page code `rate_limited`.
-- The database keeps the count of each minute, so several replicas use one limit.
+- Each entry of a batch is one write. A deletion is a write. A refused write also counts.
+- The lowest value of the rate is 50, because a batch can have 50 writes.
+- A write above the rate fails with `DATA_RATE_LIMITED`, HTTP 429, a `Retry-After` header, and the page code `rate_limited`. The error has the same time in `retryAfterSeconds`. A batch above the rate changes nothing.
+- The database keeps the count of each minute, so several replicas use one limit. If the clock of one replica is already in the next minute, the other replicas also use that minute.
+- `artifactserver data import` waits for the retry time and then sends the same batch again.
 - A write above the installation quota fails with `DATA_QUOTA_EXCEEDED`. The server compares the sum of the artifact counters in the transaction of the write. Writes that run at the same time in different artifacts can exceed the limit by their own size.
 
 ### Live updates

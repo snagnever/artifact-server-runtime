@@ -85,6 +85,30 @@ Use the upload plan for a file that already exists on disk, for a binary file, a
 
 `artifact_copy_files` uses the stored bytes again, so it also works for images and large files. The target keeps its other files. A target path that exists fails with `FILE_ALREADY_EXISTS`, unless the call has `replace: true`. The caller needs `artifact:read` for the source and `artifact:publish:any` for the target.
 
+### Find and organize artifacts
+
+`artifact_list` accepts these filters. All filters apply together, before pagination:
+
+| Filter | Result |
+| --- | --- |
+| `query` | Artifacts with this text in the name, or with this complete tag. The search ignores case. |
+| `tag` | Artifacts with this tag. |
+| `folderId` | Artifacts of one folder. `folder_list` returns the IDs. |
+| `pinned` | `true` for only your pinned artifacts, `false` for only the others. |
+
+To read the next page, send `nextCursor` as `cursor` with the same filters. The cursor of another search fails with `INVALID_INPUT`.
+
+| Tool | Use |
+| --- | --- |
+| `folder_list` | List the folders of a project, with the number of artifacts that the caller can read. |
+| `folder_create` | Create a folder. The name has 1 to 80 characters and is unique in the project. |
+| `folder_rename` | Change the name of a folder. |
+| `folder_delete` | Delete a folder. Its artifacts stay and are then in no folder. |
+| `artifact_set_folder` | Put an artifact in a folder, or in no folder with `folderId: null`. |
+| `artifact_set_pinned` | Pin an artifact for the caller, or remove the pin. |
+
+An artifact is in at most one folder. A folder does not change who can read an artifact, and each member can see its name. Other people do not see your pins. A change of folders needs `artifact:publish:any`. In Review, open **Details** to change the folder or the pin, and use the filter of the catalog to select a folder or the pinned artifacts.
+
 ### Set the runtime declaration
 
 `artifact_set_runtime` sets, replaces, or removes the runtime declaration of an artifact. The declaration names shared collections with their access levels, and it can enable a personal area. Only the artifact's owner, an administrator, or a service key with `artifact:manage:any` can change it. `artifact_get` returns the declaration, its hash, and the use of the document quota. People in a browser session can read and write documents through the HTTP API after they accept the declaration. A page in Review can use the documents of its artifact with the script `/.artifactserver/runtime.js`. A person without an account can read `public` collections through the public link. See [Page data](./page-data.md). The HTTP equivalent is `PUT /api/v1/artifacts/:artifactId/runtime`. See the [artifact runtime specification](../project/spec/artifact-runtime-spec.md).
@@ -163,9 +187,10 @@ opens its raw immutable content. Agents should hand people the Review URL.
 | --- | --- |
 | Discovery | `artifact_capabilities` |
 | Projects | `project_list`, `project_create`, `project_rename`, `project_archive`, `project_unarchive` |
+| Folders | `folder_list`, `folder_create`, `folder_rename`, `folder_delete` |
 | Artifacts | `artifact_list`, `artifact_get`, `artifact_open`, `artifact_version_list`, `artifact_diff` |
 | Publication | `artifact_create_upload`, `artifact_commit_upload`, `artifact_publish_text`, `artifact_edit_text`, `artifact_copy_files` |
-| Management | `artifact_set_visibility`, `artifact_set_tags`, `artifact_set_review_mode`, `artifact_set_runtime`, `artifact_restore_version`, `artifact_delete` |
+| Management | `artifact_set_visibility`, `artifact_set_tags`, `artifact_set_folder`, `artifact_set_pinned`, `artifact_set_review_mode`, `artifact_set_runtime`, `artifact_restore_version`, `artifact_delete` |
 | Documents | `data_list`, `data_get`, `data_query`, `data_write`, `data_batch`, `data_replace_text`, `data_delete`, `data_profiles` |
 | Uploaded files | `file_upload`, `file_list`, `file_read`, `file_copy`, `file_delete` |
 | Comments | `comment_list`, `comment_get`, `comment_create`, `comment_reply`, `comment_update`, `comment_resolve`, `comment_delete` |

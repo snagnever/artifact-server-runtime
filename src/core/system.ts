@@ -61,6 +61,10 @@ export class SystemIdGenerator implements IdGenerator {
   }
 
   /** Create one opaque identity for a principal in one artifact. */
+  folderId(): string {
+    return `fld_${randomUUID()}`;
+  }
+
   visitorId(): string {
     return `vis_${randomUUID()}`;
   }

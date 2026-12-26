@@ -5530,7 +5530,8 @@ requirements:
       behavior: {id: AGT-005-B, description: "A search finds an artifact that is not on the first page of the unfiltered list, and its cursor continues the same search."}
       failure: {id: AGT-005-F, description: "A search never returns or counts a restricted artifact that the caller cannot read, and a cursor of another search is refused."}
     deployments: *all
-    status: specified
+    status: implementing
+    proof_gap: AGT-005-B and AGT-005-F pass over MCP on a local installation with SQLite. The same filters pass a storage contract on Postgres and on the local D1. Live deployments have no evidence.
     depends_on: [ART-008, VIS-002, MCP-009]
     evidence: []
 
@@ -5543,7 +5544,8 @@ requirements:
       behavior: {id: AGT-006-B, description: "A member creates a folder and moves an artifact into it through MCP and the browser; a new version and a restore keep the folder; a pin of one person does not appear for another person."}
       failure: {id: AGT-006-F, description: "Deletion of a folder deletes no artifact, a folder of another project is refused, a folder count does not reveal a restricted artifact, and a folder never changes who can read an artifact."}
     deployments: *all
-    status: specified
+    status: implementing
+    proof_gap: AGT-006-B and AGT-006-F pass over MCP and HTTP on a local installation with SQLite, and a Chromium test changes folders and pins in Review. The storage contract also passes on Postgres and on the local D1. Live deployments have no evidence.
     depends_on: [PRJ-003, SCP-008, ART-008, VIS-002]
     evidence: []
 
@@ -5623,7 +5625,8 @@ requirements:
       behavior: {id: RTM-011-B, description: "Writes below the limits succeed, and writes after the end of the minute succeed again on an installation with several replicas."}
       failure: {id: RTM-011-F, description: "Writes above the rate are refused on every route and tool with a retry time, one principal cannot use the rate of another, and a write above the installation quota changes no document or counter."}
     deployments: *all
-    status: specified
+    status: implementing
+    proof_gap: RTM-011-B passes on two servers with one SQLite database, and RTM-011-F passes over HTTP and MCP on a local installation. The shared contract runs the rate, its minutes, and the installation quota on SQLite, Postgres, and the local D1. A page in Chromium gets the code rate_limited. Live deployments have no evidence.
     depends_on: [RTM-003, RTM-009]
     evidence: []
 

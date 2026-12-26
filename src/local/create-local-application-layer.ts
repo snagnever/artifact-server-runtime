@@ -41,6 +41,9 @@ import {
   ArtifactManagementService,
 } from "../application/artifact-management.js";
 import type {ArtifactDataService} from "../application/artifact-data.js";
+import type {ArtifactLibraryService} from "../application/artifact-library.js";
+import type {ArtifactLibraryRepository} from "../core/artifact-library.js";
+import {createArtifactLibraryLayer} from "./create-artifact-library-layer.js";
 import {createArtifactDataLayer} from "./create-artifact-data-layer.js";
 import {createPageCapabilityLayer} from "./create-page-capability-layer.js";
 import type {ArtifactCapabilityService} from "../application/artifact-capability.js";
@@ -193,6 +196,8 @@ export interface ApplicationAdapters {
   readonly documentLimits?: DocumentLimits;
   /** Persistence for the documents of artifacts. */
   readonly documents: ArtifactDataRepository;
+  /** Persistence for folders and pins. */
+  readonly library: ArtifactLibraryRepository;
   /** Persistence for the records of uploaded files. */
   readonly files: UploadedFileRepository;
   readonly ids: IdGenerator;
@@ -250,6 +255,7 @@ export function createApplicationLayer(
   | AgentDispatchService
   | ArtifactCapabilityService
   | ArtifactDataService
+  | ArtifactLibraryService
   | ArtifactPeopleService
   | UploadedFileService
   | AuthenticationService
@@ -603,6 +609,11 @@ export function createApplicationLayer(
             projectId: artifact.projectId,
           }),
           catch: (cause) => repositoryFailure("listArtifactActions", cause),
+        }),
+      findFolder: (projectId, folderId) =>
+        Effect.tryPromise({
+          try: () => adapters.library.findFolder(projectId, folderId),
+          catch: (cause) => repositoryFailure("findFolder", cause),
         }),
       listArtifacts: (command) =>
         Effect.tryPromise({
@@ -1311,6 +1322,13 @@ export function createApplicationLayer(
   const comparisonLayer = CompareArtifactService.layer(
     comparisonDependencies,
   ).pipe(Layer.provideMerge(Layer.mergeAll(policyLayer, projectLayer)));
+  const libraryLayer = createArtifactLibraryLayer({
+    clock: adapters.clock,
+    ids: adapters.ids,
+    library: adapters.library,
+  }).pipe(
+    Layer.provideMerge(Layer.mergeAll(policyLayer, projectLayer)),
+  );
   const fileLayer = ArtifactFileService.layer({
     blobs: {readRange: readStoredRange},
   }).pipe(
@@ -1328,6 +1346,7 @@ export function createApplicationLayer(
     dataLayer,
     dispatchLayer,
     fileLayer,
+    libraryLayer,
     identityLayer,
     interactiveLoginLayer,
     stagedLayer,

@@ -42,3 +42,11 @@ export function restrictedScopeParameters(
   if (scope.kind === "owned") return [0, scope.principalId];
   return [0, null];
 }
+
+/** Bind values for `(? IS NULL OR pinned = ?)`. */
+export function pinnedFilterParameters(
+  pinned: boolean | null,
+): readonly [number | null, number | null] {
+  const flag = pinned === null ? null : Number(pinned);
+  return [flag, flag];
+}

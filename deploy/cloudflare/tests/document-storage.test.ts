@@ -10,6 +10,8 @@ import {
   ArtifactDataFixture,
   browserPerson,
 } from "../../../tests/support/artifact-data.js";
+import {defineArtifactLibraryContract} from
+  "../../../tests/support/artifact-library-contract.js";
 import {defineArtifactDocumentContract} from
   "../../../tests/support/artifact-document-contract.js";
 import {defineUploadedFileContract} from
@@ -19,6 +21,8 @@ import {
   type DocumentStorage,
   type StoredRow,
 } from "../../../tests/support/document-storage.js";
+import {createD1ArtifactLibraryRepository} from
+  "../src/d1-artifact-library-repository.js";
 import {createD1ArtifactDataRepository} from "../src/d1-artifact-data-repository.js";
 import {createD1ArtifactRepository} from "../src/d1-artifact-repository.js";
 import {createD1UploadedFileRepository} from "../src/d1-uploaded-file-repository.js";
@@ -61,6 +65,7 @@ async function openD1DocumentStorage(): Promise<D1DocumentStorage> {
       documents: createD1ArtifactDataRepository(database),
       files: createD1UploadedFileRepository(database),
       identityRepository: createD1IdentityRepository(database),
+      library: createD1ArtifactLibraryRepository(database),
       repository: createD1ArtifactRepository(database, documentInstallationId),
     }),
     database,
@@ -72,6 +77,11 @@ async function openD1DocumentStorage(): Promise<D1DocumentStorage> {
 }
 
 defineArtifactDocumentContract({
+  name: "Cloudflare D1",
+  openStorage: openD1DocumentStorage,
+});
+
+defineArtifactLibraryContract({
   name: "Cloudflare D1",
   openStorage: openD1DocumentStorage,
 });
@@ -219,6 +229,7 @@ it("RTM-005: a document of a D1 database from before the last write key keeps it
       "ALTER TABLE artifact_documents DROP COLUMN last_write_digest",
       "ALTER TABLE artifact_documents DROP COLUMN last_write_key",
       "DROP TABLE artifact_document_batches",
+      "DROP TABLE artifact_document_write_counts",
       "ALTER TABLE artifact_visitors DROP COLUMN consent_email",
       "UPDATE artifact_server_schema SET version = 15 WHERE component = 'runtime'",
     ].map((statement) => storage.database.prepare(statement)));

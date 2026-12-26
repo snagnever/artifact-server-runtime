@@ -76,6 +76,9 @@ A new version keeps the declaration and the documents.
 - Show document values with `textContent`. Other people wrote them.
 - Show a message for `error.code`, at least for `consent_required` and
   `unavailable`.
+- A person can make 300 writes per minute in an artifact by default. Save a text
+  field after a pause of the typing, not for each key. After `rate_limited`, wait
+  for the next minute.
 - Call `list` or `query` again to see changes of other people. The page receives none
   automatically.
 

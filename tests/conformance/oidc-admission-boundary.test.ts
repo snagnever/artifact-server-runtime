@@ -12,6 +12,7 @@ import {SystemClock, SystemIdGenerator} from "../../src/core/system.js";
 import {createLocalApplicationLayer} from "../../src/local/create-local-application-layer.js";
 import {LocalBlobStore} from "../../src/storage/local-blob-store.js";
 import {LocalStagingStore} from "../../src/storage/local-staging-store.js";
+import {SqliteArtifactLibraryStorage} from "../../src/storage/sqlite-artifact-library-repository.js";
 import {SqliteUploadedFileRepository} from "../../src/storage/sqlite-uploaded-file-repository.js";
 import {SqliteArtifactDataRepository} from "../../src/storage/sqlite-artifact-data-repository.js";
 import {SqliteArtifactRepository} from "../../src/storage/sqlite-artifact-repository.js";
@@ -32,6 +33,7 @@ const memberIdentity: ExternalIdentity = {
 describe("OIDC admission provider and credential boundaries", () => {
   let dataDirectory: string;
   let documents: SqliteArtifactDataRepository;
+  let library: SqliteArtifactLibraryStorage;
   let files: SqliteUploadedFileRepository;
   let repository: SqliteArtifactRepository;
   let identityRepository: SqliteIdentityRepository;
@@ -42,6 +44,7 @@ describe("OIDC admission provider and credential boundaries", () => {
     const databasePath = path.join(dataDirectory, "artifact-server.db");
     repository = new SqliteArtifactRepository(databasePath);
     documents = new SqliteArtifactDataRepository(databasePath);
+    library = new SqliteArtifactLibraryStorage(databasePath);
     files = new SqliteUploadedFileRepository(databasePath);
     identityRepository = new SqliteIdentityRepository(databasePath);
     runtime = ManagedRuntime.make(createLocalApplicationLayer({
@@ -51,6 +54,7 @@ describe("OIDC admission provider and credential boundaries", () => {
       clock: new SystemClock(),
       dispatches: repository,
       documents,
+      library: library.repository,
       files,
       externalApiBearerVerifier: null,
       externalIdentityAdmissionPolicy: {
@@ -80,6 +84,7 @@ describe("OIDC admission provider and credential boundaries", () => {
   afterEach(async () => {
     await runtime.dispose();
     documents.close();
+    library.close();
     files.close();
     identityRepository.close();
     repository.close();

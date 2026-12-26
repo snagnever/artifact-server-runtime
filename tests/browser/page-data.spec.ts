@@ -3,6 +3,8 @@ import {createServer} from "node:http";
 import {expect, test} from "@playwright/test";
 import {z} from "zod";
 
+import {defaultDocumentLimits} from "../../src/core/artifact-data.js";
+import {TestClock} from "../support/artifact-data.js";
 import {
   startBrowserFixture,
   stopBrowserFixture,
@@ -349,5 +351,34 @@ test.describe("Page data in Review", () => {
     const preview = await pages.open(published);
     await page.getByRole("button", {exact: true, name: "Allow"}).click();
     await expect(preview.locator("#status")).toHaveText("50 and 30");
+  });
+
+  test("RTM-011: a page learns that the person wrote too often, and the other documents stay readable", async ({browser}) => {
+    const limited = await startBrowserFixture(browser, {
+      clock: new TestClock(new Date().toISOString()),
+      // The request before the answer of the person also counts.
+      documentLimits: {...defaultDocumentLimits, writesPerMinute: 3},
+    });
+    try {
+      const limitedPages = await PageDataFixture.start(limited);
+      await limitedPages.signIn("Ada Voter", "ada@example.test");
+      const published = await limitedPages.publish([htmlPage("index.html", `
+        <head>${pageScript}</head><p id="status">waiting</p>
+        <script>
+          const notes = window.artifactServer.data.personal("notes");
+          (async () => {
+            await notes.set("a", {});
+            await notes.set("b", {});
+            const code = await notes.set("c", {}).catch((error) => error.code);
+            const {documents} = await notes.list();
+            document.getElementById("status").textContent = code + " " + documents.length;
+          })();
+        </script>`)]);
+      const preview = await limitedPages.open(published);
+      await limited.page.getByRole("button", {exact: true, name: "Allow"}).click();
+      await expect(preview.locator("#status")).toHaveText("rate_limited 2");
+    } finally {
+      await stopBrowserFixture(limited);
+    }
   });
 });

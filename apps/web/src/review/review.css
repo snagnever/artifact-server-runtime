@@ -2628,6 +2628,63 @@ select:focus-visible {
   gap: 0.4rem;
 }
 
+.as-catalog-pin {
+  display: inline-flex;
+  margin-inline: auto 0.4rem;
+}
+
+.as-library,
+.as-library label,
+.as-library-folder {
+  align-items: center;
+  display: flex;
+  gap: 0.5rem;
+}
+
+.as-library {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.as-library label {
+  color: var(--as-subtle);
+  flex: 1 1 11rem;
+  font-size: 0.8125rem;
+  min-width: 0;
+}
+
+.as-library select,
+.as-library-folder input {
+  background: var(--as-canvas);
+  border: 1px solid var(--as-border);
+  border-radius: var(--as-radius);
+  color: var(--as-text);
+  color-scheme: inherit;
+  flex: 1;
+  font-size: 0.8125rem;
+  min-height: 2.25rem;
+  min-width: 0;
+  padding: 0.25rem 0.5rem;
+}
+
+.as-library select:focus-visible,
+.as-library-folder input:focus-visible {
+  border-color: var(--as-iris);
+  outline: 1px solid var(--as-iris);
+  outline-offset: 1px;
+}
+
+.as-library-folder {
+  margin-top: 0.75rem;
+}
+
+.as-library__error,
+.as-confirm-dialog .as-library__error {
+  color: var(--as-love);
+  font-size: 0.8125rem;
+  margin: 0.5rem 0 0;
+}
+
 .as-comments {
   --as-comments-control-font-size: 0.8125rem;
   --as-comments-control-height: 2rem;

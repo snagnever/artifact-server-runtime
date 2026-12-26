@@ -34,6 +34,8 @@ import {
 } from "../observability/application-observability.js";
 import { LocalBlobStore } from "../storage/local-blob-store.js";
 import { LocalStagingStore } from "../storage/local-staging-store.js";
+import {SqliteArtifactLibraryStorage} from
+  "../storage/sqlite-artifact-library-repository.js";
 import {SqliteUploadedFileRepository} from
   "../storage/sqlite-uploaded-file-repository.js";
 import {SqliteArtifactDataRepository} from
@@ -161,6 +163,7 @@ export async function createLocalRuntime(
   );
   const repository = new SqliteArtifactRepository(databasePath, installationId);
   const documents = new SqliteArtifactDataRepository(databasePath);
+  const library = new SqliteArtifactLibraryStorage(databasePath);
   const files = new SqliteUploadedFileRepository(databasePath);
   const identityRepository = new SqliteIdentityRepository(databasePath);
   const configuredGitHistory = configuredNodeGitHistory(gitHistory);
@@ -181,6 +184,7 @@ export async function createLocalRuntime(
       });
     } catch (cause) {
       documents.close();
+      library.close();
       files.close();
       identityRepository.close();
       repository.close();
@@ -194,6 +198,7 @@ export async function createLocalRuntime(
       : new SqliteGitHistoryProviderIdentityStore(databasePath, installationId);
   } catch (cause) {
     documents.close();
+    library.close();
     files.close();
     identityRepository.close();
     repository.close();
@@ -234,6 +239,7 @@ export async function createLocalRuntime(
         files,
         gitHistoryIdentityStore,
         identityRepository,
+        library,
         repository,
       }),
       (owned) => Effect.sync(() => {
@@ -241,6 +247,7 @@ export async function createLocalRuntime(
         owned.files.close();
         owned.gitHistoryIdentityStore?.close();
         owned.identityRepository.close();
+        owned.library.close();
         owned.repository.close();
       }),
     ),
@@ -256,6 +263,7 @@ export async function createLocalRuntime(
     dispatches: repository,
     documentLimits: config.documentLimits ?? defaultDocumentLimits,
     documents,
+    library: library.repository,
     files,
     externalApiBearerVerifier: config.externalApiBearerVerifier ?? null,
     externalMcpBearerVerifier: config.externalMcpBearerVerifier ?? null,

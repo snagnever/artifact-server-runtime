@@ -39,6 +39,10 @@ export function createArtifactDataLayer(
         "countArtifactDocuments",
         () => documents.countDocuments(area),
       ),
+      countDocumentWrites: (command) => storageEffect(
+        "countArtifactDocumentWrites",
+        () => documents.countDocumentWrites(command),
+      ),
       deleteDocument: (command) => storageEffect(
         "deleteArtifactDocument",
         () => documents.deleteDocument(command),
@@ -62,6 +66,10 @@ export function createArtifactDataLayer(
       findDocumentUsage: (artifactId) => storageEffect(
         "findArtifactDocumentUsage",
         () => documents.findDocumentUsage(artifactId),
+      ),
+      findInstallationBytes: () => storageEffect(
+        "findInstallationDocumentBytes",
+        () => documents.findInstallationBytes(),
       ),
       findRuntime: (projectId, artifactId) => storageEffect(
         "findArtifactRuntime",

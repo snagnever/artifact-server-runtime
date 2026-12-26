@@ -146,6 +146,7 @@ import {
   signInDeniedPageHeaders,
   signInDeniedPageHtml,
 } from "./sign-in-denied-page.js";
+import {registerArtifactLibraryRoutes} from "./artifact-library-routes.js";
 import {
   type PageCapabilityRouteContext,
   registerPageCapabilityRoutes,
@@ -496,6 +497,8 @@ const pageQuerySchema = z.object({
 });
 const artifactPageQuerySchema = pageQuerySchema.extend({
   comments: z.enum(["all", "with", "without"]).default("all"),
+  folderId: z.string().min(1).max(200).optional(),
+  pinned: z.enum(["false", "true"]).transform((value) => value === "true").optional(),
   sort: z.enum(["comments", "newest"]).default("newest"),
   tags: z.array(z.string().max(200)).max(20).default([]),
 });
@@ -531,6 +534,7 @@ const pageCursorSchema = z.object({
   createdAt: z.string().min(1).max(100),
   id: z.string().min(1).max(200),
   rank: z.number().int().nonnegative().optional(),
+  selection: z.string().min(1).max(100).optional(),
 }).strict();
 const pageCursorTokenSchema = z.string()
   .min(1)
@@ -1983,7 +1987,9 @@ export function createHttpApp(
         management.listArtifacts({
           comments: query.comments,
           cursor: decodePageCursor(query.cursor),
+          folderId: query.folderId ?? null,
           limit: query.limit,
+          pinned: query.pinned ?? null,
           principal: context.get("principal"),
           projectId: requestedProjectId(context),
           search: query.search ?? null,
@@ -2633,7 +2639,7 @@ export function createHttpApp(
     },
   );
 
-  const pageCapabilityContext: PageCapabilityRouteContext = {
+  const routeContext: PageCapabilityRouteContext = {
     boundedJsonBody,
     run: (context, effect) =>
       runHttpApplicationEffect(context, dependencies, effect),
@@ -2643,8 +2649,9 @@ export function createHttpApp(
       projectId: requestedProjectId(context),
     }),
   };
-  registerPageCapabilityRoutes(app, pageCapabilityContext);
-  registerUploadedFileRoutes(app, pageCapabilityContext);
+  registerPageCapabilityRoutes(app, routeContext);
+  registerArtifactLibraryRoutes(app, routeContext);
+  registerUploadedFileRoutes(app, routeContext);
 
   app.use(`${artifactDataRoute}/*`, async (context, next) => {
     await next();
@@ -3154,6 +3161,9 @@ export function createHttpApp(
       const headers = new Headers();
       if (response.status === 401) {
         headers.set("Cache-Control", "private, no-store");
+      }
+      if (response.retryAfterSeconds !== null) {
+        headers.set("Retry-After", String(response.retryAfterSeconds));
       }
       if (error._tag === "AuthenticationRequired") {
         headers.set(
@@ -3724,9 +3734,10 @@ function artifactPageResponse(
   page: ArtifactPage,
 ) {
   return {
-    artifacts: page.items.map(({commentCount, versionCount, ...artifact}) => ({
+    artifacts: page.items.map(({commentCount, folderId, pinned, versionCount, ...artifact}) => ({
       artifact,
       commentCount,
+      folderId,
       links: {
         artifact: artifactBrowserUrl(requestUrl, artifact.id),
         management: new URL(
@@ -3734,6 +3745,7 @@ function artifactPageResponse(
           requestUrl,
         ).toString(),
       },
+      pinned,
       versionCount,
     })),
     nextCursor: encodePageCursor(page.nextCursor),
@@ -4024,8 +4036,11 @@ function decodePageCursor(token: string | undefined): PageCursor | null {
     );
     const cursor = pageCursorSchema.safeParse(decoded);
     if (cursor.success) {
-      const {createdAt, id, rank} = cursor.data;
-      return rank === undefined ? {createdAt, id} : {createdAt, id, rank};
+      const {createdAt, id, rank, selection} = cursor.data;
+      const position = rank === undefined
+        ? {createdAt, id}
+        : {createdAt, id, rank};
+      return selection === undefined ? position : {...position, selection};
     }
   } catch {
     return invalidPageCursor();

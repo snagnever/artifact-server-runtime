@@ -12,15 +12,26 @@ export function artifactServerFailureResponse(failure: ArtifactServerFailure) {
       ...singleFailureResponse(failure.reason),
       index: failure.index,
       message: failure.message,
+      retryAfterSeconds: null,
     }
-    : {...singleFailureResponse(failure), index: null};
+    : {
+      ...singleFailureResponse(failure),
+      index: null,
+      retryAfterSeconds: failure._tag === "DataRateLimited"
+        ? failure.retryAfterSeconds
+        : null,
+    };
 }
 
 /** The part of a failure that a client receives. */
 export function failureDetails(
-  {code, index, message}: ReturnType<typeof artifactServerFailureResponse>,
+  {code, index, message, retryAfterSeconds}:
+    ReturnType<typeof artifactServerFailureResponse>,
 ) {
-  return index === null ? {code, message} : {code, index, message};
+  if (index !== null) return {code, index, message};
+  return retryAfterSeconds === null
+    ? {code, message}
+    : {code, message, retryAfterSeconds};
 }
 
 function singleFailureResponse(
@@ -76,6 +87,7 @@ function singleFailureResponse(
     case "MissingManifestEntry":
     case "InvalidManifestFile":
     case "InvalidFileInput":
+    case "InvalidFolderName":
     case "UploadedFileMismatch":
       return {code: errorCodes.invalidInput, message: failure.message, status: 422};
     case "InvalidRuntimeDeclaration":
@@ -96,6 +108,8 @@ function singleFailureResponse(
       return {code: errorCodes.documentConflict, message: failure.message, status: 409};
     case "DataQuotaExceeded":
       return {code: errorCodes.dataQuotaExceeded, message: failure.message, status: 409};
+    case "DataRateLimited":
+      return {code: errorCodes.dataRateLimited, message: failure.message, status: 429};
     case "DocumentTooLarge":
       return {code: errorCodes.documentTooLarge, message: failure.message, status: 413};
     case "FileRefused":
@@ -134,6 +148,12 @@ function singleFailureResponse(
       return {code: errorCodes.versionNotFound, message: failure.message, status: 404};
     case "FileNotFound":
       return {code: errorCodes.fileNotFound, message: failure.message, status: 404};
+    case "FolderNotFound":
+      return {code: errorCodes.folderNotFound, message: failure.message, status: 404};
+    case "FolderNameTaken":
+      return {code: errorCodes.folderAlreadyExists, message: failure.message, status: 409};
+    case "LibraryLimitReached":
+      return {code: errorCodes.libraryLimitReached, message: failure.message, status: 409};
     case "FileAlreadyExists":
       return {code: errorCodes.fileAlreadyExists, message: failure.message, status: 409};
     case "FileNotEditable":

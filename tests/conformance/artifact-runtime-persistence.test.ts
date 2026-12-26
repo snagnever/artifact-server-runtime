@@ -11,6 +11,7 @@ import {defaultProjectId} from "../../src/core/model.js";
 import type {PutArtifactDocument} from "../../src/core/ports.js";
 import {createManifest} from "../../src/manifest/create-manifest.js";
 import {SqliteArtifactDataRepository} from "../../src/storage/sqlite-artifact-data-repository.js";
+import {SqliteArtifactLibraryStorage} from "../../src/storage/sqlite-artifact-library-repository.js";
 import {SqliteArtifactRepository} from "../../src/storage/sqlite-artifact-repository.js";
 
 const projectId = defaultProjectId;
@@ -118,6 +119,7 @@ describe("artifact runtime persistence", () => {
     try {
       database.exec(`
         DROP TABLE artifact_document_batches;
+        DROP TABLE artifact_document_write_counts;
         DROP TABLE artifact_files;
         DROP TABLE artifact_documents;
         DROP TABLE artifact_visitors;
@@ -140,6 +142,7 @@ describe("artifact runtime persistence", () => {
     try {
       database.exec(`
         DROP TABLE artifact_document_batches;
+        DROP TABLE artifact_document_write_counts;
         DROP TABLE artifact_files;
         DROP TABLE artifact_documents;
         DROP TABLE artifact_visitors;
@@ -223,6 +226,7 @@ describe("artifact runtime persistence", () => {
     try {
       database.exec(`
         DROP TABLE artifact_document_batches;
+        DROP TABLE artifact_document_write_counts;
         ALTER TABLE artifact_visitors DROP COLUMN consent_email;
         PRAGMA user_version = 19;
       `);
@@ -252,6 +256,7 @@ describe("artifact runtime persistence", () => {
         ALTER TABLE artifact_documents DROP COLUMN last_write_digest;
         ALTER TABLE artifact_documents DROP COLUMN last_write_key;
         DROP TABLE artifact_document_batches;
+        DROP TABLE artifact_document_write_counts;
         PRAGMA user_version = 18;
       `);
     } finally {database.close();}
@@ -268,6 +273,45 @@ describe("artifact runtime persistence", () => {
       expect(await documents.findDocumentBatch("art_runtime", "publisher", "key"))
         .toBeNull();
     } finally {documents.close();}
+  });
+
+  test("AGT-006: a database from before the library keeps its artifact and accepts a folder and a pin", async () => {
+    repository.close();
+    const database = new DatabaseSync(databasePath);
+    try {
+      database.exec(`
+        DROP TABLE artifact_pins;
+        DROP TABLE artifact_folder_actions;
+        DROP TABLE artifact_folder_items;
+        DROP TABLE artifact_folders;
+        PRAGMA user_version = 21;
+      `);
+    } finally {database.close();}
+    repository = new SqliteArtifactRepository(databasePath);
+    const library = new SqliteArtifactLibraryStorage(databasePath);
+    const artifactId = "art_runtime";
+    const folder = {createdAt, id: "fld_upgrade", name: "Upgrade", projectId};
+    try {
+      const author = {
+        authorizedByPrincipalId: null,
+        changedAt: createdAt,
+        principalId: "publisher",
+      };
+      expect(await library.repository.createFolder({
+        author,
+        folder,
+        maximumFolders: 1,
+        nameKey: "upgrade",
+      })).toEqual({folder, kind: "saved"});
+      expect(await library.repository.moveArtifact({
+        artifactId,
+        author,
+        folderId: folder.id,
+        projectId,
+      })).toBe(true);
+      expect(await library.repository.findPlacement(artifactId, "publisher"))
+        .toEqual({folder, pinned: false});
+    } finally {library.close();}
   });
 
   test("a write or deletion that another declaration allowed changes nothing", async () => {
@@ -302,7 +346,7 @@ describe("artifact runtime persistence", () => {
       await repository.changeRuntime({...action("declared"), runtime});
       await documents.putDocument(write("first"));
       await documents.putDocument(write("second"));
-      const lowered = {artifactBytes: 1, artifactDocuments: 1};
+      const lowered = {artifactBytes: 1, artifactDocuments: 1, installationBytes: 1};
       await expect(documents.putDocument({
         ...write("first"),
         expectedRevision: 1,
