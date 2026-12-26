@@ -6,7 +6,6 @@ import { api } from "@/api/client";
 import {formatBytes} from "@/lib/presentation";
 import {
   frameMessageSchema,
-  isOpenableUrl,
   reviewProtocolVersion,
   type HostMessage,
   type ReviewSelection,
@@ -70,17 +69,6 @@ export interface PageDataBinding {
   readonly leaseToken: string;
   /** Receives each port that the page offers. */
   readonly onConnect: (port: MessagePort) => void;
-}
-
-/**
- * Open a web or mail address of a document in a new tab. The document chooses
- * when to report a link, so nothing opens without a recent click of the person.
- */
-export function openExternalLink(link: ReviewLink): void {
-  if (!navigator.userActivation.isActive) return;
-  if (link.kind === "external" && isOpenableUrl(link.href)) {
-    window.open(link.href, "_blank", "noopener,noreferrer");
-  }
 }
 
 /** Mint a lease for exactly this version and return its content base. */

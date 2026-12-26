@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 
 import {
   api, ApiError,
@@ -10,7 +10,6 @@ import {PageConfirmationRequest} from "./page-confirmation.tsx";
 import {MotionNotice} from "./page-device.tsx";
 import {MemberViewNotice, PageDataRequest} from "./page-data-consent.tsx";
 import {
-  openExternalLink,
   PreviewState,
   ReviewDocumentFrame,
   TerminalPreviewState,
@@ -21,8 +20,10 @@ import {
   type PreviewEntry,
   type ReviewFrameBindings,
 } from "./review-document-frame.tsx";
+import {confirmExternalLink, openExternalLink} from "./review-links.ts";
 
 import {refusePort} from "@/page-runtime/protocol";
+import type {ReviewLink} from "@/review-frame/protocol";
 
 import type {PageActions} from "./use-page-actions.ts";
 import type { PageDataSession } from "./use-page-data.ts";
@@ -206,6 +207,11 @@ function HtmlPreview({
     artifactId, leaseToken, pageActions, pageData, projectId, versionId: version.version.id,
   });
   const {load: loadPageData} = pageData;
+  const {confirmations} = pageActions;
+  const openLink = useCallback((link: ReviewLink): void => {
+    if (binding === null) openExternalLink(link);
+    else confirmExternalLink(link, confirmations());
+  }, [binding, confirmations]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -283,8 +289,8 @@ function HtmlPreview({
       {pageActions.motionActive ? <MotionNotice motion={pageActions.motion} /> : null}
       <ReviewDocumentFrame
         bindings={bindings}
-        linkRelay={binding === null}
-        onOpenLink={openExternalLink}
+        linkRelay
+        onOpenLink={openLink}
         pageData={binding}
         previewDocument={previewDocument}
         title={`${version.version.artifactId} version ${version.version.number}`}

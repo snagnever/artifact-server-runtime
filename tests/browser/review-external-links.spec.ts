@@ -79,26 +79,62 @@ test.describe("Links to other sites in Review", () => {
     await expect(preview.locator("#state")).toHaveText("Clicked");
   });
 
-  test("CMT-022: a page with stored data cannot open another site", async () => {
+  test("CMT-022: a page with stored data opens an address only after the person confirms it", async () => {
     const preview = await pages.open(
       await pages.publish([linksPage, morePage], pollDeclaration),
     );
+    const question = fixture.page.getByRole("region", {name: "Confirmation"});
+
+    await click(preview, "plain");
+    await expect(question).toContainText("other.test");
+    await expect(question).toContainText("https://other.test/plain?a=1#part");
+    expect(fixture.context.pages()).toHaveLength(1);
+    await question.getByRole("button", {name: "Don’t open"}).click();
+    await expect(question).toHaveCount(0);
+    expect(fixture.context.pages()).toHaveLength(1);
+
     await click(preview, "tab");
-    // The page can also send the message of the link itself.
-    await preview.locator("h1").evaluate((heading) => {
-      heading.addEventListener("click", () => {
-        window.parent.postMessage(
-          {kind: "external", target: "https://other.test/sent", type: "as-document-link"},
-          "*",
-        );
-        heading.textContent = "Sent";
-      });
-    });
-    await click(preview, "tab");
-    await preview.locator("h1").click();
-    await expect(preview.locator("h1")).toHaveText("Sent");
+    await question.getByRole("button", {name: "Open link"}).click();
+    await expect.poll(() => opened).toEqual(["https://other.test/tab"]);
+    await expect(question).toHaveCount(0);
+    await expect(preview.locator("h1")).toHaveText("Links");
+  });
+
+  test("CMT-022: the question names the real host, and three refusals stop the questions", async () => {
+    const preview = await pages.open(await pages.publish([
+      htmlPage("index.html", `
+        <button id="send">Send</button>
+        <button id="bad">Bad</button>
+        <script>
+          const send = (target) => window.parent.postMessage(
+            {kind: "external", target, type: "as-document-link"}, "*");
+          document.getElementById("send").addEventListener("click", () =>
+            send("https://bank.test@other.test/\u202Eé"));
+          document.getElementById("bad").addEventListener("click", () => {
+            send("javascript:alert(1)");
+            window.parent.postMessage(
+              {kind: "path", target: "more.html", type: "as-document-link"}, "*");
+          });
+        </script>`),
+    ], pollDeclaration));
+    const question = fixture.page.getByRole("region", {name: "Confirmation"});
+
+    await click(preview, "bad");
     await fixture.page.waitForTimeout(500);
-    expect(opened).toEqual([]);
+    await expect(question).toHaveCount(0);
+
+    await click(preview, "send");
+    await expect(question.getByRole("strong")).toHaveText("other.test");
+    await expect(question).toContainText("https://bank.test@other.test/%E2%80%AE%C3%A9");
+    await question.getByRole("button", {name: "Don’t open"}).click();
+    await click(preview, "send");
+    await question.getByRole("button", {name: "Don’t open"}).click();
+    await click(preview, "send");
+    await question.getByRole("button", {name: "Don’t open"}).click();
+    await expect(question).toHaveCount(0);
+    await click(preview, "send");
+    await fixture.page.waitForTimeout(500);
+    await expect(question).toHaveCount(0);
     expect(fixture.context.pages()).toHaveLength(1);
   });
 });

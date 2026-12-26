@@ -19,6 +19,7 @@ export type PageQuestion =
   | {readonly kind: "agentQuestion"; readonly question: ProposedAgentQuestion}
   | {readonly comment: ProposedComment; readonly kind: "comment"}
   | {readonly file: OfferedDownload; readonly kind: "download"}
+  | {readonly address: URL; readonly kind: "link"}
   | {readonly kind: "publication"; readonly publication: ProposedPublication};
 
 /** The result that the person accepted, or the reason that the page gets. */
@@ -55,7 +56,7 @@ export class PageConfirmations {
 
   /** Resolve with the accepted result. Each other end is a refused request. */
   async confirm(
-    capability: "agent" | "comments" | "device" | "downloads" | "publish" | "questions",
+    capability: "agent" | "comments" | "device" | "downloads" | "links" | "publish" | "questions",
     question: PageQuestion,
   ): Promise<PageResult> {
     if (this.isOpen) throw new PageRequestRefused("conflict");

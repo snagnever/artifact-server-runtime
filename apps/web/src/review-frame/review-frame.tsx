@@ -204,8 +204,7 @@ export function ReviewFrame(): React.ReactNode {
     return () => window.removeEventListener("message", onMessage);
   }, [send]);
 
-  // A generated Markdown document and a page without documents can report a
-  // link. The messages of each other page are ignored, and every relayed link
+  // A Markdown document or an HTML page can report a link. Every relayed link
   // is validated here and again by the host before it is opened or selected.
   const linkRelay = session?.linkRelay ?? false;
   useEffect(() => {

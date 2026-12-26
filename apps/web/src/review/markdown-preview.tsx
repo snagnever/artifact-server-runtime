@@ -14,7 +14,6 @@ import type { ReviewLink } from "@/review-frame/protocol";
 
 import {
   PreviewState,
-  openExternalLink,
   ReviewDocumentFrame,
   TerminalPreviewState,
   versionLeaseBase,
@@ -23,6 +22,7 @@ import {
   type PreviewEntry,
   type ReviewFrameBindings,
 } from "./review-document-frame.tsx";
+import {openExternalLink} from "./review-links.ts";
 
 /** Markdown previews are rendered only up to this many source bytes. */
 const markdownPreviewByteLimit = 1_048_576;
