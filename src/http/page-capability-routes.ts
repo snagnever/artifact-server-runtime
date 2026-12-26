@@ -8,6 +8,11 @@ import {
   ArtifactPeopleService,
   maximumPeopleIds,
 } from "../application/artifact-people.js";
+import type {
+  AuthenticationFailure,
+  AuthenticationService,
+} from "../application/authentication.js";
+import type {Principal} from "../core/identity.js";
 import type {HttpEnvironment} from "./create-http-app.js";
 
 const peopleRoute = "/api/v1/artifacts/:artifactId/people";
@@ -20,7 +25,15 @@ const getPeopleSchema = z.object({
 
 /** What the routes use of the application that contains them. */
 export interface PageCapabilityRouteContext {
+  /** Check the credential of the request again, after a wait. */
+  readonly authenticate: (context: Context<HttpEnvironment>) => Effect.Effect<
+    Principal,
+    AuthenticationFailure,
+    AuthenticationService
+  >;
   readonly boundedJsonBody: MiddlewareHandler<HttpEnvironment>;
+  /** False when the client closed the request or the server stops. */
+  readonly mayWait: (context: Context<HttpEnvironment>) => boolean;
   readonly run: <Value, Failure>(
     context: Context<HttpEnvironment>,
     effect: Effect.Effect<Value, Failure, ApplicationServices>,

@@ -7,11 +7,13 @@ import {
   connectMessageType,
   refusePort,
 } from "@/page-runtime/protocol";
+import {PageWatches} from "@/page-runtime/watches";
 
 import {downloadQuestion} from "./download-question.ts";
 import {
   performPublicly,
   type PublicArtifact,
+  publicWatchSource,
   readPublicArtifact,
 } from "./public-api.ts";
 import "./public-view.css";
@@ -69,10 +71,13 @@ function showPage(artifact: PublicArtifact): void {
     }
     closeConnection?.();
     confirmations.withdraw();
-    closeConnection = connectPage(
-      port,
-      (request) => performPublicly(artifact, request, confirmations),
-    );
+    closeConnection = connectPage(port, (send) => {
+      const watches = new PageWatches(publicWatchSource(artifact), send);
+      return {
+        close: () => watches.close(),
+        perform: (request) => performPublicly(artifact, request, confirmations, watches),
+      };
+    });
   });
 
   frame.src = pageUrl;

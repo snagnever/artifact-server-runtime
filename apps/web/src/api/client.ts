@@ -807,6 +807,17 @@ const fileSchema = z.object({
   size: z.number(),
 });
 
+const dataChangesSchema = z.object({
+  collections: z.array(z.object({
+    collection: z.string(),
+    scope: z.enum(["personal", "shared"]),
+  })).nullable(),
+  revision: z.number(),
+});
+
+/** How long the server keeps a request open until a change. */
+const changeWaitSeconds = 25;
+
 /** Selects the artifact whose documents and files a page uses. */
 export interface PageDataTarget {
   readonly artifactId: string;
@@ -1679,6 +1690,18 @@ export const api = {
       `${collectionPath(target)}?${query}&${dataQuery(target)}`,
     );
   },
+  /** Read the changed collections, and wait for a change after a revision. */
+  dataChanges: (
+    target: PageDataTarget,
+    after: number | null,
+    signal: AbortSignal,
+  ) => request(
+    dataChangesSchema,
+    `/api/v1/artifacts/${encodeURIComponent(target.artifactId)}/data/changes?${dataQuery(target)}${
+      after === null ? "" : `&after=${after}&wait=${changeWaitSeconds}`
+    }`,
+    {signal},
+  ),
   queryDocuments: (
     target: CollectionTarget,
     {cursor, limit, orderBy, where}: QueryOptions,

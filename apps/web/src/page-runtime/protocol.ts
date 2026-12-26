@@ -19,6 +19,9 @@ export const connectionKeyMetaName = "artifact-server-runtime";
 /** The largest number of requests that a page can have open. */
 export const maximumOpenRequests = 32;
 
+/** The largest number of watches that a page can have. */
+export const maximumWatches = 20;
+
 /** The largest request, as UTF-8 JSON. */
 export const maximumRequestBytes = 300 * 1024;
 
@@ -80,6 +83,7 @@ export type PageErrorCode =
   | "failed"
   | "file_refused"
   | "invalid_request"
+  | "limit_reached"
   | "not_declared"
   | "not_found"
   | "quota_exceeded"
@@ -207,6 +211,14 @@ export type PageOperation =
     readonly operation: "query";
     readonly scope: "personal" | "shared";
   })
+  | (Omit<QueryOptions, "cursor"> & {
+    readonly collection: string;
+    readonly operation: "watch";
+    readonly scope: "personal" | "shared";
+    /** The number that the page gives to the watch. */
+    readonly watch: number;
+  })
+  | {readonly operation: "unwatch"; readonly watch: number}
   | {
     readonly collection: string;
     readonly cursor?: string | undefined;
@@ -231,6 +243,14 @@ export type PageResponse =
 export interface PageMotionEvent {
   readonly motion: MotionSample | null;
 }
+
+/** A new result of a watch, or the reason why the watch ended. */
+export type PageWatchEvent =
+  | {readonly error: {readonly code: PageErrorCode}; readonly watch: number}
+  | {readonly value: PageResult; readonly watch: number};
+
+/** A message that the application sends without a request. */
+export type PageEvent = PageMotionEvent | PageWatchEvent;
 
 /** Refuse one port, so that its page does not wait for an answer. */
 export function refusePort(port: MessagePort): void {

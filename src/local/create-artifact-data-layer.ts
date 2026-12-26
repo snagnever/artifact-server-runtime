@@ -71,6 +71,10 @@ export function createArtifactDataLayer(
         "findInstallationDocumentBytes",
         () => documents.findInstallationBytes(),
       ),
+      findLastRevision: (artifactId) => storageEffect(
+        "findArtifactLastRevision",
+        () => documents.findLastRevision(artifactId),
+      ),
       findRuntime: (projectId, artifactId) => storageEffect(
         "findArtifactRuntime",
         () => runtimes.findRuntime(projectId, artifactId),
@@ -78,6 +82,10 @@ export function createArtifactDataLayer(
       findVisitorId: (artifactId, principalId) => storageEffect(
         "findArtifactVisitor",
         () => documents.findVisitorId(artifactId, principalId),
+      ),
+      listChangedCollections: (query) => storageEffect(
+        "listChangedArtifactCollections",
+        () => documents.listChangedCollections(query),
       ),
       listDocuments: (query) => storageEffect(
         "listArtifactDocuments",

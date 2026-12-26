@@ -1,9 +1,11 @@
+import {keptEmptyCollectionRevisions} from "../core/artifact-data.js";
+
 /**
  * The document tables of SQLite and Cloudflare D1, which runs SQLite.
  *
  * The triggers count every document in the row of its artifact. The CHECK
  * constraints of that row then refuse a write above the limits, in the same
- * transaction. A deletion only lowers the counters, so it always succeeds.
+ * transaction. A deletion only lowers these counters, so it always succeeds.
  */
 
 /**
@@ -26,6 +28,19 @@ export const artifactDocumentCounterStatements = [
     CONSTRAINT artifact_runtime_document_bytes_quota
     CHECK (document_bytes <= maximum_document_bytes)`,
 ] as const;
+
+/**
+ * The body of the triggers for a stored document. The writes of a batch are not
+ * in the order of their revisions, so the highest one stays.
+ */
+const storeCollectionRevision =
+  `INSERT INTO artifact_collection_revisions (
+    artifact_id, scope, owner_principal_id, collection, revision, is_empty
+  ) VALUES (
+    NEW.artifact_id, NEW.scope, NEW.owner_principal_id, NEW.collection,
+    NEW.revision, 0
+  ) ON CONFLICT (artifact_id, scope, owner_principal_id, collection)
+  DO UPDATE SET revision = max(revision, excluded.revision), is_empty = 0;`;
 
 /** Create the visitor and document tables, unless they exist. */
 export const artifactDocumentTableStatements = [
@@ -163,3 +178,74 @@ export const artifactDocumentWriteKeyStatements = [
 export const artifactEmailConsentStatement =
   `ALTER TABLE artifact_visitors ADD COLUMN consent_email INTEGER NOT NULL
     DEFAULT 0 CHECK (consent_email IN (0, 1))`;
+
+/**
+ * Create the last revision of each collection, unless the table exists. Run
+ * these statements in one transaction. The triggers apply to each change, so no
+ * write can leave them out. A deletion takes a new revision.
+ */
+export const artifactCollectionRevisionStatements = [
+  `CREATE TABLE artifact_collection_revisions (
+    artifact_id TEXT NOT NULL REFERENCES artifact_runtime(artifact_id),
+    scope TEXT NOT NULL CHECK (scope IN ('personal', 'shared')),
+    owner_principal_id TEXT NOT NULL,
+    collection TEXT NOT NULL,
+    revision INTEGER NOT NULL CHECK (revision > 0),
+    is_empty INTEGER NOT NULL CHECK (is_empty IN (0, 1)),
+    PRIMARY KEY (artifact_id, scope, owner_principal_id, collection)
+  ) STRICT`,
+  `CREATE INDEX artifact_collection_revisions_changed
+    ON artifact_collection_revisions (artifact_id, revision)`,
+  `INSERT INTO artifact_collection_revisions (
+      artifact_id, scope, owner_principal_id, collection, revision, is_empty
+    )
+    SELECT artifact_id, scope, owner_principal_id, collection, max(revision), 0
+    FROM artifact_documents
+    GROUP BY artifact_id, scope, owner_principal_id, collection`,
+  `CREATE TRIGGER artifact_documents_revision_insert
+    AFTER INSERT ON artifact_documents
+    BEGIN ${storeCollectionRevision} END`,
+  `CREATE TRIGGER artifact_documents_revision_update
+    AFTER UPDATE OF revision ON artifact_documents
+    BEGIN ${storeCollectionRevision} END`,
+  `CREATE TRIGGER artifact_documents_revision_delete
+    AFTER DELETE ON artifact_documents
+    BEGIN
+      UPDATE artifact_runtime SET last_revision = last_revision + 1
+      WHERE artifact_id = OLD.artifact_id;
+      INSERT INTO artifact_collection_revisions (
+        artifact_id, scope, owner_principal_id, collection, revision, is_empty
+      )
+      SELECT artifact_id, OLD.scope, OLD.owner_principal_id, OLD.collection,
+        last_revision, NOT EXISTS (
+          SELECT 1 FROM artifact_documents
+          WHERE artifact_id = OLD.artifact_id AND scope = OLD.scope
+            AND owner_principal_id = OLD.owner_principal_id
+            AND collection = OLD.collection
+        )
+      FROM artifact_runtime
+      WHERE artifact_id = OLD.artifact_id
+      ON CONFLICT (artifact_id, scope, owner_principal_id, collection)
+      DO UPDATE SET revision = excluded.revision, is_empty = excluded.is_empty;
+      DELETE FROM artifact_collection_revisions
+      WHERE artifact_id = OLD.artifact_id AND is_empty = 1 AND revision < (
+        SELECT last_revision - ${keptEmptyCollectionRevisions}
+        FROM artifact_runtime WHERE artifact_id = OLD.artifact_id
+      );
+    END`,
+] as const;
+
+/** Read the revision of the last change of one artifact. */
+export const findLastRevisionStatement =
+  `SELECT last_revision AS lastRevision FROM artifact_runtime
+   WHERE artifact_id = ?`;
+
+/**
+ * Read the collections of the shared area and of one personal area that changed
+ * after a revision. The parameters are the artifact, the revision, and the owner
+ * of the personal area.
+ */
+export const changedCollectionsStatement =
+  `SELECT scope, collection FROM artifact_collection_revisions
+   WHERE artifact_id = ? AND revision > ? AND owner_principal_id IN ('', ?)
+   ORDER BY scope, collection`;

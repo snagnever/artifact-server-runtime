@@ -3,6 +3,7 @@ import {SqlClient} from "effect/unstable/sql/SqlClient";
 import {z} from "zod";
 
 import type {
+  CollectionReference,
   DocumentAddress,
   DocumentArea,
   CollectionUsage,
@@ -10,6 +11,7 @@ import type {
   StoredDocument,
   VisitorConsent,
 } from "../core/artifact-data.js";
+import {keptEmptyCollectionRevisions} from "../core/artifact-data.js";
 import {artifactActionKinds} from "../core/model.js";
 import type {
   AppliedDocumentBatch,
@@ -24,6 +26,7 @@ import type {
   DocumentQuotaLimits,
   DocumentWriteCount,
   ListArtifactDocuments,
+  ListChangedCollections,
   PutArtifactDocument,
   RecordDocumentConsent,
 } from "../core/ports.js";
@@ -34,6 +37,7 @@ import {
   artifactDocumentRowSchema,
   artifactDocumentUsageRowSchema,
   artifactLastRevisionRowSchema,
+  changedCollectionRowSchema,
   documentAddressValues,
   documentAreaColumns,
   documentBatchFromRow,
@@ -174,6 +178,29 @@ export class PostgresArtifactDataRepository implements ArtifactDataRepository {
     return this.#database.run(this.#installationBytes());
   }
 
+  async findLastRevision(artifactId: string): Promise<number | null> {
+    const rows = await this.#query(
+      `SELECT last_revision AS "lastRevision" FROM artifact_runtime
+       WHERE installation_id = $1 AND artifact_id = $2`,
+      [this.#installationId, artifactId],
+    );
+    return artifactLastRevisionRowSchema.nullable().parse(rows[0] ?? null)
+      ?.lastRevision ?? null;
+  }
+
+  async listChangedCollections(
+    {after, artifactId, personalOwnerId}: ListChangedCollections,
+  ): Promise<readonly CollectionReference[]> {
+    return changedCollectionRowSchema.array().parse(await this.#query(
+      `SELECT scope AS "scope", collection AS "collection"
+       FROM artifact_collection_revisions
+       WHERE installation_id = $1 AND artifact_id = $2 AND revision > $3
+         AND owner_principal_id IN ('', $4)
+       ORDER BY scope, collection`,
+      [this.#installationId, artifactId, after, personalOwnerId ?? ""],
+    ));
+  }
+
   async applyDocumentBatch(command: ApplyDocumentBatch): Promise<number | null> {
     try {
       return await this.#database.run(this.#applyBatch(command));
@@ -183,7 +210,6 @@ export class PostgresArtifactDataRepository implements ArtifactDataRepository {
   }
 
   async deleteDocument(command: DeleteArtifactDocument): Promise<boolean> {
-    const installationId = this.#installationId;
     const address = this.#addressValues(command.address);
     const {artifactId} = command.address.area;
     return this.#database.run(Effect.gen({self: this}, function*() {
@@ -198,19 +224,21 @@ export class PostgresArtifactDataRepository implements ArtifactDataRepository {
           command.declarationHash,
         );
         if (!allowed) return false;
-        const deleted = yield* sql.unsafe<{readonly sizeBytes: string}>(
+        const deleted = yield* sql.unsafe<object>(
           `DELETE FROM artifact_documents
            WHERE ${oneDocument} AND revision = $7
-           RETURNING size_bytes AS "sizeBytes"`,
+           RETURNING revision AS "revision", size_bytes AS "sizeBytes"`,
           [...address, command.expectedRevision],
         );
-        const [document] = deleted;
-        if (document === undefined) return false;
-        yield* sql`UPDATE artifact_runtime
-          SET document_count = document_count - 1,
-            document_bytes = document_bytes - ${document.sizeBytes}
-          WHERE installation_id = ${installationId}
-            AND artifact_id = ${artifactId}`;
+        const document = documentUseRowSchema.nullable().parse(deleted[0] ?? null);
+        if (document === null) return false;
+        const revision = yield* this.#takeRevisions(artifactId, null, {
+          bytes: -document.sizeBytes,
+          documents: -1,
+          revisions: 1,
+        });
+        yield* this.#storeCollectionRevision(command.address, revision);
+        yield* this.#forgetEmptyCollections(artifactId);
         if (command.action !== null) {
           yield* this.#recordDeletion(artifactId, {
             ...command.action,
@@ -437,6 +465,7 @@ export class PostgresArtifactDataRepository implements ArtifactDataRepository {
           writeKey,
           writtenAt,
         });
+        yield* this.#storeCollectionRevision(address, revision);
         yield* this.#requireInstallationSpace(command.limits);
         return revision;
       }));
@@ -468,7 +497,11 @@ export class PostgresArtifactDataRepository implements ArtifactDataRepository {
             AND artifact_id = ${artifactId} AND principal_id = ${principalId}
             AND idempotency_key = ${receipt.idempotencyKey}`;
         if (used.length > 0) return null;
-        const change = {bytes: 0, documents: 0, revisions: writes.length};
+        const change = {
+          bytes: 0,
+          documents: 0,
+          revisions: deletions.length + writes.length,
+        };
         for (const {address, expectedRevision} of deletions) {
           const stored = yield* this.#findUse(address);
           if (stored?.revision !== expectedRevision) return null;
@@ -481,11 +514,13 @@ export class PostgresArtifactDataRepository implements ArtifactDataRepository {
           change.bytes += sizeBytes - (stored?.sizeBytes ?? 0);
           change.documents += stored === null ? 1 : 0;
         }
-        const firstRevision = yield* this.#takeRevisions(
+        // The deletions take the first revisions, and the writes take the others.
+        const firstDeletion = yield* this.#takeRevisions(
           artifactId,
           writes.length === 0 ? null : command.limits,
           change,
         );
+        const firstRevision = firstDeletion + deletions.length;
         for (const {address, recordsAction} of deletions) {
           yield* sql.unsafe(
             `DELETE FROM artifact_documents WHERE ${oneDocument}`,
@@ -508,6 +543,16 @@ export class PostgresArtifactDataRepository implements ArtifactDataRepository {
             writtenAt: appliedAt,
           });
         }
+        for (const [index, {address}] of deletions.entries()) {
+          yield* this.#storeCollectionRevision(address, firstDeletion + index);
+        }
+        for (const {address, revisionOffset} of writes) {
+          yield* this.#storeCollectionRevision(
+            address,
+            firstRevision + revisionOffset,
+          );
+        }
+        if (deletions.length > 0) yield* this.#forgetEmptyCollections(artifactId);
         if (writes.length > 0) {
           yield* this.#requireInstallationSpace(command.limits);
         }
@@ -542,6 +587,51 @@ export class PostgresArtifactDataRepository implements ArtifactDataRepository {
       bytes > limits.installationBytes
         ? Effect.fail(installationQuotaFailure(limits))
         : Effect.void);
+  }
+
+  /**
+   * Record a change of one collection after the change. The changes of a batch
+   * are not in the order of their revisions, so the highest one stays.
+   */
+  #storeCollectionRevision(address: DocumentAddress, revision: number) {
+    const [installationId, artifactId, scope, owner, collection] =
+      this.#addressValues(address);
+    return Effect.gen(function*() {
+      const sql = yield* SqlClient;
+      yield* sql`INSERT INTO artifact_collection_revisions AS stored (
+          installation_id, artifact_id, scope, owner_principal_id, collection,
+          revision, is_empty
+        ) VALUES (
+          ${installationId}, ${artifactId}, ${scope}, ${owner}, ${collection},
+          ${revision}, NOT EXISTS (
+            SELECT 1 FROM artifact_documents
+            WHERE installation_id = ${installationId}
+              AND artifact_id = ${artifactId} AND scope = ${scope}
+              AND owner_principal_id = ${owner} AND collection = ${collection}
+          )
+        )
+        ON CONFLICT (
+          installation_id, artifact_id, scope, owner_principal_id, collection
+        ) DO UPDATE SET
+          revision = GREATEST(stored.revision, excluded.revision),
+          is_empty = excluded.is_empty`;
+    });
+  }
+
+  /** Delete the old revisions of collections without documents. */
+  #forgetEmptyCollections(artifactId: string) {
+    const installationId = this.#installationId;
+    return Effect.gen(function*() {
+      const sql = yield* SqlClient;
+      yield* sql`DELETE FROM artifact_collection_revisions
+        WHERE installation_id = ${installationId}
+          AND artifact_id = ${artifactId} AND is_empty AND revision < (
+            SELECT last_revision - ${keptEmptyCollectionRevisions}::bigint
+            FROM artifact_runtime
+            WHERE installation_id = ${installationId}
+              AND artifact_id = ${artifactId}
+          )`;
+    });
   }
 
   /** Read the revision and the size of one document. */

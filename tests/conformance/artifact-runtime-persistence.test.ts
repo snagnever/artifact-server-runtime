@@ -122,6 +122,7 @@ describe("artifact runtime persistence", () => {
         DROP TABLE artifact_document_write_counts;
         DROP TABLE artifact_files;
         DROP TABLE artifact_documents;
+        DROP TABLE artifact_collection_revisions;
         DROP TABLE artifact_visitors;
         DROP TABLE artifact_runtime_changes;
         DROP TABLE artifact_runtime;
@@ -145,6 +146,7 @@ describe("artifact runtime persistence", () => {
         DROP TABLE artifact_document_write_counts;
         DROP TABLE artifact_files;
         DROP TABLE artifact_documents;
+        DROP TABLE artifact_collection_revisions;
         DROP TABLE artifact_visitors;
         ALTER TABLE artifact_runtime DROP COLUMN maximum_file_bytes;
         ALTER TABLE artifact_runtime DROP COLUMN maximum_file_count;

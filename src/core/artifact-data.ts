@@ -34,6 +34,19 @@ export type DocumentArea =
     readonly scope: typeof documentScopes.personal;
   };
 
+/** Names one collection in the shared area or in a personal area. */
+export interface CollectionReference {
+  readonly collection: string;
+  readonly scope: DocumentScope;
+}
+
+/**
+ * For how many later revisions the server keeps the last revision of a
+ * collection without documents. This limits the storage for names of
+ * collections that no longer exist.
+ */
+export const keptEmptyCollectionRevisions = 1_000;
+
 /** Selects one document. */
 export interface DocumentAddress {
   readonly area: DocumentArea;

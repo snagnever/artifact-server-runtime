@@ -92,7 +92,7 @@ Personal collection names follow the same pattern as shared names. The declarati
 | `collection` | A collection name. |
 | `id` | Matches `^[A-Za-z0-9][A-Za-z0-9._:@-]{0,127}$`. |
 | `value` | A JSON object with a maximum depth of 32. |
-| `revision` | A positive integer from a counter of the artifact. The counter only increases. |
+| `revision` | A positive integer from a counter of the artifact. The counter only increases. Each write and each deletion takes one value. |
 | `author` | The visitor ID of the principal that created the document. |
 | `createdAt`, `updatedAt` | Server times. |
 
@@ -161,6 +161,7 @@ All routes are on the application origin, under `/api/v1/artifacts/:artifactId`.
 | Route | Use |
 | --- | --- |
 | `POST /data/batch` | Apply several writes in one transaction. |
+| `GET /data/changes` | List the collections that changed after a revision, or wait for a change. |
 | `GET /data/:scope` | List collections with document counts. |
 | `GET /data/:scope/:collection` | List documents. |
 | `GET /data/:scope/:collection/:documentId` | Read one document. |
@@ -181,6 +182,7 @@ A person without an account uses these routes on the application origin, under `
 | Route | Use |
 | --- | --- |
 | `GET /` | Read `{id, name, pageUrl}`. `pageUrl` is the address of the current version. |
+| `GET /data/changes` | List the `public` collections that changed after a revision. |
 | `GET /data/shared/:collection` | List documents of a `public` collection. |
 | `GET /data/shared/:collection/:documentId` | Read one document of a `public` collection. |
 | `POST /data/shared/:collection/query` | Query a `public` collection within the limit for reads without an account. |
@@ -322,7 +324,7 @@ Existing artifacts need no data migration. Backups, restores, and the Cloudflare
 
 SQLite and D1 count documents with triggers. Postgres locks the `artifact_runtime` row for each change, so writes to one artifact run one after another. D1 runs each change as one atomic batch, and each statement of the batch checks that the state is still the one that the server read. Every database sorts document IDs by their bytes.
 
-The Cloudflare recovery check reads the documents in pages. `RTM-004` adds the consent columns to `artifact_visitors`. A visitor from an earlier database keeps its visitor ID and has no answer. `RTM-005` adds the last write key and its input digest to `artifact_documents`. A document from an earlier database has no key. `RTM-009` adds `artifact_document_batches`, and `RTM-011` adds `artifact_document_write_counts`. They contain no document value.
+The Cloudflare recovery check reads the documents in pages. `RTM-004` adds the consent columns to `artifact_visitors`. A visitor from an earlier database keeps its visitor ID and has no answer. `RTM-005` adds the last write key and its input digest to `artifact_documents`. A document from an earlier database has no key. `RTM-009` adds `artifact_document_batches`, and `RTM-011` adds `artifact_document_write_counts`. `RTM-012` adds `artifact_collection_revisions` with the last revision of each collection, and it reads the first values from the stored documents. These tables contain no document value.
 
 ## Conformance
 

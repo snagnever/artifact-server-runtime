@@ -82,6 +82,12 @@ export const collectionUsageRowSchema = artifactDocumentUsageRowSchema.extend({
   scope: z.enum(documentScopes),
 });
 
+/** Validates the name of one collection. */
+export const changedCollectionRowSchema = z.object({
+  collection: z.string(),
+  scope: z.enum(documentScopes),
+});
+
 /** Validates the ID of one principal for an artifact. */
 export const visitorIdRowSchema = z.object({visitorId: z.string()});
 

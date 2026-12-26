@@ -135,6 +135,7 @@ import {
 } from "../core/publishing-limits.js";
 import { createManifest } from "../manifest/create-manifest.js";
 import {
+  artifactCollectionRevisionStatements,
   artifactConsentStatements,
   artifactEmailConsentStatement,
   artifactDocumentBatchStatements,
@@ -2046,6 +2047,9 @@ export class SqliteArtifactRepository implements
           .run(command.artifactId);
         this.#database
           .prepare("DELETE FROM artifact_document_write_counts WHERE artifact_id = ?")
+          .run(command.artifactId);
+        this.#database
+          .prepare("DELETE FROM artifact_collection_revisions WHERE artifact_id = ?")
           .run(command.artifactId);
         this.#database
           .prepare("DELETE FROM artifact_visitors WHERE artifact_id = ?")
@@ -5458,6 +5462,11 @@ export class SqliteArtifactRepository implements
       });
     }
     this.#database.exec(uploadedFileTableStatements.join(";\n"));
+    if (this.#tableColumns("artifact_collection_revisions").length === 0) {
+      this.#transaction(() => {
+        this.#database.exec(artifactCollectionRevisionStatements.join(";\n"));
+      });
+    }
   }
 
   #addArtifactReviewModeIfMissing(): void {
@@ -6057,6 +6066,7 @@ export class SqliteArtifactRepository implements
   #tableColumns(
     table:
       | "actions"
+      | "artifact_collection_revisions"
       | "artifact_documents"
       | "artifact_runtime"
       | "artifact_visitors"

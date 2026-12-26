@@ -104,10 +104,11 @@ describe("artifact runtime documents", () => {
     expect(await fixture.get(ada, "board", "plan"))
       .toMatchObject({revision: 3, value: {step: 2}});
 
-    // A deleted and created document never repeats a revision.
+    // A deleted and created document never repeats a revision. The deletion has
+    // revision 6.
     expect(await fixture.delete(ben, "board", "notes")).toEqual({existed: true});
     expect(await fixture.set(ben, "board", "notes", {text: "again"}))
-      .toMatchObject({revision: 6});
+      .toMatchObject({revision: 7});
     expect(await fixture.usage(cyd)).toEqual({
       ...maximums,
       documentBytes: ['{"step":2}', '{"mine":"ada"}', '{"mine":"ben"}', '{"text":"again"}']
