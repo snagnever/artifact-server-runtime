@@ -2,7 +2,7 @@
 
 **Status:** Queries (`RTM-008`), batches (`RTM-009`), nested paths and roles (`RTM-010`), the write rate and the installation quota (`RTM-011`), live updates (`RTM-012`), version 2 of the declaration (`RTM-013`), the person (`RTM-014`), downloads and the interface (`RTM-015`), the device (`RTM-016`), uploaded files (`RTM-017`), comments (`RTM-018`), publication (`RTM-019`), and project files (`RTM-021`) are implemented. Each other requirement of this document is specified.
 **Owner:** Artifact runtime
-**Companion documents:** [Artifact runtime data](./artifact-runtime-spec.md), [Agent tools](./agent-tools-spec.md), [Conformance ledger](./conformance.yml), [Decision 0039](./decisions/0039-agent-text-tools-and-page-capabilities.md)
+**Companion documents:** [Artifact runtime data](./artifact-runtime-spec.md), [Agent tools](./agent-tools-spec.md), [Runtime services](./artifact-runtime-services-spec.md), [Conformance ledger](./conformance.yml), [Decision 0039](./decisions/0039-agent-text-tools-and-page-capabilities.md)
 
 ## Outcome
 
@@ -49,7 +49,7 @@ A query without an account makes at most 4 such reads. If more documents remain,
 - The values and the texts together have a maximum of 1 MiB.
 - An error has the `index` of the entry that failed. The first entry has index 0. The error has the code of the same single write.
 - The quota applies to the result of the batch. If the result exceeds the quota, the index names the first entry that does not fit after each deletion and each reduction.
-- The writes take consecutive revisions in the order of the batch. A deletion takes none.
+- Each entry that changes a document takes one revision. The deletions take the first revisions, and the writes take the next ones. Each group keeps the order of the batch.
 - The answer has one result for each entry, with the new revision and whether the document existed before.
 - Only a browser session can leave out `expectedRevision`. Each batch needs an idempotency key, also over HTTP. The server keeps the result for 24 hours. An exact retry returns it, and does not write again. After 24 hours, the revisions prevent a second write.
 
