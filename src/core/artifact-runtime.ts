@@ -67,6 +67,8 @@ export type RuntimeDeviceUse =
 export interface RuntimeCapabilities {
   /** Review uses these device functions for the page. */
   readonly device?: {readonly use: readonly RuntimeDeviceUse[]};
+  /** The page opens the comment field of Review or proposes a comment. */
+  readonly comments?: Readonly<Record<string, never>>;
   /** The page offers files, and the person saves each one after a confirmation. */
   readonly downloads?: Readonly<Record<string, never>>;
   /** The artifact keeps uploaded files under these access levels. */

@@ -26,7 +26,7 @@ interface PageArtifact {
 }
 
 /** What the page can do in Review itself. */
-type ReviewActions = Pick<PageActions, "confirmations" | "motion" | "openPanel">;
+type ReviewActions = Pick<PageActions, "comments" | "confirmations" | "motion" | "openPanel">;
 
 /** What one connection uses to perform the requests of its page. */
 interface PageConnectionContext {
@@ -43,10 +43,12 @@ const changePauseMilliseconds = 1_000;
 /** A request that Review performs without the server. */
 type LocalRequest =
   | DeviceRequest
-  | Extract<PageRequest, {operation: "downloads.save" | "interface.open"}>;
+  | Extract<PageRequest, {
+    operation: "comments.open" | "comments.propose" | "downloads.save" | "interface.open";
+  }>;
 
 function isLocalRequest(request: PageRequest): request is LocalRequest {
-  return /^(?:device|downloads|interface)\./u.test(request.operation);
+  return /^(?:comments|device|downloads|interface)\./u.test(request.operation);
 }
 
 async function performLocally(
@@ -63,6 +65,13 @@ async function performLocally(
   if (request.operation === "downloads.save") {
     return saveDownload(actions.confirmations(), request);
   }
+  if (request.operation === "comments.open") {
+    actions.comments.open(request.target ?? null);
+    return null;
+  }
+  if (request.operation === "comments.propose") {
+    return actions.comments.propose(request.body, request.target ?? null);
+  }
   if (request.operation === "interface.open") {
     actions.openPanel(request.panel);
     return null;
@@ -71,9 +80,12 @@ async function performLocally(
 }
 
 function declaresRequest(
-  {device, downloads, interface: panels}: RuntimeCapabilities,
+  {comments, device, downloads, interface: panels}: RuntimeCapabilities,
   request: LocalRequest,
 ): boolean {
+  if (request.operation === "comments.open" || request.operation === "comments.propose") {
+    return comments !== undefined;
+  }
   if (request.operation === "downloads.save") return downloads !== undefined;
   if (request.operation === "interface.open") return panels !== undefined;
   const declared: readonly DeviceUse[] = device?.use ?? [];

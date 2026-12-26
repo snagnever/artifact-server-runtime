@@ -231,6 +231,9 @@ test.describe("Artifact review mode", () => {
         idempotencyKey: "review-mode-delayed-details",
       });
       await localLogin(fixture);
+      // The sign-in page of Review selects the artifact too. Its request must not
+      // resolve the promise, because the next page does not listen for keys yet.
+      await fixture.page.goto("about:blank");
       await fixture.page.route(`**/api/v1/artifacts/${published.body.artifact.id}?*`, async (route) => {
         requested.resolve();
         await release.promise;

@@ -1,3 +1,4 @@
+import {commentTarget} from "./comment-target.ts";
 import {
   bridgeProtocolVersion,
   type ConnectionAnswer,
@@ -88,6 +89,12 @@ interface PageRuntime {
     readonly takePhoto: () => Promise<PageResult>;
     readonly watchMotion: (callback: MotionCallback) => Promise<MotionWatch>;
   };
+  readonly comments: {
+    readonly open: (options?: CommentOptions) => Promise<PageResult>;
+    readonly propose: (
+      options: CommentOptions & {readonly body: string},
+    ) => Promise<PageResult>;
+  };
   readonly downloads: {
     readonly save: (file: OfferedFile) => Promise<PageResult>;
   };
@@ -106,6 +113,11 @@ interface PageRuntime {
     readonly get: (visitorIds: readonly string[]) => Promise<PageResult>;
     readonly me: () => Promise<PageResult>;
   };
+}
+
+/** The place of a comment in the page. */
+interface CommentOptions {
+  readonly element?: Element | null;
 }
 
 declare global {
@@ -278,6 +290,14 @@ function openConnection(): PageConnection {
   };
 }
 
+/** A comment without an element belongs to the version and not to one place. */
+function targetOf(element: Element | null | undefined) {
+  if (element === undefined || element === null) return undefined;
+  const target = element instanceof Element ? commentTarget(element) : null;
+  if (target === null) throw new PageDataError("invalid_request");
+  return target;
+}
+
 function createRuntime({receiveMotion, send, watch}: PageConnection): PageRuntime {
   const collectionOf = (scope: DocumentScope) => (collection: string): Collection => {
     const target = {collection, scope};
@@ -327,6 +347,12 @@ function createRuntime({receiveMotion, send, watch}: PageConnection): PageRuntim
           stop: () => send({operation: "device.unwatchMotion"}),
         });
       },
+    }),
+    comments: Object.freeze({
+      open: async ({element}: CommentOptions = {}) =>
+        send({operation: "comments.open", target: targetOf(element)}),
+      propose: async ({body, element}: CommentOptions & {readonly body: string}) =>
+        send({body, operation: "comments.propose", target: targetOf(element)}),
     }),
     downloads: Object.freeze({
       save: async ({content, mediaType, name}: OfferedFile) => {

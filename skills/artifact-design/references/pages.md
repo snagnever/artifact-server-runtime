@@ -28,7 +28,7 @@ Review shows the page in a frame without an origin. Do not depend on these funct
 - **Links to other sites.** A link with `target="_blank"` does nothing, and a link without it replaces the page with an error. Use `target="_blank"`, which works in the public viewer, and also show the complete address as text, so that the person can copy it.
 - **`history.pushState`.** Use `#name` links for sections. These links work.
 - **`navigator.clipboard`.** Select the text and call `document.execCommand("copy")` in a click handler.
-- **Camera, microphone, and location.** Use the capabilities of the runtime, if the server has them.
+- **Camera, microphone, and movement.** Use the `device` capability of the runtime. The location is not available.
 - **Reading a canvas after you draw an image file on it.** Use a `data:` image if the page must export the canvas.
 - **Downloads.** Use the `downloads` capability of the runtime.
 
@@ -46,6 +46,21 @@ A page can keep votes, answers, tasks, or notes on the server:
 To show the changes of other people, use `watch`, not a timer.
 
 Design each state: before the person allows the data, while the page loads, without documents, after an error, and for a person who can only read. Never show invented values as if they were stored data.
+
+## Other functions of the runtime
+
+A declaration of version 2 names each capability that the page uses. Call `artifact_capabilities` for the exact form and the rules. Name only what the page needs, because the person must allow it.
+
+| The page must | Capability |
+| --- | --- |
+| Show the name of the person or of the author of a document | `profile` |
+| Store photos, audio, or other files of the person | `files` |
+| Give the person a file, for example a CSV file | `downloads` |
+| Take a photo, record audio, write what the person says, or follow the movement | `device` |
+| Start a comment on an element, for example from a **Report an error** button | `comments` |
+| Open the panels of Review from its own buttons | `interface` |
+
+Each function can fail or be refused. Show a message in the page for each error, and keep the rest of the page usable.
 
 ## Review mode
 

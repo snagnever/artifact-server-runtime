@@ -81,8 +81,10 @@ import {FilesInspector, reviewDownload, ReviewDownloadControl} from "./review-fi
 import {DetailsInspector} from "./review-details.tsx";
 import {ActivityInspector, VersionsInspector, type VersionListItem} from "./review-history.tsx";
 import {ReviewShareControl, type ShareRequest} from "./review-share.tsx";
+import type {PageSelection} from "./review-document-frame.tsx";
 import type {PagePanel} from "@/page-runtime/protocol";
 import {AgentLogos} from "./review-share-agent.tsx";
+import {anchorOfTarget, proposedAnchor} from "./page-comments.ts";
 import {useSelectionEditor} from "./review-selection.tsx";
 import {ReviewKeyboardShortcuts, SingleKeyShortcuts, useReviewShortcuts} from "./review-shortcuts.tsx";
 import {isInstalledWindow, useApplicationWindow} from "./use-application-window.ts";
@@ -852,7 +854,51 @@ function ArtifactReview({
       setInspectorOpen(true);
     }
   };
-  const pageActions = usePageActions(selectedArtifactId, openPagePanel);
+  const showSelection = (selection: PageSelection | null): void => {
+    editor.receive(selection);
+    if (editor.isPending()) return;
+    if (selection === null) {
+      if (openedForSelection.current) closeFocusComments();
+      openedForSelection.current = false;
+      return;
+    }
+    setInspectorTab("comments");
+    if (focusMode) {
+      if (!focusCommentsOpen) openedForSelection.current = true;
+      openFocusComments();
+    } else {
+      if (phoneScreen.matches) setCatalogOpen(false);
+      setInspectorOpen(true);
+    }
+  };
+  const pageSelections = useRef(0);
+  const pageActions = usePageActions(selectedArtifactId, openPagePanel, {
+    allowed: canComment && activePath !== null,
+    open: (target) => {
+      if (target === null) {
+        openPagePanel("comments");
+        window.requestAnimationFrame(() => commentsInspectorRef.current?.compose());
+        return;
+      }
+      if (activePath === null) return;
+      // The selections of the preview have positive numbers.
+      pageSelections.current -= 1;
+      showSelection({
+        anchor: anchorOfTarget(target),
+        edit: () => undefined,
+        keys: [],
+        path: activePath,
+        serial: pageSelections.current,
+      });
+    },
+    post: (body, target, idempotencyKey) =>
+      comments.submit(
+        body,
+        proposedAnchor(target),
+        target === null ? null : activePath,
+        idempotencyKey,
+      ),
+  });
   const hiddenButtons = useHiddenPanelButtons(
     selectedArtifactId, pageData.runtime, previewKind === "html",
   );
@@ -1791,23 +1837,7 @@ function ArtifactReview({
                     }
                   }
                 }}
-                onSelectionChange={(selection) => {
-                  editor.receive(selection);
-                  if (editor.isPending()) return;
-                  if (selection === null) {
-                    if (openedForSelection.current) closeFocusComments();
-                    openedForSelection.current = false;
-                    return;
-                  }
-                  setInspectorTab("comments");
-                  if (focusMode) {
-                    if (!focusCommentsOpen) openedForSelection.current = true;
-                    openFocusComments();
-                  } else {
-                    if (phoneScreen.matches) setCatalogOpen(false);
-                    setInspectorOpen(true);
-                  }
-                }}
+                onSelectionChange={showSelection}
                 selectionRequest={comments.selectionRequest}
                 onUnanchoredChange={comments.updateUnanchored}
                 opening={opening}

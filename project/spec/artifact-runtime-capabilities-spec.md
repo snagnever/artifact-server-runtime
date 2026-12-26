@@ -1,6 +1,6 @@
 # Artifact runtime capabilities
 
-**Status:** Queries (`RTM-008`), batches (`RTM-009`), nested paths and roles (`RTM-010`), the write rate and the installation quota (`RTM-011`), live updates (`RTM-012`), version 2 of the declaration (`RTM-013`), the person (`RTM-014`), downloads and the interface (`RTM-015`), the device (`RTM-016`), and uploaded files (`RTM-017`) are implemented. Each other requirement of this document is specified.
+**Status:** Queries (`RTM-008`), batches (`RTM-009`), nested paths and roles (`RTM-010`), the write rate and the installation quota (`RTM-011`), live updates (`RTM-012`), version 2 of the declaration (`RTM-013`), the person (`RTM-014`), downloads and the interface (`RTM-015`), the device (`RTM-016`), uploaded files (`RTM-017`), and comments (`RTM-018`) are implemented. Each other requirement of this document is specified.
 **Owner:** Artifact runtime
 **Companion documents:** [Artifact runtime data](./artifact-runtime-spec.md), [Agent tools](./agent-tools-spec.md), [Conformance ledger](./conformance.yml), [Decision 0039](./decisions/0039-agent-text-tools-and-page-capabilities.md)
 
@@ -250,9 +250,14 @@ The MCP tools are `file_upload`, `file_list`, `file_read`, `file_copy`, and `fil
 
 ### Comments
 
-`comments.open({element})` opens the comment field of Review. With `element`, the comment points to that element. `comments.propose({body, element})` shows a text to the person. Review stores the comment with the person as author after the person accepts it. The person can change the text first. The thread records that a page proposed it.
+`comments.open({element})` opens the comment field of Review. With `element`, the comment points to that element. `comments.propose({body, element})` shows a text to the person. Review stores the comment with the person as author after the person accepts it. The person can change the text first. The declaration is `"comments": {}`.
 
-The page cannot read, change, or resolve a comment. The result of a call is only whether a comment was stored.
+- The page script converts `element` into the selector, the tag name, and the text that Review uses for its own marks. An element that nothing identifies fails with `invalid_request`.
+- The anchor of the thread has `proposedBy: "page"`, and Review shows it. The anchor belongs to the client, as each comment anchor does, so the server does not check this record.
+- `propose` returns `{stored: true}`. `open` returns `null` when the field is open.
+- A person who cannot comment gets `access_denied`. The public viewer has no comments.
+
+The page cannot read, change, or resolve a comment, and it does not learn the text that the person posted.
 
 ### Publication
 
