@@ -30,6 +30,8 @@ The command registers a local stdio bridge. The bridge starts or locates the loc
 
 The credential does not appear in client configuration, command output, or startup logs.
 
+To connect OpenCode or Claude Desktop, and for the limits of each app, see [Connect each AI app](./mcp-clients.md).
+
 ## Connect to a team server
 
 Add the exact MCP address to the client:

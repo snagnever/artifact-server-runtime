@@ -144,12 +144,28 @@ describe("local MCP onboarding", {timeout: testTimeoutMilliseconds}, () => {
       doctor.stderr,
       await readFile(path.join(dataDirectory, "local-service.json"), "utf8"),
       await readFile(path.join(dataDirectory, "local-service.log"), "utf8"),
-      await readProcessCommand(serviceRecord.pid),
+      await readProcessField(serviceRecord.pid, "command"),
     ].join("\n");
     expect(safeSurfaces).not.toContain(apiCredential);
     expect(safeSurfaces).not.toContain(browserCredential);
     expect(safeSurfaces).not.toContain("Local API token:");
     expect(safeSurfaces).not.toContain("Browser login:");
+  }, 30_000);
+
+  test("the shared service is not a descendant of the client that started it", async () => {
+    const workspace = await temporaryWorkspace("artifact-server-mcp-orphan-");
+    const dataDirectory = path.join(workspace, "data");
+    const {client} = await connectStdio(dataDirectory, "legacy");
+    await client.listTools();
+    const service = serviceRecordSchema.parse(JSON.parse(await readFile(
+      path.join(dataDirectory, "local-service.json"),
+      "utf8",
+    )));
+    managedServicePids.add(service.pid);
+
+    // OpenCode ends every descendant of its MCP servers when it closes.
+    expect(await readAncestors(service.pid)).not.toContain(process.pid);
+    await client.close();
   }, 30_000);
 
   test("connect and disconnect preserve unrelated client configuration", async () => {
@@ -548,9 +564,18 @@ function runCli(
   });
 }
 
-function readProcessCommand(pid: number): Promise<string> {
+/** The process IDs of the parents of one process, the nearest first. */
+async function readAncestors(pid: number): Promise<readonly number[]> {
+  const parent = Number((await readProcessField(pid, "ppid")).trim());
+  return parent <= 1 ? [parent] : [parent, ...await readAncestors(parent)];
+}
+
+function readProcessField(
+  pid: number,
+  field: "command" | "ppid",
+): Promise<string> {
   return new Promise((resolve, reject) => {
-    const child = spawn("ps", ["-p", String(pid), "-o", "command="], {
+    const child = spawn("ps", ["-p", String(pid), "-o", `${field}=`], {
       stdio: ["ignore", "pipe", "pipe"],
     });
     const stdout: Uint8Array[] = [];
@@ -584,9 +609,10 @@ if [ "$1" = "mcp" ] && [ "$2" = "get" ]; then
     exit 7
   fi
   if [ '${name}' = "codex" ]; then
+    printf "WARNING: proceeding, even though we could not create PATH aliases\n" >&2
     printf "Error: No MCP server named 'artifact-server' found.\n" >&2
   else
-    printf 'No MCP server named "artifact-server".\n' >&2
+    printf 'No MCP server named "artifact-server". Run claude mcp add to add one.\n' >&2
   fi
   exit 1
 fi

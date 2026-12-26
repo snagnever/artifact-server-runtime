@@ -45,7 +45,7 @@ A page can keep votes, answers, tasks, or notes on the server:
 
 To show the changes of other people, use `watch`, not a timer.
 
-Design each state: before the person allows the data, while the page loads, without documents, after an error, and for a person who can only read. Never show invented values as if they were stored data.
+Design each state: before the person allows the data, while the page loads, without documents, after an error, and for a person who can only read. Never show invented values as if they were stored data. Do not name a variable `document`, for example in a loop over `documents`: it hides the `document` of the browser, and `document.createElement` then fails. Use a name such as `entry`.
 
 ## Other functions of the runtime
 

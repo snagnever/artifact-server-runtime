@@ -1,0 +1,165 @@
+# Connect each AI app
+
+This guide connects Claude Code, Codex, OpenCode, and Claude Desktop to Artifact Server. For the tools and the rules of the connection, see [Connect AI agents with MCP](./mcp.md).
+
+Each app has two ways to connect:
+
+- **Local bridge:** the app starts `artifactserver mcp` on your computer. The bridge starts the local server and uses its private credential. The local server continues after the app closes, so the review links stay open. You need Node.js 24 and the `artifactserver` command.
+- **Remote server:** the app sends requests to `https://artifacts.example.com/mcp`. Use browser sign-in if the server offers it. Otherwise, an administrator issues an API key under **Settings → API keys**.
+
+## Test status
+
+The test date is 2026-12-26. In each test, the app published a page, declared its data, wrote a document, and read the document.
+
+With a simulated model on Linux, which covers the connection and the results but not the choices of a real model:
+
+| App | Version | Local bridge | Remote server with an API key |
+| --- | --- | --- | --- |
+| Claude Code | 2.1.358 | Passed | Passed |
+| Codex CLI | 0.180.0 | Passed | Passed |
+| OpenCode 1 | 1.19.6 | Passed | Passed |
+| OpenCode 2 | 2.6.7 | Passed | Passed |
+
+With a real model on macOS, through the local bridge:
+
+| App | Version | Tools | Page in Chrome |
+| --- | --- | --- | --- |
+| Claude Code | 2.1.353 | Passed | Showed the document |
+| Codex CLI | 0.154.0 | Passed | Did not show the document, because of an error in the script that the model wrote |
+| OpenCode 2 | 2.6.7 | Passed | Showed the document |
+
+Not tested: Claude Desktop as an MCP client, browser sign-in, and Windows. The remote server of the test used HTTP on the same computer. The instructions for Claude Desktop come from its public documentation.
+
+## Claude Code
+
+Local bridge:
+
+```sh
+artifactserver connect claude
+```
+
+Remote server with an API key. Set the environment variable `ARTIFACT_SERVER_API_KEY` first. The single quotes keep the name of the variable, not the key, in the configuration:
+
+```sh
+claude mcp add --scope user --transport http artifact-server https://artifacts.example.com/mcp \
+  --header 'Authorization: Bearer ${ARTIFACT_SERVER_API_KEY}'
+```
+
+If the server offers browser sign-in, omit `--header`, start Claude Code, and select the server in `/mcp`.
+
+Limits:
+
+- Claude Code first gives the model only the names of the tools. The model loads each tool with a search before the first call.
+- For a tool with structured content, the model gets only that content. It does not see the notice about queued review work, which is a separate text. Ask the agent to call `dispatch_inbox`, or use the [channel bridge](../integrations/claude-channel/README.md).
+- In `claude -p`, permit the tools with `--allowedTools "mcp__artifact-server__*"`.
+
+## Codex
+
+Local bridge:
+
+```sh
+artifactserver connect codex
+```
+
+Remote server with an API key:
+
+```sh
+codex mcp add artifact-server --url https://artifacts.example.com/mcp \
+  --bearer-token-env-var ARTIFACT_SERVER_API_KEY
+```
+
+If the server offers browser sign-in, omit the last option and use `codex mcp login artifact-server`.
+
+Limits:
+
+- `codex exec` waits only 1 second for an optional MCP server. The bridge took about 0.9 seconds to start in the test, and Codex then started without the tools. For `codex exec`, add `required = true` to `[mcp_servers.artifact-server]` in `~/.codex/config.toml`.
+- `codex exec` cannot ask for an approval. It cancels a tool that can replace or delete data, such as `data_write`. To permit all the tools of this server, add `default_tools_approval_mode = "approve"` to the same section. This also permits `artifact_delete`, so set it only for work that you trust.
+- The model finds the tools with a search that returns 8 tools by default. If it does not find a tool, give it the exact name, such as `data_get`.
+- As in Claude Code, the model does not see the notice about queued review work.
+
+## OpenCode
+
+`artifactserver connect` does not support OpenCode. Use the command of OpenCode. It writes the configuration format of the installed version. In OpenCode 2, add `--global` after the name, or the command writes to the project in the current directory. If its background service already runs, use `opencode service restart` afterwards.
+
+Local bridge:
+
+```sh
+opencode mcp add artifact-server -- artifactserver mcp
+```
+
+Remote server with an API key:
+
+```sh
+opencode mcp add artifact-server --url https://artifacts.example.com/mcp \
+  --header 'Authorization=Bearer {env:ARTIFACT_SERVER_API_KEY}'
+```
+
+If the server offers browser sign-in, omit `--header` and use `opencode mcp auth artifact-server`. To examine the connection, use `opencode mcp list`.
+
+Limits:
+
+- OpenCode 1 gives the model the description of every tool in each request, about 110,000 characters. To hide tools that you do not use, set them to `false` in `opencode.json`:
+
+  ```json
+  {
+    "tools": {
+      "artifact-server_project_git_*": false,
+      "artifact-server_folder_*": false
+    }
+  }
+  ```
+
+- OpenCode 2 uses Code Mode: the model writes a short script that calls the tools and gets the structured content. In one script, the model can publish, declare the data, and write a document.
+- OpenCode 1 gives the model only the text of a result. Artifact Server puts the complete data in that text. An older server gives the IDs of a publication only inside its links, and it does not give the complete result of `artifact_capabilities`. Update the server if the agent cannot find an ID.
+- The [OpenCode extension](../integrations/opencode/README.md) sends review comments to a session. It is separate from this connection.
+
+## Claude Desktop
+
+Local bridge:
+
+1. Find the absolute paths of Node.js and of the command. The app does not read the settings of your terminal:
+
+   ```sh
+   command -v node
+   command -v artifactserver
+   ```
+
+2. In Claude Desktop, open **Settings → Developer** and select **Edit Config**.
+3. Add the server with the two paths from step 1:
+
+   ```json
+   {
+     "mcpServers": {
+       "artifact-server": {
+         "command": "/absolute/path/to/node",
+         "args": ["/absolute/path/to/artifactserver", "mcp"]
+       }
+     }
+   }
+   ```
+
+4. Quit Claude Desktop completely, and start it again.
+
+On Windows, `artifactserver` is a command script. Use the path of `dist/cli/main.js` in the installed package as the first argument.
+
+Remote server: open **Customize → Connectors**, select **Add custom connector**, and enter `https://artifacts.example.com/mcp`. In a Team or Enterprise organization, an owner adds the connector.
+
+Limits from the documentation of Claude:
+
+- Claude connects to a custom connector from the servers of Anthropic, also in Claude Desktop. The server needs a public HTTPS address on port 443. An address on your computer or on a private network does not work.
+- API keys need the **Request headers** field, which is a beta for some organizations. If you do not have it, the server needs browser sign-in.
+- The local bridge works only in Claude Desktop. It is not available on claude.ai or in the mobile app.
+
+Sources: [custom connectors](https://claude.com/docs/connectors/custom), [use of connectors](https://support.claude.com/en/articles/11175166-use-connectors-to-extend-claude-s-capabilities), and [local MCP servers](https://modelcontextprotocol.io/docs/develop/connect-local-servers).
+
+## Check the connection
+
+Give this instruction to the agent:
+
+```text
+Use Artifact Server. Publish a small page that shows a list of notes from
+shared data. Declare the data, write one note, read it, and give me the
+review link.
+```
+
+Open the review link in your usual browser, select **Allow**, and check that the page shows the note. In the test, the built-in browser of Claude Desktop 20.3155.1 did not run the data script of the page. If the local bridge does not answer, run `artifactserver doctor`.

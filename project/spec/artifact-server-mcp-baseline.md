@@ -132,6 +132,7 @@ The primary implementation uses the released MCP `2026-07-28` protocol and the o
 - The modern endpoint does not use `initialize`, `notifications/initialized`, `Mcp-Session-Id`, sticky routing, `GET /mcp`, `DELETE /mcp`, or replay through `Last-Event-ID`.
 - Application state uses explicit values such as `uploadId`, `operationId`, `artifactId`, and `versionId`.
 - Ordinary results use JSON.
+- The text of a successful tool result ends with the same JSON value as `structuredContent` (`MCP-021`). Some clients give only the text to the model, and others give only the structured content. A readable summary, when a tool has one, is a separate text item before the JSON.
 - A request-scoped server-sent event response is used only when progress materially helps.
 - The first release rejects `subscriptions/listen`. It is enabled only after the deployment has a shared event service and tested fan-out, capacity, cancellation, and reconnect behavior.
 - The official SDK's stateless 2025-era path is enabled because current Codex requires it. It uses `initialize` only inside that request family, creates a fresh server for every request, and adds no session identifier, sticky routing, GET stream, DELETE session operation, or replay state.

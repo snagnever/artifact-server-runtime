@@ -2351,7 +2351,7 @@ requirements:
       failure: {id: MCP-016-F, description: "Multiple-client ambiguity asks for a choice, stale or corrupt registration produces a useful diagnosis, and no command output, log, project file, process argument, or diagnostic bundle exposes the internal local credential."}
     deployments: [local]
     status: implementing
-    proof_gap: Adapter and packaged-bridge tests exist, but clean real-host connect, representative use, restart, reconnect, disconnect, doctor, stale-state, and credential-leak proof is not complete for all four named clients.
+    proof_gap: Adapter and packaged-bridge tests exist, but clean real-host connect, representative use, restart, reconnect, disconnect, doctor, stale-state, and credential-leak proof is not complete for all four named clients. On 2026-12-26, Claude Code 2.1.358 and Codex CLI 0.180.0 completed connect, representative tool calls, disconnect, reconnect, and doctor on Linux from a source build with a simulated model.
     depends_on: [MCP-002, MCP-009, MCP-013, OPS-008]
     evidence: []
 
@@ -2412,6 +2412,20 @@ requirements:
         result: pass
         run: project/evidence/local-foundation.json
         recorded_at: "2026-08-25T18:29:58.000Z"
+
+  - id: MCP-021
+    kind: behavior
+    behavior: The text of each successful tool result holds the same complete value as its structured content, so a client that gives only text to the model can use every tool.
+    owner: mcp
+    source: {file: artifact-server-mcp-baseline.md, anchor: protocol-shape}
+    acceptance:
+      behavior: {id: MCP-021-B, description: "An agent publishes a page, writes a document, and reads it with only the text of each result, and a readable summary stays the first text of a publication."}
+      failure: {id: MCP-021-F, description: "A failed call gives its stable code and its message in the text."}
+    deployments: *all
+    status: implementing
+    proof_gap: MCP-021-B and MCP-021-F pass over HTTP on a local installation. The OpenCode, Codex, and Claude Code command-line apps completed the same steps with a simulated model on Linux. Claude Desktop and live deployments have no evidence.
+    depends_on: [MCP-006]
+    evidence: []
 
   - id: SKL-001
     kind: behavior

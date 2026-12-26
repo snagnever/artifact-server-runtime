@@ -6,6 +6,7 @@ Use these guides to install, connect, operate, and extend Artifact Server.
 
 - [Deployment](./deployment.md)
 - [MCP and AI agents](./mcp.md)
+- [Connect each AI app](./mcp-clients.md)
 - [Pi live feedback extension](../integrations/pi/README.md)
 - [OpenCode extension](../integrations/opencode/README.md)
 - [Claude Code channel bridge](../integrations/claude-channel/README.md)
