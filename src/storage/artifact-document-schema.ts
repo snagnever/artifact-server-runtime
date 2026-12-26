@@ -97,6 +97,23 @@ export const artifactConsentStatements = [
 ] as const;
 
 /**
+ * Create the receipts of applied batches, unless they exist. A batch without
+ * its conditions cannot store a receipt, because `existed_json` is then null.
+ */
+export const artifactDocumentBatchStatements = [
+  `CREATE TABLE IF NOT EXISTS artifact_document_batches (
+    artifact_id TEXT NOT NULL REFERENCES artifact_runtime(artifact_id),
+    principal_id TEXT NOT NULL,
+    idempotency_key TEXT NOT NULL,
+    input_digest TEXT NOT NULL,
+    first_revision INTEGER NOT NULL CHECK (first_revision > 0),
+    existed_json TEXT NOT NULL,
+    applied_at TEXT NOT NULL,
+    PRIMARY KEY (artifact_id, principal_id, idempotency_key)
+  ) STRICT`,
+] as const;
+
+/**
  * Add the idempotency key of the last write of each document. Run these
  * statements in one transaction, and only if the table `artifact_documents` has
  * no `last_write_key` column.

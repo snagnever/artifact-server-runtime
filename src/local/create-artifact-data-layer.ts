@@ -31,6 +31,10 @@ export function createArtifactDataLayer(
     ids,
     limits,
     repository: {
+      applyDocumentBatch: (command) => changeEffect(
+        "applyArtifactDocumentBatch",
+        () => documents.applyDocumentBatch(command),
+      ),
       countDocuments: (area) => storageEffect(
         "countArtifactDocuments",
         () => documents.countDocuments(area),
@@ -47,6 +51,18 @@ export function createArtifactDataLayer(
         "findArtifactDocument",
         () => documents.findDocument(address),
       ),
+      findDocumentBatch: (artifactId, principalId, idempotencyKey) => storageEffect(
+        "findArtifactDocumentBatch",
+        () => documents.findDocumentBatch(artifactId, principalId, idempotencyKey),
+      ),
+      findDocuments: (addresses) => storageEffect(
+        "findArtifactDocuments",
+        () => documents.findDocuments(addresses),
+      ),
+      findDocumentUsage: (artifactId) => storageEffect(
+        "findArtifactDocumentUsage",
+        () => documents.findDocumentUsage(artifactId),
+      ),
       findRuntime: (projectId, artifactId) => storageEffect(
         "findArtifactRuntime",
         () => runtimes.findRuntime(projectId, artifactId),
@@ -55,13 +71,24 @@ export function createArtifactDataLayer(
         "listArtifactDocuments",
         () => documents.listDocuments(query),
       ),
-      putDocument: (command) => Effect.tryPromise({
-        try: () => documents.putDocument(command),
-        catch: (cause) => cause instanceof DataQuotaExceeded
-          ? cause
-          : new ArtifactRepositoryFailure({cause, operation: "putArtifactDocument"}),
-      }),
+      putDocument: (command) => changeEffect(
+        "putArtifactDocument",
+        () => documents.putDocument(command),
+      ),
     },
+  });
+}
+
+/** Keep an excess of the quota apart from an unexpected failure. */
+function changeEffect<Result>(
+  operation: ArtifactRepositoryFailure["operation"],
+  run: () => Promise<Result>,
+): Effect.Effect<Result, ArtifactRepositoryFailure | DataQuotaExceeded> {
+  return Effect.tryPromise({
+    try: run,
+    catch: (cause) => cause instanceof DataQuotaExceeded
+      ? cause
+      : new ArtifactRepositoryFailure({cause, operation}),
   });
 }
 

@@ -53,6 +53,7 @@ import {
   documentWriteModes,
 } from "../application/artifact-data.js";
 import {ArtifactRuntimeService} from "../application/artifact-runtime.js";
+import {batchOperations} from "../application/document-batch.js";
 import {
   documentOrderDirections,
   documentQueryOperators,
@@ -167,7 +168,10 @@ import {
   versionBrowserUrl,
   versionFileBrowserUrl,
 } from "./artifact-http-links.js";
-import {artifactServerFailureResponse} from "./artifact-http-failure.js";
+import {
+  artifactServerFailureResponse,
+  failureDetails,
+} from "./artifact-http-failure.js";
 import {attachmentContentDisposition} from "./content-disposition.js";
 import {observeHttpRequest} from "../observability/application-observability.js";
 import {
@@ -303,9 +307,10 @@ const answerConsentSchema = z.object({
 // The data service is the single authority for names, values, revisions, and
 // page sizes. The value stays exactly as JSON.parse returned it, because a
 // schema would drop a `__proto__` member and recurse into any depth.
+const documentValueSchema = z.custom<Schema.Json>((value) => value !== undefined);
 const writeDocumentSchema = z.object({
   expectedRevision: z.number().optional(),
-  value: z.custom<Schema.Json>((value) => value !== undefined),
+  value: documentValueSchema,
 }).strict();
 const deleteDocumentSchema = z.object({
   expectedRevision: z.number().optional(),
@@ -318,6 +323,27 @@ const documentPageQuerySchema = z.object({
   cursor: z.string().optional(),
   limit: z.coerce.number().default(defaultDocumentPageSize),
 });
+const batchTargetSchema = z.object({
+  collection: z.string(),
+  documentId: z.string(),
+  expectedRevision: z.number().optional().transform((revision) => revision ?? null),
+  scope: documentScopeSchema,
+}).strict();
+const documentBatchSchema = z.object({
+  writes: z.array(z.discriminatedUnion("op", [
+    batchTargetSchema.extend({op: z.literal(batchOperations.delete)}),
+    batchTargetSchema.extend({
+      op: z.enum([batchOperations.merge, batchOperations.set]),
+      value: documentValueSchema,
+    }),
+    batchTargetSchema.extend({
+      field: z.array(z.string()),
+      newText: z.string(),
+      oldText: z.string(),
+      op: z.literal(batchOperations.replaceText),
+    }),
+  ])),
+}).strict();
 // The document service is the authority for the limits of a query.
 const documentQueryFieldSchema = z.array(z.string());
 const queryDocumentsSchema = z.object({
@@ -2654,6 +2680,31 @@ export function createHttpApp(
     },
   );
 
+  app.post(
+    "/api/v1/artifacts/:artifactId/data/batch",
+    boundedJsonBody,
+    async (context) => {
+      const {writes} = documentBatchSchema.parse(await context.req.json());
+      return context.json(
+        await runHttpApplicationEffect(
+          context,
+          dependencies,
+          ArtifactDataService.use((data) =>
+            data.applyBatch({
+              artifactId: context.req.param("artifactId"),
+              idempotencyKey: requiredIdempotencyKey(
+                context.req.header("idempotency-key"),
+              ),
+              principal: context.get("principal"),
+              projectId: requestedProjectId(context),
+              writes,
+            })
+          ),
+        ),
+      );
+    },
+  );
+
   app.on(
     ["PATCH", "PUT"],
     `${artifactDataRoute}/:collection/:documentId`,
@@ -3076,7 +3127,7 @@ export function createHttpApp(
         );
       }
       return Response.json(
-        {error: {code: response.code, message: response.message}},
+        {error: failureDetails(response)},
         {
           headers,
           status: response.status,

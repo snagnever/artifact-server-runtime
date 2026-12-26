@@ -829,6 +829,66 @@ export interface DeleteArtifactDocument {
   readonly projectId: string;
 }
 
+/** One document that a batch deletes. */
+export interface BatchDocumentDeletion {
+  readonly address: DocumentAddress;
+  readonly expectedRevision: number;
+  /** True if the principal did not create the document. Records one action. */
+  readonly recordsAction: boolean;
+}
+
+/** One document that a batch creates or changes. */
+export interface BatchDocumentWrite {
+  readonly address: DocumentAddress;
+  /** The revision that the caller read, or null if the document did not exist. */
+  readonly expectedRevision: number | null;
+  /** The new revision is the first revision of the batch plus this number. */
+  readonly revisionOffset: number;
+  readonly sizeBytes: number;
+  readonly valueJson: string;
+}
+
+/** Recognizes a retry of one batch and gives its result. */
+export interface DocumentBatchReceipt {
+  /** For each write of the batch, whether its document existed before. */
+  readonly existed: readonly boolean[];
+  readonly idempotencyKey: string;
+  readonly inputDigest: string;
+}
+
+/** The stored receipt of a batch that was applied. */
+export interface AppliedDocumentBatch extends DocumentBatchReceipt {
+  readonly appliedAt: string;
+  readonly firstRevision: number;
+}
+
+/**
+ * Values used to change several documents of one artifact, if nothing that the
+ * caller read has changed since then.
+ */
+export interface ApplyDocumentBatch {
+  readonly appliedAt: string;
+  readonly artifactId: string;
+  readonly authorizedByPrincipalId: string | null;
+  /** The declaration that allowed the batch, or null if there was none. */
+  readonly declarationHash: string | null;
+  /** Applies before the writes. */
+  readonly deletions: readonly BatchDocumentDeletion[];
+  /** Deletes the receipts of the artifact that are older. */
+  readonly expireReceiptsBefore: string;
+  readonly limits: Pick<DocumentLimits, "artifactBytes" | "artifactDocuments">;
+  readonly principalId: string;
+  readonly projectId: string;
+  readonly receipt: DocumentBatchReceipt;
+  /** The visitor ID to store if the principal has none in this artifact. */
+  readonly visitorId: string;
+  /**
+   * The writes that reduce the size of a document come first. The quota is then
+   * exceeded during the batch only if the result of the batch exceeds it.
+   */
+  readonly writes: readonly BatchDocumentWrite[];
+}
+
 /** Values used to store the answer of one person to the current declaration. */
 export interface RecordDocumentConsent extends DocumentConsent {
   readonly answeredAt: string;
@@ -846,6 +906,13 @@ export interface AcceptedVisitor {
 
 /** Persistent capabilities required by the documents of artifacts. */
 export interface ArtifactDataRepository {
+  /**
+   * Apply one batch and return its first revision. Returns null, and changes
+   * nothing, if a document or the declaration changed after the caller read
+   * them, or if the principal already used the idempotency key. Fails without a
+   * change if the batch exceeds the quota.
+   */
+  applyDocumentBatch(command: ApplyDocumentBatch): Promise<number | null>;
   countDocuments(area: DocumentArea): Promise<readonly ArtifactDocumentCount[]>;
   /**
    * Delete one document. Returns false, and changes nothing, if the document or
@@ -856,7 +923,16 @@ export interface ArtifactDataRepository {
     artifactId: string,
     principalId: string,
   ): Promise<VisitorConsent | null>;
+  findDocumentBatch(
+    artifactId: string,
+    principalId: string,
+    idempotencyKey: string,
+  ): Promise<AppliedDocumentBatch | null>;
   findDocument(address: DocumentAddress): Promise<StoredDocument | null>;
+  /** Read several documents. The result has one entry for each address. */
+  findDocuments(
+    addresses: readonly DocumentAddress[],
+  ): Promise<readonly (StoredDocument | null)[]>;
   findDocumentUsage(artifactId: string): Promise<DocumentUsage>;
   /** List every person whose last answer accepted exactly this declaration. */
   listAcceptedVisitors(

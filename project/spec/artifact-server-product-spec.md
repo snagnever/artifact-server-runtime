@@ -376,6 +376,8 @@ artifact_create_upload
 artifact_commit_upload
 artifact_publish_text
 artifact_edit_text
+artifact_read_file
+artifact_copy_files
 artifact_set_visibility
 artifact_set_tags
 artifact_set_review_mode
@@ -384,6 +386,8 @@ data_list
 data_get
 data_query
 data_write
+data_batch
+data_replace_text
 data_delete
 data_profiles
 artifact_version_list

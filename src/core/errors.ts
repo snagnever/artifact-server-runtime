@@ -19,6 +19,7 @@ export const errorCodes = {
   documentTooLarge: "DOCUMENT_TOO_LARGE",
   contentBootstrapRejected: "CONTENT_BOOTSTRAP_REJECTED",
   contentNotPublic: "CONTENT_NOT_PUBLIC",
+  fileAlreadyExists: "FILE_ALREADY_EXISTS",
   fileNotEditable: "FILE_NOT_EDITABLE",
   fileNotFound: "FILE_NOT_FOUND",
   idempotencyConflict: "IDEMPOTENCY_CONFLICT",
@@ -206,25 +207,31 @@ export class FileNotFound extends Schema.TaggedError<FileNotFound>()(
   messageField,
 ) {}
 
+/** A copy names a path that the target already has, without `replace`. */
+export class FileAlreadyExists extends Schema.TaggedError<FileAlreadyExists>()(
+  "FileAlreadyExists",
+  messageField,
+) {}
+
 /** The file is not text, is not valid UTF-8, or is too large to edit. */
 export class FileNotEditable extends Schema.TaggedError<FileNotEditable>()(
   "FileNotEditable",
   messageField,
 ) {}
 
-/** Text files or edits that an agent sent break a documented rule. */
-export class InvalidTextInput extends Schema.TaggedError<InvalidTextInput>()(
-  "InvalidTextInput",
+/** Files, edits, or a file range that an agent sent break a documented rule. */
+export class InvalidFileInput extends Schema.TaggedError<InvalidFileInput>()(
+  "InvalidFileInput",
   messageField,
 ) {}
 
-/** A passage that an edit replaces does not occur in the file. */
+/** The text to replace does not occur in the file or in the field of a document. */
 export class TextNotFound extends Schema.TaggedError<TextNotFound>()(
   "TextNotFound",
   messageField,
 ) {}
 
-/** A passage that an edit replaces occurs more than once in the file. */
+/** The text to replace occurs more than once in the file or in the field. */
 export class TextNotUnique extends Schema.TaggedError<TextNotUnique>()(
   "TextNotUnique",
   messageField,
@@ -330,6 +337,26 @@ export class DataQuotaExceeded extends Schema.TaggedError<DataQuotaExceeded>()(
 export class DocumentTooLarge extends Schema.TaggedError<DocumentTooLarge>()(
   "DocumentTooLarge",
   messageField,
+) {}
+
+/** One write of a batch failed, so the batch changed nothing. */
+export class DocumentWriteRejected extends Schema.TaggedError<DocumentWriteRejected>()(
+  "DocumentWriteRejected",
+  {
+    ...messageField,
+    /** The position of the write in the batch. The first write has index 0. */
+    index: Schema.Int,
+    reason: Schema.Union([
+      DataAccessDenied,
+      DataQuotaExceeded,
+      DocumentConflict,
+      DocumentTooLarge,
+      InvalidDocument,
+      RuntimeNotDeclared,
+      TextNotFound,
+      TextNotUnique,
+    ]),
+  },
 ) {}
 
 /** An idempotency key does not meet the publishing contract. */
@@ -538,6 +565,10 @@ export class ArtifactRepositoryFailure extends Schema.TaggedError<ArtifactReposi
       "recordAgentActivity",
       "registerAgent",
       "removeExpiredStagedUpload",
+      "applyArtifactDocumentBatch",
+      "findArtifactDocumentBatch",
+      "findArtifactDocuments",
+      "findArtifactDocumentUsage",
       "putArtifactDocument",
       "restoreVersion",
       "updateCommentReply",
@@ -639,6 +670,7 @@ const artifactServerFailureSchema = Schema.Union([
   RuntimeNotDeclared,
   DocumentNotFound,
   DocumentConflict,
+  DocumentWriteRejected,
   DataQuotaExceeded,
   DocumentTooLarge,
   InvalidIdempotencyKey,
@@ -661,8 +693,9 @@ const artifactServerFailureSchema = Schema.Union([
   UploadNotFound,
   VersionNotFound,
   FileNotFound,
+  FileAlreadyExists,
   FileNotEditable,
-  InvalidTextInput,
+  InvalidFileInput,
   TextNotFound,
   TextNotUnique,
   ContentNotPublic,

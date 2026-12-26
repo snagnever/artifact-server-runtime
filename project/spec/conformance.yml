@@ -5502,7 +5502,8 @@ requirements:
       behavior: {id: AGT-003-B, description: "An agent reads a large text file and a binary file in parts, joins them, and gets the stored SHA-256 fingerprint; no part of the text file splits a character."}
       failure: {id: AGT-003-F, description: "An unknown path, an offset after the end, a part above the limit, and an unknown version fail; a restricted artifact answers a caller without access like an unknown artifact."}
     deployments: *all
-    status: specified
+    status: implementing
+    proof_gap: AGT-003-B and AGT-003-F pass over MCP on a local installation with SQLite. A read in parts also passes with Postgres and an S3 store and on the local D1 and R2. Live deployments have no evidence.
     depends_on: [VIS-002, MCP-009, CNT-004]
     evidence: []
 
@@ -5515,7 +5516,8 @@ requirements:
       behavior: {id: AGT-004-B, description: "An agent copies files from one artifact to a new version of another; the fingerprints are equal and the source does not change."}
       failure: {id: AGT-004-F, description: "A source without read access, a target without publish access, an existing target path without replace, and a stale target version create no version."}
     deployments: *all
-    status: specified
+    status: implementing
+    proof_gap: AGT-004-B and AGT-004-F pass over MCP on a local installation with SQLite. A copy and its retry also pass on Postgres with two processes and on the local D1. Live deployments have no evidence.
     depends_on: [AGT-003, PUB-001, MCP-008]
     evidence: []
 
@@ -5594,7 +5596,8 @@ requirements:
       behavior: {id: RTM-009-B, description: "An agent changes documents in several collections with one batch, loses the response, retries, and gets the original result; the CLI imports a directory of JSON files."}
       failure: {id: RTM-009-F, description: "A batch in which one entry has a conflict, no access, a missing text passage, or an excess of the quota changes no document and no counter, and the error has the index of that entry."}
     deployments: *all
-    status: specified
+    status: implementing
+    proof_gap: RTM-009-B and RTM-009-F pass over HTTP, MCP, and the CLI on a local installation with SQLite. The shared contract runs the batch, its retry, its refusals, and the quota on SQLite, Postgres, and the local D1. Live deployments have no evidence.
     depends_on: [RTM-002, RTM-003, RTM-005]
     evidence: []
 

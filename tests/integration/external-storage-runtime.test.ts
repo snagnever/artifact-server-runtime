@@ -371,9 +371,9 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
       await database.run(Effect.gen(function*() {
         const sql = yield* SqlClient;
         yield* sql.withTransaction(Effect.gen(function*() {
-          // Migrations 14 (artifact owners), 15 (artifact runtime), and 16
-          // (artifact documents) follow review mode, so roll them back first.
-          yield* sql.unsafe("DROP TABLE artifact_documents, artifact_visitors, artifact_runtime_changes, artifact_runtime");
+          // Migrations 14 (artifact owners), 15 (artifact runtime), 16
+          // (artifact documents), and 19 (document batches) follow review mode, so roll them back first.
+          yield* sql.unsafe("DROP TABLE artifact_document_batches, artifact_documents, artifact_visitors, artifact_runtime_changes, artifact_runtime");
           yield* sql.unsafe("DROP INDEX artifacts_project_owner_active_created");
           yield* sql.unsafe("ALTER TABLE artifacts DROP COLUMN owner_principal_id, DROP COLUMN restricted");
           yield* sql.unsafe("ALTER TABLE idempotency_records DROP COLUMN restricted");
@@ -733,6 +733,7 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
           "ALTER TABLE artifacts DROP COLUMN review_mode",
           "ALTER TABLE artifacts DROP COLUMN project_id CASCADE",
           "ALTER TABLE login_attempts DROP COLUMN nonce",
+          "DROP TABLE artifact_document_batches",
           "DROP TABLE artifact_documents",
           "DROP TABLE artifact_visitors",
           "DROP TABLE artifact_runtime_changes",
@@ -1106,7 +1107,7 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
     );
   });
 
-  test("AGT-001 AGT-002: text publications and edits through MCP commit once across Postgres replicas", async () => {
+  test("AGT-001 AGT-002 AGT-004: text publications, edits, and copies through MCP commit once across Postgres replicas", async () => {
     const identity = {
       apiToken: managedTestKey("external-storage-text"),
       installationId: `external-storage-text-${randomUUID()}`,
@@ -1174,6 +1175,32 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
           version: {number: 2},
         },
       });
+
+    // A second artifact gets a stored file, and a part of it is read back.
+    const target = versionSchema.parse(await call(first.baseUrl, "artifact_publish_text", {
+      files: [{path: "index.html", text: "<h1>Target</h1>"}],
+      idempotencyKey: "postgres-copy-target-1",
+      name: "Postgres copy target",
+    }));
+    const copy = {
+      artifactId: target.artifact.id,
+      expectedCurrentVersionId: target.version.id,
+      files: [{fromPath: "site.css", toPath: "copied.css"}],
+      fromArtifactId: created.artifact.id,
+      fromVersionId: created.version.id,
+      idempotencyKey: "postgres-copy-files-01",
+    };
+    const copies = (await Promise.all([first, second].map(({baseUrl}) =>
+      call(baseUrl, "artifact_copy_files", copy)
+    ))).map((answer) => versionSchema.parse(answer));
+    expect(copies.filter(({replayed}) => replayed)).toHaveLength(1);
+    expect(new Set(copies.map(({version}) => version.id)).size).toBe(1);
+    expect(await call(second.baseUrl, "artifact_read_file", {
+      artifactId: target.artifact.id,
+      maximumBytes: 5,
+      offset: 3,
+      path: "copied.css",
+    })).toMatchObject({content: "color", nextOffset: 8, size: 13});
   });
 
   test("external-storage foundation: a scoped identity adapter rejects a caller-selected installation", async () => {

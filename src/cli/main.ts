@@ -29,6 +29,7 @@ import {runCliEffect} from "./run-cli-effect.js";
 import {localOwnerBrowserAccess} from "../core/browser-access.js";
 import {configureLifecycleCommands} from "./lifecycle-commands.js";
 import {configureCliAuthCommands} from "./cli-auth-commands.js";
+import {configureDataCommands} from "./data-import-command.js";
 import {configureLinkCommand} from "./link-command.js";
 import {configureMcpOnboardingCommands} from "./mcp-onboarding-commands.js";
 import {configurePublishCommand} from "./publish-command.js";
@@ -77,6 +78,9 @@ configureGitHistoryCommands(program, {
   defaultProfileDirectory: defaultUserDataDirectory,
 });
 configureLinkCommand(program, {
+  defaultProfileDirectory: defaultUserDataDirectory,
+});
+configureDataCommands(program, {
   defaultProfileDirectory: defaultUserDataDirectory,
 });
 configureOpenManagementCommand(program, defaultUserDataDirectory);

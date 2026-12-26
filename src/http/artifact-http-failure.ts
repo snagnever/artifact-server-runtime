@@ -1,10 +1,31 @@
 import {
   type ArtifactServerFailure,
+  type DocumentWriteRejected,
   errorCodes,
 } from "../core/errors.js";
 
 /** Stable protocol-safe projection shared by HTTP and MCP adapters. */
 export function artifactServerFailureResponse(failure: ArtifactServerFailure) {
+  // One write of a batch fails with the code of the same single write.
+  return failure._tag === "DocumentWriteRejected"
+    ? {
+      ...singleFailureResponse(failure.reason),
+      index: failure.index,
+      message: failure.message,
+    }
+    : {...singleFailureResponse(failure), index: null};
+}
+
+/** The part of a failure that a client receives. */
+export function failureDetails(
+  {code, index, message}: ReturnType<typeof artifactServerFailureResponse>,
+) {
+  return index === null ? {code, message} : {code, index, message};
+}
+
+function singleFailureResponse(
+  failure: Exclude<ArtifactServerFailure, DocumentWriteRejected>,
+) {
   switch (failure._tag) {
     case "AgentNotFound":
       return {code: errorCodes.agentNotFound, message: failure.message, status: 404};
@@ -54,7 +75,7 @@ export function artifactServerFailureResponse(failure: ArtifactServerFailure) {
     case "EmptyManifest":
     case "MissingManifestEntry":
     case "InvalidManifestFile":
-    case "InvalidTextInput":
+    case "InvalidFileInput":
     case "UploadedFileMismatch":
       return {code: errorCodes.invalidInput, message: failure.message, status: 422};
     case "InvalidRuntimeDeclaration":
@@ -109,6 +130,8 @@ export function artifactServerFailureResponse(failure: ArtifactServerFailure) {
       return {code: errorCodes.versionNotFound, message: failure.message, status: 404};
     case "FileNotFound":
       return {code: errorCodes.fileNotFound, message: failure.message, status: 404};
+    case "FileAlreadyExists":
+      return {code: errorCodes.fileAlreadyExists, message: failure.message, status: 409};
     case "FileNotEditable":
       return {code: errorCodes.fileNotEditable, message: failure.message, status: 422};
     case "TextNotFound":

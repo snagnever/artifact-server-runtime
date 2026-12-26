@@ -327,6 +327,8 @@ Start with a small, explicit tool surface:
 | `artifact_commit_upload` | Verify the manifest and publish an immutable version. Return the exact-version review URL as the primary human handoff, plus stable and raw links. |
 | `artifact_publish_text` | Publish 1 to 50 text files with a total of at most 1 MiB as a new artifact or a new version, with the same result as `artifact_commit_upload`. |
 | `artifact_edit_text` | Change exact passages of one text file of the current version and publish the result as a new version. |
+| `artifact_read_file` | Read one file of one version in bounded parts, as text or as base64. |
+| `artifact_copy_files` | Copy stored files from one version to a new version of another artifact, without a transfer of the bytes through MCP. |
 | `artifact_set_visibility` | Change between account-required and public-link access when permitted. A public link opens only the current version. Warn that public copies cannot be recalled and perform the configured CDN purge when returning to account-required. |
 | `artifact_set_tags` | Replace the artifact's normalized tag set without changing its saved files. |
 | `artifact_set_review_mode` | Set whether HTML Review opens the artifact in Annotate or Interact mode, without creating a version or changing saved files. |
@@ -335,6 +337,8 @@ Start with a small, explicit tool surface:
 | `data_get` | Read one document with its revision. |
 | `data_query` | Return the documents of one collection that match conditions, in the order of a field. |
 | `data_write` | Create, replace, or merge into one document at an expected revision, with an idempotency key. |
+| `data_batch` | Apply 1 to 50 writes in one transaction, or none of them. |
+| `data_replace_text` | Replace one passage in a text field of a document. |
 | `data_delete` | Delete one document at an expected revision. |
 | `data_profiles` | Return the names of visitors who accepted the declaration, without an email address or an account ID. |
 | `artifact_version_list` | List immutable saved versions and their exact content addresses. Use `artifact_open` when a user needs an authorized browser address. |
@@ -357,7 +361,8 @@ Document tools apply the access levels of the runtime declaration. An API key
 needs `artifact:read` to read documents and also `artifact-data:write` to change
 them. A personal area belongs to one person, and no tool accepts the identity of
 another person. Answers with document values carry a notice that visitors wrote
-them. `data_write` and `data_delete` carry the destructive annotation.
+them. `data_write`, `data_batch`, `data_replace_text`, and `data_delete` carry
+the destructive annotation.
 
 Comment threads belong to one exact immutable version, never to "current".
 `artifact_capabilities` reports the comment body and anchor limits and the one
