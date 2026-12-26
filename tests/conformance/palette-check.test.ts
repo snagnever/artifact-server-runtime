@@ -2,7 +2,7 @@ import {afterEach, beforeEach, describe, expect, test} from "vitest";
 import {z} from "zod";
 
 import type {PaletteKind} from "../../src/core/palette.js";
-import {artifactGuides} from "../../src/mcp/artifact-guide-content.js";
+import {guideText} from "../../src/mcp/artifact-guide-tool.js";
 import {type KeyActor, RestrictedAccessClient} from "../support/restricted-access.js";
 import {
   createTestInstallation,
@@ -31,7 +31,7 @@ interface Palette {
 
 /** The colors in each table row of a guide that starts with one of these words. */
 function colorRows(topic: string, first: readonly string[]) {
-  const text = artifactGuides.find((guide) => guide.topic === topic)?.text ?? "";
+  const text = guideText(topic) ?? "";
   return text.split("\n").flatMap((line) => {
     const name = first.find((word) => line.startsWith(`| ${word} |`));
     return name === undefined ? [] : [{colors: line.match(/#[0-9a-f]{6}/gu) ?? [], name}];

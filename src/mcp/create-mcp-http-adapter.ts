@@ -31,6 +31,7 @@ import {
   createArtifactMcpServer,
   type ArtifactMcpServerDependencies,
 } from "./artifact-mcp-server.js";
+import {pageGuideSkills} from "./page-guide-skills.js";
 
 const principalSchema = z.object({
   authorizedByPrincipalId: z.string().nullable(),
@@ -79,7 +80,7 @@ export function createMcpHttpAdapter(
   dependencies: McpHttpAdapterDependencies,
 ): McpHttpAdapter {
   const handler = createMcpHandler(
-    (context) => {
+    async (context) => {
       const principal = principalSchema.parse(
         context.authInfo?.extra?.["artifactServerPrincipal"],
       );
@@ -97,6 +98,7 @@ export function createMcpHttpAdapter(
         serverDependencies,
         {principal},
         context,
+        await pageGuideSkills(),
       );
     },
     {

@@ -170,6 +170,15 @@ A client puts the instructions of the server in the context of each conversation
 - The guides are in English and tell the agent to write the page in the language of the user.
 - `skills/artifact-design/NOTICE.md` names the source, the license, and the changes of adapted text.
 
+### Skill over MCP
+
+The server publishes the same skill with the skills extension of MCP (SEP-2640, `io.modelcontextprotocol/skills`). Its address is `skill://artifact-design/SKILL.md`.
+
+- The server serves each file of the skill directory with its SHA-256 digest, and also the license and the sources.
+- The skill needs the same authentication as the tools. It is the same for each caller.
+- `artifact_guide` stays, because many clients do not have the extension.
+- The local stdio bridge forwards the extension.
+
 ### Palette check
 
 `palette_check` receives a background, 1 to 12 colors as `#rrggbb`, and a kind. It stores nothing and reads no artifact.
@@ -199,5 +208,6 @@ The colors in the guides `themes` and `charts` must pass this check. A test read
 | `AGT-009` | Keep the server instructions short and complete. | PR 34 |
 | `AGT-010` | Guide the agent that writes a page. | PR 35 |
 | `AGT-011` | Check the colors of a page. | PR 36 |
+| `AGT-012` | Publish the page guides as a skill over MCP. | PR 37 |
 
 `artifact_capabilities` lists a tool only after its pull request adds it. An agent then does not plan with a tool that the server does not have.
