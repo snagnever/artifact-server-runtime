@@ -62,6 +62,8 @@ const stateQueries: readonly NamedQuery[] = [
   {name: "versions", sql: "SELECT * FROM versions ORDER BY id"},
   {name: "manifest_entries", sql: "SELECT * FROM manifest_entries ORDER BY version_id, path"},
   {name: "artifact_tags", sql: "SELECT * FROM artifact_tags ORDER BY artifact_id, tag"},
+  {name: "artifact_runtime", sql: "SELECT * FROM artifact_runtime ORDER BY artifact_id"},
+  {name: "artifact_runtime_changes", sql: "SELECT * FROM artifact_runtime_changes ORDER BY project_id, idempotency_key"},
   {name: "idempotency_records", sql: "SELECT * FROM idempotency_records ORDER BY project_id, idempotency_key"},
   {name: "actions", sql: "SELECT * FROM actions ORDER BY id"},
   {name: "staged_uploads", sql: "SELECT * FROM staged_uploads ORDER BY id"},

@@ -1,4 +1,9 @@
 import type {
+  ArtifactRuntime,
+  ArtifactRuntimeChange,
+  HashedRuntimeDeclaration,
+} from "./artifact-runtime.js";
+import type {
   AccessSetting,
   AgentDispatchCreation,
   AgentDispatchPage,
@@ -174,6 +179,20 @@ export interface ChangeArtifactReviewMode {
   readonly inputDigest: string;
   readonly principalId: string;
   readonly projectId: string;
+}
+
+/** Values used to atomically set or remove one artifact's runtime declaration. */
+export interface ChangeArtifactRuntime {
+  readonly artifactId: string;
+  readonly authorizedByPrincipalId: string | null;
+  readonly createdAt: string;
+  readonly expectedCurrentVersionId: string;
+  readonly idempotencyKey: string;
+  readonly inputDigest: string;
+  readonly principalId: string;
+  readonly projectId: string;
+  /** The declaration to store, or null to remove the stored one. */
+  readonly runtime: HashedRuntimeDeclaration | null;
 }
 
 /**
@@ -713,6 +732,16 @@ export interface ArtifactRepository {
   ): Promise<readonly VersionRecord[]>;
   restoreVersion(command: RestoreArtifactVersion): Promise<ArtifactState>;
   transferOwnership(command: TransferArtifactOwnership): Promise<ArtifactState>;
+}
+
+/** Persistent capabilities required by the artifact runtime. */
+export interface ArtifactRuntimeRepository {
+  /**
+   * Store or remove the declaration, and record one `change_runtime` action.
+   * An exact retry returns the original result without a new action.
+   */
+  changeRuntime(command: ChangeArtifactRuntime): Promise<ArtifactRuntimeChange>;
+  findRuntime(projectId: string, artifactId: string): Promise<ArtifactRuntime>;
 }
 
 /** Persistent capabilities required by private browser content sessions. */

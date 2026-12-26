@@ -23,6 +23,7 @@ export const artifactActionKinds = {
   capture: "capture",
   changeAccess: "change_access",
   changeReviewMode: "change_review_mode",
+  changeRuntime: "change_runtime",
   changeTags: "change_tags",
   commentCreate: "comment_create",
   commentDelete: "comment_delete",

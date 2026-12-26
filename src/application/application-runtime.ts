@@ -8,6 +8,7 @@ import type { AuthorizationService } from "./authorization.js";
 import type { ContentAccessService } from "./content-access.js";
 import type { ArtifactCommentService } from "./artifact-comments.js";
 import type { ArtifactManagementService } from "./artifact-management.js";
+import type {ArtifactRuntimeService} from "./artifact-runtime.js";
 import type { CompareArtifactService } from "./compare-artifact.js";
 import type { InstallationAccessService } from "./installation-access.js";
 import type { InteractiveLoginService } from "./interactive-login.js";
@@ -24,6 +25,7 @@ export type ApplicationServices =
   | AgentDispatchService
   | ArtifactCommentService
   | ArtifactManagementService
+  | ArtifactRuntimeService
   | AuthenticationService
   | AuthorizationService
   | CompareArtifactService

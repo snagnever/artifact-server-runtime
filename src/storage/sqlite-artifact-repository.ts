@@ -81,9 +81,11 @@ import {
 import type {
   AgentDispatchRepository,
   ArtifactRepository,
+  ArtifactRuntimeRepository,
   CancelAgentDispatch,
   ChangeArtifactAccessSetting,
   ChangeArtifactReviewMode,
+  ChangeArtifactRuntime,
   ChangeArtifactTags,
   TransferArtifactOwnership,
   ClearCommentThreads,
@@ -141,6 +143,18 @@ import {
   publicLinkInventoryRowSchema,
   publicLinkPageFromRows,
 } from "./public-link-inventory-row.js";
+import type {
+  ArtifactRuntime,
+  ArtifactRuntimeChange,
+} from "../core/artifact-runtime.js";
+import {
+  artifactRuntimeFromRow,
+  artifactRuntimeRowSchema,
+  committedRuntimeChange,
+  replayedRuntimeChange,
+  runtimeChangeRowSchema,
+  runtimeColumns,
+} from "./artifact-runtime-row.js";
 import {
   gitHistoryJobId,
   gitHistoryJobKinds,
@@ -180,6 +194,7 @@ const artifactActionKindSchema = z.enum([
   artifactActionKinds.capture,
   artifactActionKinds.changeAccess,
   artifactActionKinds.changeReviewMode,
+  artifactActionKinds.changeRuntime,
   artifactActionKinds.changeTags,
   artifactActionKinds.commentCreate,
   artifactActionKinds.commentDelete,
@@ -566,6 +581,7 @@ interface PageResult<Item> {
 export class SqliteArtifactRepository implements
   AgentDispatchRepository,
   ArtifactRepository,
+  ArtifactRuntimeRepository,
   CommentRepository,
   ContentSessionRepository,
   GitHistoryMirrorStore,
@@ -1814,6 +1830,88 @@ export class SqliteArtifactRepository implements
     );
   }
 
+  changeRuntime(command: ChangeArtifactRuntime): Promise<ArtifactRuntimeChange> {
+    return Promise.resolve().then(() =>
+      this.#transaction(() => {
+        const change = runtimeChangeRowSchema.nullable().parse(
+          this.#database.prepare(`
+            SELECT artifact_id AS artifactId, input_digest AS inputDigest,
+              declaration_json AS declarationJson,
+              declaration_hash AS declarationHash
+            FROM artifact_runtime_changes
+            WHERE project_id = ? AND idempotency_key = ?
+          `).get(command.projectId, command.idempotencyKey) ?? null,
+        );
+        const replayed = replayedRuntimeChange(change, command.inputDigest);
+        if (replayed instanceof IdempotencyConflict) throw replayed;
+        if (replayed !== null) return replayed;
+        const artifact = this.#readArtifact(command.projectId, command.artifactId);
+        this.#assertExpectedCurrentVersion(
+          artifact,
+          command.expectedCurrentVersionId,
+        );
+        const {declarationHash, declarationJson} = runtimeColumns(command);
+        this.#database.prepare(`
+          INSERT INTO artifact_runtime (
+            artifact_id, project_id, declaration_json, declaration_hash, updated_at
+          ) VALUES (?, ?, ?, ?, ?)
+          ON CONFLICT (artifact_id) DO UPDATE SET
+            declaration_json = excluded.declaration_json,
+            declaration_hash = excluded.declaration_hash,
+            updated_at = excluded.updated_at
+        `).run(
+          command.artifactId,
+          command.projectId,
+          declarationJson,
+          declarationHash,
+          command.createdAt,
+        );
+        this.#database.prepare(`
+          INSERT INTO artifact_runtime_changes (
+            project_id, idempotency_key, input_digest, artifact_id, version_id,
+            declaration_json, declaration_hash, created_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(
+          command.projectId,
+          command.idempotencyKey,
+          command.inputDigest,
+          command.artifactId,
+          command.expectedCurrentVersionId,
+          declarationJson,
+          declarationHash,
+          command.createdAt,
+        );
+        this.#insertAction(
+          command.projectId,
+          command.artifactId,
+          command.expectedCurrentVersionId,
+          command.idempotencyKey,
+          command.createdAt,
+          artifactActionKinds.changeRuntime,
+          command.principalId,
+          command.authorizedByPrincipalId,
+        );
+        return committedRuntimeChange(command);
+      }),
+    );
+  }
+
+  findRuntime(projectId: string, artifactId: string): Promise<ArtifactRuntime> {
+    return Promise.resolve().then(() =>
+      artifactRuntimeFromRow(
+        artifactId,
+        artifactRuntimeRowSchema.nullable().parse(
+          this.#database.prepare(`
+            SELECT declaration_json AS declarationJson,
+              declaration_hash AS declarationHash
+            FROM artifact_runtime
+            WHERE project_id = ? AND artifact_id = ?
+          `).get(projectId, artifactId) ?? null,
+        ),
+      )
+    );
+  }
+
   changeTags(command: ChangeArtifactTags): Promise<ArtifactState> {
     return Promise.resolve().then(() =>
       this.#transaction(() => {
@@ -1912,6 +2010,12 @@ export class SqliteArtifactRepository implements
           "delete",
           artifact.accessSetting,
         );
+        this.#database
+          .prepare("DELETE FROM artifact_runtime WHERE artifact_id = ?")
+          .run(command.artifactId);
+        this.#database
+          .prepare("DELETE FROM artifact_runtime_changes WHERE artifact_id = ?")
+          .run(command.artifactId);
         this.#queueGitHistoryDeletionIfPresent(
           command.projectId,
           command.artifactId,
@@ -5180,6 +5284,7 @@ export class SqliteArtifactRepository implements
     this.#addGitHistoryMirrorTablesIfMissing();
     this.#addStagedUploadGrantIfMissing();
     this.#addArtifactOwnerIfMissing();
+    this.#addArtifactRuntimeTablesIfMissing();
     this.#database.exec(`
       CREATE INDEX IF NOT EXISTS projects_active_created
         ON projects (archived_at, created_at, id);
@@ -5232,6 +5337,34 @@ export class SqliteArtifactRepository implements
       WHERE owner_principal_id IS NULL;
       CREATE INDEX IF NOT EXISTS artifacts_project_owner_active_created
         ON artifacts (project_id, owner_principal_id, deleted_at, created_at, id);
+    `);
+  }
+
+  /** Existing artifacts have no declaration, so there is no row to add. */
+  #addArtifactRuntimeTablesIfMissing(): void {
+    this.#database.exec(`
+      CREATE TABLE IF NOT EXISTS artifact_runtime (
+        artifact_id TEXT PRIMARY KEY REFERENCES artifacts(id),
+        project_id TEXT NOT NULL REFERENCES projects(id),
+        declaration_json TEXT,
+        declaration_hash TEXT,
+        updated_at TEXT NOT NULL,
+        CHECK ((declaration_json IS NULL) = (declaration_hash IS NULL))
+      ) STRICT;
+      CREATE TABLE IF NOT EXISTS artifact_runtime_changes (
+        project_id TEXT NOT NULL REFERENCES projects(id),
+        idempotency_key TEXT NOT NULL,
+        input_digest TEXT NOT NULL,
+        artifact_id TEXT NOT NULL REFERENCES artifacts(id),
+        version_id TEXT NOT NULL REFERENCES versions(id),
+        declaration_json TEXT,
+        declaration_hash TEXT,
+        created_at TEXT NOT NULL,
+        PRIMARY KEY (project_id, idempotency_key),
+        CHECK ((declaration_json IS NULL) = (declaration_hash IS NULL))
+      ) STRICT;
+      CREATE INDEX IF NOT EXISTS artifact_runtime_changes_artifact
+        ON artifact_runtime_changes (artifact_id);
     `);
   }
 

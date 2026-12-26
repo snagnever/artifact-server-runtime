@@ -3,11 +3,14 @@ import {
   CLIENT_INFO_META_KEY,
   PROTOCOL_VERSION_META_KEY,
 } from "@modelcontextprotocol/server";
+import type {Schema} from "effect";
 import {z} from "zod";
 
 import {signInAdministrator} from "./agent-dispatch.js";
 import {publishNew} from "./publishing.js";
 import type {RunningTestServer, TestInstallation} from "./runtime-harness.js";
+
+type JsonObject = typeof Schema.JsonObject.Type;
 
 /** Every capability an API key can carry. */
 export const allCapabilities = [
@@ -65,8 +68,8 @@ export interface BrowserActor {
 
 export type Actor = KeyActor | BrowserActor;
 
-/** Request bodies sent by these tests: flags, strings, and string lists. */
-export type RequestBody = Readonly<Record<string, boolean | string | readonly string[]>>;
+/** Request bodies sent by these tests. */
+export type RequestBody = JsonObject;
 
 /** Request options for one call. */
 export interface CallOptions {
@@ -107,12 +110,16 @@ export class RestrictedAccessClient {
     return this.issueKey(memberId, `${displayName}'s key`);
   }
 
-  /** Issue one key with every capability, bound to a member or not. */
-  async issueKey(memberId: string | null, name: string): Promise<KeyActor> {
+  /** Issue one key, with every capability by default, bound to a member or not. */
+  async issueKey(
+    memberId: string | null,
+    name: string,
+    capabilities: readonly string[] = allCapabilities,
+  ): Promise<KeyActor> {
     const body = memberId === null
-      ? {capabilities: [...allCapabilities], expiresAt: "2099-01-01T00:00:00.000Z", name}
+      ? {capabilities: [...capabilities], expiresAt: "2099-01-01T00:00:00.000Z", name}
       : {
-        capabilities: [...allCapabilities],
+        capabilities: [...capabilities],
         expiresAt: "2099-01-01T00:00:00.000Z",
         memberId,
         name,
@@ -196,7 +203,7 @@ export class RestrictedAccessClient {
   async mcp(
     actor: KeyActor,
     name: string,
-    toolArguments: Readonly<Record<string, number | string | null>>,
+    toolArguments: JsonObject,
   ): Promise<McpToolAnswer> {
     const protocolVersion = "2026-07-28";
     const response = await fetch(new URL("/mcp", this.server.baseUrl), {

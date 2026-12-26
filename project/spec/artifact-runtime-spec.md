@@ -1,6 +1,6 @@
 # Artifact runtime data
 
-**Status:** Specified. No part is implemented.
+**Status:** The runtime declaration (`RTM-001`) is implemented. No other part is implemented.
 **Owner:** Artifact runtime
 **Companion documents:** [Product specification](./artifact-server-product-spec.md), [Conformance ledger](./conformance.yml), [Decision 0038](./decisions/0038-artifact-runtime-data.md)
 
@@ -49,9 +49,11 @@ The declaration belongs to the artifact. New versions and restores do not change
 
 Only a manager can change the declaration. A stale expected current-version ID or a reused key with different input fails without a change. An exact retry returns the original result. A successful change records a `change_runtime` action.
 
+An exact retry returns the original result even if a later change replaced the declaration. The result contains `replayed: true`. The server keeps the retry results of declaration changes apart from the retry results of other operations. Deletion of the artifact deletes them.
+
 A change does not delete documents. If a change removes a collection, only a manager can list, read, and delete its documents. If a change sets `personal` to `false`, each person can still list, read, and delete their own documents. These documents continue to count against the quota.
 
-`GET /api/v1/artifacts/:artifactId/runtime` returns the declaration, its hash, the quota use, and the caller's consent state. MCP `artifact_get` returns the declaration and the quota use.
+`GET /api/v1/artifacts/:artifactId/runtime` returns the declaration, its hash, the quota use, and the caller's consent state. MCP `artifact_get` returns the declaration, its hash, and the quota use. `RTM-002` adds the quota use, and `RTM-004` adds the consent state.
 
 ## Access levels
 
@@ -223,15 +225,16 @@ For an artifact with a declaration, Review limits image, font, and media sources
 
 ## Storage
 
-SQLite, Postgres, and Cloudflare D1 each add three tables:
+SQLite, Postgres, and Cloudflare D1 each add four tables:
 
 | Table | Contents |
 | --- | --- |
 | `artifact_runtime` | Declaration, hash, revision counter, quota counters, and limits. |
+| `artifact_runtime_changes` | Idempotency key, input digest, version ID, and result of each declaration change. |
 | `artifact_visitors` | Visitor ID and consent for each principal and artifact. |
 | `artifact_documents` | Scope, owner, collection, ID, JSON, size, revision, author, last writer, times, and last write key. |
 
-Existing artifacts need no data migration. Backups, restores, and the Cloudflare recovery check include the three tables.
+Existing artifacts need no data migration. Backups, restores, and the Cloudflare recovery check include the four tables. `RTM-001` adds `artifact_runtime`, without its counters and limits, and `artifact_runtime_changes`. `RTM-002` adds the rest.
 
 ## Conformance
 
@@ -245,4 +248,4 @@ Existing artifacts need no data migration. Backups, restores, and the Cloudflare
 | `RTM-006` | Connect a page in Review to its documents without a credential. |
 | `RTM-007` | Let a person without an account read `public` collections of a public artifact. |
 
-Each requirement has the status `specified`. No implementation proof is claimed.
+`RTM-001` has passing behavior and failure tests on a local installation. The other requirements have the status `specified`, and no implementation proof is claimed for them.

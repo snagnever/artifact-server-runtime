@@ -72,9 +72,11 @@ import {
 import type {
   AgentDispatchRepository,
   ArtifactRepository,
+  ArtifactRuntimeRepository,
   CancelAgentDispatch,
   ChangeArtifactAccessSetting,
   ChangeArtifactReviewMode,
+  ChangeArtifactRuntime,
   ChangeArtifactTags,
   TransferArtifactOwnership,
   ClearCommentThreads,
@@ -134,6 +136,18 @@ import {
   publicLinkInventoryRowSchema,
   publicLinkPageFromRows,
 } from "./public-link-inventory-row.js";
+import type {
+  ArtifactRuntime,
+  ArtifactRuntimeChange,
+} from "../core/artifact-runtime.js";
+import {
+  artifactRuntimeFromRow,
+  artifactRuntimeRowSchema,
+  committedRuntimeChange,
+  replayedRuntimeChange,
+  runtimeChangeRowSchema,
+  runtimeColumns,
+} from "./artifact-runtime-row.js";
 import {
   accessSettingSql,
   restrictedScopeParameters,
@@ -170,6 +184,7 @@ const uploadStatusSchema = z.enum([
 const artifactActionKindSchema = z.enum([
   artifactActionKinds.changeAccess,
   artifactActionKinds.changeReviewMode,
+  artifactActionKinds.changeRuntime,
   artifactActionKinds.changeTags,
   artifactActionKinds.commentCreate,
   artifactActionKinds.commentDelete,
@@ -544,6 +559,7 @@ interface ChangedCommentThreadValues {
 export class PostgresArtifactRepository implements
   AgentDispatchRepository,
   ArtifactRepository,
+  ArtifactRuntimeRepository,
   CommentRepository,
   ContentSessionRepository,
   GitHistoryMirrorStore,
@@ -1562,6 +1578,90 @@ export class PostgresArtifactRepository implements
     );
   }
 
+  async changeRuntime(
+    command: ChangeArtifactRuntime,
+  ): Promise<ArtifactRuntimeChange> {
+    const installationId = this.#installationId;
+    return this.#database.run(Effect.gen({self: this}, function*() {
+      const sql = yield* SqlClient;
+      return yield* sql.withTransaction(Effect.gen({self: this}, function*() {
+        yield* lockIdempotency(
+          sql,
+          installationId,
+          command.projectId,
+          command.idempotencyKey,
+        );
+        const changes = yield* sql.unsafe<object>(
+          `SELECT artifact_id AS "artifactId", input_digest AS "inputDigest",
+            declaration_json AS "declarationJson",
+            declaration_hash AS "declarationHash"
+           FROM artifact_runtime_changes
+           WHERE installation_id = $1 AND project_id = $2 AND idempotency_key = $3`,
+          [installationId, command.projectId, command.idempotencyKey],
+        );
+        const replayed = replayedRuntimeChange(
+          runtimeChangeRowSchema.nullable().parse(changes.at(0) ?? null),
+          command.inputDigest,
+        );
+        if (replayed instanceof IdempotencyConflict) return yield* replayed;
+        if (replayed !== null) return replayed;
+        const artifact = yield* this.#readArtifact(
+          command.projectId,
+          command.artifactId,
+          true,
+        );
+        yield* assertExpectedVersion(artifact, command.expectedCurrentVersionId);
+        const {declarationHash, declarationJson} = runtimeColumns(command);
+        yield* sql`INSERT INTO artifact_runtime (
+          installation_id, project_id, artifact_id, declaration_json,
+          declaration_hash, updated_at
+        ) VALUES (
+          ${installationId}, ${command.projectId}, ${command.artifactId},
+          ${declarationJson}, ${declarationHash}, ${command.createdAt}
+        ) ON CONFLICT (installation_id, artifact_id) DO UPDATE SET
+          declaration_json = excluded.declaration_json,
+          declaration_hash = excluded.declaration_hash,
+          updated_at = excluded.updated_at`;
+        yield* sql`INSERT INTO artifact_runtime_changes (
+          installation_id, project_id, idempotency_key, input_digest,
+          artifact_id, version_id, declaration_json, declaration_hash, created_at
+        ) VALUES (
+          ${installationId}, ${command.projectId}, ${command.idempotencyKey},
+          ${command.inputDigest}, ${command.artifactId},
+          ${command.expectedCurrentVersionId}, ${declarationJson},
+          ${declarationHash}, ${command.createdAt}
+        )`;
+        yield* this.#insertAction(
+          command,
+          artifactActionKinds.changeRuntime,
+          command.expectedCurrentVersionId,
+        );
+        return committedRuntimeChange(command);
+      }));
+    }));
+  }
+
+  async findRuntime(
+    projectId: string,
+    artifactId: string,
+  ): Promise<ArtifactRuntime> {
+    const installationId = this.#installationId;
+    return this.#database.run(Effect.gen(function*() {
+      const sql = yield* SqlClient;
+      const rows = yield* sql.unsafe<object>(
+        `SELECT declaration_json AS "declarationJson",
+          declaration_hash AS "declarationHash"
+         FROM artifact_runtime
+         WHERE installation_id = $1 AND project_id = $2 AND artifact_id = $3`,
+        [installationId, projectId, artifactId],
+      );
+      return artifactRuntimeFromRow(
+        artifactId,
+        artifactRuntimeRowSchema.nullable().parse(rows.at(0) ?? null),
+      );
+    }));
+  }
+
   async changeTags(command: ChangeArtifactTags): Promise<ArtifactState> {
     const installationId = this.#installationId;
     return this.#database.run(Effect.gen({self: this}, function*() {
@@ -1662,6 +1762,12 @@ export class PostgresArtifactRepository implements
           tagsJson: null,
           versionId: command.expectedCurrentVersionId,
         });
+        yield* sql`DELETE FROM artifact_runtime
+          WHERE installation_id = ${installationId}
+            AND artifact_id = ${command.artifactId}`;
+        yield* sql`DELETE FROM artifact_runtime_changes
+          WHERE installation_id = ${installationId}
+            AND artifact_id = ${command.artifactId}`;
         yield* this.#queueGitHistoryDeletionIfPresent(
           command.projectId,
           command.artifactId,

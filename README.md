@@ -5,7 +5,7 @@
 > [!NOTE]
 > This repository is an independent fork of [plannotator/artifact-server](https://github.com/plannotator/artifact-server). The Plannotator team does not maintain it.
 >
-> The fork plans to add runtime data for artifacts: a page can keep shared and personal JSON documents, and an agent can read and write the shared documents through MCP. This feature is not built yet.
+> The fork plans to add runtime data for artifacts: a page can keep shared and personal JSON documents, and an agent can read and write the shared documents through MCP. Only the runtime declaration is built. Pages and agents cannot store documents yet.
 >
 > The rest of this README is the original text. Its download, documentation, and security links lead to the original project, not to this fork.
 

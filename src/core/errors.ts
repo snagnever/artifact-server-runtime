@@ -20,6 +20,7 @@ export const errorCodes = {
   identityProviderFailure: "IDENTITY_PROVIDER_FAILURE",
   interactiveLoginUnavailable: "INTERACTIVE_LOGIN_UNAVAILABLE",
   invalidComment: "INVALID_COMMENT",
+  invalidRuntimeDeclaration: "INVALID_RUNTIME_DECLARATION",
   invalidDispatch: "INVALID_DISPATCH",
   invalidInput: "INVALID_INPUT",
   invalidLinkPath: "INVALID_LINK_PATH",
@@ -228,6 +229,12 @@ export class InvalidArtifactTags extends Schema.TaggedError<InvalidArtifactTags>
   messageField,
 ) {}
 
+/** A runtime declaration does not meet the declaration contract. */
+export class InvalidRuntimeDeclaration extends Schema.TaggedError<InvalidRuntimeDeclaration>()(
+  "InvalidRuntimeDeclaration",
+  messageField,
+) {}
+
 /** An idempotency key does not meet the publishing contract. */
 export class InvalidIdempotencyKey extends Schema.TaggedError<InvalidIdempotencyKey>()(
   "InvalidIdempotencyKey",
@@ -374,6 +381,7 @@ export class ArtifactRepositoryFailure extends Schema.TaggedError<ArtifactReposi
       "cancelAgentDispatch",
       "changeAccessSetting",
       "changeReviewMode",
+      "changeRuntime",
       "changeTags",
       "claimAgentDispatch",
       "clearCommentThreads",
@@ -393,6 +401,7 @@ export class ArtifactRepositoryFailure extends Schema.TaggedError<ArtifactReposi
       "findAgentDispatch",
       "findArtifact",
       "findArtifactForAdministration",
+      "findArtifactRuntime",
       "findArtifactViewer",
       "findGitHistoryRepository",
       "findVersionRecord",
@@ -516,6 +525,7 @@ const artifactServerFailureSchema = Schema.Union([
   InvalidArtifactName,
   InvalidProjectName,
   InvalidArtifactTags,
+  InvalidRuntimeDeclaration,
   InvalidIdempotencyKey,
   InvalidPagination,
   EmptyManifest,

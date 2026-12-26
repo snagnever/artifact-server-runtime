@@ -29,6 +29,7 @@ import {checkExternalStorageIntegrity} from
 import {createS3ObjectStorageProviderFactory} from
   "../../src/storage/s3-object-storage.js";
 import {PostgresDatabase} from "../../src/storage/postgres-database.js";
+import type {RuntimeDeclaration} from "../../src/core/artifact-runtime.js";
 import {requiredPostgresSchemaVersion} from
   "../../src/storage/postgres-migrations.js";
 import {PostgresArtifactRepository} from "../../src/storage/postgres-artifact-repository.js";
@@ -360,7 +361,9 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
       await database.run(Effect.gen(function*() {
         const sql = yield* SqlClient;
         yield* sql.withTransaction(Effect.gen(function*() {
-          // Migration 14 (artifact owners) follows review mode, so roll it back first.
+          // Migrations 14 (artifact owners) and 15 (artifact runtime) follow
+          // review mode, so roll them back first.
+          yield* sql.unsafe("DROP TABLE artifact_runtime_changes, artifact_runtime");
           yield* sql.unsafe("DROP INDEX artifacts_project_owner_active_created");
           yield* sql.unsafe("ALTER TABLE artifacts DROP COLUMN owner_principal_id, DROP COLUMN restricted");
           yield* sql.unsafe("ALTER TABLE idempotency_records DROP COLUMN restricted");
@@ -434,6 +437,85 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
     const actions = await authenticatedFetch(firstServer.baseUrl, identity.apiToken, `/api/v1/artifacts/${publication.artifact.id}/actions`);
     expect(z.object({actions: z.array(z.object({action: z.string()}))}).parse(await actions.json())
       .actions.map(({action}) => action).toSorted()).toEqual(["change_review_mode", "change_review_mode", "publish"]);
+  });
+
+  test("RTM-001: a PostgreSQL runtime declaration is shared by replicas, replays once, and is deleted with its artifact", async () => {
+    const identity = {apiToken: managedTestKey("postgres-runtime"), installationId: "postgres-runtime"};
+    let firstServer = await startInProcessExternalStorageServer(environment, identity);
+    const secondServer = await startInProcessExternalStorageServer(environment, identity);
+    const upload = await stageExternalStorageFile(
+      firstServer.baseUrl,
+      identity.apiToken,
+      "<h1>Runtime on PostgreSQL</h1>",
+    );
+    const committed = await fetch(upload.commitUrl, {
+      body: JSON.stringify({target: {
+        accessSetting: "account_required", kind: "new_artifact", name: "PostgreSQL runtime",
+      }}),
+      headers: mutationHeaders(identity.apiToken, "postgres-runtime-publish"),
+      method: "POST",
+    });
+    expect(committed.status).toBe(201);
+    const publication = publishResponseSchema.parse(await committed.json());
+    const artifactPath = `/api/v1/artifacts/${publication.artifact.id}`;
+    const votes: RuntimeDeclaration = {
+      data: {collections: {votes: {read: "member", write: "author"}}, personal: false},
+      version: 1,
+    };
+    const setRuntime = (
+      baseUrl: string,
+      declaration: RuntimeDeclaration | null,
+      key: string,
+      versionId = publication.version.id,
+    ) => mutateArtifact(baseUrl, identity.apiToken, `${artifactPath}/runtime`, "PUT", key, {
+      declaration,
+      expectedCurrentVersionId: versionId,
+    });
+    const concurrent = await Promise.all([
+      setRuntime(firstServer.baseUrl, votes, "postgres-runtime-first"),
+      setRuntime(secondServer.baseUrl, votes, "postgres-runtime-first"),
+    ]);
+    expect(concurrent.map(({status}) => status)).toEqual([200, 200]);
+    const changes = z.array(z.object({replayed: z.boolean()}).loose()).parse(
+      await Promise.all(concurrent.map((response) => response.json())),
+    );
+    expect(changes.filter(({replayed}) => replayed)).toHaveLength(1);
+    expect(changes[0]).toMatchObject({declaration: votes});
+    expect((await setRuntime(secondServer.baseUrl, null, "postgres-runtime-stale", "ver_stale")).status)
+      .toBe(409);
+    expect((await setRuntime(secondServer.baseUrl, null, "postgres-runtime-first")).status)
+      .toBe(409);
+    expect((await setRuntime(secondServer.baseUrl, null, "postgres-runtime-second")).status)
+      .toBe(200);
+    await firstServer.stop();
+    firstServer = await startInProcessExternalStorageServer(environment, identity);
+    const replay = await setRuntime(firstServer.baseUrl, votes, "postgres-runtime-first");
+    expect(replay.status).toBe(200);
+    expect(await replay.json()).toEqual({...changes[0], replayed: true});
+    const read = () => authenticatedFetch(firstServer.baseUrl, identity.apiToken, `${artifactPath}/runtime`);
+    expect(await (await read()).json()).toEqual({
+      artifactId: publication.artifact.id,
+      declaration: null,
+      declarationHash: null,
+    });
+    const actions = await authenticatedFetch(
+      firstServer.baseUrl,
+      identity.apiToken,
+      `${artifactPath}/actions`,
+    );
+    expect(z.object({actions: z.array(z.object({action: z.string()}))}).parse(await actions.json())
+      .actions.map(({action}) => action).toSorted())
+      .toEqual(["change_runtime", "change_runtime", "publish"]);
+    const deleted = await mutateArtifact(
+      firstServer.baseUrl,
+      identity.apiToken,
+      artifactPath,
+      "DELETE",
+      "postgres-runtime-delete",
+      {expectedCurrentVersionId: publication.version.id},
+    );
+    expect(deleted.status).toBe(200);
+    expect((await read()).status).toBe(404);
   });
 
   test("GIT-010 GIT-013 foundation: Postgres enables Git history and preserves provider identity", async () => {
@@ -632,6 +714,8 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
           "ALTER TABLE artifacts DROP COLUMN review_mode",
           "ALTER TABLE artifacts DROP COLUMN project_id CASCADE",
           "ALTER TABLE login_attempts DROP COLUMN nonce",
+          "DROP TABLE artifact_runtime_changes",
+          "DROP TABLE artifact_runtime",
           "DROP TABLE comment_replies",
           "DROP TABLE comment_threads",
           "DROP TABLE agent_dispatches",
@@ -3507,6 +3591,10 @@ function patchCommentThread(
 }
 
 type ArtifactMutationBody =
+  | {
+    readonly declaration: RuntimeDeclaration | null;
+    readonly expectedCurrentVersionId: string;
+  }
   | {readonly expectedCurrentVersionId: string; readonly reviewMode: "annotate" | "interact"}
   | {readonly expectedCurrentVersionId: string}
   | {
@@ -3526,7 +3614,7 @@ function mutateArtifact(
   baseUrl: string,
   token: string,
   pathname: string,
-  method: "DELETE" | "PATCH" | "POST",
+  method: "DELETE" | "PATCH" | "POST" | "PUT",
   idempotencyKey: string,
   body: ArtifactMutationBody,
 ): Promise<Response> {

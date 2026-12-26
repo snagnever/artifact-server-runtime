@@ -47,6 +47,7 @@ import {
   type ArtifactVersionDetails,
   ArtifactManagementService,
 } from "../application/artifact-management.js";
+import {ArtifactRuntimeService} from "../application/artifact-runtime.js";
 import {
   type MakePublicLinkPrivateResult,
   PublicLinkAdministrationService,
@@ -264,6 +265,12 @@ const changeTagsSchema = z.object({
 const changeReviewModeSchema = z.object({
   expectedCurrentVersionId: z.string().min(1).max(200),
   reviewMode: z.enum(["annotate", "interact"]),
+}).strict();
+// The runtime service is the single declaration authority: it answers with
+// INVALID_RUNTIME_DECLARATION, so the wire schema only requires the field.
+const changeRuntimeSchema = z.object({
+  declaration: z.json(),
+  expectedCurrentVersionId: z.string().min(1).max(200),
 }).strict();
 const comparisonQuerySchema = z.object({
   fromVersionId: z.string().min(1).max(200),
@@ -2312,6 +2319,46 @@ export function createHttpApp(
       return context.json(artifactStateResponse(
         responseApplicationUrl(context, dependencies), dependencies.contentDomain, state,
       ));
+    },
+  );
+
+  app.get("/api/v1/artifacts/:artifactId/runtime", async (context) =>
+    context.json(
+      await runHttpApplicationEffect(
+        context,
+        dependencies,
+        ArtifactRuntimeService.use((runtime) =>
+          runtime.getRuntime({
+            artifactId: context.req.param("artifactId"),
+            principal: context.get("principal"),
+            projectId: requestedProjectId(context),
+          })
+        ),
+      ),
+    ));
+
+  app.put(
+    "/api/v1/artifacts/:artifactId/runtime",
+    boundedJsonBody,
+    async (context) => {
+      const body = changeRuntimeSchema.parse(await context.req.json());
+      return context.json(
+        await runHttpApplicationEffect(
+          context,
+          dependencies,
+          ArtifactRuntimeService.use((runtime) =>
+            runtime.changeRuntime({
+              ...body,
+              artifactId: context.req.param("artifactId"),
+              idempotencyKey: requiredIdempotencyKey(
+                context.req.header("idempotency-key"),
+              ),
+              principal: context.get("principal"),
+              projectId: requestedProjectId(context),
+            })
+          ),
+        ),
+      );
     },
   );
 
