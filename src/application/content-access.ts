@@ -22,7 +22,12 @@ import {
   type PublishedVersion,
   type VersionContent,
 } from "../core/model.js";
-import {type ArtifactRuntime, runtimeReadLevels} from "../core/artifact-runtime.js";
+import {
+  type ArtifactRuntime,
+  declaredCapabilities,
+  type RuntimeCapabilityName,
+  runtimeReadLevels,
+} from "../core/artifact-runtime.js";
 import type {
   CreateContentBootstrap,
   CreatePreviewLease,
@@ -38,6 +43,7 @@ import {
   ProjectManagementService,
 } from "./project-management.js";
 import {ArtifactVisibilityService} from "./artifact-visibility.js";
+import {publicViewerCapabilities} from "./runtime-declaration.js";
 
 const bootstrapLifetimeMilliseconds = 2 * 60 * 1_000;
 const contentSessionLifetimeMilliseconds = 15 * 60 * 1_000;
@@ -107,6 +113,8 @@ export interface PreviewContent extends VersionContent {
 
 /** The current version that a public link opens. */
 export interface PublicArtifact extends PublishedVersion {
+  /** The declared capabilities that work without an account. */
+  readonly capabilities: readonly RuntimeCapabilityName[];
   /**
    * Whether the declaration has a public collection. A person without an
    * account then uses the public viewer, which gives the page its documents.
@@ -443,8 +451,10 @@ function makeContentAccessService(
       current.artifact.projectId,
       current.artifact.id,
     );
+    const declared = declaredCapabilities(declaration);
     return {
       ...current,
+      capabilities: publicViewerCapabilities.filter((name) => declared[name] !== undefined),
       sharesDocuments: Object.values(declaration?.data.collections ?? {})
         .some(({read}) => read === runtimeReadLevels.public),
     };

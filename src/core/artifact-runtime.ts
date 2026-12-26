@@ -41,8 +41,25 @@ export interface RuntimeData {
   readonly personal: boolean;
 }
 
+/** The panels of Review that a page can open. */
+export const runtimePanels = {
+  comments: "comments",
+  people: "people",
+  share: "share",
+} as const;
+
+/** One panel of Review that a page can open. */
+export type RuntimePanel = (typeof runtimePanels)[keyof typeof runtimePanels];
+
 /** The settings of each capability that a declaration can name. */
 export interface RuntimeCapabilities {
+  /** The page offers files, and the person saves each one after a confirmation. */
+  readonly downloads?: Readonly<Record<string, never>>;
+  /** The page opens the panels of Review. */
+  readonly interface?: {
+    /** The panels whose Review buttons are hidden until the person shows them. */
+    readonly hide: readonly RuntimePanel[];
+  };
   /** The page gets the name and the role of the person. */
   readonly profile?: {
     /** Whether Review also asks for the email address of the person. */

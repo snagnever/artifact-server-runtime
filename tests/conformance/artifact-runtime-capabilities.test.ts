@@ -127,9 +127,16 @@ describe("page capabilities over HTTP and MCP", () => {
         .digest("hex"),
     );
 
-    await accepted({capabilities: {profile: {}}, version: 2});
+    await accepted({
+      capabilities: {profile: {}, interface: {hide: ["share", "comments", "share"]}, downloads: {}},
+      version: 2,
+    });
     const canonical = {
-      capabilities: {profile: {email: false}},
+      capabilities: {
+        downloads: {},
+        interface: {hide: ["comments", "share"]},
+        profile: {email: false},
+      },
       data: {collections: {}, personal: false},
       version: 2,
     };
@@ -151,10 +158,13 @@ describe("page capabilities over HTTP and MCP", () => {
       code: "INVALID_RUNTIME_DECLARATION",
       message: expect.stringMatching(/capabilities\.teleport.*It has: profile/u),
     });
+    expect((await refused({...profileDeclaration, version: 1})).message)
+      .toContain("Only version 2 can name capabilities");
     const others = await Promise.all([
-      refused({...profileDeclaration, version: 1}),
       refused({capabilities: {profile: {photo: true}}, version: 2}),
       refused({capabilities: {profile: {email: "yes"}}, version: 2}),
+      refused({capabilities: {downloads: {automatic: true}}, version: 2}),
+      refused({capabilities: {interface: {hide: ["details"]}}, version: 2}),
       refused({capabilities: {}, version: 3}),
     ]);
     expect(others.map(({code}) => code))
@@ -284,7 +294,13 @@ describe("page capabilities over HTTP and MCP", () => {
     });
     const {structured} = await client.mcp(agent, "artifact_capabilities", {});
     expect(structured).toMatchObject({
-      artifactRuntime: {capabilities: [{name: "profile", publicViewer: false}]},
+      artifactRuntime: {
+        capabilities: [
+          {name: "profile", publicViewer: false},
+          {name: "downloads", publicViewer: true},
+          {name: "interface", publicViewer: false},
+        ],
+      },
     });
     await accepted({data: {collections: {}}, version: 1});
     expect(await client.mcp(agent, "data_profiles", {

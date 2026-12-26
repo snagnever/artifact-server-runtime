@@ -99,6 +99,15 @@ A version 2 declaration can name capabilities. `artifactRuntime.capabilities` in
 - Set `email` to `true` only if the user needs email addresses. The person
   answers that question separately, so the page must work without the address.
 
+## Save files and open Review panels
+
+- `"downloads": {}` gives the page `downloads.save({name, content, mediaType})`.
+  The person confirms each file. Handle `declined`. It also works in the public
+  viewer.
+- `"interface": {"hide": []}` gives the page `interface.open(panel)` for `share`,
+  `comments`, and `people`. Put a panel in `hide` only if the page draws its own
+  button for it.
+
 ## Verify
 
 Call `artifact_get` and confirm the declaration. Then call `data_list` for each
