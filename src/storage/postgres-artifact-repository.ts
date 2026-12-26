@@ -188,6 +188,7 @@ const artifactActionKindSchema = z.enum([
   artifactActionKinds.changeReviewMode,
   artifactActionKinds.changeRuntime,
   artifactActionKinds.changeTags,
+  artifactActionKinds.changeTemplate,
   artifactActionKinds.commentCreate,
   artifactActionKinds.commentDelete,
   artifactActionKinds.commentReopen,
@@ -1350,6 +1351,25 @@ export class PostgresArtifactRepository implements
           WHERE installation_id = ${installationId}
             AND project_id = ${command.projectId}
             AND id = ${command.artifactId}`;
+        if (command.template !== undefined) {
+          const {template} = command;
+          const {declarationHash, declarationJson} = runtimeColumns(template);
+          yield* sql`INSERT INTO artifact_origins (
+            installation_id, artifact_id, template_artifact_id, template_version_id
+          ) VALUES (
+            ${installationId}, ${command.artifactId}, ${template.artifactId},
+            ${template.versionId}
+          )`;
+          if (template.runtime !== null) {
+            yield* sql`INSERT INTO artifact_runtime (
+              installation_id, project_id, artifact_id, declaration_json,
+              declaration_hash, updated_at
+            ) VALUES (
+              ${installationId}, ${command.projectId}, ${command.artifactId},
+              ${declarationJson}, ${declarationHash}, ${command.createdAt}
+            )`;
+          }
+        }
         yield* this.#insertAction(command, "publish", command.versionId);
         yield* this.#insertIdempotency({
           accessSetting: null,
@@ -1784,6 +1804,12 @@ export class PostgresArtifactRepository implements
           WHERE installation_id = ${installationId}
             AND artifact_id = ${command.artifactId}`;
         yield* sql`DELETE FROM artifact_files
+          WHERE installation_id = ${installationId}
+            AND artifact_id = ${command.artifactId}`;
+        yield* sql`DELETE FROM artifact_templates
+          WHERE installation_id = ${installationId}
+            AND artifact_id = ${command.artifactId}`;
+        yield* sql`DELETE FROM artifact_origins
           WHERE installation_id = ${installationId}
             AND artifact_id = ${command.artifactId}`;
         yield* sql`DELETE FROM artifact_documents

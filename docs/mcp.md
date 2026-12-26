@@ -128,6 +128,21 @@ To read the next page, send `nextCursor` as `cursor` with the same filters. The 
 
 An artifact is in at most one folder. A folder does not change who can read an artifact, and each member can see its name. Other people do not see your pins. A change of folders needs `artifact:publish:any`. In Review, open **Details** to change the folder or the pin, and use the filter of the catalog to select a folder or the pinned artifacts.
 
+### Create an artifact from a template
+
+A template is an artifact that its owner offers as a start for new artifacts.
+
+| Tool | Use |
+| --- | --- |
+| `template_list` | List the templates of a project that the caller can read. |
+| `template_get` | Read the description, the file list, the runtime declaration, and the tags of a template. |
+| `artifact_create_from_template` | Create an artifact from the current version of a template. |
+| `artifact_set_template` | Mark an artifact as a template with a description, or remove the mark with `description: null`. |
+
+The new artifact gets the files, the runtime declaration, the review mode, and the tags of the template. It gets no document, comment, folder, or pin. Members of the installation can read it, and the caller is its owner. The call can send `files` to replace or add text files. A later change of one artifact does not change the other.
+
+Only the owner of an artifact, an administrator, or a service key with `artifact:manage:any` can change the mark. The mark does not change who can read the artifact. `artifact_get` returns the mark and the template of an artifact in `template`.
+
 ### Set the runtime declaration
 
 `artifact_set_runtime` sets, replaces, or removes the runtime declaration of an artifact. The declaration names shared collections with their access levels, and it can enable a personal area. Only the artifact's owner, an administrator, or a service key with `artifact:manage:any` can change it. `artifact_get` returns the declaration, its hash, and the use of the document quota. People in a browser session can read and write documents through the HTTP API after they accept the declaration. A page in Review can use the documents of its artifact with the script `/.artifactserver/runtime.js`. A person without an account can read `public` collections through the public link. See [Page data](./page-data.md). The HTTP equivalent is `PUT /api/v1/artifacts/:artifactId/runtime`. See the [artifact runtime specification](../project/spec/artifact-runtime-spec.md).
@@ -214,6 +229,7 @@ opens its raw immutable content. Agents should hand people the Review URL.
 | Discovery | `artifact_capabilities`, `artifact_guide`, `palette_check` |
 | Projects | `project_list`, `project_create`, `project_rename`, `project_archive`, `project_unarchive` |
 | Folders | `folder_list`, `folder_create`, `folder_rename`, `folder_delete` |
+| Templates | `template_list`, `template_get`, `artifact_create_from_template`, `artifact_set_template` |
 | Artifacts | `artifact_list`, `artifact_get`, `artifact_open`, `artifact_version_list`, `artifact_diff` |
 | Publication | `artifact_create_upload`, `artifact_commit_upload`, `artifact_publish_text`, `artifact_edit_text`, `artifact_copy_files` |
 | Management | `artifact_set_visibility`, `artifact_set_tags`, `artifact_set_folder`, `artifact_set_pinned`, `artifact_set_review_mode`, `artifact_set_runtime`, `artifact_restore_version`, `artifact_delete` |

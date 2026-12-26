@@ -43,7 +43,15 @@ export const textFileCapability = {
   },
 };
 
-/** Register the only two MCP tools that accept file text (decision 0039). */
+/** One text file that an agent sends in full. */
+export const textFileSchema = z.object({
+  mediaType: z.string().trim().min(1).max(200).nullable().default(null)
+    .describe("By default, the media type of the file extension."),
+  path: filePathSchema,
+  text: z.string(),
+}).strict();
+
+/** Register the MCP tools that publish and edit file text (decision 0039). */
 export function registerArtifactTextTools(context: ToolGroupContext): void {
   const {applicationUrl, contentDomain, principal} = context;
 
@@ -60,12 +68,7 @@ export function registerArtifactTextTools(context: ToolGroupContext): void {
         ),
         expectedCurrentVersionId: expectedVersionSchema.nullable().default(null)
           .describe("Required with artifactId: the current version ID from artifact_get."),
-        files: z.array(z.object({
-          mediaType: z.string().trim().min(1).max(200).nullable().default(null)
-            .describe("By default, the media type of the file extension."),
-          path: filePathSchema,
-          text: z.string(),
-        }).strict()).min(1).max(maximumTextPublicationFiles),
+        files: z.array(textFileSchema).min(1).max(maximumTextPublicationFiles),
         idempotencyKey: retryKeySchema,
         keepOtherFiles: z.boolean().default(true).describe(
           "Only with artifactId: keep each file of the current version that the call does not name.",

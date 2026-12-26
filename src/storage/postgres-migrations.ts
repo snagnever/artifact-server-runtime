@@ -1018,6 +1018,39 @@ const addPagePublications = Effect.gen(function*() {
     ADD COLUMN published_by_page BOOLEAN NOT NULL DEFAULT false`;
 });
 
+/** Add the mark of a template and the template of each new artifact. */
+const addArtifactTemplates = Effect.gen(function*() {
+  const sql = yield* SqlClient;
+  yield* sql`CREATE TABLE artifact_templates (
+    installation_id TEXT NOT NULL,
+    artifact_id TEXT NOT NULL,
+    description TEXT NOT NULL,
+    marked_at TEXT NOT NULL,
+    PRIMARY KEY (installation_id, artifact_id),
+    FOREIGN KEY (installation_id, artifact_id)
+      REFERENCES artifacts(installation_id, id)
+  )`;
+  yield* sql`CREATE TABLE artifact_origins (
+    installation_id TEXT NOT NULL,
+    artifact_id TEXT NOT NULL,
+    template_artifact_id TEXT NOT NULL,
+    template_version_id TEXT NOT NULL,
+    PRIMARY KEY (installation_id, artifact_id),
+    FOREIGN KEY (installation_id, artifact_id)
+      REFERENCES artifacts(installation_id, id),
+    FOREIGN KEY (installation_id, template_artifact_id)
+      REFERENCES artifacts(installation_id, id)
+  )`;
+  yield* sql`ALTER TABLE actions
+    DROP CONSTRAINT actions_action_check,
+    ADD CONSTRAINT actions_action_check CHECK (action IN (
+      'publish', 'restore', 'change_access', 'change_folder',
+      'change_review_mode', 'change_runtime', 'change_tags', 'change_template',
+      'delete', 'delete_runtime_document', 'comment_create', 'comment_reply',
+      'comment_update', 'comment_resolve', 'comment_reopen', 'comment_delete'
+    ))`;
+});
+
 const migrationLoader = Migrator.fromRecord({
   "0001_initial_shared_schema": initialSchema,
   "0002_project_scoped_artifacts": addProjectScope,
@@ -1044,10 +1077,11 @@ const migrationLoader = Migrator.fromRecord({
   "0023_uploaded_files": addUploadedFiles,
   "0024_artifact_collection_revisions": addArtifactCollectionRevisions,
   "0025_page_publications": addPagePublications,
+  "0026_artifact_templates": addArtifactTemplates,
 });
 
 /** Schema revision required by this Artifact Server build. */
-export const requiredPostgresSchemaVersion = 25;
+export const requiredPostgresSchemaVersion = 26;
 
 /** Migration compatibility observed without changing Postgres. */
 export interface PostgresMigrationStatus {
@@ -1177,6 +1211,9 @@ export const readPostgresMigrationStatus = Effect.gen(function*() {
   }, {
     migration_id: 25,
     name: "page_publications",
+  }, {
+    migration_id: 26,
+    name: "artifact_templates",
   }] as const;
   const observedRequiredHistory = rows.filter(
     (row) => row.migration_id <= requiredPostgresSchemaVersion,

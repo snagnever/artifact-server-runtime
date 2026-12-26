@@ -155,7 +155,7 @@ test("RTM-003: a Postgres database from before the document tables keeps its dec
     });
     await storage.execute(`DO $$ BEGIN
       ${dropUploadedFiles}
-      DROP TABLE artifact_pins, artifact_folder_actions, artifact_folder_items, artifact_folders;
+      DROP TABLE artifact_templates, artifact_origins, artifact_pins, artifact_folder_actions, artifact_folder_items, artifact_folders;
       DROP TABLE artifact_collection_revisions, artifact_document_write_counts,
         artifact_document_batches,
         artifact_documents,
@@ -200,7 +200,7 @@ test("RTM-004: a visitor of a Postgres database from before the consent columns 
     expect(before).toHaveLength(1);
     await storage.execute(`DO $$ BEGIN
       ${dropUploadedFiles}
-      DROP TABLE artifact_pins, artifact_folder_actions, artifact_folder_items, artifact_folders;
+      DROP TABLE artifact_templates, artifact_origins, artifact_pins, artifact_folder_actions, artifact_folder_items, artifact_folders;
       DROP TABLE artifact_collection_revisions, artifact_document_batches,
         artifact_document_write_counts;
       ALTER TABLE artifact_visitors
@@ -240,7 +240,7 @@ test("RTM-005: a document of a Postgres database from before the last write key 
     const before = await fixture.get(owner, "board", "first");
     await storage.execute(`DO $$ BEGIN
       ${dropUploadedFiles}
-      DROP TABLE artifact_pins, artifact_folder_actions, artifact_folder_items, artifact_folders;
+      DROP TABLE artifact_templates, artifact_origins, artifact_pins, artifact_folder_actions, artifact_folder_items, artifact_folders;
       DROP TABLE artifact_collection_revisions, artifact_document_batches,
         artifact_document_write_counts;
       ALTER TABLE artifact_documents

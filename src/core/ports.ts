@@ -1,4 +1,5 @@
 import type {StoredUploadedFile, UploadedFilePosition} from "./uploaded-files.js";
+import type {TemplateSource} from "./artifact-template.js";
 import type {
   CollectionReference,
   DocumentAddress,
@@ -155,6 +156,8 @@ export interface CommitNewArtifact {
   readonly authorizedByPrincipalId: string | null;
   readonly source: PublicationSource;
   readonly tags: readonly string[];
+  /** The template that the artifact starts from, if there is one. */
+  readonly template?: TemplateSource | undefined;
   readonly versionId: string;
 }
 

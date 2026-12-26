@@ -20,6 +20,7 @@ import {
   type UploadIncomplete,
   type UploadNotFound,
 } from "../core/errors.js";
+import type {TemplateSource} from "../core/artifact-template.js";
 import type { Principal } from "../core/identity.js";
 import {
   accessSettings,
@@ -81,6 +82,8 @@ export interface PublishPreparedNewArtifactCommand {
   readonly reviewMode?: ReviewMode;
   readonly source: PublicationSource;
   readonly tags?: readonly string[];
+  /** The template of the artifact, with the digest of the call that names it. */
+  readonly template?: TemplateSource & {readonly inputDigest: string};
 }
 
 /** Input for publishing an already parsed and fingerprinted artifact version. */
@@ -262,7 +265,8 @@ function makePublishArtifactService(
     const idempotencyKey = yield* parseIdempotencyKey(command.idempotencyKey);
     const tags = yield* parseArtifactTags(command.tags ?? []);
     const reviewMode = command.reviewMode ?? "annotate";
-    const inputDigest = newArtifactInputDigest({
+    // The template can change before a retry, so its caller gives the digest.
+    const inputDigest = command.template?.inputDigest ?? newArtifactInputDigest({
       accessSetting: command.accessSetting,
       manifest: command.manifest,
       name,
@@ -304,6 +308,7 @@ function makePublishArtifactService(
       source: command.source,
       reviewMode,
       tags,
+      template: command.template,
       versionId: dependencies.ids.versionId(),
     });
   });

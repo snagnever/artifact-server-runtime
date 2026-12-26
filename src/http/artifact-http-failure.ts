@@ -88,6 +88,7 @@ function singleFailureResponse(
     case "InvalidManifestFile":
     case "InvalidFileInput":
     case "InvalidFolderName":
+    case "InvalidTemplateDescription":
     case "UploadedFileMismatch":
       return {code: errorCodes.invalidInput, message: failure.message, status: 422};
     case "InvalidRuntimeDeclaration":
@@ -148,6 +149,8 @@ function singleFailureResponse(
       return {code: errorCodes.versionNotFound, message: failure.message, status: 404};
     case "FileNotFound":
       return {code: errorCodes.fileNotFound, message: failure.message, status: 404};
+    case "TemplateNotFound":
+      return {code: errorCodes.templateNotFound, message: failure.message, status: 404};
     case "FolderNotFound":
       return {code: errorCodes.folderNotFound, message: failure.message, status: 404};
     case "FolderNameTaken":

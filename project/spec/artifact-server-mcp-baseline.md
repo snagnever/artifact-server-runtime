@@ -334,6 +334,9 @@ Start with a small, explicit tool surface:
 | `folder_list`, `folder_create`, `folder_rename`, `folder_delete` | List and change the folders of a project. A folder has no access rule, and its deletion deletes no artifact. |
 | `artifact_set_folder` | Put an artifact in one folder or in no folder, without creating a version. |
 | `artifact_set_pinned` | Pin an artifact for the current principal only. |
+| `template_list`, `template_get` | List the templates of a project, or read one with its files and its runtime declaration. |
+| `artifact_create_from_template` | Create an independent artifact from the current version of a template. |
+| `artifact_set_template` | Mark an artifact as a template with a description, or remove the mark. |
 | `artifact_set_review_mode` | Set whether HTML Review opens the artifact in Annotate or Interact mode, without creating a version or changing saved files. |
 | `artifact_set_runtime` | Set, replace, or remove the runtime declaration of an artifact, without creating a version or changing saved files. |
 | `data_list` | List the collections of the shared or the personal area, or one page of documents. |

@@ -134,6 +134,11 @@ A template is an artifact that its manager marks with `artifact_set_template`. T
 - A change of the template does not change an artifact that already exists.
 - An agent reads the template files with `artifact_read_file` and changes the result with `artifact_edit_text`.
 
+- The digest of a retry covers the call and not the files of the template. An exact retry returns the original result also after the template changes.
+- `artifact_set_template` is for the owner of the artifact, an administrator, or a service principal that can manage every artifact. The server records each change of the mark as an action. The mark has no access rule.
+- `artifact_set_template` sets a state and needs no idempotency key. A project has a maximum of 200 templates, and one more fails with `LIBRARY_LIMIT_REACHED` (409).
+- An artifact without the mark fails with `TEMPLATE_NOT_FOUND` (404). A template that the caller cannot read fails as an unknown artifact does.
+
 The server includes no ready templates and no editor for documents or slides.
 
 ## Comment watch

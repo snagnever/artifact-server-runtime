@@ -1,6 +1,9 @@
+import {Effect} from "effect";
 import {afterEach, beforeEach, describe, expect, test} from "vitest";
 
+import {parseManifest} from "../../src/application/parse-manifest.js";
 import type {FolderNameOutcome} from "../../src/core/artifact-library.js";
+import type {HashedRuntimeDeclaration} from "../../src/core/artifact-runtime.js";
 import {artifactActionKinds} from "../../src/core/model.js";
 import {ArtifactDataFixture, browserPerson} from "./artifact-data.js";
 import type {
@@ -28,7 +31,7 @@ export function defineArtifactLibraryContract({name, openStorage}: {
   readonly name: string;
   readonly openStorage: () => Promise<DocumentStorage>;
 }): void {
-  describe(`AGT-006: folders and pins on ${name}`, {timeout: 60_000}, () => {
+  describe(`AGT-006: folders, pins, and templates on ${name}`, {timeout: 60_000}, () => {
     let fixture: ArtifactDataFixture;
     let connections: readonly [DocumentStorageConnection, DocumentStorageConnection];
     let projectId: string;
@@ -203,6 +206,88 @@ export function defineArtifactLibraryContract({name, openStorage}: {
         ...await fixture.storage.rows("SELECT artifact_id FROM artifact_folder_items"),
       ]).toEqual([]);
       expect(await pin(true)).toBe(false);
+    });
+
+    test("AGT-007: a template keeps its mark, has a limit, and gives a new artifact its declaration", async () => {
+      const {library, repository} = connections[0];
+      const mark = (description: string | null, maximumTemplates = 1) =>
+        library.setTemplate({
+          artifactId,
+          author,
+          description,
+          maximumTemplates,
+          projectId,
+        });
+      expect(await mark("A start", 0)).toBe(false);
+      expect([await mark("A start"), await mark("A start"), await mark("A better start")])
+        .toEqual([true, true, true]);
+      expect(await library.findTemplate(artifactId)).toBe("A better start");
+      const {currentVersionId, name: templateName} = fixture.artifact;
+      expect(await library.listTemplates(projectId, everything)).toEqual([{
+        artifactId,
+        currentVersionId,
+        description: "A better start",
+        name: templateName,
+        projectId,
+      }]);
+      expect(await library.listTemplates("prj_other", everything)).toEqual([]);
+
+      const runtime: HashedRuntimeDeclaration = {
+        declaration: {data: {collections: {}, personal: true}, version: 1},
+        declarationHash: "b".repeat(64),
+      };
+      const manifest = await Effect.runPromise(parseManifest({
+        entryPath: "index.html",
+        files: [{
+          mediaType: "text/html",
+          path: "index.html",
+          sha256: "c".repeat(64),
+          size: 1,
+        }],
+        routingMode: "static",
+      }));
+      const id = "art_from_template";
+      const commit = {
+        accessSetting: "account_required",
+        artifactId: id,
+        authorizedByPrincipalId: null,
+        contentToken: "content-from-template",
+        createdAt: now,
+        idempotencyKey: "create-from-template",
+        inputDigest: "digest",
+        manifest,
+        name: "From a template",
+        principalId: owner.id,
+        projectId,
+        source: {kind: "stored_files"},
+        tags: [],
+        template: {artifactId, runtime, versionId: currentVersionId},
+        versionId: "ver_from_template",
+      } as const;
+      expect(await repository.commitNewArtifact(commit)).toMatchObject({replayed: false});
+      expect(await repository.commitNewArtifact(commit)).toMatchObject({replayed: true});
+      expect(await repository.findRuntime(projectId, id))
+        .toEqual({artifactId: id, ...runtime});
+      const origin = {artifactId, projectId, versionId: currentVersionId};
+      expect(await library.findOrigin(id)).toEqual(origin);
+      expect(await library.findOrigin(artifactId)).toBeNull();
+
+      expect([await mark(null), await mark(null)]).toEqual([true, true]);
+      expect(await library.findTemplate(artifactId)).toBeNull();
+      await mark("Again");
+      const {items} = await repository.listArtifactActions({
+        artifactId,
+        cursor: null,
+        limit: 50,
+        projectId,
+      });
+      expect(items.filter(({action}) => action === artifactActionKinds.changeTemplate))
+        .toHaveLength(4);
+      await fixture.deleteArtifact(owner);
+      expect(await fixture.storage.rows("SELECT artifact_id FROM artifact_templates"))
+        .toEqual([]);
+      expect(await library.findOrigin(id)).toEqual(origin);
+      expect(await mark("Too late")).toBe(false);
     });
   });
 }

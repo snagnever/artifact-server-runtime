@@ -37,6 +37,7 @@ import {
   ArtifactPeopleService,
   maximumPeopleIds,
 } from "../application/artifact-people.js";
+import {ArtifactTemplateService} from "../application/artifact-template.js";
 import {ArtifactRuntimeService} from "../application/artifact-runtime.js";
 import {
   batchOperations,
@@ -157,6 +158,11 @@ import {
 } from "./artifact-library-tools.js";
 import {registerArtifactGuideTool} from "./artifact-guide-tool.js";
 import {registerUploadedFileTools} from "./uploaded-file-tools.js";
+import {
+  registerArtifactTemplateTools,
+  templateCapability,
+  templateStateSchema,
+} from "./artifact-template-tools.js";
 import {registerArtifactTextTools, textFileCapability} from "./artifact-text-tools.js";
 import {serverInstructions} from "./server-instructions.js";
 import {registerPaletteTool} from "./palette-tool.js";
@@ -821,6 +827,7 @@ export function createArtifactMcpServer(
           providerState: z.enum(gitHistoryProviderStates),
         }).strict(),
         library: libraryCapability.schema,
+        templates: templateCapability.schema,
         publishing: z.object({
           acceptsInlineContent: z.literal(true),
           localPathTool: z.literal(false),
@@ -1152,7 +1159,7 @@ export function createArtifactMcpServer(
     {
       title: "Get an artifact",
       description:
-        "Get one artifact with its current immutable version, complete canonical manifest, exact full-screen Review link, stable artifact link, sharing mode, tags, runtime declaration, and use of the document quota in one call. current.links.review opens the current version full screen in Review, and links.artifact always opens the latest version.",
+        "Get one artifact with its current immutable version, complete canonical manifest, exact full-screen Review link, stable artifact link, sharing mode, tags, runtime declaration, use of the document quota, and template state in one call. current.links.review opens the current version full screen in Review, and links.artifact always opens the latest version.",
       inputSchema: z.object({
         artifactId: artifactIdSchema,
         projectId: optionalProjectIdSchema,
@@ -1169,19 +1176,22 @@ export function createArtifactMcpServer(
         }).strict(),
         links: z.object({artifact: z.url()}).strict(),
         runtime: runtimeStateSchema,
+        template: templateStateSchema,
       }).strict(),
       annotations: readOnlyAnnotations,
     },
     async ({artifactId, projectId}) => toolResult(async () => {
-      const {details, runtime} = await runMcpApplicationEffect(
+      const {details, runtime, template} = await runMcpApplicationEffect(
         dependencies,
         Effect.gen(function*() {
           const management = yield* ArtifactManagementService;
           const runtimes = yield* ArtifactRuntimeService;
+          const templates = yield* ArtifactTemplateService;
           const read = {artifactId, principal: identity.principal, projectId};
           return {
             details: yield* management.getArtifact(read),
             runtime: yield* runtimes.getRuntime(read),
+            template: yield* templates.getState(read),
           };
         }),
       );
@@ -1201,6 +1211,10 @@ export function createArtifactMcpServer(
           declarationHash: runtime.declarationHash,
           projectFiles: runtime.projectFiles,
           usage: runtime.usage,
+        },
+        template: {
+          createdFrom: template.origin,
+          description: template.description,
         },
       };
     }),
@@ -1556,6 +1570,10 @@ export function createArtifactMcpServer(
   registerArtifactDataTools(toolGroup);
   registerArtifactLibraryTools(toolGroup);
   registerUploadedFileTools(toolGroup);
+  registerArtifactTemplateTools(toolGroup, {
+    manifest: manifestProjectionSchema,
+    runtime: runtimeProjectionSchema,
+  });
 
   registerNudgedTool(
     "artifact_set_visibility",
@@ -2961,6 +2979,7 @@ function capabilities(
     comparison: {maximumTextFileBytes: maximumTextDiffBytes},
     deployment: {mode},
     library: libraryCapability.value,
+    templates: templateCapability.value,
     publishing: {
       acceptsInlineContent: true as const,
       localPathTool: false as const,

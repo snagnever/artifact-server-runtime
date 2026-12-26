@@ -10,33 +10,12 @@ import {
   listedFolderRowSchema,
   pinnedRowSchema,
 } from "./artifact-library-row.js";
+import {createSqliteArtifactTemplateRepository} from "./artifact-template-statements.js";
 import {restrictedScopeParameters} from "./restricted-access-storage.js";
-
-type SqliteValue = number | string | null;
-
-/** One SQL statement with the values of its placeholders. */
-export interface SqliteStatement {
-  readonly sql: string;
-  readonly values: readonly SqliteValue[];
-}
-
-/**
- * Run statements in one transaction and return the rows of each one.
- * `node:sqlite` and Cloudflare D1 both provide this.
- */
-export type SqliteBatch = (
-  statements: readonly SqliteStatement[],
-) => Promise<readonly (readonly object[])[]>;
+import {readableArtifact, type SqliteBatch, statement} from "./sqlite-statement.js";
 
 const folderColumns = `folder.id AS id, folder.project_id AS projectId,
   folder.name AS name, folder.created_at AS createdAt`;
-
-/** Uses the values of `restrictedScopeParameters`. */
-const readableArtifact = `artifact.deleted_at IS NULL
-  AND (artifact.restricted = 0 OR ? = 1 OR artifact.owner_principal_id = ?)`;
-
-const statement = (sql: string, ...values: readonly SqliteValue[]): SqliteStatement =>
-  ({sql, values});
 
 const authorValues = (author: FolderChangeAuthor) =>
   [author.principalId, author.authorizedByPrincipalId, author.changedAt] as const;
@@ -61,7 +40,7 @@ const foldersWithIdOrName = (
   );
 
 /**
- * Store folders and pins in SQLite, or in D1.
+ * Store folders, pins, and templates in SQLite, or in D1.
  *
  * D1 has no transaction that spans a read and a later write. Each change is
  * therefore one batch, and its conditions are in the statements.
@@ -83,6 +62,8 @@ export function createSqliteArtifactLibraryRepository(
   };
 
   return {
+    ...createSqliteArtifactTemplateRepository(batch),
+
     createFolder: async ({author, folder, maximumFolders, nameKey}) => {
       const [, , rows] = await batch([
         statement(

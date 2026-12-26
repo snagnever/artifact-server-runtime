@@ -14,7 +14,12 @@ import type {
   RenameFolder,
   SetArtifactPin,
 } from "../core/artifact-library.js";
-import {artifactActionKinds} from "../core/model.js";
+import type {
+  ListedTemplate,
+  SetArtifactTemplate,
+  TemplateOrigin,
+} from "../core/artifact-template.js";
+import {type ArtifactActionKind, artifactActionKinds} from "../core/model.js";
 import type {RestrictedArtifactScope} from "../core/ports.js";
 import {
   folderNameOutcome,
@@ -22,13 +27,18 @@ import {
   listedFolderRowSchema,
   pinnedRowSchema,
 } from "./artifact-library-row.js";
+import {
+  listedTemplateRowSchema,
+  templateOriginRowSchema,
+  templateRowSchema,
+} from "./artifact-template-row.js";
 import type {PostgresDatabase} from "./postgres-database.js";
 import {restrictedScopeParameters} from "./restricted-access-storage.js";
 
 type FolderAction = "create" | "delete" | "rename";
 
 /**
- * Stores folders and pins in one trusted installation of a shared Postgres
+ * Stores folders, pins, and templates in one trusted installation of a shared Postgres
  * database.
  *
  * The changes to the folders of one project run one after another, and so do
@@ -169,7 +179,6 @@ export class PostgresArtifactLibraryRepository
   async moveArtifact(command: MoveArtifact): Promise<boolean> {
     const {artifactId, author, folderId, projectId} = command;
     const installationId = this.#installationId;
-    const action = artifactActionKinds.changeFolder;
     return this.#database.run(Effect.gen({self: this}, function*() {
       const sql = yield* SqlClient;
       return yield* sql.withTransaction(Effect.gen({self: this}, function*() {
@@ -195,17 +204,103 @@ export class PostgresArtifactLibraryRepository
               RETURNING artifact_id`;
         // A repeated call changes nothing, so it records no action.
         if (changed.length === 0) return true;
-        yield* sql`INSERT INTO actions (
-            installation_id, project_id, id, artifact_id, version_id, action,
-            principal_id, authorized_by_principal_id, idempotency_key,
-            created_at
-          )
-          SELECT installation_id, project_id, gen_random_uuid()::text, id,
-            current_version_id, ${action}, ${author.principalId},
-            ${author.authorizedByPrincipalId},
-            ${action} || ':' || gen_random_uuid()::text, ${author.changedAt}
-          FROM artifacts
-          WHERE installation_id = ${installationId} AND id = ${artifactId}`;
+        yield* this.#recordArtifactAction(
+          artifactId,
+          artifactActionKinds.changeFolder,
+          author,
+        );
+        return true;
+      }));
+    }));
+  }
+
+  async findOrigin(artifactId: string): Promise<TemplateOrigin | null> {
+    const rows = await this.#query(
+      `SELECT origin.template_artifact_id AS "artifactId",
+        template.project_id AS "projectId",
+        origin.template_version_id AS "versionId"
+       FROM artifact_origins AS origin
+       JOIN artifacts AS template
+         ON template.installation_id = origin.installation_id
+         AND template.id = origin.template_artifact_id
+       WHERE origin.installation_id = $1 AND origin.artifact_id = $2`,
+      [this.#installationId, artifactId],
+    );
+    return templateOriginRowSchema.nullable().parse(rows[0] ?? null);
+  }
+
+  async findTemplate(artifactId: string): Promise<string | null> {
+    const rows = await this.#query(
+      `SELECT description FROM artifact_templates
+       WHERE installation_id = $1 AND artifact_id = $2`,
+      [this.#installationId, artifactId],
+    );
+    return templateRowSchema.nullable().parse(rows[0] ?? null)?.description ?? null;
+  }
+
+  async listTemplates(
+    projectId: string,
+    restrictedScope: RestrictedArtifactScope,
+  ): Promise<readonly ListedTemplate[]> {
+    return listedTemplateRowSchema.array().parse(await this.#query(
+      `SELECT artifact.id AS "artifactId", artifact.project_id AS "projectId",
+        artifact.name, template.description,
+        artifact.current_version_id AS "currentVersionId"
+       FROM artifact_templates AS template
+       JOIN artifacts AS artifact
+         ON artifact.installation_id = template.installation_id
+         AND artifact.id = template.artifact_id
+       WHERE template.installation_id = $1 AND artifact.project_id = $2
+         AND artifact.deleted_at IS NULL
+         AND (NOT artifact.restricted OR $3::int = 1
+           OR artifact.owner_principal_id = $4::text)
+       ORDER BY artifact.search_name COLLATE "C", artifact.id COLLATE "C"`,
+      [
+        this.#installationId,
+        projectId,
+        ...restrictedScopeParameters(restrictedScope),
+      ],
+    ));
+  }
+
+  async setTemplate(command: SetArtifactTemplate): Promise<boolean> {
+    const {artifactId, author, description, maximumTemplates, projectId} = command;
+    const installationId = this.#installationId;
+    return this.#database.run(Effect.gen({self: this}, function*() {
+      const sql = yield* SqlClient;
+      return yield* sql.withTransaction(Effect.gen({self: this}, function*() {
+        yield* this.#lock("templates", projectId);
+        if (!(yield* this.#lockArtifact(projectId, artifactId))) return false;
+        const marks = yield* sql`SELECT template.artifact_id
+          FROM artifact_templates AS template
+          JOIN artifacts AS artifact
+            ON artifact.installation_id = template.installation_id
+            AND artifact.id = template.artifact_id
+          WHERE template.installation_id = ${installationId}
+            AND artifact.project_id = ${projectId}
+            AND template.artifact_id <> ${artifactId}`;
+        if (description !== null && marks.length >= maximumTemplates) return false;
+        const changed = description === null
+          ? yield* sql`DELETE FROM artifact_templates
+              WHERE installation_id = ${installationId}
+                AND artifact_id = ${artifactId}
+              RETURNING artifact_id`
+          : yield* sql`INSERT INTO artifact_templates AS template (
+                installation_id, artifact_id, description, marked_at
+              ) VALUES (
+                ${installationId}, ${artifactId}, ${description}, ${author.changedAt}
+              )
+              ON CONFLICT (installation_id, artifact_id)
+                DO UPDATE SET description = excluded.description
+                WHERE template.description <> excluded.description
+              RETURNING artifact_id`;
+        if (changed.length === 1) {
+          yield* this.#recordArtifactAction(
+            artifactId,
+            artifactActionKinds.changeTemplate,
+            author,
+          );
+        }
         return true;
       }));
     }));
@@ -300,7 +395,7 @@ export class PostgresArtifactLibraryRepository
   }
 
   /** Wait for the other changes with this key until the transaction ends. */
-  #lock(kind: "folders" | "pins", id: string) {
+  #lock(kind: "folders" | "pins" | "templates", id: string) {
     const key = ["artifact-library", kind, this.#installationId, id].join(":");
     return Effect.gen(function*() {
       const sql = yield* SqlClient;
@@ -319,6 +414,28 @@ export class PostgresArtifactLibraryRepository
           AND deleted_at IS NULL
         FOR SHARE`;
       return rows.length === 1;
+    });
+  }
+
+  /** Record a change that has no idempotency key of its own. */
+  #recordArtifactAction(
+    artifactId: string,
+    action: ArtifactActionKind,
+    author: FolderChangeAuthor,
+  ) {
+    const installationId = this.#installationId;
+    return Effect.gen(function*() {
+      const sql = yield* SqlClient;
+      yield* sql`INSERT INTO actions (
+          installation_id, project_id, id, artifact_id, version_id, action,
+          principal_id, authorized_by_principal_id, idempotency_key, created_at
+        )
+        SELECT installation_id, project_id, gen_random_uuid()::text, id,
+          current_version_id, ${action}, ${author.principalId},
+          ${author.authorizedByPrincipalId},
+          ${action} || ':' || gen_random_uuid()::text, ${author.changedAt}
+        FROM artifacts
+        WHERE installation_id = ${installationId} AND id = ${artifactId}`;
     });
   }
 
