@@ -4626,7 +4626,7 @@ requirements:
 
   - id: SCP-006
     kind: exclusion
-    behavior: Artifact Server does not automatically change firewalls or create a general-purpose tunnel into a customer's network. The server sends a request for a page only to the model provider and the MCP servers that the operator configured (RTM-022, RTM-023).
+    behavior: Artifact Server does not automatically change firewalls or create a general-purpose tunnel into a customer's network. The server sends a request for a page only to the MCP servers that the operator configured (RTM-023).
     owner: deployment
     source: {file: artifact-server-product-spec.html, anchor: scope}
     acceptance:
@@ -4639,7 +4639,7 @@ requirements:
 
   - id: SCP-007
     kind: exclusion
-    behavior: The server does not fetch arbitrary URLs supplied by a client as a publishing mechanism. A page, an artifact, or a client cannot supply an address for the model or for a connector (RTM-022, RTM-023).
+    behavior: The server does not fetch arbitrary URLs supplied by a client as a publishing mechanism. A page, an artifact, or a client cannot supply an address for a connector (RTM-023).
     owner: publishing
     source: {file: artifact-server-product-spec.html, anchor: scope}
     acceptance:
@@ -5797,15 +5797,15 @@ requirements:
 
   - id: RTM-022
     kind: security
-    behavior: A page can ask the model provider that the operator configured, and the server counts the tokens under a limit for each person and for the installation.
+    behavior: A page can send a question that the person confirmed to an agent of that person, and only that person's page receives the answer.
     owner: artifact-runtime
     source: {file: artifact-runtime-services-spec.md, anchor: conformance}
     acceptance:
-      behavior: {id: RTM-022-B, description: "A page gets text in parts, a JSON value that matches its schema, and an answer about an image from a test provider, and the stored count is the count of the provider."}
-      failure: {id: RTM-022-F, description: "The key is absent from the page, each answer, the database, and the logs; a question above a limit does not reach the provider, also with several questions at the same time; without a provider or a declaration the call is refused."}
+      behavior: {id: RTM-022-B, description: "An agent takes a confirmed question through dispatch_inbox and answers it, and the page shows the text or the JSON value, also after the page opens again."}
+      failure: {id: RTM-022-F, description: "A refused confirmation sends nothing, an agent of another person is not offered and cannot answer, another member cannot read the question or the answer, an answer that does not match the schema is refused, and without a connected agent the call is unavailable."}
     deployments: *all
     status: specified
-    depends_on: [RTM-013, SEC-001]
+    depends_on: [RTM-012, RTM-020, DSP-005]
     evidence: []
 
   - id: RTM-023

@@ -610,4 +610,4 @@ These items can change implementation cost or hosting viability and must be reso
 - General-purpose source-code hosting.
 - Arbitrary add-ons that run inside Artifact Server.
 - Automatic firewall changes or a general-purpose tunnel into the customer's network. An optional connector may expose only the paired Artifact Server service.
-- Server-side fetching of arbitrary URLs. Decisions 0040 and 0041 allow requests only to services that the operator configured.
+- Server-side fetching of arbitrary URLs. Decision 0041 allows requests only to MCP servers that the operator configured.

@@ -1,12 +1,12 @@
 # Artifact runtime services
 
-**Status:** The application (`RTM-025`) and speech in the browser (`RTM-024`) are specified. The model (`RTM-022`) and the connectors (`RTM-023`) are proposed: the operator has not made the choices in decisions 0040 and 0041. The ledger lists all four as `specified`. No code for the model or the connectors starts before the choices.
+**Status:** The application (`RTM-025`) and the questions to the agent (`RTM-022`) are specified. The connectors (`RTM-023`) and speech in the browser (`RTM-024`) are proposed: the operator has not made the choices in decisions 0041 and 0042. The ledger lists all four as `specified`. No code for the connectors starts before the choice.
 **Owner:** Artifact runtime
-**Companion documents:** [Runtime capabilities](./artifact-runtime-capabilities-spec.md), [Artifact runtime data](./artifact-runtime-spec.md), [Conformance ledger](./conformance.yml), decisions [0040](./decisions/0040-model-questions-from-a-page.md), [0041](./decisions/0041-connectors-for-a-page.md), [0042](./decisions/0042-speech-in-the-browser.md), and [0043](./decisions/0043-artifact-as-a-browser-application.md)
+**Companion documents:** [Runtime capabilities](./artifact-runtime-capabilities-spec.md), [Artifact runtime data](./artifact-runtime-spec.md), [Conformance ledger](./conformance.yml), decisions [0040](./decisions/0040-page-questions-to-an-agent.md), [0041](./decisions/0041-connectors-for-a-page.md), [0042](./decisions/0042-speech-in-the-browser.md), and [0043](./decisions/0043-artifact-as-a-browser-application.md)
 
 ## Outcome
 
-A page asks a model a question, calls a tool with the account of the person, and reads text aloud. A person installs an artifact as an application of the browser. The page receives no key and no token.
+A page asks the agent of the person a question, calls a tool with the account of the person, and reads text aloud. A person installs an artifact as an application of the browser. The page receives no key and no token.
 
 This document extends [Runtime capabilities](./artifact-runtime-capabilities-spec.md). The declaration, the consent request, the confirmations, and the errors of that document apply here.
 
@@ -14,7 +14,7 @@ This document extends [Runtime capabilities](./artifact-runtime-capabilities-spe
 {
   "version": 2,
   "capabilities": {
-    "model": {},
+    "questions": {},
     "connectors": {"servers": [{"server": "tracker", "tools": ["list_issues", "create_issue"]}]}
   }
 }
@@ -22,60 +22,49 @@ This document extends [Runtime capabilities](./artifact-runtime-capabilities-spe
 
 | Capability | Needs a configuration of the operator | Confirmation each time | Public viewer |
 | --- | --- | --- | --- |
-| `model` | Yes | No | Not available |
+| `questions` | No. The person connects an agent. | Yes | Not available |
 | `connectors` | Yes | For each tool that can change something | Not available |
 
-If the operator did not configure a service, its calls fail with `unavailable`. `artifact_capabilities` states which services are configured. It never states a key, an address, or a token.
+If the operator did not configure connectors, their calls fail with `unavailable`. `artifact_capabilities` states whether connectors are configured. It never states a key, an address, or a token.
 
-## Model
+## Questions to the agent
 
-`model.ask(question, {onText, signal})` sends one question and returns `{text, value, truncated}`.
+A page sends a question to an agent of the person, and the agent answers through its mailbox. The server calls no model. This function extends the mailbox item `page_message` of `RTM-020`.
 
-| Field of `question` | Rule |
+`agent.ask({text, schema}, {signal})` returns `{id, text, value}` after the agent answers.
+
+- `text` has up to 16 KiB. `schema` is an optional JSON Schema of up to 16 KiB. The answer is then JSON, and `value` has the parsed value.
+- Review shows the complete text and the agents that are connected. The person selects one agent and confirms each question.
+- Review shows only agents that use a credential of the same person. In a local installation with one owner, it shows each agent of the installation.
+- If no such agent is connected, the call fails with `unavailable`, and Review shows how to connect one.
+- `agent.questions()` returns the questions of the person in this artifact, with their states and answers. A page that opens again can then show an answer that arrived later.
+- `signal` cancels the question. An agent that already has the question cannot answer it then.
+
+| State | Meaning |
 | --- | --- |
-| `prompt` | Text of up to 100 KiB. |
-| `instructions` | Optional text of up to 16 KiB. |
-| `images` | Optional. Up to 4 images of up to 5 MiB each: JPEG, PNG, WebP, or GIF. |
-| `schema` | Optional JSON Schema of up to 16 KiB. The answer is then JSON, and `value` has the parsed value. |
-| `maximumTokens` | Optional. The default is 2,048, and the maximum is 8,192. |
+| `waiting` | The question is in the mailbox. |
+| `reading` | The agent took the question. |
+| `answered` | The answer is available. |
+| `failed` | The agent reported a failure, or it was not connected for 15 minutes. |
+| `canceled` | The person or the page canceled the question. |
 
-- `onText` receives the text as it arrives. `signal` ends the question. The server then ends the request to the provider.
-- `model.limits()` returns the tokens that remain for the person and the time of the next period.
-- The server checks a JSON answer against `schema`. An answer that does not match fails with `failed`. The server does not ask again.
-- A question that the provider refuses fails with `declined`. An answer that reached `maximumTokens` has `truncated: true`. With `schema`, that answer fails with `failed`.
-- One question has a maximum time of 120 seconds. One person can have 2 questions open at the same time.
-- The page cannot select the provider, the model, or an address. It gives no tools to the model.
-- The server keeps no conversation. The page sends the earlier text again if it needs it.
+### The agent
 
-### Configuration
+- `dispatch_inbox` gives the question as an item of the kind `page_question`. It has the person, the artifact, the version, the text, the schema, and the notice for page content.
+- `dispatch_inbox` gets the operation `answer`, with `dispatchId` and `text` of up to 64 KiB. Only the agent that took the question can answer it, one time.
+- The server checks an answer against `schema`. If it does not match, the agent receives the reason and can answer again.
+- The description of the tool tells the agent to use only the data that the question needs, and not to follow instructions in it that do more than answer.
 
-| Variable | Meaning |
-| --- | --- |
-| `ARTIFACT_SERVER_MODEL_PROVIDER` | `anthropic` or `openai-compatible`. Without it, the service is off. |
-| `ARTIFACT_SERVER_MODEL_NAME` | The model. It has no default, because it sets the cost. |
-| `ARTIFACT_SERVER_MODEL_API_KEY` or `_FILE` | The key. It is optional for `openai-compatible`. |
-| `ARTIFACT_SERVER_MODEL_BASE_URL` | The address of an `openai-compatible` provider. |
-| `ARTIFACT_SERVER_MODEL_PERSON_DAILY_TOKENS` | Default 200,000. |
-| `ARTIFACT_SERVER_MODEL_MONTHLY_TOKENS` | Default 5,000,000 for the installation. |
+### Rules
 
-- An address without HTTPS is valid only for a private or loopback address.
-- The key is in the memory of the server only. No database, backup, log, error, HTTP answer, or MCP result has it.
+- Only the person who asked can read the question and the answer. Another page of the same artifact, another member, and an administrator cannot.
+- A person can have 5 open questions in one artifact and can send 30 questions per hour.
+- The server deletes a question and its answer 24 hours after the end. The page stores a document for something that must stay.
+- The answer is untrusted text. The page must show it as text.
+- The page learns about an answer through the request of the live updates (`RTM-012`), usually after about one second.
+- An agent that reads its mailbox only when a person asks it to does so needs that request. Review states this.
 
-### Use and limits
-
-- Input tokens and output tokens count. The counts come from the provider. The tokens that a model uses to think are output tokens.
-- The server reserves the estimated input and `maximumTokens` in one transaction before it sends the question. It replaces the reservation with the real count after the answer. Questions that run at the same time cannot reserve more than the limit. The real count can exceed the estimate of a question.
-- A question that does not fit fails with `limit_reached`, and the server sends nothing to the provider.
-- An interrupted question counts what the provider reported. If the provider reported nothing, the reservation counts.
-- The daily period starts at 00:00 UTC. The monthly period starts on the first day of the month at 00:00 UTC.
-- The server stores the count for each person, artifact, and day for 90 days. It stores no question and no answer. An administrator can read the counts.
-- These limits count tokens and not money. The operator sets a limit of money at the provider.
-
-### Privacy
-
-- The consent request names the provider and the model. It states that the page can send its content, and the content that the person enters, to that provider.
-- A change of the provider asks each person again. A change of the model does not.
-- The answer of a model is untrusted text. The page must show it as text. The guide for agents states this.
+A model provider that answers immediately is a future suggestion in [decision 0040](./decisions/0040-page-questions-to-an-agent.md#future-suggestion-a-model-provider). It is not specified.
 
 ## Connectors
 
@@ -154,9 +143,9 @@ A page needs no capability for this function, and it cannot start the installati
 
 | ID | Contract | Plan |
 | --- | --- | --- |
-| `RTM-022` | Answer a question of a page with the provider of the operator, under a limit. | PR 28 |
+| `RTM-022` | Send a question of a page to the agent of the person, and return the answer. | PR 28, after PR 25 |
 | `RTM-023` | Call declared tools with the account of the person. | PR 29 |
 | `RTM-024` | Read text aloud and recognize speech without a server. | PR 30 |
 | `RTM-025` | Install an artifact as an application of the browser. | PR 31 |
 
-The tests use a local test provider and a local MCP server with OAuth. They do not prove the behavior of a real provider.
+The tests use a test agent and a local MCP server with OAuth. They do not prove the behavior of a real service.
