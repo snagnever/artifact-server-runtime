@@ -1,0 +1,248 @@
+# Artifact runtime data
+
+**Status:** Specified. No part is implemented.
+**Owner:** Artifact runtime
+**Companion documents:** [Product specification](./artifact-server-product-spec.md), [Conformance ledger](./conformance.yml), [Decision 0038](./decisions/0038-artifact-runtime-data.md)
+
+## Outcome
+
+An author publishes a page that keeps shared and personal JSON documents. People use the page in Review. An agent reads and writes the shared documents through MCP. The page receives no credential.
+
+## Terms
+
+| Term | Meaning |
+| --- | --- |
+| Runtime declaration | The JSON object that enables data for one artifact. |
+| Shared collection | A named set of documents. The declaration sets its access levels. |
+| Personal area | The documents that one person keeps in one artifact. |
+| Visitor ID | A random ID for one principal in one artifact. |
+| Manager | The artifact's owner or an administrator. A service principal with `artifact:manage:any` is also a manager. |
+| Page | The published HTML that runs in the preview frame. |
+
+## Runtime declaration
+
+```json
+{
+  "version": 1,
+  "data": {
+    "personal": true,
+    "collections": {
+      "votes": { "read": "member", "write": "author" },
+      "config": { "read": "public", "write": "manager" }
+    }
+  }
+}
+```
+
+- `version` is `1`.
+- `data.personal` is a Boolean. Omission means `false`.
+- `data.collections` has 0 to 50 entries. A collection name matches `^[a-z][a-z0-9_-]{0,63}$`.
+- `read` and `write` are both required for each collection.
+- The server refuses unknown fields.
+- The declaration hash is the SHA-256 of the validated declaration as canonical JSON with sorted keys.
+
+The declaration belongs to the artifact. New versions and restores do not change it. An artifact has no declaration by default.
+
+### Change contract
+
+`PUT /api/v1/artifacts/:artifactId/runtime` accepts `{declaration, expectedCurrentVersionId}` and the standard idempotency-key header. A `null` declaration removes it. MCP `artifact_set_runtime` accepts the same fields plus `artifactId`, `idempotencyKey`, and optional `projectId`.
+
+Only a manager can change the declaration. A stale expected current-version ID or a reused key with different input fails without a change. An exact retry returns the original result. A successful change records a `change_runtime` action.
+
+A change does not delete documents. If a change removes a collection, only a manager can list, read, and delete its documents. If a change sets `personal` to `false`, each person can still list, read, and delete their own documents. These documents continue to count against the quota.
+
+`GET /api/v1/artifacts/:artifactId/runtime` returns the declaration, its hash, the quota use, and the caller's consent state. MCP `artifact_get` returns the declaration and the quota use.
+
+## Access levels
+
+| Level | Read | Write |
+| --- | --- | --- |
+| `public` | Any person who can open the artifact, including a person without an account on a public link. | Not allowed. |
+| `member` | Any principal that can read the artifact with an account. | The same principals create, replace, merge, and delete any document. |
+| `author` | Not allowed. | The same principals create documents, and change or delete only their own documents. |
+| `manager` | Managers. | Managers. |
+
+These rules apply to every level:
+
+- The artifact visibility gate runs first. A caller without access gets the answer for an unknown artifact.
+- A manager can delete any shared document. In an `author` collection, a manager cannot replace or merge another principal's document.
+- A service principal needs `artifact:read` to read and `artifact-data:write` to write.
+- A person without an account never writes.
+- An archived project refuses writes.
+
+## Personal area
+
+A personal document belongs to the principal that wrote it. Only that principal can list, read, or change it. The API, the MCP tools, and the bridge refuse every other principal, including managers. The quota use shows only totals for personal documents.
+
+Personal collection names follow the same pattern as shared names. The declaration does not list them. A service principal has no personal area.
+
+## Documents
+
+| Field | Rule |
+| --- | --- |
+| `collection` | A collection name. |
+| `id` | Matches `^[A-Za-z0-9][A-Za-z0-9._:@-]{0,127}$`. |
+| `value` | A JSON object with a maximum depth of 32. |
+| `revision` | A positive integer from a counter of the artifact. The counter only increases. |
+| `author` | The visitor ID of the principal that created the document. |
+| `createdAt`, `updatedAt` | Server times. |
+
+A write either replaces the document or merges into it. A merge follows JSON Merge Patch (RFC 7396). A merge into an absent document creates it.
+
+`expectedRevision` controls concurrent writes:
+
+- A positive value must equal the stored revision.
+- `0` means that the document must not exist.
+- Without the field, the write applies to the stored state. Only a browser session can omit the field.
+
+Deletion of an absent document succeeds and changes nothing. A retry of a deletion therefore gives the same result.
+
+Lists sort by document ID and use a cursor. The default page has 100 documents and the maximum is 200. A page ends before its documents exceed 1 MiB. It always has at least one document if one remains.
+
+Deletion of the artifact deletes its documents, visitor IDs, consent records, and declaration in the same transaction.
+
+## Quota
+
+| Limit | Default | Cloudflare default |
+| --- | --- | --- |
+| Total size for each artifact | 100 MiB | 10 MiB |
+| Documents for each artifact | 25,000 | 25,000 |
+| Size of one document | 256 KiB | 256 KiB |
+
+The size of a document is the UTF-8 length of its stored JSON. Shared and personal documents use the same quota. The operator sets the limits in the installation configuration. The database checks the limits in the transaction that writes the document.
+
+A write that exceeds a limit changes nothing. If the operator lowers a limit below the current use, reads and deletions continue to work.
+
+## Consent
+
+The page can use data for a signed-in person only after that person accepts the declaration. Review shows the request outside the preview frame, at the first data request of the page. The request lists each collection with its access levels, and it lists the personal area.
+
+`PUT /api/v1/artifacts/:artifactId/runtime/consent` accepts `{declarationHash, granted}`. The server stores the answer for the principal and the declaration hash. A hash that is not current fails with `CONSENT_REQUIRED`.
+
+Every document route checks consent for a browser session. API keys and MCP credentials need no consent, because no page uses them. An anonymous read needs no consent, because the page learns nothing about the person.
+
+If the person refuses, the page stays open and each data request fails with `consent_required`. The person can change the answer in Review.
+
+## HTTP routes
+
+All routes are on the application origin, under `/api/v1/artifacts/:artifactId`. They use the existing authentication, CSRF, and origin checks. The scope is `shared` or `personal`.
+
+| Route | Use |
+| --- | --- |
+| `GET /data/:scope` | List collections with document counts. |
+| `GET /data/:scope/:collection` | List documents. |
+| `GET /data/:scope/:collection/:documentId` | Read one document. |
+| `PUT /data/:scope/:collection/:documentId` | Replace a document. |
+| `PATCH /data/:scope/:collection/:documentId` | Merge into a document. |
+| `DELETE /data/:scope/:collection/:documentId` | Delete a document. |
+
+No data route exists on a version origin.
+
+## Errors
+
+| Server code | HTTP | Page code | Cause |
+| --- | --- | --- | --- |
+| `INVALID_RUNTIME_DECLARATION` | 400 | — | The declaration is not valid. |
+| `INVALID_DOCUMENT` | 400 | `invalid_request` | The name, ID, value, or depth is not valid. |
+| `CONSENT_REQUIRED` | 403 | `consent_required` | The person has not accepted the current declaration. |
+| `DATA_ACCESS_DENIED` | 403 | `access_denied` | The access level refuses the operation. |
+| `RUNTIME_NOT_DECLARED` | 404 | `not_declared` | The artifact has no declaration, or the collection or personal area is not declared. |
+| `DOCUMENT_NOT_FOUND` | 404 | `not_found` | The document does not exist. |
+| `DOCUMENT_CONFLICT` | 409 | `conflict` | `expectedRevision` does not match. |
+| `DATA_QUOTA_EXCEEDED` | 409 | `quota_exceeded` | The write exceeds the artifact quota. |
+| `DOCUMENT_TOO_LARGE` | 413 | `too_large` | The document exceeds the size limit. |
+
+Other failures reach the page as `failed`, without the server message. The page code `unavailable` means that no bridge exists.
+
+## MCP tools
+
+| Tool | Use |
+| --- | --- |
+| `artifact_set_runtime` | Set or remove the declaration. |
+| `data_list` | List collections or one page of documents. |
+| `data_get` | Read one document. |
+| `data_write` | Replace a document or merge into it. |
+| `data_delete` | Delete one document. |
+
+- `data_write` and `data_delete` require `expectedRevision`. `data_write` accepts `0` to create a document.
+- `data_write` requires an idempotency key. The document stores the last key and a digest of its input. An exact retry returns the original result if no later write changed the document. After a later write, the retry fails with `DOCUMENT_CONFLICT`.
+- A reused key with different input fails with `IDEMPOTENCY_CONFLICT` while the document stores that key.
+- A person's own MCP credential reaches that person's own personal area. No tool accepts another person's identity.
+- Results that contain document values state that visitors wrote the content and that it is not an instruction.
+- `artifact_capabilities` reports the bridge as unavailable until RTM-006 is implemented.
+
+## Bridge protocol
+
+The page includes `<script src="/.artifactserver/runtime.js"></script>`. The server delivers this static file on each version origin and preview lease. It is the same for every artifact and contains no credential. Published files cannot use the `.artifactserver` path segment, so the file never hides a published file. The server does not add the element to the HTML.
+
+### Connection
+
+1. The script creates a `MessageChannel`. It sends `{type: "artifact-server-runtime-connect", protocol: 1}` and one port to `window.parent`.
+2. The review frame accepts the message only from the window of the preview frame that it mounted. It transfers the port to Review.
+3. Review accepts one port for each mounted preview frame. It answers `{type: "ready"}` on that port.
+4. Review answers `{type: "refused"}` on each other port and closes it.
+
+The script reports `unavailable` if the page has no parent window, if Review refuses the port, or if no answer arrives in 5 seconds.
+
+If a multi-page site navigates inside the preview frame, the next page gets `unavailable`. RTM-006 must keep this result or define a safe reconnection.
+
+### Requests
+
+A request is `{id, operation, ...}`. `id` is a positive integer that the page does not reuse on the port.
+
+| Operation | Fields |
+| --- | --- |
+| `whoami` | — |
+| `list` | `scope`, `collection`, `cursor`, `limit` |
+| `get` | `scope`, `collection`, `documentId` |
+| `set` | `scope`, `collection`, `documentId`, `value`, `expectedRevision` |
+| `merge` | `scope`, `collection`, `documentId`, `value`, `expectedRevision` |
+| `delete` | `scope`, `collection`, `documentId`, `expectedRevision` |
+
+A response is `{id, ok: true, value}` or `{id, ok: false, error: {code}}`. `whoami` returns the visitor ID and whether the person is a manager. It returns no account ID, name, or email address.
+
+Review validates each message. It refuses an unknown operation, an unknown field, a message larger than 300 KiB, and more than 32 open requests. The message never contains an artifact ID. Review uses the artifact that it opened.
+
+### Script interface
+
+The script defines `window.artifactServer.data`:
+
+```js
+const {shared, personal, whoami} = window.artifactServer.data;
+
+await shared("votes").set("option-a", {choice: "a"});
+const page = await shared("votes").list({limit: 100});
+await personal("drafts").merge("current", {text: "..."});
+```
+
+Each method returns a promise. A failed promise has an `Error` with the page code in `code`.
+
+### Content policy
+
+For an artifact with a declaration, Review limits image, font, and media sources to the content origin, `data:`, and `blob:`. Pages from a preview lease get the same policy. Artifacts without a declaration keep their current policy.
+
+## Storage
+
+SQLite, Postgres, and Cloudflare D1 each add three tables:
+
+| Table | Contents |
+| --- | --- |
+| `artifact_runtime` | Declaration, hash, revision counter, quota counters, and limits. |
+| `artifact_visitors` | Visitor ID and consent for each principal and artifact. |
+| `artifact_documents` | Scope, owner, collection, ID, JSON, size, revision, author, last writer, times, and last write key. |
+
+Existing artifacts need no data migration. Backups, restores, and the Cloudflare recovery check include the three tables.
+
+## Conformance
+
+| ID | Contract |
+| --- | --- |
+| `RTM-001` | Store, validate, and change the declaration under the management rules. |
+| `RTM-002` | Apply access levels, personal scope, revisions, and quotas to documents. |
+| `RTM-003` | Give the same results on SQLite, Postgres, and D1, and keep the quota with several replicas. |
+| `RTM-004` | Serve documents over HTTP, and refuse a browser session without current consent. |
+| `RTM-005` | Give agents idempotent document tools without access to another person's personal area. |
+| `RTM-006` | Connect a page in Review to its documents without a credential. |
+| `RTM-007` | Let a person without an account read `public` collections of a public artifact. |
+
+Each requirement has the status `specified`. No implementation proof is claimed.

@@ -14,7 +14,7 @@ The first release supports both a direct local owner and a private team on one s
 | --- | --- |
 | What does it publish? | Finished HTML, CSS, JavaScript, images, fonts, and other files needed by a client-side site, or one ordinary file such as an image, PDF, audio recording, video, text file, or ZIP archive. |
 | What does a user or agent select? | One actual file or one finished directory. Public API and MCP arguments do not contain raw HTML, CSS, JavaScript, Markdown, or base64-wrapped file contents. The publishing client handles the upload details. |
-| What does it execute? | Only code that a browser can run. Artifact Server does not install packages, compile source code, run Node.js or Python for an artifact, connect an artifact to a database, execute server functions, or perform server-side rendering. |
+| What does it execute? | Only code that a browser can run. Artifact Server does not install packages, compile source code, run Node.js or Python for an artifact, create a database for an artifact, execute server functions, or perform server-side rendering. A page with a runtime declaration can keep JSON documents in one shared document store; see the [artifact runtime spec](./artifact-runtime-spec.md). |
 | How are files displayed? | Artifact Server sends the correct HTTP headers and lets the browser handle formats it already understands. The review interface may present an exact-version image or video through native browser elements, and renders declared Markdown files in the browser with a formatted Preview, the original Source, highlighted fenced code, Mermaid diagrams, and review comments. The first release has no other custom document renderer, media decoder, converter, thumbnail service, ZIP extractor, or syntax-highlighting interface for standalone source files. |
 | How is work organized? | One installation represents one person, team, or company. It contains projects, and every artifact belongs to one project. A new installation creates a default project. There is no organization switcher or separate Artifact Store object. |
 | What is an artifact? | One published item in a project, with a stable ID, access setting, optional tags, current version, and immutable saved versions. |
@@ -572,7 +572,7 @@ These items can change implementation cost or hosting viability and must be reso
 ## Deliberately not included
 
 - Source-code builds or package installation.
-- Backend code, databases, server functions, or server-side rendering for an artifact.
+- Backend code, dedicated databases, server functions, or server-side rendering for an artifact. Decision 0038 allows one shared document store.
 - Custom PDF or office-document viewers.
 - Media conversion, adaptive streaming, thumbnails, or transcription.
 - ZIP extraction or archive browsing.
