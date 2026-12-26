@@ -51,7 +51,7 @@ test("ADM-004-B ADM-004-F: key permissions and the owner match the confirmation 
     const name = `Field team ${"north-".repeat(28)}`;
     const expires = dialog.getByLabel("Expires at", {exact: true});
     await dialog.getByLabel("Name", {exact: true}).fill(name);
-    await expect(dialog.getByRole("checkbox")).toHaveCount(8);
+    await expect(dialog.getByRole("checkbox")).toHaveCount(9);
     await expect(dialog.getByRole("checkbox", {checked: true})).toHaveCount(0);
     await expect(review).toBeDisabled();
     await expires.fill("2000-12-01T23:59");
@@ -64,14 +64,15 @@ test("ADM-004-B ADM-004-F: key permissions and the owner match the confirmation 
     await pick(/Issue content sessions/u);
     await pick(/Create artifacts/u);
     await pick(/Publish versions/u);
+    await pick(/Write artifact data/u);
     await pick(/Manage artifacts/u);
     await pick(/Manage projects/u);
     await pick(/Manage comments/u);
     await pick(/Connect agents/u);
-    await expect(dialog.getByRole("checkbox", {checked: true})).toHaveCount(8);
+    await expect(dialog.getByRole("checkbox", {checked: true})).toHaveCount(9);
     await review.tap();
     await expect(dialog.getByRole("heading", {name: "Review API key"})).toBeFocused();
-    await expect(dialog).toContainText("Permissions (8)");
+    await expect(dialog).toContainText("Permissions (9)");
     await expect(dialog).toContainText("analyst@example.test");
     await expect(dialog.locator("time")).toHaveAttribute("datetime", "2099-08-15T13:30:00.000Z");
     expect(await listKeys(page, server.baseUrl)).toHaveLength(0);
@@ -79,12 +80,12 @@ test("ADM-004-B ADM-004-F: key permissions and the owner match the confirmation 
     await dialog.getByRole("button", {name: "Edit"}).tap();
     await expect(dialog.getByLabel("Name", {exact: true})).toHaveValue(name);
     await expect(dialog.getByLabel("Owner")).toHaveValue(member ?? "");
-    await expect(dialog.getByRole("checkbox", {checked: true})).toHaveCount(8);
+    await expect(dialog.getByRole("checkbox", {checked: true})).toHaveCount(9);
     await pick(/Manage projects/u);
     await pick(/Manage artifacts/u);
     await page.setViewportSize({width: 680, height: 338});
     await review.tap();
-    await expect(dialog).toContainText("Permissions (6)");
+    await expect(dialog).toContainText("Permissions (7)");
     await expect(dialog.getByText("project:manage", {exact: true})).toHaveCount(0);
     await dialog.getByRole("button", {name: "Issue API key"}).tap();
     await dialog.getByRole("button", {name: "I stored it"}).tap();
@@ -93,7 +94,8 @@ test("ADM-004-B ADM-004-F: key permissions and the owner match the confirmation 
     expect(keys).toHaveLength(1);
     expect(keys[0]).toMatchObject({name, expiresAt: "2099-08-15T13:30:00.000Z", principalId: member, principalKind: "human"});
     expect(keys[0]?.capabilities.toSorted()).toEqual([
-      "agent:connect", "artifact:create", "artifact:publish:any", "artifact:read", "comment:write", "content-session:issue",
+      "agent:connect", "artifact-data:write", "artifact:create", "artifact:publish:any", "artifact:read", "comment:write",
+      "content-session:issue",
     ]);
     const row = page.getByRole("article");
     await expect(row).toContainText("analyst@example.test");

@@ -40,6 +40,9 @@ const documentColumns = `
   document.revision AS "revision",
   document.author_principal_id AS "authorPrincipalId",
   visitor.visitor_id AS "author",
+  document.last_writer_principal_id AS "lastWriterPrincipalId",
+  document.last_write_key AS "lastWriteKey",
+  document.last_write_digest AS "lastWriteDigest",
   document.created_at AS "createdAt",
   document.updated_at AS "updatedAt"`;
 
@@ -308,8 +311,10 @@ export class PostgresArtifactDataRepository implements ArtifactDataRepository {
               installation_id, artifact_id, scope, owner_principal_id,
               collection, document_id, value_json, size_bytes, revision,
               author_principal_id, last_writer_principal_id, created_at,
-              updated_at
-            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10, $11, $11)`,
+              updated_at, last_write_key, last_write_digest
+            ) VALUES (
+              $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10, $11, $11, $12, $13
+            )`,
             [
               ...address,
               command.valueJson,
@@ -317,13 +322,16 @@ export class PostgresArtifactDataRepository implements ArtifactDataRepository {
               revision,
               command.principalId,
               command.writtenAt,
+              command.writeKey?.idempotencyKey ?? null,
+              command.writeKey?.inputDigest ?? null,
             ],
           );
         } else {
           yield* sql.unsafe(
             `UPDATE artifact_documents
              SET value_json = $7, size_bytes = $8, revision = $9,
-               last_writer_principal_id = $10, updated_at = $11
+               last_writer_principal_id = $10, updated_at = $11,
+               last_write_key = $12, last_write_digest = $13
              WHERE ${oneDocument}`,
             [
               ...address,
@@ -332,6 +340,8 @@ export class PostgresArtifactDataRepository implements ArtifactDataRepository {
               revision,
               command.principalId,
               command.writtenAt,
+              command.writeKey?.idempotencyKey ?? null,
+              command.writeKey?.inputDigest ?? null,
             ],
           );
         }

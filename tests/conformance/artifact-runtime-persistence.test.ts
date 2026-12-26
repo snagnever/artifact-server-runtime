@@ -108,6 +108,7 @@ describe("artifact runtime persistence", () => {
     sizeBytes: 2,
     valueJson: "{}",
     visitorId: "vis_publisher",
+    writeKey: null,
     writtenAt: createdAt,
   });
 
@@ -187,6 +188,33 @@ describe("artifact runtime persistence", () => {
       expect(await documents.findConsent("art_runtime", "publisher")).toEqual(consent);
       expect(await documents.findDocument(write("first").address))
         .toMatchObject({document: {author: "vis_publisher"}});
+    } finally {documents.close();}
+  });
+
+  test("RTM-005: a document from a database without a last write key keeps its value and accepts a key", async () => {
+    await repository.changeRuntime({...action("before_upgrade"), runtime});
+    const earlier = new SqliteArtifactDataRepository(databasePath);
+    await earlier.putDocument(write("first"));
+    const before = await earlier.findDocument(write("first").address);
+    earlier.close();
+    repository.close();
+    const database = new DatabaseSync(databasePath);
+    try {
+      database.exec(`
+        ALTER TABLE artifact_documents DROP COLUMN last_write_digest;
+        ALTER TABLE artifact_documents DROP COLUMN last_write_key;
+        PRAGMA user_version = 18;
+      `);
+    } finally {database.close();}
+    repository = new SqliteArtifactRepository(databasePath);
+    const documents = new SqliteArtifactDataRepository(databasePath);
+    try {
+      expect(before).toMatchObject({document: {revision: 1}, lastWriteKey: null});
+      expect(await documents.findDocument(write("first").address)).toEqual(before);
+      const writeKey = {idempotencyKey: "after-upgrade", inputDigest: "digest"};
+      await documents.putDocument({...write("first"), expectedRevision: 1, writeKey});
+      expect(await documents.findDocument(write("first").address))
+        .toMatchObject({document: {revision: 2}, lastWriteKey: writeKey});
     } finally {documents.close();}
   });
 

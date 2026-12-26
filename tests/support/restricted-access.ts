@@ -15,6 +15,7 @@ type JsonObject = typeof Schema.JsonObject.Type;
 /** Every capability an API key can carry. */
 export const allCapabilities = [
   "agent:connect",
+  "artifact-data:write",
   "artifact:create",
   "artifact:manage:any",
   "artifact:publish:any",

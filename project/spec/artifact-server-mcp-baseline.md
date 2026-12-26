@@ -329,6 +329,10 @@ Start with a small, explicit tool surface:
 | `artifact_set_tags` | Replace the artifact's normalized tag set without changing its saved files. |
 | `artifact_set_review_mode` | Set whether HTML Review opens the artifact in Annotate or Interact mode, without creating a version or changing saved files. |
 | `artifact_set_runtime` | Set, replace, or remove the runtime declaration of an artifact, without creating a version or changing saved files. |
+| `data_list` | List the collections of the shared or the personal area, or one page of documents. |
+| `data_get` | Read one document with its revision. |
+| `data_write` | Create, replace, or merge into one document at an expected revision, with an idempotency key. |
+| `data_delete` | Delete one document at an expected revision. |
 | `artifact_version_list` | List immutable saved versions and their exact content addresses. Use `artifact_open` when a user needs an authorized browser address. |
 | `artifact_diff` | Return a bounded comparison summary and a link to the full comparison. |
 | `artifact_restore_version` | Make an existing immutable version current again. |
@@ -344,6 +348,12 @@ Start with a small, explicit tool surface:
 | `comment_resolve` | Resolve one comment thread, or reopen it with `resolved` false. |
 | `comment_update` | Edit the body of one thread or reply, or move one thread's anchor. Only the author may edit. |
 | `comment_delete` | Delete one comment thread with its replies, or one reply. The author, a human administrator, or `artifact:manage:any` may delete. |
+
+Document tools apply the access levels of the runtime declaration. An API key
+needs `artifact:read` to read documents and also `artifact-data:write` to change
+them. A personal area belongs to one person, and no tool accepts the identity of
+another person. Answers with document values carry a notice that visitors wrote
+them. `data_write` and `data_delete` carry the destructive annotation.
 
 Comment threads belong to one exact immutable version, never to "current".
 `artifact_capabilities` reports the comment body and anchor limits and the one

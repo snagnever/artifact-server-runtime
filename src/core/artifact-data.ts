@@ -53,10 +53,19 @@ export interface ArtifactDocument {
   readonly value: DocumentValue;
 }
 
-/** One stored document with the account that created it. Never leaves the server. */
+/** The idempotency key of one write and a digest of its input. */
+export interface DocumentWriteKey {
+  readonly idempotencyKey: string;
+  readonly inputDigest: string;
+}
+
+/** One stored document with the accounts that wrote it. Never leaves the server. */
 export interface StoredDocument {
   readonly authorPrincipalId: string;
   readonly document: ArtifactDocument;
+  /** The key of the last write, or null if that write had no key. */
+  readonly lastWriteKey: DocumentWriteKey | null;
+  readonly lastWriterPrincipalId: string;
 }
 
 /** The last answer of one person to a declaration of one artifact. */

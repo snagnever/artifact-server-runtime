@@ -30,6 +30,9 @@ export const artifactDocumentRowSchema = z.object({
   collection: z.string(),
   createdAt: z.string(),
   id: z.string(),
+  lastWriteDigest: z.string().nullable(),
+  lastWriteKey: z.string().nullable(),
+  lastWriterPrincipalId: z.string(),
   revision: z.coerce.number().int().positive(),
   updatedAt: z.string(),
   valueJson: z.string(),
@@ -62,18 +65,21 @@ export const documentConsentRowSchema = z.object({
 export function storedDocumentFromRow(
   row: z.infer<typeof artifactDocumentRowSchema>,
 ): StoredDocument {
-  const {authorPrincipalId, valueJson, ...fields} = row;
   return {
-    authorPrincipalId,
+    authorPrincipalId: row.authorPrincipalId,
     document: {
-      author: fields.author,
-      collection: fields.collection,
-      createdAt: fields.createdAt,
-      id: fields.id,
-      revision: fields.revision,
-      updatedAt: fields.updatedAt,
-      value: decodeValue(valueJson),
+      author: row.author,
+      collection: row.collection,
+      createdAt: row.createdAt,
+      id: row.id,
+      revision: row.revision,
+      updatedAt: row.updatedAt,
+      value: decodeValue(row.valueJson),
     },
+    lastWriteKey: row.lastWriteKey === null || row.lastWriteDigest === null
+      ? null
+      : {idempotencyKey: row.lastWriteKey, inputDigest: row.lastWriteDigest},
+    lastWriterPrincipalId: row.lastWriterPrincipalId,
   };
 }
 

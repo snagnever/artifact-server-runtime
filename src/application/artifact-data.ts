@@ -1,3 +1,5 @@
+import {createHash} from "node:crypto";
+
 import {Context, DateTime, Effect, Layer, Random, type Schema} from "effect";
 
 import type {ApplicationClock} from "./application-clock.js";
@@ -16,6 +18,7 @@ import {
   parseDocumentId,
   parseDocumentValue,
 } from "./document-input.js";
+import {parseIdempotencyKey} from "./idempotency-key.js";
 import {
   type ProjectManagementFailure,
   ProjectManagementService,
@@ -32,6 +35,7 @@ import {
   type DocumentScope,
   documentScopes,
   type DocumentValue,
+  type DocumentWriteKey,
   personalAreaPermissions,
   sharedCollectionPermissions,
   type StoredDocument,
@@ -52,7 +56,9 @@ import {
   DocumentConflict,
   DocumentNotFound,
   DocumentTooLarge,
+  IdempotencyConflict,
   InvalidDocument,
+  type InvalidIdempotencyKey,
   InvalidPagination,
   ProjectArchived,
   RuntimeNotDeclared,
@@ -127,6 +133,11 @@ export const documentWriteModes = {
 
 /** Input for creating, replacing, or merging one document. */
 export interface WriteDocumentCommand extends ChangeDocumentCommand {
+  /**
+   * Makes a retry safe. The document stores the key of its last write, so an
+   * exact retry returns the result of that write. Null stores no key.
+   */
+  readonly idempotencyKey: string | null;
   readonly mode: (typeof documentWriteModes)[keyof typeof documentWriteModes];
   readonly value: Schema.Json;
 }
@@ -145,6 +156,8 @@ export interface DocumentPage {
 export interface DocumentWriteResult {
   readonly collection: string;
   readonly id: string;
+  /** True if the document already had the result of this idempotency key. */
+  readonly replayed: boolean;
   readonly revision: number;
   readonly updatedAt: string;
 }
@@ -216,7 +229,11 @@ interface ArtifactDataOperations {
     command: WriteDocumentCommand,
   ) => Effect.Effect<
     DocumentWriteResult,
-    DataQuotaExceeded | DocumentChangeFailure | DocumentTooLarge
+    | DataQuotaExceeded
+    | DocumentChangeFailure
+    | DocumentTooLarge
+    | IdempotencyConflict
+    | InvalidIdempotencyKey
   >;
 }
 
@@ -418,6 +435,12 @@ function makeArtifactDataService(
       const artifact = yield* requireChangeableArtifact(command);
       const address = yield* selectDocument(command);
       const value = yield* parseDocumentValue(command.value);
+      const writeKey = command.idempotencyKey === null
+        ? null
+        : {
+          idempotencyKey: yield* parseIdempotencyKey(command.idempotencyKey),
+          inputDigest: writeInputDigest(command, value),
+        };
       return yield* untilApplied(Effect.gen(function*() {
         const runtime = yield* requireRuntime(command.principal, artifact);
         const permissions = permissionsFor(command, artifact, runtime);
@@ -426,6 +449,18 @@ function makeArtifactDataService(
         }
         const stored = yield* repository.findDocument(address);
         yield* requireReach(permissions.write, command.principal, stored);
+        if (
+          stored !== null &&
+          (yield* isLastWrite(writeKey, command.principal, stored))
+        ) {
+          return {
+            collection: address.collection,
+            id: address.documentId,
+            replayed: true,
+            revision: stored.document.revision,
+            updatedAt: stored.document.updatedAt,
+          };
+        }
         yield* requireRevision(command.expectedRevision, stored);
         const valueJson = JSON.stringify(nextValue(command, stored, value));
         const sizeBytes = Buffer.byteLength(valueJson, "utf8");
@@ -445,11 +480,13 @@ function makeArtifactDataService(
           sizeBytes,
           valueJson,
           visitorId: dependencies.ids.visitorId(),
+          writeKey,
           writtenAt,
         });
         return revision === null ? null : {
           collection: address.collection,
           id: address.documentId,
+          replayed: false,
           revision,
           updatedAt: writtenAt,
         };
@@ -591,6 +628,39 @@ const requireRevision = Effect.fnUntraced(function*(
       ? "The document does not exist."
       : `The document has revision ${revision}.`,
   });
+});
+
+/** Digest the input of a write. The key is already specific to one document. */
+function writeInputDigest(
+  {expectedRevision, mode}: WriteDocumentCommand,
+  value: DocumentValue,
+): string {
+  return createHash("sha256")
+    .update(JSON.stringify({expectedRevision, mode, value}))
+    .digest("hex");
+}
+
+/**
+ * Decide whether a write is a retry of the last write of the document. The key
+ * of another principal has no meaning for the caller, so it never matches.
+ */
+const isLastWrite = Effect.fnUntraced(function*(
+  writeKey: DocumentWriteKey | null,
+  principal: Principal,
+  {lastWriteKey, lastWriterPrincipalId}: StoredDocument,
+): Effect.fn.Return<boolean, IdempotencyConflict> {
+  if (
+    writeKey === null || lastWriterPrincipalId !== principal.id ||
+    lastWriteKey?.idempotencyKey !== writeKey.idempotencyKey
+  ) {
+    return false;
+  }
+  if (lastWriteKey.inputDigest !== writeKey.inputDigest) {
+    return yield* new IdempotencyConflict({
+      message: "The idempotency key was already used with different input.",
+    });
+  }
+  return true;
 });
 
 function nextValue(

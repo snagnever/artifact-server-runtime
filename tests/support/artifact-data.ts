@@ -88,6 +88,11 @@ interface DocumentServer {
   readonly runtime: DataRuntime;
 }
 
+/** Values of one write that most tests leave at their defaults. */
+export interface WriteOptions extends ChangeOptions {
+  readonly idempotencyKey?: string;
+}
+
 /** The document service of one server process, with one artifact. */
 export class ArtifactDataFixture {
   readonly artifact: ArtifactRecord;
@@ -264,7 +269,7 @@ export class ArtifactDataFixture {
     collection: string,
     documentId: string,
     value: Schema.Json,
-    options: ChangeOptions = {},
+    options: WriteOptions = {},
   ) {
     return this.#write(
       documentWriteModes.merge,
@@ -281,7 +286,7 @@ export class ArtifactDataFixture {
     collection: string,
     documentId: string,
     value: Schema.Json,
-    options: ChangeOptions = {},
+    options: WriteOptions = {},
   ) {
     return this.#write(
       documentWriteModes.replace,
@@ -344,13 +349,14 @@ export class ArtifactDataFixture {
     collection: string,
     documentId: string,
     value: Schema.Json,
-    options: ChangeOptions,
+    options: WriteOptions,
   ) {
     return this.#useDocuments(principal, ArtifactDataService.use((data) => data.writeDocument({
       ...this.#target(principal),
       collection,
       documentId,
       expectedRevision: options.expectedRevision ?? null,
+      idempotencyKey: options.idempotencyKey ?? null,
       mode,
       scope: options.scope ?? documentScopes.shared,
       value,
