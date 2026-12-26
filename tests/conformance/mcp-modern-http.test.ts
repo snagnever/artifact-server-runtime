@@ -161,12 +161,9 @@ describe("modern MCP HTTP", () => {
     expect(discoveryResult.instructions).toContain("actual files");
     expect(discoveryResult.instructions).toContain("links.review first");
     expect(discoveryResult.instructions).toContain(
-      "artifact_open returns reviewUrl for exact full-screen Review",
-    );
-    expect(discoveryResult.instructions).toContain(
       "never describe browserUrl as a Review link",
     );
-    expect(discoveryResult.instructions).toContain("Do not put content bootstrap URLs");
+    expect(discoveryResult.instructions).toContain("content bootstrap URLs, or credentials in chat");
     expect(discoveryBody.result).not.toHaveProperty("capabilities.subscriptions");
 
     const listed = await mcpRequest(

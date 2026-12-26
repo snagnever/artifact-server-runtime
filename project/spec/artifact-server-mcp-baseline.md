@@ -136,9 +136,7 @@ The primary implementation uses the released MCP `2026-07-28` protocol and the o
 - The first release rejects `subscriptions/listen`. It is enabled only after the deployment has a shared event service and tested fan-out, capacity, cancellation, and reconnect behavior.
 - The official SDK's stateless 2025-era path is enabled because current Codex requires it. It uses `initialize` only inside that request family, creates a fresh server for every request, and adds no session identifier, sticky routing, GET stream, DELETE session operation, or replay state.
 
-The server instructions begin with the normal workflow:
-
-> Find the artifact, begin an upload if needed, complete the upload, publish against the version you started from, then inspect the immutable saved version.
+The server instructions have a maximum of 2,000 characters (`AGT-009`). The first 512 characters say what the server does, when to use it, and which link to give to the user. The rest has only the rules that several tools share. A rule for one tool is in the description of that tool. See [Server instructions](./agent-tools-spec.md#server-instructions).
 
 After a successful publication, the server instructs the agent to give the user
 `links.review` first. That durable URL opens the exact saved version in the
