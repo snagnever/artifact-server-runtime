@@ -2,6 +2,13 @@
 
 # Artifact Server
 
+> [!NOTE]
+> This repository is an independent fork of [plannotator/artifact-server](https://github.com/plannotator/artifact-server). The Plannotator team does not maintain it.
+>
+> The fork plans to add runtime data for artifacts: a page can keep shared and personal JSON documents, and an agent can read and write the shared documents through MCP. This feature is not built yet.
+>
+> The rest of this README is the original text. Its download, documentation, and security links lead to the original project, not to this fork.
+
 **The open-source, self-hostable alternative to Claude Code artifacts.**
 
 Artifact Server gives people and agents one place to publish, review, comment on, version, and share the artifacts they create while building products. Its built-in MCP server gives agents direct access to the same work.
