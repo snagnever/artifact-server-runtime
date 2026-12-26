@@ -14,13 +14,17 @@ import type {
 } from "../application/authentication.js";
 import type {Principal} from "../core/identity.js";
 import {PagePresenceService} from "../application/page-presence.js";
+import {PageMessageService} from "../application/page-messages.js";
 import {PagePublicationService} from "../application/page-publication.js";
+import {PageQuestionService} from "../application/page-questions.js";
 import {ProjectFileService} from "../application/project-files.js";
 import type {HttpEnvironment} from "./create-http-app.js";
 
 const peopleRoute = "/api/v1/artifacts/:artifactId/people";
 const publicationRoute = "/api/v1/artifacts/:artifactId/page-publications";
 
+const messagesRoute = "/api/v1/artifacts/:artifactId/page-messages";
+const questionsRoute = "/api/v1/artifacts/:artifactId/page-questions";
 const presenceRoute = "/api/v1/artifacts/:artifactId/presence";
 const pageEventsRoute = "/api/v1/artifacts/:artifactId/page-events";
 const projectFilesRoute = "/api/v1/artifacts/:artifactId/project-files/:sourceArtifactId";
@@ -45,6 +49,19 @@ const pagePublicationSchema = z.object({
 }).strict();
 // The presence service is the single authority for the sizes and the topics.
 const presenceSchema = z.object({state: jsonValueSchema}).strict();
+// The message service is the single authority for the length of a text.
+const pageMessageSchema = z.object({
+  agentId: z.string().min(1).max(200),
+  text: z.string(),
+  versionId: z.string().min(1).max(200),
+}).strict();
+// The question service is the single authority for the sizes and the schema.
+const pageQuestionSchema = z.object({
+  agentId: z.string().min(1).max(200),
+  schema: jsonValueSchema.nullable().default(null),
+  text: z.string(),
+  versionId: z.string().min(1).max(200),
+}).strict();
 const pageEventSchema = z.object({
   page: z.string().min(1).max(100),
   topic: z.string().max(100),
@@ -158,6 +175,78 @@ export function registerPageCapabilityRoutes(
     await run(
       context,
       PagePresenceService.use((presence) => presence.send({...target(context), ...event})),
+    );
+    return context.body(null, 204);
+  });
+
+  app.post(messagesRoute, boundedJsonBody, async (context) => {
+    const message = pageMessageSchema.parse(await context.req.json());
+    const idempotencyKey = idempotencyKeySchema.parse(
+      context.req.header("idempotency-key"),
+    );
+    const {dispatch, replayed} = await run(
+      context,
+      PageMessageService.use((messages) =>
+        messages.send({...target(context), ...message, idempotencyKey})
+      ),
+    );
+    return context.json({dispatchId: dispatch.id}, replayed ? 200 : 201);
+  });
+
+  app.use(`${questionsRoute}/*`, async (context, next) => {
+    await next();
+    context.header("Cache-Control", "private, no-store");
+  });
+
+  app.get(questionsRoute, async (context) =>
+    context.json({
+      questions: await run(
+        context,
+        PageQuestionService.use((questions) => questions.list(target(context))),
+      ),
+    }));
+
+  app.get(`${questionsRoute}/agents`, async (context) => {
+    const agents = await run(
+      context,
+      PageQuestionService.use((questions) => questions.agents(target(context))),
+    );
+    return context.json({
+      agents: agents.map(({agent}) => ({
+        displayName: agent.displayName,
+        evidence: agent.capabilities.evidence,
+        id: agent.id,
+        workingDirectory: agent.workingDirectory,
+      })),
+    });
+  });
+
+  app.post(questionsRoute, boundedJsonBody, async (context) => {
+    const {schema, ...question} = pageQuestionSchema.parse(await context.req.json());
+    const idempotencyKey = idempotencyKeySchema.parse(
+      context.req.header("idempotency-key"),
+    );
+    const id = await run(
+      context,
+      PageQuestionService.use((questions) =>
+        questions.ask({
+          ...target(context),
+          ...question,
+          idempotencyKey,
+          schemaJson: schema === null ? null : JSON.stringify(schema),
+        })
+      ),
+    );
+    return context.json({id}, 201);
+  });
+
+  app.delete(`${questionsRoute}/:questionId`, async (context) => {
+    const questionId = context.req.param("questionId");
+    await run(
+      context,
+      PageQuestionService.use((questions) =>
+        questions.cancel({...target(context), questionId})
+      ),
     );
     return context.body(null, 204);
   });

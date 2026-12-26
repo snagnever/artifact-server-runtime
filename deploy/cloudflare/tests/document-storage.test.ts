@@ -16,10 +16,14 @@ import {defineArtifactLibraryContract} from
   "../../../tests/support/artifact-library-contract.js";
 import {defineArtifactDocumentContract} from
   "../../../tests/support/artifact-document-contract.js";
+import {definePageMessageContract} from
+  "../../../tests/support/page-message-contract.js";
 import {definePagePresenceContract} from
   "../../../tests/support/page-presence-contract.js";
 import {definePagePublicationContract} from
   "../../../tests/support/page-publication-contract.js";
+import {definePageQuestionContract} from
+  "../../../tests/support/page-question-contract.js";
 import {defineUploadedFileContract} from
   "../../../tests/support/uploaded-file-contract.js";
 import {
@@ -99,12 +103,22 @@ defineUploadedFileContract({
   openStorage: openD1DocumentStorage,
 });
 
+definePageMessageContract({
+  name: "Cloudflare D1",
+  openStorage: openD1DocumentStorage,
+});
+
 definePagePresenceContract({
   name: "Cloudflare D1",
   openStorage: openD1DocumentStorage,
 });
 
 definePagePublicationContract({
+  name: "Cloudflare D1",
+  openStorage: openD1DocumentStorage,
+});
+
+definePageQuestionContract({
   name: "Cloudflare D1",
   openStorage: openD1DocumentStorage,
 });

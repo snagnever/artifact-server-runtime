@@ -113,6 +113,7 @@ import {
   agentBeaconStates,
   type AgentDispatchPage,
   type AgentDispatchRecord,
+  agentDispatchKinds,
   agentDispatchStates,
   agentEvidenceKinds,
   agentProtocolVersion,
@@ -182,6 +183,7 @@ import {
   parseManifestPath,
 } from "../manifest/create-manifest.js";
 import {createMcpHttpAdapter} from "../mcp/create-mcp-http-adapter.js";
+import {renderPageMessage} from "../mcp/page-message-text.js";
 import {
   artifactBrowserUrl,
   artifactReviewUrl,
@@ -1746,6 +1748,8 @@ export function createHttpApp(
         dispatches.listDispatches({
           agentId: query.agentId ?? null,
           cursor: decodePageCursor(query.cursor),
+          // Review lists the sent comments, and a page message has none.
+          kind: agentDispatchKinds.comments,
           limit: query.limit,
           principal: context.get("principal"),
           projectId: requestedProjectId(context),
@@ -3943,6 +3947,7 @@ function agentDispatchResponse(dispatch: AgentDispatchRecord) {
     agentId: dispatch.agentId,
     canceledAt: dispatch.canceledAt,
     claimedAt: dispatch.claimedAt,
+    content: dispatch.content,
     createdAt: dispatch.createdAt,
     deliveredAt: dispatch.deliveredAt,
     failedAt: dispatch.failedAt,
@@ -3950,7 +3955,10 @@ function agentDispatchResponse(dispatch: AgentDispatchRecord) {
     id: dispatch.id,
     idempotencyKey: dispatch.idempotencyKey,
     leaseExpiresAt: dispatch.leaseExpiresAt,
-    note: dispatch.note,
+    // A bridge that does not know page messages delivers the note.
+    note: dispatch.content === null
+      ? dispatch.note
+      : renderPageMessage(dispatch, dispatch.content),
     projectId: dispatch.projectId,
     sender: dispatch.sender,
     state: dispatch.state,

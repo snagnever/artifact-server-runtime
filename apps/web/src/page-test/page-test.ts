@@ -14,6 +14,7 @@ import {
 } from "./settings.ts";
 import {type ForeignChange, TestDocuments} from "./test-documents.ts";
 import {TestPresence} from "./test-presence.ts";
+import {TestQuestions} from "./test-questions.ts";
 import {TestFiles} from "./test-files.ts";
 import {openTestService, type TestCall, type TestState} from "./test-service.ts";
 
@@ -73,12 +74,14 @@ function startTest(): void {
   const settings = readSettings();
   const {declaration, visitor} = settings;
   const changed = new ChangeSignal();
+  const questions = new TestQuestions(() => state.settings.answers);
   const state: TestState = {
     calls: [],
     changed,
     documents: new TestDocuments(settings, readStorage(), changed),
     files: new TestFiles(declaredCapabilities(declaration).files ?? null, visitor),
     presence: new TestPresence(settings, changed),
+    questions,
     settings,
   };
   applyContentPolicy();

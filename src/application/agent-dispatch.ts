@@ -22,13 +22,15 @@ import {
   type InvalidIdempotencyKey,
   InvalidPagination,
 } from "../core/errors.js";
-import type {Principal} from "../core/identity.js";
+import {type Principal, principalKinds} from "../core/identity.js";
 import {
   type AgentActivityState,
   type AgentBeaconDetail,
   type AgentBeaconState,
   type AgentCapabilityDeclaration,
   type AgentDispatchCreation,
+  type AgentDispatchKind,
+  agentDispatchKinds,
   type AgentDispatchPage,
   type AgentDispatchRecord,
   type AgentDispatchState,
@@ -37,6 +39,7 @@ import {
   type CommentAuthor,
   normalizeAgentCapabilities,
   type PageCursor,
+  type PageDispatchContent,
   type RegisteredAgentKind,
   registeredAgentKindPattern,
   type RegisteredAgentPresence,
@@ -192,6 +195,17 @@ export interface CreateDispatchCommand {
   readonly threadIds: readonly string[];
 }
 
+/** Input for sending the accepted text of a page to one agent. */
+export interface SendPageMessageCommand {
+  readonly agentId: string;
+  readonly content: PageDispatchContent;
+  /** Null creates an ID. */
+  readonly dispatchId: string | null;
+  readonly idempotencyKey: string;
+  readonly principal: Principal;
+  readonly projectId: string;
+}
+
 /** Input for one single-shot claim of the oldest queued dispatch. */
 export interface ClaimDispatchCommand {
   readonly agentId: string;
@@ -223,10 +237,18 @@ export interface ReadDispatchCommand {
   readonly projectId: string | null;
 }
 
+/** Input for reading one dispatch as the agent that receives it. */
+export interface ReadReceivedDispatchCommand {
+  readonly dispatchId: string;
+  readonly principal: Principal;
+}
+
 /** Input for listing one project's dispatches, newest first. */
 export interface ListDispatchesCommand {
   readonly agentId: string | null;
   readonly cursor: PageCursor | null;
+  /** Only the mailbox of an agent reads the text of a page message. */
+  readonly kind: AgentDispatchKind | null;
   readonly limit: number;
   readonly principal: Principal;
   readonly projectId: string | null;
@@ -268,6 +290,9 @@ interface AgentDispatchOperations {
   readonly listDispatches: (
     command: ListDispatchesCommand,
   ) => Effect.Effect<AgentDispatchPage, AgentDispatchFailure>;
+  readonly getReceivedDispatch: (
+    command: ReadReceivedDispatchCommand,
+  ) => Effect.Effect<AgentDispatchRecord, AgentDispatchFailure>;
   readonly recordActivity: (
     command: RecordAgentActivityCommand,
   ) => Effect.Effect<void, AgentDispatchFailure>;
@@ -280,6 +305,9 @@ interface AgentDispatchOperations {
   readonly reportFailed: (
     command: ReportFailedCommand,
   ) => Effect.Effect<AgentDispatchRecord, AgentDispatchFailure>;
+  readonly sendPageMessage: (
+    command: SendPageMessageCommand,
+  ) => Effect.Effect<AgentDispatchCreation, AgentDispatchFailure>;
 }
 
 /** Owns the agent registry and dispatch mailbox for one installation. */
@@ -371,10 +399,19 @@ function makeAgentDispatchService(
         dependencies.installationId,
         agentId,
       );
-      if (agent !== null) return agent;
-      return yield* new AgentNotFound({
-        message: "The registered agent does not exist.",
-      });
+      return agent ?? (yield* unknownAgent());
+    },
+  );
+
+  /** The agent of another person counts as unknown. */
+  const requireUsableAgent = Effect.fn("AgentDispatchService.requireUsableAgent")(
+    function*(agentId: string, principal: Principal): Effect.fn.Return<
+      RegisteredAgentRecord,
+      AgentDispatchRepositoryFailure
+    > {
+      const agent = yield* requireAgent(agentId);
+      if (canUseAgent(agent, principal)) return agent;
+      return yield* unknownAgent();
     },
   );
 
@@ -489,6 +526,7 @@ function makeAgentDispatchService(
         installationId: dependencies.installationId,
         kind: yield* requireAgentKind(command.kind),
         principalId: command.principal.id,
+        principalKind: command.principal.kind,
         registeredAt: yield* now(),
         workingDirectory,
       });
@@ -526,9 +564,9 @@ function makeAgentDispatchService(
         readTime,
       );
       const readMilliseconds = Date.parse(readTime);
-      return agents.map((presence) =>
-        connectedAgent(presence, readMilliseconds)
-      );
+      return agents
+        .filter(({agent}) => canUseAgent(agent, command.principal))
+        .map((presence) => connectedAgent(presence, readMilliseconds));
     },
   );
 
@@ -568,10 +606,11 @@ function makeAgentDispatchService(
       const threadIds = yield* requireBundle(command.threadIds);
       const note = yield* requireNote(command.note);
       const idempotencyKey = yield* parseIdempotencyKey(command.idempotencyKey);
-      const agent = yield* requireAgent(command.agentId);
+      const agent = yield* requireUsableAgent(command.agentId, command.principal);
       return yield* dependencies.repository.createDispatch({
         agentDisplayName: agent.displayName,
         agentId: agent.id,
+        content: null,
         createdAt: yield* now(),
         id: dependencies.ids.agentDispatchId(),
         idempotencyKey,
@@ -585,6 +624,50 @@ function makeAgentDispatchService(
       });
     },
   );
+
+  const sendPageMessage = Effect.fn("AgentDispatchService.sendPageMessage")(
+    function*(command: SendPageMessageCommand) {
+      yield* authorization.requireDispatchSend(command.principal);
+      const idempotencyKey = yield* parseIdempotencyKey(command.idempotencyKey);
+      const agent = yield* requireUsableAgent(command.agentId, command.principal);
+      return yield* dependencies.repository.createDispatch({
+        agentDisplayName: agent.displayName,
+        agentId: agent.id,
+        content: command.content,
+        createdAt: yield* now(),
+        id: command.dispatchId ?? dependencies.ids.agentDispatchId(),
+        idempotencyKey,
+        installationId: dependencies.installationId,
+        note: null,
+        projectId: command.projectId,
+        restrictedScope: visibility.listingScope(command.principal),
+        sender: dispatchSender(command.principal),
+        threadIds: [],
+      });
+    },
+  );
+
+  /** The text of a page message is private to its sender and its agent. */
+  const requireReadableDispatch = Effect.fn(
+    "AgentDispatchService.requireReadableDispatch",
+  )(function*(principal: Principal, dispatch: AgentDispatchRecord): Effect.fn.Return<
+    AgentDispatchRecord,
+    AgentDispatchRepositoryFailure
+  > {
+    if (
+      dispatch.content === null || dispatch.sender.principalId === principal.id
+    ) {
+      return dispatch;
+    }
+    const agent = yield* dependencies.repository.findAgent(
+      dependencies.installationId,
+      dispatch.agentId,
+    );
+    if (agent?.principalId === principal.id) return dispatch;
+    return yield* new AgentDispatchNotFound({
+      message: "The dispatch does not exist.",
+    });
+  });
 
   const claimDispatch = Effect.fn("AgentDispatchService.claimDispatch")(
     function*(command: ClaimDispatchCommand) {
@@ -638,10 +721,9 @@ function makeAgentDispatchService(
       );
       yield* authorization.requireDispatchSend(command.principal);
       const canceledAt = yield* now();
-      const dispatch = yield* requireProjectDispatch(
-        project.id,
-        command.dispatchId,
-        canceledAt,
+      const dispatch = yield* requireReadableDispatch(
+        command.principal,
+        yield* requireProjectDispatch(project.id, command.dispatchId, canceledAt),
       );
       return yield* dependencies.repository.cancelDispatch({
         canceledAt,
@@ -660,10 +742,22 @@ function makeAgentDispatchService(
       );
       yield* authorization.requireArtifactRead(command.principal);
       const limit = yield* requirePageSize(command.limit);
+      let {kind} = command;
+      if (kind !== agentDispatchKinds.comments) {
+        // Other callers read only comment bundles, which name no text.
+        const agent = command.agentId === null
+          ? null
+          : yield* dependencies.repository.findAgent(
+            dependencies.installationId,
+            command.agentId,
+          );
+        if (agent?.principalId !== command.principal.id) kind = agentDispatchKinds.comments;
+      }
       return yield* dependencies.repository.listDispatches({
         agentId: command.agentId,
         cursor: command.cursor,
         installationId: dependencies.installationId,
+        kind,
         limit,
         now: yield* now(),
         projectId: project.id,
@@ -679,11 +773,31 @@ function makeAgentDispatchService(
         command.projectId,
       );
       yield* authorization.requireArtifactRead(command.principal);
-      return yield* requireProjectDispatch(
-        project.id,
-        command.dispatchId,
+      return yield* requireReadableDispatch(
+        command.principal,
+        yield* requireProjectDispatch(project.id, command.dispatchId, yield* now()),
+      );
+    },
+  );
+
+  const getReceivedDispatch = Effect.fn("AgentDispatchService.getReceivedDispatch")(
+    function*({dispatchId, principal}: ReadReceivedDispatchCommand) {
+      yield* authorization.requireAgentConnection(principal);
+      const dispatch = yield* dependencies.repository.findDispatch(
+        dependencies.installationId,
+        dispatchId,
         yield* now(),
       );
+      const agent = dispatch === null
+        ? null
+        : yield* dependencies.repository.findAgent(
+          dependencies.installationId,
+          dispatch.agentId,
+        );
+      if (dispatch !== null && agent?.principalId === principal.id) return dispatch;
+      return yield* new AgentDispatchNotFound({
+        message: "The dispatch does not exist.",
+      });
     },
   );
 
@@ -693,13 +807,30 @@ function makeAgentDispatchService(
     createDispatch,
     disconnectAgent,
     getDispatch,
+    getReceivedDispatch,
     listAgents,
     listDispatches,
     recordActivity,
     registerAgent,
     reportDelivered,
     reportFailed,
+    sendPageMessage,
   });
+}
+
+function unknownAgent(): AgentNotFound {
+  return new AgentNotFound({message: "The registered agent does not exist."});
+}
+
+/**
+ * An agent with a key of a person acts with the access of that person, so
+ * nobody else can send it work.
+ */
+function canUseAgent(
+  {principalId, principalKind}: RegisteredAgentRecord,
+  principal: Principal,
+): boolean {
+  return principalKind === principalKinds.service || principalId === principal.id;
 }
 
 /**

@@ -81,9 +81,12 @@ import {
   GitHistoryAccessService,
   maximumGitCloneCredentialTtlSeconds,
 } from "../application/git-history-access.js";
+import {PageQuestionService} from "../application/page-questions.js";
 import {StagedUploadService} from "../application/staged-upload.js";
+import {maximumAnswerBytes, pageQuestionStates} from "../core/page-questions.js";
 import {
   accessSettings,
+  agentDispatchKinds,
   agentDispatchStates,
   agentEvidenceKinds,
   commentClearScopes,
@@ -193,9 +196,11 @@ import {capabilityGuide, capabilityGuideSchema} from "./page-capability-guide.js
 import {pageTestGuide, pageTestGuideSchema} from "./page-test-guide.js";
 import {
   renderBundleMessage,
+  sanitizeBundleText,
   type BundleItem,
   type RenderableBundle,
 } from "./dispatch-bundle-message.js";
+import {pageNotice, renderPageMessage} from "./page-message-text.js";
 import {
   appendToolResultNudge,
   composeToolResultNudge,
@@ -239,6 +244,9 @@ const runtimeCapabilitiesSchema = z.object({
   publish: z.object({}).strict().exactOptional().describe(
     "The page publishes a new version of its own artifact, and the person accepts each change in Review.",
   ),
+  questions: z.object({}).strict().exactOptional().describe(
+    "The page asks an agent of the person a question and gets the answer. The person confirms each question and selects the agent.",
+  ),
   projectFiles: z.object({
     artifacts: z.array(z.string().regex(runtimeArtifactId))
       .min(1).max(maximumProjectFileArtifacts).describe(
@@ -264,6 +272,9 @@ const runtimeCapabilitiesSchema = z.object({
     "The page opens the share, comments, and people panels of Review.",
   ),
   presence: z.object({
+    agent: z.boolean().exactOptional().describe(
+      "Whether the page can also propose a message that the person sends to an agent. The default is false.",
+    ),
     topics: z.array(z.string().regex(eventTopicPattern)).max(maximumEventTopics).exactOptional()
       .describe("The names of the events that the page sends, for example [\"cursor\"]. The default is an empty list."),
   }).strict().exactOptional().describe(
@@ -547,10 +558,38 @@ const mailboxDispatchItemSchema = z.object({
   note: z.string().nullable(),
   threadCount: z.number().int().positive(),
 }).strict();
+const pageMessageItemSchema = z.object({
+  artifactId: z.string(),
+  createdAt: z.string(),
+  id: z.string(),
+  kind: z.literal(agentDispatchKinds.pageMessage),
+  senderDisplayName: z.string(),
+}).strict();
 const mailboxInboxItemSchema = z.discriminatedUnion("kind", [
   mailboxDispatchItemSchema,
+  pageMessageItemSchema,
+  pageMessageItemSchema.extend({kind: z.literal(agentDispatchKinds.pageQuestion)}),
   waitingNoticeSchema,
 ]);
+const pageMessageClaimSchema = z.object({
+  artifactId: z.string(),
+  dispatchId: z.string(),
+  kind: z.literal(agentDispatchKinds.pageMessage),
+  message: z.string().describe("The message for the agent, with its sender, its artifact, and its text."),
+  notice: z.string(),
+  projectId: z.string(),
+  senderDisplayName: z.string(),
+  text: z.string(),
+  versionId: z.string(),
+}).strict();
+const answerSchemaSchema = z.record(z.string(), z.json());
+const pageQuestionClaimSchema = pageMessageClaimSchema.extend({
+  kind: z.literal(agentDispatchKinds.pageQuestion),
+  message: z.string().describe("The question for the agent, with its sender, its artifact, its text, and how to answer it."),
+  schema: answerSchemaSchema.nullable().describe(
+    "The JSON Schema that the answer must match. Null accepts each text.",
+  ),
+});
 const mailboxDispatchClaimSchema = z.object({
   dispatchId: z.string(),
   kind: z.literal("dispatch"),
@@ -566,6 +605,8 @@ const mailboxDispatchClaimSchema = z.object({
 }).strict();
 const mailboxClaimSchema = z.discriminatedUnion("kind", [
   mailboxDispatchClaimSchema,
+  pageMessageClaimSchema,
+  pageQuestionClaimSchema,
   claimedNoticeSchema,
 ]);
 const mailboxReportSchema = z.object({
@@ -577,6 +618,7 @@ const mailboxReportSchema = z.object({
     agentDispatchStates.delivered,
     agentDispatchStates.failed,
     agentDispatchStates.queued,
+    pageQuestionStates.answered,
   ]),
 }).strict();
 /** The arguments a progress echo reads from a comment_reply or comment_resolve call. */
@@ -759,6 +801,7 @@ export function createArtifactMcpServer(
         dependencies,
         AgentDispatchService.use((dispatches) =>
           dispatches.listDispatches({
+            kind: null,
             agentId: own.agent.id,
             cursor: null,
             limit: maximumCommentPageSize,
@@ -2600,6 +2643,7 @@ export function createArtifactMcpServer(
           dependencies,
           AgentDispatchService.use((agents) =>
             agents.listDispatches({
+              kind: null,
               agentId,
               cursor,
               limit: maximumCommentPageSize,
@@ -2617,13 +2661,23 @@ export function createArtifactMcpServer(
           ? (left.id < right.id ? -1 : 1)
           : (left.createdAt < right.createdAt ? -1 : 1)
       )
-      .map((dispatch) => ({
-        createdAt: dispatch.createdAt,
-        id: dispatch.id,
-        kind: "dispatch" as const,
-        note: dispatch.note,
-        threadCount: dispatch.threadIds.length,
-      }));
+      .map((dispatch): z.infer<typeof mailboxInboxItemSchema> =>
+        dispatch.content === null
+          ? {
+            createdAt: dispatch.createdAt,
+            id: dispatch.id,
+            kind: "dispatch",
+            note: dispatch.note,
+            threadCount: dispatch.threadIds.length,
+          }
+          : {
+            artifactId: dispatch.content.artifactId,
+            createdAt: dispatch.createdAt,
+            id: dispatch.id,
+            kind: dispatch.content.kind,
+            senderDisplayName: dispatch.sender.displayName,
+          }
+      );
   };
 
   const notices = mailboxNotices(toolGroup);
@@ -2798,7 +2852,7 @@ export function createArtifactMcpServer(
     {
       title: "Agent dispatch inbox",
       description:
-        "This caller's mailbox for annotation bundles a reviewer dispatched to it, and for notices about new comments on artifacts from artifact_watch. list registers the caller as a passive mailbox-tier agent and shows its queued dispatches and notices; claim takes the oldest queued dispatch, or the oldest notice if no dispatch waits, and returns its message; delivered and failed report the outcome of a claimed item with its dispatchId. A claim lasts 5 minutes, and you hold one claim at a time. After reporting a dispatch delivered, address every thread in the bundle: comment_reply with what you did, then comment_resolve. A notice collects the new comments of one artifact and gets its dispatchId at the claim. Read its threads with comment_get, and report delivered to say that you read them; an answer is your choice. The server knows an ID only until its report or the end of its claim.",
+        "This caller's mailbox for annotation bundles a reviewer dispatched to it, for messages and questions that a person sent to it from a page, and for notices about new comments on artifacts from artifact_watch. list registers the caller as a passive mailbox-tier agent and shows its queued dispatches and notices; people can send to you only in the 90 seconds after your last list or claim; claim takes the oldest queued dispatch, or the oldest notice if no dispatch waits, and returns its message; delivered and failed report the outcome of a claimed item with its dispatchId. A claim lasts 5 minutes, and you hold one claim at a time. After reporting a dispatch delivered, address every thread in the bundle: comment_reply with what you did, then comment_resolve. A page_message has no threads: report it delivered, then do what the person asks. If you cannot do it, report failed in place of delivered, because delivered is the last report. The page gets no answer, so give the result in a place that the person can see, such as the artifact. A page_question waits for your answer: use the operation answer with its dispatchId and the complete answer in text. If it has a schema, text must be only JSON that matches it; after a refusal, correct the answer and send it again. If you need more than 5 minutes, report it delivered first, and then answer. If you cannot answer, report failed. A notice collects the new comments of one artifact and gets its dispatchId at the claim. Read its threads with comment_get, and report delivered to say that you read them; an answer is your choice. The server knows an ID only until its report or the end of its claim.",
       inputSchema: z.discriminatedUnion("operation", [
         z.object({
           agentName: mailboxAgentNameSchema,
@@ -2818,12 +2872,19 @@ export function createArtifactMcpServer(
           reason: z.string().trim().min(1)
             .max(maximumDispatchFailureReasonCharacters),
         }).strict(),
+        z.object({
+          dispatchId: mailboxDispatchIdSchema,
+          operation: z.literal("answer"),
+          text: z.string().min(1).max(maximumAnswerBytes).describe(
+            "The complete answer to a page_question. With a schema, only the JSON value as text.",
+          ),
+        }).strict(),
       ]),
       outputSchema: z.object({
         agent: mailboxAgentSchema,
         claimed: mailboxClaimSchema.nullable(),
         inbox: z.array(mailboxInboxItemSchema).nullable(),
-        operation: z.enum(["claim", "delivered", "failed", "list"]),
+        operation: z.enum(["answer", "claim", "delivered", "failed", "list"]),
         report: mailboxReportSchema.nullable(),
       }).strict(),
       annotations: additiveWriteAnnotations,
@@ -2869,6 +2930,34 @@ export function createArtifactMcpServer(
               report: null,
             };
           }
+          if (dispatch.content !== null) {
+            const {content} = dispatch;
+            const claimed = {
+              artifactId: content.artifactId,
+              dispatchId: dispatch.id,
+              message: renderPageMessage(dispatch, content),
+              notice: pageNotice(content),
+              projectId: dispatch.projectId,
+              senderDisplayName: dispatch.sender.displayName,
+              text: sanitizeBundleText(content.text),
+              versionId: content.versionId,
+            };
+            return {
+              agent: mailboxAgentProjection(agent),
+              claimed: content.kind === agentDispatchKinds.pageQuestion
+                ? {
+                  ...claimed,
+                  kind: content.kind,
+                  schema: content.schemaJson === null
+                    ? null
+                    : answerSchemaSchema.parse(JSON.parse(content.schemaJson)),
+                }
+                : {...claimed, kind: content.kind},
+              inbox: null,
+              operation: "claim",
+              report: null,
+            };
+          }
           let assembled: Awaited<ReturnType<typeof assembleMailboxBundle>>;
           try {
             assembled = await assembleMailboxBundle(dispatch);
@@ -2890,6 +2979,23 @@ export function createArtifactMcpServer(
             inbox: null,
             operation: "claim",
             report: null,
+          };
+        }
+        case "answer": {
+          const agent = await requireRegisteredMailboxAgent();
+          const {dispatchId, text} = input;
+          await runMcpApplicationEffect(
+            dependencies,
+            PageQuestionService.use((questions) =>
+              questions.answer({dispatchId, principal: identity.principal, text})
+            ),
+          );
+          return {
+            agent: mailboxAgentProjection(agent),
+            claimed: null,
+            inbox: null,
+            operation: "answer",
+            report: {dispatchId, state: pageQuestionStates.answered},
           };
         }
         case "delivered": {
@@ -2926,6 +3032,25 @@ export function createArtifactMcpServer(
             "failed",
           );
           if (notice !== null) return notice;
+          // A question that was reported delivered can still fail.
+          const question = await runMcpApplicationEffect(
+            dependencies,
+            PageQuestionService.use((questions) =>
+              questions.fail({
+                dispatchId: input.dispatchId,
+                principal: identity.principal,
+              })
+            ),
+          );
+          if (question !== null) {
+            return {
+              agent: mailboxAgentProjection(agent),
+              claimed: null,
+              inbox: null,
+              operation: "failed",
+              report: {dispatchId: question.id, state: "failed"},
+            };
+          }
           const dispatch = await runMcpApplicationEffect(
             dependencies,
             AgentDispatchService.use((agents) =>
@@ -3171,10 +3296,10 @@ interface MailboxAnswer {
   readonly agent: ReturnType<typeof mailboxAgentProjection>;
   readonly claimed: z.infer<typeof mailboxClaimSchema> | null;
   readonly inbox: readonly z.infer<typeof mailboxInboxItemSchema>[] | null;
-  readonly operation: "claim" | "delivered" | "failed" | "list";
+  readonly operation: "answer" | "claim" | "delivered" | "failed" | "list";
   readonly report: {
     readonly dispatchId: string;
-    readonly state: AgentDispatchRecord["state"];
+    readonly state: AgentDispatchRecord["state"] | typeof pageQuestionStates.answered;
   } | null;
 }
 
@@ -3206,9 +3331,11 @@ function mailboxSummary(answer: MailboxAnswer): string {
       return answer.claimed === null
         ? "Nothing to claim: the inbox is empty, or you hold a claim that you did not report."
         : answer.claimed.message;
+    case "answer":
+      return `The page can now read the answer to ${answer.report?.dispatchId ?? ""}. No other report is necessary.`;
     case "delivered":
       if (isNoticeId(answer.report?.dispatchId)) return "The notice is closed.";
-      return `Dispatch ${answer.report?.dispatchId ?? ""} is delivered. Now address each thread: comment_reply with what you did, then comment_resolve.`;
+      return `Dispatch ${answer.report?.dispatchId ?? ""} is delivered. For a bundle, now address each thread: comment_reply with what you did, then comment_resolve. For a page message, now do what the person asks. For a page question, now send the answer with operation answer.`;
     case "failed":
       if (isNoticeId(answer.report?.dispatchId)) return "The notice is closed.";
       return `Dispatch ${answer.report?.dispatchId ?? ""} is failed and will not be redelivered.`;

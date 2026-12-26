@@ -42,6 +42,8 @@ export const maximumDispatchBundleSize = 100;
 
 /** Maximum characters accepted in one dispatch bundle note. */
 export const maximumDispatchNoteCharacters = 2_000;
+/** Longest text that a page can send to an agent. */
+export const maximumPageMessageCharacters = 2_000;
 
 /** Maximum characters accepted in one dispatch failure reason. */
 export const maximumDispatchFailureReasonCharacters = 500;

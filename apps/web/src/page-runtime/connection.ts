@@ -7,6 +7,7 @@ import {
   maximumOpenRequests,
   maximumProposedCharacters,
   maximumRecordingSeconds,
+  maximumAgentMessageCharacters,
   maximumPublicationFiles,
   maximumPublicationRequestBytes,
   maximumRequestBytes,
@@ -199,6 +200,24 @@ const pageRequestSchema = z.discriminatedUnion("operation", [
     operation: z.literal("presence.set"),
     state: z.record(z.string(), documentValue),
   }).strict(),
+  z.object({
+    id: requestIdSchema,
+    operation: z.literal("agent.send"),
+    text: z.string().trim().min(1).max(maximumAgentMessageCharacters),
+  }).strict(),
+  z.object({
+    id: requestIdSchema,
+    operation: z.literal("agent.ask"),
+    question: requestIdSchema,
+    schema: z.record(z.string(), documentValue).optional(),
+    text: z.string().trim().min(1),
+  }).strict(),
+  z.object({
+    id: requestIdSchema,
+    operation: z.literal("agent.cancel"),
+    question: z.union([requestIdSchema, z.string().min(1).max(200)]),
+  }).strict(),
+  z.object({id: requestIdSchema, operation: z.literal("agent.questions")}).strict(),
   z.object({
     id: requestIdSchema,
     operation: z.literal("events.send"),

@@ -29,6 +29,10 @@ const errorCodes = [
 
 /** Each operation that a page can request. The type finds a missing one. */
 const operationNames = {
+  "agent.ask": "agent.ask",
+  "agent.cancel": "agent.cancel",
+  "agent.questions": "agent.questions",
+  "agent.send": "agent.send",
   capabilities: "capabilities",
   "comments.open": "comments.open",
   "comments.propose": "comments.propose",
@@ -67,12 +71,21 @@ const operationNames = {
 const visitorId = z.string().regex(documentIdPattern);
 
 const answersSchema = z.object({
+  /** What the agent answers to each question. With null, the questions wait. */
+  agent: z.string().trim().min(1).nullable().exactOptional(),
   /** Whether the person allows the data and the capabilities. */
   consent: z.boolean().exactOptional(),
   /** Whether the person allows the page to read the email address. */
   email: z.boolean().exactOptional(),
   /** The capabilities whose confirmations the person refuses. */
-  refuse: z.array(z.enum(["comments", "device", "downloads", "publish"])).exactOptional(),
+  refuse: z.array(z.enum([
+    "agent",
+    "comments",
+    "device",
+    "downloads",
+    "publish",
+    "questions",
+  ])).exactOptional(),
   /** What the person says after a request for speech. */
   speech: z.string().trim().min(1).exactOptional(),
 }).strict();
@@ -81,6 +94,7 @@ const answersSchema = z.object({
 export type TestAnswers = Required<z.infer<typeof answersSchema>>;
 
 const defaultAnswers: TestAnswers = {
+  agent: "This is a test answer.",
   consent: true,
   email: true,
   refuse: [],

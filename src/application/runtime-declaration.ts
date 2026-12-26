@@ -48,6 +48,7 @@ export const availableCapabilities = [
   "publish",
   "projectFiles",
   "presence",
+  "questions",
 ] as const satisfies readonly RuntimeCapabilityName[];
 
 /** The capabilities that also work for a person without an account. */
@@ -104,6 +105,7 @@ const capabilitiesSchema = Schema.Struct({
     ]))),
   })),
   presence: Schema.optionalKey(Schema.Struct({
+    agent: Schema.optionalKey(Schema.Boolean),
     topics: Schema.optionalKey(
       Schema.Array(Schema.String.check(Schema.isPattern(eventTopicPattern)))
         .check(Schema.isMaxLength(maximumEventTopics)),
@@ -118,6 +120,7 @@ const capabilitiesSchema = Schema.Struct({
     ).check(Schema.isMaxLength(maximumProjectFileArtifacts)),
   })),
   publish: Schema.optionalKey(noSettings),
+  questions: Schema.optionalKey(noSettings),
 });
 
 const decodeVersion1 = Schema.decodeUnknownEffect(
@@ -231,6 +234,7 @@ function canonicalData(
 function canonicalCapabilities(
   {
     comments, device, downloads, files, interface: panels, presence, profile, projectFiles, publish,
+    questions,
   }: typeof capabilitiesSchema.Type,
 ): RuntimeCapabilities {
   const capabilities: {
@@ -248,7 +252,9 @@ function canonicalCapabilities(
     capabilities.interface = {hide: [...new Set(panels.hide)].toSorted()};
   }
   if (presence !== undefined) {
-    capabilities.presence = {topics: [...new Set(presence.topics)].toSorted()};
+    const topics = [...new Set(presence.topics)].toSorted();
+    // Without messages to an agent, a declaration keeps the hash that people accepted.
+    capabilities.presence = presence.agent === true ? {agent: true, topics} : {topics};
   }
   if (profile !== undefined) {
     capabilities.profile = {email: profile.email ?? false};
@@ -259,6 +265,7 @@ function canonicalCapabilities(
     };
   }
   if (publish !== undefined) capabilities.publish = {};
+  if (questions !== undefined) capabilities.questions = {};
   return capabilities;
 }
 

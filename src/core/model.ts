@@ -529,6 +529,8 @@ export interface RegisteredAgentRecord {
   readonly lastSeenAt: string;
   /** The principal that registered the agent, kept for audit. */
   readonly principalId: string;
+  /** `human` for the agent of a person, which only that person can use. */
+  readonly principalKind: PrincipalKind;
   readonly workingDirectory: string;
 }
 
@@ -570,7 +572,42 @@ export function dispatchHoldsCommentThread(
     state === agentDispatchStates.delivered;
 }
 
-/** One bundle of comment threads sent to one registered agent. */
+/** What a dispatch carries to an agent. */
+export const agentDispatchKinds = {
+  comments: "comments",
+  pageMessage: "page_message",
+  pageQuestion: "page_question",
+} as const;
+
+/** One kind of dispatch. */
+export type AgentDispatchKind =
+  (typeof agentDispatchKinds)[keyof typeof agentDispatchKinds];
+
+/** A text that a page proposed and a person sent. The names are from the send time. */
+interface PageText {
+  readonly artifactId: string;
+  readonly artifactName: string;
+  readonly text: string;
+  readonly versionId: string;
+  readonly versionNumber: number;
+}
+
+/** A request that gets no answer in the page. */
+export interface PageMessageContent extends PageText {
+  readonly kind: typeof agentDispatchKinds.pageMessage;
+}
+
+/** A question whose answer goes to the page. */
+export interface PageQuestionContent extends PageText {
+  readonly kind: typeof agentDispatchKinds.pageQuestion;
+  /** The JSON Schema of the answer as text. Null accepts each text. */
+  readonly schemaJson: string | null;
+}
+
+/** What a page sends to an agent. */
+export type PageDispatchContent = PageMessageContent | PageQuestionContent;
+
+/** What a person sent to one registered agent. */
 export interface AgentDispatchRecord {
   readonly addressedAt: string | null;
   /** Snapshot at send time, so history survives agent-row deletion. */
@@ -579,6 +616,8 @@ export interface AgentDispatchRecord {
   readonly agentId: string;
   readonly canceledAt: string | null;
   readonly claimedAt: string | null;
+  /** Null for a bundle of comment threads. */
+  readonly content: PageDispatchContent | null;
   readonly createdAt: string;
   readonly deliveredAt: string | null;
   readonly failedAt: string | null;
@@ -593,7 +632,7 @@ export interface AgentDispatchRecord {
   readonly projectId: string;
   readonly sender: CommentAuthor;
   readonly state: AgentDispatchState;
-  /** Ordered thread ids, all open and undispatched at send time. */
+  /** Ordered thread ids, all open and undispatched at send time. Empty with content. */
   readonly threadIds: readonly string[];
   readonly updatedAt: string;
 }

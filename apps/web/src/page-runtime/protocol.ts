@@ -31,6 +31,9 @@ export const maximumDownloadBytes = 50 * 1024 * 1024;
 /** The largest file that a page can store in its artifact. */
 export const maximumUploadBytes = 20 * 1024 * 1024;
 
+/** The longest message that a page can propose for an agent, in characters. */
+export const maximumAgentMessageCharacters = 2_000;
+
 /** The longest comment that a page can propose, in characters. */
 export const maximumProposedCharacters = 8_192;
 
@@ -209,6 +212,23 @@ export interface ReceivedEvent {
   readonly visitorId: string;
 }
 
+/** The answer of an agent to a question of the page. */
+export interface AgentAnswer {
+  readonly id: string;
+  readonly text: string;
+  /** The parsed JSON of an answer with a schema. Null for other answers. */
+  readonly value: JsonValue;
+}
+
+/** One question of the person in this artifact. */
+export interface AskedQuestion {
+  readonly answer: Omit<AgentAnswer, "id"> | null;
+  readonly createdAt: string;
+  readonly id: string;
+  readonly state: "answered" | "canceled" | "failed" | "reading" | "waiting";
+  readonly text: string;
+}
+
 /** What each operation returns to the page. */
 export type PageResult =
   | null
@@ -216,6 +236,9 @@ export type PageResult =
   | Readonly<Partial<Record<DeviceUse, DevicePermission>>>
   | {readonly text: string}
   | {readonly name: string; readonly size: number}
+  | {readonly sent: true}
+  | AgentAnswer
+  | readonly AskedQuestion[]
   | {readonly number: number; readonly versionId: string}
   | PageFile
   | ProjectFileList
@@ -312,6 +335,18 @@ export type PageOperation =
   | {readonly operation: "presence.start"; readonly topic?: string | undefined}
   | {readonly operation: "presence.stop"}
   | {readonly operation: "presence.set"; readonly state: DocumentValue}
+  /** Propose a message that the person sends to an agent. */
+  | {readonly operation: "agent.send"; readonly text: string}
+  /** Ask an agent of the person. The page selects a new number for each call. */
+  | {
+    readonly operation: "agent.ask";
+    readonly question: number;
+    readonly schema?: DocumentValue | undefined;
+    readonly text: string;
+  }
+  /** Cancel the call with this number, or the stored question with this ID. */
+  | {readonly operation: "agent.cancel"; readonly question: number | string}
+  | {readonly operation: "agent.questions"}
   | {readonly operation: "events.send"; readonly topic: string; readonly value: JsonValue}
   | {
     readonly collection: string;

@@ -12,10 +12,12 @@ import {
 } from "@/page-runtime/protocol";
 import {PageWatches, type WatchSource} from "@/page-runtime/watches";
 import {saveDownload} from "@/page-runtime/downloads";
+import {reachableAgent, sendAgentMessage} from "./page-agent-message.ts";
 import {type DeviceRequest, neededUses, useDevice} from "./page-device-requests.ts";
 import type {SendMotion} from "./page-motion.ts";
 import {publishFromPage, type PageVersion} from "./page-publication.ts";
 import {PagePresence, type PresenceSource} from "./page-presence.ts";
+import {PageQuestions, type QuestionSource} from "./page-questions.ts";
 import type {PageActions} from "./use-page-actions.ts";
 import type {PageDataSession} from "./use-page-data.ts";
 
@@ -33,6 +35,7 @@ interface PageConnectionContext {
   readonly actions: ReviewActions;
   readonly artifact: PageArtifact;
   readonly presence: PagePresence;
+  readonly questions: PageQuestions;
   readonly requireConsent: PageDataSession["requireConsent"];
   readonly sendMotion: SendMotion;
   readonly watches: PageWatches;
@@ -41,19 +44,22 @@ interface PageConnectionContext {
 /** The time that Review leaves between two requests that wait for a change. */
 const changePauseMilliseconds = 1_000;
 
+/** The time between two reads while a question waits for its answer. */
+const questionPauseMilliseconds = 2_000;
+
 /** A request that Review performs without the server. */
 type LocalRequest =
   | DeviceRequest
   | Extract<PageRequest, {
-    operation: "comments.open" | "comments.propose" | "downloads.save" | "interface.open" | "publish.save";
+    operation: `agent.${string}` | "comments.open" | "comments.propose" | "downloads.save" | "interface.open" | "publish.save";
   }>;
 
 function isLocalRequest(request: PageRequest): request is LocalRequest {
-  return /^(?:comments|device|downloads|interface|publish)\./u.test(request.operation);
+  return /^(?:agent|comments|device|downloads|interface|publish)\./u.test(request.operation);
 }
 
 async function performLocally(
-  {actions, artifact, requireConsent, sendMotion}: PageConnectionContext,
+  {actions, artifact, questions, requireConsent, sendMotion}: PageConnectionContext,
   request: LocalRequest,
 ): Promise<PageResult> {
   const {artifactId, projectId} = artifact;
@@ -73,6 +79,17 @@ async function performLocally(
   if (request.operation === "comments.propose") {
     return actions.comments.propose(request.body, request.target ?? null);
   }
+  if (request.operation === "agent.send") {
+    return sendAgentMessage(artifact, actions.confirmations(), request.text);
+  }
+  if (request.operation === "agent.ask") {
+    return questions.ask(request, actions.confirmations());
+  }
+  if (request.operation === "agent.cancel") {
+    await questions.cancel(request.question, actions.confirmations());
+    return null;
+  }
+  if (request.operation === "agent.questions") return questions.list();
   if (request.operation === "interface.open") {
     actions.openPanel(request.panel);
     return null;
@@ -87,11 +104,18 @@ async function performLocally(
 }
 
 function declaresRequest(
-  {comments, device, downloads, interface: panels, publish}: RuntimeCapabilities,
+  {comments, device, downloads, interface: panels, presence, publish, questions}: RuntimeCapabilities,
   request: LocalRequest,
 ): boolean {
   if (request.operation === "comments.open" || request.operation === "comments.propose") {
     return comments !== undefined;
+  }
+  if (request.operation === "agent.send") return presence?.agent === true;
+  if (
+    request.operation === "agent.ask" || request.operation === "agent.cancel" ||
+    request.operation === "agent.questions"
+  ) {
+    return questions !== undefined;
   }
   if (request.operation === "downloads.save") return downloads !== undefined;
   if (request.operation === "interface.open") return panels !== undefined;
@@ -234,6 +258,19 @@ function presenceSource({artifactId, projectId}: PageArtifact): PresenceSource {
   };
 }
 
+/** Ask the agents of the person who uses Review. */
+function questionSource({artifactId, projectId, versionId}: PageArtifact): QuestionSource {
+  return {
+    ask: (question, key) =>
+      refusing(api.askAgent(projectId, artifactId, {...question, versionId}, key)),
+    cancel: (questionId) => refusing(api.cancelQuestion(projectId, artifactId, questionId)),
+    findAgents: async () =>
+      (await refusing(api.questionAgents(projectId, artifactId))).map(reachableAgent),
+    list: () => refusing(api.pageQuestions(projectId, artifactId)),
+    pauseMilliseconds: questionPauseMilliseconds,
+  };
+}
+
 /** Give the page a code instead of the failure of the server. */
 async function refusing<Result>(result: Promise<Result>): Promise<Result> {
   try {
@@ -254,10 +291,12 @@ export function connectReviewPage(
   return connectPage(port, (send) => {
     const watches = new PageWatches(watchSource(artifact), send);
     const presence = new PagePresence(presenceSource(artifact), watches, send);
+    const questions = new PageQuestions(questionSource(artifact));
     const context: PageConnectionContext = {
       actions,
       artifact,
       presence,
+      questions,
       requireConsent,
       sendMotion: (motion) => send({motion}),
       watches,
@@ -265,6 +304,7 @@ export function connectReviewPage(
     return {
       close: () => {
         presence.close();
+        questions.close();
         watches.close();
       },
       perform: (request) => refusing(perform(context, request)),

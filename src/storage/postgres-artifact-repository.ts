@@ -153,6 +153,12 @@ import {
   runtimeColumns,
 } from "./artifact-runtime-row.js";
 import {
+  deliveredDispatchColumns,
+  dispatchContentColumns,
+  dispatchContentFromColumn,
+} from "./agent-dispatch-content.js";
+import {PostgresPageQuestionRepository} from "./postgres-page-question-repository.js";
+import {
   accessSettingSql,
   pinnedFilterParameters,
   restrictedScopeParameters,
@@ -491,6 +497,7 @@ const registeredAgentRowSchema = z.object({
   kind: z.string(),
   lastSeenAt: z.string(),
   principalId: z.string(),
+  principalKind: commentPrincipalKindSchema,
   workingDirectory: z.string(),
 }).transform(({capabilitiesJson, ...agent}) => ({
   ...agent,
@@ -510,6 +517,7 @@ const agentDispatchRowSchema = z.object({
   agentId: z.string(),
   canceledAt: z.string().nullable(),
   claimedAt: z.string().nullable(),
+  contentJson: z.string().nullable(),
   createdAt: z.string(),
   deliveredAt: z.string().nullable(),
   failedAt: z.string().nullable(),
@@ -582,11 +590,16 @@ export class PostgresArtifactRepository implements
   readonly #database: PostgresDatabase;
   readonly #installationId: string;
   readonly commentWatches: PostgresCommentWatchRepository;
+  readonly pageQuestions: PostgresPageQuestionRepository;
 
   private constructor(database: PostgresDatabase, installationId: string) {
     this.#database = database;
     this.#installationId = installationId;
     this.commentWatches = new PostgresCommentWatchRepository(
+      database,
+      installationId,
+    );
+    this.pageQuestions = new PostgresPageQuestionRepository(
       database,
       installationId,
     );
@@ -1834,6 +1847,12 @@ export class PostgresArtifactRepository implements
           WHERE installation_id = ${installationId}
             AND artifact_id = ${command.artifactId}`;
         yield* sql`DELETE FROM artifact_collection_revisions
+          WHERE installation_id = ${installationId}
+            AND artifact_id = ${command.artifactId}`;
+        yield* sql`DELETE FROM agent_dispatches
+          WHERE installation_id = ${installationId}
+            AND content_json::json ->> 'artifactId' = ${command.artifactId}`;
+        yield* sql`DELETE FROM artifact_page_questions
           WHERE installation_id = ${installationId}
             AND artifact_id = ${command.artifactId}`;
         yield* sql`DELETE FROM artifact_presence
@@ -3196,13 +3215,14 @@ export class PostgresArtifactRepository implements
         const upserted = yield* sql`INSERT INTO registered_agents (
             installation_id, id, connection_key, display_name, kind,
             working_directory, agent_session_id, principal_id,
-            created_at, last_seen_at, capabilities_json
+            created_at, last_seen_at, capabilities_json, principal_kind
           ) VALUES (
             ${installationId}, ${command.id}, ${command.connectionKey},
             ${command.displayName}, ${command.kind},
             ${command.workingDirectory}, ${command.agentSessionId},
             ${command.principalId}, ${command.registeredAt},
-            ${command.registeredAt}, ${JSON.stringify(command.capabilities)}
+            ${command.registeredAt}, ${JSON.stringify(command.capabilities)},
+            ${command.principalKind}
           )
           ON CONFLICT (installation_id, principal_id, connection_key)
           DO UPDATE SET
@@ -3376,6 +3396,7 @@ export class PostgresArtifactRepository implements
           command.idempotencyKey,
         );
         const threadIdsJson = JSON.stringify(command.threadIds);
+        const [kind, contentJson] = dispatchContentColumns(command.content);
         const replayed = yield* this.#readIdempotentDispatchRowOrNull(
           command.projectId,
           command.idempotencyKey,
@@ -3384,6 +3405,7 @@ export class PostgresArtifactRepository implements
           if (
             replayed.agentId !== command.agentId ||
             replayed.threadIdsJson !== threadIdsJson ||
+            replayed.contentJson !== contentJson ||
             replayed.note !== command.note
           ) {
             return yield* new IdempotencyConflict({
@@ -3441,7 +3463,8 @@ export class PostgresArtifactRepository implements
           sender_principal_kind, sender_display_name,
           sender_authorized_by_principal_id, idempotency_key,
           claimed_at, lease_expires_at, delivered_at, addressed_at,
-          failed_at, failure_reason, canceled_at, created_at, updated_at
+          failed_at, failure_reason, canceled_at, created_at, updated_at,
+          kind, content_json
         ) VALUES (
           ${installationId}, ${command.projectId}, ${command.id},
           ${command.agentId}, ${command.agentDisplayName}, ${threadIdsJson},
@@ -3450,7 +3473,7 @@ export class PostgresArtifactRepository implements
           ${command.sender.displayName},
           ${command.sender.authorizedByPrincipalId}, ${command.idempotencyKey},
           NULL, NULL, NULL, NULL, NULL, NULL, NULL,
-          ${command.createdAt}, ${command.createdAt}
+          ${command.createdAt}, ${command.createdAt}, ${kind}, ${contentJson}
         )`;
         // The marker moves the thread off the default listings, so it counts
         // as a thread edit: an incremental `since` poller must see it leave.
@@ -3563,8 +3586,12 @@ export class PostgresArtifactRepository implements
             message: `A ${row.state} dispatch cannot be reported delivered.`,
           });
         }
+        const [state, addressedAt] = deliveredDispatchColumns(
+          row.contentJson,
+          command.deliveredAt,
+        );
         yield* sql`UPDATE agent_dispatches
-          SET state = ${agentDispatchStates.delivered},
+          SET state = ${state}, addressed_at = ${addressedAt},
             delivered_at = ${command.deliveredAt},
             updated_at = ${command.deliveredAt}
           WHERE installation_id = ${installationId} AND id = ${row.id}
@@ -3640,6 +3667,7 @@ export class PostgresArtifactRepository implements
            WHERE dispatch.installation_id = $1 AND dispatch.project_id = $2
              AND ($3::text IS NULL OR dispatch.state = $3)
              AND ($4::text IS NULL OR dispatch.agent_id = $4)
+             AND ($8::text IS NULL OR dispatch.kind = $8)
              AND ($5::text IS NULL OR dispatch.created_at < $5
                OR (dispatch.created_at = $5 AND dispatch.id < $6))
            ORDER BY dispatch.created_at DESC, dispatch.id DESC
@@ -3652,6 +3680,7 @@ export class PostgresArtifactRepository implements
             command.cursor?.createdAt ?? null,
             command.cursor?.id ?? null,
             command.limit + 1,
+            command.kind,
           ],
         );
         return pageFromRows(
@@ -5209,6 +5238,7 @@ const registeredAgentColumns = `SELECT
     agent.working_directory AS "workingDirectory",
     agent.agent_session_id AS "agentSessionId",
     agent.principal_id AS "principalId",
+    agent.principal_kind AS "principalKind",
     agent.created_at AS "createdAt",
     agent.last_seen_at AS "lastSeenAt",
     agent.capabilities_json AS "capabilitiesJson",
@@ -5223,6 +5253,7 @@ const agentDispatchColumns = `SELECT
     dispatch.agent_id AS "agentId",
     dispatch.agent_display_name AS "agentDisplayName",
     dispatch.thread_ids_json AS "threadIdsJson",
+    dispatch.content_json AS "contentJson",
     dispatch.note AS "note",
     dispatch.state AS "state",
     dispatch.sender_principal_id AS "senderPrincipalId",
@@ -5268,6 +5299,7 @@ function agentDispatchFromRow(
       principalKind: row.senderPrincipalKind,
     },
     state: row.state,
+    content: dispatchContentFromColumn(row.contentJson),
     threadIds: threadIdsSchema.parse(JSON.parse(row.threadIdsJson)),
     updatedAt: row.updatedAt,
   };

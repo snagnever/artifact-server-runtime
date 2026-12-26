@@ -80,6 +80,7 @@ function DeclaredCapabilities({capabilities, projectFiles}: {
 }) {
   const {
     comments, device, downloads, files, interface: panels, presence, profile, publish,
+    questions,
   } = capabilities;
   if (Object.keys(capabilities).length === 0) return null;
   return (
@@ -100,6 +101,24 @@ function DeclaredCapabilities({capabilities, projectFiles}: {
           <span>
             Other people who allowed this page can see that you have it open, and
             what the page tells them about your actions in it.
+          </span>
+        </li>
+      )}
+      {presence?.agent === true ? (
+        <li>
+          <strong>Messages to an agent</strong>
+          <span>
+            The page can propose a message. You read each message, select the
+            agent, and send it yourself.
+          </span>
+        </li>
+      ) : null}
+      {questions === undefined ? null : (
+        <li>
+          <strong>Questions to your agent</strong>
+          <span>
+            The page can ask a question. You read each question, select the agent,
+            and send it yourself. The page gets the answer.
           </span>
         </li>
       )}

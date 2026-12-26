@@ -118,6 +118,18 @@ export interface PageRuntime {
     /** The address of a file on the content host of the page. */
     readonly url: (fileId: string) => string;
   };
+  readonly agent: {
+    /** Review shows the text, and the person selects the agent and sends it. */
+    readonly send: (message: {readonly text: string}) => Promise<PageResult>;
+    /** Wait for the answer of the agent that the person selects. */
+    readonly ask: (
+      question: {readonly schema?: DocumentValue; readonly text: string},
+      options?: {readonly signal?: AbortSignal},
+    ) => Promise<PageResult>;
+    readonly cancel: (questionId: string) => Promise<PageResult>;
+    /** The questions of the person in this artifact, also from an earlier visit. */
+    readonly questions: () => Promise<PageResult>;
+  };
   readonly events: {
     /** Receive the events of a topic. The returned function ends it. */
     readonly on: (
@@ -392,6 +404,28 @@ function targetOf(element: Element | null | undefined) {
   return target;
 }
 
+/** Create the function that asks an agent and that a signal can cancel. */
+function askWith(send: SendRequest): PageRuntime["agent"]["ask"] {
+  let lastQuestion = 0;
+  return async ({schema, text}, {signal} = {}) => {
+    signal?.throwIfAborted();
+    lastQuestion += 1;
+    const question = lastQuestion;
+    const answer = send({operation: "agent.ask", question, schema, text});
+    if (signal === undefined) return answer;
+    return new Promise((resolve, reject) => {
+      const cancel = (): void => {
+        reject(signal.reason);
+        void send({operation: "agent.cancel", question}).catch(() => null);
+      };
+      signal.addEventListener("abort", cancel, {once: true});
+      void answer.then(resolve, reject).finally(() => {
+        signal.removeEventListener("abort", cancel);
+      });
+    });
+  };
+}
+
 /** Create the functions of a page for one connection. */
 export function createRuntime(
   {listen, receiveMotion, send, watch}: PageConnection,
@@ -479,6 +513,13 @@ export function createRuntime(
         });
       },
       url: fileUrl,
+    }),
+    agent: Object.freeze({
+      ask: askWith(send),
+      cancel: async (questionId: string) =>
+        send({operation: "agent.cancel", question: questionId}),
+      questions: () => send({operation: "agent.questions"}),
+      send: async ({text}: {readonly text: string}) => send({operation: "agent.send", text}),
     }),
     events: Object.freeze({
       on: (topic: string, callback: EventCallback, onError: WatchErrorCallback = reportError) =>

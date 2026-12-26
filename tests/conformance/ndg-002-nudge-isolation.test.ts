@@ -153,7 +153,7 @@ describe("nudge isolation on MCP tool results", () => {
     // The first principal is nudged about its queue...
     const firstView = await callTool(installation.apiToken, "project_list", {});
     expect(firstView.content).toHaveLength(2);
-    expect(firstView.content[1]?.text).toContain("1 review bundle is queued");
+    expect(firstView.content[1]?.text).toContain("1 item is queued");
 
     // ...the second principal, with no mailbox agent, sees nothing...
     const unregistered = await callTool(secondToken, "project_list", {});
