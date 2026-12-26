@@ -257,6 +257,9 @@ interface InProcessExternalStorageServer {
   stop(): Promise<void>;
 }
 
+const textDigest = (text: string) =>
+  createHash("sha256").update(text).digest("hex");
+
 describe.sequential("external-storage Postgres and S3 runtime", () => {
   let environment: IntegrationEnvironment;
   let s3Client: S3Client;
