@@ -88,6 +88,17 @@ const guides = {
       "A page cannot change its declaration, its visibility, its name, or its tags. Use documents for data that many people change, because each version needs one confirmation.",
     ],
   },
+  projectFiles: {
+    declaration:
+      '"projectFiles": {"artifacts": ["art_example"]}. artifacts has 1 to 20 IDs of other artifacts of the same project. The server does not check the IDs when you set the declaration: read runtime.projectFiles in artifact_get, which names the ones that you can read and counts the others.',
+    interface: [
+      "await window.artifactServer.projectFiles.list(artifactId) returns {name, number, versionId, files: [{path, mediaType, size, sha256}]} for the current version of the other artifact, with all of its files.",
+      "await window.artifactServer.projectFiles.read(artifactId, path, {offset}) returns {content, mediaType, offset, nextOffset, size, sha256, versionId}. content is a Blob with up to 1 MiB, so use await content.text() or URL.createObjectURL(content). offset is optional and starts at 0.",
+      "For a larger file, call read again with offset: nextOffset until nextOffset is null, and join the parts with new Blob(parts, {type: mediaType}) before you read the text. If versionId changes between two parts, somebody published a new version: start again.",
+      "The server uses the access of the person who has the page open. not_found means that the file does not exist, or that this person cannot open the other artifact, so show the rest of the page. not_declared means that the declaration does not name the ID. invalid_request means a wrong ID, path, or offset.",
+      "Review names the artifacts in the consent request, but only the ones that the person can open. The page receives no change automatically: call list again and compare versionId. Do not copy the content into shared documents unless each reader of this page can also read the other artifact.",
+    ],
+  },
 } satisfies Record<
   (typeof availableCapabilities)[number],
   Pick<z.infer<typeof capabilityGuideSchema>, "declaration" | "interface">

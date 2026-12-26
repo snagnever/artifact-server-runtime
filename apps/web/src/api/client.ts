@@ -762,6 +762,7 @@ const runtimeCapabilitiesSchema = z.object({
   files: runtimeAccessSchema.optional(),
   interface: z.object({hide: z.array(z.enum(pagePanels))}).optional(),
   profile: z.object({email: z.boolean()}).optional(),
+  projectFiles: z.object({artifacts: z.array(z.string())}).optional(),
   publish: z.object({}).optional(),
 });
 
@@ -773,6 +774,11 @@ const artifactRuntimeSchema = z.object({
   }).nullable(),
   declarationHash: z.string().nullable(),
   emailGranted: z.boolean(),
+  /** The declared artifacts that this person can read, and the number of the others. */
+  projectFiles: z.object({
+    artifacts: z.array(z.object({artifactId: z.string(), name: z.string()})),
+    otherCount: z.number(),
+  }).nullable().default(null),
   viewer: z.object({
     manager: z.boolean(),
     visitorId: z.string().nullable(),
@@ -783,6 +789,31 @@ const artifactRuntimeSchema = z.object({
 export type ArtifactRuntime = z.infer<typeof artifactRuntimeSchema>;
 export type RuntimeCapabilities = z.infer<typeof runtimeCapabilitiesSchema>;
 export type RuntimeAccess = z.infer<typeof runtimeAccessSchema>;
+
+const projectFileSchema = z.object({
+  mediaType: z.string(),
+  path: z.string(),
+  sha256: z.string(),
+  size: z.number(),
+});
+const projectFileListSchema = z.object({
+  files: z.array(projectFileSchema),
+  name: z.string(),
+  number: z.number(),
+  versionId: z.string(),
+});
+const projectFilePartSchema = projectFileSchema.omit({path: true}).extend({
+  base64: z.base64(),
+  nextOffset: z.number().nullable(),
+  offset: z.number(),
+  versionId: z.string(),
+}).transform(({base64, ...part}) => ({
+  ...part,
+  content: new Blob(
+    [Uint8Array.from(atob(base64), (character) => character.charCodeAt(0))],
+    {type: part.mediaType},
+  ),
+}));
 
 const personSchema = z.object({name: z.string(), visitorId: z.string()});
 const selfSchema = personSchema.extend({
@@ -966,6 +997,10 @@ async function requestNoContent(path: string, init: RequestInit): Promise<void> 
       response.status,
     );
   }
+}
+
+function projectFilesPath(artifactId: string, sourceId: string): string {
+  return `/api/v1/artifacts/${encodeURIComponent(artifactId)}/project-files/${encodeURIComponent(sourceId)}`;
 }
 
 function filesPath(artifactId: string): string {
@@ -1653,6 +1688,27 @@ export const api = {
     `/api/v1/artifacts/${encodeURIComponent(artifactId)}/people/${"text" in query ? "find" : "get"}?${projectQuery(projectId)}`,
     {body: JSON.stringify(query), headers: mutationHeaders(), method: "POST"},
   ),
+  /** List the current files of another artifact that the page declares. */
+  projectFiles: (projectId: string, artifactId: string, sourceId: string) => request(
+    projectFileListSchema,
+    `${projectFilesPath(artifactId, sourceId)}?${projectQuery(projectId)}`,
+  ),
+  /** Read one part of a file of another artifact. */
+  projectFile: (
+    projectId: string,
+    artifactId: string,
+    file: {
+      readonly artifactId: string;
+      readonly offset?: number | undefined;
+      readonly path: string;
+    },
+  ) => {
+    const query = new URLSearchParams({offset: String(file.offset ?? 0), path: file.path});
+    return request(
+      projectFilePartSchema,
+      `${projectFilesPath(artifactId, file.artifactId)}/content?${query}&${projectQuery(projectId)}`,
+    );
+  },
   /** Publish the files that a page made and the person accepted. */
   publishFromPage: (
     projectId: string,

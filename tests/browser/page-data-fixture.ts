@@ -85,7 +85,7 @@ export class PageDataFixture {
     const response = await this.client.api(
       this.client.administrator,
       "PUT",
-      `/api/v1/artifacts/${published.artifact.id}/runtime`,
+      `/api/v1/artifacts/${published.artifact.id}/runtime?projectId=${published.artifact.projectId}`,
       {declaration, expectedCurrentVersionId: published.version.id},
     );
     expect(response.status).toBe(200);

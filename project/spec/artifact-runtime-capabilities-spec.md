@@ -1,6 +1,6 @@
 # Artifact runtime capabilities
 
-**Status:** Queries (`RTM-008`), batches (`RTM-009`), nested paths and roles (`RTM-010`), the write rate and the installation quota (`RTM-011`), live updates (`RTM-012`), version 2 of the declaration (`RTM-013`), the person (`RTM-014`), downloads and the interface (`RTM-015`), the device (`RTM-016`), uploaded files (`RTM-017`), comments (`RTM-018`), and publication (`RTM-019`) are implemented. Each other requirement of this document is specified.
+**Status:** Queries (`RTM-008`), batches (`RTM-009`), nested paths and roles (`RTM-010`), the write rate and the installation quota (`RTM-011`), live updates (`RTM-012`), version 2 of the declaration (`RTM-013`), the person (`RTM-014`), downloads and the interface (`RTM-015`), the device (`RTM-016`), uploaded files (`RTM-017`), comments (`RTM-018`), publication (`RTM-019`), and project files (`RTM-021`) are implemented. Each other requirement of this document is specified.
 **Owner:** Artifact runtime
 **Companion documents:** [Artifact runtime data](./artifact-runtime-spec.md), [Agent tools](./agent-tools-spec.md), [Conformance ledger](./conformance.yml), [Decision 0039](./decisions/0039-agent-text-tools-and-page-capabilities.md)
 
@@ -294,7 +294,10 @@ With `agent: true`, `agent.send({text})` sends a text of up to 2,000 characters 
 
 - The server uses the access of the person who has the page open. A restricted artifact answers like an unknown one.
 - The consent request names each of these artifacts that the person can read. It shows only the number of the others.
-- A read returns up to 1 MiB, and larger files need several reads.
+- A read returns up to 1 MiB, and larger files need several reads. The page sends `offset`, and the result has `nextOffset` and the version ID.
+- An ID that the declaration does not name fails with `not_declared`. An unknown artifact, a restricted one, and one of another project fail with `not_found`.
+- The server accepts a declaration with an unknown ID, because a refusal would show which artifacts exist. `GET /runtime` and `artifact_get` return `projectFiles` with `{artifacts, otherCount}` for the caller.
+- `GET /api/v1/artifacts/:artifactId/project-files/:sourceArtifactId` serves the list, and `GET .../content?path=&offset=` serves one part.
 - The page can store what it reads in its own shared documents. The consent request states this.
 
 ## Conformance

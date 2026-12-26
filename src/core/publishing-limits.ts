@@ -16,6 +16,9 @@ export const maximumEditableFileBytes = 1_024 * 1_024;
 /** Maximum bytes of a stored file that one MCP read returns. */
 export const maximumFilePartBytes = 256 * 1_024;
 
+/** Maximum bytes of a file of another artifact that one page request reads. */
+export const maximumProjectFilePartBytes = 1_024 * 1_024;
+
 /** Bytes of a stored file that one MCP read returns by default. */
 export const defaultFilePartBytes = 64 * 1_024;
 

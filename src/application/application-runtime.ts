@@ -16,6 +16,7 @@ import type {UploadedFileService} from "./uploaded-files.js";
 import type {ArtifactPeopleService} from "./artifact-people.js";
 import type {ArtifactTextService} from "./artifact-text.js";
 import type {PagePublicationService} from "./page-publication.js";
+import type {ProjectFileService} from "./project-files.js";
 import type {ArtifactRuntimeService} from "./artifact-runtime.js";
 import type { CompareArtifactService } from "./compare-artifact.js";
 import type { InstallationAccessService } from "./installation-access.js";
@@ -38,6 +39,7 @@ export type ApplicationServices =
   | ArtifactManagementService
   | ArtifactPeopleService
   | PagePublicationService
+  | ProjectFileService
   | UploadedFileService
   | ArtifactRuntimeService
   | ArtifactFileService

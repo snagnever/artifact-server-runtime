@@ -153,6 +153,15 @@ an `id`. In `comment_list`, `anchor.proposedBy` is `page` for a proposed comment
 and accepts the changed lines, and Review opens the new version. Keep the content
 that changes in its own file, such as `data.json`, and publish only that file.
 
+## Read files of other artifacts
+
+`"projectFiles": {"artifacts": ["art_example"]}` gives the page
+`projectFiles.list(artifactId)` and `projectFiles.read(artifactId, path,
+{offset})` for up to 20 artifacts of the same project. `content` is a `Blob` of
+at most 1 MiB. Read a larger file in parts until `nextOffset` is `null`. Each
+person reads with their own access, so handle `not_found` for each artifact.
+After you set the declaration, check `runtime.projectFiles` in `artifact_get`.
+
 ## Use the camera, the microphone, speech, or movement
 
 `"device": {"use": ["camera"]}` gives the page `device.takePhoto()`. Read the
