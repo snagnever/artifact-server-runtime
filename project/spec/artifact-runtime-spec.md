@@ -2,7 +2,7 @@
 
 **Status:** The runtime declaration (`RTM-001`) is implemented. The document rules (`RTM-002`) and their storage on SQLite, Postgres, and Cloudflare D1 (`RTM-003`) are implemented. The HTTP routes and consent (`RTM-004`) are implemented on the server. The MCP tools (`RTM-005`) are implemented. The connection of a page in Review (`RTM-006`) is implemented. The public viewer (`RTM-007`) is implemented.
 **Owner:** Artifact runtime
-**Companion documents:** [Product specification](./artifact-server-product-spec.md), [Conformance ledger](./conformance.yml), [Decision 0038](./decisions/0038-artifact-runtime-data.md)
+**Companion documents:** [Runtime capabilities](./artifact-runtime-capabilities-spec.md), [Product specification](./artifact-server-product-spec.md), [Conformance ledger](./conformance.yml), [Decision 0038](./decisions/0038-artifact-runtime-data.md)
 
 ## Outcome
 

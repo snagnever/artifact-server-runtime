@@ -177,7 +177,7 @@ An edit **is** a publish. There is no mutable write path; the editor produces a 
 - **Flow:** the web application uploads the edited bytes through the existing staging-upload mechanism, then calls the edit commit: `POST /api/v1/projects/:projectId/artifacts/:artifactId/edits` with `{ baseVersionId, path, uploadId, idempotencyKey, expectedCurrentVersionId }`. The server copies the base version's canonical manifest, replaces exactly the named entry with the verified uploaded bytes, and commits a new version through the normal one-transaction publish path with a publish action record marked as an edit.
 - **Conflict:** if the current version moved after the editor loaded, the commit conflicts and returns the actual current version; the editor offers reload-and-reapply or copy-my-changes. It never silently overwrites.
 - **Byte fidelity:** the editor preserves the file's UTF-8 BOM and its CRLF/LF line-ending convention on save (v0's `decodeTextDocument`/`encodeEditedMarkdown` behavior is the reference); a file with mixed or CR-only endings prompts before normalizing. Untouched lines round-trip byte-identically.
-- **MCP:** none in v1. MCP arguments never carry file contents (product rule); agents edit by publishing through the CLI.
+- **MCP:** none in v1. Decision 0039 later adds one bounded text tool, `artifact_edit_text` (`AGT-002`), with the same commit rules.
 
 Deployments: all six.
 
@@ -252,7 +252,7 @@ Edits reuse existing tables entirely (staging uploads, versions, manifest entrie
 - **Column management, swimlanes, board-level webhooks, or cross-project boards.** Four fixed columns.
 - **A WYSIWYG or multi-file editor.** One text entry per edit commit.
 - **Custom media viewers, transcoding, thumbnails, or annotations positioned inside video/PDF content.** Browser-native rendering only; comments on non-HTML media anchor to the file.
-- **An MCP editing tool** (MCP arguments never carry file contents).
+- **An MCP editing tool.** Decision 0039 adds one outside this specification (`AGT-002`).
 
 ## 12. Conformance requirements to add
 
@@ -277,7 +277,7 @@ New ledger modules `local-workspace` (LNK, OPN) and `kanban` (KAN); EDT belongs 
 | `KAN-007` | HTTP, MCP, and the web application expose the same board operations with idempotent creates and since-polling. |
 | `EDT-001` | An edit commit publishes a new immutable version replacing exactly one text entry, with idempotency, current-version compare-and-swap, and an action record. |
 | `EDT-002` | The editor preserves BOM and line endings and resolves stale saves as explicit conflicts, never silent overwrites. |
-| `EDT-003` | Editing is bounded to text media types and sizes, verified like any publish, and absent from MCP. |
+| `EDT-003` | Editing is bounded to text media types and sizes, and verified like any publish. MCP edits text only through `AGT-002`. |
 | `OPN-001` | Open-in launches only catalog applications on verified linked sources, argv-only, on the local deployment over loopback. |
 | `OPN-002` | Client-supplied paths, non-linked artifacts, unavailable sources, non-local deployments, and non-loopback origins are all refused. |
 | `PRV-001` | The review interface presents an exact-version image with browser-native decoding, contained layout, focus viewing, and no DOM insertion for SVG. |

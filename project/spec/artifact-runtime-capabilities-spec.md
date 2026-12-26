@@ -1,0 +1,266 @@
+# Artifact runtime capabilities
+
+**Status:** Specified. No requirement of this document is implemented.
+**Owner:** Artifact runtime
+**Companion documents:** [Artifact runtime data](./artifact-runtime-spec.md), [Agent tools](./agent-tools-spec.md), [Conformance ledger](./conformance.yml), [Decision 0039](./decisions/0039-agent-text-tools-and-page-capabilities.md)
+
+## Outcome
+
+A page queries its documents, changes several of them together, and shows the changes of other people without a reload. With the consent of the person, it also uses names, files, a photo, a comment, a new version, and presence.
+
+This document extends [Artifact runtime data](./artifact-runtime-spec.md). The terms, the visibility gate, the consent check, the message validation, and the errors of that document apply here.
+
+## Part 1: Complete data
+
+### Query
+
+`data_query` and `POST /api/v1/artifacts/:artifactId/data/:scope/:collection/query` return the documents that match all conditions. The page uses `shared("name").query({where, orderBy, limit, cursor})`.
+
+| Field | Rule |
+| --- | --- |
+| `where` | 0 to 10 entries of `{field, op, value}`. |
+| `orderBy` | Optional `{field, direction}`. `direction` is `asc` or `desc`. The default order is the document ID. |
+| `limit`, `cursor` | The rules of a list of documents. |
+
+- `field` is a path of 1 to 4 keys, such as `["address", "city"]`. A key has 1 to 64 characters. The names `$id`, `$author`, `$createdAt`, and `$updatedAt` select a field of the document record.
+- `op` is `eq`, `ne`, `lt`, `lte`, `gt`, `gte`, `in`, `contains`, or `exists`. `in` accepts 1 to 20 values. `contains` finds a value in an array.
+- `value` is a string of up to 1,024 characters, a finite number, a Boolean, or `null`. `exists` accepts a Boolean.
+- A comparison matches only values of the same JSON type. A field that is absent matches only `exists` with `false`. This rule also applies to `ne`.
+- Numbers compare as 64-bit floating-point numbers. Strings compare by their UTF-8 bytes.
+- The order of types is `null`, `false`, `true`, numbers, and strings. Documents with an object, an array, or no value in the order field come last in both directions. The document ID decides between equal values, in ascending order.
+- A cursor belongs to one query. The server refuses it with another query.
+
+The page of results has the size limit of a list. The three databases return the same documents in the same order. A query needs the read access of the collection. No index exists, so a query reads up to all documents of the collection.
+
+### Batch
+
+`data_batch` and `POST /api/v1/artifacts/:artifactId/data/batch` apply 1 to 50 writes in one transaction. All writes succeed, or none does.
+
+- A write is `set`, `merge`, `delete`, or `replace_text`, with a scope, a collection, a document ID, and `expectedRevision`. The access rules of a single write apply to each entry.
+- Two entries of one batch cannot name the same document.
+- The values together have a maximum of 1 MiB.
+- An error has the index of the first entry that failed.
+- MCP requires `expectedRevision` for each entry and one idempotency key for the batch. The server keeps the result for 24 hours. An exact retry returns it, and does not write again. After 24 hours, the revisions prevent a second write.
+
+`replace_text` changes one string field of a document. It accepts `field`, `oldText`, and `newText`, and `oldText` must occur exactly once. MCP `data_replace_text` applies one such write.
+
+The CLI command `artifactserver data import <directory> --artifact <id> --collection <name>` writes each `.json` file of a directory as one document. The file name without its extension is the document ID. The CLI sends batches, and it reports each batch that succeeded if a later one fails. MCP accepts no path.
+
+### Path rules
+
+A version 2 declaration can use a nested collection path. A path has 1 to 3 collection names, with a document segment between them:
+
+```json
+{
+  "version": 2,
+  "data": {
+    "personal": true,
+    "collections": {
+      "boards": {"read": "member", "write": "manager"},
+      "boards/{board}/cards": {"read": "member", "write": "member"}
+    }
+  }
+}
+```
+
+- A segment in braces matches each document ID. Its name documents its use.
+- The caller names the collection with the real ID, such as `boards/roadmap/cards`.
+- One path pattern matches a collection or none does. The server refuses a declaration with two patterns that match the same path.
+- A rule does not apply to the paths below it. An undeclared path fails with `RUNTIME_NOT_DECLARED`.
+- Deletion of a document does not delete the collections below it.
+
+### Roles, rules, and use
+
+| Tool | Result |
+| --- | --- |
+| `data_rules` | The access levels of each collection, and what the caller can do in it. |
+| `data_usage` | The size and the number of documents for each shared collection, the totals for personal documents, and the limits. |
+| `data_whoami` | The visitor ID and the role of the caller. |
+
+A read, a write, or `data_rules` accepts `asRole` with `member` or `public`. The server then applies the rules of that role, and gives the same answer as it gives to such a caller. `asRole` only reduces access. A write with `asRole` is real if the lower role allows it. A manager can open Review as a member with **View as member**. Review shows this state until the manager ends it.
+
+### Rate limit and installation quota
+
+| Limit | Default | Variable |
+| --- | --- | --- |
+| Writes per minute for one principal in one artifact | 300 | `ARTIFACT_SERVER_DOCUMENT_WRITES_PER_MINUTE` |
+| Total size for the installation | 10 GiB, and 250 MiB on Cloudflare | `ARTIFACT_SERVER_DOCUMENT_INSTALLATION_LIMIT_BYTES` |
+
+- Each entry of a batch is one write. A refused write also counts.
+- A write above the rate fails with `DATA_RATE_LIMITED`, HTTP 429, a `Retry-After` header, and the page code `rate_limited`.
+- The database keeps the count of each minute, so several replicas use one limit.
+- A write above the installation quota fails with `DATA_QUOTA_EXCEEDED`. The server compares the sum of the artifact counters in the transaction of the write. Writes that run at the same time in different artifacts can exceed the limit by their own size.
+
+### Live updates
+
+Each change of a document, including a deletion, increases the revision counter of the artifact. The server stores the last revision of each collection.
+
+`GET /api/v1/artifacts/:artifactId/data/changes?after=REVISION&wait=SECONDS` returns `{revision, collections}`. `collections` names each collection with a later revision that the caller can read. It names personal collections only to their person. It contains no document.
+
+- `wait` is 0 to 25. The server answers at the first change, or when the time ends.
+- The server reads the counter once per second while a request waits. No replica needs a message from another replica.
+- The server checks the session, the consent, the visibility gate, and the declaration again before each answer. A caller that lost access gets the answer for that state, and no name of a collection.
+- Review keeps one request open for each artifact that has a watch. It stops while the browser tab is hidden, and it reads once when the tab is visible again.
+- After a failure, Review waits 1 second, and then twice as long after each new failure, up to 60 seconds.
+
+The page uses `shared("votes").watch(options, callback)`. `options` is a query. The script calls `callback` with the first result and after each change of the collection. It returns a function that ends the watch. A page has a maximum of 20 watches. An agent has no watch tool, because `data_query` with `$updatedAt` gives the changed documents.
+
+The public viewer reads `GET /api/v1/public/artifacts/:artifactId/data/changes?after=REVISION` every 10 seconds while the page is visible. This route does not wait and names only `public` collections.
+
+## Part 2: Page capabilities
+
+### Declaration and consent
+
+```json
+{
+  "version": 2,
+  "data": {"personal": false, "collections": {}},
+  "capabilities": {
+    "profile": {"email": false},
+    "downloads": {},
+    "interface": {"hide": ["share", "comments", "people"]},
+    "device": {"use": ["camera", "microphone", "motion", "speech"]},
+    "files": {"read": "member", "write": "author"},
+    "comments": {},
+    "publish": {},
+    "presence": {"topics": ["cursor"], "agent": true},
+    "projectFiles": {"artifacts": ["art_example"]}
+  }
+}
+```
+
+- Version 1 declarations stay valid, with the same meaning and the same hash.
+- In version 2, `data` and `capabilities` are optional. An absent capability is not available to the page.
+- The server refuses a capability that it does not implement. `artifact_capabilities` lists the available ones in `artifactRuntime.capabilities`.
+- Review lists each capability in the consent request, in words that describe its effect.
+- The page reads the available names from `window.artifactServer.capabilities()`. A call of another capability fails with `not_declared`.
+- Each capability call goes through the port of the page. Review does the work and uses the session of the person. The server checks each route again.
+
+Some actions need a confirmation each time. Review shows the confirmation outside the page, and it shows the exact content. The page cannot open two confirmations at once. After 3 refusals in a row, Review refuses that capability until the person opens the artifact again. A refused confirmation fails with `declined`.
+
+| Capability | Confirmation each time | Public viewer |
+| --- | --- | --- |
+| `profile` | No. The email address has its own answer. | Not available |
+| `downloads` | Yes | Available |
+| `interface` | No | Not available |
+| `device` | Yes | Not available |
+| `files` | No | Reads, if `read` is `public` |
+| `comments` | Yes | Not available |
+| `publish` | Yes | Not available |
+| `presence` | No. A message to an agent needs one. | Not available |
+| `projectFiles` | No | Not available |
+
+A capability that is not available in the public viewer fails with `access_denied` there.
+
+### Person
+
+`profile.me()` returns `{visitorId, name, role}`. `role` is `manager` or `member`. `profile.find(text)` and `profile.get(visitorIds)` return `{visitorId, name}`.
+
+- A page finds only people who accepted the current declaration of the same artifact. It does not find a person who refused, did not answer, or left the installation.
+- `find` needs at least 2 characters and returns a maximum of 20 people. `get` accepts up to 100 IDs.
+- With `email: true`, the consent request has a separate question for the email address. The person can refuse it and accept the rest. `me()` then has no `email` field. `find` and `get` never return an email address.
+- Without the capability, `whoami` continues to return only the visitor ID and the manager state.
+- MCP `data_profiles` returns the names for visitor IDs under the same rules. Its result has the notice for visitor content.
+
+### Downloads and interface
+
+`downloads.save({name, content, mediaType})` offers one file to the person. `content` is a string or a `Blob` with a maximum of 50 MiB. Review shows the name, the type, and the size. It removes path separators and control characters from the name. The saved file has the same bytes as `content`.
+
+`interface.open(panel)` opens the panel `share`, `comments`, or `people` of Review. `interface.hide` in the declaration hides the Review buttons for these panels. The page then draws its own buttons. The person can always show the Review buttons again. Review never hides the consent state, a confirmation, or the way to leave the artifact.
+
+### Device
+
+The page gets no browser permission. Review uses the device and gives the result to the page.
+
+| Call | Result |
+| --- | --- |
+| `device.takePhoto()` | One image that the person took and accepted, with a maximum of 10 MiB. |
+| `device.recordAudio({maximumSeconds})` | One recording that the person ended and accepted, with a maximum of 5 minutes. |
+| `device.listen({language})` | The text that the browser recognized. |
+| `device.watchMotion(callback)` | Movement and orientation, up to 30 times per second, until the page ends it or the person closes it. |
+| `device.request(names)` | Asks for the browser permissions before the first use. |
+
+- Review shows that the camera, the microphone, or the motion sensor is active. It ends the use when the person leaves the artifact.
+- A browser can send speech to a service of its vendor. Review states this before the first use. The Artifact Server receives no audio.
+- A call fails with `unavailable` if the browser or the device does not have the function.
+- Each content policy and permission policy of the page frame stays as it is.
+
+### Uploaded files
+
+A file belongs to the artifact, not to a version. It has a random ID, a name, a media type, a size, a SHA-256 fingerprint, the visitor ID of its author, and a time.
+
+| Limit for one artifact | Default | Cloudflare default |
+| --- | --- | --- |
+| Size of one file | 20 MiB | 20 MiB |
+| Files | 5,000 | 5,000 |
+| Total size | 1 GiB | 100 MiB |
+
+- `files.upload(blob, {name})`, `files.list({cursor})`, `files.delete(id)`, and `files.url(id)` are the page calls. The access levels of a shared collection apply to `read` and `write`.
+- The page shows a file at `/.artifactserver/files/ID` on its own content host. The content policy of the page already allows that host. The lease of the page authorizes the read, and the host stays read-only.
+- Only images, audio, video, PDF, and plain text open in the browser. The server sends each other type as a download with `application/octet-stream`. Each answer has `nosniff` and a content policy that allows no script.
+- The server refuses an SVG file with a script, an event attribute, `foreignObject`, or an external reference. The error is `FILE_REFUSED`. It does not change a file.
+- The database enforces the limits as it does for documents. A file above a limit leaves no record.
+- Deletion of a file or of the artifact ends each access to it.
+- Backups include the records and the bytes.
+
+The MCP tools are `file_upload`, `file_list`, `file_read`, `file_copy`, and `file_delete`. `file_upload` returns an upload plan with a grant, as `artifact_create_upload` does. `file_read` has the rules of `artifact_read_file`.
+
+### Comments
+
+`comments.open({element})` opens the comment field of Review. With `element`, the comment points to that element. `comments.propose({body, element})` shows a text to the person. Review stores the comment with the person as author after the person accepts it. The person can change the text first. The thread records that a page proposed it.
+
+The page cannot read, change, or resolve a comment. The result of a call is only whether a comment was stored.
+
+### Publication
+
+`publish.save({files, remove})` publishes a new version of the same artifact. It has the rules and the limits of `artifact_publish_text`, with the session of the person.
+
+- The expected version is the version that the page shows. If a newer version exists, the call fails with `conflict` and creates nothing.
+- Review shows the paths that the call adds, changes, and removes. The person can read the change before accepting it.
+- The person needs the right to publish a version. The version and its action record name the person as publisher and state that a page made the change.
+- The page cannot change its declaration, its access setting, or its tags.
+- After success, Review opens the new version.
+
+### Presence and events
+
+`presence.watch(callback)` gives the people who have the page open now, as visitor IDs. With the `profile` capability, it also gives their names. `presence.set(state)` adds a JSON object of up to 1 KiB to the person's own entry.
+
+`events.send(topic, value)` sends a JSON value of up to 4 KiB to the other open pages of the artifact. `events.on(topic, callback)` receives them. The declaration names the topics.
+
+- Presence and events use the request of the live updates. They usually arrive after about one second.
+- An entry of presence expires 30 seconds after its last renewal. An event expires after 60 seconds. The server then deletes the row.
+- An event can be lost or arrive twice. The page stores a document for something that must stay.
+- One person can send 60 events per minute in one artifact.
+- Backups and recovery checks exclude these rows.
+
+With `agent: true`, `agent.send({text})` sends a text of up to 2,000 characters to an agent that the person selects. The person confirms the text. It arrives in `dispatch_inbox` as an item of the kind `page_message`, with the person, the artifact, and the notice for page content.
+
+### Project files
+
+`projectFiles.list(artifactId)` and `projectFiles.read(artifactId, path)` read the current version of another artifact. The declaration names up to 20 artifacts of the same project.
+
+- The server uses the access of the person who has the page open. A restricted artifact answers like an unknown one.
+- The consent request names each of these artifacts that the person can read. It shows only the number of the others.
+- A read returns up to 1 MiB, and larger files need several reads.
+- The page can store what it reads in its own shared documents. The consent request states this.
+
+## Conformance
+
+| ID | Contract | Plan |
+| --- | --- | --- |
+| `RTM-008` | Give the same query results on each database. | PR 16 |
+| `RTM-009` | Apply a batch of writes completely or not at all. | PR 16 |
+| `RTM-010` | Apply nested path rules, and let a manager test a lower role. | PR 17 |
+| `RTM-011` | Limit the write rate and the size of the installation. | PR 17 |
+| `RTM-012` | Show the changes of other people without a reload. | PR 18 |
+| `RTM-013` | Add capabilities to the declaration without a change of version 1. | PR 19 |
+| `RTM-014` | Give the page the name of the person after consent. | PR 19 |
+| `RTM-015` | Save a file after a confirmation, and let the page open the panels of Review. | PR 20 |
+| `RTM-016` | Use the device through Review. | PR 21 |
+| `RTM-017` | Store uploaded files under a quota. | PR 22 |
+| `RTM-018` | Store a comment that the person accepted. | PR 23 |
+| `RTM-019` | Publish a new version from the page after a confirmation. | PR 24 |
+| `RTM-020` | Show who has the page open, and send temporary events. | PR 25 |
+| `RTM-021` | Read files of other artifacts with the access of the person. | PR 26 |
+
+Each pull request adds its MCP tools, its HTTP routes, and its bridge operations together. It also states the tests that do not run on a live deployment.

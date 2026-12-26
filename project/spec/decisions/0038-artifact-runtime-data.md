@@ -6,7 +6,8 @@
 Narrows the database exclusion in SCP-001. Artifact Server still does not
 create a database for an artifact and still does not run artifact code on the
 server. Recorded as RTM-001 through RTM-007. The contract is in the
-[artifact runtime spec](../artifact-runtime-spec.md).
+[artifact runtime spec](../artifact-runtime-spec.md). Decision 0039 replaces
+the limits on write rates, live updates, and file uploads.
 
 ## Decision
 

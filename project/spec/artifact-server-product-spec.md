@@ -13,7 +13,7 @@ The first release supports both a direct local owner and a private team on one s
 | Question | Decision |
 | --- | --- |
 | What does it publish? | Finished HTML, CSS, JavaScript, images, fonts, and other files needed by a client-side site, or one ordinary file such as an image, PDF, audio recording, video, text file, or ZIP archive. |
-| What does a user or agent select? | One actual file or one finished directory. Public API and MCP arguments do not contain raw HTML, CSS, JavaScript, Markdown, or base64-wrapped file contents. The publishing client handles the upload details. |
+| What does a user or agent select? | One actual file or one finished directory. Public API and MCP arguments do not contain raw HTML, CSS, JavaScript, Markdown, or base64-wrapped file contents. Decision 0039 adds one exception: two MCP tools accept up to 1 MiB of text files. The publishing client handles the upload details. |
 | What does it execute? | Only code that a browser can run. Artifact Server does not install packages, compile source code, run Node.js or Python for an artifact, create a database for an artifact, execute server functions, or perform server-side rendering. A page with a runtime declaration can keep JSON documents in one shared document store; see the [artifact runtime spec](./artifact-runtime-spec.md). |
 | How are files displayed? | Artifact Server sends the correct HTTP headers and lets the browser handle formats it already understands. The review interface may present an exact-version image or video through native browser elements, and renders declared Markdown files in the browser with a formatted Preview, the original Source, highlighted fenced code, Mermaid diagrams, and review comments. The first release has no other custom document renderer, media decoder, converter, thumbnail service, ZIP extractor, or syntax-highlighting interface for standalone source files. |
 | How is work organized? | One installation represents one person, team, or company. It contains projects, and every artifact belongs to one project. A new installation creates a default project. There is no organization switcher or separate Artifact Store object. |
@@ -397,7 +397,8 @@ arbitrary URL is not part of the initial release.
 
 Publishing starts from one actual file or one finished directory on the client's
 filesystem. MCP does not accept raw HTML, CSS, JavaScript, Markdown, or base64
-file contents as arguments. The primary local-file path is
+file contents as arguments. The bounded text tools of the
+[agent tools spec](./agent-tools-spec.md) are the only exception. The primary local-file path is
 `artifactserver publish <path> --project <project>`. The CLI validates
 and hashes the selected files, follows the server-issued upload plan, commits
 the result, and hides upload IDs, fingerprints, manifests, retry details, and
@@ -583,7 +584,7 @@ These items can change implementation cost or hosting viability and must be reso
 - ZIP extraction or archive browsing.
 - Server-side Markdown or document conversion, MDX execution, or syntax highlighting for standalone source files.
 - Image, PDF, audio, video, or archive comparison engines.
-- Review status, notifications, and workspace collaboration.
+- Review status, notifications for people, and workspace collaboration.
 - General-purpose source-code hosting.
 - Arbitrary add-ons that run inside Artifact Server.
 - Automatic firewall changes or a general-purpose tunnel into the customer's network. An optional connector may expose only the paired Artifact Server service.
