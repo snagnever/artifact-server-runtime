@@ -9,16 +9,26 @@ Each app has two ways to connect:
 
 ## Test status
 
-The test date is 2026-12-26, on Linux. Each app published a page, declared its data, wrote a document, and read the document. A simulated model selected the tools, so the test covers the connection and the results, not the choices of a real model.
+The test date is 2026-12-26. In each test, the app published a page, declared its data, wrote a document, and read the document.
 
-| App | Version | Local bridge | Remote server with an API key | Browser sign-in |
-| --- | --- | --- | --- | --- |
-| Claude Code | 2.1.358 | Passed | Passed | Not tested |
-| Codex CLI | 0.180.0 | Passed | Passed | Not tested |
-| OpenCode | 1.19.6 | Passed | Passed | Not tested |
-| Claude Desktop | None | Not tested | Not tested | Not tested |
+With a simulated model on Linux, which covers the connection and the results but not the choices of a real model:
 
-The remote server of the test used HTTP on the same computer. The instructions for Claude Desktop come from its public documentation.
+| App | Version | Local bridge | Remote server with an API key |
+| --- | --- | --- | --- |
+| Claude Code | 2.1.358 | Passed | Passed |
+| Codex CLI | 0.180.0 | Passed | Passed |
+| OpenCode 1 | 1.19.6 | Passed | Passed |
+| OpenCode 2 | 2.6.7 | Passed | Passed |
+
+With a real model on macOS, through the local bridge:
+
+| App | Version | Tools | Page in Chrome |
+| --- | --- | --- | --- |
+| Claude Code | 2.1.353 | Passed | Showed the document |
+| Codex CLI | 0.154.0 | Passed | Did not show the document, because of an error in the script that the model wrote |
+| OpenCode 2 | 2.6.7 | Passed | Showed the document |
+
+Not tested: Claude Desktop as an MCP client, browser sign-in, and Windows. The remote server of the test used HTTP on the same computer. The instructions for Claude Desktop come from its public documentation.
 
 ## Claude Code
 
@@ -69,7 +79,7 @@ Limits:
 
 ## OpenCode
 
-`artifactserver connect` does not support OpenCode. Use the command of OpenCode.
+`artifactserver connect` does not support OpenCode. Use the command of OpenCode. It writes the configuration format of the installed version. In OpenCode 2, add `--global` after the name, or the command writes to the project in the current directory. If its background service already runs, use `opencode service restart` afterwards.
 
 Local bridge:
 
@@ -88,7 +98,7 @@ If the server offers browser sign-in, omit `--header` and use `opencode mcp auth
 
 Limits:
 
-- OpenCode 1.19.6 gives the model the description of every tool in each request, about 110,000 characters. To hide tools that you do not use, set them to `false` in `opencode.json`:
+- OpenCode 1 gives the model the description of every tool in each request, about 110,000 characters. To hide tools that you do not use, set them to `false` in `opencode.json`:
 
   ```json
   {
@@ -99,7 +109,8 @@ Limits:
   }
   ```
 
-- OpenCode gives the model only the text of a result. Artifact Server puts the complete data in that text. An older server gives the IDs of a publication only inside its links, and it does not give the complete result of `artifact_capabilities`. Update the server if the agent cannot find an ID.
+- OpenCode 2 uses Code Mode: the model writes a short script that calls the tools and gets the structured content. In one script, the model can publish, declare the data, and write a document.
+- OpenCode 1 gives the model only the text of a result. Artifact Server puts the complete data in that text. An older server gives the IDs of a publication only inside its links, and it does not give the complete result of `artifact_capabilities`. Update the server if the agent cannot find an ID.
 - The [OpenCode extension](../integrations/opencode/README.md) sends review comments to a session. It is separate from this connection.
 
 ## Claude Desktop
@@ -151,4 +162,4 @@ shared data. Declare the data, write one note, read it, and give me the
 review link.
 ```
 
-Open the review link, select **Allow**, and check that the page shows the note. If the local bridge does not answer, run `artifactserver doctor`.
+Open the review link in your usual browser, select **Allow**, and check that the page shows the note. In the test, the built-in browser of Claude Desktop 20.3155.1 did not run the data script of the page. If the local bridge does not answer, run `artifactserver doctor`.
