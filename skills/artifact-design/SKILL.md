@@ -1,0 +1,32 @@
+---
+name: artifact-design
+description: Design and check a web page for Artifact Server. Use before you write or restyle an HTML page that will be published with Artifact Server, such as a report, a dashboard, a poll, or a landing page. Do not use for the user interface of an application, or for files that are not pages.
+---
+
+# Pages for Artifact Server
+
+These guides help you write a page that works in Artifact Server and looks made
+for its subject. The MCP tool `artifact_guide` returns the same texts. If you
+have both, read them one time only.
+
+Read only the guides that you need:
+
+| Guide | Read it |
+| --- | --- |
+| [pages](references/pages.md) | Before you write any page. It says what a page can load and what Review blocks. |
+| [design](references/design.md) | Before you choose colors, type, and layout, or restyle a page. |
+| [check](references/check.md) | After you publish, before you give the link to the user. |
+
+To publish the page, use the `artifact-server` skill or the MCP tools of
+Artifact Server.
+
+## Order of priority
+
+1. The request of the user.
+2. The design system of the project of the user.
+3. Your own choices, with these guides.
+
+Write the page in the language of the user, unless the user asks for another
+language. These guides are in English only for you.
+
+The guides `design` and `check` contain adapted text. See [NOTICE.md](NOTICE.md).

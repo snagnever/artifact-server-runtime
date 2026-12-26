@@ -318,6 +318,7 @@ Start with a small, explicit tool surface:
 | Tool | Purpose |
 | --- | --- |
 | `artifact_capabilities` | Report the upload workflow, deployment mode, sharing settings, and current limits. |
+| `artifact_guide` | Return one short guide for the author of a page, or the list of guides. |
 | `artifact_list` | Find artifacts the current principal may access, by name, tag, folder, or pin. |
 | `artifact_get` | Read artifact metadata, the current immutable version, its complete manifest, its exact full-screen Review link, its runtime declaration, and its use of the document quota. |
 | `artifact_open` | Return the exact full-screen Review link and raw content link for the selected artifact and exact version when requested. The client opens them on the user's computer and prefers Review for human handoff. |

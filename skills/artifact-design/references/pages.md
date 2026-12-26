@@ -1,0 +1,63 @@
+# Pages: what works in Artifact Server
+
+## Shape of a page
+
+- Publish one complete HTML file, or a directory with `index.html` and its files. Write the doctype, `lang`, a character set, a `viewport` meta element, and a specific `<title>`.
+- Put styles and scripts in the HTML, or in files of the same version. Use relative paths such as `css/site.css`.
+- `artifact_publish_text` takes text files that you write, up to 1 MiB in one call. Send images, fonts, and other binary files with `artifact_create_upload`.
+- Use plain HTML, CSS, and JavaScript if they are sufficient. For a framework or a chart library, build the page first and publish the result.
+
+## What a page can load
+
+| Resource | Rule |
+| --- | --- |
+| Scripts and styles | Only inline or from files of the same version. A script or a stylesheet of another host, such as a CDN, is blocked. |
+| Fonts | Publish the font file with the page and use `@font-face`, or use system fonts. The stylesheet of Google Fonts is blocked. |
+| Images, video, and audio | Publish the files with the page, or use `data:` and `blob:`. A page with a runtime declaration cannot load them from another host. |
+| Requests | `fetch` reads only files of the same version, such as `data.json`. A request to another host is blocked. |
+
+The user sees no message when a resource is blocked. The page only looks wrong.
+
+## What does not work in Review
+
+Review shows the page in a frame without an origin. Do not depend on these functions:
+
+- **`localStorage`, `sessionStorage`, `indexedDB`, and cookies.** They cause an error that stops the script. To keep data, use the runtime of the server.
+- **`alert`, `confirm`, and `prompt`.** Use `<dialog>` or a message in the page.
+- **Forms.** A form is not submitted, and its `submit` event does not occur. Put `type="button"` on each button and use its `click` event.
+- **Links to other sites.** A link with `target="_blank"` does nothing, and a link without it replaces the page with an error. Show the complete address as text, so that the person can copy it.
+- **`history.pushState`.** Use `#name` links for sections. These links work.
+- **`navigator.clipboard`.** Select the text and call `document.execCommand("copy")` in a click handler.
+- **Camera, microphone, and location.** Use the capabilities of the runtime, if the server has them.
+- **Reading a canvas after you draw an image file on it.** Use a `data:` image if the page must export the canvas.
+- **Downloads.** Use the `downloads` capability of the runtime.
+
+A link to another page of the same version works, but only the first page has the runtime. Keep a page with data in one file.
+
+## Shared data
+
+A page can keep votes, answers, tasks, or notes on the server:
+
+1. Call `artifact_capabilities` and read `artifactRuntime.bridge`. It has the complete script interface and its rules.
+2. Load `<script src="/.artifactserver/runtime.js"></script>` before your script.
+3. Publish the page with review mode `interact`.
+4. Call `artifact_set_runtime` immediately after the publication.
+
+Design each state: before the person allows the data, while the page loads, without documents, after an error, and for a person who can only read. Never show invented values as if they were stored data.
+
+## Review mode
+
+- `annotate` is for reading: a click on the page starts a comment. Use it for a report or a proposal.
+- `interact` is for using: a click operates the page. Use it for a poll, a form, a game, or a dashboard with filters.
+
+## Readers
+
+- A new artifact is for signed-in members of the installation. If the readers are other people, tell the user that they cannot open it yet. Make a public link only when the user asks for it.
+- Review shows a toolbar over the bottom center of the page. Do not put a fixed control there, and leave some empty space at the end of the page.
+
+## Content
+
+- Put the text of the page in the HTML. A reviewer can then select it for a comment, and an agent can change it with `artifact_edit_text`.
+- Show all content without an animation or a scroll event that must first occur.
+- Do not put credentials, private addresses, or personal data in the page. Each person with the link can read its source.
+- A new version replaces the page at the same artifact link and keeps the comments. Do not publish a second artifact for a correction.

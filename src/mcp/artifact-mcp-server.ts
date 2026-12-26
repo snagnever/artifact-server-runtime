@@ -148,6 +148,7 @@ import {
   libraryCapability,
   registerArtifactLibraryTools,
 } from "./artifact-library-tools.js";
+import {registerArtifactGuideTool} from "./artifact-guide-tool.js";
 import {registerArtifactTextTools, textFileCapability} from "./artifact-text-tools.js";
 import {serverInstructions} from "./server-instructions.js";
 import type {ToolGroupContext} from "./tool-group.js";
@@ -1510,6 +1511,7 @@ export function createArtifactMcpServer(
     register: registerNudgedTool,
     run: (effect) => runMcpApplicationEffect(dependencies, effect),
   };
+  registerArtifactGuideTool(toolGroup);
   registerArtifactTextTools(toolGroup);
   registerArtifactFileTools(toolGroup);
   registerArtifactLibraryTools(toolGroup);

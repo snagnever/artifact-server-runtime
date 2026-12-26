@@ -203,6 +203,7 @@ describe("modern MCP HTTP", () => {
       "artifact_diff",
       "artifact_create_upload",
       "artifact_commit_upload",
+      "artifact_guide",
       "artifact_publish_text",
       "artifact_edit_text",
       "artifact_read_file",
