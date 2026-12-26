@@ -130,9 +130,9 @@ test.describe("Publication by a page", () => {
   const versions = async (published: PublishResponse) =>
     (await read(published, "/versions", versionsSchema)).versions.map(({version}) => version);
 
-  test("RTM-019-B: a page saves an edited list as a new version after the person reads the change, and Review opens it with the person as publisher", async () => {
+  test("RTM-019-B: a page saves an edited list as a new version after the person reads the change, and Review opens it with the person as publisher", async ({browser}) => {
     const {page} = fixture;
-    const published = await pages.publish(files, declaration);
+    const published = await pages.publish(files, declaration, "public_link");
     const preview = await pages.open(published);
     const click = (name: string) => preview.getByRole("button", {exact: true, name}).click();
     const confirmation = page.getByRole("region", {name: "Confirmation"});
@@ -161,6 +161,18 @@ test.describe("Publication by a page", () => {
       publisherPrincipalId: ana.actor.id,
     });
     await expect.poll(() => new URL(page.url()).searchParams.get("version")).toBe(second?.id);
+
+    // A person without an account reads the new list, and cannot publish.
+    const visitor = await browser.newContext();
+    try {
+      const viewer = await visitor.newPage();
+      await viewer.goto(`${fixture.server.baseUrl}/view/${published.artifact.id}`);
+      await expect(viewer.getByRole("listitem")).toHaveText(["Milk", "Bread \u202Edaerb"]);
+      await viewer.getByRole("button", {exact: true, name: "Save"}).click();
+      await expect(viewer.locator("#result")).toHaveText('1 "Error: unavailable"');
+    } finally {
+      await visitor.close();
+    }
 
     // The consent applies to the declaration, so Review does not ask again.
     await click("Reorganize");
