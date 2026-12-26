@@ -115,7 +115,7 @@ export function registerArtifactTextTools(context: ToolGroupContext): void {
     {
       title: "Edit a text file",
       description:
-        "Change exact passages of one text file of the current version and publish the result as a new version. Read the file with artifact_read_file first, unless you know its exact text. Each oldText must occur exactly once in the file, so include enough text around the change. The edits apply in order, and each one sees the result of the edits before it. An empty newText deletes the passage. If one edit fails, nothing changes. All other files and bytes stay the same.",
+        "Change exact passages of one text file of the current version and publish the result as a new version. Read the file with artifact_read_file first, unless you know its exact text. Each oldText must occur exactly once in the file, so include enough text around the change. The edits apply in order, and each one sees the result of the edits before it. An empty newText deletes the passage. If one edit fails, nothing changes. All other files and bytes stay the same, and the name of the artifact does not change.",
       inputSchema: z.object({
         artifactId: artifactIdSchema,
         edits: z.array(z.object({

@@ -161,7 +161,7 @@ Every successful publication returns structured data and a short text summary.
 }
 ```
 
-The server instructions tell the agent to share `links.review` first. This link opens the exact version full screen with comments.
+The server sends the agent short instructions of at most 2,000 characters. The description of each tool has the rules for that tool. The instructions tell the agent to share `links.review` first. This link opens the exact version full screen with comments.
 
 `links.artifact` follows the current version. `links.version` opens the immutable raw artifact without the Artifact Server interface.
 

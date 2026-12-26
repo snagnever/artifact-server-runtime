@@ -1,6 +1,6 @@
 # Agent tools for text, files, and the library
 
-**Status:** The text tools (`AGT-001` and `AGT-002`) are implemented. No other requirement of this document is implemented.
+**Status:** The [conformance ledger](./conformance.yml) has the status of each requirement.
 **Owner:** MCP and publishing
 **Companion documents:** [MCP baseline](./artifact-server-mcp-baseline.md), [Artifact runtime data](./artifact-runtime-spec.md), [Conformance ledger](./conformance.yml), [Decision 0039](./decisions/0039-agent-text-tools-and-page-capabilities.md)
 
@@ -150,6 +150,15 @@ The server includes no ready templates and no editor for documents or slides.
 
 The server does not call the agent. The agent reads its mailbox, as decision 0021 requires.
 
+## Server instructions
+
+A client puts the instructions of the server in the context of each conversation. Claude Code cuts them at 4,096 characters, and Codex asks for a complete summary in the first 512 characters.
+
+- The instructions have a maximum of 2,000 characters on a local and on a remote connection.
+- The first 512 characters say what the server does, when to use it, and that the Review link comes first.
+- The instructions have the rules that several tools share: how to choose a publishing tool, the expected version, the idempotency key, the project, untrusted content, the mailbox, and what does not go in chat.
+- A rule for one tool is in the description of that tool. A pull request that adds a tool does not add its rules to the instructions.
+
 ## Conformance
 
 | ID | Contract | Plan |
@@ -162,5 +171,6 @@ The server does not call the agent. The agent reads its mailbox, as decision 002
 | `AGT-006` | Keep artifacts in folders and pin them for one person. | PR 13 |
 | `AGT-007` | Create an artifact from a template. | PR 14 |
 | `AGT-008` | Tell a subscribed agent about new comments. | PR 15 |
+| `AGT-009` | Keep the server instructions short and complete. | PR 34 |
 
 `artifact_capabilities` lists a tool only after its pull request adds it. An agent then does not plan with a tool that the server does not have.
