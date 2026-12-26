@@ -4,7 +4,7 @@ Correct HTML can still look wrong. Look at the published version, because Review
 
 ## With a browser
 
-1. Publish the page and open the Review link. If Review asks you to sign in, use `artifact_open` and open its `browserUrl`. The address works one time: keep the same browser context, or call `artifact_open` again. `links.version` needs a sign-in too. It shows the raw page, so it does not show the limits of Review and has no stored data. Do not give this address to the user.
+1. Publish the page and open the Review link. If Review asks you to sign in, use `artifact_open` and open its `browserUrl`. The address works one time: keep the same browser context, or call `artifact_open` again. It opens the raw page, which does not have the limits of Review and has no stored data. Do not give this address to the user. `links.version` also needs a sign-in.
 2. Wait until the page is ready: wait for an element or a text of the page, not for a fixed time.
 3. Capture an image at these three settings, and look at each image:
    - 1280 px wide, light theme
@@ -13,7 +13,8 @@ Correct HTML can still look wrong. Look at the published version, because Review
 4. Read the browser console. A blocked script, font, or image appears there. One 401 message of Review itself is normal without a session.
 5. Use each control one time: buttons, filters, tabs, and links to sections. Use the Tab key to reach them.
 6. For a page with data, check the first visit, the state without documents, and a stored change after you open the page again.
-7. Correct the page, publish a new version, and look again at what you changed.
+7. If people will print the page, look at it with `page.emulateMedia({media: "print"})` or in a PDF.
+8. Correct the page, publish a new version, and look again at what you changed.
 
 Look for these problems in the images:
 

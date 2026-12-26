@@ -12,6 +12,7 @@ import {tmpdir} from "node:os";
 import path from "node:path";
 
 import {Client} from "@modelcontextprotocol/client";
+import {SkillsClient} from "@modelcontextprotocol/client/ext/skills";
 import {StdioClientTransport} from "@modelcontextprotocol/client/stdio";
 import {afterEach, describe, expect, test} from "vitest";
 import {z} from "zod";
@@ -88,6 +89,9 @@ describe("local MCP onboarding", {timeout: testTimeoutMilliseconds}, () => {
       name: "artifact_capabilities",
     });
     expect(capabilities.isError).not.toBe(true);
+    // The bridge forwards the skills extension of the local service.
+    const {skills} = await new SkillsClient(first.client).list();
+    expect(skills.map(({uri}) => uri)).toEqual(["skill://artifact-design/SKILL.md"]);
     await first.client.close();
 
     const serviceRecord = serviceRecordSchema.parse(JSON.parse(await readFile(
