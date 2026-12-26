@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import type { DocumentValue, JsonValue } from "@/page-runtime/protocol";
+
 const accessSettingSchema = z.enum(["account_required", "public_link", "restricted"]);
 const reviewModeSchema = z.enum(["annotate", "interact"]);
 const membershipRoleSchema = z.enum(["administrator", "member"]);
@@ -724,6 +726,55 @@ const issuedKeySchema = z.object({
 
 export type IssuedApiKey = z.infer<typeof issuedKeySchema>;
 
+const runtimeAccessSchema = z.object({
+  read: z.enum(["public", "member", "manager"]),
+  write: z.enum(["member", "author", "manager"]),
+});
+
+const artifactRuntimeSchema = z.object({
+  consent: z.enum(["granted", "not_required", "refused", "required"]),
+  declaration: z.object({
+    data: z.object({
+      collections: z.record(z.string(), runtimeAccessSchema),
+      personal: z.boolean().default(false),
+    }),
+  }).nullable(),
+  declarationHash: z.string().nullable(),
+  viewer: z.object({
+    manager: z.boolean(),
+    visitorId: z.string().nullable(),
+  }),
+});
+
+/** The runtime declaration of an artifact, and the answer of this person. */
+export type ArtifactRuntime = z.infer<typeof artifactRuntimeSchema>;
+export type RuntimeAccess = z.infer<typeof runtimeAccessSchema>;
+
+const documentSchema = z.object({
+  author: z.string(),
+  collection: z.string(),
+  createdAt: z.string(),
+  id: z.string(),
+  revision: z.number(),
+  updatedAt: z.string(),
+  // The server validated the value. A schema for JSON would drop a `__proto__`
+  // member and recurse into any depth.
+  value: z.custom<DocumentValue>((value) => value !== undefined),
+});
+
+/** Selects one collection of an artifact. */
+export interface CollectionTarget {
+  readonly artifactId: string;
+  readonly collection: string;
+  readonly projectId: string;
+  readonly scope: "personal" | "shared";
+}
+
+/** Selects one document of an artifact. */
+export interface DocumentTarget extends CollectionTarget {
+  readonly documentId: string;
+}
+
 export class ApiError extends Error {
   readonly code: string;
   readonly status: number;
@@ -851,6 +902,14 @@ async function requestNoContent(path: string, init: RequestInit): Promise<void> 
 
 function projectQuery(projectId: string): string {
   return `projectId=${encodeURIComponent(projectId)}`;
+}
+
+function collectionPath({artifactId, collection, scope}: CollectionTarget): string {
+  return `/api/v1/artifacts/${encodeURIComponent(artifactId)}/data/${scope}/${encodeURIComponent(collection)}`;
+}
+
+function documentUrl(target: DocumentTarget): string {
+  return `${collectionPath(target)}/${encodeURIComponent(target.documentId)}?${projectQuery(target.projectId)}`;
 }
 
 function versionAssetUrl(
@@ -1436,6 +1495,62 @@ export const api = {
       ),
       headers: mutationHeaders(),
       method: "POST",
+    },
+  ),
+  artifactRuntime: (projectId: string, artifactId: string) => request(
+    artifactRuntimeSchema,
+    `/api/v1/artifacts/${encodeURIComponent(artifactId)}/runtime?${projectQuery(projectId)}`,
+  ),
+  answerDataConsent: (
+    projectId: string,
+    artifactId: string,
+    declarationHash: string,
+    granted: boolean,
+  ) => request(
+    z.object({declarationHash: z.string()}),
+    `/api/v1/artifacts/${encodeURIComponent(artifactId)}/runtime/consent?${projectQuery(projectId)}`,
+    {
+      body: JSON.stringify({declarationHash, granted}),
+      headers: mutationHeaders(),
+      method: "PUT",
+    },
+  ),
+  documents: (
+    target: CollectionTarget,
+    page: {readonly cursor?: string | undefined; readonly limit?: number | undefined},
+  ) => {
+    const query = new URLSearchParams();
+    if (page.cursor !== undefined) query.set("cursor", page.cursor);
+    if (page.limit !== undefined) query.set("limit", String(page.limit));
+    return request(
+      z.object({documents: z.array(documentSchema), nextCursor: z.string().nullable()}),
+      `${collectionPath(target)}?${query}&${projectQuery(target.projectId)}`,
+    );
+  },
+  document: (target: DocumentTarget) => request(documentSchema, documentUrl(target)),
+  writeDocument: (
+    target: DocumentTarget,
+    mode: "merge" | "set",
+    input: {readonly expectedRevision?: number | undefined; readonly value: JsonValue},
+  ) => request(
+    documentSchema.pick({collection: true, id: true, revision: true, updatedAt: true}),
+    documentUrl(target),
+    {
+      body: JSON.stringify(input),
+      headers: mutationHeaders(),
+      method: mode === "merge" ? "PATCH" : "PUT",
+    },
+  ),
+  deleteDocument: (
+    target: DocumentTarget,
+    input: {readonly expectedRevision?: number | undefined},
+  ) => request(
+    z.object({existed: z.boolean()}),
+    documentUrl(target),
+    {
+      body: JSON.stringify(input),
+      headers: mutationHeaders(),
+      method: "DELETE",
     },
   ),
 };

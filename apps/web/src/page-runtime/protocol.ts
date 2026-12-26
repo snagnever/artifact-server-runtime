@@ -1,0 +1,102 @@
+/*
+ * The bridge protocol between a published page and Review. The page script
+ * bundles this file, so it has no dependency.
+ */
+
+/** The message that offers one port to the review frame. */
+export const connectMessageType = "artifact-server-runtime-connect";
+
+/** The version of the bridge protocol. */
+export const bridgeProtocolVersion = 1;
+
+/**
+ * The name of the `<meta>` element that gives a page its connection key. The
+ * review frame adds it only to the document that it mounts, so a page that the
+ * preview navigates to has no key.
+ */
+export const connectionKeyMetaName = "artifact-server-runtime";
+
+/** The largest number of requests that a page can have open. */
+export const maximumOpenRequests = 32;
+
+/** The largest request, as UTF-8 JSON. */
+export const maximumRequestBytes = 300 * 1024;
+
+/** Every reason that a page can learn for a failed request. */
+export type PageErrorCode =
+  | "access_denied"
+  | "conflict"
+  | "consent_required"
+  | "failed"
+  | "invalid_request"
+  | "not_declared"
+  | "not_found"
+  | "quota_exceeded"
+  | "too_large"
+  | "unavailable";
+
+/** The first message on a port: Review accepted or refused it. */
+export interface ConnectionAnswer {
+  readonly type: "ready" | "refused";
+}
+
+/** Any JSON value. */
+export type JsonValue =
+  | boolean
+  | null
+  | number
+  | string
+  | readonly JsonValue[]
+  | {readonly [name: string]: JsonValue};
+
+/** The value of one document. */
+export type DocumentValue = Readonly<Record<string, JsonValue>>;
+
+/** One document as a page receives it. `author` is a visitor ID. */
+export interface PageDocument {
+  readonly author: string;
+  readonly collection: string;
+  readonly createdAt: string;
+  readonly id: string;
+  readonly revision: number;
+  readonly updatedAt: string;
+  readonly value: DocumentValue;
+}
+
+/** What each operation returns to the page. */
+export type PageResult =
+  | PageDocument
+  | Pick<PageDocument, "collection" | "id" | "revision" | "updatedAt">
+  | {readonly documents: readonly PageDocument[]; readonly nextCursor: string | null}
+  | {readonly existed: boolean}
+  | {readonly manager: boolean; readonly visitorId: string | null};
+
+/** One request without its ID. */
+export type PageOperation =
+  | {readonly operation: "whoami"}
+  | {
+    readonly collection: string;
+    readonly cursor?: string | undefined;
+    readonly documentId?: string;
+    readonly expectedRevision?: number | undefined;
+    readonly limit?: number | undefined;
+    readonly operation: "delete" | "get" | "list" | "merge" | "set";
+    readonly scope: "personal" | "shared";
+    readonly value?: JsonValue;
+  };
+
+/** The answer to one request. */
+export type PageResponse =
+  | {readonly id: number; readonly ok: true; readonly value: PageResult}
+  | {
+    readonly error: {readonly code: PageErrorCode};
+    readonly id: number;
+    readonly ok: false;
+  };
+
+/** Refuse one port, so that its page does not wait for an answer. */
+export function refusePort(port: MessagePort): void {
+  const answer: ConnectionAnswer = {type: "refused"};
+  port.postMessage(answer);
+  port.close();
+}

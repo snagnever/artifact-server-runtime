@@ -1,3 +1,5 @@
+import { connectionKeyMetaName } from "@/page-runtime/protocol";
+
 import { installFragmentLinks } from "./fragment-links.ts";
 
 /**
@@ -17,10 +19,17 @@ const resourceUrlAttributes = [
   ["object[data]", "data"],
 ] as const;
 
-/** Return `html` with a `<base href>` in place, or unchanged when it cannot be. */
-export function withBaseHref(html: string, baseHref: string | null): string {
+/**
+ * Return `html` with a `<base href>` in place, or unchanged when it cannot be.
+ * A connection key lets the page script connect to Review.
+ */
+export function withBaseHref(
+  html: string,
+  baseHref: string | null,
+  connectionKey: string | null,
+): string {
   if (baseHref === null || !absoluteHttpUrl.test(baseHref)) return html;
-  return withResolvedDocumentResources(html, baseHref);
+  return withResolvedDocumentResources(html, baseHref, connectionKey);
 }
 
 /**
@@ -32,11 +41,22 @@ export function withBaseHref(html: string, baseHref: string | null): string {
  * anything. It makes eager resource attributes absolute up front, while the
  * base element still governs CSS, modules, runtime fetches, and navigation.
  */
-function withResolvedDocumentResources(html: string, baseHref: string): string {
+function withResolvedDocumentResources(
+  html: string,
+  baseHref: string,
+  connectionKey: string | null,
+): string {
   const parsed = new DOMParser().parseFromString(html, "text/html");
   const base = parsed.createElement("base");
   base.href = baseHref;
   parsed.head.prepend(base);
+  if (connectionKey !== null) {
+    // The page script reads the first element with this name.
+    const meta = parsed.createElement("meta");
+    meta.name = connectionKeyMetaName;
+    meta.content = connectionKey;
+    parsed.head.prepend(meta);
+  }
   for (const [selector, attribute] of resourceUrlAttributes) {
     for (const element of parsed.querySelectorAll(selector)) {
       const value = element.getAttribute(attribute);

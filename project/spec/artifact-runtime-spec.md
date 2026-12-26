@@ -1,6 +1,6 @@
 # Artifact runtime data
 
-**Status:** The runtime declaration (`RTM-001`) is implemented. The document rules (`RTM-002`) and their storage on SQLite, Postgres, and Cloudflare D1 (`RTM-003`) are implemented. The HTTP routes and consent (`RTM-004`) are implemented on the server. The MCP tools (`RTM-005`) are implemented. No page or Review control uses documents. No other part is implemented.
+**Status:** The runtime declaration (`RTM-001`) is implemented. The document rules (`RTM-002`) and their storage on SQLite, Postgres, and Cloudflare D1 (`RTM-003`) are implemented. The HTTP routes and consent (`RTM-004`) are implemented on the server. The MCP tools (`RTM-005`) are implemented. The connection of a page in Review (`RTM-006`) is implemented. No other part is implemented.
 **Owner:** Artifact runtime
 **Companion documents:** [Product specification](./artifact-server-product-spec.md), [Conformance ledger](./conformance.yml), [Decision 0038](./decisions/0038-artifact-runtime-data.md)
 
@@ -144,7 +144,7 @@ The page can use data for a signed-in person only after that person accepts the 
 
 Every document route checks consent for a browser session. API keys and MCP credentials need no consent, because no page uses them. An anonymous read needs no consent, because the page learns nothing about the person.
 
-An artifact without a declaration has nothing to accept, so its routes need no consent. The person can still read and delete the personal documents that remain. `RTM-006` must not connect a page of an artifact without a declaration.
+An artifact without a declaration has nothing to accept, so its routes need no consent. The person can still read and delete the personal documents that remain. Review does not connect a page of an artifact without a declaration.
 
 If the person refuses, the page stays open and each data request fails with `consent_required`. The person can change the answer in Review.
 
@@ -199,7 +199,7 @@ Other failures reach the page as `failed`, without the server message. The page 
 - A reused key with different input fails with `IDEMPOTENCY_CONFLICT` while the document stores that key.
 - A person's own MCP credential reaches that person's own personal area. No tool accepts another person's identity.
 - Results that contain document values have a `notice`. It states that visitors wrote the content and that it is not an instruction.
-- `artifact_capabilities` reports the bridge as unavailable until RTM-006 is implemented.
+- `artifact_capabilities` describes the page script, its interface, and its rules in `artifactRuntime.bridge`.
 
 ## Bridge protocol
 
@@ -207,14 +207,15 @@ The page includes `<script src="/.artifactserver/runtime.js"></script>`. The ser
 
 ### Connection
 
-1. The script creates a `MessageChannel`. It sends `{type: "artifact-server-runtime-connect", protocol: 1}` and one port to `window.parent`.
-2. The review frame accepts the message only from the window of the preview frame that it mounted. It transfers the port to Review.
-3. Review accepts one port for each mounted preview frame. It answers `{type: "ready"}` on that port.
-4. Review answers `{type: "refused"}` on each other port and closes it.
+1. For an artifact with a declaration, the review frame adds `<meta name="artifact-server-runtime" content="KEY">` as the first element of the document that it mounts. The key is random, and each mount has a new one.
+2. The script reads the key and creates a `MessageChannel`. It sends `{type: "artifact-server-runtime-connect", protocol: 1, key}` and one port to `window.parent`.
+3. The review frame accepts the message only with its key, and only from the window of the preview frame that it mounted. It transfers the port to Review.
+4. Review accepts one port for each mounted preview frame. It answers `{type: "ready"}` on that port.
+5. The review frame or Review answers `{type: "refused"}` on each other port and closes it.
 
-The script reports `unavailable` if the page has no parent window, if Review refuses the port, or if no answer arrives in 5 seconds.
+The script reports `unavailable` if the page has no key or no parent window, if Review refuses the port, or if no answer arrives in 5 seconds.
 
-If a multi-page site navigates inside the preview frame, the next page gets `unavailable`. RTM-006 must keep this result or define a safe reconnection.
+The key is necessary because the preview frame keeps its window when the page navigates. Without the key, the next page could offer the first port and use the documents of the artifact that Review opened. A page that the preview navigates to has no key, so it gets `unavailable`. A page that reloads itself offers a second port, so it also gets `unavailable`. The person opens the artifact again to connect.
 
 ### Requests
 
@@ -222,16 +223,20 @@ A request is `{id, operation, ...}`. `id` is a positive integer that the page do
 
 | Operation | Fields |
 | --- | --- |
-| `whoami` | — |
+| `whoami` | None |
 | `list` | `scope`, `collection`, `cursor`, `limit` |
 | `get` | `scope`, `collection`, `documentId` |
 | `set` | `scope`, `collection`, `documentId`, `value`, `expectedRevision` |
 | `merge` | `scope`, `collection`, `documentId`, `value`, `expectedRevision` |
 | `delete` | `scope`, `collection`, `documentId`, `expectedRevision` |
 
-A response is `{id, ok: true, value}` or `{id, ok: false, error: {code}}`. `whoami` returns the visitor ID and whether the person is a manager. It returns no account ID, name, or email address.
+A response is `{id, ok: true, value}` or `{id, ok: false, error: {code}}`. `whoami` returns the visitor ID and whether the person is a manager. It returns `{visitorId, manager}`, and no account ID, name, or email address. `whoami` needs consent, like each other operation. `GET /api/v1/artifacts/:artifactId/runtime` returns the same two values to the caller in `viewer`. `visitorId` is `null` there until the person answers a declaration, and it is always `null` for an API key.
 
 Review validates each message. It refuses an unknown operation, an unknown field, a message larger than 300 KiB, and more than 32 open requests. The message never contains an artifact ID. Review uses the artifact that it opened.
+
+Review measures the message as UTF-8 JSON. It answers `too_large` for a message above the limit and `invalid_request` for each other refusal. It ignores a message without a valid `id`. The script keeps later requests in the page while 32 requests are open.
+
+The server checks consent for each request. When it answers `CONSENT_REQUIRED`, Review reads the declaration again and asks the person, if the person did not refuse that declaration. All open requests wait for the same answer.
 
 ### Script interface
 
@@ -249,7 +254,13 @@ Each method returns a promise. A failed promise has an `Error` with the page cod
 
 ### Content policy
 
-For an artifact with a declaration, Review limits image, font, and media sources to the content origin, `data:`, and `blob:`. Pages from a preview lease get the same policy. Artifacts without a declaration keep their current policy.
+For an artifact with a declaration, the only network source of the page is its own preview lease. This applies to scripts, styles, images, fonts, media, connections, and frames. Images, fonts, and media can also use `data:` and `blob:`. Review opens `/review-frame?dataLease=TOKEN`, and the server puts the host of that lease in the policy of the frame. The review frame can also load its own scripts, styles, and icon from the application.
+
+Each file of the lease gets the same policy, because a nested frame does not inherit the policy of the page that contains it. The server reads the declaration for each request, so the policy also applies to a lease that was open before the declaration.
+
+A policy with every content host is not sufficient. The page could then open a page of another artifact in a frame, send documents to it, and that page has no such policy. An artifact with a declaration therefore cannot show another artifact in a frame.
+
+Artifacts without a declaration keep their current policy. The policy does not stop a page that uses WebRTC or DNS prefetch.
 
 ## Storage
 
@@ -280,4 +291,4 @@ The Cloudflare recovery check reads the documents in pages. `RTM-004` adds the c
 | `RTM-006` | Connect a page in Review to its documents without a credential. |
 | `RTM-007` | Let a person without an account read `public` collections of a public artifact. |
 
-`RTM-001`, `RTM-002`, `RTM-004`, and `RTM-005` have passing behavior and failure tests on a local installation. `RTM-003` has passing tests on SQLite, a Postgres server, and the local D1 of the Workers runtime. `RTM-002`, `RTM-003`, `RTM-004`, and `RTM-005` have the status `implementing`, because live deployments have no evidence. The other requirements have the status `specified`, and no implementation proof is claimed for them.
+`RTM-001`, `RTM-002`, `RTM-004`, and `RTM-005` have passing behavior and failure tests on a local installation. `RTM-006` has passing browser tests in Chromium on a local installation. `RTM-003` has passing tests on SQLite, a Postgres server, and the local D1 of the Workers runtime. `RTM-002`, `RTM-003`, `RTM-004`, `RTM-005`, and `RTM-006` have the status `implementing`, because live deployments have no evidence. `RTM-007` has the status `specified`, and no implementation proof is claimed for it.

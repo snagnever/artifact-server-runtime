@@ -5419,7 +5419,7 @@ requirements:
       failure: {id: RTM-004-F, description: "A browser session without consent, with consent for an earlier declaration, or without a valid CSRF token on a write is refused; no version origin serves a data route; and a restricted artifact answers a caller without access like an unknown artifact."}
     deployments: *all
     status: implementing
-    proof_gap: RTM-004-B and RTM-004-F pass over HTTP on a local installation with SQLite. The consent storage passes the shared contract on Postgres and on the local D1. Review does not ask for consent until RTM-006, and live deployments have no evidence.
+    proof_gap: RTM-004-B and RTM-004-F pass over HTTP on a local installation with SQLite. The consent storage passes the shared contract on Postgres and on the local D1. Live deployments have no evidence.
     depends_on: [RTM-002, AUTH-011, AUTH-013, VIS-002]
     evidence: []
 
@@ -5446,7 +5446,8 @@ requirements:
       behavior: {id: RTM-006-B, description: "In a browser, a poll page asks for consent through Review, stores a vote, and shows the same vote after a reload."}
       failure: {id: RTM-006-F, description: "A nested frame, a second port, an unknown operation, and an oversized message are refused; no session, CSRF token, API key, account ID, name, or email address reaches the page; and an image, font, or media request from a page with a declaration cannot reach an external host."}
     deployments: *all
-    status: specified
+    status: implementing
+    proof_gap: RTM-006-B and RTM-006-F pass in Chromium on a local installation with SQLite. No test covers WebRTC or DNS prefetch, which the content policy does not control. Other browsers and live deployments have no evidence.
     depends_on: [RTM-004, SEC-001, AUTH-010, AUTH-012, AUTH-013]
     evidence: []
 

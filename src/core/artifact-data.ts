@@ -75,6 +75,18 @@ export interface DocumentConsent {
   readonly granted: boolean;
 }
 
+/** The stored answer of one person, with that person's ID for the artifact. */
+export interface VisitorConsent extends DocumentConsent {
+  readonly visitorId: string;
+}
+
+/** What a page can learn about the person who uses it. */
+export interface RuntimeViewer {
+  readonly manager: boolean;
+  /** Null until the person answers a declaration in a browser session. */
+  readonly visitorId: string | null;
+}
+
 /** Whether a page can use the documents of an artifact for one caller. */
 export const consentStates = {
   granted: "granted",

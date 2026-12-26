@@ -33,10 +33,11 @@ const runtimeStateSchema = runtimeSchema.extend({
     maximumDocumentBytes: z.number(),
     maximumDocumentCount: z.number(),
   }).strict(),
+  viewer: z.object({manager: z.boolean(), visitorId: z.null()}).strict(),
 }).strict();
 const runtimeChangeSchema = runtimeSchema.extend({replayed: z.boolean()}).strict();
 const artifactGetSchema = z.object({
-  runtime: runtimeStateSchema.omit({artifactId: true, consent: true}).strict(),
+  runtime: runtimeStateSchema.omit({artifactId: true, consent: true, viewer: true}).strict(),
 }).loose();
 const actionPageSchema = z.object({
   actions: z.array(z.object({action: z.string()}).loose()),
@@ -112,7 +113,8 @@ describe("artifact runtime declaration", () => {
       `/api/v1/artifacts/${artifact.id}/runtime`,
     );
     expect(response.status).toBe(200);
-    return runtimeStateSchema.parse(await response.json());
+    const {viewer: _viewer, ...runtime} = runtimeStateSchema.parse(await response.json());
+    return runtime;
   }
 
   async function runtimeActionCount(): Promise<number> {

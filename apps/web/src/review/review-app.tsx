@@ -83,6 +83,7 @@ import {ReviewShareControl} from "./review-share.tsx";
 import {AgentLogos} from "./review-share-agent.tsx";
 import {useSelectionEditor} from "./review-selection.tsx";
 import {ReviewKeyboardShortcuts, SingleKeyShortcuts, useReviewShortcuts} from "./review-shortcuts.tsx";
+import {usePageData} from "./use-page-data.ts";
 import {phoneScreen, useReviewPanels} from "./use-review-panels.ts";
 import {useReviewResizablePanel} from "./use-review-resizable-panel.ts";
 import {useWebmcp, type WebmcpBindings} from "./webmcp.tsx";
@@ -433,6 +434,7 @@ function ArtifactReview({
     projectId,
     versionId: selectedVersionId,
   });
+  const pageData = usePageData(projectId, selectedArtifactId);
   const openCommentCount = comments.threads.filter(
     (thread) => thread.state === "open",
   ).length;
@@ -1716,6 +1718,7 @@ function ArtifactReview({
                 selectionRequest={comments.selectionRequest}
                 onUnanchoredChange={comments.updateUnanchored}
                 opening={opening}
+                pageData={pageData}
                 projectId={projectId}
                 readOnly={!canComment}
                 selectedThreadId={comments.selectedThreadId}
@@ -1850,6 +1853,7 @@ function ArtifactReview({
                   onTagsChange={changeTags}
                   onTombstone={tombstoneArtifact}
                   onTransferOwner={transferOwnership}
+                  pageData={pageData}
                   version={selectedVersion}
                   viewer={session.principal}
                 />

@@ -6,6 +6,7 @@ import type {
   DocumentUsage,
   DocumentWriteKey,
   StoredDocument,
+  VisitorConsent,
 } from "./artifact-data.js";
 import type {
   ArtifactRuntime,
@@ -836,7 +837,7 @@ export interface ArtifactDataRepository {
   findConsent(
     artifactId: string,
     principalId: string,
-  ): Promise<DocumentConsent | null>;
+  ): Promise<VisitorConsent | null>;
   findDocument(address: DocumentAddress): Promise<StoredDocument | null>;
   findDocumentUsage(artifactId: string): Promise<DocumentUsage>;
   listDocuments(query: ListArtifactDocuments): Promise<ArtifactDocumentPage>;

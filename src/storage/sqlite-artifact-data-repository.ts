@@ -3,9 +3,9 @@ import {DatabaseSync} from "node:sqlite";
 import type {
   DocumentAddress,
   DocumentArea,
-  DocumentConsent,
   DocumentUsage,
   StoredDocument,
+  VisitorConsent,
 } from "../core/artifact-data.js";
 import {artifactActionKinds} from "../core/model.js";
 import type {
@@ -136,11 +136,11 @@ export class SqliteArtifactDataRepository implements ArtifactDataRepository {
   async findConsent(
     artifactId: string,
     principalId: string,
-  ): Promise<DocumentConsent | null> {
+  ): Promise<VisitorConsent | null> {
     return documentConsentRowSchema.nullable().parse(
       this.#database.prepare(`
         SELECT consent_declaration_hash AS declarationHash,
-          consent_granted AS granted
+          consent_granted AS granted, visitor_id AS visitorId
         FROM artifact_visitors
         WHERE artifact_id = ? AND principal_id = ?
           AND consent_declaration_hash IS NOT NULL

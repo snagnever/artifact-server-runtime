@@ -59,6 +59,7 @@ export const artifactDocumentUsageRowSchema = z.object({
 export const documentConsentRowSchema = z.object({
   declarationHash: z.string(),
   granted: z.coerce.boolean(),
+  visitorId: z.string(),
 });
 
 /** Convert one stored row into a document. */

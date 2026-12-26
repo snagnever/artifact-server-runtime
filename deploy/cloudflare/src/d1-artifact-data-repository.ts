@@ -165,7 +165,7 @@ export function createD1ArtifactDataRepository(
       documentConsentRowSchema.nullable().parse(
         await database.prepare(`
           SELECT consent_declaration_hash AS declarationHash,
-            consent_granted AS granted
+            consent_granted AS granted, visitor_id AS visitorId
           FROM artifact_visitors
           WHERE artifact_id = ? AND principal_id = ?
             AND consent_declaration_hash IS NOT NULL

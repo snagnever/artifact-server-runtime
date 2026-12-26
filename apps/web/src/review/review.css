@@ -1986,6 +1986,75 @@ select:focus-visible {
   width: 100%;
 }
 
+/* The data request pushes the page down, so the page cannot cover it. */
+.as-html-preview {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100%;
+}
+
+.as-html-preview > .as-artifact-frame {
+  grid-row: 2;
+}
+
+.as-page-data {
+  background: var(--as-surface-raised);
+  border-bottom: 1px solid var(--as-border);
+  color: var(--as-text);
+  font-size: 0.875rem;
+  line-height: 1.45;
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: 1rem;
+}
+
+.as-page-data h2 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 0 0 0.25rem;
+}
+
+.as-page-data p {
+  color: var(--as-subtle);
+  margin: 0;
+  max-width: 65ch;
+}
+
+.as-page-data__list {
+  display: grid;
+  gap: 0.5rem;
+  list-style: none;
+  margin: 0.75rem 0;
+  max-width: 65ch;
+  padding: 0;
+}
+
+.as-page-data__list strong {
+  display: block;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.as-page-data__list span {
+  color: var(--as-subtle);
+}
+
+.as-inspector-section .as-page-data__list {
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.as-page-data__actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.as-page-data__actions small {
+  color: var(--as-subtle);
+}
+
 .as-preview-error {
   background: color-mix(in oklab, var(--as-love) 15%, var(--as-surface));
   border-bottom: 1px solid color-mix(in oklab, var(--as-love) 34%, transparent);

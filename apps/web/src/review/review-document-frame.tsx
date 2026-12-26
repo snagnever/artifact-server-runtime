@@ -12,6 +12,7 @@ import {
   type ReviewAnnotation,
   type ReviewLink,
 } from "@/review-frame/protocol";
+import {refusePort} from "@/page-runtime/protocol";
 
 /*
  * The pieces every Review document surface shares: the isolated review frame
@@ -59,6 +60,17 @@ export interface ReviewFrameBindings {
   readonly selectedThreadId: string | null;
 }
 
+/** Lets one mounted page connect to the documents of its artifact. */
+export interface PageDataBinding {
+  /**
+   * The host label of the preview lease. The frame then loads content from this
+   * lease only, so the page cannot send documents to another host.
+   */
+  readonly leaseToken: string;
+  /** Receives each port that the page offers. */
+  readonly onConnect: (port: MessagePort) => void;
+}
+
 /** Mint a lease for exactly this version and return its content base. */
 export async function versionLeaseBase(
   projectId: string,
@@ -84,6 +96,7 @@ export function ReviewDocumentFrame({
   bindings,
   linkRelay = false,
   onOpenLink,
+  pageData = null,
   previewDocument,
   suspended = false,
   title,
@@ -91,6 +104,7 @@ export function ReviewDocumentFrame({
   readonly bindings: ReviewFrameBindings;
   readonly linkRelay?: boolean;
   readonly onOpenLink?: (link: ReviewLink) => void;
+  readonly pageData?: PageDataBinding | null;
   readonly previewDocument: PreviewDocument | null;
   readonly suspended?: boolean;
   readonly title: string;
@@ -128,6 +142,13 @@ export function ReviewDocumentFrame({
       const message = parsed.data;
       if (message.type === "as-review-ready") {
         setFrameReady(true);
+        return;
+      }
+      if (message.type === "as-review-data-connect") {
+        const [port] = event.ports;
+        if (port === undefined) return;
+        if (pageData === null) refusePort(port);
+        else pageData.onConnect(port);
         return;
       }
       if (message.type === "as-review-select") {
@@ -169,6 +190,7 @@ export function ReviewDocumentFrame({
     onSelectAnnotation,
     onSelectionChange,
     onUnanchoredChange,
+    pageData,
     postToFrame,
     readOnly,
     suspended,
@@ -181,6 +203,7 @@ export function ReviewDocumentFrame({
       annotateModeActive: active,
       annotations: [...annotations],
       baseHref: previewDocument.baseHref,
+      connectsData: pageData !== null,
       entryPath: previewDocument.entryPath,
       html: previewDocument.html,
       isLight,
@@ -193,7 +216,7 @@ export function ReviewDocumentFrame({
     if (selectedThreadId !== null) {
       postToFrame({threadId: selectedThreadId, type: "as-review-focus", v: reviewProtocolVersion});
     }
-  }, [active, annotations, frameReady, isLight, linkRelay, postToFrame, previewDocument, readOnly, selectedThreadId]);
+  }, [active, annotations, frameReady, isLight, linkRelay, pageData, postToFrame, previewDocument, readOnly, selectedThreadId]);
 
   useEffect(() => {
     if (!initialisedRef.current) return;
@@ -240,7 +263,9 @@ export function ReviewDocumentFrame({
       className="as-artifact-frame"
       data-pending={previewDocument === null}
       ref={frameRef}
-      src="/review-frame"
+      src={pageData === null
+        ? "/review-frame"
+        : `/review-frame?dataLease=${encodeURIComponent(pageData.leaseToken)}`}
       title={title}
     />
   );

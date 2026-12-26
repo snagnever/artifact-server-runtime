@@ -4,9 +4,9 @@ import {SqlClient} from "effect/unstable/sql/SqlClient";
 import type {
   DocumentAddress,
   DocumentArea,
-  DocumentConsent,
   DocumentUsage,
   StoredDocument,
+  VisitorConsent,
 } from "../core/artifact-data.js";
 import {artifactActionKinds} from "../core/model.js";
 import type {
@@ -150,10 +150,10 @@ export class PostgresArtifactDataRepository implements ArtifactDataRepository {
   async findConsent(
     artifactId: string,
     principalId: string,
-  ): Promise<DocumentConsent | null> {
+  ): Promise<VisitorConsent | null> {
     const rows = await this.#query(
       `SELECT consent_declaration_hash AS "declarationHash",
-        consent_granted AS "granted"
+        consent_granted AS "granted", visitor_id AS "visitorId"
        FROM artifact_visitors
        WHERE installation_id = $1 AND artifact_id = $2 AND principal_id = $3
          AND consent_declaration_hash IS NOT NULL`,

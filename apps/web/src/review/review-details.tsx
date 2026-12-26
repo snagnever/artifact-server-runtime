@@ -5,7 +5,9 @@ import type {ArtifactDetails, ArtifactVersion, Principal} from "@/api/client";
 import {formatTimestamp, sourceDriftDescription, sourceFreshnessLabel} from "@/lib/presentation";
 import {CopyField} from "./copy-field.tsx";
 import {InspectorSection} from "./inspector-section.tsx";
+import {PageDataInspector} from "./page-data-consent.tsx";
 import {ArtifactOwner} from "./review-owner.tsx";
+import type {PageDataSession} from "./use-page-data.ts";
 
 export function DetailsInspector({
   canManage,
@@ -16,6 +18,7 @@ export function DetailsInspector({
   onTagsChange,
   onTombstone,
   onTransferOwner,
+  pageData,
   version,
   viewer,
 }: {
@@ -27,6 +30,7 @@ export function DetailsInspector({
   readonly onTagsChange: (tags: readonly string[]) => Promise<void>;
   readonly onTombstone: () => Promise<boolean>;
   readonly onTransferOwner: (ownerPrincipalId: string) => Promise<void>;
+  readonly pageData: PageDataSession;
   readonly version: ArtifactVersion;
   readonly viewer: Principal;
 }) {
@@ -65,6 +69,7 @@ export function DetailsInspector({
         key={details.artifact.id}
         onChange={onTagsChange}
       />
+      <PageDataInspector session={pageData} />
       {details.sourceBinding === undefined ? null : (
         <InspectorSection title="Linked source">
           <InspectorRow label="state" value={sourceFreshnessLabel(details.sourceBinding.status)} />
