@@ -58,6 +58,20 @@ export function artifactServerFailureResponse(failure: ArtifactServerFailure) {
       return {code: errorCodes.invalidInput, message: failure.message, status: 422};
     case "InvalidRuntimeDeclaration":
       return {code: errorCodes.invalidRuntimeDeclaration, message: failure.message, status: 400};
+    case "InvalidDocument":
+      return {code: errorCodes.invalidDocument, message: failure.message, status: 400};
+    case "DataAccessDenied":
+      return {code: errorCodes.dataAccessDenied, message: failure.message, status: 403};
+    case "RuntimeNotDeclared":
+      return {code: errorCodes.runtimeNotDeclared, message: failure.message, status: 404};
+    case "DocumentNotFound":
+      return {code: errorCodes.documentNotFound, message: failure.message, status: 404};
+    case "DocumentConflict":
+      return {code: errorCodes.documentConflict, message: failure.message, status: 409};
+    case "DataQuotaExceeded":
+      return {code: errorCodes.dataQuotaExceeded, message: failure.message, status: 409};
+    case "DocumentTooLarge":
+      return {code: errorCodes.documentTooLarge, message: failure.message, status: 413};
     case "InvalidManifestPath":
       return {code: errorCodes.invalidManifestPath, message: failure.message, status: 422};
     case "IdempotencyConflict":

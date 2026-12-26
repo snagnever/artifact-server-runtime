@@ -39,6 +39,10 @@ export interface AuthorizationOperations {
   readonly requireArtifactRead: (
     principal: Principal,
   ) => Effect.Effect<void, AuthorizationDenied>;
+  /** Allow a write to the documents of an artifact. */
+  readonly requireDocumentWrite: (
+    principal: Principal,
+  ) => Effect.Effect<void, AuthorizationDenied>;
   readonly requireCommentRead: (
     principal: Principal,
   ) => Effect.Effect<void, AuthorizationDenied>;
@@ -180,6 +184,15 @@ function makeAuthorizationService(
     yield* denied();
   });
 
+  // No API key can write documents until a capability for it exists (RTM-005).
+  const requireDocumentWrite = Effect.fn(
+    "AuthorizationService.requireDocumentWrite",
+  )(function*(principal: Principal) {
+    yield* requireInstallation(principal);
+    if (isDirectHumanPrincipal(principal)) return;
+    yield* denied();
+  });
+
   const requireCommentRead = Effect.fn(
     "AuthorizationService.requireCommentRead",
   )(function*(principal: Principal) {
@@ -287,6 +300,7 @@ function makeAuthorizationService(
     requireArtifactCreation,
     requireArtifactManagement,
     requireArtifactRead,
+    requireDocumentWrite,
     requireCommentRead,
     requireCommentWrite,
     requireContentSession,

@@ -104,6 +104,8 @@ export function actionLabel(value: ArtifactAction["action"]): string {
       return "Edited comment";
     case "delete":
       return "Tombstoned artifact";
+    case "delete_runtime_document":
+      return "Deleted a person's document";
     case "publish":
       return "Published version";
     case "restore":

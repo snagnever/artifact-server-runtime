@@ -1,0 +1,636 @@
+import {Context, DateTime, Effect, Layer, Random, type Schema} from "effect";
+
+import type {ApplicationClock} from "./application-clock.js";
+import {
+  ArtifactVisibilityService,
+  type VisibleArtifact,
+} from "./artifact-visibility.js";
+import {
+  type AuthorizationOperations,
+  AuthorizationService,
+} from "./authorization.js";
+import {
+  mergeDocumentValue,
+  parseCollectionName,
+  parseDocumentId,
+  parseDocumentValue,
+} from "./document-input.js";
+import {
+  type ProjectManagementFailure,
+  ProjectManagementService,
+} from "./project-management.js";
+import {
+  type ArtifactDocument,
+  type CollectionPermissions,
+  type DocumentAddress,
+  type DocumentArea,
+  type DocumentLimits,
+  documentReach,
+  type DocumentReach,
+  type DocumentScope,
+  documentScopes,
+  type DocumentUsage,
+  type DocumentValue,
+  personalAreaPermissions,
+  sharedCollectionPermissions,
+  type StoredDocument,
+} from "../core/artifact-data.js";
+import {
+  type ArtifactRuntime,
+  managesArtifactRuntime,
+  type RuntimeCollectionAccess,
+  type RuntimeDeclaration,
+} from "../core/artifact-runtime.js";
+import {
+  type ArtifactNotFound,
+  type ArtifactRepositoryFailure,
+  type AuthorizationDenied,
+  DataAccessDenied,
+  type DataQuotaExceeded,
+  DocumentConflict,
+  DocumentNotFound,
+  DocumentTooLarge,
+  InvalidDocument,
+  InvalidPagination,
+  ProjectArchived,
+  RuntimeNotDeclared,
+} from "../core/errors.js";
+import {
+  isInteractiveSessionPrincipal,
+  type Principal,
+  principalKinds,
+} from "../core/identity.js";
+import type {
+  ArtifactDocumentCount,
+  ArtifactDocumentPage,
+  DeleteArtifactDocument,
+  IdGenerator,
+  ListArtifactDocuments,
+  PutArtifactDocument,
+} from "../core/ports.js";
+
+/** The page size of a list without a limit. */
+export const defaultDocumentPageSize = 100;
+
+/** The largest page size that a list accepts. */
+export const maximumDocumentPageSize = 200;
+
+/** A page ends before its documents exceed this size, except the first one. */
+export const maximumDocumentPageBytes = 1024 * 1024;
+
+/**
+ * How often one change starts again after another write to the same document.
+ * The random pause before each new attempt has a limit that doubles.
+ */
+const maximumAttempts = 8;
+const firstPauseMilliseconds = 5;
+
+/** Selects the documents of one artifact in one area for one principal. */
+export interface ReadArtifactDataCommand {
+  readonly artifactId: string;
+  readonly principal: Principal;
+  readonly projectId: string | null;
+  readonly scope: DocumentScope;
+}
+
+/** Selects one page of the documents in one collection. */
+export interface ListDocumentsCommand extends ReadArtifactDataCommand {
+  /** Return only documents after this ID, or start at the first one. */
+  readonly after: string | null;
+  readonly collection: string;
+  readonly limit: number;
+}
+
+/** Selects one document. */
+export interface ReadDocumentCommand extends ReadArtifactDataCommand {
+  readonly collection: string;
+  readonly documentId: string;
+}
+
+/** Input for a change that depends on the stored revision of a document. */
+export interface ChangeDocumentCommand extends ReadDocumentCommand {
+  /**
+   * The revision that the caller read, or 0 if the document must not exist.
+   * Null applies the change to the stored state. Only a browser session can
+   * send null.
+   */
+  readonly expectedRevision: number | null;
+}
+
+/** How a write treats the stored value. */
+export const documentWriteModes = {
+  merge: "merge",
+  replace: "replace",
+} as const;
+
+/** Input for creating, replacing, or merging one document. */
+export interface WriteDocumentCommand extends ChangeDocumentCommand {
+  readonly mode: (typeof documentWriteModes)[keyof typeof documentWriteModes];
+  readonly value: Schema.Json;
+}
+
+/** One page of documents. */
+export interface DocumentPage {
+  readonly documents: readonly ArtifactDocument[];
+  /** The ID to continue after, or null at the end of the collection. */
+  readonly nextAfter: string | null;
+}
+
+/**
+ * The result of a write. It leaves out the stored value and its author,
+ * because an access level can allow a write without a read.
+ */
+export interface DocumentWriteResult {
+  readonly collection: string;
+  readonly id: string;
+  readonly revision: number;
+  readonly updatedAt: string;
+}
+
+/** The result of a deletion. */
+export interface DocumentDeletionResult {
+  readonly existed: boolean;
+}
+
+/** What the documents of one artifact use, and what they can use. */
+export interface ArtifactDataUsage extends DocumentUsage {
+  readonly maximumDocumentBytes: number;
+  readonly maximumDocumentCount: number;
+}
+
+/** Persistence and configuration required by the documents of artifacts. */
+export interface ArtifactDataDependencies {
+  readonly clock: ApplicationClock;
+  readonly ids: Pick<IdGenerator, "visitorId">;
+  readonly limits: DocumentLimits;
+  readonly repository: {
+    readonly countDocuments: (
+      area: DocumentArea,
+    ) => Effect.Effect<readonly ArtifactDocumentCount[], ArtifactRepositoryFailure>;
+    readonly deleteDocument: (
+      command: DeleteArtifactDocument,
+    ) => Effect.Effect<boolean, ArtifactRepositoryFailure>;
+    readonly findDocument: (
+      address: DocumentAddress,
+    ) => Effect.Effect<StoredDocument | null, ArtifactRepositoryFailure>;
+    readonly findDocumentUsage: (
+      artifactId: string,
+    ) => Effect.Effect<DocumentUsage, ArtifactRepositoryFailure>;
+    readonly findRuntime: (
+      projectId: string,
+      artifactId: string,
+    ) => Effect.Effect<ArtifactRuntime, ArtifactRepositoryFailure>;
+    readonly listDocuments: (
+      query: ListArtifactDocuments,
+    ) => Effect.Effect<ArtifactDocumentPage, ArtifactRepositoryFailure>;
+    readonly putDocument: (
+      command: PutArtifactDocument,
+    ) => Effect.Effect<number | null, ArtifactRepositoryFailure | DataQuotaExceeded>;
+  };
+}
+
+/** Expected failures of every operation on documents. */
+export type ArtifactDataFailure =
+  | ArtifactNotFound
+  | ArtifactRepositoryFailure
+  | AuthorizationDenied
+  | DataAccessDenied
+  | InvalidDocument
+  | ProjectManagementFailure
+  | RuntimeNotDeclared;
+
+/** Expected failures of a change to one document. */
+export type DocumentChangeFailure = ArtifactDataFailure | DocumentConflict;
+
+interface ArtifactDataOperations {
+  /** Delete one document. The deletion of an absent document succeeds. */
+  readonly deleteDocument: (
+    command: ChangeDocumentCommand,
+  ) => Effect.Effect<DocumentDeletionResult, DocumentChangeFailure>;
+  readonly getDocument: (
+    command: ReadDocumentCommand,
+  ) => Effect.Effect<ArtifactDocument, ArtifactDataFailure | DocumentNotFound>;
+  readonly getUsage: (
+    command: Omit<ReadArtifactDataCommand, "scope">,
+  ) => Effect.Effect<ArtifactDataUsage, ArtifactDataFailure>;
+  /** List the collections that the principal can read, with their counts. */
+  readonly listCollections: (
+    command: ReadArtifactDataCommand,
+  ) => Effect.Effect<readonly ArtifactDocumentCount[], ArtifactDataFailure>;
+  readonly listDocuments: (
+    command: ListDocumentsCommand,
+  ) => Effect.Effect<DocumentPage, ArtifactDataFailure | InvalidPagination>;
+  readonly writeDocument: (
+    command: WriteDocumentCommand,
+  ) => Effect.Effect<
+    DocumentWriteResult,
+    DataQuotaExceeded | DocumentChangeFailure | DocumentTooLarge
+  >;
+}
+
+/** Reads and changes the documents that an artifact's declaration enables. */
+export class ArtifactDataService extends Context.Service<
+  ArtifactDataService,
+  ArtifactDataOperations
+>()("artifact-server/application/ArtifactDataService") {
+  /** Construct the document store from deployment-neutral persistence. */
+  static readonly layer = (
+    dependencies: ArtifactDataDependencies,
+  ): Layer.Layer<
+    ArtifactDataService,
+    never,
+    ArtifactVisibilityService | AuthorizationService | ProjectManagementService
+  > =>
+    Layer.effect(
+      ArtifactDataService,
+      Effect.gen(function*() {
+        const authorization = yield* AuthorizationService;
+        const projects = yield* ProjectManagementService;
+        const visibility = yield* ArtifactVisibilityService;
+        return makeArtifactDataService(
+          dependencies,
+          authorization,
+          projects,
+          visibility,
+        );
+      }),
+    );
+}
+
+function makeArtifactDataService(
+  dependencies: ArtifactDataDependencies,
+  authorization: AuthorizationOperations,
+  projects: ProjectManagementService["Service"],
+  visibility: ArtifactVisibilityService["Service"],
+): ArtifactDataOperations {
+  const {limits, repository} = dependencies;
+
+  const requireReadableArtifact = Effect.fn(
+    "ArtifactDataService.requireReadableArtifact",
+  )(function*(
+    {artifactId, principal, projectId}: Omit<ReadArtifactDataCommand, "scope">,
+  ) {
+    const project = projectId === null
+      ? yield* projects.resolveActiveProject({principal, projectId})
+      : yield* projects.getProject({principal, projectId});
+    const artifact = yield* visibility.requireArtifact(
+      principal,
+      project.id,
+      artifactId,
+    );
+    yield* authorization.requireArtifactRead(principal);
+    return {artifact, project};
+  });
+
+  const requireChangeableArtifact = Effect.fn(
+    "ArtifactDataService.requireChangeableArtifact",
+  )(function*(command: ChangeDocumentCommand) {
+    const {artifact, project} = yield* requireReadableArtifact(command);
+    yield* authorization.requireDocumentWrite(command.principal);
+    if (project.archivedAt !== null) {
+      return yield* new ProjectArchived({
+        message: "The project is archived and cannot accept new work.",
+      });
+    }
+    yield* requireExpectedRevision(command);
+    return artifact;
+  });
+
+  const findRuntime = (artifact: VisibleArtifact) =>
+    repository.findRuntime(artifact.projectId, artifact.id);
+
+  const selectDocument = Effect.fnUntraced(function*(command: ReadDocumentCommand) {
+    const address: DocumentAddress = {
+      area: yield* documentArea(command),
+      collection: yield* parseCollectionName(command.collection),
+      documentId: yield* parseDocumentId(command.documentId),
+    };
+    return address;
+  });
+
+  const getUsage = Effect.fn("ArtifactDataService.getUsage")(
+    function*(command: Omit<ReadArtifactDataCommand, "scope">) {
+      const {artifact} = yield* requireReadableArtifact(command);
+      const usage = yield* repository.findDocumentUsage(artifact.id);
+      return {
+        ...usage,
+        maximumDocumentBytes: limits.artifactBytes,
+        maximumDocumentCount: limits.artifactDocuments,
+      };
+    },
+  );
+
+  const listCollections = Effect.fn("ArtifactDataService.listCollections")(
+    function*(command: ReadArtifactDataCommand) {
+      const {artifact} = yield* requireReadableArtifact(command);
+      const area = yield* documentArea(command);
+      const {declaration} = yield* findRuntime(artifact);
+      const counts = yield* repository.countDocuments(area);
+      if (command.scope === documentScopes.personal) {
+        if (counts.length === 0 && declaration?.data.personal !== true) {
+          return yield* notDeclared(command.scope);
+        }
+        return counts;
+      }
+      const isManager = managesArtifactRuntime(command.principal, artifact);
+      const declared = Object.keys(declaration?.data.collections ?? {});
+      const stored = new Map(
+        counts.map(({collection, documentCount}) => [collection, documentCount]),
+      );
+      const readable = [...new Set([...declared, ...stored.keys()])]
+        .filter((collection) =>
+          sharedCollectionPermissions(
+            declaredAccess(declaration, collection),
+            isManager,
+          ).read
+        );
+      if (declaration === null && readable.length === 0) {
+        return yield* notDeclared(command.scope);
+      }
+      return readable.toSorted().map((collection) => ({
+        collection,
+        documentCount: stored.get(collection) ?? 0,
+      }));
+    },
+  );
+
+  const listDocuments = Effect.fn("ArtifactDataService.listDocuments")(
+    function*(command: ListDocumentsCommand) {
+      const {artifact} = yield* requireReadableArtifact(command);
+      const area = yield* documentArea(command);
+      const collection = yield* parseCollectionName(command.collection);
+      const after = command.after === null
+        ? null
+        : yield* parseDocumentId(command.after);
+      if (
+        !Number.isInteger(command.limit) || command.limit < 1 ||
+        command.limit > maximumDocumentPageSize
+      ) {
+        return yield* new InvalidPagination({
+          message: `A page can have 1 to ${maximumDocumentPageSize} documents.`,
+        });
+      }
+      const permissions = permissionsFor(
+        command,
+        artifact,
+        yield* findRuntime(artifact),
+      );
+      yield* requireRead(command.scope, permissions);
+      const {documents, hasMore} = yield* repository.listDocuments({
+        after,
+        area,
+        collection,
+        limit: command.limit,
+        maximumBytes: maximumDocumentPageBytes,
+      });
+      if (!permissions.declared && after === null && documents.length === 0) {
+        return yield* notDeclared(command.scope);
+      }
+      return {
+        documents: documents.map(({document}) => document),
+        nextAfter: hasMore ? documents.at(-1)?.document.id ?? null : null,
+      };
+    },
+  );
+
+  const getDocument = Effect.fn("ArtifactDataService.getDocument")(
+    function*(command: ReadDocumentCommand) {
+      const {artifact} = yield* requireReadableArtifact(command);
+      const address = yield* selectDocument(command);
+      const permissions = permissionsFor(
+        command,
+        artifact,
+        yield* findRuntime(artifact),
+      );
+      yield* requireRead(command.scope, permissions);
+      const stored = yield* repository.findDocument(address);
+      if (stored !== null) return stored.document;
+      if (!permissions.declared) return yield* notDeclared(command.scope);
+      return yield* new DocumentNotFound({
+        message: "The document does not exist.",
+      });
+    },
+  );
+
+  const writeDocument = Effect.fn("ArtifactDataService.writeDocument")(
+    function*(command: WriteDocumentCommand) {
+      const artifact = yield* requireChangeableArtifact(command);
+      const address = yield* selectDocument(command);
+      const value = yield* parseDocumentValue(command.value);
+      return yield* untilApplied(Effect.gen(function*() {
+        const runtime = yield* findRuntime(artifact);
+        const permissions = permissionsFor(command, artifact, runtime);
+        if (!permissions.declared || runtime.declarationHash === null) {
+          return yield* notDeclared(command.scope);
+        }
+        const stored = yield* repository.findDocument(address);
+        yield* requireReach(permissions.write, command.principal, stored);
+        yield* requireRevision(command.expectedRevision, stored);
+        const valueJson = JSON.stringify(nextValue(command, stored, value));
+        const sizeBytes = Buffer.byteLength(valueJson, "utf8");
+        if (sizeBytes > limits.documentBytes) {
+          return yield* new DocumentTooLarge({
+            message: `A document can use at most ${limits.documentBytes} bytes.`,
+          });
+        }
+        const writtenAt = DateTime.formatIso(yield* dependencies.clock.now);
+        const revision = yield* repository.putDocument({
+          address,
+          declarationHash: runtime.declarationHash,
+          expectedRevision: stored?.document.revision ?? null,
+          limits,
+          principalId: command.principal.id,
+          projectId: artifact.projectId,
+          sizeBytes,
+          valueJson,
+          visitorId: dependencies.ids.visitorId(),
+          writtenAt,
+        });
+        return revision === null ? null : {
+          collection: address.collection,
+          id: address.documentId,
+          revision,
+          updatedAt: writtenAt,
+        };
+      }));
+    },
+  );
+
+  const deleteDocument = Effect.fn("ArtifactDataService.deleteDocument")(
+    function*(command: ChangeDocumentCommand) {
+      const {principal} = command;
+      const artifact = yield* requireChangeableArtifact(command);
+      const address = yield* selectDocument(command);
+      return yield* untilApplied(Effect.gen(function*() {
+        const runtime = yield* findRuntime(artifact);
+        const permissions = permissionsFor(command, artifact, runtime);
+        if (!permissions.declared && permissions.delete === documentReach.none) {
+          return yield* notDeclared(command.scope);
+        }
+        const stored = yield* repository.findDocument(address);
+        yield* requireReach(permissions.delete, principal, stored);
+        if (stored === null) return {existed: false};
+        yield* requireRevision(command.expectedRevision, stored);
+        const deleted = yield* repository.deleteDocument({
+          action: stored.authorPrincipalId === principal.id
+            ? null
+            : {
+              authorizedByPrincipalId: principal.authorizedByPrincipalId,
+              principalId: principal.id,
+            },
+          address,
+          declarationHash: runtime.declarationHash,
+          deletedAt: DateTime.formatIso(yield* dependencies.clock.now),
+          expectedRevision: stored.document.revision,
+          projectId: artifact.projectId,
+        });
+        return deleted ? {existed: true} : null;
+      }));
+    },
+  );
+
+  return ArtifactDataService.of({
+    deleteDocument,
+    getDocument,
+    getUsage,
+    listCollections,
+    listDocuments,
+    writeDocument,
+  });
+}
+
+/** Select the shared area, or the caller's own personal area. */
+const documentArea = Effect.fnUntraced(function*(
+  {artifactId, principal, scope}: ReadArtifactDataCommand,
+): Effect.fn.Return<DocumentArea, DataAccessDenied> {
+  if (scope === documentScopes.shared) {
+    return {artifactId, ownerPrincipalId: null, scope};
+  }
+  if (principal.kind === principalKinds.service) {
+    return yield* new DataAccessDenied({
+      message: "Only a person has a personal area.",
+    });
+  }
+  return {artifactId, ownerPrincipalId: principal.id, scope};
+});
+
+function permissionsFor(
+  command: ReadArtifactDataCommand & {readonly collection: string},
+  artifact: VisibleArtifact,
+  {declaration}: ArtifactRuntime,
+): CollectionPermissions {
+  return command.scope === documentScopes.personal
+    ? personalAreaPermissions(declaration?.data.personal ?? false)
+    : sharedCollectionPermissions(
+      declaredAccess(declaration, command.collection),
+      managesArtifactRuntime(command.principal, artifact),
+    );
+}
+
+/** A name such as `constructor` must not reach the prototype of the record. */
+function declaredAccess(
+  declaration: RuntimeDeclaration | null,
+  collection: string,
+): RuntimeCollectionAccess | null {
+  const collections = declaration?.data.collections ?? {};
+  return Object.hasOwn(collections, collection)
+    ? collections[collection] ?? null
+    : null;
+}
+
+const requireRead = Effect.fnUntraced(function*(
+  scope: DocumentScope,
+  permissions: CollectionPermissions,
+): Effect.fn.Return<void, DataAccessDenied | RuntimeNotDeclared> {
+  if (!permissions.read) {
+    yield* permissions.declared ? accessDenied() : notDeclared(scope);
+  }
+});
+
+const requireReach = Effect.fnUntraced(function*(
+  reach: DocumentReach,
+  principal: Principal,
+  stored: StoredDocument | null,
+): Effect.fn.Return<void, DataAccessDenied> {
+  if (reach === documentReach.any) return;
+  if (
+    reach === documentReach.own &&
+    (stored === null || stored.authorPrincipalId === principal.id)
+  ) {
+    return;
+  }
+  yield* accessDenied();
+});
+
+const requireExpectedRevision = Effect.fnUntraced(function*(
+  {expectedRevision, principal}: ChangeDocumentCommand,
+): Effect.fn.Return<void, InvalidDocument> {
+  if (expectedRevision === null && !isInteractiveSessionPrincipal(principal)) {
+    yield* new InvalidDocument({
+      message: "The request must state the expected revision of the document.",
+    });
+  }
+  if (
+    expectedRevision !== null &&
+    (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0)
+  ) {
+    yield* new InvalidDocument({
+      message: "The expected revision must be 0 or a positive integer.",
+    });
+  }
+});
+
+const requireRevision = Effect.fnUntraced(function*(
+  expectedRevision: number | null,
+  stored: StoredDocument | null,
+): Effect.fn.Return<void, DocumentConflict> {
+  const revision = stored?.document.revision ?? 0;
+  if (expectedRevision === null || expectedRevision === revision) return;
+  yield* new DocumentConflict({
+    message: stored === null
+      ? "The document does not exist."
+      : `The document has revision ${revision}.`,
+  });
+});
+
+function nextValue(
+  command: WriteDocumentCommand,
+  stored: StoredDocument | null,
+  value: DocumentValue,
+): DocumentValue {
+  return command.mode === documentWriteModes.merge
+    ? mergeDocumentValue(stored?.document.value ?? {}, value)
+    : value;
+}
+
+function notDeclared(scope: DocumentScope): RuntimeNotDeclared {
+  return new RuntimeNotDeclared({
+    message: scope === documentScopes.personal
+      ? "The artifact does not declare a personal area."
+      : "The artifact does not declare this shared collection.",
+  });
+}
+
+function accessDenied(): DataAccessDenied {
+  return new DataAccessDenied({
+    message: "The access level of the collection does not allow this operation.",
+  });
+}
+
+/**
+ * Run one attempt of a change until it applies. An attempt returns null if the
+ * document or the declaration changed after it read them.
+ */
+const untilApplied = Effect.fnUntraced(function*<Applied, Failure>(
+  attempt: Effect.Effect<Applied | null, Failure>,
+): Effect.fn.Return<Applied, DocumentConflict | Failure> {
+  for (let count = 1; count <= maximumAttempts; count += 1) {
+    const applied = yield* attempt;
+    if (applied !== null) return applied;
+    const longestPause = firstPauseMilliseconds * 2 ** count;
+    yield* Effect.sleep(yield* Random.nextIntBetween(0, longestPause));
+  }
+  return yield* new DocumentConflict({
+    message: "The document changed during the operation. Read it again.",
+  });
+});

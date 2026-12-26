@@ -1,6 +1,6 @@
 # Artifact runtime data
 
-**Status:** The runtime declaration (`RTM-001`) is implemented. No other part is implemented.
+**Status:** The runtime declaration (`RTM-001`) is implemented. The document rules (`RTM-002`) are implemented on SQLite, without an HTTP route or an MCP tool. No other part is implemented.
 **Owner:** Artifact runtime
 **Companion documents:** [Product specification](./artifact-server-product-spec.md), [Conformance ledger](./conformance.yml), [Decision 0038](./decisions/0038-artifact-runtime-data.md)
 
@@ -53,7 +53,7 @@ An exact retry returns the original result even if a later change replaced the d
 
 A change does not delete documents. If a change removes a collection, only a manager can list, read, and delete its documents. If a change sets `personal` to `false`, each person can still list, read, and delete their own documents. These documents continue to count against the quota.
 
-`GET /api/v1/artifacts/:artifactId/runtime` returns the declaration, its hash, the quota use, and the caller's consent state. MCP `artifact_get` returns the declaration, its hash, and the quota use. `RTM-002` adds the quota use, and `RTM-004` adds the consent state.
+`GET /api/v1/artifacts/:artifactId/runtime` returns the declaration, its hash, the quota use, and the caller's consent state. MCP `artifact_get` returns the declaration, its hash, and the quota use. `RTM-003` adds the quota use, because it needs the counters on every database. `RTM-004` adds the consent state.
 
 ## Access levels
 
@@ -68,7 +68,7 @@ These rules apply to every level:
 
 - The artifact visibility gate runs first. A caller without access gets the answer for an unknown artifact.
 - A manager can delete any shared document. In an `author` collection, a manager cannot replace or merge another principal's document.
-- A service principal needs `artifact:read` to read and `artifact-data:write` to write.
+- A service principal or an API key needs `artifact:read` to read and `artifact-data:write` to write. `RTM-005` adds `artifact-data:write`. Until then, no key can write documents.
 - A person without an account never writes.
 - An archived project refuses writes.
 
@@ -91,15 +91,19 @@ Personal collection names follow the same pattern as shared names. The declarati
 
 A write either replaces the document or merges into it. A merge follows JSON Merge Patch (RFC 7396). A merge into an absent document creates it.
 
+A write returns the collection, the ID, the new revision, and the update time. It does not return the stored value, because an access level can allow a write without a read.
+
 `expectedRevision` controls concurrent writes:
 
 - A positive value must equal the stored revision.
 - `0` means that the document must not exist.
 - Without the field, the write applies to the stored state. Only a browser session can omit the field.
 
+If the document or the declaration changes while a write runs, the server applies the rules again to the new state. After 8 attempts, the write fails with `DOCUMENT_CONFLICT`.
+
 Deletion of an absent document succeeds and changes nothing. A retry of a deletion therefore gives the same result.
 
-Lists sort by document ID and use a cursor. The default page has 100 documents and the maximum is 200. A page ends before its documents exceed 1 MiB. It always has at least one document if one remains.
+Lists sort by document ID and use a cursor. The default page has 100 documents and the maximum is 200. A page ends before the sizes of its documents exceed 1 MiB. It always has at least one document if one remains.
 
 Deletion of the artifact deletes its documents, visitor IDs, consent records, and declaration in the same transaction.
 
@@ -234,7 +238,7 @@ SQLite, Postgres, and Cloudflare D1 each add four tables:
 | `artifact_visitors` | Visitor ID and consent for each principal and artifact. |
 | `artifact_documents` | Scope, owner, collection, ID, JSON, size, revision, author, last writer, times, and last write key. |
 
-Existing artifacts need no data migration. Backups, restores, and the Cloudflare recovery check include the four tables. `RTM-001` adds `artifact_runtime`, without its counters and limits, and `artifact_runtime_changes`. `RTM-002` adds the rest.
+Existing artifacts need no data migration. Backups, restores, and the Cloudflare recovery check include the four tables. `RTM-001` adds `artifact_runtime`, without its counters and limits, and `artifact_runtime_changes`. `RTM-002` adds the counters, the limits, and the other two tables on SQLite, and `RTM-003` adds them on Postgres and D1. `RTM-004` adds the consent columns, and `RTM-005` adds the last write key.
 
 ## Conformance
 
@@ -248,4 +252,4 @@ Existing artifacts need no data migration. Backups, restores, and the Cloudflare
 | `RTM-006` | Connect a page in Review to its documents without a credential. |
 | `RTM-007` | Let a person without an account read `public` collections of a public artifact. |
 
-`RTM-001` has passing behavior and failure tests on a local installation. The other requirements have the status `specified`, and no implementation proof is claimed for them.
+`RTM-001` has passing behavior and failure tests on a local installation. `RTM-002` has the status `implementing`: its tests pass against the application service on SQLite, but no server composes this service yet. The other requirements have the status `specified`, and no implementation proof is claimed for them.

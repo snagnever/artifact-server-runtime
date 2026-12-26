@@ -54,4 +54,9 @@ export class SystemIdGenerator implements IdGenerator {
   versionId(): string {
     return `ver_${randomUUID()}`;
   }
+
+  /** Create one opaque identity for a principal in one artifact. */
+  visitorId(): string {
+    return `vis_${randomUUID()}`;
+  }
 }

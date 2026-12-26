@@ -32,6 +32,7 @@ export const artifactActionKinds = {
   commentResolve: "comment_resolve",
   commentUpdate: "comment_update",
   delete: "delete",
+  deleteRuntimeDocument: "delete_runtime_document",
   link: "link",
   publish: "publish",
   relink: "relink",

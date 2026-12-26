@@ -233,6 +233,7 @@ export function createApplicationLayer(
   | ArtifactCommentService
   | ArtifactManagementService
   | ArtifactRuntimeService
+  | ArtifactVisibilityService
   | AuthorizationService
   | CompareArtifactService
   | ContentAccessService

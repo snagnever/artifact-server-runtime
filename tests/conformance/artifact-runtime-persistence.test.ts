@@ -5,9 +5,12 @@ import {DatabaseSync} from "node:sqlite";
 
 import {afterEach, beforeEach, describe, expect, test} from "vitest";
 
+import {defaultDocumentLimits} from "../../src/core/artifact-data.js";
 import type {HashedRuntimeDeclaration} from "../../src/core/artifact-runtime.js";
 import {defaultProjectId} from "../../src/core/model.js";
+import type {PutArtifactDocument} from "../../src/core/ports.js";
 import {createManifest} from "../../src/manifest/create-manifest.js";
+import {SqliteArtifactDataRepository} from "../../src/storage/sqlite-artifact-data-repository.js";
 import {SqliteArtifactRepository} from "../../src/storage/sqlite-artifact-repository.js";
 
 const projectId = defaultProjectId;
@@ -91,11 +94,30 @@ describe("artifact runtime persistence", () => {
     projectId,
   });
 
+  const write = (documentId: string): PutArtifactDocument => ({
+    address: {
+      area: {artifactId: "art_runtime", ownerPrincipalId: null, scope: "shared"},
+      collection: "votes",
+      documentId,
+    },
+    declarationHash: runtime.declarationHash,
+    expectedRevision: null,
+    limits: defaultDocumentLimits,
+    principalId: "publisher",
+    projectId,
+    sizeBytes: 2,
+    valueJson: "{}",
+    visitorId: "vis_publisher",
+    writtenAt: createdAt,
+  });
+
   test("a database without runtime tables upgrades and accepts a declaration", async () => {
     repository.close();
     const database = new DatabaseSync(databasePath);
     try {
       database.exec(`
+        DROP TABLE artifact_documents;
+        DROP TABLE artifact_visitors;
         DROP TABLE artifact_runtime_changes;
         DROP TABLE artifact_runtime;
         PRAGMA user_version = 15;
@@ -106,6 +128,84 @@ describe("artifact runtime persistence", () => {
     await repository.changeRuntime({...action("after_upgrade"), runtime});
     expect(await repository.findRuntime(projectId, "art_runtime"))
       .toEqual({artifactId: "art_runtime", ...runtime});
+  });
+
+  test("a declaration from a database without document tables accepts documents after the upgrade", async () => {
+    await repository.changeRuntime({...action("before_upgrade"), runtime});
+    repository.close();
+    const database = new DatabaseSync(databasePath);
+    try {
+      database.exec(`
+        DROP TABLE artifact_documents;
+        DROP TABLE artifact_visitors;
+        ALTER TABLE artifact_runtime DROP COLUMN maximum_document_bytes;
+        ALTER TABLE artifact_runtime DROP COLUMN maximum_document_count;
+        ALTER TABLE artifact_runtime DROP COLUMN document_bytes;
+        ALTER TABLE artifact_runtime DROP COLUMN document_count;
+        ALTER TABLE artifact_runtime DROP COLUMN last_revision;
+        PRAGMA user_version = 16;
+      `);
+    } finally {database.close();}
+    repository = new SqliteArtifactRepository(databasePath);
+    expect(await repository.findRuntime(projectId, "art_runtime"))
+      .toEqual({artifactId: "art_runtime", ...runtime});
+    const documents = new SqliteArtifactDataRepository(databasePath);
+    try {
+      expect(await documents.putDocument(write("first"))).toBe(1);
+      expect(await documents.findDocumentUsage("art_runtime"))
+        .toEqual({documentBytes: 2, documentCount: 1});
+    } finally {documents.close();}
+  });
+
+  test("a write or deletion that another declaration allowed changes nothing", async () => {
+    const documents = new SqliteArtifactDataRepository(databasePath);
+    try {
+      await repository.changeRuntime({...action("declared"), runtime});
+      expect(await documents.putDocument(write("first"))).toBe(1);
+      const next = {...runtime, declarationHash: "b".repeat(64)};
+      await repository.changeRuntime({...action("changed"), runtime: next});
+      expect(await documents.putDocument(write("second"))).toBeNull();
+      const deletion = {
+        action: null,
+        address: write("first").address,
+        declarationHash: runtime.declarationHash,
+        deletedAt: createdAt,
+        expectedRevision: 1,
+        projectId,
+      };
+      expect(await documents.deleteDocument(deletion)).toBe(false);
+      expect(await documents.findDocumentUsage("art_runtime"))
+        .toEqual({documentBytes: 2, documentCount: 1});
+      expect(await documents.deleteDocument({
+        ...deletion,
+        declarationHash: next.declarationHash,
+      })).toBe(true);
+    } finally {documents.close();}
+  });
+
+  test("a limit below the current use refuses writes and allows reads and deletions", async () => {
+    const documents = new SqliteArtifactDataRepository(databasePath);
+    try {
+      await repository.changeRuntime({...action("declared"), runtime});
+      await documents.putDocument(write("first"));
+      await documents.putDocument(write("second"));
+      const lowered = {artifactBytes: 1, artifactDocuments: 1};
+      await expect(documents.putDocument({
+        ...write("first"),
+        expectedRevision: 1,
+        limits: lowered,
+      })).rejects.toMatchObject({_tag: "DataQuotaExceeded"});
+      expect(await documents.findDocument(write("first").address))
+        .toMatchObject({document: {revision: 1}});
+      expect(await documents.deleteDocument({
+        action: null,
+        address: write("first").address,
+        declarationHash: runtime.declarationHash,
+        deletedAt: createdAt,
+        expectedRevision: 1,
+        projectId,
+      })).toBe(true);
+    } finally {documents.close();}
   });
 
   test("a failed change stores no declaration, retry result, or action", async () => {
