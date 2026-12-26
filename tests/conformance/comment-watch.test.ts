@@ -213,8 +213,9 @@ describe("comment watch", () => {
     await comment(ana, "The agent can read this comment again");
     expect(await claimed()).toBeNull();
 
-    // Only a service key has a mailbox.
-    expect(await refusal(ana, "artifact_watch", {artifactId})).toBe("AUTHORIZATION_DENIED");
+    // Without the capability of an agent, a key of a member has no mailbox.
+    const anaReader = await client.issueKey(ana.memberId, "Reader", ["artifact:read"]);
+    expect(await refusal(anaReader, "artifact_watch", {artifactId})).toBe("AUTHORIZATION_DENIED");
     const reader = await client.issueKey(null, "Reader", ["artifact:read"]);
     expect(await refusal(reader, "artifact_watch", {artifactId})).toBe("AUTHORIZATION_DENIED");
   });

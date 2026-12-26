@@ -700,6 +700,23 @@ const agentPresenceSchema = z.object({
 
 export type AgentActivity = z.infer<typeof agentActivitySchema>;
 export type AgentBeacon = z.infer<typeof agentBeaconSchema>;
+/** One agent that can answer the questions of a page. */
+const questionAgentSchema = z.object({
+  displayName: z.string(),
+  evidence: z.enum(["channel", "mailbox", "native"]),
+  id: z.string(),
+  workingDirectory: z.string(),
+});
+
+const pageQuestionSchema = z.object({
+  answer: z.object({text: z.string(), value: z.json()}).nullable(),
+  createdAt: z.string(),
+  id: z.string(),
+  reference: z.string().nullable(),
+  state: z.enum(["answered", "canceled", "failed", "reading", "waiting"]),
+  text: z.string(),
+});
+
 export type AgentPresence = z.infer<typeof agentPresenceSchema>;
 
 /** What one bulk clear removed, and what an active send kept out of reach. */
@@ -770,6 +787,7 @@ const runtimeCapabilitiesSchema = z.object({
   profile: z.object({email: z.boolean()}).optional(),
   projectFiles: z.object({artifacts: z.array(z.string())}).optional(),
   publish: z.object({}).optional(),
+  questions: z.object({}).optional(),
 });
 
 const artifactRuntimeSchema = z.object({
@@ -1021,6 +1039,10 @@ async function requestNoContent(path: string, init: RequestInit): Promise<void> 
 
 function projectFilesPath(artifactId: string, sourceId: string): string {
   return `/api/v1/artifacts/${encodeURIComponent(artifactId)}/project-files/${encodeURIComponent(sourceId)}`;
+}
+
+function questionsPath(artifactId: string): string {
+  return `/api/v1/artifacts/${encodeURIComponent(artifactId)}/page-questions`;
 }
 
 function filesPath(artifactId: string): string {
@@ -1807,6 +1829,37 @@ export const api = {
     `/api/v1/artifacts/${encodeURIComponent(artifactId)}/page-messages?${projectQuery(projectId)}`,
     {body: JSON.stringify(message), headers: mutationHeaders(idempotencyKey), method: "POST"},
   ),
+  /** The connected agents that work for the person. */
+  questionAgents: (projectId: string, artifactId: string) => request(
+    z.object({agents: z.array(questionAgentSchema)}),
+    `${questionsPath(artifactId)}/agents?${projectQuery(projectId)}`,
+  ).then(({agents}) => agents),
+  pageQuestions: (projectId: string, artifactId: string) => request(
+    z.object({questions: z.array(pageQuestionSchema)}),
+    `${questionsPath(artifactId)}?${projectQuery(projectId)}`,
+  ).then(({questions}) => questions),
+  /** Send a question of a page that the person accepted to one agent. */
+  askAgent: (
+    projectId: string,
+    artifactId: string,
+    question: {
+      readonly agentId: string;
+      readonly reference: string | null;
+      readonly schema: DocumentValue | null;
+      readonly text: string;
+      readonly versionId: string;
+    },
+    idempotencyKey: string,
+  ) => request(
+    z.object({id: z.string()}),
+    `${questionsPath(artifactId)}?${projectQuery(projectId)}`,
+    {body: JSON.stringify(question), headers: mutationHeaders(idempotencyKey), method: "POST"},
+  ).then(({id}) => id),
+  cancelQuestion: (projectId: string, artifactId: string, questionId: string) =>
+    requestNoContent(
+      `${questionsPath(artifactId)}/${encodeURIComponent(questionId)}?${projectQuery(projectId)}`,
+      {headers: mutationHeaders(), method: "DELETE"},
+    ),
   sendPageEvent: (
     projectId: string,
     artifactId: string,

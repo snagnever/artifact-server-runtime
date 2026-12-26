@@ -39,6 +39,7 @@ const storedDeclarationSchema: z.ZodType<RuntimeDeclaration> =
         profile: z.object({email: z.boolean()}).exactOptional(),
         projectFiles: z.object({artifacts: z.array(z.string())}).exactOptional(),
         publish: z.object({}).strict().exactOptional(),
+        questions: z.object({}).strict().exactOptional(),
       }),
       data: storedDataSchema,
       version: z.literal(2),

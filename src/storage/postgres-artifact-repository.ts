@@ -157,6 +157,7 @@ import {
   dispatchContentColumns,
   dispatchContentFromColumn,
 } from "./agent-dispatch-content.js";
+import {PostgresPageQuestionRepository} from "./postgres-page-question-repository.js";
 import {
   accessSettingSql,
   pinnedFilterParameters,
@@ -496,6 +497,7 @@ const registeredAgentRowSchema = z.object({
   kind: z.string(),
   lastSeenAt: z.string(),
   principalId: z.string(),
+  principalKind: commentPrincipalKindSchema,
   workingDirectory: z.string(),
 }).transform(({capabilitiesJson, ...agent}) => ({
   ...agent,
@@ -588,11 +590,16 @@ export class PostgresArtifactRepository implements
   readonly #database: PostgresDatabase;
   readonly #installationId: string;
   readonly commentWatches: PostgresCommentWatchRepository;
+  readonly pageQuestions: PostgresPageQuestionRepository;
 
   private constructor(database: PostgresDatabase, installationId: string) {
     this.#database = database;
     this.#installationId = installationId;
     this.commentWatches = new PostgresCommentWatchRepository(
+      database,
+      installationId,
+    );
+    this.pageQuestions = new PostgresPageQuestionRepository(
       database,
       installationId,
     );
@@ -1845,6 +1852,9 @@ export class PostgresArtifactRepository implements
         yield* sql`DELETE FROM agent_dispatches
           WHERE installation_id = ${installationId}
             AND content_json::json ->> 'artifactId' = ${command.artifactId}`;
+        yield* sql`DELETE FROM artifact_page_questions
+          WHERE installation_id = ${installationId}
+            AND artifact_id = ${command.artifactId}`;
         yield* sql`DELETE FROM artifact_presence
           WHERE installation_id = ${installationId}
             AND artifact_id = ${command.artifactId}`;
@@ -3205,13 +3215,14 @@ export class PostgresArtifactRepository implements
         const upserted = yield* sql`INSERT INTO registered_agents (
             installation_id, id, connection_key, display_name, kind,
             working_directory, agent_session_id, principal_id,
-            created_at, last_seen_at, capabilities_json
+            created_at, last_seen_at, capabilities_json, principal_kind
           ) VALUES (
             ${installationId}, ${command.id}, ${command.connectionKey},
             ${command.displayName}, ${command.kind},
             ${command.workingDirectory}, ${command.agentSessionId},
             ${command.principalId}, ${command.registeredAt},
-            ${command.registeredAt}, ${JSON.stringify(command.capabilities)}
+            ${command.registeredAt}, ${JSON.stringify(command.capabilities)},
+            ${command.principalKind}
           )
           ON CONFLICT (installation_id, principal_id, connection_key)
           DO UPDATE SET
@@ -5227,6 +5238,7 @@ const registeredAgentColumns = `SELECT
     agent.working_directory AS "workingDirectory",
     agent.agent_session_id AS "agentSessionId",
     agent.principal_id AS "principalId",
+    agent.principal_kind AS "principalKind",
     agent.created_at AS "createdAt",
     agent.last_seen_at AS "lastSeenAt",
     agent.capabilities_json AS "capabilitiesJson",

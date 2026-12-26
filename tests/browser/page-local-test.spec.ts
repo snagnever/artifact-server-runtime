@@ -197,6 +197,12 @@ const capabilityPage = `
       comment: () => comments.propose({body: "Please check.", element: title}),
       dictate: () => device.listen({language: "en"}),
       download: () => downloads.save({content: "a,b", mediaType: "text/csv", name: "../list.csv"}),
+      cancel: async () => {
+        const [{id}] = (await agent.questions()).filter(({state}) => state === "waiting");
+        await agent.cancel(id);
+        // The refusal of the open question is the visible result.
+        return new Promise(() => {});
+      },
       find: () => profile.find("ben"),
       motion: async () => {
         const samples = [];
@@ -210,6 +216,15 @@ const capabilityPage = `
         presence.watch((people) => { names = people.map(({name}) => name); });
         events.on("hint", (value, {visitorId}) => resolve({names, value, visitorId}));
       }),
+      question: () => agent.ask({reference: "row-1", text: "What is missing?"}),
+      states: async () => (await agent.questions()).map(({state}) => state),
+      score: async () => {
+        const {value} = await agent.ask({
+          schema: {properties: {score: {type: "number"}}, required: ["score"], type: "object"},
+          text: "Score the order.",
+        });
+        return value;
+      },
       panel: () => panels.open("share"),
       photo: async () => {
         const image = await createImageBitmap(await device.takePhoto());
@@ -247,6 +262,7 @@ const capabilityDeclaration = {
     presence: {agent: true, topics: ["hint"]},
     profile: {email: true},
     publish: {},
+    questions: {},
   },
   version: 2,
 };
@@ -404,6 +420,7 @@ test.describe("The local test of a page", () => {
     await use("panel", null);
     await use("photo", {height: 480, width: 640});
     await use("publish", {number: 2, versionId: "ver_test_2"});
+    await use("question", {id: "dsp_test_1", reference: "row-1", text: "This is a test answer.", value: null});
     await use("record", {seconds: 1});
     await use("self", {
       name: "Ada Voter",
@@ -428,6 +445,23 @@ test.describe("The local test of a page", () => {
         name: "../list.csv",
       },
     });
+
+    // A question waits until the agent of the test gives a valid answer.
+    await control(page, "configure", {answers: {agent: "Good"}});
+    await page.getByRole("button", {exact: true, name: "score"}).click();
+    await expect.poll(() => messages)
+      .toContainEqual(expect.stringContaining("the question still waits"));
+    await control(page, "configure", {answers: {agent: '{"score": 7}'}});
+    await expect(result).toHaveText('score {"score":7}');
+    await control(page, "configure", {answers: {agent: null}});
+    await page.getByRole("button", {exact: true, name: "question"}).click();
+    await page.getByRole("button", {exact: true, name: "cancel"}).click();
+    await expect(result).toHaveText('question "declined"');
+    await control(page, "configure", {answers: {refuse: ["questions"]}});
+    await use("question", "declined");
+    // The questions stay after a reload, as they do on the server.
+    await page.reload();
+    await use("states", ["answered", "answered", "canceled"]);
   });
 
   test("RTM-026-F: the local test refuses what Review blocks, a person who refuses, a visitor without an account, and wrong settings, and a published copy of the script simulates nothing", async () => {

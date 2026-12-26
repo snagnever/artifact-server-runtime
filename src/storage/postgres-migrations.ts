@@ -3,6 +3,9 @@ import * as Migrator from "effect/unstable/sql/Migrator";
 import {SqlClient} from "effect/unstable/sql/SqlClient";
 
 import {agentDispatchContentStatements} from "./agent-dispatch-content.js";
+import {agentPrincipalKindStatement} from "./page-question-statements.js";
+import {postgresPageQuestionTableStatements} from
+  "./postgres-page-question-repository.js";
 import {normalizeArtifactSearchText} from "../application/artifact-tags.js";
 import {defaultGitHistoryMaximumCopiedFiles} from
   "../git-history/git-history-capability.js";
@@ -1137,6 +1140,13 @@ const addAgentDispatchContent = Effect.gen(function*() {
   for (const statement of agentDispatchContentStatements) yield* sql.unsafe(statement);
 });
 
+/** Keep the state and the answer of each question that a page sends to an agent of a person. */
+const addPageQuestions = Effect.gen(function*() {
+  const sql = yield* SqlClient;
+  for (const statement of postgresPageQuestionTableStatements) yield* sql.unsafe(statement);
+  yield* sql.unsafe(agentPrincipalKindStatement);
+});
+
 const migrationLoader = Migrator.fromRecord({
   "0001_initial_shared_schema": initialSchema,
   "0002_project_scoped_artifacts": addProjectScope,
@@ -1167,10 +1177,11 @@ const migrationLoader = Migrator.fromRecord({
   "0027_page_presence": addPagePresence,
   "0028_comment_watches": addCommentWatches,
   "0029_agent_dispatch_content": addAgentDispatchContent,
+  "0030_page_questions": addPageQuestions,
 });
 
 /** Schema revision required by this Artifact Server build. */
-export const requiredPostgresSchemaVersion = 29;
+export const requiredPostgresSchemaVersion = 30;
 
 /** Migration compatibility observed without changing Postgres. */
 export interface PostgresMigrationStatus {
@@ -1312,6 +1323,9 @@ export const readPostgresMigrationStatus = Effect.gen(function*() {
   }, {
     migration_id: 29,
     name: "agent_dispatch_content",
+  }, {
+    migration_id: 30,
+    name: "page_questions",
   }] as const;
   const observedRequiredHistory = rows.filter(
     (row) => row.migration_id <= requiredPostgresSchemaVersion,

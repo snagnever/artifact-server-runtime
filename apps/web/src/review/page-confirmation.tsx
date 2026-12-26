@@ -8,6 +8,7 @@ import type {ConfirmationAnswer, OpenConfirmation} from "@/page-runtime/confirma
 import type {OfferedDownload} from "@/page-runtime/downloads";
 
 import {AgentMessageQuestion} from "./page-agent-message-question.tsx";
+import {AgentQuestionQuestion} from "./page-agent-question-question.tsx";
 import {anchorOfTarget} from "./page-comments.ts";
 import {PublicationQuestion} from "./page-publication-question.tsx";
 import {DeviceQuestion} from "./page-device.tsx";
@@ -29,6 +30,9 @@ export function PageConfirmationRequest(
 function Question({answer, question}: Pick<OpenConfirmation, "answer" | "question">) {
   if (question.kind === "agentMessage") {
     return <AgentMessageQuestion answer={answer} message={question.message} />;
+  }
+  if (question.kind === "agentQuestion") {
+    return <AgentQuestionQuestion answer={answer} question={question.question} />;
   }
   if (question.kind === "comment") {
     return <CommentQuestion answer={answer} comment={question.comment} />;

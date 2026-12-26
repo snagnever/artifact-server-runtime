@@ -14,6 +14,7 @@ import {
 } from "./settings.ts";
 import {type ForeignChange, TestDocuments} from "./test-documents.ts";
 import {TestPresence} from "./test-presence.ts";
+import {TestQuestions} from "./test-questions.ts";
 import {TestFiles} from "./test-files.ts";
 import {openTestService, type TestCall, type TestState} from "./test-service.ts";
 
@@ -36,7 +37,7 @@ interface PageTest {
   readonly documents: () => readonly PageDocument[];
   /** Show another person who has the page open. Null removes the person. */
   readonly presentAs: (visitorId: string, state: DocumentValue | null) => void;
-  /** Forget the documents. The next page starts with `test.json`. */
+  /** Forget the documents and the questions. The next page starts with `test.json`. */
   readonly reset: () => void;
   /** Send an event from the page of another person. */
   readonly sendAs: (visitorId: string, topic: string, value: JsonValue) => void;
@@ -73,12 +74,15 @@ function startTest(): void {
   const settings = readSettings();
   const {declaration, visitor} = settings;
   const changed = new ChangeSignal();
+  const storage = readStorage();
+  const questions = new TestQuestions(settings, storage, () => state.settings.answers);
   const state: TestState = {
     calls: [],
     changed,
-    documents: new TestDocuments(settings, readStorage(), changed),
+    documents: new TestDocuments(settings, storage, changed),
     files: new TestFiles(declaredCapabilities(declaration).files ?? null, visitor),
     presence: new TestPresence(settings, changed),
+    questions,
     settings,
   };
   applyContentPolicy();
@@ -99,7 +103,10 @@ function startTest(): void {
     documents: () => state.documents.all,
     presentAs: (visitorId: string, value: DocumentValue | null) =>
       state.presence.presentAs(visitorId, structuredClone(value)),
-    reset: () => state.documents.reset(),
+    reset: () => {
+      state.documents.reset();
+      questions.reset();
+    },
     sendAs: (visitorId: string, topic: string, value: JsonValue) =>
       state.presence.sendAs(visitorId, topic, structuredClone(value)),
   });

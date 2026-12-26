@@ -5,17 +5,25 @@ import {
   agentDispatchKinds,
   type AgentDispatchState,
   agentDispatchStates,
-  type PageMessageContent,
+  type PageDispatchContent,
 } from "../core/model.js";
 
-const contentSchema = z.object({
+const pageText = {
   artifactId: z.string(),
   artifactName: z.string(),
-  kind: z.literal(agentDispatchKinds.pageMessage),
   text: z.string(),
   versionId: z.string(),
   versionNumber: z.number().int().positive(),
-});
+} as const;
+const contentSchema = z.discriminatedUnion("kind", [
+  z.object({...pageText, kind: z.literal(agentDispatchKinds.pageMessage)}),
+  z.object({
+    ...pageText,
+    kind: z.literal(agentDispatchKinds.pageQuestion),
+    reference: z.string().nullable(),
+    schemaJson: z.string().nullable(),
+  }),
+]);
 
 /** The columns that let a dispatch carry more than comment threads. */
 export const agentDispatchContentStatements: readonly string[] = [
@@ -25,7 +33,7 @@ export const agentDispatchContentStatements: readonly string[] = [
 
 /** The values of the columns `kind` and `content_json`. */
 export function dispatchContentColumns(
-  content: PageMessageContent | null,
+  content: PageDispatchContent | null,
 ): readonly [AgentDispatchKind, string | null] {
   return content === null
     ? [agentDispatchKinds.comments, null]
@@ -33,8 +41,9 @@ export function dispatchContentColumns(
 }
 
 /**
- * The values of the columns `state` and `addressed_at` after a delivery. A page
- * message has no threads to resolve, so its delivery also completes it.
+ * The values of the columns `state` and `addressed_at` after a delivery. The text
+ * of a page has no threads to resolve, so its delivery also completes it. The
+ * row of a question has the state of its answer.
  */
 export function deliveredDispatchColumns(
   contentJson: string | null,
@@ -48,6 +57,6 @@ export function deliveredDispatchColumns(
 /** Read the column `content_json`. */
 export function dispatchContentFromColumn(
   contentJson: string | null,
-): PageMessageContent | null {
+): PageDispatchContent | null {
   return contentJson === null ? null : contentSchema.parse(JSON.parse(contentJson));
 }

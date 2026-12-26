@@ -98,6 +98,7 @@ export class PageMessageService extends Context.Service<
             versionId: saved.version.id,
             versionNumber: saved.version.number,
           },
+          dispatchId: null,
           idempotencyKey,
           principal,
           projectId: artifact.projectId,

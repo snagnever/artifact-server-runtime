@@ -529,6 +529,8 @@ export interface RegisteredAgentRecord {
   readonly lastSeenAt: string;
   /** The principal that registered the agent, kept for audit. */
   readonly principalId: string;
+  /** `human` for the agent of a person, which only that person can use. */
+  readonly principalKind: PrincipalKind;
   readonly workingDirectory: string;
 }
 
@@ -574,6 +576,7 @@ export function dispatchHoldsCommentThread(
 export const agentDispatchKinds = {
   comments: "comments",
   pageMessage: "page_message",
+  pageQuestion: "page_question",
 } as const;
 
 /** One kind of dispatch. */
@@ -581,14 +584,30 @@ export type AgentDispatchKind =
   (typeof agentDispatchKinds)[keyof typeof agentDispatchKinds];
 
 /** A text that a page proposed and a person sent. The names are from the send time. */
-export interface PageMessageContent {
+interface PageText {
   readonly artifactId: string;
   readonly artifactName: string;
-  readonly kind: typeof agentDispatchKinds.pageMessage;
   readonly text: string;
   readonly versionId: string;
   readonly versionNumber: number;
 }
+
+/** A request that gets no answer in the page. */
+export interface PageMessageContent extends PageText {
+  readonly kind: typeof agentDispatchKinds.pageMessage;
+}
+
+/** A question whose answer goes to the page. */
+export interface PageQuestionContent extends PageText {
+  readonly kind: typeof agentDispatchKinds.pageQuestion;
+  /** A text for the page alone, such as the ID of a row. The agent does not get it. */
+  readonly reference: string | null;
+  /** The JSON Schema of the answer as text. Null accepts each text. */
+  readonly schemaJson: string | null;
+}
+
+/** What a page sends to an agent. */
+export type PageDispatchContent = PageMessageContent | PageQuestionContent;
 
 /** What a person sent to one registered agent. */
 export interface AgentDispatchRecord {
@@ -600,7 +619,7 @@ export interface AgentDispatchRecord {
   readonly canceledAt: string | null;
   readonly claimedAt: string | null;
   /** Null for a bundle of comment threads. */
-  readonly content: PageMessageContent | null;
+  readonly content: PageDispatchContent | null;
   readonly createdAt: string;
   readonly deliveredAt: string | null;
   readonly failedAt: string | null;

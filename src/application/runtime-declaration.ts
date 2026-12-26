@@ -48,6 +48,7 @@ export const availableCapabilities = [
   "publish",
   "projectFiles",
   "presence",
+  "questions",
 ] as const satisfies readonly RuntimeCapabilityName[];
 
 /** The capabilities that also work for a person without an account. */
@@ -119,6 +120,7 @@ const capabilitiesSchema = Schema.Struct({
     ).check(Schema.isMaxLength(maximumProjectFileArtifacts)),
   })),
   publish: Schema.optionalKey(noSettings),
+  questions: Schema.optionalKey(noSettings),
 });
 
 const decodeVersion1 = Schema.decodeUnknownEffect(
@@ -232,6 +234,7 @@ function canonicalData(
 function canonicalCapabilities(
   {
     comments, device, downloads, files, interface: panels, presence, profile, projectFiles, publish,
+    questions,
   }: typeof capabilitiesSchema.Type,
 ): RuntimeCapabilities {
   const capabilities: {
@@ -262,6 +265,7 @@ function canonicalCapabilities(
     };
   }
   if (publish !== undefined) capabilities.publish = {};
+  if (questions !== undefined) capabilities.questions = {};
   return capabilities;
 }
 

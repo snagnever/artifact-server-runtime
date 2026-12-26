@@ -1,9 +1,27 @@
 import {api} from "@/api/client";
+import type {ReachableAgent} from "@/page-runtime/agent-message";
 import type {PageConfirmations} from "@/page-runtime/confirmations";
 import {PageRequestRefused} from "@/page-runtime/connection";
 import type {PageResult} from "@/page-runtime/protocol";
 
 import type {PageVersion} from "./page-publication.ts";
+
+/** Describe an agent for the person who selects it. */
+export function reachableAgent({displayName, evidence, id, workingDirectory}: {
+  readonly displayName: string;
+  readonly evidence: "channel" | "mailbox" | "native" | undefined;
+  readonly id: string;
+  readonly workingDirectory: string;
+}): ReachableAgent {
+  // An agent with a mailbox has no directory and does not get a text immediately.
+  const isMailbox = evidence === "mailbox";
+  return {
+    detail: isMailbox ? "gets it at its next check-in" : workingDirectory,
+    id,
+    isMailbox,
+    name: displayName,
+  };
+}
 
 /** Show the text of a page, and send it to the agent that the person selects. */
 export async function sendAgentMessage(
@@ -20,14 +38,9 @@ export async function sendAgentMessage(
   return confirmations.confirm("agent", {
     kind: "agentMessage",
     message: {
-      agents: agents.map(({capabilities, displayName, id, workingDirectory}) => ({
-        // An agent with a mailbox has no directory and does not get the message immediately.
-        detail: capabilities?.evidence === "mailbox"
-          ? "gets it at its next check-in"
-          : workingDirectory,
-        id,
-        name: displayName,
-      })),
+      agents: agents.map(({capabilities, ...agent}) =>
+        reachableAgent({...agent, evidence: capabilities?.evidence})
+      ),
       send: async (agentId) => {
         const key = idempotencyKeys.get(agentId) ?? crypto.randomUUID();
         idempotencyKeys.set(agentId, key);

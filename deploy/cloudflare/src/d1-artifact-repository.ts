@@ -153,6 +153,9 @@ import {
   dispatchContentColumns,
   dispatchContentFromColumn,
 } from "../../../src/storage/agent-dispatch-content.js";
+import {createSqlitePageQuestionRepository} from
+  "../../../src/storage/page-question-statements.js";
+import type {SqliteBatch} from "../../../src/storage/sqlite-statement.js";
 import {templateCommitStatements} from
   "../../../src/storage/artifact-template-statements.js";
 import {
@@ -488,6 +491,7 @@ const registeredAgentRowSchema = z.object({
   kind: z.string(),
   lastSeenAt: z.string(),
   principalId: z.string(),
+  principalKind: commentPrincipalKindSchema,
   workingDirectory: z.string(),
 }).transform(({capabilitiesJson, ...agent}) => ({
   ...agent,
@@ -604,7 +608,7 @@ const registeredAgentSelect = `
     connection_key AS connectionKey, display_name AS displayName, kind,
     working_directory AS workingDirectory,
     agent_session_id AS agentSessionId, principal_id AS principalId,
-    created_at AS createdAt, last_seen_at AS lastSeenAt,
+    principal_kind AS principalKind, created_at AS createdAt, last_seen_at AS lastSeenAt,
     capabilities_json AS capabilitiesJson,
     activity_state AS activityState, activity_at AS activityAt
   FROM registered_agents
@@ -1629,14 +1633,17 @@ export function createD1ArtifactRepository(
     }
   };
 
+  const batch: SqliteBatch = async (statements) => {
+    const results = await database.batch<object>(
+      statements.map(({sql, values}) => database.prepare(sql).bind(...values)),
+    );
+    return results.map(({results: rows}) => rows);
+  };
+
   return {
+    pageQuestions: createSqlitePageQuestionRepository(batch),
     assertPublicationSourceReady: assertSourceReady,
-    commentWatches: createSqliteCommentWatchRepository(async (statements) => {
-      const results = await database.batch<object>(
-        statements.map(({sql, values}) => database.prepare(sql).bind(...values)),
-      );
-      return results.map(({results: rows}) => rows);
-    }),
+    commentWatches: createSqliteCommentWatchRepository(batch),
     close: () => undefined,
 
     createProject: async (command: CreateProject) => {
@@ -3214,6 +3221,8 @@ export function createD1ArtifactRepository(
           database.prepare(`DELETE FROM agent_dispatches
             WHERE content_json ->> '$.artifactId' = ?`)
             .bind(command.artifactId),
+          database.prepare("DELETE FROM artifact_page_questions WHERE artifact_id = ?")
+            .bind(command.artifactId),
           database.prepare("DELETE FROM artifact_presence WHERE artifact_id = ?")
             .bind(command.artifactId),
           database.prepare("DELETE FROM artifact_page_events WHERE artifact_id = ?")
@@ -4016,8 +4025,8 @@ export function createD1ArtifactRepository(
         INSERT INTO registered_agents (
           id, installation_id, connection_key, display_name, kind,
           working_directory, agent_session_id, principal_id, created_at,
-          last_seen_at, capabilities_json
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          last_seen_at, capabilities_json, principal_kind
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT (installation_id, principal_id, connection_key)
         DO UPDATE SET
           display_name = excluded.display_name,
@@ -4038,6 +4047,7 @@ export function createD1ArtifactRepository(
         command.registeredAt,
         command.registeredAt,
         JSON.stringify(command.capabilities),
+        command.principalKind,
       ).run();
       return readAgentRowByConnectionKey(
         command.installationId,

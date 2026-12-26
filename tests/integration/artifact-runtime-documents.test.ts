@@ -15,6 +15,7 @@ import {defineArtifactLibraryContract} from "../support/artifact-library-contrac
 import {definePageMessageContract} from "../support/page-message-contract.js";
 import {definePagePresenceContract} from "../support/page-presence-contract.js";
 import {definePagePublicationContract} from "../support/page-publication-contract.js";
+import {definePageQuestionContract} from "../support/page-question-contract.js";
 import {defineUploadedFileContract} from "../support/uploaded-file-contract.js";
 import {createPostgresDocumentStorage} from "../support/postgres-document-storage.js";
 
@@ -37,10 +38,11 @@ interface DocumentWrite {
 const refused = (results: readonly z.infer<typeof resultsSchema>[], tag: string) =>
   results.flat().filter((result) => result === tag).length;
 
-/** Statements for a database from before the uploaded files, the publications, and the presence of a page. */
+/** Statements for a database from before the uploaded files, the publications, the presence, and the questions of a page. */
 const dropUploadedFiles = `
       ALTER TABLE versions DROP COLUMN published_by_page;
-      DROP TABLE artifact_presence, artifact_page_events;
+      ALTER TABLE registered_agents DROP COLUMN principal_kind;
+      DROP TABLE artifact_page_questions, artifact_presence, artifact_page_events;
       DROP TABLE artifact_files;
       ALTER TABLE artifact_runtime
         DROP COLUMN file_count,
@@ -291,3 +293,5 @@ test("RTM-005: a document of a Postgres database from before the last write key 
     await fixture.close();
   }
 });
+
+definePageQuestionContract({name: "Postgres", openStorage});

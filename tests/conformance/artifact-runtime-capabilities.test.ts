@@ -313,6 +313,7 @@ describe("page capabilities over HTTP and MCP", () => {
           {name: "publish", publicViewer: false},
           {name: "projectFiles", publicViewer: false},
           {name: "presence", publicViewer: false},
+          {name: "questions", publicViewer: false},
         ],
       },
     });

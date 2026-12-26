@@ -21,6 +21,11 @@ The server already has a mailbox for agents. An agent from Claude Desktop,
 Claude Code, Codex, or OpenCode can read it through MCP, so the function does
 not depend on one provider. The person already pays for that agent.
 
+An agent belongs to a person if it uses an API key of that person. Before this
+decision, only service keys ran agents, so an installation with several members
+had no agent of one person. A key of a member with `agent:connect` can now run
+an agent, and only that member can send it work. This extends DSP-002.
+
 We did not adopt these alternatives:
 
 - **MCP sampling.** Version `2026-07-28` of the protocol marks it as deprecated.

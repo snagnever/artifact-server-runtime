@@ -47,6 +47,7 @@ import type {ArtifactLibraryService} from "../application/artifact-library.js";
 import type {ArtifactLibraryRepository} from "../core/artifact-library.js";
 import {createArtifactLibraryLayer} from "./create-artifact-library-layer.js";
 import {createCommentWatchLayer} from "./create-comment-watch-layer.js";
+import {createPageQuestionLayer} from "./create-page-question-layer.js";
 import {createArtifactTemplateLayer} from "./create-artifact-template-layer.js";
 import {createArtifactDataLayer} from "./create-artifact-data-layer.js";
 import {createPageCapabilityLayer} from "./create-page-capability-layer.js";
@@ -62,6 +63,7 @@ import {ArtifactFileService} from "../application/artifact-files.js";
 import {ArtifactTextService} from "../application/artifact-text.js";
 import {PageMessageService} from "../application/page-messages.js";
 import {PagePublicationService} from "../application/page-publication.js";
+import type {PageQuestionService} from "../application/page-questions.js";
 import {ProjectFileService} from "../application/project-files.js";
 import { AuthorizationService } from "../application/authorization.js";
 import {
@@ -280,6 +282,7 @@ export function createApplicationLayer(
   | ArtifactTextService
   | PageMessageService
   | PagePublicationService
+  | PageQuestionService
   | ProjectFileService
   | ArtifactVisibilityService
   | AuthorizationService
@@ -1374,6 +1377,9 @@ export function createApplicationLayer(
   const pageMessageLayer = PageMessageService.layer.pipe(
     Layer.provideMerge(Layer.mergeAll(capabilityLayer, dispatchLayer)),
   );
+  const pageQuestionLayer = createPageQuestionLayer(adapters).pipe(
+    Layer.provideMerge(Layer.mergeAll(capabilityLayer, dispatchLayer)),
+  );
   const projectFileLayer = ProjectFileService.layer({
     readRange: readStoredRange,
   }).pipe(Layer.provideMerge(capabilityLayer));
@@ -1399,6 +1405,7 @@ export function createApplicationLayer(
     gitHistoryAccessLayer,
     pageMessageLayer,
     pagePublicationLayer,
+    pageQuestionLayer,
     projectFileLayer,
     projectGitHistoryLayer,
     projectLayer,

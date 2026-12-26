@@ -80,6 +80,7 @@ function DeclaredCapabilities({capabilities, projectFiles}: {
 }) {
   const {
     comments, device, downloads, files, interface: panels, presence, profile, publish,
+    questions,
   } = capabilities;
   if (Object.keys(capabilities).length === 0) return null;
   return (
@@ -112,6 +113,15 @@ function DeclaredCapabilities({capabilities, projectFiles}: {
           </span>
         </li>
       ) : null}
+      {questions === undefined ? null : (
+        <li>
+          <strong>Questions to your agent</strong>
+          <span>
+            The page can ask a question. You read each question, select the agent,
+            and send it yourself. The page gets the answer.
+          </span>
+        </li>
+      )}
       {device?.use.map((use) => (
         <li key={use}>
           <strong>{deviceWords[use].title}</strong>

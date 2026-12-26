@@ -132,7 +132,8 @@ The script `/page-test.js` of the server takes the place of `runtime.js` in a te
 | `projectFiles` | The other artifacts that the person can open: `[{"artifactId": "art_example", "name": "Prices", "files": [{"path": "data.json", "mediaType": "application/json", "text": "{}"}]}]`. |
 | `answers.consent` | Whether the person allows the data. |
 | `answers.email` | Whether the person allows the email address. |
-| `answers.refuse` | The confirmations that the person refuses: `agent`, `comments`, `device`, `downloads`, `publish`. |
+| `answers.refuse` | The confirmations that the person refuses: `agent`, `comments`, `device`, `downloads`, `publish`, `questions`. |
+| `answers.agent` | The answer to each question of `agent.ask`. With `null`, the questions wait until `configure` sets a text. |
 | `answers.speech` | The text that `device.listen` returns. |
 | `failures` | The code that each call of an operation gets, such as `{"set": "quota_exceeded", "files.upload": "too_large"}`. The operation is the name of the function, without `data`, `shared`, and `personal`. For `presence.watch` and `events.on`, it is `presence.start`. |
 
@@ -146,7 +147,7 @@ A test can use `window.artifactServerTest` in the console or in a script:
 
 The access levels, the revisions, the queries, and the error codes are those of the server. The test also blocks what Review blocks: other hosts, `localStorage`, dialogs, and forms. These parts are different from the server:
 
-- The documents stay until the tab closes. Uploaded files do not stay after a reload.
+- The documents and the questions to the agent stay until the tab closes. Uploaded files do not stay after a reload.
 - No agent receives the message of `agent.send`. The call returns `{sent: true}`. Set `failures` to `{"agent.send": "unavailable"}` to see the state without a connected agent.
 - There is no quota and no limit for the writes in one minute. Use `failures` to see these states.
 - `downloads.save` saves no file. `publish.save` changes no file and does not start the page again. To see the page after a publication, change the file and reload.
@@ -345,6 +346,28 @@ await window.artifactServer.agent.send({text: "Publish the list with the new pri
 - The result is `{sent: true}`. The call fails with `declined` if the person refuses, and with `unavailable` if no agent is connected.
 - The page does not learn the name of the agent and gets no answer. Ask the agent in the text to do something that the person can see, such as a new version, a document, or a reply to a comment.
 - The agent gets the message from its mailbox. See [Messages from a page](mcp.md#messages-from-a-page).
+
+### Questions to your agent
+
+With `"questions": {}`, a page asks an agent of the person and gets the answer:
+
+```js
+const {text, value} = await window.artifactServer.agent.ask({
+  text: "Give each of these names a category: rice, soap, bread.",
+  schema: {type: "object", additionalProperties: {type: "string"}},
+});
+```
+
+- The server calls no model. The agent of the person answers, for example Claude Code, Claude Desktop, Codex, or OpenCode. The person sees the complete question, selects the agent, and confirms each question.
+- `text` and `schema` have at most 16 KiB each. `schema` is optional. With a schema, the answer is JSON, and `value` has it. Without a schema, `value` is `null`. A schema with `$ref`, `pattern`, or `patternProperties` is refused.
+- The answer can take minutes. Show that the page waits, and keep the rest of the page usable. Show the answer as text, not as HTML.
+- `agent.ask(question, {signal})` ends when its `AbortController` aborts, and the question is canceled.
+- `reference` is an optional text of at most 200 characters for the page alone, for example the ID of a row. The answer and `agent.questions()` return it, and the agent does not get it.
+- If the page closes, the question continues. `agent.questions()` returns the questions of the person in this artifact, with `id`, `reference`, `state`, `text`, `createdAt`, and `answer`. `state` is `waiting`, `reading`, `answered`, `failed`, or `canceled`. `agent.cancel(id)` cancels one of them.
+- A person can have 5 open questions and send 30 questions per hour in one artifact. The server keeps a question for 24 hours after its end. Store what must stay in a document.
+- Only the person who asked can read the question and the answer with `agent.questions()`.
+
+The call fails with `declined` if the person refuses, `unavailable` if no agent of the person is connected, and `failed` if the agent could not answer or was not connected for 15 minutes. To connect an agent, see [Questions from a page](mcp.md#questions-from-a-page).
 
 ### Files of other artifacts
 

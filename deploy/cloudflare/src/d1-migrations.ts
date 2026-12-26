@@ -21,6 +21,8 @@ import {artifactLibraryTableStatements} from
   "../../../src/storage/artifact-library-schema.js";
 import {agentDispatchContentStatements} from "../../../src/storage/agent-dispatch-content.js";
 import {pagePresenceTableStatements} from "../../../src/storage/page-presence-schema.js";
+import {agentPrincipalKindStatement, pageQuestionTableStatements} from
+  "../../../src/storage/page-question-statements.js";
 import {publishedByPageStatement} from "../../../src/storage/page-publication-schema.js";
 import {
   uploadedFileCounterStatements,
@@ -32,7 +34,7 @@ import {commentWatchTableStatements} from
   "../../../src/storage/comment-watch-schema.js";
 
 /** D1 schema revision required by the Cloudflare runtime. */
-export const requiredD1SchemaVersion = 27;
+export const requiredD1SchemaVersion = 28;
 
 /** SQL literal list of every action kind the ledger accepts. */
 const actionKindList = [
@@ -689,6 +691,7 @@ export async function migrateD1(
     );
     await addPublishedByPageIfMissing(database);
     await addAgentDispatchContentIfMissing(database);
+    await addAgentPrincipalKindIfMissing(database);
   }
   await database.batch([
     database.prepare(`
@@ -1029,11 +1032,20 @@ async function addAgentDispatchContentIfMissing(database: D1Database): Promise<v
   );
 }
 
+/** Tell the agent of a person from an agent that each member can use. */
+async function addAgentPrincipalKindIfMissing(database: D1Database): Promise<void> {
+  const columns = await database
+    .prepare("PRAGMA table_info(registered_agents)")
+    .all<{name: string}>();
+  if (hasColumn(columns, "principal_kind")) return;
+  await database.prepare(agentPrincipalKindStatement).run();
+}
+
 /**
  * Add the document tables, their triggers, the counters, the consent of each
  * visitor, the last write key of each document, the receipts of batches, the
  * write counts, the uploaded files, the last revision of each collection, and
- * the presence and events of pages.
+ * the presence, the events, and the questions of pages.
  * The shared schema statements cannot contain them, because a trigger has a
  * semicolon in its body and an older database already has `artifact_runtime`
  * without counters.
@@ -1070,6 +1082,7 @@ async function addArtifactDocumentsIfMissing(database: D1Database): Promise<void
     ...(hasColumn(runtimeColumns, "file_count") ? [] : uploadedFileCounterStatements),
     ...uploadedFileTableStatements,
     ...pagePresenceTableStatements,
+    ...pageQuestionTableStatements,
     ...(hasColumn(revisionColumns, "revision")
       ? []
       : artifactCollectionRevisionStatements),

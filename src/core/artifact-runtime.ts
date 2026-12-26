@@ -93,6 +93,8 @@ export interface RuntimeCapabilities {
   readonly projectFiles?: {readonly artifacts: readonly string[]};
   /** The page publishes a version, and the person accepts each change. */
   readonly publish?: Readonly<Record<string, never>>;
+  /** The page asks an agent of the person a question and gets the answer. */
+  readonly questions?: Readonly<Record<string, never>>;
 }
 
 /** The name of one capability of a page. */

@@ -42,6 +42,7 @@ export function defineCommentWatchContract({name, openStorage}: {
         installationId: documentInstallationId,
         kind: "mcp-mailbox",
         principalId: service.id,
+        principalKind: "service",
         registeredAt: at(0),
         workingDirectory: "(mcp mailbox)",
       })).id;

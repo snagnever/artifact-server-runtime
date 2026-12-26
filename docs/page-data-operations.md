@@ -47,6 +47,8 @@ The documents, the declarations, the visitor IDs, and the answers of each person
 
 A restore returns each document to the time of the backup. Votes and notes after that time are lost. A new artifact version does not store a copy of the documents, so a version restore does not change them.
 
+The questions that pages send to agents, and their answers, are also in the metadata database and in its backup. The server deletes a question 24 hours after its end, at the next use of the questions.
+
 The people who have a page open and the events between pages are temporary rows. They expire after 30 and 60 seconds, and the next use of presence deletes them. The recovery checks ignore them.
 
 ## Delete documents

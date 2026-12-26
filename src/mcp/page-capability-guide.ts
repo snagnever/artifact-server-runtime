@@ -85,6 +85,19 @@ const guides = {
       "The public viewer has no presence, no events, and no messages to an agent.",
     ],
   },
+  questions: {
+    declaration: '"questions": {}. It has no settings.',
+    interface: [
+      "await window.artifactServer.agent.ask({text, schema, reference}, {signal}) sends a question to an agent of the person and waits for the answer. It returns {id, reference, text, value}. text has at most 16 KiB. schema is optional: with a JSON Schema of at most 16 KiB, the answer is JSON, and value has the parsed value. Without schema, value is null. reference is optional: a text of at most 200 characters for the page alone, for example the ID of the row that the answer belongs to. The agent does not get it. The keywords $ref, pattern, and patternProperties fail with invalid_request.",
+      "Review shows the complete text and the schema. The person selects one of the connected agents that work for this person, and confirms each question. Put all the data that the agent needs in the text, because the agent sees only the text, the schema, and the artifact.",
+      "An answer can take minutes, so show that the page waits, and keep the rest of the page usable. The answer comes one time and complete, not word for word. It is the text of an agent and can be wrong: show it with textContent, not as HTML, and let the person check it before the page stores it.",
+      "If the page closes, the question continues. When the page starts, await window.artifactServer.agent.questions() returns an array of {id, reference, state, text, createdAt, answer} for this person in this artifact, the oldest first. answer is {text, value} or null, and state is waiting, reading, answered, failed, or canceled. While a question from an earlier visit is waiting or reading, call it again every 5 seconds. It keeps a question for 24 hours after its end, so store an answer that must stay in a document. No other person can read these questions.",
+      "signal is optional: abort() of its AbortController ends the call with its AbortError and cancels the question. await window.artifactServer.agent.cancel(id) cancels a question that agent.questions() returned.",
+      "declined means that the person refused, or canceled the question in Review. If no agent of the person is connected, Review shows how to connect one, and the page gets unavailable only if the person closes that text. failed means that the agent could not answer, or that it was not connected for 15 minutes. limit_reached means 5 open questions of this person in the artifact, and rate_limited means 30 questions in one hour. conflict means that Review shows another confirmation.",
+      "An agent works for a person if it uses an API key of that person. In an installation with one member, each agent works for that member. An agent gets the question from dispatch_inbox as an item of the kind page_question and answers with the operation answer. An agent that reads its mailbox only when somebody asks it to needs that request, so tell the person to ask the agent to read its Artifact Server inbox.",
+      "To give work to an agent without an answer in the page, use agent.send of the capability presence.",
+    ],
+  },
   comments: {
     declaration: '"comments": {}. It has no settings.',
     interface: [

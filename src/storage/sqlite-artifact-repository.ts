@@ -156,6 +156,12 @@ import {
   dispatchContentFromColumn,
 } from "./agent-dispatch-content.js";
 import {pagePresenceTableStatements} from "./page-presence-schema.js";
+import {
+  agentPrincipalKindStatement,
+  createSqlitePageQuestionRepository,
+  pageQuestionTableStatements,
+} from "./page-question-statements.js";
+import type {SqliteBatch} from "./sqlite-statement.js";
 import {actionByPageSql, publishedByPageStatement} from "./page-publication-schema.js";
 import {artifactTemplateTableStatements} from "./artifact-template-schema.js";
 import {templateCommitStatements} from "./artifact-template-statements.js";
@@ -556,6 +562,7 @@ const registeredAgentRowSchema = z.object({
   kind: z.string(),
   lastSeenAt: z.string(),
   principalId: z.string(),
+  principalKind: commentPrincipalKindSchema,
   workingDirectory: z.string(),
 }).transform(({capabilitiesJson, ...agent}) => ({
   ...agent,
@@ -632,13 +639,14 @@ export class SqliteArtifactRepository implements
 {
   readonly #database: DatabaseSync;
   readonly #installationId: string;
-  readonly commentWatches = createSqliteCommentWatchRepository(
-    async (statements) => this.#transaction(() =>
+  readonly #batch: SqliteBatch = async (statements) =>
+    this.#transaction(() =>
       statements.map(({sql, values}) =>
         this.#database.prepare(sql).all(...values)
       )
-    ),
-  );
+    );
+  readonly commentWatches = createSqliteCommentWatchRepository(this.#batch);
+  readonly pageQuestions = createSqlitePageQuestionRepository(this.#batch);
 
   constructor(databasePath: string, installationId = "local") {
     this.#installationId = installationId;
@@ -2096,6 +2104,9 @@ export class SqliteArtifactRepository implements
         this.#database
           .prepare(`DELETE FROM agent_dispatches
             WHERE content_json ->> '$.artifactId' = ?`)
+          .run(command.artifactId);
+        this.#database
+          .prepare("DELETE FROM artifact_page_questions WHERE artifact_id = ?")
           .run(command.artifactId);
         this.#database
           .prepare("DELETE FROM artifact_presence WHERE artifact_id = ?")
@@ -4191,8 +4202,8 @@ export class SqliteArtifactRepository implements
               `INSERT INTO registered_agents (
                 id, installation_id, connection_key, display_name, kind,
                 working_directory, agent_session_id, principal_id,
-                created_at, last_seen_at, capabilities_json
-              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                created_at, last_seen_at, capabilities_json, principal_kind
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             )
             .run(
               command.id,
@@ -4206,6 +4217,7 @@ export class SqliteArtifactRepository implements
               command.registeredAt,
               command.registeredAt,
               JSON.stringify(command.capabilities),
+              command.principalKind,
             );
           return this.#readRegisteredAgentRow(command.installationId, command.id);
         }
@@ -5243,6 +5255,12 @@ export class SqliteArtifactRepository implements
     });
   }
 
+  /** Run after the table is rebuilt, because the rebuild has no such column. */
+  #addAgentPrincipalKindIfMissing(): void {
+    if (this.#tableColumns("registered_agents").includes("principal_kind")) return;
+    this.#database.exec(agentPrincipalKindStatement);
+  }
+
   #migrate(installationId: string): void {
     const previousSchemaVersion = z.object({
       user_version: z.number().int().nonnegative(),
@@ -5426,6 +5444,7 @@ export class SqliteArtifactRepository implements
     this.#addCommentTablesIfMissing();
     this.#addAgentDispatchTablesIfMissing();
     this.#widenRegisteredAgentsIfNeeded();
+    this.#addAgentPrincipalKindIfMissing();
     this.#addSourceBindingColumnsIfMissing();
     this.#addGitHistoryMirrorTablesIfMissing();
     this.#addStagedUploadGrantIfMissing();
@@ -5550,6 +5569,7 @@ export class SqliteArtifactRepository implements
     }
     this.#database.exec(uploadedFileTableStatements.join(";\n"));
     this.#database.exec(pagePresenceTableStatements.join(";\n"));
+    this.#database.exec(pageQuestionTableStatements.join(";\n"));
     if (this.#tableColumns("artifact_collection_revisions").length === 0) {
       this.#transaction(() => {
         this.#database.exec(artifactCollectionRevisionStatements.join(";\n"));
@@ -6170,6 +6190,7 @@ export class SqliteArtifactRepository implements
       | "content_sessions"
       | "git_history_project_settings"
       | "idempotency_records"
+      | "registered_agents"
       | "staged_uploads"
       | "versions",
   ): readonly string[] {
@@ -6453,6 +6474,7 @@ const registeredAgentColumns = `SELECT
     working_directory AS workingDirectory,
     agent_session_id AS agentSessionId,
     principal_id AS principalId,
+    principal_kind AS principalKind,
     created_at AS createdAt,
     last_seen_at AS lastSeenAt,
     capabilities_json AS capabilitiesJson,

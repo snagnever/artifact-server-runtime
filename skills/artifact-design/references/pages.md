@@ -62,6 +62,7 @@ A declaration of version 2 names each capability that the page uses. Call `artif
 | Publish a new version of its own text files, for example an edited list | `publish` |
 | Show who has the page open, or react immediately to an action in another open page | `presence` |
 | Send the request of the person to an agent, for example from a **Fix this row** button | `presence` with `"agent": true` |
+| Get an answer of the agent of the person in the page, for example a summary or a category for each row | `questions` |
 | Show files of other artifacts of the same project, for example an overview | `projectFiles` |
 
 Each function can fail or be refused. Show a message in the page for each error, and keep the rest of the page usable.

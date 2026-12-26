@@ -3958,7 +3958,7 @@ function agentDispatchResponse(dispatch: AgentDispatchRecord) {
     // A bridge that does not know page messages delivers the note.
     note: dispatch.content === null
       ? dispatch.note
-      : renderPageMessage(dispatch.content, dispatch.sender.displayName),
+      : renderPageMessage(dispatch, dispatch.content),
     projectId: dispatch.projectId,
     sender: dispatch.sender,
     state: dispatch.state,

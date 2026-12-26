@@ -22,6 +22,8 @@ import {definePagePresenceContract} from
   "../../../tests/support/page-presence-contract.js";
 import {definePagePublicationContract} from
   "../../../tests/support/page-publication-contract.js";
+import {definePageQuestionContract} from
+  "../../../tests/support/page-question-contract.js";
 import {defineUploadedFileContract} from
   "../../../tests/support/uploaded-file-contract.js";
 import {
@@ -112,6 +114,11 @@ definePagePresenceContract({
 });
 
 definePagePublicationContract({
+  name: "Cloudflare D1",
+  openStorage: openD1DocumentStorage,
+});
+
+definePageQuestionContract({
   name: "Cloudflare D1",
   openStorage: openD1DocumentStorage,
 });

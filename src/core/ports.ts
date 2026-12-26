@@ -1,3 +1,5 @@
+import type {PrincipalKind} from "./identity.js";
+import type {PageQuestionRepository} from "./page-questions.js";
 import type {PageEvent, PresenceEntry, StoredPageEvent} from "./page-presence.js";
 import type {StoredUploadedFile, UploadedFilePosition} from "./uploaded-files.js";
 import type {TemplateSource} from "./artifact-template.js";
@@ -36,7 +38,7 @@ import type {
   CanonicalManifest,
   CommentAuthor,
   DispatchedThreadFilter,
-  PageMessageContent,
+  PageDispatchContent,
   CommentReplyCreation,
   CommentReplyRecord,
   CommentThreadCreation,
@@ -548,6 +550,7 @@ export interface RegisterAgent {
   readonly installationId: string;
   readonly kind: RegisteredAgentKind;
   readonly principalId: string;
+  readonly principalKind: PrincipalKind;
   readonly registeredAt: string;
   readonly workingDirectory: string;
 }
@@ -557,7 +560,7 @@ export interface CreateAgentDispatch {
   readonly agentDisplayName: string;
   readonly agentId: string;
   /** Null for a bundle of comment threads. */
-  readonly content: PageMessageContent | null;
+  readonly content: PageDispatchContent | null;
   readonly createdAt: string;
   readonly id: string;
   readonly idempotencyKey: string;
@@ -632,6 +635,8 @@ export interface ListAgentDispatches {
 export interface AgentDispatchRepository {
   /** The subscriptions of the mailboxes to artifact comments. */
   readonly commentWatches: CommentWatchRepository;
+  /** The questions that dispatches carry from a page to an agent. */
+  readonly pageQuestions: PageQuestionRepository;
   cancelDispatch(command: CancelAgentDispatch): Promise<AgentDispatchRecord>;
   /**
    * Claim the oldest queued dispatch. A heartbeat attempt (the first attempt

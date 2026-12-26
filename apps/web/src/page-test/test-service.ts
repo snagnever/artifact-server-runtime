@@ -1,6 +1,10 @@
 import {publicViewerCapabilities} from "../../../../src/application/runtime-declaration.js";
 import {declaredCapabilities} from "../../../../src/core/artifact-runtime.js";
-import {type OpenConfirmation, PageConfirmations} from "../page-runtime/confirmations.ts";
+import {
+  type OpenConfirmation,
+  PageConfirmations,
+  type PageQuestion,
+} from "../page-runtime/confirmations.ts";
 import {
   type PageRequest,
   PageRequestRefused,
@@ -18,12 +22,14 @@ import {
 } from "../page-runtime/protocol.ts";
 import {type PageChanges, PageWatches} from "../page-runtime/watches.ts";
 import {PagePresence} from "../review/page-presence.ts";
+import {PageQuestions} from "../review/page-questions.ts";
 import type {ChangeSignal} from "./change-signal.ts";
 import {RuleBroken} from "./rules.ts";
-import type {TestSettings} from "./settings.ts";
+import type {TestAnswers, TestSettings} from "./settings.ts";
 import type {TestDocuments} from "./test-documents.ts";
 import type {FileRequest, TestFiles} from "./test-files.ts";
 import type {TestPresence} from "./test-presence.ts";
+import {testAgent, type TestQuestions} from "./test-questions.ts";
 import {type ProjectFileRequest, readProjectFiles} from "./test-project-files.ts";
 import {TestMotion, testPhoto, testRecording} from "./test-media.ts";
 
@@ -43,6 +49,7 @@ export interface TestState {
   readonly documents: TestDocuments;
   readonly files: TestFiles;
   readonly presence: TestPresence;
+  readonly questions: TestQuestions;
   settings: TestSettings;
 }
 
@@ -60,7 +67,7 @@ type PresenceRequest = Extract<
 type ReviewRequest =
   | DeviceRequest
   | Extract<PageRequest, {
-    operation: "agent.send" | "comments.open" | "comments.propose" | "downloads.save" | "interface.open" | "publish.save";
+    operation: `agent.${string}` | "comments.open" | "comments.propose" | "downloads.save" | "interface.open" | "publish.save";
   }>;
 
 /** Answer the requests of a page in the place of Review and of the server. */
@@ -76,6 +83,7 @@ export function openTestService(
     readChanges: (after, position, signal) => readChanges(state, after, position, signal),
   }, send);
   const presence = new PagePresence(state.presence, watches, send);
+  const questions = new PageQuestions(state.questions);
   const motion = new TestMotion(send);
   const confirmations = new PageConfirmations((open) => {
     if (open !== null) void answerQuestion(state.settings, open);
@@ -85,6 +93,7 @@ export function openTestService(
     motion,
     presence,
     publishedVersions: 1,
+    questions,
     state,
     watches,
   };
@@ -92,6 +101,7 @@ export function openTestService(
     close: () => {
       motion.stop();
       presence.close();
+      questions.close();
       watches.close();
     },
     perform: async (request) => {
@@ -115,6 +125,7 @@ interface ServiceContext {
   readonly presence: PagePresence;
   /** The number of the version that the page shows. */
   publishedVersions: number;
+  readonly questions: PageQuestions;
   readonly state: TestState;
   readonly watches: PageWatches;
 }
@@ -278,15 +289,20 @@ async function performInReview(
   context: ServiceContext,
   request: ReviewRequest,
 ): Promise<PageResult> {
-  const {confirmations, state: {settings}} = context;
+  const {confirmations, questions, state: {settings}} = context;
   if (!declaresRequest(settings, request)) throw new PageRequestRefused("not_declared");
   // The public viewer asks no question about the declaration.
   if (settings.visitor.role !== "public") requireConsent(settings);
   switch (request.operation) {
+    case "agent.ask": return questions.ask(request, confirmations);
+    case "agent.cancel":
+      await questions.cancel(request.question, confirmations);
+      return null;
+    case "agent.questions": return questions.list();
     case "agent.send":
       return confirmations.confirm("agent", {
         kind: "agentMessage",
-        message: {agents: [], send: async () => true, text: request.text},
+        message: {agents: [testAgent], send: async () => true, text: request.text},
       });
     case "comments.open": return null;
     case "comments.propose":
@@ -312,6 +328,9 @@ async function performInReview(
 function declaresRequest({declaration}: TestSettings, request: ReviewRequest): boolean {
   const capabilities = declaredCapabilities(declaration);
   switch (request.operation) {
+    case "agent.ask":
+    case "agent.cancel":
+    case "agent.questions": return capabilities.questions !== undefined;
     case "agent.send": return capabilities.presence?.agent === true;
     case "comments.open":
     case "comments.propose": return capabilities.comments !== undefined;
@@ -392,21 +411,15 @@ async function answerQuestion(
   {answers}: TestSettings,
   {answer, question}: OpenConfirmation,
 ): Promise<void> {
-  const capability = question.kind === "agentMessage"
-    ? "agent"
-    : question.kind === "comment"
-    ? "comments"
-    : question.kind === "download"
-    ? "downloads"
-    : question.kind === "publication"
-    ? "publish"
-    : "device";
+  const capability = capabilityOf(question);
   if (answers.refuse.includes(capability)) {
     answer({code: "declined"});
     return;
   }
   switch (question.kind) {
     case "agentMessage": return answer({result: {sent: true}});
+    case "agentQuestion":
+      return answer(await question.question.send(testAgent.id) ?? {code: "failed"});
     case "comment": return answer({result: {stored: true}});
     case "permissions":
       return answer({
@@ -416,6 +429,17 @@ async function answerQuestion(
     case "recording": return answer({result: testRecording()});
     case "speech": return answer({result: {text: answers.speech}});
     default: return answer({result: null});
+  }
+}
+
+function capabilityOf({kind}: PageQuestion): TestAnswers["refuse"][number] {
+  switch (kind) {
+    case "agentMessage": return "agent";
+    case "agentQuestion": return "questions";
+    case "comment": return "comments";
+    case "download": return "downloads";
+    case "publication": return "publish";
+    default: return "device";
   }
 }
 

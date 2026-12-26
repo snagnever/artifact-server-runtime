@@ -183,6 +183,26 @@ the text, and the person selects a connected agent and sends it. The page gets
 `{sent: true}` and no answer, so say in the text where the result must appear.
 Handle `declined` and `unavailable`.
 
+## Ask the agent of the person
+
+`"questions": {}` gives the page `agent.ask({text, schema}, {signal})`. The
+person confirms each question and selects an own agent. The call returns `{id,
+text, value}` when the agent answers, which can take minutes. With a JSON Schema
+in `schema`, `value` has the parsed answer.
+
+- Put all the data that the agent needs in `text`.
+- Show that the page waits, and keep the rest usable. Show the answer with
+  `textContent`, and let the person check it before the page stores it.
+- Add `reference`, for example the ID of a row, to find the row of an answer.
+- Call `agent.questions()` when the page starts, and every 5 seconds while one of
+  them waits. It returns the answers that arrived after the page closed. They
+  stay for 24 hours.
+- Handle `declined`, `unavailable`, `failed`, and `limit_reached`.
+- Tell the person to ask the agent to read its Artifact Server inbox each
+  minute. In an installation with several members, the agent needs an API key of
+  that person with **Connect agents**.
+- In the local test, `answers.agent` is the answer of the agent.
+
 ## Read files of other artifacts
 
 `"projectFiles": {"artifacts": ["art_example"]}` gives the page
