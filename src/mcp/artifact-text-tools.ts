@@ -1,19 +1,10 @@
-import type {
-  RegisteredTool,
-  StandardSchemaWithJSON,
-  ToolAnnotations,
-  ToolCallback,
-} from "@modelcontextprotocol/server";
-import type {Effect} from "effect";
 import {z} from "zod";
 
-import type {ApplicationServices} from "../application/application-runtime.js";
 import {
   ArtifactTextService,
   type TextPublicationTarget,
 } from "../application/artifact-text.js";
-import {InvalidTextInput} from "../core/errors.js";
-import type {Principal} from "../core/identity.js";
+import {InvalidFileInput} from "../core/errors.js";
 import {
   maximumEditableFileBytes,
   maximumTextEdits,
@@ -23,37 +14,16 @@ import {
 import {
   artifactIdSchema,
   expectedVersionSchema,
-  idempotencyKeySchema,
+  filePathSchema,
   optionalProjectIdSchema,
   publicationSummary,
   publishedVersionProjection,
   publishedVersionSchema,
+  retryKeySchema,
   tagSchema,
 } from "./artifact-tool-schemas.js";
+import type {ToolGroupContext} from "./tool-group.js";
 import {idempotentWriteAnnotations, toolResult} from "./tool-results.js";
-
-/** What a group of tools needs from the MCP server that registers it. */
-export interface ToolGroupContext {
-  readonly applicationUrl: URL;
-  readonly contentDomain: string;
-  readonly principal: Principal;
-  readonly register: <
-    InputArgs extends StandardSchemaWithJSON | undefined = undefined,
-  >(
-    name: string,
-    config: {
-      title?: string;
-      description?: string;
-      inputSchema?: InputArgs;
-      outputSchema?: StandardSchemaWithJSON;
-      annotations?: ToolAnnotations;
-    },
-    callback: ToolCallback<InputArgs>,
-  ) => RegisteredTool;
-  readonly run: <Value, Failure>(
-    effect: Effect.Effect<Value, Failure, ApplicationServices>,
-  ) => Promise<Value>;
-}
 
 /** The limits of the text tools in the answer of artifact_capabilities. */
 export const textFileCapability = {
@@ -73,13 +43,6 @@ export const textFileCapability = {
   },
 };
 
-const pathSchema = z.string().min(1).max(1_024).describe(
-  "A relative path with \"/\" separators, such as assets/site.css.",
-);
-const retryKeySchema = idempotencyKeySchema.describe(
-  "A new unique value of 16 to 200 characters for each operation. Repeat it only to retry the same input.",
-);
-
 /** Register the only two MCP tools that accept file text (decision 0039). */
 export function registerArtifactTextTools(context: ToolGroupContext): void {
   const {applicationUrl, contentDomain, principal} = context;
@@ -92,7 +55,7 @@ export function registerArtifactTextTools(context: ToolGroupContext): void {
         "Publish small text files, such as an HTML page that you wrote, in one call. Without artifactId, the call creates an artifact and needs name. With artifactId and expectedCurrentVersionId, it creates a new version that keeps each file that you do not name. Use artifact_create_upload for a file that already exists on disk, for a binary file, and for more than 1 MiB of text. Never send base64. In Review, a page cannot submit a form element: use a button with type=button and its click event. Returns a review URL for the exact version; give that URL to the user first. A retry with the same idempotency key and input returns the original result.",
       inputSchema: z.object({
         artifactId: artifactIdSchema.nullable().default(null),
-        entryPath: pathSchema.nullable().default(null).describe(
+        entryPath: filePathSchema.nullable().default(null).describe(
           "The file that opens first. By default, a new version keeps the entry file, and a new artifact uses index.html or its only file.",
         ),
         expectedCurrentVersionId: expectedVersionSchema.nullable().default(null)
@@ -100,7 +63,7 @@ export function registerArtifactTextTools(context: ToolGroupContext): void {
         files: z.array(z.object({
           mediaType: z.string().trim().min(1).max(200).nullable().default(null)
             .describe("By default, the media type of the file extension."),
-          path: pathSchema,
+          path: filePathSchema,
           text: z.string(),
         }).strict()).min(1).max(maximumTextPublicationFiles),
         idempotencyKey: retryKeySchema,
@@ -111,7 +74,7 @@ export function registerArtifactTextTools(context: ToolGroupContext): void {
           "The name of a new artifact. A new version cannot change it.",
         ),
         projectId: optionalProjectIdSchema,
-        remove: z.array(pathSchema).max(maximumTextPublicationFiles).default([])
+        remove: z.array(filePathSchema).max(maximumTextPublicationFiles).default([])
           .describe("Only with artifactId: files that the new version does not keep."),
         reviewMode: z.enum(["annotate", "interact"]).nullable().default(null)
           .describe(
@@ -152,7 +115,7 @@ export function registerArtifactTextTools(context: ToolGroupContext): void {
     {
       title: "Edit a text file",
       description:
-        "Change exact passages of one text file of the current version and publish the result as a new version. Each oldText must occur exactly once in the file, so include enough text around the change. The edits apply in order, and each one sees the result of the edits before it. An empty newText deletes the passage. If one edit fails, nothing changes. All other files and bytes stay the same.",
+        "Change exact passages of one text file of the current version and publish the result as a new version. Read the file with artifact_read_file first, unless you know its exact text. Each oldText must occur exactly once in the file, so include enough text around the change. The edits apply in order, and each one sees the result of the edits before it. An empty newText deletes the passage. If one edit fails, nothing changes. All other files and bytes stay the same.",
       inputSchema: z.object({
         artifactId: artifactIdSchema,
         edits: z.array(z.object({
@@ -161,7 +124,7 @@ export function registerArtifactTextTools(context: ToolGroupContext): void {
         }).strict()).min(1).max(maximumTextEdits),
         expectedCurrentVersionId: expectedVersionSchema,
         idempotencyKey: retryKeySchema,
-        path: pathSchema,
+        path: filePathSchema,
         projectId: optionalProjectIdSchema,
       }).strict(),
       outputSchema: publishedVersionSchema,
@@ -192,12 +155,12 @@ interface TextTargetFields {
 function textPublicationTarget(fields: TextTargetFields): TextPublicationTarget {
   if (fields.artifactId === null) {
     if (fields.expectedCurrentVersionId !== null || fields.remove.length > 0) {
-      throw new InvalidTextInput({
+      throw new InvalidFileInput({
         message: "expectedCurrentVersionId and remove need artifactId.",
       });
     }
     if (fields.name === null) {
-      throw new InvalidTextInput({
+      throw new InvalidFileInput({
         message: "A new artifact needs name. Send artifactId to publish a new version.",
       });
     }
@@ -209,13 +172,13 @@ function textPublicationTarget(fields: TextTargetFields): TextPublicationTarget 
     };
   }
   if (fields.expectedCurrentVersionId === null) {
-    throw new InvalidTextInput({
+    throw new InvalidFileInput({
       message:
         "artifactId needs expectedCurrentVersionId. Read the current version ID with artifact_get.",
     });
   }
   if (fields.name !== null || fields.reviewMode !== null || fields.tags !== null) {
-    throw new InvalidTextInput({
+    throw new InvalidFileInput({
       message:
         "name, reviewMode, and tags are only for a new artifact. A new version keeps them.",
     });

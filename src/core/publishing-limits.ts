@@ -13,6 +13,15 @@ export const maximumTextPublicationBytes = 1_024 * 1_024;
 /** Maximum UTF-8 bytes of a file that a text edit reads or writes. */
 export const maximumEditableFileBytes = 1_024 * 1_024;
 
+/** Maximum bytes of a stored file that one MCP read returns. */
+export const maximumFilePartBytes = 256 * 1_024;
+
+/** Bytes of a stored file that one MCP read returns by default. */
+export const defaultFilePartBytes = 64 * 1_024;
+
+/** Maximum files that one copy names. */
+export const maximumCopiedFiles = 50;
+
 /** Maximum passages that one text edit changes. */
 export const maximumTextEdits = 64;
 
