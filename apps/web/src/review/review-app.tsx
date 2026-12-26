@@ -79,10 +79,12 @@ import {ReviewSidePanel} from "./review-side-panel.tsx";
 import {FilesInspector, reviewDownload, ReviewDownloadControl} from "./review-files.tsx";
 import {DetailsInspector} from "./review-details.tsx";
 import {ActivityInspector, VersionsInspector, type VersionListItem} from "./review-history.tsx";
-import {ReviewShareControl} from "./review-share.tsx";
+import {ReviewShareControl, type ShareRequest} from "./review-share.tsx";
+import type {PagePanel} from "@/page-runtime/protocol";
 import {AgentLogos} from "./review-share-agent.tsx";
 import {useSelectionEditor} from "./review-selection.tsx";
 import {ReviewKeyboardShortcuts, SingleKeyShortcuts, useReviewShortcuts} from "./review-shortcuts.tsx";
+import {useHiddenPanelButtons, usePageActions} from "./use-page-actions.ts";
 import {usePageData} from "./use-page-data.ts";
 import {phoneScreen, useReviewPanels} from "./use-review-panels.ts";
 import {useReviewResizablePanel} from "./use-review-resizable-panel.ts";
@@ -435,6 +437,8 @@ function ArtifactReview({
     versionId: selectedVersionId,
   });
   const pageData = usePageData(projectId, selectedArtifactId);
+  const [shareRequest, setShareRequest] = useState<ShareRequest | null>(null);
+  const clearShareRequest = useCallback(() => setShareRequest(null), []);
   const openCommentCount = comments.threads.filter(
     (thread) => thread.state === "open",
   ).length;
@@ -812,8 +816,36 @@ function ArtifactReview({
       throw caught;
     }
   };
+  const openPagePanel = (panel: PagePanel): void => {
+    if (panel !== "comments") {
+      if (focusMode) showFocusControls();
+      setShareRequest(panel === "people" ? "access" : "overview");
+    } else if (focusMode) openFocusComments();
+    else {
+      if (phoneScreen.matches) setCatalogOpen(false);
+      setInspectorTab("comments");
+      setInspectorOpen(true);
+    }
+  };
+  const pageActions = usePageActions(selectedArtifactId, openPagePanel);
+  const hiddenButtons = useHiddenPanelButtons(
+    selectedArtifactId, pageData.runtime, previewKind === "html",
+  );
+  const {comments: commentsHidden, people: peopleHidden, share: shareHidden} = hiddenButtons;
+  useEffect(() => {
+    // The panel must not open on a tab that has no button.
+    if (commentsHidden) setInspectorTab((tab) => tab === "comments" ? "details" : tab);
+  }, [commentsHidden]);
+  const showButtons = commentsHidden || peopleHidden || shareHidden ? (
+    <button className="as-button" onClick={hiddenButtons.showAgain} type="button">
+      Show Review buttons
+    </button>
+  ) : null;
   const share = {
+    accessConcealed: peopleHidden,
     canManageAccess,
+    concealed: shareHidden,
+    onRequestOpened: clearShareRequest,
     principal: session.principal,
     details,
     initialMode: modeOverride,
@@ -1398,7 +1430,8 @@ function ArtifactReview({
                       <span>{htmlAnnotateModeActive ? "Annotate" : "Interact"}</span>
                     </button>
                   ) : null}
-                  <button
+                  {showButtons}
+                  {commentsHidden && !focusCommentsOpen ? null : <button
                     aria-controls="review-focus-comments"
                     aria-label={`Comments ${openCommentCount} open`}
                     aria-expanded={focusCommentsOpen}
@@ -1413,10 +1446,11 @@ function ArtifactReview({
                     <HugeiconsIcon aria-hidden="true" icon={Comment01Icon} strokeWidth={1.8} />
                     Comments
                     <span className="as-focus-controls__count">{openCommentCount > 99 ? "99+" : openCommentCount}</span>
-                  </button>
+                  </button>}
                   <ReviewShareControl
                     {...share}
                     key={`focus-share-${selectedVersionId}-${selectedPath}`}
+                    request={shareRequest}
                     triggerClassName="as-button as-focus-controls__button as-focus-controls__share"
                   />
                   <ReviewDownloadControl
@@ -1604,9 +1638,11 @@ function ArtifactReview({
             </div>
             <div className="as-preview-header__actions">
               {pageMode}
+              {showButtons}
               <ReviewShareControl
                 {...share}
                 key={`header-share-${selectedVersionId}-${selectedPath}`}
+                request={focusMode ? null : shareRequest}
                 triggerClassName="as-button as-button--primary"
               />
               <IconButton
@@ -1718,6 +1754,7 @@ function ArtifactReview({
                 selectionRequest={comments.selectionRequest}
                 onUnanchoredChange={comments.updateUnanchored}
                 opening={opening}
+                pageActions={pageActions}
                 pageData={pageData}
                 projectId={projectId}
                 readOnly={!canComment}
@@ -1817,7 +1854,9 @@ function ArtifactReview({
           >
             <header className="as-pane-header as-inspector__header">
               <div aria-label="Artifact inspector" className="as-tabs" role="tablist">
-                <InspectorTabButton active={inspectorTab === "comments"} count={openCommentCount} label="Comments" onClick={() => setInspectorTab("comments")} tab="comments" />
+                {commentsHidden && inspectorTab !== "comments" ? null : (
+                  <InspectorTabButton active={inspectorTab === "comments"} count={openCommentCount} label="Comments" onClick={() => setInspectorTab("comments")} tab="comments" />
+                )}
                 <InspectorTabButton active={inspectorTab === "files"} count={selectedVersion?.manifest.entries.length ?? 0} label="Files" onClick={() => setInspectorTab("files")} tab="files" />
                 <InspectorTabButton active={inspectorTab === "history"} count={versions.length} label="History" onClick={() => setInspectorTab("history")} tab="history" />
                 <InspectorTabButton active={inspectorTab === "details"} label="Details" onClick={() => setInspectorTab("details")} tab="details" />

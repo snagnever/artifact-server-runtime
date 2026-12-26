@@ -47,6 +47,7 @@ import {
 import {maximumRuntimeCollections} from "../application/runtime-declaration.js";
 import {documentScopes} from "../core/artifact-data.js";
 import {
+  runtimePanels,
   runtimeReadLevels,
   runtimeWriteLevels,
 } from "../core/artifact-runtime.js";
@@ -169,6 +170,16 @@ const runtimeDataSchema = z.object({
   ),
 }).strict();
 const runtimeCapabilitiesSchema = z.object({
+  downloads: z.object({}).strict().exactOptional().describe(
+    "The page offers files, and the person confirms each one before Review saves it.",
+  ),
+  interface: z.object({
+    hide: z.array(z.enum(runtimePanels)).max(3).exactOptional().describe(
+      "The panels whose Review buttons are hidden, because the page draws its own. The person can show them again. The default is an empty list.",
+    ),
+  }).strict().exactOptional().describe(
+    "The page opens the share, comments, and people panels of Review.",
+  ),
   profile: z.object({
     email: z.boolean().exactOptional().describe(
       "Whether Review also asks each person for the email address. The default is false.",

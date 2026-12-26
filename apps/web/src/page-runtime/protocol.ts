@@ -22,11 +22,21 @@ export const maximumOpenRequests = 32;
 /** The largest request, as UTF-8 JSON. */
 export const maximumRequestBytes = 300 * 1024;
 
+/** The largest file that a page can offer. */
+export const maximumDownloadBytes = 50 * 1024 * 1024;
+
+/** The panels of Review that a page can open. */
+export const pagePanels = ["comments", "people", "share"] as const;
+
+/** One panel of Review that a page can open. */
+export type PagePanel = (typeof pagePanels)[number];
+
 /** Every reason that a page can learn for a failed request. */
 export type PageErrorCode =
   | "access_denied"
   | "conflict"
   | "consent_required"
+  | "declined"
   | "failed"
   | "invalid_request"
   | "not_declared"
@@ -77,6 +87,8 @@ export interface PageSelf extends PagePerson {
 
 /** What each operation returns to the page. */
 export type PageResult =
+  | null
+  | {readonly name: string; readonly size: number}
   | PageSelf
   | readonly PagePerson[]
   | readonly string[]
@@ -107,6 +119,13 @@ export interface QueryOptions {
 /** One request without its ID. */
 export type PageOperation =
   | {readonly operation: "capabilities" | "profile.me" | "whoami"}
+  | {
+    readonly content: Blob;
+    readonly mediaType: string;
+    readonly name: string;
+    readonly operation: "downloads.save";
+  }
+  | {readonly operation: "interface.open"; readonly panel: string}
   | {readonly operation: "profile.find"; readonly text: string}
   | {readonly operation: "profile.get"; readonly visitorIds: readonly string[]}
   | (QueryOptions & {

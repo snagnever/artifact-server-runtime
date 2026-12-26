@@ -27,18 +27,37 @@ const writers = {
 function DeclaredCapabilities(
   {capabilities}: {readonly capabilities: RuntimeCapabilities},
 ) {
-  const {profile} = capabilities;
-  if (profile === undefined) return null;
+  const {downloads, interface: panels, profile} = capabilities;
+  if (Object.keys(capabilities).length === 0) return null;
   return (
     <ul className="as-page-data__list">
-      <li>
-        <strong>Your name and role</strong>
-        <span>
-          The page gets your name, and whether you manage this artifact. It can
-          show your name to other people who allowed this page, and it can find
-          their names.
-        </span>
-      </li>
+      {profile === undefined ? null : (
+        <li>
+          <strong>Your name and role</strong>
+          <span>
+            The page gets your name, and whether you manage this artifact. It can
+            show your name to other people who allowed this page, and it can find
+            their names.
+          </span>
+        </li>
+      )}
+      {downloads === undefined ? null : (
+        <li>
+          <strong>Files to save</strong>
+          <span>The page can offer files. You confirm each file before it is saved.</span>
+        </li>
+      )}
+      {panels === undefined ? null : (
+        <li>
+          <strong>Review panels</strong>
+          <span>
+            The page can open the share, comments, and people panels.
+            {panels.hide.length === 0
+              ? null
+              : " It hides the Review buttons for some of them. You can show the buttons again."}
+          </span>
+        </li>
+      )}
     </ul>
   );
 }
@@ -72,18 +91,20 @@ export function PageDataRequest({session}: {readonly session: PageDataSession}) 
   const declaration = runtime?.declaration ?? null;
   if (!asking || declaration === null) return null;
   const {capabilities} = declaration;
-  const named = capabilities.profile !== undefined;
+  const asksCapability = Object.keys(capabilities).length > 0;
   const asksEmail = capabilities.profile?.email === true;
   return (
     <section aria-label="Data request" className="as-page-data">
       <h2>
-        {named ? "This page asks for your permission" : "This page wants to use stored data"}
+        {asksCapability ? "This page asks for your permission" : "This page wants to use stored data"}
       </h2>
       <p>
         {declaresData(declaration)
           ? "If you allow it, the page reads and writes these documents as you. "
           : "If you allow it, the page can do this as you. "}
-        {named ? null : "The page gets an ID for you, but not your name or email address."}
+        {capabilities.profile !== undefined
+          ? null
+          : "The page gets an ID for you, but not your name or email address."}
       </p>
       <DeclaredCapabilities capabilities={capabilities} />
       <DeclaredData declaration={declaration} />

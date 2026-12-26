@@ -192,6 +192,6 @@ describe("documents of a public artifact without an account", () => {
       "x-robots-tag": "noindex, nofollow",
     });
     expect(await (await readPublicly(artifact.id)).json())
-      .toEqual({id: artifact.id, name: "News", pageUrl: versionUrl});
+      .toEqual({capabilities: [], id: artifact.id, name: "News", pageUrl: versionUrl});
   });
 });

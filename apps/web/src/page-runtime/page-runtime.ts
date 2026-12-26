@@ -44,6 +44,13 @@ interface Collection {
   readonly set: (documentId: string, value: JsonValue, options?: ChangeOptions) => Promise<PageResult>;
 }
 
+/** One file that the page offers to the person. */
+interface OfferedFile {
+  readonly content: Blob | string;
+  readonly mediaType?: string;
+  readonly name: string;
+}
+
 interface PageRuntime {
   /** The names of the capabilities that the page can use here. */
   readonly capabilities: () => Promise<PageResult>;
@@ -51,6 +58,12 @@ interface PageRuntime {
     readonly personal: (collection: string) => Collection;
     readonly shared: (collection: string) => Collection;
     readonly whoami: () => Promise<PageResult>;
+  };
+  readonly downloads: {
+    readonly save: (file: OfferedFile) => Promise<PageResult>;
+  };
+  readonly interface: {
+    readonly open: (panel: string) => Promise<PageResult>;
   };
   readonly profile: {
     readonly find: (text: string) => Promise<PageResult>;
@@ -156,6 +169,11 @@ function openConnection(): SendRequest {
     try {
       // The page can change its value while the request waits.
       snapshot = JSON.parse(JSON.stringify(message));
+      // JSON has no form for a file, and a page cannot change a `Blob`.
+      if (message.operation === "downloads.save") {
+        const plain: typeof message = JSON.parse(JSON.stringify(message));
+        snapshot = {...plain, content: message.content};
+      }
     } catch {
       throw new PageDataError("invalid_request");
     }
@@ -199,6 +217,22 @@ function createRuntime(send: SendRequest): PageRuntime {
       personal: collectionOf("personal"),
       shared: collectionOf("shared"),
       whoami: () => send({operation: "whoami"}),
+    }),
+    downloads: Object.freeze({
+      save: async ({content, mediaType, name}: OfferedFile) => {
+        const file = content instanceof Blob
+          ? content
+          : new Blob([content], {type: "text/plain"});
+        return send({
+          content: file,
+          mediaType: mediaType ?? file.type,
+          name,
+          operation: "downloads.save",
+        });
+      },
+    }),
+    interface: Object.freeze({
+      open: (panel: string) => send({operation: "interface.open", panel}),
     }),
     profile: Object.freeze({
       find: (text: string) => send({operation: "profile.find", text}),

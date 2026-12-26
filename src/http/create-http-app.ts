@@ -903,7 +903,7 @@ export function createHttpApp(
       context.req.param("artifactId"),
     );
     if (current === null) return artifactMissingResponse(context);
-    if (!current.sharesDocuments) {
+    if (!usesPublicViewer(current)) {
       return redirectToPublicArtifact(context, dependencies, current);
     }
     return serveWebAsset(
@@ -933,6 +933,7 @@ export function createHttpApp(
     );
     if (current === null) return artifactMissingResponse(context);
     return context.json({
+      capabilities: current.capabilities,
       id: current.artifact.id,
       name: current.artifact.name,
       pageUrl: versionBrowserUrl(
@@ -3195,17 +3196,25 @@ function redirectToPublicArtifact(
   return redirect;
 }
 
+/** Whether a page has something to do in the public viewer. */
+function usesPublicViewer(
+  {capabilities, sharesDocuments}: Pick<PublicArtifact, "capabilities" | "sharesDocuments">,
+): boolean {
+  return sharesDocuments || capabilities.length > 0;
+}
+
 /**
- * Where a public link opens. The version address has no connection to the
- * documents, so an artifact with a public collection opens in the viewer.
+ * Where a public link opens. The version address has no connection, so an
+ * artifact with a public collection or a public capability opens in the viewer.
  */
 function publicArtifactUrl(
   context: Context,
   dependencies: HttpAppDependencies,
-  {artifact, sharesDocuments, version}: PublicArtifact,
+  current: PublicArtifact,
 ): string {
   const applicationUrl = responseApplicationUrl(context, dependencies);
-  return sharesDocuments
+  const {artifact, version} = current;
+  return usesPublicViewer(current)
     ? new URL(`/view/${artifact.id}`, applicationUrl).toString()
     : versionBrowserUrl(
       applicationUrl,
@@ -4790,9 +4799,10 @@ function dataReviewFrameContentSecurityPolicy(
 }
 
 /**
- * The policy of the public viewer. It shows only the current version, and it
- * has no control that another site could misuse in a frame, so any site can
- * embed it, as any site can embed a public version.
+ * The policy of the public viewer. It shows only the current version. Its only
+ * control saves a file of the page, which the page can also do at its own
+ * address. So any site can embed the viewer, as any site can embed a public
+ * version.
  */
 function publicViewerContentSecurityPolicy(
   contentDomain: string,
