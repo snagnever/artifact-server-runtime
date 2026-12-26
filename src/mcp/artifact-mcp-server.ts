@@ -1639,7 +1639,7 @@ export function createArtifactMcpServer(
     {
       title: "Set or remove the runtime declaration",
       description:
-        "Declare the shared collections, their access levels, the personal area, and the page capabilities of an artifact, without changing saved files or versions. The declaration replaces the previous one; null removes it. Only the artifact's owner or an administrator can change it. Agents use the data with the data_* tools. An HTML page uses it in Review through one script: artifact_capabilities describes it in artifactRuntime.bridge. A version 1 declaration has data only. A version 2 declaration can also name capabilities, such as the name of the person: artifact_capabilities describes them in artifactRuntime.capabilities. Each change of the declaration asks each person again.",
+        "Declare the shared collections, their access levels, the personal area, and the page capabilities of an artifact, without changing saved files or versions. The declaration replaces the previous one; null removes it. Only the artifact's owner or an administrator can change it. Agents use the data with the data_* tools. An HTML page uses it in Review through one script: artifact_capabilities describes it in artifactRuntime.bridge. A version 1 declaration has data only. A version 2 declaration can also name capabilities, such as the name of the person, uploaded files, or the files of other artifacts: artifact_capabilities describes them in artifactRuntime.capabilities. Each change of the declaration asks each person again.",
       inputSchema: z.object({
         artifactId: artifactIdSchema,
         declaration: runtimeDeclarationSchema.nullable(),

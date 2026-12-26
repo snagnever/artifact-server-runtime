@@ -68,7 +68,7 @@ function ProjectFileNames({projectFiles: {artifacts, otherCount}}: {
         : `The page can read the current files of: ${artifacts.map(({name}) => `“${name}”`).join(", ")}. `}
       {otherCount === 0
         ? null
-        : `The page also names ${others} that you cannot open. It can read them only if you get access later.`}
+        : `The page also names ${others} that you cannot open. It cannot read what you cannot open.`}
     </>
   );
 }
