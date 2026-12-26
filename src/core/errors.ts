@@ -225,13 +225,13 @@ export class InvalidFileInput extends Schema.TaggedError<InvalidFileInput>()(
   messageField,
 ) {}
 
-/** A passage that an edit replaces does not occur in the file. */
+/** The text to replace does not occur in the file or in the field of a document. */
 export class TextNotFound extends Schema.TaggedError<TextNotFound>()(
   "TextNotFound",
   messageField,
 ) {}
 
-/** A passage that an edit replaces occurs more than once in the file. */
+/** The text to replace occurs more than once in the file or in the field. */
 export class TextNotUnique extends Schema.TaggedError<TextNotUnique>()(
   "TextNotUnique",
   messageField,
@@ -337,6 +337,26 @@ export class DataQuotaExceeded extends Schema.TaggedError<DataQuotaExceeded>()(
 export class DocumentTooLarge extends Schema.TaggedError<DocumentTooLarge>()(
   "DocumentTooLarge",
   messageField,
+) {}
+
+/** One write of a batch failed, so the batch changed nothing. */
+export class DocumentWriteRejected extends Schema.TaggedError<DocumentWriteRejected>()(
+  "DocumentWriteRejected",
+  {
+    ...messageField,
+    /** The position of the write in the batch. The first write has index 0. */
+    index: Schema.Int,
+    reason: Schema.Union([
+      DataAccessDenied,
+      DataQuotaExceeded,
+      DocumentConflict,
+      DocumentTooLarge,
+      InvalidDocument,
+      RuntimeNotDeclared,
+      TextNotFound,
+      TextNotUnique,
+    ]),
+  },
 ) {}
 
 /** An idempotency key does not meet the publishing contract. */
@@ -545,6 +565,10 @@ export class ArtifactRepositoryFailure extends Schema.TaggedError<ArtifactReposi
       "recordAgentActivity",
       "registerAgent",
       "removeExpiredStagedUpload",
+      "applyArtifactDocumentBatch",
+      "findArtifactDocumentBatch",
+      "findArtifactDocuments",
+      "findArtifactDocumentUsage",
       "putArtifactDocument",
       "restoreVersion",
       "updateCommentReply",
@@ -646,6 +670,7 @@ const artifactServerFailureSchema = Schema.Union([
   RuntimeNotDeclared,
   DocumentNotFound,
   DocumentConflict,
+  DocumentWriteRejected,
   DataQuotaExceeded,
   DocumentTooLarge,
   InvalidIdempotencyKey,

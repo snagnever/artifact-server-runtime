@@ -1,6 +1,7 @@
 import {Effect} from "effect";
 
 import {InvalidFileInput, TextNotFound, TextNotUnique} from "../core/errors.js";
+import {findPassage} from "../core/text-passage.js";
 
 /** One exact passage and the text that replaces it. */
 export interface TextEdit {
@@ -64,49 +65,3 @@ export const applyTextEdits = Effect.fnUntraced(function*(
   }
   return text;
 });
-
-/** The first position of a passage and the number of its occurrences. */
-interface PassageMatches {
-  readonly count: number;
-  readonly first: number;
-}
-
-/**
- * Find each occurrence in linear time (Knuth-Morris-Pratt). `indexOf` needs
- * almost a minute for some passages of 512 KiB in a file of 1 MiB. Overlapping
- * occurrences count too, because each one is a possible target.
- */
-function findPassage(text: string, passage: string): PassageMatches {
-  const borders = passageBorders(passage);
-  let count = 0;
-  let first = -1;
-  let matched = 0;
-  for (let index = 0; index < text.length; index += 1) {
-    const unit = text.charCodeAt(index);
-    while (matched > 0 && unit !== passage.charCodeAt(matched)) {
-      matched = borders[matched - 1] ?? 0;
-    }
-    if (unit === passage.charCodeAt(matched)) matched += 1;
-    if (matched === passage.length) {
-      if (count === 0) first = index + 1 - passage.length;
-      count += 1;
-      matched = borders[matched - 1] ?? 0;
-    }
-  }
-  return {count, first};
-}
-
-/** For each prefix, the length of its longest proper prefix that also ends it. */
-function passageBorders(passage: string): Uint32Array {
-  const borders = new Uint32Array(passage.length);
-  let matched = 0;
-  for (let index = 1; index < passage.length; index += 1) {
-    const unit = passage.charCodeAt(index);
-    while (matched > 0 && unit !== passage.charCodeAt(matched)) {
-      matched = borders[matched - 1] ?? 0;
-    }
-    if (unit === passage.charCodeAt(matched)) matched += 1;
-    borders[index] = matched;
-  }
-  return borders;
-}

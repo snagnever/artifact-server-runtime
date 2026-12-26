@@ -1,5 +1,6 @@
 import {Effect} from "effect";
 import {SqlClient} from "effect/unstable/sql/SqlClient";
+import {z} from "zod";
 
 import type {
   DocumentAddress,
@@ -10,10 +11,13 @@ import type {
 } from "../core/artifact-data.js";
 import {artifactActionKinds} from "../core/model.js";
 import type {
+  AppliedDocumentBatch,
+  ApplyDocumentBatch,
   AcceptedVisitor,
   ArtifactDataRepository,
   ArtifactDocumentCount,
   ArtifactDocumentPage,
+  BatchDocumentWrite,
   DeleteArtifactDocument,
   ListArtifactDocuments,
   PutArtifactDocument,
@@ -25,8 +29,11 @@ import {
   artifactDocumentPageRowSchema,
   artifactDocumentRowSchema,
   artifactDocumentUsageRowSchema,
+  artifactLastRevisionRowSchema,
   documentAddressValues,
   documentAreaColumns,
+  documentBatchFromRow,
+  documentBatchRowSchema,
   documentConsentRowSchema,
   documentPageFromRows,
   documentRevisionRowSchema,
@@ -57,10 +64,19 @@ const authorOfDocument = `
 const oneDocument = `installation_id = $1 AND artifact_id = $2 AND scope = $3
   AND owner_principal_id = $4 AND collection = $5 AND document_id = $6`;
 
+const documentUseRowSchema = documentRevisionRowSchema.extend({
+  sizeBytes: z.coerce.number().int().positive(),
+});
+
+const requestedDocumentRowSchema = artifactDocumentRowSchema.extend({
+  position: z.number().int().nonnegative(),
+});
+
 /** What a change adds to the counters of its artifact. */
 interface DocumentUsageChange {
   readonly bytes: number;
   readonly documents: number;
+  readonly revisions: number;
 }
 
 /**
@@ -94,6 +110,14 @@ export class PostgresArtifactDataRepository implements ArtifactDataRepository {
     ));
   }
 
+  async applyDocumentBatch(command: ApplyDocumentBatch): Promise<number | null> {
+    try {
+      return await this.#database.run(this.#applyBatch(command));
+    } catch (cause) {
+      throw quotaFailure(cause, command.limits) ?? cause;
+    }
+  }
+
   async deleteDocument(command: DeleteArtifactDocument): Promise<boolean> {
     const installationId = this.#installationId;
     const address = this.#addressValues(command.address);
@@ -102,11 +126,7 @@ export class PostgresArtifactDataRepository implements ArtifactDataRepository {
       const sql = yield* SqlClient;
       return yield* sql.withTransaction(Effect.gen({self: this}, function*() {
         if (command.action !== null) {
-          // The new action refers to the artifact. A deletion of the artifact
-          // locks the artifact first, so this transaction must do the same.
-          yield* sql`SELECT 1 FROM artifacts
-            WHERE installation_id = ${installationId} AND id = ${artifactId}
-            FOR KEY SHARE`;
+          yield* this.#lockArtifact(artifactId);
         }
         const allowed = yield* this.#lockRuntime(
           command.projectId,
@@ -128,21 +148,10 @@ export class PostgresArtifactDataRepository implements ArtifactDataRepository {
           WHERE installation_id = ${installationId}
             AND artifact_id = ${artifactId}`;
         if (command.action !== null) {
-          const action = artifactActionKinds.deleteRuntimeDocument;
-          // The key is unique in a project and a caller chooses other keys, so
-          // a predictable key would let a member block this deletion.
-          yield* sql`INSERT INTO actions (
-              installation_id, project_id, id, artifact_id, version_id, action,
-              principal_id, authorized_by_principal_id, idempotency_key,
-              created_at
-            )
-            SELECT installation_id, project_id, gen_random_uuid()::text, id,
-              current_version_id, ${action}, ${command.action.principalId},
-              ${command.action.authorizedByPrincipalId},
-              ${action} || ':' || gen_random_uuid()::text,
-              ${command.deletedAt}
-            FROM artifacts
-            WHERE installation_id = ${installationId} AND id = ${artifactId}`;
+          yield* this.#recordDeletion(artifactId, {
+            ...command.action,
+            deletedAt: command.deletedAt,
+          });
         }
         return true;
       }));
@@ -176,6 +185,54 @@ export class PostgresArtifactDataRepository implements ArtifactDataRepository {
     );
     const row = artifactDocumentRowSchema.nullable().parse(rows[0] ?? null);
     return row === null ? null : storedDocumentFromRow(row);
+  }
+
+  async findDocumentBatch(
+    artifactId: string,
+    principalId: string,
+    idempotencyKey: string,
+  ): Promise<AppliedDocumentBatch | null> {
+    const rows = await this.#query(
+      `SELECT applied_at AS "appliedAt", existed_json AS "existedJson",
+        first_revision AS "firstRevision", idempotency_key AS "idempotencyKey",
+        input_digest AS "inputDigest"
+       FROM artifact_document_batches
+       WHERE installation_id = $1 AND artifact_id = $2 AND principal_id = $3
+         AND idempotency_key = $4`,
+      [this.#installationId, artifactId, principalId, idempotencyKey],
+    );
+    const row = documentBatchRowSchema.nullable().parse(rows[0] ?? null);
+    return row === null ? null : documentBatchFromRow(row);
+  }
+
+  async findDocuments(
+    addresses: readonly DocumentAddress[],
+  ): Promise<readonly (StoredDocument | null)[]> {
+    const requested = addresses.map((address, position) => {
+      const [artifactId, scope, owner, collection, documentId] =
+        documentAddressValues(address);
+      return {artifactId, collection, documentId, owner, position, scope};
+    });
+    const rows = requestedDocumentRowSchema.array().parse(await this.#query(
+      `SELECT requested."position" AS "position", ${documentColumns}
+       FROM json_to_recordset($2::json) AS requested(
+         "artifactId" TEXT, "collection" TEXT, "documentId" TEXT, "owner" TEXT,
+         "position" INTEGER, "scope" TEXT
+       )
+       JOIN artifact_documents AS document
+         ON document.installation_id = $1
+         AND document.artifact_id = requested."artifactId"
+         AND document.scope = requested."scope"
+         AND document.owner_principal_id = requested."owner"
+         AND document.collection = requested."collection"
+         AND document.document_id = requested."documentId"
+       ${authorOfDocument}`,
+      [this.#installationId, JSON.stringify(requested)],
+    ));
+    const found = new Map(rows.map(({position, ...row}) =>
+      [position, storedDocumentFromRow(row)]
+    ));
+    return addresses.map((_address, position) => found.get(position) ?? null);
   }
 
   async findDocumentUsage(artifactId: string): Promise<DocumentUsage> {
@@ -291,9 +348,8 @@ export class PostgresArtifactDataRepository implements ArtifactDataRepository {
   }
 
   #put(command: PutArtifactDocument) {
-    const installationId = this.#installationId;
-    const address = this.#addressValues(command.address);
-    const {artifactId} = command.address.area;
+    const {address, principalId, visitorId, writeKey, writtenAt} = command;
+    const {artifactId} = address.area;
     return Effect.gen({self: this}, function*() {
       const sql = yield* SqlClient;
       return yield* sql.withTransaction(Effect.gen({self: this}, function*() {
@@ -303,91 +359,241 @@ export class PostgresArtifactDataRepository implements ArtifactDataRepository {
           command.declarationHash,
         );
         if (!allowed) return null;
-        const [stored] = yield* sql.unsafe<{
-          readonly revision: string;
-          readonly sizeBytes: string;
-        }>(
-          `SELECT revision AS "revision", size_bytes AS "sizeBytes"
-           FROM artifact_documents WHERE ${oneDocument}`,
-          address,
-        );
-        const storedRevision = stored === undefined
-          ? null
-          : Number(stored.revision);
-        if (storedRevision !== command.expectedRevision) return null;
-        const revision = yield* this.#nextRevision(command, {
-          bytes: command.sizeBytes - Number(stored?.sizeBytes ?? 0),
-          documents: stored === undefined ? 1 : 0,
+        const stored = yield* this.#findUse(address);
+        if ((stored?.revision ?? null) !== command.expectedRevision) return null;
+        const revision = yield* this.#takeRevisions(artifactId, command.limits, {
+          bytes: command.sizeBytes - (stored?.sizeBytes ?? 0),
+          documents: stored === null ? 1 : 0,
+          revisions: 1,
         });
-        if (stored === undefined) {
-          yield* sql`INSERT INTO artifact_visitors (
-              installation_id, artifact_id, principal_id, visitor_id, created_at
-            ) VALUES (
-              ${installationId}, ${artifactId}, ${command.principalId},
-              ${command.visitorId}, ${command.writtenAt}
-            ) ON CONFLICT (installation_id, artifact_id, principal_id) DO NOTHING`;
-          yield* sql.unsafe(
-            `INSERT INTO artifact_documents (
-              installation_id, artifact_id, scope, owner_principal_id,
-              collection, document_id, value_json, size_bytes, revision,
-              author_principal_id, last_writer_principal_id, created_at,
-              updated_at, last_write_key, last_write_digest
-            ) VALUES (
-              $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10, $11, $11, $12, $13
-            )`,
-            [
-              ...address,
-              command.valueJson,
-              command.sizeBytes,
-              revision,
-              command.principalId,
-              command.writtenAt,
-              command.writeKey?.idempotencyKey ?? null,
-              command.writeKey?.inputDigest ?? null,
-            ],
-          );
-        } else {
-          yield* sql.unsafe(
-            `UPDATE artifact_documents
-             SET value_json = $7, size_bytes = $8, revision = $9,
-               last_writer_principal_id = $10, updated_at = $11,
-               last_write_key = $12, last_write_digest = $13
-             WHERE ${oneDocument}`,
-            [
-              ...address,
-              command.valueJson,
-              command.sizeBytes,
-              revision,
-              command.principalId,
-              command.writtenAt,
-              command.writeKey?.idempotencyKey ?? null,
-              command.writeKey?.inputDigest ?? null,
-            ],
-          );
-        }
+        yield* this.#store(command, {
+          principalId,
+          revision,
+          visitorId,
+          writeKey,
+          writtenAt,
+        });
         return revision;
       }));
     });
   }
 
-  /** Take the next revision and count the change against the limits. */
-  #nextRevision(
-    {address, limits}: PutArtifactDocument,
+  /** Check every condition before the first change, because null commits. */
+  #applyBatch(command: ApplyDocumentBatch) {
+    const installationId = this.#installationId;
+    const {appliedAt, artifactId, deletions, principalId, receipt, writes} = command;
+    return Effect.gen({self: this}, function*() {
+      const sql = yield* SqlClient;
+      return yield* sql.withTransaction(Effect.gen({self: this}, function*() {
+        if (deletions.some(({recordsAction}) => recordsAction)) {
+          yield* this.#lockArtifact(artifactId);
+        }
+        const allowed = yield* this.#lockRuntime(
+          command.projectId,
+          artifactId,
+          command.declarationHash,
+        );
+        if (!allowed) return null;
+        yield* sql`DELETE FROM artifact_document_batches
+          WHERE installation_id = ${installationId}
+            AND artifact_id = ${artifactId}
+            AND applied_at < ${command.expireReceiptsBefore}`;
+        const used = yield* sql`SELECT 1 FROM artifact_document_batches
+          WHERE installation_id = ${installationId}
+            AND artifact_id = ${artifactId} AND principal_id = ${principalId}
+            AND idempotency_key = ${receipt.idempotencyKey}`;
+        if (used.length > 0) return null;
+        const change = {bytes: 0, documents: 0, revisions: writes.length};
+        for (const {address, expectedRevision} of deletions) {
+          const stored = yield* this.#findUse(address);
+          if (stored?.revision !== expectedRevision) return null;
+          change.bytes -= stored.sizeBytes;
+          change.documents -= 1;
+        }
+        for (const {address, expectedRevision, sizeBytes} of writes) {
+          const stored = yield* this.#findUse(address);
+          if ((stored?.revision ?? null) !== expectedRevision) return null;
+          change.bytes += sizeBytes - (stored?.sizeBytes ?? 0);
+          change.documents += stored === null ? 1 : 0;
+        }
+        const firstRevision = yield* this.#takeRevisions(
+          artifactId,
+          writes.length === 0 ? null : command.limits,
+          change,
+        );
+        for (const {address, recordsAction} of deletions) {
+          yield* sql.unsafe(
+            `DELETE FROM artifact_documents WHERE ${oneDocument}`,
+            this.#addressValues(address),
+          );
+          if (recordsAction) {
+            yield* this.#recordDeletion(artifactId, {
+              authorizedByPrincipalId: command.authorizedByPrincipalId,
+              deletedAt: appliedAt,
+              principalId,
+            });
+          }
+        }
+        for (const write of writes) {
+          yield* this.#store(write, {
+            principalId,
+            revision: firstRevision + write.revisionOffset,
+            visitorId: command.visitorId,
+            writeKey: null,
+            writtenAt: appliedAt,
+          });
+        }
+        yield* sql`INSERT INTO artifact_document_batches (
+            installation_id, artifact_id, principal_id, idempotency_key,
+            input_digest, first_revision, existed_json, applied_at
+          ) VALUES (
+            ${installationId}, ${artifactId}, ${principalId},
+            ${receipt.idempotencyKey}, ${receipt.inputDigest}, ${firstRevision},
+            ${JSON.stringify(receipt.existed)}, ${appliedAt}
+          )`;
+        return firstRevision;
+      }));
+    });
+  }
+
+  /** Read the revision and the size of one document. */
+  #findUse(address: DocumentAddress) {
+    const values = this.#addressValues(address);
+    return Effect.gen(function*() {
+      const sql = yield* SqlClient;
+      const rows = yield* sql.unsafe<object>(
+        `SELECT revision AS "revision", size_bytes AS "sizeBytes"
+         FROM artifact_documents WHERE ${oneDocument}`,
+        values,
+      );
+      return documentUseRowSchema.nullable().parse(rows[0] ?? null);
+    });
+  }
+
+  #store(
+    {address, expectedRevision, sizeBytes, valueJson}:
+      Pick<BatchDocumentWrite, "address" | "expectedRevision" | "sizeBytes" | "valueJson">,
+    {principalId, revision, visitorId, writeKey, writtenAt}:
+      & Pick<PutArtifactDocument, "principalId" | "visitorId" | "writeKey" | "writtenAt">
+      & {readonly revision: number},
+  ) {
+    const installationId = this.#installationId;
+    const values = [
+      ...this.#addressValues(address),
+      valueJson,
+      sizeBytes,
+      revision,
+      principalId,
+      writtenAt,
+      writeKey?.idempotencyKey ?? null,
+      writeKey?.inputDigest ?? null,
+    ];
+    return Effect.gen(function*() {
+      const sql = yield* SqlClient;
+      if (expectedRevision !== null) {
+        yield* sql.unsafe(
+          `UPDATE artifact_documents
+           SET value_json = $7, size_bytes = $8, revision = $9,
+             last_writer_principal_id = $10, updated_at = $11,
+             last_write_key = $12, last_write_digest = $13
+           WHERE ${oneDocument}`,
+          values,
+        );
+        return;
+      }
+      yield* sql`INSERT INTO artifact_visitors (
+          installation_id, artifact_id, principal_id, visitor_id, created_at
+        ) VALUES (
+          ${installationId}, ${address.area.artifactId}, ${principalId},
+          ${visitorId}, ${writtenAt}
+        ) ON CONFLICT (installation_id, artifact_id, principal_id) DO NOTHING`;
+      yield* sql.unsafe(
+        `INSERT INTO artifact_documents (
+          installation_id, artifact_id, scope, owner_principal_id,
+          collection, document_id, value_json, size_bytes, revision,
+          author_principal_id, last_writer_principal_id, created_at,
+          updated_at, last_write_key, last_write_digest
+        ) VALUES (
+          $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10, $11, $11, $12, $13
+        )`,
+        values,
+      );
+    });
+  }
+
+  /**
+   * Record that a principal deleted the document of another person. The key is
+   * unique in a project and a caller chooses other keys, so a predictable key
+   * would let a member block this deletion.
+   */
+  #recordDeletion(
+    artifactId: string,
+    {authorizedByPrincipalId, deletedAt, principalId}: {
+      readonly authorizedByPrincipalId: string | null;
+      readonly deletedAt: string;
+      readonly principalId: string;
+    },
+  ) {
+    const installationId = this.#installationId;
+    const action = artifactActionKinds.deleteRuntimeDocument;
+    return Effect.gen(function*() {
+      const sql = yield* SqlClient;
+      yield* sql`INSERT INTO actions (
+          installation_id, project_id, id, artifact_id, version_id, action,
+          principal_id, authorized_by_principal_id, idempotency_key,
+          created_at
+        )
+        SELECT installation_id, project_id, gen_random_uuid()::text, id,
+          current_version_id, ${action}, ${principalId},
+          ${authorizedByPrincipalId},
+          ${action} || ':' || gen_random_uuid()::text, ${deletedAt}
+        FROM artifacts
+        WHERE installation_id = ${installationId} AND id = ${artifactId}`;
+    });
+  }
+
+  /**
+   * Change the counters, take new revisions, and return the first one. Null
+   * keeps the limits, because a deletion can never exceed them.
+   */
+  #takeRevisions(
+    artifactId: string,
+    limits: PutArtifactDocument["limits"] | null,
     change: DocumentUsageChange,
   ) {
     const installationId = this.#installationId;
     return Effect.gen(function*() {
       const sql = yield* SqlClient;
       const rows = yield* sql`UPDATE artifact_runtime
-        SET last_revision = last_revision + 1,
+        SET last_revision = last_revision + ${change.revisions},
           document_count = document_count + ${change.documents},
           document_bytes = document_bytes + ${change.bytes},
-          maximum_document_count = ${limits.artifactDocuments},
-          maximum_document_bytes = ${limits.artifactBytes}
+          maximum_document_count = COALESCE(
+            ${limits?.artifactDocuments ?? null}, maximum_document_count
+          ),
+          maximum_document_bytes = COALESCE(
+            ${limits?.artifactBytes ?? null}, maximum_document_bytes
+          )
         WHERE installation_id = ${installationId}
-          AND artifact_id = ${address.area.artifactId}
-        RETURNING last_revision AS "revision"`;
-      return documentRevisionRowSchema.parse(rows[0]).revision;
+          AND artifact_id = ${artifactId}
+        RETURNING last_revision AS "lastRevision"`;
+      const {lastRevision} = artifactLastRevisionRowSchema.parse(rows[0]);
+      return lastRevision - change.revisions + 1;
+    });
+  }
+
+  /**
+   * Keep the artifact until the transaction ends. A deletion of the artifact
+   * locks the artifact first, so a transaction that records an action must do
+   * the same.
+   */
+  #lockArtifact(artifactId: string) {
+    const installationId = this.#installationId;
+    return Effect.gen(function*() {
+      const sql = yield* SqlClient;
+      yield* sql`SELECT 1 FROM artifacts
+        WHERE installation_id = ${installationId} AND id = ${artifactId}
+        FOR KEY SHARE`;
     });
   }
 

@@ -10,13 +10,14 @@ import {defaultGitHistoryMaximumCopiedFiles} from
 import {
   artifactConsentStatements,
   artifactEmailConsentStatement,
+  artifactDocumentBatchStatements,
   artifactDocumentWriteKeyStatements,
   artifactDocumentCounterStatements,
   artifactDocumentTableStatements,
 } from "../../../src/storage/artifact-document-schema.js";
 
 /** D1 schema revision required by the Cloudflare runtime. */
-export const requiredD1SchemaVersion = 17;
+export const requiredD1SchemaVersion = 18;
 
 /** SQL literal list of every action kind the ledger accepts. */
 const actionKindList = [
@@ -984,7 +985,7 @@ async function acceptCurrentActionsIfNeeded(database: D1Database): Promise<void>
 
 /**
  * Add the document tables, their triggers, the counters, the consent of each
- * visitor, and the last write key of each document. The shared schema statements
+ * visitor, the last write key of each document, and the receipts of batches. The shared schema statements
  * cannot contain them, because a trigger has a semicolon in its body and an
  * older database already has `artifact_runtime` without counters.
  */
@@ -1003,6 +1004,7 @@ async function addArtifactDocumentsIfMissing(database: D1Database): Promise<void
       ? []
       : artifactDocumentCounterStatements),
     ...artifactDocumentTableStatements,
+    ...artifactDocumentBatchStatements,
     ...(hasColumn(visitorColumns, "consent_declaration_hash")
       ? []
       : artifactConsentStatements),

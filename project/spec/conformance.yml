@@ -5596,7 +5596,8 @@ requirements:
       behavior: {id: RTM-009-B, description: "An agent changes documents in several collections with one batch, loses the response, retries, and gets the original result; the CLI imports a directory of JSON files."}
       failure: {id: RTM-009-F, description: "A batch in which one entry has a conflict, no access, a missing text passage, or an excess of the quota changes no document and no counter, and the error has the index of that entry."}
     deployments: *all
-    status: specified
+    status: implementing
+    proof_gap: RTM-009-B and RTM-009-F pass over HTTP, MCP, and the CLI on a local installation with SQLite. The shared contract runs the batch, its retry, its refusals, and the quota on SQLite, Postgres, and the local D1. Live deployments have no evidence.
     depends_on: [RTM-002, RTM-003, RTM-005]
     evidence: []
 

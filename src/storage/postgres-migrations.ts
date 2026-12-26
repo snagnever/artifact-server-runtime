@@ -849,6 +849,23 @@ const addArtifactEmailConsent = Effect.gen(function*() {
     ADD COLUMN consent_email BOOLEAN NOT NULL DEFAULT FALSE`);
 });
 
+const addArtifactDocumentBatches = Effect.gen(function*() {
+  const sql = yield* SqlClient;
+  yield* sql`CREATE TABLE artifact_document_batches (
+    installation_id TEXT NOT NULL,
+    artifact_id TEXT NOT NULL,
+    principal_id TEXT NOT NULL,
+    idempotency_key TEXT NOT NULL,
+    input_digest TEXT NOT NULL,
+    first_revision BIGINT NOT NULL CHECK (first_revision > 0),
+    existed_json TEXT NOT NULL,
+    applied_at TEXT NOT NULL,
+    PRIMARY KEY (installation_id, artifact_id, principal_id, idempotency_key),
+    FOREIGN KEY (installation_id, artifact_id)
+      REFERENCES artifact_runtime(installation_id, artifact_id)
+  )`;
+});
+
 const migrationLoader = Migrator.fromRecord({
   "0001_initial_shared_schema": initialSchema,
   "0002_project_scoped_artifacts": addProjectScope,
@@ -869,10 +886,11 @@ const migrationLoader = Migrator.fromRecord({
   "0017_artifact_consent": addArtifactConsent,
   "0018_artifact_document_write_key": addArtifactDocumentWriteKey,
   "0019_artifact_email_consent": addArtifactEmailConsent,
+  "0020_artifact_document_batches": addArtifactDocumentBatches,
 });
 
 /** Schema revision required by this Artifact Server build. */
-export const requiredPostgresSchemaVersion = 19;
+export const requiredPostgresSchemaVersion = 20;
 
 /** Migration compatibility observed without changing Postgres. */
 export interface PostgresMigrationStatus {
@@ -984,6 +1002,9 @@ export const readPostgresMigrationStatus = Effect.gen(function*() {
   }, {
     migration_id: 19,
     name: "artifact_email_consent",
+  }, {
+    migration_id: 20,
+    name: "artifact_document_batches",
   }] as const;
   const observedRequiredHistory = rows.filter(
     (row) => row.migration_id <= requiredPostgresSchemaVersion,

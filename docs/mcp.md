@@ -91,7 +91,7 @@ Use the upload plan for a file that already exists on disk, for a binary file, a
 
 ## Use the documents of an artifact
 
-An artifact with a runtime declaration stores JSON documents. Four tools read and change them:
+An artifact with a runtime declaration stores JSON documents. These tools read and change them:
 
 | Tool | Use |
 | --- | --- |
@@ -99,12 +99,18 @@ An artifact with a runtime declaration stores JSON documents. Four tools read an
 | `data_get` | Read one document with its revision. |
 | `data_query` | Return the documents of one collection that match conditions, in the order of a field. |
 | `data_write` | Create, replace, or merge into one document. |
+| `data_batch` | Apply 1 to 50 writes in one transaction, or none of them. |
+| `data_replace_text` | Replace one passage in a text field of a document. |
 | `data_delete` | Delete one document. |
 | `data_profiles` | Return the names for visitor IDs, if the declaration has the `profile` capability. |
 
 `scope` is `shared` or `personal`. A person's own credential reaches only that person's personal area. A service key has no personal area.
 
 `data_write` and `data_delete` require `expectedRevision`. Send `0` to create a document. `data_write` also requires an `idempotencyKey`. After a lost response, send the same key with the same input. The answer has `replayed: true` and the original result. If another write changed the document since then, the retry fails with `DOCUMENT_CONFLICT` and changes nothing.
+
+Use `data_batch` for several documents. Each write is `set`, `merge`, `replace_text`, or `delete`, and it has its own `expectedRevision`. If one write fails, the batch changes nothing, and the error has the `index` of that write. The server recognizes a retry with the same `idempotencyKey` for 24 hours. The CLI command [`artifactserver data import`](./cli.md#import-documents) writes a directory of JSON files.
+
+`replace_text` and `data_replace_text` need an `oldText` that occurs exactly once in the field. If not, they fail with `TEXT_NOT_FOUND` or `TEXT_NOT_UNIQUE`. They need read and write access to the collection.
 
 An API key needs `artifact:read` to read documents, and also `artifact-data:write` to change them. The access levels of the declaration apply to every caller.
 
@@ -144,7 +150,7 @@ opens its raw immutable content. Agents should hand people the Review URL.
 | Artifacts | `artifact_list`, `artifact_get`, `artifact_open`, `artifact_version_list`, `artifact_diff` |
 | Publication | `artifact_create_upload`, `artifact_commit_upload`, `artifact_publish_text`, `artifact_edit_text`, `artifact_copy_files` |
 | Management | `artifact_set_visibility`, `artifact_set_tags`, `artifact_set_review_mode`, `artifact_set_runtime`, `artifact_restore_version`, `artifact_delete` |
-| Documents | `data_list`, `data_get`, `data_query`, `data_write`, `data_delete`, `data_profiles` |
+| Documents | `data_list`, `data_get`, `data_query`, `data_write`, `data_batch`, `data_replace_text`, `data_delete`, `data_profiles` |
 | Comments | `comment_list`, `comment_get`, `comment_create`, `comment_reply`, `comment_update`, `comment_resolve`, `comment_delete` |
 | Git history planning | `project_git_history_status`, `project_git_history_estimate` |
 

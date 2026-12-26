@@ -1,5 +1,8 @@
 import {isArtifactServerFailure} from "../core/errors.js";
-import {artifactServerFailureResponse} from "../http/artifact-http-failure.js";
+import {
+  artifactServerFailureResponse,
+  failureDetails,
+} from "../http/artifact-http-failure.js";
 
 export const readOnlyAnnotations = {
   destructiveHint: false,
@@ -76,8 +79,7 @@ function errorProjection(cause: unknown) {
           message: "The server could not complete the request.",
         };
       default:
-        const response = artifactServerFailureResponse(cause);
-        return {code: response.code, message: response.message};
+        return failureDetails(artifactServerFailureResponse(cause));
     }
   }
   return {

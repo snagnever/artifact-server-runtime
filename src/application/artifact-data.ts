@@ -13,6 +13,20 @@ import {
   AuthorizationService,
 } from "./authorization.js";
 import {
+  addedBytes,
+  batchDigest,
+  batchOperations,
+  batchReceiptHours,
+  type BatchWrite,
+  type BatchWriteUsage,
+  batchWriteValue,
+  type DocumentBatchResult,
+  documentValueBytes,
+  findQuotaExcess,
+  parseBatch,
+  rejectWrite,
+} from "./document-batch.js";
+import {
   mergeDocumentValue,
   parseCollectionName,
   parseDocumentId,
@@ -39,6 +53,7 @@ import {
   type DocumentReach,
   type DocumentScope,
   documentScopes,
+  type DocumentUsage,
   type DocumentValue,
   type DocumentWriteKey,
   personalAreaPermissions,
@@ -62,6 +77,7 @@ import {
   DocumentConflict,
   DocumentNotFound,
   DocumentTooLarge,
+  type DocumentWriteRejected,
   IdempotencyConflict,
   InvalidDocument,
   type InvalidIdempotencyKey,
@@ -75,6 +91,8 @@ import {
   principalKinds,
 } from "../core/identity.js";
 import type {
+  AppliedDocumentBatch,
+  ApplyDocumentBatch,
   ArtifactDocumentCount,
   ArtifactDocumentPage,
   DeleteArtifactDocument,
@@ -105,11 +123,14 @@ const maximumPublicQueryReads = 4;
 const maximumAttempts = 8;
 const firstPauseMilliseconds = 5;
 
-/** Selects the documents of one artifact in one area for one principal. */
-export interface ReadArtifactDataCommand {
+interface ArtifactSelection {
   readonly artifactId: string;
   readonly principal: Principal;
   readonly projectId: string | null;
+}
+
+/** Selects the documents of one artifact in one area for one principal. */
+export interface ReadArtifactDataCommand extends ArtifactSelection {
   readonly scope: DocumentScope;
 }
 
@@ -172,6 +193,13 @@ export interface ChangeDocumentCommand extends ReadDocumentCommand {
   readonly expectedRevision: number | null;
 }
 
+/** Input for changing several documents of one artifact completely or not at all. */
+export interface ApplyBatchCommand extends ArtifactSelection {
+  /** Makes a retry safe. The server recognizes it for `batchReceiptHours`. */
+  readonly idempotencyKey: string;
+  readonly writes: readonly BatchWrite[];
+}
+
 /** How a write treats the stored value. */
 export const documentWriteModes = {
   merge: "merge",
@@ -220,6 +248,9 @@ export interface ArtifactDataDependencies {
   readonly ids: Pick<IdGenerator, "visitorId">;
   readonly limits: DocumentLimits;
   readonly repository: {
+    readonly applyDocumentBatch: (
+      command: ApplyDocumentBatch,
+    ) => Effect.Effect<number | null, ArtifactRepositoryFailure | DataQuotaExceeded>;
     readonly countDocuments: (
       area: DocumentArea,
     ) => Effect.Effect<readonly ArtifactDocumentCount[], ArtifactRepositoryFailure>;
@@ -230,6 +261,17 @@ export interface ArtifactDataDependencies {
     readonly findDocument: (
       address: DocumentAddress,
     ) => Effect.Effect<StoredDocument | null, ArtifactRepositoryFailure>;
+    readonly findDocumentBatch: (
+      artifactId: string,
+      principalId: string,
+      idempotencyKey: string,
+    ) => Effect.Effect<AppliedDocumentBatch | null, ArtifactRepositoryFailure>;
+    readonly findDocuments: (
+      addresses: readonly DocumentAddress[],
+    ) => Effect.Effect<readonly (StoredDocument | null)[], ArtifactRepositoryFailure>;
+    readonly findDocumentUsage: (
+      artifactId: string,
+    ) => Effect.Effect<DocumentUsage, ArtifactRepositoryFailure>;
     readonly findRuntime: (
       projectId: string,
       artifactId: string,
@@ -266,6 +308,18 @@ export type PublicDataFailure =
 export type DocumentChangeFailure = ArtifactDataFailure | DocumentConflict;
 
 interface ArtifactDataOperations {
+  /**
+   * Apply several writes in one transaction. The access rules of a single write
+   * apply to each one. If one fails, the batch changes nothing.
+   */
+  readonly applyBatch: (command: ApplyBatchCommand) => Effect.Effect<
+    DocumentBatchResult,
+    | DocumentChangeFailure
+    | DocumentTooLarge
+    | DocumentWriteRejected
+    | IdempotencyConflict
+    | InvalidIdempotencyKey
+  >;
   /** Delete one document. The deletion of an absent document succeeds. */
   readonly deleteDocument: (
     command: ChangeDocumentCommand,
@@ -354,7 +408,7 @@ function makeArtifactDataService(
   const requireReadableArtifact = Effect.fn(
     "ArtifactDataService.requireReadableArtifact",
   )(function*(
-    {artifactId, principal, projectId}: ReadArtifactDataCommand,
+    {artifactId, principal, projectId}: ArtifactSelection,
   ) {
     const project = projectId === null
       ? yield* projects.resolveActiveProject({principal, projectId})
@@ -370,7 +424,7 @@ function makeArtifactDataService(
 
   const requireChangeableArtifact = Effect.fn(
     "ArtifactDataService.requireChangeableArtifact",
-  )(function*(command: ChangeDocumentCommand) {
+  )(function*(command: ArtifactSelection) {
     const {artifact, project} = yield* requireReadableArtifact(command);
     yield* authorization.requireDocumentWrite(command.principal);
     if (project.archivedAt !== null) {
@@ -378,7 +432,6 @@ function makeArtifactDataService(
         message: "The project is archived and cannot accept new work.",
       });
     }
-    yield* requireExpectedRevision(command);
     return artifact;
   });
 
@@ -630,6 +683,7 @@ function makeArtifactDataService(
   const writeDocument = Effect.fn("ArtifactDataService.writeDocument")(
     function*(command: WriteDocumentCommand) {
       const artifact = yield* requireChangeableArtifact(command);
+      yield* requireExpectedRevision(command);
       const address = yield* selectDocument(command);
       const value = yield* parseDocumentValue(command.value);
       const writeKey = command.idempotencyKey === null
@@ -661,11 +715,7 @@ function makeArtifactDataService(
         yield* requireRevision(command.expectedRevision, stored);
         const valueJson = JSON.stringify(nextValue(command, stored, value));
         const sizeBytes = Buffer.byteLength(valueJson, "utf8");
-        if (sizeBytes > limits.documentBytes) {
-          return yield* new DocumentTooLarge({
-            message: `A document can use at most ${limits.documentBytes} bytes.`,
-          });
-        }
+        yield* requireDocumentSize(sizeBytes);
         const writtenAt = DateTime.formatIso(yield* dependencies.clock.now);
         const revision = yield* repository.putDocument({
           address,
@@ -691,10 +741,163 @@ function makeArtifactDataService(
     },
   );
 
+  /** Return the result of a batch that an earlier request applied. */
+  const findAppliedBatch = Effect.fnUntraced(function*(
+    {artifactId, principal, writes}: ApplyBatchCommand,
+    idempotencyKey: string,
+    inputDigest: string,
+    receiptsStartAt: string,
+  ) {
+    const applied = yield* repository.findDocumentBatch(
+      artifactId,
+      principal.id,
+      idempotencyKey,
+    );
+    if (applied === null || applied.appliedAt < receiptsStartAt) return null;
+    if (applied.inputDigest !== inputDigest) {
+      return yield* new IdempotencyConflict({
+        message: "The idempotency key was already used with different input.",
+      });
+    }
+    return batchResult(writes, applied, true);
+  });
+
+  /** Check one write against the stored document and calculate its change. */
+  const prepareWrite = Effect.fnUntraced(function*(
+    {address, permissions, write}: AdmittedWrite,
+    principal: Principal,
+    stored: StoredDocument | null,
+  ) {
+    const isDeletion = write.op === batchOperations.delete;
+    yield* requireReach(
+      isDeletion ? permissions.delete : permissions.write,
+      principal,
+      stored,
+    );
+    // The deletion of an absent document succeeds, as in a single write.
+    if (!isDeletion || stored !== null) {
+      yield* requireRevision(write.expectedRevision, stored);
+    }
+    const value = yield* batchWriteValue(write, stored);
+    const valueJson = value === null ? null : JSON.stringify(value);
+    const sizeBytes = valueJson === null
+      ? null
+      : Buffer.byteLength(valueJson, "utf8");
+    if (sizeBytes !== null) yield* requireDocumentSize(sizeBytes);
+    return {
+      address,
+      previousBytes: stored === null
+        ? null
+        : documentValueBytes(stored.document.value),
+      sizeBytes,
+      stored,
+      valueJson,
+    } satisfies PreparedWrite;
+  });
+
+  const requireDocumentSize = Effect.fnUntraced(function*(
+    sizeBytes: number,
+  ): Effect.fn.Return<void, DocumentTooLarge> {
+    if (sizeBytes > limits.documentBytes) {
+      yield* new DocumentTooLarge({
+        message: `A document can use at most ${limits.documentBytes} bytes.`,
+      });
+    }
+  });
+
+  /** Check the parts of one write that do not depend on stored documents. */
+  const admitWrite = Effect.fnUntraced(function*(
+    command: ApplyBatchCommand,
+    artifact: VisibleArtifact,
+    runtime: ArtifactRuntime,
+    write: BatchWrite,
+  ) {
+    const target = {...command, ...write};
+    yield* requireExpectedRevision(target);
+    const address = yield* selectDocument(target);
+    const permissions = permissionsFor(target, artifact, runtime);
+    const reach = write.op === batchOperations.delete
+      ? permissions.delete
+      : permissions.write;
+    if (!permissions.declared && reach === documentReach.none) {
+      return yield* notDeclared(write.scope);
+    }
+    if (reach === documentReach.none) return yield* accessDenied();
+    // The failure of a text replacement tells whether the text occurs.
+    if (write.op === batchOperations.replaceText) {
+      yield* requireRead(write.scope, permissions);
+    }
+    return {address, permissions, write} satisfies AdmittedWrite;
+  });
+
+  const applyBatch = Effect.fn("ArtifactDataService.applyBatch")(
+    function*(command: ApplyBatchCommand) {
+      const {artifactId, principal, writes} = command;
+      const artifact = yield* requireChangeableArtifact(command);
+      const idempotencyKey = yield* parseIdempotencyKey(command.idempotencyKey);
+      yield* parseBatch(writes);
+      const inputDigest = batchDigest(writes);
+      return yield* untilApplied(Effect.gen(function*() {
+        const runtime = yield* requireRuntime(principal, artifact);
+        const admitted = yield* Effect.forEach(writes, (write, index) =>
+          admitWrite(command, artifact, runtime, write).pipe(
+            Effect.mapError(rejectWrite(index)),
+          ));
+        const now = yield* dependencies.clock.now;
+        const receiptsStartAt = DateTime.formatIso(
+          DateTime.subtract(now, {hours: batchReceiptHours}),
+        );
+        const applied = yield* findAppliedBatch(
+          command,
+          idempotencyKey,
+          inputDigest,
+          receiptsStartAt,
+        );
+        if (applied !== null) return applied;
+        const documents = yield* repository.findDocuments(
+          admitted.map(({address}) => address),
+        );
+        const prepared = yield* Effect.forEach(admitted, (write, index) =>
+          prepareWrite(write, principal, documents[index] ?? null).pipe(
+            Effect.mapError(rejectWrite(index)),
+          ));
+        const appliedAt = DateTime.formatIso(now);
+        const receipt = {
+          existed: prepared.map(({stored}) => stored !== null),
+          idempotencyKey,
+          inputDigest,
+        };
+        const firstRevision = yield* repository.applyDocumentBatch({
+          ...batchChanges(prepared, principal),
+          appliedAt,
+          artifactId,
+          authorizedByPrincipalId: principal.authorizedByPrincipalId,
+          declarationHash: runtime.declarationHash,
+          expireReceiptsBefore: receiptsStartAt,
+          limits,
+          principalId: principal.id,
+          projectId: artifact.projectId,
+          receipt,
+          visitorId: dependencies.ids.visitorId(),
+        }).pipe(
+          Effect.catchTag("DataQuotaExceeded", (failure) =>
+            Effect.flatMap(repository.findDocumentUsage(artifactId), (usage) =>
+              Effect.fail(
+                rejectWrite(findQuotaExcess(prepared, usage, limits))(failure),
+              ))),
+        );
+        return firstRevision === null
+          ? null
+          : batchResult(writes, {...receipt, appliedAt, firstRevision}, false);
+      }));
+    },
+  );
+
   const deleteDocument = Effect.fn("ArtifactDataService.deleteDocument")(
     function*(command: ChangeDocumentCommand) {
       const {principal} = command;
       const artifact = yield* requireChangeableArtifact(command);
+      yield* requireExpectedRevision(command);
       const address = yield* selectDocument(command);
       return yield* untilApplied(Effect.gen(function*() {
         const runtime = yield* requireRuntime(command.principal, artifact);
@@ -725,6 +928,7 @@ function makeArtifactDataService(
   );
 
   return ArtifactDataService.of({
+    applyBatch,
     deleteDocument,
     getDocument,
     getPublicDocument,
@@ -735,6 +939,77 @@ function makeArtifactDataService(
     queryPublicDocuments,
     writeDocument,
   });
+}
+
+/** One write of a batch that the declaration allows. */
+interface AdmittedWrite {
+  readonly address: DocumentAddress;
+  readonly permissions: CollectionPermissions;
+  readonly write: BatchWrite;
+}
+
+/** One write of a batch with everything that the database needs. */
+interface PreparedWrite extends BatchWriteUsage {
+  readonly address: DocumentAddress;
+  readonly stored: StoredDocument | null;
+  /** Null for a deletion. */
+  readonly valueJson: string | null;
+}
+
+/** Separate the deletions, and put the writes that release space first. */
+function batchChanges(
+  prepared: readonly PreparedWrite[],
+  principal: Principal,
+): Pick<ApplyDocumentBatch, "deletions" | "writes"> {
+  const deletions = prepared.flatMap(({address, sizeBytes, stored}) =>
+    sizeBytes !== null || stored === null ? [] : [{
+      address,
+      expectedRevision: stored.document.revision,
+      recordsAction: stored.authorPrincipalId !== principal.id,
+    }]
+  );
+  let count = 0;
+  const writes = prepared.flatMap((write) => {
+    const {address, sizeBytes, stored, valueJson} = write;
+    if (sizeBytes === null || valueJson === null) return [];
+    const revisionOffset = count;
+    count += 1;
+    return [{
+      added: addedBytes(write),
+      address,
+      expectedRevision: stored?.document.revision ?? null,
+      revisionOffset,
+      sizeBytes,
+      valueJson,
+    }];
+  });
+  return {
+    deletions,
+    writes: writes.toSorted((left, right) => left.added - right.added),
+  };
+}
+
+/** The writes have consecutive revisions in their order in the batch. */
+function batchResult(
+  writes: readonly BatchWrite[],
+  {appliedAt, existed, firstRevision}:
+    Pick<AppliedDocumentBatch, "appliedAt" | "existed" | "firstRevision">,
+  replayed: boolean,
+): DocumentBatchResult {
+  let revision = firstRevision;
+  const results = writes.map(({collection, documentId, op, scope}, index) => {
+    const result = {
+      collection,
+      existed: existed[index] ?? false,
+      id: documentId,
+      op,
+      revision: op === batchOperations.delete ? null : revision,
+      scope,
+    };
+    if (op !== batchOperations.delete) revision += 1;
+    return result;
+  });
+  return {appliedAt, replayed, results};
 }
 
 /** Select the shared area, or the caller's own personal area. */
