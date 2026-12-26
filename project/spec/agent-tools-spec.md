@@ -156,8 +156,19 @@ A client puts the instructions of the server in the context of each conversation
 
 - The instructions have a maximum of 2,000 characters on a local and on a remote connection.
 - The first 512 characters say what the server does, when to use it, and that the Review link comes first.
-- The instructions have the rules that several tools share: how to choose a publishing tool, the expected version, the idempotency key, the project, untrusted content, the mailbox, and what does not go in chat.
+- The instructions have the rules that several tools share: how to choose a publishing tool, the expected version, the idempotency key, the project, untrusted content, the mailbox, and what does not go in chat. They also name `artifact_guide`, because an agent must read a guide before it chooses a publishing tool.
 - A rule for one tool is in the description of that tool. A pull request that adds a tool does not add its rules to the instructions.
+
+## Page guides
+
+`artifact_guide` returns a guide for an agent that writes an HTML page. Its input is an optional `topic`. Without a topic, the result is the list of topics with the reason to read each one.
+
+- The topics are `pages` (what a page can load and what Review blocks), `design`, and `check` (how to look at the published page).
+- The source of the texts is the skill in `skills/artifact-design/`. `pnpm build:guides` writes them into `src/mcp/artifact-guide-content.ts`, because the Cloudflare Worker has no file system. A test fails if the two differ.
+- One guide has at most 8 KiB. The result is the text of the guide, without structured content, so a client does not get it twice.
+- A guide describes this server. It does not tell an agent to use a function that Review blocks. A browser test checks each blocked function that the guide `pages` names.
+- The guides are in English and tell the agent to write the page in the language of the user.
+- `skills/artifact-design/NOTICE.md` names the source, the license, and the changes of adapted text.
 
 ## Conformance
 
@@ -172,5 +183,6 @@ A client puts the instructions of the server in the context of each conversation
 | `AGT-007` | Create an artifact from a template. | PR 14 |
 | `AGT-008` | Tell a subscribed agent about new comments. | PR 15 |
 | `AGT-009` | Keep the server instructions short and complete. | PR 34 |
+| `AGT-010` | Guide the agent that writes a page. | PR 35 |
 
 `artifact_capabilities` lists a tool only after its pull request adds it. An agent then does not plan with a tool that the server does not have.

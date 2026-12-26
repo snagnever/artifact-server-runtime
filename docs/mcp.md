@@ -57,6 +57,18 @@ When the agent publishes a new version, it first reads the current version ID. I
 
 For a new artifact, `artifact_commit_upload` accepts `target.reviewMode` as `annotate` (the default) or `interact`. Use `interact` for an HTML prototype that should accept clicks immediately. A new version keeps the existing artifact default. To change that default later, use `artifact_set_review_mode` with `artifactId`, `reviewMode`, `expectedCurrentVersionId`, an `idempotencyKey`, and an optional `projectId`. See [Review mode](./review-mode.md) for link overrides and the HTTP equivalent.
 
+### Read the page guides
+
+`artifact_guide` returns short guides for an agent that writes an HTML page. The agent reads only the topics that it needs:
+
+| Topic | Content |
+| --- | --- |
+| `pages` | What a page can load, and what Review blocks. |
+| `design` | Design system of the project, colors, type, layout, themes, accessibility, and words. |
+| `check` | How to look at the published page before the user gets its link. |
+
+The guides are in English. They tell the agent to write the page in the language of the user. The same texts are the skill [`artifact-design`](../skills/artifact-design/SKILL.md), for an agent that can install skills. The skill names the sources of adapted text and their license.
+
 ### Publish and edit small text files
 
 An agent that cannot send HTTP requests can publish text files in one MCP call:
@@ -192,7 +204,7 @@ opens its raw immutable content. Agents should hand people the Review URL.
 
 | Group | Tools |
 | --- | --- |
-| Discovery | `artifact_capabilities` |
+| Discovery | `artifact_capabilities`, `artifact_guide` |
 | Projects | `project_list`, `project_create`, `project_rename`, `project_archive`, `project_unarchive` |
 | Folders | `folder_list`, `folder_create`, `folder_rename`, `folder_delete` |
 | Artifacts | `artifact_list`, `artifact_get`, `artifact_open`, `artifact_version_list`, `artifact_diff` |
