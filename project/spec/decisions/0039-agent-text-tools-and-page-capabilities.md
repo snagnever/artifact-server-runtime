@@ -111,4 +111,4 @@ exclude them.
 - The quota for the complete installation can be exceeded by the writes that
   run at the same time.
 - Model calls, connectors, transcription by a service, and installation as an
-  application are outside this decision. Decisions 0040 to 0043 cover them.
+  application are outside this decision. Decisions 0040 to 0044 cover them.

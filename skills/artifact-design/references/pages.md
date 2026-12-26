@@ -81,4 +81,5 @@ Each function can fail or be refused. Show a message in the page for each error,
 - Put the text of the page in the HTML. A reviewer can then select it for a comment, and an agent can change it with `artifact_edit_text`.
 - Show all content without an animation or a scroll event that must first occur.
 - Do not put credentials, private addresses, or personal data in the page. Each person with the link can read its source.
-- A new version replaces the page at the same artifact link and keeps the comments. Do not publish a second artifact for a correction.
+- A new version replaces the page at the same artifact link. Do not publish a second artifact for a correction. Each comment stays with the version that it was made on, so read the comments before you publish.
+- The Review link of a publishing tool opens one exact version. If the page itself publishes versions, remove `version` from the query of that link before you share it. The link then opens the current version.

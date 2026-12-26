@@ -98,6 +98,21 @@ A new version keeps the declaration and the documents.
   have 20 watches. For more than 200 documents, use `{limit: 1}` as a signal and
   read all pages with `list` in the callback, as the example does.
 
+## Test the page before you publish
+
+If you have a browser and the files on the same computer, test the page without
+a publication. `artifactRuntime.bridge.test` in `artifact_capabilities` has the
+address of the test script, its settings, and its functions.
+
+1. Download the script to `.artifactserver/runtime.js` in the directory of the
+   page. Write `.artifactserver/test.json` with the declaration and with
+   documents of another person.
+2. Serve the directory with a static server on `127.0.0.1`, and open the page.
+3. Use each control as a member, as a manager, with `"consent": false`, and with
+   a failure. Call `artifactServerTest.changeAs` to see the change of another
+   person. Read the console: a message with `Page test` names a problem.
+4. Delete `.artifactserver`, publish, and open the page in Review one time.
+
 ## Use the name of the person
 
 A version 2 declaration can name capabilities. `artifactRuntime.capabilities` in
