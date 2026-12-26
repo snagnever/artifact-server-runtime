@@ -1,7 +1,9 @@
 import type {DocumentAddress} from "../../../src/core/artifact-data.js";
 import {artifactActionKinds} from "../../../src/core/model.js";
 import type {
+  ApplyDocumentBatch,
   ArtifactDataRepository,
+  BatchDocumentWrite,
   DeleteArtifactDocument,
   PutArtifactDocument,
 } from "../../../src/core/ports.js";
@@ -12,6 +14,8 @@ import {
   artifactDocumentUsageRowSchema,
   documentAddressValues,
   documentAreaColumns,
+  documentBatchFromRow,
+  documentBatchRowSchema,
   documentConsentRowSchema,
   documentPageFromRows,
   documentRevisionRowSchema,
@@ -135,7 +139,33 @@ export function createD1ArtifactDataRepository(
       ...conditionValues(command),
     );
 
+  const documentStatement = (address: DocumentAddress): D1PreparedStatement =>
+    database.prepare(`
+      SELECT ${documentColumns}
+      FROM ${documentTables}
+      WHERE document.artifact_id = ? AND document.scope = ?
+        AND document.owner_principal_id = ? AND document.collection = ?
+        AND document.document_id = ?
+    `).bind(...documentAddressValues(address));
+
   return {
+    applyDocumentBatch: async (command) => {
+      try {
+        const [, receipt] = await database.batch([
+          database.prepare(`
+            DELETE FROM artifact_document_batches
+            WHERE artifact_id = ? AND applied_at < ?
+          `).bind(command.artifactId, command.expireReceiptsBefore),
+          batchReceiptStatement(database, command),
+          ...batchDeletionStatements(database, command),
+          ...batchWriteStatements(database, command),
+        ]);
+        return documentRevisionRowSchema.parse(receipt?.results[0]).revision;
+      } catch (cause) {
+        if (isRefusedReceipt(cause)) return null;
+        throw quotaFailure(cause, command.limits) ?? cause;
+      }
+    },
     countDocuments: async (area) => {
       const {owner, scope} = documentAreaColumns(area);
       const {results} = await database.prepare(`
@@ -173,15 +203,28 @@ export function createD1ArtifactDataRepository(
       ),
     findDocument: async (address: DocumentAddress) => {
       const row = artifactDocumentRowSchema.nullable().parse(
-        await database.prepare(`
-          SELECT ${documentColumns}
-          FROM ${documentTables}
-          WHERE document.artifact_id = ? AND document.scope = ?
-            AND document.owner_principal_id = ? AND document.collection = ?
-            AND document.document_id = ?
-        `).bind(...documentAddressValues(address)).first(),
+        await documentStatement(address).first(),
       );
       return row === null ? null : storedDocumentFromRow(row);
+    },
+    findDocumentBatch: async (artifactId, principalId, idempotencyKey) => {
+      const row = documentBatchRowSchema.nullable().parse(
+        await database.prepare(`
+          SELECT applied_at AS appliedAt, existed_json AS existedJson,
+            first_revision AS firstRevision, idempotency_key AS idempotencyKey,
+            input_digest AS inputDigest
+          FROM artifact_document_batches
+          WHERE artifact_id = ? AND principal_id = ? AND idempotency_key = ?
+        `).bind(artifactId, principalId, idempotencyKey).first(),
+      );
+      return row === null ? null : documentBatchFromRow(row);
+    },
+    findDocuments: async (addresses) => {
+      const answers = await database.batch(addresses.map(documentStatement));
+      return answers.map(({results}) => {
+        const row = artifactDocumentRowSchema.nullable().parse(results[0] ?? null);
+        return row === null ? null : storedDocumentFromRow(row);
+      });
     },
     findDocumentUsage: async (artifactId) =>
       artifactDocumentUsageRowSchema.nullable().parse(
@@ -281,6 +324,189 @@ export function createD1ArtifactDataRepository(
       return results.length === 1;
     },
   };
+}
+
+/**
+ * Store the receipt of a batch, or end the batch. If one condition is false,
+ * `existed_json` is null, and its NOT NULL constraint rolls everything back.
+ * The later statements therefore need no condition.
+ */
+function batchReceiptStatement(
+  database: D1Database,
+  {appliedAt, artifactId, principalId, receipt, ...command}: ApplyDocumentBatch,
+): D1PreparedStatement {
+  const expected = [...command.deletions, ...command.writes].map(
+    ({address, expectedRevision}) => {
+      const [, scope, owner, collection, id] = documentAddressValues(address);
+      return [scope, owner, collection, id, expectedRevision] as const;
+    },
+  );
+  return database.prepare(`
+    INSERT INTO artifact_document_batches (
+      artifact_id, principal_id, idempotency_key, input_digest, applied_at,
+      first_revision, existed_json
+    )
+    SELECT ?1, ?2, ?3, ?4, ?5,
+      (SELECT last_revision + 1 FROM artifact_runtime WHERE artifact_id = ?1),
+      CASE WHEN EXISTS (
+        SELECT 1 FROM artifact_runtime AS runtime
+        JOIN projects ON projects.id = runtime.project_id
+        WHERE runtime.artifact_id = ?1 AND runtime.project_id = ?6
+          AND runtime.declaration_hash IS ?7 AND projects.archived_at IS NULL
+      ) AND NOT EXISTS (
+        SELECT 1 FROM artifact_document_batches
+        WHERE artifact_id = ?1 AND principal_id = ?2 AND idempotency_key = ?3
+      ) AND NOT EXISTS (
+        SELECT 1 FROM json_each(?8) AS expected
+        WHERE (
+          SELECT revision FROM artifact_documents
+          WHERE artifact_id = ?1
+            AND scope = json_extract(expected.value, '$[0]')
+            AND owner_principal_id = json_extract(expected.value, '$[1]')
+            AND collection = json_extract(expected.value, '$[2]')
+            AND document_id = json_extract(expected.value, '$[3]')
+        ) IS NOT json_extract(expected.value, '$[4]')
+      ) THEN ?9 END
+    RETURNING first_revision AS revision
+  `).bind(
+    artifactId,
+    principalId,
+    receipt.idempotencyKey,
+    receipt.inputDigest,
+    appliedAt,
+    command.projectId,
+    command.declarationHash,
+    JSON.stringify(expected),
+    JSON.stringify(receipt.existed),
+  );
+}
+
+function isRefusedReceipt(cause: unknown): boolean {
+  return cause instanceof Error && (
+    cause.message.includes(
+      "NOT NULL constraint failed: artifact_document_batches.",
+    ) || isRefusedReceipt(cause.cause)
+  );
+}
+
+function batchDeletionStatements(
+  database: D1Database,
+  command: ApplyDocumentBatch,
+): readonly D1PreparedStatement[] {
+  const action = artifactActionKinds.deleteRuntimeDocument;
+  return command.deletions.flatMap(({address, expectedRevision, recordsAction}) => {
+    const deletion = database.prepare(
+      `DELETE FROM artifact_documents WHERE ${oneDocument}`,
+    ).bind(...documentAddressValues(address));
+    return recordsAction
+      ? [
+        deletion,
+        database.prepare(`
+          INSERT INTO actions (
+            id, project_id, artifact_id, version_id, action, principal_id,
+            authorized_by_principal_id, idempotency_key, created_at
+          )
+          SELECT lower(hex(randomblob(16))), project_id, id, current_version_id,
+            ?, ?, ?, ?, ?
+          FROM artifacts
+          WHERE id = ?
+        `).bind(
+          action,
+          command.principalId,
+          command.authorizedByPrincipalId,
+          `${action}:${expectedRevision}`,
+          command.appliedAt,
+          command.artifactId,
+        ),
+      ]
+      : [deletion];
+  });
+}
+
+/** Take the revisions of the batch, then store its documents. */
+function batchWriteStatements(
+  database: D1Database,
+  command: ApplyDocumentBatch,
+): readonly D1PreparedStatement[] {
+  if (command.writes.length === 0) return [];
+  return [
+    database.prepare(`
+      UPDATE artifact_runtime
+      SET last_revision = last_revision + ?,
+        maximum_document_count = ?, maximum_document_bytes = ?
+      WHERE artifact_id = ?
+    `).bind(
+      command.writes.length,
+      command.limits.artifactDocuments,
+      command.limits.artifactBytes,
+      command.artifactId,
+    ),
+    ...(command.writes.some(({expectedRevision}) => expectedRevision === null)
+      ? [
+        database.prepare(`
+          INSERT INTO artifact_visitors (
+            artifact_id, principal_id, visitor_id, created_at
+          ) VALUES (?, ?, ?, ?)
+          ON CONFLICT (artifact_id, principal_id) DO NOTHING
+        `).bind(
+          command.artifactId,
+          command.principalId,
+          command.visitorId,
+          command.appliedAt,
+        ),
+      ]
+      : []),
+    ...command.writes.map((write) => batchWriteStatement(database, command, write)),
+  ];
+}
+
+function batchWriteStatement(
+  database: D1Database,
+  {appliedAt, artifactId, principalId, writes}: ApplyDocumentBatch,
+  {address, expectedRevision, revisionOffset, sizeBytes, valueJson}:
+    BatchDocumentWrite,
+): D1PreparedStatement {
+  // The counter already has the last revision of the batch.
+  const fromLast = writes.length - 1 - revisionOffset;
+  return expectedRevision === null
+    ? database.prepare(`
+      INSERT INTO artifact_documents (
+        artifact_id, scope, owner_principal_id, collection, document_id,
+        value_json, size_bytes, revision, author_principal_id,
+        last_writer_principal_id, created_at, updated_at, last_write_key,
+        last_write_digest
+      )
+      SELECT ?, ?, ?, ?, ?, ?, ?, last_revision - ?, ?, ?, ?, ?, NULL, NULL
+      FROM artifact_runtime
+      WHERE artifact_id = ?
+    `).bind(
+      ...documentAddressValues(address),
+      valueJson,
+      sizeBytes,
+      fromLast,
+      principalId,
+      principalId,
+      appliedAt,
+      appliedAt,
+      artifactId,
+    )
+    : database.prepare(`
+      UPDATE artifact_documents
+      SET value_json = ?, size_bytes = ?, last_writer_principal_id = ?,
+        updated_at = ?, last_write_key = NULL, last_write_digest = NULL,
+        revision = (
+          SELECT last_revision FROM artifact_runtime
+          WHERE artifact_runtime.artifact_id = artifact_documents.artifact_id
+        ) - ?
+      WHERE ${oneDocument}
+    `).bind(
+      valueJson,
+      sizeBytes,
+      principalId,
+      appliedAt,
+      fromLast,
+      ...documentAddressValues(address),
+    );
 }
 
 /** Record the deletion. Run it first, while the document still exists. */

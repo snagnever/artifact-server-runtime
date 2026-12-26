@@ -333,6 +333,8 @@ Start with a small, explicit tool surface:
 | `data_get` | Read one document with its revision. |
 | `data_query` | Return the documents of one collection that match conditions, in the order of a field. |
 | `data_write` | Create, replace, or merge into one document at an expected revision, with an idempotency key. |
+| `data_batch` | Apply 1 to 50 writes in one transaction, or none of them. |
+| `data_replace_text` | Replace one passage in a text field of a document. |
 | `data_delete` | Delete one document at an expected revision. |
 | `artifact_version_list` | List immutable saved versions and their exact content addresses. Use `artifact_open` when a user needs an authorized browser address. |
 | `artifact_diff` | Return a bounded comparison summary and a link to the full comparison. |
@@ -354,7 +356,8 @@ Document tools apply the access levels of the runtime declaration. An API key
 needs `artifact:read` to read documents and also `artifact-data:write` to change
 them. A personal area belongs to one person, and no tool accepts the identity of
 another person. Answers with document values carry a notice that visitors wrote
-them. `data_write` and `data_delete` carry the destructive annotation.
+them. `data_write`, `data_batch`, `data_replace_text`, and `data_delete` carry
+the destructive annotation.
 
 Comment threads belong to one exact immutable version, never to "current".
 `artifact_capabilities` reports the comment body and anchor limits and the one

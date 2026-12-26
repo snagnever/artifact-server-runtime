@@ -11,6 +11,7 @@ import {
   type ReadDocumentCommand,
 } from "../../src/application/artifact-data.js";
 import {ArtifactManagementService} from "../../src/application/artifact-management.js";
+import type {BatchWrite} from "../../src/application/document-batch.js";
 import type {DocumentQuery} from "../../src/application/document-query.js";
 import {ArtifactRuntimeService} from "../../src/application/artifact-runtime.js";
 import {StagedUploadService} from "../../src/application/staged-upload.js";
@@ -212,6 +213,22 @@ export class ArtifactDataFixture {
         expectedCurrentVersionId: this.artifact.currentVersionId,
         idempotencyKey: `delete-${crypto.randomUUID()}`,
       })
+    ));
+  }
+
+  /**
+   * Apply one batch. A refused write gives its index and the tag of its reason.
+   */
+  batch(
+    principal: Principal,
+    idempotencyKey: string,
+    writes: readonly BatchWrite[],
+  ) {
+    return this.#useDocuments(principal, ArtifactDataService.use((data) =>
+      data.applyBatch({...this.#target(principal), idempotencyKey, writes})
+    ).pipe(
+      Effect.catchTag("DocumentWriteRejected", ({index, reason}) =>
+        Effect.succeed({index, reason: reason._tag})),
     ));
   }
 

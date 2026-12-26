@@ -9,7 +9,14 @@ import {
   type StoredDocument,
 } from "../core/artifact-data.js";
 import {DataQuotaExceeded} from "../core/errors.js";
-import type {ArtifactDocumentPage} from "../core/ports.js";
+import type {
+  AppliedDocumentBatch,
+  ArtifactDocumentPage,
+} from "../core/ports.js";
+
+const decodeExisted = Schema.decodeUnknownSync(
+  Schema.fromJsonString(Schema.Array(Schema.Boolean)),
+);
 
 /** The owner column of a shared document. No principal has an empty ID. */
 export const sharedDocumentOwner = "";
@@ -21,6 +28,20 @@ const decodeValue = Schema.decodeUnknownSync(
 /** Validates the revision of one stored document or of one change. */
 export const documentRevisionRowSchema = z.object({
   revision: z.coerce.number().int().positive(),
+});
+
+/** Validates the revision counter of one artifact. */
+export const artifactLastRevisionRowSchema = z.object({
+  lastRevision: z.coerce.number().int().nonnegative(),
+});
+
+/** Validates the stored receipt of one batch. */
+export const documentBatchRowSchema = z.object({
+  appliedAt: z.string(),
+  existedJson: z.string(),
+  firstRevision: z.coerce.number().int().positive(),
+  idempotencyKey: z.string(),
+  inputDigest: z.string(),
 });
 
 /** Validates the selected columns of one stored document. */
@@ -82,6 +103,13 @@ export function storedDocumentFromRow(
       : {idempotencyKey: row.lastWriteKey, inputDigest: row.lastWriteDigest},
     lastWriterPrincipalId: row.lastWriterPrincipalId,
   };
+}
+
+/** Convert one stored row into the receipt of a batch. */
+export function documentBatchFromRow(
+  {existedJson, ...row}: z.infer<typeof documentBatchRowSchema>,
+): AppliedDocumentBatch {
+  return {...row, existed: decodeExisted(existedJson)};
 }
 
 /** Convert the rows of one page into its documents. */

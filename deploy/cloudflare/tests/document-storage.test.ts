@@ -204,6 +204,7 @@ it("RTM-005: a document of a D1 database from before the last write key keeps it
     await storage.database.batch([
       "ALTER TABLE artifact_documents DROP COLUMN last_write_digest",
       "ALTER TABLE artifact_documents DROP COLUMN last_write_key",
+      "DROP TABLE artifact_document_batches",
       "UPDATE artifact_server_schema SET version = 15 WHERE component = 'runtime'",
     ].map((statement) => storage.database.prepare(statement)));
 
@@ -214,6 +215,14 @@ it("RTM-005: a document of a D1 database from before the last write key keeps it
       .toMatchObject({replayed: false, revision: 2});
     expect(await fixture.set(owner, "notes", "first", {n: 2}, keyed))
       .toMatchObject({replayed: true, revision: 2});
+    // The same upgrade creates the receipts of batches.
+    expect(await fixture.batch(owner, "after-the-upgrade", [{
+      collection: "notes",
+      documentId: "first",
+      expectedRevision: 2,
+      op: "delete",
+      scope: "shared",
+    }])).toMatchObject({replayed: false});
   } finally {
     await fixture.close();
   }

@@ -292,7 +292,8 @@ const parseScalar = Effect.fnUntraced(function*(
   return value;
 });
 
-const parseField = Effect.fnUntraced(function*(
+/** Validate the keys that lead to one field of a document. */
+export const parseField = Effect.fnUntraced(function*(
   field: readonly string[],
 ): Effect.fn.Return<void, InvalidDocument> {
   const [first = ""] = field;

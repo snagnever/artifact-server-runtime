@@ -117,6 +117,7 @@ describe("artifact runtime persistence", () => {
     const database = new DatabaseSync(databasePath);
     try {
       database.exec(`
+        DROP TABLE artifact_document_batches;
         DROP TABLE artifact_documents;
         DROP TABLE artifact_visitors;
         DROP TABLE artifact_runtime_changes;
@@ -137,6 +138,7 @@ describe("artifact runtime persistence", () => {
     const database = new DatabaseSync(databasePath);
     try {
       database.exec(`
+        DROP TABLE artifact_document_batches;
         DROP TABLE artifact_documents;
         DROP TABLE artifact_visitors;
         ALTER TABLE artifact_runtime DROP COLUMN maximum_document_bytes;
@@ -204,6 +206,7 @@ describe("artifact runtime persistence", () => {
       database.exec(`
         ALTER TABLE artifact_documents DROP COLUMN last_write_digest;
         ALTER TABLE artifact_documents DROP COLUMN last_write_key;
+        DROP TABLE artifact_document_batches;
         PRAGMA user_version = 18;
       `);
     } finally {database.close();}
@@ -216,6 +219,9 @@ describe("artifact runtime persistence", () => {
       await documents.putDocument({...write("first"), expectedRevision: 1, writeKey});
       expect(await documents.findDocument(write("first").address))
         .toMatchObject({document: {revision: 2}, lastWriteKey: writeKey});
+      // The same upgrade creates the receipts of batches.
+      expect(await documents.findDocumentBatch("art_runtime", "publisher", "key"))
+        .toBeNull();
     } finally {documents.close();}
   });
 

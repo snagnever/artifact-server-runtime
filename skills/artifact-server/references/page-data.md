@@ -19,7 +19,9 @@ file, follow the server.
 3. Call `artifact_set_runtime` immediately after the publication. Send the
    declaration, the current version ID, and a new idempotency key. The page has
    no data before this call.
-4. Store initial documents with `data_write`, if the page needs them.
+4. Store initial documents with `data_batch`, if the page needs them. If they are
+   JSON files on this machine, use `artifactserver data import <directory>
+   --artifact <id> --collection <name>`.
 5. Give the user the review link. People vote, write, and read there after they
    allow the data.
 

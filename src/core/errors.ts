@@ -15,6 +15,8 @@ export const errorCodes = {
   dispatchNotFound: "DISPATCH_NOT_FOUND",
   dispatchStateConflict: "DISPATCH_STATE_CONFLICT",
   documentConflict: "DOCUMENT_CONFLICT",
+  textNotFound: "TEXT_NOT_FOUND",
+  textNotUnique: "TEXT_NOT_UNIQUE",
   documentNotFound: "DOCUMENT_NOT_FOUND",
   documentTooLarge: "DOCUMENT_TOO_LARGE",
   contentBootstrapRejected: "CONTENT_BOOTSTRAP_REJECTED",
@@ -291,6 +293,38 @@ export class DocumentTooLarge extends Schema.TaggedError<DocumentTooLarge>()(
   messageField,
 ) {}
 
+/** The text to replace does not occur in the field of a document. */
+export class TextNotFound extends Schema.TaggedError<TextNotFound>()(
+  "TextNotFound",
+  messageField,
+) {}
+
+/** The text to replace occurs more than once in the field of a document. */
+export class TextNotUnique extends Schema.TaggedError<TextNotUnique>()(
+  "TextNotUnique",
+  messageField,
+) {}
+
+/** One write of a batch failed, so the batch changed nothing. */
+export class DocumentWriteRejected extends Schema.TaggedError<DocumentWriteRejected>()(
+  "DocumentWriteRejected",
+  {
+    ...messageField,
+    /** The position of the write in the batch. The first write has index 0. */
+    index: Schema.Int,
+    reason: Schema.Union([
+      DataAccessDenied,
+      DataQuotaExceeded,
+      DocumentConflict,
+      DocumentTooLarge,
+      InvalidDocument,
+      RuntimeNotDeclared,
+      TextNotFound,
+      TextNotUnique,
+    ]),
+  },
+) {}
+
 /** An idempotency key does not meet the publishing contract. */
 export class InvalidIdempotencyKey extends Schema.TaggedError<InvalidIdempotencyKey>()(
   "InvalidIdempotencyKey",
@@ -496,6 +530,10 @@ export class ArtifactRepositoryFailure extends Schema.TaggedError<ArtifactReposi
       "recordAgentActivity",
       "registerAgent",
       "removeExpiredStagedUpload",
+      "applyArtifactDocumentBatch",
+      "findArtifactDocumentBatch",
+      "findArtifactDocuments",
+      "findArtifactDocumentUsage",
       "putArtifactDocument",
       "restoreVersion",
       "updateCommentReply",
@@ -596,6 +634,9 @@ const artifactServerFailureSchema = Schema.Union([
   RuntimeNotDeclared,
   DocumentNotFound,
   DocumentConflict,
+  DocumentWriteRejected,
+  TextNotFound,
+  TextNotUnique,
   DataQuotaExceeded,
   DocumentTooLarge,
   InvalidIdempotencyKey,

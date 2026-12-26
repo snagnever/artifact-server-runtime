@@ -1,6 +1,8 @@
+import type {Schema} from "effect";
 import {afterAll, beforeAll, describe, expect, test} from "vitest";
 import {z} from "zod";
 
+import type {BatchWrite} from "../../src/application/document-batch.js";
 import type {DocumentQuery} from "../../src/application/document-query.js";
 import type {PutArtifactDocument} from "../../src/core/ports.js";
 import {ArtifactDataFixture, browserPerson} from "./artifact-data.js";
@@ -26,6 +28,16 @@ const emptyPage = {documents: [], nextAfter: null};
 /** A value whose stored JSON has exactly this many bytes. */
 const valueOfSize = (bytes: number) => ({t: "x".repeat(bytes - 8)});
 
+/** One write of a batch that creates a document. */
+const createDocument = (documentId: string, value: Schema.Json) => ({
+  collection: "board",
+  documentId,
+  expectedRevision: 0,
+  op: "set",
+  scope: "shared",
+  value,
+} as const);
+
 const idsFrom = (prefix: string, count: number) =>
   Array.from({length: count}, (_, index) => `${prefix}${index}`);
 
@@ -40,6 +52,19 @@ const writtenSchema = z.object({
   replayed: z.boolean(),
   revision: z.number(),
   updatedAt: z.string(),
+}).strict();
+
+const batchResultSchema = z.object({
+  appliedAt: z.string(),
+  replayed: z.boolean(),
+  results: z.array(z.object({
+    collection: z.string(),
+    existed: z.boolean(),
+    id: z.string(),
+    op: z.string(),
+    revision: z.number().nullable(),
+    scope: z.string(),
+  }).strict()),
 }).strict();
 
 const queryPageSchema = z.object({
@@ -502,10 +527,157 @@ export function defineArtifactDocumentContract(
         }
       });
 
+      test("RTM-009: a batch changes shared and personal documents once, also after a retry on another server", async () => {
+        const replica = await fixture.replica();
+        const [old, gone] = z.array(writtenSchema).parse([
+          await fixture.set(ben, "board", "batch-old", {
+            a: 1,
+            section: {body: "one two $& three", n: 1},
+          }),
+          await fixture.set(ben, "votes", "batch-gone", {}),
+        ]).map(({revision}) => revision);
+        if (old === undefined || gone === undefined) throw new Error("A write is missing.");
+        const shared = {scope: "shared"} as const;
+        const writes = [
+          {...shared, collection: "board", documentId: "batch-new", expectedRevision: 0, op: "set", value: {n: 1}},
+          {...shared, collection: "votes", documentId: "batch-gone", expectedRevision: gone, op: "delete"},
+          {
+            ...shared,
+            collection: "board",
+            documentId: "batch-old",
+            expectedRevision: old,
+            field: ["section", "body"],
+            newText: "$1 deux",
+            oldText: "two $&",
+            op: "replace_text",
+          },
+          {...shared, collection: "votes", documentId: "batch-absent", expectedRevision: 0, op: "delete"},
+          {...personal, collection: "notes", documentId: "batch-new", expectedRevision: 0, op: "merge", value: {n: 2, x: null}},
+        ] satisfies readonly BatchWrite[];
+        const key = "contract-batch-key-1";
+        const [first, second] = z.array(batchResultSchema).parse(await Promise.all([
+          fixture.batch(ben, key, writes),
+          replica.batch(ben, key, writes),
+        ]));
+        if (first === undefined) throw new Error("The batch has no result.");
+        // Both servers received the batch, and one of them applied it.
+        expect(second).toEqual({...first, replayed: !first.replayed});
+        const firstRevision = gone + 1;
+        expect(first.results.map(({existed, id, op, revision}) => [id, op, existed, revision]))
+          .toEqual([
+            ["batch-new", "set", false, firstRevision],
+            ["batch-gone", "delete", true, null],
+            ["batch-old", "replace_text", true, firstRevision + 1],
+            ["batch-absent", "delete", false, null],
+            ["batch-new", "merge", false, firstRevision + 2],
+          ]);
+        expect(await fixture.get(ada, "board", "batch-old")).toMatchObject({
+          revision: firstRevision + 1,
+          updatedAt: first.appliedAt,
+          value: {a: 1, section: {body: "one $1 deux three", n: 1}},
+        });
+        expect(await fixture.get(ben, "notes", "batch-new", "personal"))
+          .toMatchObject({revision: firstRevision + 2, value: {n: 2}});
+        expect(await fixture.get(ada, "votes", "batch-gone")).toBe("DocumentNotFound");
+        await expectExactCounters();
+
+        // A later write does not change the answer of a retry.
+        await fixture.set(ada, "board", "batch-new", {n: 3});
+        expect(await replica.batch(ben, key, writes)).toEqual({...first, replayed: true});
+        expect(await fixture.get(ada, "board", "batch-new")).toMatchObject({value: {n: 3}});
+        expect(await fixture.batch(ben, key, writes.slice(1))).toBe("IdempotencyConflict");
+        // The key belongs to one principal.
+        expect(await fixture.batch(ada, key, writes))
+          .toEqual({index: 0, reason: "DocumentConflict"});
+
+        // The server forgets the batch after 24 hours. The revisions protect it.
+        await fixture.execute(
+          "UPDATE artifact_document_batches SET applied_at = '2026-01-01T00:00:00.000Z'",
+        );
+        expect(await fixture.batch(ben, key, writes))
+          .toEqual({index: 0, reason: "DocumentConflict"});
+        const cleanup = writes.map(({collection, documentId, scope}) =>
+          ({collection, documentId, expectedRevision: null, op: "delete", scope}) as const
+        );
+        expect(await fixture.batch(ben, key, cleanup)).toMatchObject({replayed: false});
+        expect(await fixture.rows("SELECT idempotency_key FROM artifact_document_batches"))
+          .toEqual([{idempotency_key: key}]);
+        await expectExactCounters();
+      });
+
+      test("RTM-009: a batch with one refused write changes no document, counter, action, or receipt", async () => {
+        const {revision} = writtenSchema.parse(
+          await fixture.set(ben, "votes", "refused", {text: "a b a"}),
+        );
+        const state = () => fixture.rows(`
+          SELECT CAST(last_revision AS INTEGER) AS revision,
+            CAST(document_count AS INTEGER) AS documents,
+            CAST(document_bytes AS INTEGER) AS bytes,
+            (SELECT CAST(count(*) AS INTEGER) FROM artifact_document_batches) AS receipts,
+            (SELECT CAST(count(*) AS INTEGER) FROM actions
+              WHERE artifact_id = '${fixture.artifact.id}') AS actions
+          FROM artifact_runtime WHERE artifact_id = '${fixture.artifact.id}'
+        `);
+        const before = await state();
+        const vote = {
+          collection: "votes",
+          documentId: "refused",
+          expectedRevision: revision,
+          scope: "shared",
+        } as const;
+        const replace = {
+          ...vote,
+          field: ["text"],
+          newText: "c",
+          oldText: "b",
+          op: "replace_text",
+        } as const;
+        const create = createDocument("never", {});
+        const refusals = await Promise.all(([
+          ["DocumentConflict", ben, {...replace, expectedRevision: revision + 1}],
+          ["DocumentConflict", ben, {...replace, documentId: "absent", expectedRevision: 0}],
+          ["DocumentConflict", ben, {...vote, expectedRevision: revision + 1, op: "delete"}],
+          ["DataAccessDenied", ada, {...vote, op: "merge", value: {}}],
+          ["TextNotFound", ben, {...replace, oldText: "z"}],
+          ["TextNotUnique", ben, {...replace, oldText: "a"}],
+          ["InvalidDocument", ben, {...replace, oldText: ""}],
+          ["InvalidDocument", ben, {...replace, field: ["absent"]}],
+          ["InvalidDocument", ben, {...replace, field: ["text", "0"]}],
+          // An earlier write of the batch has the same document.
+          ["InvalidDocument", ben, create],
+          ["InvalidDocument", ben, {...vote, op: "set", value: [1]}],
+          ["DocumentTooLarge", ben, {...vote, op: "set", value: valueOfSize(256 * 1024 + 1)}],
+          ["RuntimeNotDeclared", ben, {...vote, collection: "unknown", op: "set", value: {}}],
+        ] as const).map(async ([reason, principal, write], index) => ({
+          expected: {index: 1, reason},
+          result: await fixture.batch(principal, `contract-refused-${index}`, [create, write]),
+        })));
+        expect(refusals.map(({result}) => result))
+          .toEqual(refusals.map(({expected}) => expected));
+        expect(await fixture.batch(ben, "contract-refused-size", [])).toBe("InvalidDocument");
+        expect(await fixture.batch(ben, "contract-refused-size", idsFrom("n", 51).map(
+          (id) => createDocument(id, {}),
+        ))).toBe("InvalidDocument");
+        expect(await fixture.batch(ben, "contract-refused-size", idsFrom("n", 5).map(
+          (id) => createDocument(id, valueOfSize(250 * 1024)),
+        ))).toBe("DocumentTooLarge");
+        expect(await state()).toEqual(before);
+        expect(await fixture.get(ada, "board", "never")).toBe("DocumentNotFound");
+
+        // A manager deletes another person's document, which adds one action.
+        expect(await fixture.batch(ada, "contract-refused-none", [
+          {...vote, op: "delete"},
+        ])).toMatchObject({replayed: false});
+        const [{actions} = {actions: 0}] = before;
+        expect(await state()).toMatchObject([{actions: Number(actions) + 1}]);
+        await expectExactCounters();
+      });
+
       test("the deletion of the artifact deletes every runtime row", async () => {
         await fixture.deleteArtifact(ada);
         expect(await fixture.get(ada, "votes", "same")).toBe("ArtifactNotFound");
         const tables = [
+          "artifact_document_batches",
           "artifact_documents",
           "artifact_visitors",
           "artifact_runtime",
@@ -547,6 +719,66 @@ export function defineArtifactDocumentContract(
       expect(await lowered.delete(ada, "board", "c")).toEqual({existed: true});
       expect(await lowered.set(ada, "board", "a", {})).toMatchObject({id: "a"});
       expect(await lowered.usage(ada)).toMatchObject({documentBytes: 2, documentCount: 1});
+    }, contractTimeoutMilliseconds);
+
+    test("RTM-009: the quota applies to the result of a batch and names the write that exceeds it", async () => {
+      const fixture = await start({artifactBytes: 200, artifactDocuments: 3});
+      await fixture.set(ada, "board", "a", valueOfSize(100));
+      await fixture.set(ada, "board", "b", valueOfSize(90));
+      await fixture.set(ada, "board", "c", valueOfSize(10));
+      const change = {collection: "board", expectedRevision: null, scope: "shared"} as const;
+      const set = (documentId: string, bytes: number) =>
+        ({...change, documentId, op: "set", value: valueOfSize(bytes)}) as const;
+      const remove = (documentId: string) =>
+        ({...change, documentId, op: "delete"}) as const;
+      const usage = async () => usageSchema.parse(await fixture.usage(ada));
+
+      expect(await fixture.batch(ada, "contract-quota-count", [
+        set("c", 9),
+        set("d", 8),
+      ])).toEqual({index: 1, reason: "DataQuotaExceeded"});
+      expect(await fixture.batch(ada, "contract-quota-bytes", [
+        set("b", 95),
+        set("c", 16),
+        set("a", 90),
+      ])).toEqual({index: 1, reason: "DataQuotaExceeded"});
+      expect(await usage()).toMatchObject({documentBytes: 200, documentCount: 3});
+
+      // At the limit, a batch can move space from one document to another.
+      expect(await fixture.batch(ada, "contract-quota-moved", [
+        set("b", 150),
+        set("d", 40),
+        set("a", 10),
+        remove("c"),
+      ])).toMatchObject({results: [{revision: 4}, {revision: 5}, {revision: 6}, {revision: null}]});
+      expect(await usage()).toMatchObject({documentBytes: 200, documentCount: 3});
+      expect(await fixture.get(ada, "board", "a")).toMatchObject({revision: 6});
+      expect(await fixture.get(ada, "board", "b")).toMatchObject({revision: 4});
+    }, contractTimeoutMilliseconds);
+
+    test("RTM-009: simultaneous batches from two servers apply completely, one after the other", async () => {
+      const first = await start();
+      const second = await first.replica();
+      const documents = idsFrom("pair-", 2);
+      const batches = await Promise.all(idsFrom("n", 6).map((key, index) =>
+        (index % 2 === 0 ? first : second).batch(ada, `contract-parallel-${key}`, documents.map(
+          (documentId) => ({
+            collection: "board",
+            documentId,
+            expectedRevision: null,
+            op: "merge",
+            scope: "shared",
+            value: {[key]: true, last: key},
+          }) as const,
+        ))
+      ));
+      expect(batches.map((batch) => batchResultSchema.safeParse(batch).success))
+        .toEqual(batches.map(() => true));
+      const [left, right] = z.array(z.object({value: z.object({}).loose()}).loose()).parse(
+        await Promise.all(documents.map((id) => first.get(ben, "board", id))),
+      );
+      expect(Object.keys(left?.value ?? {})).toHaveLength(7);
+      expect(left?.value).toEqual(right?.value);
     }, contractTimeoutMilliseconds);
 
     test("writes from two servers never exceed the quota, and one expected revision wins once", async () => {

@@ -3133,6 +3133,9 @@ export function createD1ArtifactRepository(
           ),
           database.prepare("DELETE FROM artifact_documents WHERE artifact_id = ?")
             .bind(command.artifactId),
+          database.prepare(
+            "DELETE FROM artifact_document_batches WHERE artifact_id = ?",
+          ).bind(command.artifactId),
           database.prepare("DELETE FROM artifact_visitors WHERE artifact_id = ?")
             .bind(command.artifactId),
           database.prepare("DELETE FROM artifact_runtime WHERE artifact_id = ?")

@@ -1,6 +1,6 @@
 # Artifact runtime capabilities
 
-**Status:** Queries (`RTM-008`) are implemented. Each other requirement of this document is specified.
+**Status:** Queries (`RTM-008`) and batches (`RTM-009`) are implemented. Each other requirement of this document is specified.
 **Owner:** Artifact runtime
 **Companion documents:** [Artifact runtime data](./artifact-runtime-spec.md), [Agent tools](./agent-tools-spec.md), [Conformance ledger](./conformance.yml), [Decision 0039](./decisions/0039-agent-text-tools-and-page-capabilities.md)
 
@@ -46,13 +46,16 @@ A query without an account makes at most 4 such reads. If more documents remain,
 
 - A write is `set`, `merge`, `delete`, or `replace_text`, with a scope, a collection, a document ID, and `expectedRevision`. The access rules of a single write apply to each entry.
 - Two entries of one batch cannot name the same document.
-- The values together have a maximum of 1 MiB.
-- An error has the index of the first entry that failed.
-- MCP requires `expectedRevision` for each entry and one idempotency key for the batch. The server keeps the result for 24 hours. An exact retry returns it, and does not write again. After 24 hours, the revisions prevent a second write.
+- The values and the texts together have a maximum of 1 MiB.
+- An error has the `index` of the entry that failed. The first entry has index 0. The error has the code of the same single write.
+- The quota applies to the result of the batch. If the result exceeds the quota, the index names the first entry that does not fit after each deletion and each reduction.
+- The writes take consecutive revisions in the order of the batch. A deletion takes none.
+- The answer has one result for each entry, with the new revision and whether the document existed before.
+- Only a browser session can leave out `expectedRevision`. Each batch needs an idempotency key, also over HTTP. The server keeps the result for 24 hours. An exact retry returns it, and does not write again. After 24 hours, the revisions prevent a second write.
 
-`replace_text` changes one string field of a document. It accepts `field`, `oldText`, and `newText`, and `oldText` must occur exactly once. MCP `data_replace_text` applies one such write.
+`replace_text` changes one string field of a document. It accepts `field`, `oldText`, and `newText`, and `oldText` must occur exactly once. `field` is a list of 1 to 4 keys, as in a query. The caller needs read access also, because the failures `TEXT_NOT_FOUND` and `TEXT_NOT_UNIQUE` tell something about the text. MCP `data_replace_text` applies one such write.
 
-The CLI command `artifactserver data import <directory> --artifact <id> --collection <name>` writes each `.json` file of a directory as one document. The file name without its extension is the document ID. The CLI sends batches, and it reports each batch that succeeded if a later one fails. MCP accepts no path.
+The CLI command `artifactserver data import <directory> --artifact <id> --collection <name>` writes each `.json` file of a directory as one document. The file name without its extension is the document ID. The CLI sends batches, and it reports each batch that succeeded if a later one fails. An existing document stops the import, unless the person adds `--replace`. MCP accepts no path.
 
 ### Path rules
 

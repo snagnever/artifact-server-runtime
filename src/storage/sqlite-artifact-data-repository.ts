@@ -9,9 +9,12 @@ import type {
 } from "../core/artifact-data.js";
 import {artifactActionKinds} from "../core/model.js";
 import type {
+  AppliedDocumentBatch,
+  ApplyDocumentBatch,
   ArtifactDataRepository,
   ArtifactDocumentCount,
   ArtifactDocumentPage,
+  BatchDocumentWrite,
   DeleteArtifactDocument,
   ListArtifactDocuments,
   PutArtifactDocument,
@@ -22,8 +25,11 @@ import {
   artifactDocumentPageRowSchema,
   artifactDocumentRowSchema,
   artifactDocumentUsageRowSchema,
+  artifactLastRevisionRowSchema,
   documentAddressValues,
   documentAreaColumns,
+  documentBatchFromRow,
+  documentBatchRowSchema,
   documentConsentRowSchema,
   documentPageFromRows,
   documentRevisionRowSchema,
@@ -76,6 +82,14 @@ export class SqliteArtifactDataRepository implements ArtifactDataRepository {
     this.#database.close();
   }
 
+  async applyDocumentBatch(command: ApplyDocumentBatch): Promise<number | null> {
+    try {
+      return this.#transaction(() => this.#applyBatch(command));
+    } catch (cause) {
+      throw quotaFailure(cause, command.limits) ?? cause;
+    }
+  }
+
   async countDocuments(
     area: DocumentArea,
   ): Promise<readonly ArtifactDocumentCount[]> {
@@ -111,23 +125,11 @@ export class SqliteArtifactDataRepository implements ArtifactDataRepository {
       );
       if (deleted.changes !== 1) return false;
       if (command.action !== null) {
-        this.#database.prepare(`
-          INSERT INTO actions (
-            id, project_id, artifact_id, version_id, action, principal_id,
-            authorized_by_principal_id, idempotency_key, created_at
-          )
-          SELECT lower(hex(randomblob(16))), project_id, id, current_version_id,
-            ?, ?, ?, ?, ?
-          FROM artifacts
-          WHERE id = ?
-        `).run(
-          artifactActionKinds.deleteRuntimeDocument,
-          command.action.principalId,
-          command.action.authorizedByPrincipalId,
-          `${artifactActionKinds.deleteRuntimeDocument}:${command.expectedRevision}`,
-          command.deletedAt,
-          area.artifactId,
-        );
+        this.#recordDeletion(area.artifactId, {
+          ...command.action,
+          deletedAt: command.deletedAt,
+          revision: command.expectedRevision,
+        });
       }
       return true;
     });
@@ -159,6 +161,29 @@ export class SqliteArtifactDataRepository implements ArtifactDataRepository {
       `).get(...documentAddressValues(address)) ?? null,
     );
     return row === null ? null : storedDocumentFromRow(row);
+  }
+
+  async findDocumentBatch(
+    artifactId: string,
+    principalId: string,
+    idempotencyKey: string,
+  ): Promise<AppliedDocumentBatch | null> {
+    const row = documentBatchRowSchema.nullable().parse(
+      this.#database.prepare(`
+        SELECT applied_at AS appliedAt, existed_json AS existedJson,
+          first_revision AS firstRevision, idempotency_key AS idempotencyKey,
+          input_digest AS inputDigest
+        FROM artifact_document_batches
+        WHERE artifact_id = ? AND principal_id = ? AND idempotency_key = ?
+      `).get(artifactId, principalId, idempotencyKey) ?? null,
+    );
+    return row === null ? null : documentBatchFromRow(row);
+  }
+
+  async findDocuments(
+    addresses: readonly DocumentAddress[],
+  ): Promise<readonly (StoredDocument | null)[]> {
+    return Promise.all(addresses.map((address) => this.findDocument(address)));
   }
 
   async findDocumentUsage(artifactId: string): Promise<DocumentUsage> {
@@ -244,66 +269,143 @@ export class SqliteArtifactDataRepository implements ArtifactDataRepository {
 
   #put(command: PutArtifactDocument): number | null {
     const {artifactId} = command.address.area;
-    const address = documentAddressValues(command.address);
-    const stored = documentRevisionRowSchema.nullable().parse(
+    if (
+      this.#revisionOf(command.address) !== command.expectedRevision ||
+      !this.#acceptsChange(artifactId, command)
+    ) {
+      return null;
+    }
+    const revision = this.#takeRevisions(artifactId, command.limits, 1);
+    this.#store(command, {
+      principalId: command.principalId,
+      revision,
+      visitorId: command.visitorId,
+      writeKey: command.writeKey,
+      writtenAt: command.writtenAt,
+    });
+    return revision;
+  }
+
+  /** Check every condition before the first change, because null commits. */
+  #applyBatch(command: ApplyDocumentBatch): number | null {
+    const {appliedAt, artifactId, principalId, receipt} = command;
+    this.#database.prepare(`
+      DELETE FROM artifact_document_batches
+      WHERE artifact_id = ? AND applied_at < ?
+    `).run(artifactId, command.expireReceiptsBefore);
+    const used = this.#database.prepare(`
+      SELECT 1 FROM artifact_document_batches
+      WHERE artifact_id = ? AND principal_id = ? AND idempotency_key = ?
+    `).get(artifactId, principalId, receipt.idempotencyKey);
+    if (
+      used !== undefined || !this.#acceptsChange(artifactId, command) ||
+      [...command.deletions, ...command.writes].some(
+        ({address, expectedRevision}) =>
+          this.#revisionOf(address) !== expectedRevision,
+      )
+    ) {
+      return null;
+    }
+    for (const {address, expectedRevision, recordsAction} of command.deletions) {
+      this.#database.prepare(
+        `DELETE FROM artifact_documents WHERE ${oneDocument}`,
+      ).run(...documentAddressValues(address));
+      if (recordsAction) {
+        this.#recordDeletion(artifactId, {
+          authorizedByPrincipalId: command.authorizedByPrincipalId,
+          deletedAt: appliedAt,
+          principalId,
+          revision: expectedRevision,
+        });
+      }
+    }
+    const firstRevision = command.writes.length === 0
+      ? this.#lastRevision(artifactId) + 1
+      : this.#takeRevisions(artifactId, command.limits, command.writes.length);
+    for (const write of command.writes) {
+      this.#store(write, {
+        principalId,
+        revision: firstRevision + write.revisionOffset,
+        visitorId: command.visitorId,
+        writeKey: null,
+        writtenAt: appliedAt,
+      });
+    }
+    this.#database.prepare(`
+      INSERT INTO artifact_document_batches (
+        artifact_id, principal_id, idempotency_key, input_digest,
+        first_revision, existed_json, applied_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      artifactId,
+      principalId,
+      receipt.idempotencyKey,
+      receipt.inputDigest,
+      firstRevision,
+      JSON.stringify(receipt.existed),
+      appliedAt,
+    );
+    return firstRevision;
+  }
+
+  /** True while the declaration is the same and the project accepts work. */
+  #acceptsChange(
+    artifactId: string,
+    {declarationHash, projectId}:
+      Pick<ApplyDocumentBatch, "declarationHash" | "projectId">,
+  ): boolean {
+    return this.#database.prepare(`
+      SELECT 1 FROM artifact_runtime AS runtime
+      JOIN projects ON projects.id = runtime.project_id
+      WHERE runtime.artifact_id = ? AND runtime.project_id = ?
+        AND runtime.declaration_hash IS ? AND projects.archived_at IS NULL
+    `).get(artifactId, projectId, declarationHash) !== undefined;
+  }
+
+  #revisionOf(address: DocumentAddress): number | null {
+    return documentRevisionRowSchema.nullable().parse(
       this.#database.prepare(
         `SELECT revision FROM artifact_documents WHERE ${oneDocument}`,
-      ).get(...address) ?? null,
-    );
-    if ((stored?.revision ?? null) !== command.expectedRevision) return null;
-    const next = documentRevisionRowSchema.nullable().parse(
+      ).get(...documentAddressValues(address)) ?? null,
+    )?.revision ?? null;
+  }
+
+  #lastRevision(artifactId: string): number {
+    return artifactLastRevisionRowSchema.parse(
       this.#database.prepare(`
-        UPDATE artifact_runtime
-        SET last_revision = last_revision + 1,
-          maximum_document_count = ?, maximum_document_bytes = ?
-        WHERE artifact_id = ? AND project_id = ? AND declaration_hash = ?
-          AND EXISTS (
-            SELECT 1 FROM projects
-            WHERE projects.id = artifact_runtime.project_id
-              AND projects.archived_at IS NULL
-          )
-        RETURNING last_revision AS revision
-      `).get(
-        command.limits.artifactDocuments,
-        command.limits.artifactBytes,
-        artifactId,
-        command.projectId,
-        command.declarationHash,
-      ) ?? null,
-    );
-    if (next === null) return null;
-    if (stored === null) {
-      this.#database.prepare(`
-        INSERT INTO artifact_visitors (
-          artifact_id, principal_id, visitor_id, created_at
-        ) VALUES (?, ?, ?, ?)
-        ON CONFLICT (artifact_id, principal_id) DO NOTHING
-      `).run(
-        artifactId,
-        command.principalId,
-        command.visitorId,
-        command.writtenAt,
-      );
-      this.#database.prepare(`
-        INSERT INTO artifact_documents (
-          artifact_id, scope, owner_principal_id, collection, document_id,
-          value_json, size_bytes, revision, author_principal_id,
-          last_writer_principal_id, created_at, updated_at, last_write_key,
-          last_write_digest
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `).run(
-        ...address,
-        command.valueJson,
-        command.sizeBytes,
-        next.revision,
-        command.principalId,
-        command.principalId,
-        command.writtenAt,
-        command.writtenAt,
-        command.writeKey?.idempotencyKey ?? null,
-        command.writeKey?.inputDigest ?? null,
-      );
-    } else {
+        SELECT last_revision AS lastRevision FROM artifact_runtime
+        WHERE artifact_id = ?
+      `).get(artifactId),
+    ).lastRevision;
+  }
+
+  /** Apply the limits, take new revisions, and return the first one. */
+  #takeRevisions(
+    artifactId: string,
+    limits: PutArtifactDocument["limits"],
+    count: number,
+  ): number {
+    this.#database.prepare(`
+      UPDATE artifact_runtime
+      SET last_revision = last_revision + ?,
+        maximum_document_count = ?, maximum_document_bytes = ?
+      WHERE artifact_id = ?
+    `).run(count, limits.artifactDocuments, limits.artifactBytes, artifactId);
+    return this.#lastRevision(artifactId) - count + 1;
+  }
+
+  #store(
+    {address, expectedRevision, sizeBytes, valueJson}:
+      Pick<BatchDocumentWrite, "address" | "expectedRevision" | "sizeBytes" | "valueJson">,
+    {principalId, revision, visitorId, writeKey, writtenAt}:
+      & Pick<PutArtifactDocument, "principalId" | "visitorId" | "writeKey" | "writtenAt">
+      & {readonly revision: number},
+  ): void {
+    const lastWrite = [
+      writeKey?.idempotencyKey ?? null,
+      writeKey?.inputDigest ?? null,
+    ] as const;
+    if (expectedRevision !== null) {
       this.#database.prepare(`
         UPDATE artifact_documents
         SET value_json = ?, size_bytes = ?, revision = ?,
@@ -311,17 +413,70 @@ export class SqliteArtifactDataRepository implements ArtifactDataRepository {
           last_write_digest = ?
         WHERE ${oneDocument}
       `).run(
-        command.valueJson,
-        command.sizeBytes,
-        next.revision,
-        command.principalId,
-        command.writtenAt,
-        command.writeKey?.idempotencyKey ?? null,
-        command.writeKey?.inputDigest ?? null,
-        ...address,
+        valueJson,
+        sizeBytes,
+        revision,
+        principalId,
+        writtenAt,
+        ...lastWrite,
+        ...documentAddressValues(address),
       );
+      return;
     }
-    return next.revision;
+    this.#database.prepare(`
+      INSERT INTO artifact_visitors (
+        artifact_id, principal_id, visitor_id, created_at
+      ) VALUES (?, ?, ?, ?)
+      ON CONFLICT (artifact_id, principal_id) DO NOTHING
+    `).run(address.area.artifactId, principalId, visitorId, writtenAt);
+    this.#database.prepare(`
+      INSERT INTO artifact_documents (
+        artifact_id, scope, owner_principal_id, collection, document_id,
+        value_json, size_bytes, revision, author_principal_id,
+        last_writer_principal_id, created_at, updated_at, last_write_key,
+        last_write_digest
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      ...documentAddressValues(address),
+      valueJson,
+      sizeBytes,
+      revision,
+      principalId,
+      principalId,
+      writtenAt,
+      writtenAt,
+      ...lastWrite,
+    );
+  }
+
+  /** Record that a principal deleted the document of another person. */
+  #recordDeletion(
+    artifactId: string,
+    {authorizedByPrincipalId, deletedAt, principalId, revision}: {
+      readonly authorizedByPrincipalId: string | null;
+      readonly deletedAt: string;
+      readonly principalId: string;
+      readonly revision: number;
+    },
+  ): void {
+    const action = artifactActionKinds.deleteRuntimeDocument;
+    this.#database.prepare(`
+      INSERT INTO actions (
+        id, project_id, artifact_id, version_id, action, principal_id,
+        authorized_by_principal_id, idempotency_key, created_at
+      )
+      SELECT lower(hex(randomblob(16))), project_id, id, current_version_id,
+        ?, ?, ?, ?, ?
+      FROM artifacts
+      WHERE id = ?
+    `).run(
+      action,
+      principalId,
+      authorizedByPrincipalId,
+      `${action}:${revision}`,
+      deletedAt,
+      artifactId,
+    );
   }
 
   #transaction<Result>(operation: () => Result): Result {
