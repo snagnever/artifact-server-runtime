@@ -13,6 +13,7 @@ Use these guides to install, connect, operate, and extend Artifact Server.
 - [Command-line interface](./cli.md)
 - [Review mode](./review-mode.md)
 - [Page data](./page-data.md)
+- [Operate page data](./page-data-operations.md)
 - [Cloudflare Artifacts integration status](./cloudflare-artifacts.md)
 - [Security](../SECURITY.md)
 

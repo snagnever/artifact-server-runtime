@@ -1,4 +1,4 @@
-import {expect, type FrameLocator, type Page} from "@playwright/test";
+import {type BrowserContext, expect, type FrameLocator, type Page} from "@playwright/test";
 import {z} from "zod";
 
 import {insertMemberSession} from "../support/member-session.js";
@@ -54,13 +54,17 @@ export class PageDataFixture {
     );
   }
 
-  /** Admit one member and give the browser that member's session. */
-  async signIn(name: string, email: string): Promise<SignedInMember> {
+  /** Admit one member and give a browser context that member's session. */
+  async signIn(
+    name: string,
+    email: string,
+    context: BrowserContext = this.#fixture.context,
+  ): Promise<SignedInMember> {
     const {memberId} = await this.client.member(name, email);
     if (memberId === null) throw new Error("The member has no ID.");
     const cookies = insertMemberSession(this.#fixture.installation, memberId);
     const url = this.#fixture.server.baseUrl;
-    await this.#fixture.context.addCookies([
+    await context.addCookies([
       {name: "artifact_session", url, value: cookies.session},
       {name: "artifact_csrf", url, value: cookies.csrf},
     ]);
