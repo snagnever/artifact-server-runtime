@@ -5766,7 +5766,8 @@ requirements:
       behavior: {id: RTM-018-B, description: "An accepted proposal appears in Review at the marked element with the person as author and a record that a page proposed it."}
       failure: {id: RTM-018-F, description: "A refused proposal stores nothing, a page cannot read or change a comment, and a proposal cannot name another author or artifact."}
     deployments: *all
-    status: specified
+    status: implementing
+    proof_gap: RTM-018-B and RTM-018-F pass in Chromium. Other browsers and live deployments have no evidence.
     depends_on: [RTM-013, CMT-001, CMT-003]
     evidence: []
 

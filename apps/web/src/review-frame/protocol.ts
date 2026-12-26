@@ -49,6 +49,8 @@ export const reviewAnchorSchema = z.object({
   htmlAdditionalTargets: z.array(htmlAnnotationTargetSchema).max(16).optional(),
   htmlAnchor: htmlElementAnchorSchema.nullable(),
   originalText: z.string().max(10_000),
+  /** A page wrote the first text of the comment, and the author accepted it. */
+  proposedBy: z.literal("page").optional(),
 });
 
 const optionalAnchorSchema = reviewAnchorSchema.nullable().catch(null);

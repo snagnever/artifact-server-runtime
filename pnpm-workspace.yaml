@@ -8,4 +8,5 @@ packages:
   - integrations/pi
 
 patchedDependencies:
+  'miniflare@5.20260811.1-alpha': deploy/cloudflare/patches/miniflare-5.20260811.1-alpha.patch
   '@plannotator/ui@0.31.0': apps/web/patches/plannotator-ui-0.31.0.patch
