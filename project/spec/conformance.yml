@@ -5691,7 +5691,8 @@ requirements:
       behavior: {id: RTM-016-B, description: "With a test device in Chromium, a page with the declaration receives a photo and a recording that the person accepted."}
       failure: {id: RTM-016-F, description: "A page without the declaration is refused, the page frame has no browser permission, a refused photo does not reach the page, and leaving the artifact ends the use of the device."}
     deployments: *all
-    status: specified
+    status: implementing
+    proof_gap: RTM-016-B and RTM-016-F pass in Chromium with its test camera and test microphone. Speech and movement pass with events that the tests create. Real devices, other browsers, and live deployments have no evidence.
     depends_on: [RTM-013, SEC-001]
     evidence: []
 

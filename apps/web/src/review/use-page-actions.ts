@@ -5,12 +5,17 @@ import {type OpenConfirmation, PageConfirmations} from "@/page-runtime/confirmat
 import {PageRequestRefused} from "@/page-runtime/connection";
 import type {PagePanel} from "@/page-runtime/protocol";
 
+import {PageMotion} from "./page-motion.ts";
+
 /** What the page of the selected artifact can do in Review itself. */
 export interface PageActions {
   /** The confirmation that Review shows, or null. */
   readonly confirmation: OpenConfirmation | null;
   /** Read the confirmations of the artifact that is open now. */
   readonly confirmations: () => PageConfirmations;
+  readonly motion: PageMotion;
+  /** Whether a page receives the movement of the device. */
+  readonly motionActive: boolean;
   readonly openPanel: (panel: PagePanel) => void;
 }
 
@@ -32,6 +37,8 @@ export function usePageActions(
   openPanel: (panel: PagePanel) => void,
 ): PageActions {
   const [confirmation, setConfirmation] = useState<OpenConfirmation | null>(null);
+  const [motionActive, setMotionActive] = useState(false);
+  const [motion] = useState(() => new PageMotion(setMotionActive));
   const current = useRef<PageConfirmations | null>(null);
   const open = useRef(openPanel);
   useEffect(() => {
@@ -40,7 +47,8 @@ export function usePageActions(
   useEffect(() => () => {
     current.current?.withdraw();
     current.current = null;
-  }, [artifactId]);
+    motion.stop();
+  }, [artifactId, motion]);
 
   const confirmations = useCallback((): PageConfirmations => {
     current.current ??= new PageConfirmations(setConfirmation);
@@ -52,8 +60,8 @@ export function usePageActions(
     open.current(panel);
   }, [confirmations]);
   return useMemo(
-    () => ({confirmation, confirmations, openPanel: openForPage}),
-    [confirmation, confirmations, openForPage],
+    () => ({confirmation, confirmations, motion, motionActive, openPanel: openForPage}),
+    [confirmation, confirmations, motion, motionActive, openForPage],
   );
 }
 

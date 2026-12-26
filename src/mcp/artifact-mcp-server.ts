@@ -52,6 +52,7 @@ import {
 import {maximumRuntimeCollections} from "../application/runtime-declaration.js";
 import {documentScopes} from "../core/artifact-data.js";
 import {
+  runtimeDeviceUses,
   runtimePanels,
   runtimeReadLevels,
   runtimeWriteLevels,
@@ -192,6 +193,13 @@ const runtimeDataSchema = z.object({
   ),
 }).strict();
 const runtimeCapabilitiesSchema = z.object({
+  device: z.object({
+    use: z.array(z.enum(runtimeDeviceUses)).min(1).max(4).describe(
+      "The functions that the page uses: camera for photos, microphone for recordings, speech for text from speech, and motion for movement.",
+    ),
+  }).strict().exactOptional().describe(
+    "Review uses the device for the page, and the page gets only the results that the person accepted.",
+  ),
   downloads: z.object({}).strict().exactOptional().describe(
     "The page offers files, and the person confirms each one before Review saves it.",
   ),

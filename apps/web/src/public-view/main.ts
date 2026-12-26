@@ -51,7 +51,10 @@ function showPage(artifact: PublicArtifact): void {
   const pageOrigin = new URL(pageUrl).origin;
   const question = document.createElement("div");
   const confirmations = new PageConfirmations((open) => {
-    question.replaceChildren(...open === null ? [] : [downloadQuestion(open)]);
+    // Without an account, a file is the only thing that a page can offer.
+    question.replaceChildren(...open?.question.kind === "download"
+      ? [downloadQuestion(open.question.file, open.answer)]
+      : []);
   });
   let closeConnection: (() => void) | null = null;
 

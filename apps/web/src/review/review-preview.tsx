@@ -7,6 +7,7 @@ import {
 
 import {connectReviewPage} from "./page-data-connection.ts";
 import {PageConfirmationRequest} from "./page-confirmation.tsx";
+import {MotionNotice} from "./page-device.tsx";
 import {PageDataRequest} from "./page-data-consent.tsx";
 import {
   PreviewState,
@@ -275,6 +276,7 @@ function HtmlPreview({
     <div className="as-html-preview">
       <PageDataRequest session={pageData} />
       <PageConfirmationRequest open={pageActions.confirmation} />
+      {pageActions.motionActive ? <MotionNotice motion={pageActions.motion} /> : null}
       <ReviewDocumentFrame
         bindings={bindings}
         pageData={binding}
@@ -302,13 +304,14 @@ function usePageConnection({
   readonly pageData: PageDataSession;
   readonly projectId: string;
 }): PageDataBinding | null {
-  const {confirmations, openPanel} = pageActions;
+  const {confirmations, motion, openPanel} = pageActions;
   const closeRef = useRef<(() => void) | null>(null);
   useEffect(() => () => {
     closeRef.current?.();
     withdraw();
     confirmations().withdraw();
-  }, [confirmations, withdraw]);
+    motion.stop();
+  }, [confirmations, motion, withdraw]);
 
   return useMemo(() => leaseToken === null ? null : {
     leaseToken,
@@ -318,13 +321,13 @@ function usePageConnection({
           port,
           {artifactId, projectId},
           requireConsent,
-          {confirmations, openPanel},
+          {confirmations, motion, openPanel},
         );
       } else {
         refusePort(port);
       }
     },
-  }, [artifactId, confirmations, leaseToken, openPanel, projectId, requireConsent]);
+  }, [artifactId, confirmations, leaseToken, motion, openPanel, projectId, requireConsent]);
 }
 
 function documentBaseUrl(versionBaseUrl: string, entryPath: string): string {

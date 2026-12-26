@@ -1,9 +1,11 @@
 import {formatBytes} from "@/lib/presentation";
-import type {OpenConfirmation} from "@/page-runtime/confirmations";
+import type {ConfirmationAnswer} from "@/page-runtime/confirmations";
+import type {OfferedDownload} from "@/page-runtime/downloads";
 
 /** Ask a person without an account whether to save one file of the page. */
 export function downloadQuestion(
-  {answer, confirmation: {file}}: OpenConfirmation,
+  file: OfferedDownload,
+  answer: (answer: ConfirmationAnswer) => void,
 ): HTMLElement {
   const section = document.createElement("section");
   section.className = "download-question";
@@ -17,8 +19,8 @@ export function downloadQuestion(
   section.append(
     title,
     details,
-    button("Save file", () => answer(true)),
-    button("Don’t save", () => answer(false)),
+    button("Save file", () => answer({result: null})),
+    button("Don’t save", () => answer({code: "declined"})),
   );
   return section;
 }
