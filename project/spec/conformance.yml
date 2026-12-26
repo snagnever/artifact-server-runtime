@@ -5578,7 +5578,8 @@ requirements:
       behavior: {id: RTM-008-B, description: "One shared contract runs each operator and each order over values of mixed types, and it returns the same documents in the same order on the three databases through HTTP, MCP, and the page."}
       failure: {id: RTM-008-F, description: "A caller without read access, an unknown operator, an oversized query, and a cursor of another query are refused, and a value cannot change the database statement."}
     deployments: *all
-    status: specified
+    status: implementing
+    proof_gap: RTM-008-B and RTM-008-F pass over HTTP and MCP on a local installation with SQLite. The shared contract runs each operator and order on SQLite, Postgres, and the local D1. A browser test covers Review and the public viewer in Chromium. Live deployments have no evidence.
     depends_on: [RTM-002, RTM-003, RTM-005, RTM-006]
     evidence: []
 

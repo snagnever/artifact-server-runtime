@@ -21,6 +21,7 @@ async function callServer(
   const {collection, scope} = request;
   const target = {...artifact, collection, scope};
   if (request.operation === "list") return api.documents(target, request);
+  if (request.operation === "query") return api.queryDocuments(target, request);
   const document = {...target, documentId: request.documentId};
   if (request.operation === "get") return api.document(document);
   const change = {expectedRevision: request.expectedRevision};

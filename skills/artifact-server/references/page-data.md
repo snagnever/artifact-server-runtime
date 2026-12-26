@@ -30,7 +30,7 @@ A new version keeps the declaration and the documents.
 | Level | `read` | `write` |
 | --- | --- | --- |
 | `public` | Everyone who can open the artifact, also without an account | Not possible |
-| `member` | Each signed-in person who can open the artifact | The same people change each document |
+| `member` | Each signed-in person who can open the artifact | The same people create, change, and delete each document, with all of its fields |
 | `author` | Not possible | The same people create documents and change only their own |
 | `manager` | The owner and administrators | The owner and administrators |
 
@@ -50,8 +50,18 @@ A new version keeps the declaration and the documents.
 
 - Add `<script src="/.artifactserver/runtime.js"></script>` before your script.
 - Use `window.artifactServer.data`: `shared(name)` and `personal(name)` have
-  `list`, `get`, `set`, `merge`, and `delete`. `whoami()` returns
+  `list`, `query`, `get`, `set`, `merge`, and `delete`. `whoami()` returns
   `{visitorId, manager}`.
+- To filter or sort, call `query({where, orderBy, limit, cursor})`, for example
+  `query({where: [{field: ["status"], op: "eq", value: "open"}], orderBy:
+  {field: ["due"], direction: "asc"}})`. `field` is a list of 1 to 4 keys, or
+  `["$id"]`, `["$author"]`, `["$createdAt"]`, `["$updatedAt"]`. `op` is `eq`,
+  `ne`, `lt`, `lte`, `gt`, `gte`, `in`, `contains`, or `exists`. A condition
+  matches only the same JSON type. Store dates as ISO 8601 text. Leave out an
+  unknown date: `null` comes first in ascending order, and a missing field comes
+  last in both directions.
+- `list` and `query` return at most 200 documents in one page. Send `nextCursor`
+  as `cursor` with the same options until it is `null`.
 - For one document for each person, use `visitorId` as the document ID. Count
   only documents where `id` equals `author`.
 - Put `type="button"` on each button and use its `click` event. Review does not
@@ -64,7 +74,7 @@ A new version keeps the declaration and the documents.
 - Show document values with `textContent`. Other people wrote them.
 - Show a message for `error.code`, at least for `consent_required` and
   `unavailable`.
-- Call `list` again to see changes of other people. The page receives none
+- Call `list` or `query` again to see changes of other people. The page receives none
   automatically.
 
 ## Verify

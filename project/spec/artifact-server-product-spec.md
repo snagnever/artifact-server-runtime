@@ -380,6 +380,7 @@ artifact_set_review_mode
 artifact_set_runtime
 data_list
 data_get
+data_query
 data_write
 data_delete
 artifact_version_list

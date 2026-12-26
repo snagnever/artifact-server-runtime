@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { DocumentValue, JsonValue } from "@/page-runtime/protocol";
+import type { DocumentValue, JsonValue, QueryOptions } from "@/page-runtime/protocol";
 
 const accessSettingSchema = z.enum(["account_required", "public_link", "restricted"]);
 const reviewModeSchema = z.enum(["annotate", "interact"]);
@@ -1527,6 +1527,18 @@ export const api = {
       `${collectionPath(target)}?${query}&${projectQuery(target.projectId)}`,
     );
   },
+  queryDocuments: (
+    target: CollectionTarget,
+    {cursor, limit, orderBy, where}: QueryOptions,
+  ) => request(
+    z.object({documents: z.array(documentSchema), nextCursor: z.string().nullable()}),
+    `${collectionPath(target)}/query?${projectQuery(target.projectId)}`,
+    {
+      body: JSON.stringify({cursor, limit, orderBy, where}),
+      headers: mutationHeaders(),
+      method: "POST",
+    },
+  ),
   document: (target: DocumentTarget) => request(documentSchema, documentUrl(target)),
   writeDocument: (
     target: DocumentTarget,
