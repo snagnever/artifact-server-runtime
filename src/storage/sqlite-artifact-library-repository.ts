@@ -1,10 +1,8 @@
 import {DatabaseSync} from "node:sqlite";
 
 import type {ArtifactLibraryRepository} from "../core/artifact-library.js";
-import {
-  createSqliteArtifactLibraryRepository,
-  type SqliteStatement,
-} from "./artifact-library-statements.js";
+import {createSqliteArtifactLibraryRepository} from "./artifact-library-statements.js";
+import type {SqliteStatement} from "./sqlite-statement.js";
 
 /**
  * Stores folders and pins in the SQLite database of one installation.

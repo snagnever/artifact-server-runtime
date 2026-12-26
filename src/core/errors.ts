@@ -57,6 +57,7 @@ export const errorCodes = {
   projectNotFound: "PROJECT_NOT_FOUND",
   projectSelectionRequired: "PROJECT_SELECTION_REQUIRED",
   runtimeNotDeclared: "RUNTIME_NOT_DECLARED",
+  templateNotFound: "TEMPLATE_NOT_FOUND",
   textNotFound: "TEXT_NOT_FOUND",
   textNotUnique: "TEXT_NOT_UNIQUE",
   uploadClosed: "UPLOAD_CLOSED",
@@ -243,7 +244,21 @@ export class InvalidFolderName extends Schema.TaggedError<InvalidFolderName>()(
   messageField,
 ) {}
 
-/** A project has the maximum of folders, or a person the maximum of pins. */
+/** The artifact is not a template. */
+export class TemplateNotFound extends Schema.TaggedError<TemplateNotFound>()(
+  "TemplateNotFound",
+  messageField,
+) {}
+
+/** The description of a template is empty, is too long, or has control characters. */
+export class InvalidTemplateDescription
+  extends Schema.TaggedError<InvalidTemplateDescription>()(
+    "InvalidTemplateDescription",
+    messageField,
+  )
+{}
+
+/** A project has the maximum of folders or templates, or a person of pins. */
 export class LibraryLimitReached extends Schema.TaggedError<LibraryLimitReached>()(
   "LibraryLimitReached",
   messageField,
@@ -610,14 +625,18 @@ export class ArtifactRepositoryFailure extends Schema.TaggedError<ArtifactReposi
       "listArtifactDocuments",
       "createFolder",
       "deleteFolder",
+      "findArtifactOrigin",
       "findArtifactPlacement",
+      "findArtifactTemplate",
       "findFolder",
       "listFolders",
+      "listTemplates",
       "moveArtifact",
       "renameFolder",
       "setArtifactPin",
       "listUploadedFiles",
       "reserveUploadedFile",
+      "setArtifactTemplate",
       "listArtifacts",
       "listCommentReplies",
       "listCommentThreads",
@@ -772,6 +791,8 @@ const artifactServerFailureSchema = Schema.Union([
   FolderNameTaken,
   FolderNotFound,
   InvalidFolderName,
+  InvalidTemplateDescription,
+  TemplateNotFound,
   LibraryLimitReached,
   FileNotEditable,
   InvalidFileInput,

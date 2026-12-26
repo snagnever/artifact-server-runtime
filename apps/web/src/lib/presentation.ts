@@ -92,6 +92,8 @@ export function actionLabel(value: ArtifactAction["action"]): string {
       return "Changed runtime declaration";
     case "change_tags":
       return "Replaced tags";
+    case "change_template":
+      return "Changed template";
     case "comment_create":
       return "Opened comment";
     case "comment_delete":

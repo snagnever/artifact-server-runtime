@@ -26,6 +26,7 @@ export const artifactActionKinds = {
   changeReviewMode: "change_review_mode",
   changeRuntime: "change_runtime",
   changeTags: "change_tags",
+  changeTemplate: "change_template",
   commentCreate: "comment_create",
   commentDelete: "comment_delete",
   commentReopen: "comment_reopen",

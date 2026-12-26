@@ -41,9 +41,11 @@ import {
   ArtifactManagementService,
 } from "../application/artifact-management.js";
 import type {ArtifactDataService} from "../application/artifact-data.js";
+import type {ArtifactTemplateService} from "../application/artifact-template.js";
 import type {ArtifactLibraryService} from "../application/artifact-library.js";
 import type {ArtifactLibraryRepository} from "../core/artifact-library.js";
 import {createArtifactLibraryLayer} from "./create-artifact-library-layer.js";
+import {createArtifactTemplateLayer} from "./create-artifact-template-layer.js";
 import {createArtifactDataLayer} from "./create-artifact-data-layer.js";
 import {createPageCapabilityLayer} from "./create-page-capability-layer.js";
 import type {ArtifactCapabilityService} from "../application/artifact-capability.js";
@@ -197,7 +199,7 @@ export interface ApplicationAdapters {
   readonly documentLimits?: DocumentLimits;
   /** Persistence for the documents of artifacts. */
   readonly documents: ArtifactDataRepository;
-  /** Persistence for folders and pins. */
+  /** Persistence for folders, pins, and templates. */
   readonly library: ArtifactLibraryRepository;
   /** Persistence for the records of uploaded files. */
   readonly files: UploadedFileRepository;
@@ -257,6 +259,7 @@ export function createApplicationLayer(
   | ArtifactCapabilityService
   | ArtifactDataService
   | ArtifactLibraryService
+  | ArtifactTemplateService
   | ArtifactPeopleService
   | UploadedFileService
   | AuthenticationService
@@ -1336,6 +1339,14 @@ export function createApplicationLayer(
   }).pipe(
     Layer.provideMerge(Layer.mergeAll(policyLayer, projectLayer, publishLayer)),
   );
+  const templateLayer = createArtifactTemplateLayer({
+    clock: adapters.clock,
+    findRuntime: (projectId, artifactId) =>
+      adapters.repository.findRuntime(projectId, artifactId),
+    templates: adapters.library,
+  }).pipe(
+    Layer.provideMerge(Layer.mergeAll(policyLayer, projectLayer, publishLayer)),
+  );
   const textLayer = ArtifactTextService.layer({
     blobs: comparisonDependencies.blobs,
   }).pipe(
@@ -1366,6 +1377,7 @@ export function createApplicationLayer(
     pagePublicationLayer,
     projectGitHistoryLayer,
     projectLayer,
+    templateLayer,
     textLayer,
   );
 }

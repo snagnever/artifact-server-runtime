@@ -86,7 +86,7 @@ export function replayedRuntimeChange(
 
 /** The stored column values of a change. Both are null for a removal. */
 export function runtimeColumns(
-  command: ChangeArtifactRuntime,
+  command: Pick<ChangeArtifactRuntime, "runtime">,
 ): z.infer<typeof artifactRuntimeRowSchema> {
   return {
     declarationHash: command.runtime?.declarationHash ?? null,
