@@ -204,6 +204,7 @@ describe("modern MCP HTTP", () => {
       "artifact_create_upload",
       "artifact_commit_upload",
       "artifact_guide",
+      "palette_check",
       "artifact_publish_text",
       "artifact_edit_text",
       "artifact_read_file",
