@@ -127,6 +127,10 @@ import {
   registeredAgentRetentionMilliseconds,
 } from "../core/publishing-limits.js";
 import {createManifest} from "../manifest/create-manifest.js";
+import {
+  addWatchedComment,
+  PostgresCommentWatchRepository,
+} from "./postgres-comment-watch-repository.js";
 import type {PostgresDatabase} from "./postgres-database.js";
 import type {
   ListPublicLinks,
@@ -577,10 +581,15 @@ export class PostgresArtifactRepository implements
 {
   readonly #database: PostgresDatabase;
   readonly #installationId: string;
+  readonly commentWatches: PostgresCommentWatchRepository;
 
   private constructor(database: PostgresDatabase, installationId: string) {
     this.#database = database;
     this.#installationId = installationId;
+    this.commentWatches = new PostgresCommentWatchRepository(
+      database,
+      installationId,
+    );
   }
 
   /** Create a ready repository scoped to one trusted installation. */
@@ -1809,6 +1818,9 @@ export class PostgresArtifactRepository implements
         yield* sql`DELETE FROM artifact_templates
           WHERE installation_id = ${installationId}
             AND artifact_id = ${command.artifactId}`;
+        yield* sql`DELETE FROM comment_watches
+          WHERE installation_id = ${installationId}
+            AND artifact_id = ${command.artifactId}`;
         yield* sql`DELETE FROM artifact_origins
           WHERE installation_id = ${installationId}
             AND artifact_id = ${command.artifactId}`;
@@ -2694,6 +2706,13 @@ export class PostgresArtifactRepository implements
           artifactActionKinds.commentCreate,
           command.versionId,
         );
+        yield* addWatchedComment(installationId, {
+          artifactId: command.artifactId,
+          authorPrincipalId: command.author.principalId,
+          createdAt: command.createdAt,
+          id: command.id,
+          threadId: command.id,
+        });
         return {
           replayed: false,
           thread: commentThreadFromRow(yield* this.#readThreadRow(
@@ -3045,6 +3064,13 @@ export class PostgresArtifactRepository implements
           artifactActionKinds.commentReply,
           thread.versionId,
         );
+        yield* addWatchedComment(installationId, {
+          artifactId: command.artifactId,
+          authorPrincipalId: command.author.principalId,
+          createdAt: command.createdAt,
+          id: command.id,
+          threadId: command.threadId,
+        });
         return {
           replayed: false,
           reply: commentReplyFromRow(yield* this.#readReplyRow(command.id)),

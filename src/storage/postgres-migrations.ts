@@ -1089,6 +1089,47 @@ const addPagePresence = Effect.gen(function*() {
   for (const statement of statements) yield* sql.unsafe(statement);
 });
 
+/** Add the comment subscriptions of agent mailboxes and their notices. */
+const addCommentWatches = Effect.gen(function*() {
+  const sql = yield* SqlClient;
+  yield* sql`CREATE TABLE comment_watches (
+    installation_id TEXT NOT NULL,
+    agent_id TEXT NOT NULL,
+    artifact_id TEXT NOT NULL,
+    principal_id TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    more_comments BOOLEAN NOT NULL DEFAULT FALSE,
+    notice_id TEXT,
+    notice_more_comments BOOLEAN NOT NULL DEFAULT FALSE,
+    lease_expires_at TEXT,
+    PRIMARY KEY (installation_id, agent_id, artifact_id),
+    UNIQUE (installation_id, notice_id),
+    FOREIGN KEY (installation_id, agent_id)
+      REFERENCES registered_agents(installation_id, id) ON DELETE CASCADE,
+    FOREIGN KEY (installation_id, artifact_id)
+      REFERENCES artifacts(installation_id, id)
+  )`;
+  yield* sql`CREATE INDEX comment_watches_artifact
+    ON comment_watches (installation_id, artifact_id)`;
+  yield* sql`CREATE TABLE comment_watch_items (
+    installation_id TEXT NOT NULL,
+    agent_id TEXT NOT NULL,
+    artifact_id TEXT NOT NULL,
+    comment_id TEXT NOT NULL,
+    thread_id TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    notice_id TEXT,
+    PRIMARY KEY (installation_id, agent_id, artifact_id, comment_id),
+    FOREIGN KEY (installation_id, agent_id, artifact_id)
+      REFERENCES comment_watches(installation_id, agent_id, artifact_id)
+      ON DELETE CASCADE,
+    FOREIGN KEY (installation_id, thread_id)
+      REFERENCES comment_threads(installation_id, id) ON DELETE CASCADE
+  )`;
+  yield* sql`CREATE INDEX comment_watch_items_thread
+    ON comment_watch_items (installation_id, thread_id)`;
+});
+
 const migrationLoader = Migrator.fromRecord({
   "0001_initial_shared_schema": initialSchema,
   "0002_project_scoped_artifacts": addProjectScope,
@@ -1117,10 +1158,11 @@ const migrationLoader = Migrator.fromRecord({
   "0025_page_publications": addPagePublications,
   "0026_artifact_templates": addArtifactTemplates,
   "0027_page_presence": addPagePresence,
+  "0028_comment_watches": addCommentWatches,
 });
 
 /** Schema revision required by this Artifact Server build. */
-export const requiredPostgresSchemaVersion = 27;
+export const requiredPostgresSchemaVersion = 28;
 
 /** Migration compatibility observed without changing Postgres. */
 export interface PostgresMigrationStatus {
@@ -1256,6 +1298,9 @@ export const readPostgresMigrationStatus = Effect.gen(function*() {
   }, {
     migration_id: 27,
     name: "page_presence",
+  }, {
+    migration_id: 28,
+    name: "comment_watches",
   }] as const;
   const observedRequiredHistory = rows.filter(
     (row) => row.migration_id <= requiredPostgresSchemaVersion,

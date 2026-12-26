@@ -157,6 +157,8 @@ function singleFailureResponse(
       return {code: errorCodes.folderAlreadyExists, message: failure.message, status: 409};
     case "LibraryLimitReached":
       return {code: errorCodes.libraryLimitReached, message: failure.message, status: 409};
+    case "WatchLimitReached":
+      return {code: errorCodes.watchLimitReached, message: failure.message, status: 409};
     case "FileAlreadyExists":
       return {code: errorCodes.fileAlreadyExists, message: failure.message, status: 409};
     case "FileNotEditable":

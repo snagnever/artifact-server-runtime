@@ -153,6 +153,12 @@ import {pagePresenceTableStatements} from "./page-presence-schema.js";
 import {actionByPageSql, publishedByPageStatement} from "./page-publication-schema.js";
 import {artifactTemplateTableStatements} from "./artifact-template-schema.js";
 import {templateCommitStatements} from "./artifact-template-statements.js";
+import type {WatchedComment} from "./comment-watch-row.js";
+import {commentWatchTableStatements} from "./comment-watch-schema.js";
+import {
+  createSqliteCommentWatchRepository,
+  watchedCommentStatements,
+} from "./comment-watch-statements.js";
 import {requiredSqliteSchemaVersion} from "./sqlite-schema.js";
 import type {
   ListPublicLinks,
@@ -619,6 +625,13 @@ export class SqliteArtifactRepository implements
 {
   readonly #database: DatabaseSync;
   readonly #installationId: string;
+  readonly commentWatches = createSqliteCommentWatchRepository(
+    async (statements) => this.#transaction(() =>
+      statements.map(({sql, values}) =>
+        this.#database.prepare(sql).all(...values)
+      )
+    ),
+  );
 
   constructor(databasePath: string, installationId = "local") {
     this.#installationId = installationId;
@@ -2054,6 +2067,9 @@ export class SqliteArtifactRepository implements
           .run(command.artifactId);
         this.#database
           .prepare("DELETE FROM artifact_templates WHERE artifact_id = ?")
+          .run(command.artifactId);
+        this.#database
+          .prepare("DELETE FROM comment_watches WHERE artifact_id = ?")
           .run(command.artifactId);
         this.#database
           .prepare("DELETE FROM artifact_origins WHERE artifact_id = ?")
@@ -3686,6 +3702,13 @@ export class SqliteArtifactRepository implements
           command.author.authorizedByPrincipalId,
           createAction.actionId,
         );
+        this.#addWatchedComment({
+          artifactId: command.artifactId,
+          authorPrincipalId: command.author.principalId,
+          createdAt: command.createdAt,
+          id: command.id,
+          threadId: command.id,
+        });
         return {
           replayed: false,
           thread: commentThreadFromRow(this.#readThreadRow(
@@ -4022,6 +4045,13 @@ export class SqliteArtifactRepository implements
           command.author.authorizedByPrincipalId,
           replyAction.actionId,
         );
+        this.#addWatchedComment({
+          artifactId: command.artifactId,
+          authorPrincipalId: command.author.principalId,
+          createdAt: command.createdAt,
+          id: command.id,
+          threadId: command.threadId,
+        });
         return {
           replayed: false,
           reply: commentReplyFromRow(this.#readReplyRow(command.id)),
@@ -5383,6 +5413,7 @@ export class SqliteArtifactRepository implements
     this.#database.exec(artifactLibraryTableStatements.join(";\n"));
     this.#addPublishedByPageIfMissing();
     this.#database.exec(artifactTemplateTableStatements.join(";\n"));
+    this.#database.exec(commentWatchTableStatements.join(";\n"));
     this.#database.exec(`
       CREATE INDEX IF NOT EXISTS projects_active_created
         ON projects (archived_at, created_at, id);
@@ -6345,6 +6376,12 @@ export class SqliteArtifactRepository implements
         last_error = NULL, updated_at = ?
       WHERE installation_id = ? AND artifact_id = ?
     `).run(completedAt, this.#installationId, artifactId);
+  }
+
+  #addWatchedComment(comment: WatchedComment): void {
+    for (const {sql, values} of watchedCommentStatements(comment)) {
+      this.#database.prepare(sql).run(...values);
+    }
   }
 
   #transaction<Result>(operation: () => Result): Result {

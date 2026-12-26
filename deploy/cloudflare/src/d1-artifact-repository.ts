@@ -151,6 +151,10 @@ import {
 import {templateCommitStatements} from
   "../../../src/storage/artifact-template-statements.js";
 import {
+  createSqliteCommentWatchRepository,
+  watchedCommentStatements,
+} from "../../../src/storage/comment-watch-statements.js";
+import {
   gitHistoryJobId,
   gitHistoryJobKinds,
   type GitHistoryBudgetReservation,
@@ -1621,6 +1625,12 @@ export function createD1ArtifactRepository(
 
   return {
     assertPublicationSourceReady: assertSourceReady,
+    commentWatches: createSqliteCommentWatchRepository(async (statements) => {
+      const results = await database.batch<object>(
+        statements.map(({sql, values}) => database.prepare(sql).bind(...values)),
+      );
+      return results.map(({results: rows}) => rows);
+    }),
     close: () => undefined,
 
     createProject: async (command: CreateProject) => {
@@ -3180,6 +3190,8 @@ export function createD1ArtifactRepository(
             .bind(command.artifactId),
           database.prepare("DELETE FROM artifact_templates WHERE artifact_id = ?")
             .bind(command.artifactId),
+          database.prepare("DELETE FROM comment_watches WHERE artifact_id = ?")
+            .bind(command.artifactId),
           database.prepare("DELETE FROM artifact_origins WHERE artifact_id = ?")
             .bind(command.artifactId),
           database.prepare("DELETE FROM artifact_documents WHERE artifact_id = ?")
@@ -3469,6 +3481,13 @@ export function createD1ArtifactRepository(
             command.versionId,
             artifactActionKinds.commentCreate,
           ),
+          ...watchedCommentStatements({
+            artifactId: command.artifactId,
+            authorPrincipalId: command.author.principalId,
+            createdAt: command.createdAt,
+            id: command.id,
+            threadId: command.id,
+          }).map(({sql, values}) => database.prepare(sql).bind(...values)),
         ]);
       } catch (cause) {
         const raced = await readIdempotentThreadRowOrNull(
@@ -3833,6 +3852,13 @@ export function createD1ArtifactRepository(
             "SELECT 1 FROM comment_replies WHERE id = ?",
             [command.id],
           ),
+          ...watchedCommentStatements({
+            artifactId: command.artifactId,
+            authorPrincipalId: command.author.principalId,
+            createdAt: command.createdAt,
+            id: command.id,
+            threadId: command.threadId,
+          }).map(({sql, values}) => database.prepare(sql).bind(...values)),
         ]);
       } catch (cause) {
         const raced = await readIdempotentReplyRowOrNull(
