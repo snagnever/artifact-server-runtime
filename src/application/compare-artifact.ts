@@ -20,6 +20,7 @@ import {
   VersionNotFound,
 } from "../core/errors.js";
 import type { Principal } from "../core/identity.js";
+import {isTextMediaType} from "../core/media-types.js";
 import type {
   ArtifactRecord,
   ManifestEntry,
@@ -243,16 +244,6 @@ function decodeUtf8(bytes: Uint8Array): string | null {
   } catch {
     return null;
   }
-}
-
-function isTextMediaType(mediaType: string): boolean {
-  const essence = mediaType.split(";", 1)[0]?.trim().toLocaleLowerCase("en-US");
-  return essence?.startsWith("text/") === true ||
-    essence === "application/javascript" ||
-    essence === "application/json" ||
-    essence === "application/xml" ||
-    essence === "application/xhtml+xml" ||
-    essence === "image/svg+xml";
 }
 
 function splitLines(text: string): readonly string[] {

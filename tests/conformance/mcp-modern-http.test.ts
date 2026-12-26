@@ -206,6 +206,8 @@ describe("modern MCP HTTP", () => {
       "artifact_diff",
       "artifact_create_upload",
       "artifact_commit_upload",
+      "artifact_publish_text",
+      "artifact_edit_text",
       "artifact_set_visibility",
       "artifact_set_review_mode",
       "artifact_set_runtime",
@@ -238,7 +240,7 @@ describe("modern MCP HTTP", () => {
     const capabilities = z.object({
       deployment: z.object({mode: z.literal("local")}),
       publishing: z.object({
-        acceptsInlineContent: z.literal(false),
+        acceptsInlineContent: z.literal(true),
         localPathTool: z.literal(false),
         maximumDeclaredFiles: z.number().int().positive(),
         maximumUploadPlanRequestBytes: z.number().int().positive(),
@@ -335,7 +337,7 @@ describe("modern MCP HTTP", () => {
       expect(officialCapabilities.isError).not.toBe(true);
       expect(officialCapabilities.structuredContent).toMatchObject({
         deployment: {mode: "local"},
-        publishing: {acceptsInlineContent: false},
+        publishing: {acceptsInlineContent: true},
       });
     } finally {
       await officialClient.close();
@@ -395,7 +397,7 @@ describe("modern MCP HTTP", () => {
       expect(legacyCapabilities.isError).not.toBe(true);
       expect(legacyCapabilities.structuredContent).toMatchObject({
         deployment: {mode: "local"},
-        publishing: {acceptsInlineContent: false},
+        publishing: {acceptsInlineContent: true},
       });
     } finally {
       await legacyClient.close();
