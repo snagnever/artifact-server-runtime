@@ -154,6 +154,7 @@ All routes are on the application origin, under `/api/v1/artifacts/:artifactId`.
 
 | Route | Use |
 | --- | --- |
+| `POST /data/batch` | Apply several writes in one transaction. |
 | `GET /data/:scope` | List collections with document counts. |
 | `GET /data/:scope/:collection` | List documents. |
 | `GET /data/:scope/:collection/:documentId` | Read one document. |
@@ -191,7 +192,9 @@ The routes ignore each credential, so a signed-in person gets the same answers. 
 | `DOCUMENT_NOT_FOUND` | 404 | `not_found` | The document does not exist. |
 | `DOCUMENT_CONFLICT` | 409 | `conflict` | `expectedRevision` does not match. |
 | `DATA_QUOTA_EXCEEDED` | 409 | `quota_exceeded` | The write exceeds the artifact quota. |
-| `DOCUMENT_TOO_LARGE` | 413 | `too_large` | The document exceeds the size limit. |
+| `DOCUMENT_TOO_LARGE` | 413 | `too_large` | The document or the batch exceeds the size limit. |
+| `TEXT_NOT_FOUND` | 409 | — | The text to replace does not occur in the field. |
+| `TEXT_NOT_UNIQUE` | 409 | — | The text to replace occurs more than once in the field. |
 
 Other failures reach the page as `failed`, without the server message. The page code `unavailable` means that no bridge exists, or that the artifact is not available any more.
 
@@ -204,6 +207,7 @@ Other failures reach the page as `failed`, without the server message. The page 
 | `data_get` | Read one document. |
 | `data_query` | Filter and sort the documents of one collection. See [runtime capabilities](./artifact-runtime-capabilities-spec.md#query). |
 | `data_write` | Replace a document or merge into it. |
+| `data_batch`, `data_replace_text` | Change several documents in one transaction, or one text. See [runtime capabilities](./artifact-runtime-capabilities-spec.md#batch). |
 | `data_delete` | Delete one document. |
 
 - `data_write` and `data_delete` require `expectedRevision`. `data_write` accepts `0` to create a document.

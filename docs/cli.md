@@ -45,4 +45,19 @@ artifactserver publish ./dist \
 
 The expected version prevents an old client from replacing a newer current pointer.
 
+## Import documents
+
+An artifact with a [runtime declaration](./page-data.md) stores JSON documents. Import a directory of `.json` files into one shared collection:
+
+```sh
+artifactserver data import ./tasks \
+  --artifact art_example \
+  --collection tasks
+```
+
+- Each file is one document. Its name without `.json` is the document ID, and its content must be a JSON object.
+- The command reads only the files directly in the directory. It lists the names that it ignored.
+- An existing document stops the import. Add `--replace` to replace existing documents. The command never deletes a document.
+- The command sends batches of up to 50 documents. If a batch fails, that batch writes nothing, and the command stops. The output says how many documents the earlier batches wrote.
+
 Run `artifactserver --help` or `artifactserver <command> --help` for the complete command reference.

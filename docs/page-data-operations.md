@@ -42,7 +42,7 @@ A restore returns each document to the time of the backup. Votes and notes after
 
 | Goal | Action |
 | --- | --- |
-| Delete one shared document | The owner or an administrator uses MCP `data_delete`, or `DELETE /api/v1/artifacts/:artifactId/data/shared/:collection/:documentId`. The action history records the deletion if another person wrote the document. |
+| Delete one shared document | The owner or an administrator uses MCP `data_delete`, a `delete` write of `data_batch`, or `DELETE /api/v1/artifacts/:artifactId/data/shared/:collection/:documentId`. The action history records the deletion if another person wrote the document. |
 | Delete a personal document | Only the person who wrote it can delete it. |
 | Delete all documents of one artifact | Delete the artifact. This also deletes its declaration, its visitor IDs, and the answers of each person. |
 | Stop the use of the data, but keep it | Set the declaration to `null`. The stored documents continue to count against the quota. |

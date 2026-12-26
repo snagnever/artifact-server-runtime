@@ -137,6 +137,7 @@ import { createManifest } from "../manifest/create-manifest.js";
 import {
   artifactConsentStatements,
   artifactEmailConsentStatement,
+  artifactDocumentBatchStatements,
   artifactDocumentWriteKeyStatements,
   artifactDocumentCounterStatements,
   artifactDocumentTableStatements,
@@ -2031,6 +2032,9 @@ export class SqliteArtifactRepository implements
           .run(command.artifactId);
         this.#database
           .prepare("DELETE FROM artifact_documents WHERE artifact_id = ?")
+          .run(command.artifactId);
+        this.#database
+          .prepare("DELETE FROM artifact_document_batches WHERE artifact_id = ?")
           .run(command.artifactId);
         this.#database
           .prepare("DELETE FROM artifact_visitors WHERE artifact_id = ?")
@@ -5420,6 +5424,7 @@ export class SqliteArtifactRepository implements
       });
     }
     this.#database.exec(artifactDocumentTableStatements.join(";\n"));
+    this.#database.exec(artifactDocumentBatchStatements.join(";\n"));
     if (
       !this.#tableColumns("artifact_visitors").includes("consent_declaration_hash")
     ) {
