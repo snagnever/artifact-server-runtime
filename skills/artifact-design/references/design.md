@@ -4,7 +4,7 @@
 
 1. The words of the user decide. If the user names a style, use it, also when this guide advises against it.
 2. Then look for the design system of the project: `DESIGN.md`, `AGENTS.md`, `CLAUDE.md`, a theme file, CSS variables, or an existing page. Use its colors, fonts, spacing, and components. Do not add a second style.
-3. Only then make your own choices. The guide `themes` has ready sets of colors if the subject suggests none. Tell the user in one sentence which direction you chose. Do not stop to ask for approval.
+3. Only then make your own choices. The guide `themes` has ready sets of colors, if the user asks for a theme or the subject suggests no colors. Tell the user in one sentence which direction you chose. Do not stop to ask for approval.
 
 ## Plan before you write
 

@@ -1,6 +1,6 @@
 import {expect, test} from "@playwright/test";
 
-import {artifactGuides} from "../../src/mcp/artifact-guide-content.js";
+import {guideText} from "../../src/mcp/artifact-guide-tool.js";
 import {
   type BrowserFixture,
   startBrowserFixture,
@@ -10,7 +10,7 @@ import {htmlPage, PageDataFixture} from "./page-data-fixture.js";
 
 /** The first example in one language of one guide. */
 function exampleOf(topic: string, language: string): string {
-  const text = artifactGuides.find((guide) => guide.topic === topic)?.text ?? "";
+  const text = guideText(topic) ?? "";
   return text.split(`\`\`\`${language}\n`)[1]?.split("```")[0] ?? "";
 }
 

@@ -1,3 +1,4 @@
+import type {SkillsExtension} from "@modelcontextprotocol/server/ext/skills";
 import {createHash} from "node:crypto";
 
 import {
@@ -619,6 +620,7 @@ export function createArtifactMcpServer(
   dependencies: ArtifactMcpServerDependencies,
   identity: ArtifactMcpRequestIdentity,
   _context: McpRequestContext,
+  skills: SkillsExtension,
 ): McpServer {
   const applicationUrl = new URL(dependencies.applicationOrigin);
   const server = new McpServer(
@@ -630,6 +632,7 @@ export function createArtifactMcpServer(
         "server/discover": {cacheScope: "private", ttlMs: 60_000},
         "tools/list": {cacheScope: "private", ttlMs: 60_000},
       },
+      extensions: [skills],
       instructions: serverInstructions(dependencies.mode),
     },
   );
