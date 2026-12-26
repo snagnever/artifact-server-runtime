@@ -129,7 +129,7 @@ export function markdownDocumentScript(): string {
     event.preventDefault();
     const kind = link.getAttribute("data-review-link");
     const target = kind === "path" ? link.getAttribute("data-review-path") : link.href;
-    parent.postMessage({kind, target, type: "as-markdown-link"}, "*");
+    parent.postMessage({kind, target, type: "as-document-link"}, "*");
   });
 })();`;
 }

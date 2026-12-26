@@ -10,10 +10,11 @@ import {
 
 import { api, type ArtifactVersion } from "@/api/client";
 import {formatBytes} from "@/lib/presentation";
-import { isOpenableUrl, type ReviewLink } from "@/review-frame/protocol";
+import type { ReviewLink } from "@/review-frame/protocol";
 
 import {
   PreviewState,
+  openExternalLink,
   ReviewDocumentFrame,
   TerminalPreviewState,
   versionLeaseBase,
@@ -140,7 +141,7 @@ export function MarkdownPreview({
       if (manifestPathsRef.current.includes(link.path)) onSelectPath(link.path);
       return;
     }
-    if (isOpenableUrl(link.href)) window.open(link.href, "_blank", "noopener,noreferrer");
+    openExternalLink(link);
   }, [onSelectPath]);
 
   // The review frame loads while the document renders, and is revealed once

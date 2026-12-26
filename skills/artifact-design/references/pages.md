@@ -25,7 +25,7 @@ Review shows the page in a frame without an origin. Do not depend on these funct
 - **`localStorage`, `sessionStorage`, `indexedDB`, and cookies.** They cause an error that stops the script. To keep data, use the runtime of the server.
 - **`alert`, `confirm`, and `prompt`.** Use `<dialog>` or a message in the page.
 - **Forms.** A form is not submitted, and its `submit` event does not occur. Put `type="button"` on each button and use its `click` event.
-- **Links to other sites.** A link with `target="_blank"` does nothing, and a link without it replaces the page with an error. Use `target="_blank"`, which works in the public viewer, and also show the complete address as text, so that the person can copy it.
+- **Links to other sites on a page with stored data.** If the artifact has a declaration, a link with `target="_blank"` does nothing, and a link without it replaces the page with an error. Show the complete address as text also, so that the person can copy it. Without a declaration, links work in Review. Always use `target="_blank"`, because the public viewer needs it.
 - **`history.pushState`.** Use `#name` links for sections. These links work.
 - **`navigator.clipboard`.** Select the text and call `document.execCommand("copy")` in a click handler.
 - **Camera, microphone, and movement.** Use the `device` capability of the runtime. The location is not available.
