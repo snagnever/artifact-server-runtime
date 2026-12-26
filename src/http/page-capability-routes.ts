@@ -13,15 +13,29 @@ import type {
   AuthenticationService,
 } from "../application/authentication.js";
 import type {Principal} from "../core/identity.js";
+import {PagePublicationService} from "../application/page-publication.js";
 import type {HttpEnvironment} from "./create-http-app.js";
 
 const peopleRoute = "/api/v1/artifacts/:artifactId/people";
+const publicationRoute = "/api/v1/artifacts/:artifactId/page-publications";
 
 // The people service is the single authority for the length of a search.
 const findPeopleSchema = z.object({text: z.string()}).strict();
 const getPeopleSchema = z.object({
   visitorIds: z.array(z.string().max(200)).max(maximumPeopleIds),
 }).strict();
+
+// The text publication is the single authority for the limits.
+const pagePublicationSchema = z.object({
+  expectedCurrentVersionId: z.string(),
+  files: z.array(z.object({
+    mediaType: z.string().trim().min(1).max(200).nullable().default(null),
+    path: z.string(),
+    text: z.string(),
+  }).strict()),
+  remove: z.array(z.string()).default([]),
+}).strict();
+const idempotencyKeySchema = z.string().min(16).max(200);
 
 /** What the routes use of the application that contains them. */
 export interface PageCapabilityRouteContext {
@@ -83,5 +97,19 @@ export function registerPageCapabilityRoutes(
         ),
       ),
     });
+  });
+
+  app.post(publicationRoute, boundedJsonBody, async (context) => {
+    const publication = pagePublicationSchema.parse(await context.req.json());
+    const idempotencyKey = idempotencyKeySchema.parse(
+      context.req.header("idempotency-key"),
+    );
+    const {replayed, version} = await run(
+      context,
+      PagePublicationService.use((pages) =>
+        pages.publish({...target(context), ...publication, idempotencyKey})
+      ),
+    );
+    return context.json({number: version.number, versionId: version.id}, replayed ? 200 : 201);
   });
 }

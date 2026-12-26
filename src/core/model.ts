@@ -140,6 +140,8 @@ export interface ArtifactActionRecord {
   readonly action: ArtifactActionKind;
   readonly artifactId: string;
   readonly authorizedByPrincipalId: string | null;
+  /** Whether a page of the artifact made the change for the principal. */
+  readonly byPage: boolean;
   readonly createdAt: string;
   readonly id: string;
   readonly idempotencyKey: string;
@@ -201,6 +203,8 @@ export interface VersionRecord {
   readonly id: string;
   readonly manifestDigest: string;
   readonly number: number;
+  /** Whether a page of the artifact published it, with the rights of the publisher. */
+  readonly publishedByPage: boolean;
   readonly publisherPrincipalId: string;
   readonly projectId: string;
   readonly routingMode: RoutingMode;
