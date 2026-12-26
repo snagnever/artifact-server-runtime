@@ -1,6 +1,7 @@
 import {Context, DateTime, Effect, Layer, Random, type Schema} from "effect";
 
 import type {ApplicationClock} from "./application-clock.js";
+import {type FindDocumentConsent, readConsentState} from "./artifact-consent.js";
 import {
   ArtifactVisibilityService,
   type VisibleArtifact,
@@ -22,6 +23,7 @@ import {
 import {
   type ArtifactDocument,
   type CollectionPermissions,
+  consentStates,
   type DocumentAddress,
   type DocumentArea,
   type DocumentLimits,
@@ -44,6 +46,7 @@ import {
   type ArtifactNotFound,
   type ArtifactRepositoryFailure,
   type AuthorizationDenied,
+  ConsentRequired,
   DataAccessDenied,
   type DataQuotaExceeded,
   DocumentConflict,
@@ -163,6 +166,7 @@ export interface ArtifactDataDependencies {
     readonly deleteDocument: (
       command: DeleteArtifactDocument,
     ) => Effect.Effect<boolean, ArtifactRepositoryFailure>;
+    readonly findConsent: FindDocumentConsent;
     readonly findDocument: (
       address: DocumentAddress,
     ) => Effect.Effect<StoredDocument | null, ArtifactRepositoryFailure>;
@@ -184,6 +188,7 @@ export type ArtifactDataFailure =
   | ArtifactNotFound
   | ArtifactRepositoryFailure
   | AuthorizationDenied
+  | ConsentRequired
   | DataAccessDenied
   | InvalidDocument
   | ProjectManagementFailure
@@ -283,8 +288,29 @@ function makeArtifactDataService(
     return artifact;
   });
 
-  const findRuntime = (artifact: VisibleArtifact) =>
-    repository.findRuntime(artifact.projectId, artifact.id);
+  /** Read the declaration, and refuse a page that the person did not accept. */
+  const requireRuntime = Effect.fn("ArtifactDataService.requireRuntime")(
+    function*(principal: Principal, artifact: VisibleArtifact) {
+      const runtime = yield* repository.findRuntime(
+        artifact.projectId,
+        artifact.id,
+      );
+      const consent = yield* readConsentState(
+        repository.findConsent,
+        principal,
+        runtime,
+      );
+      if (
+        consent === consentStates.refused || consent === consentStates.required
+      ) {
+        return yield* new ConsentRequired({
+          message:
+            "The person has not accepted the current data declaration of the artifact.",
+        });
+      }
+      return runtime;
+    },
+  );
 
   const selectDocument = Effect.fnUntraced(function*(command: ReadDocumentCommand) {
     const address: DocumentAddress = {
@@ -299,7 +325,7 @@ function makeArtifactDataService(
     function*(command: ReadArtifactDataCommand) {
       const {artifact} = yield* requireReadableArtifact(command);
       const area = yield* documentArea(command);
-      const {declaration} = yield* findRuntime(artifact);
+      const {declaration} = yield* requireRuntime(command.principal, artifact);
       const counts = yield* repository.countDocuments(area);
       if (command.scope === documentScopes.personal) {
         if (counts.length === 0 && declaration?.data.personal !== true) {
@@ -348,7 +374,7 @@ function makeArtifactDataService(
       const permissions = permissionsFor(
         command,
         artifact,
-        yield* findRuntime(artifact),
+        yield* requireRuntime(command.principal, artifact),
       );
       yield* requireRead(command.scope, permissions);
       const {documents, hasMore} = yield* repository.listDocuments({
@@ -375,7 +401,7 @@ function makeArtifactDataService(
       const permissions = permissionsFor(
         command,
         artifact,
-        yield* findRuntime(artifact),
+        yield* requireRuntime(command.principal, artifact),
       );
       yield* requireRead(command.scope, permissions);
       const stored = yield* repository.findDocument(address);
@@ -393,7 +419,7 @@ function makeArtifactDataService(
       const address = yield* selectDocument(command);
       const value = yield* parseDocumentValue(command.value);
       return yield* untilApplied(Effect.gen(function*() {
-        const runtime = yield* findRuntime(artifact);
+        const runtime = yield* requireRuntime(command.principal, artifact);
         const permissions = permissionsFor(command, artifact, runtime);
         if (!permissions.declared || runtime.declarationHash === null) {
           return yield* notDeclared(command.scope);
@@ -437,7 +463,7 @@ function makeArtifactDataService(
       const artifact = yield* requireChangeableArtifact(command);
       const address = yield* selectDocument(command);
       return yield* untilApplied(Effect.gen(function*() {
-        const runtime = yield* findRuntime(artifact);
+        const runtime = yield* requireRuntime(command.principal, artifact);
         const permissions = permissionsFor(command, artifact, runtime);
         if (!permissions.declared && permissions.delete === documentReach.none) {
           return yield* notDeclared(command.scope);

@@ -1,6 +1,6 @@
 # Artifact runtime data
 
-**Status:** The runtime declaration (`RTM-001`) is implemented. The document rules (`RTM-002`) and their storage on SQLite, Postgres, and Cloudflare D1 (`RTM-003`) are implemented, without an HTTP route or an MCP tool that writes documents. No other part is implemented.
+**Status:** The runtime declaration (`RTM-001`) is implemented. The document rules (`RTM-002`) and their storage on SQLite, Postgres, and Cloudflare D1 (`RTM-003`) are implemented. The HTTP routes and consent (`RTM-004`) are implemented on the server. No MCP tool, page, or Review control uses documents. No other part is implemented.
 **Owner:** Artifact runtime
 **Companion documents:** [Product specification](./artifact-server-product-spec.md), [Conformance ledger](./conformance.yml), [Decision 0038](./decisions/0038-artifact-runtime-data.md)
 
@@ -53,7 +53,14 @@ An exact retry returns the original result even if a later change replaced the d
 
 A change does not delete documents. If a change removes a collection, only a manager can list, read, and delete its documents. If a change sets `personal` to `false`, each person can still list, read, and delete their own documents. These documents continue to count against the quota.
 
-`GET /api/v1/artifacts/:artifactId/runtime` returns the declaration, its hash, the quota use, and the caller's consent state. MCP `artifact_get` returns the declaration, its hash, and the quota use. The quota use has the totals in `documentBytes` and `documentCount`, and the limits in `maximumDocumentBytes` and `maximumDocumentCount`. `RTM-004` adds the consent state.
+`GET /api/v1/artifacts/:artifactId/runtime` returns the declaration, its hash, the quota use, and the caller's consent state. MCP `artifact_get` returns the declaration, its hash, and the quota use. The quota use has the totals in `documentBytes` and `documentCount`, and the limits in `maximumDocumentBytes` and `maximumDocumentCount`. The consent state is one of these values:
+
+| Value | Meaning |
+| --- | --- |
+| `granted` | The person accepted the current declaration. |
+| `refused` | The person refused the current declaration. |
+| `required` | The person has not answered the current declaration. |
+| `not_required` | The caller is not a browser session, or the artifact has no declaration. |
 
 ## Access levels
 
@@ -115,7 +122,17 @@ Deletion of the artifact deletes its documents, visitor IDs, consent records, an
 | Documents for each artifact | 25,000 | 25,000 |
 | Size of one document | 256 KiB | 256 KiB |
 
-The size of a document is the UTF-8 length of its stored JSON. Shared and personal documents use the same quota. The operator sets the limits in the installation configuration. `RTM-004` adds these settings, and until then each server uses the default limits. The database checks the limits in the transaction that writes the document.
+The size of a document is the UTF-8 length of its stored JSON. Shared and personal documents use the same quota. The database checks the limits in the transaction that writes the document.
+
+The operator can change the limits with environment variables. Each value is an integer from 1 through the largest value. A server does not start with another value.
+
+| Limit | Variable | Largest value |
+| --- | --- | --- |
+| Total size for each artifact | `ARTIFACT_SERVER_DOCUMENT_TOTAL_LIMIT_BYTES` | 1 TiB |
+| Documents for each artifact | `ARTIFACT_SERVER_DOCUMENT_COUNT_LIMIT` | 10,000,000 |
+| Size of one document | `ARTIFACT_SERVER_DOCUMENT_SIZE_LIMIT_BYTES` | 256 KiB |
+
+The Compose package passes these variables to the server. The Helm chart and the cloud deployment programs do not set them yet.
 
 A write that exceeds a limit changes nothing. If the operator lowers a limit below the current use, reads and deletions continue to work.
 
@@ -123,9 +140,11 @@ A write that exceeds a limit changes nothing. If the operator lowers a limit bel
 
 The page can use data for a signed-in person only after that person accepts the declaration. Review shows the request outside the preview frame, at the first data request of the page. The request lists each collection with its access levels, and it lists the personal area.
 
-`PUT /api/v1/artifacts/:artifactId/runtime/consent` accepts `{declarationHash, granted}`. The server stores the answer for the principal and the declaration hash. A hash that is not current fails with `CONSENT_REQUIRED`.
+`PUT /api/v1/artifacts/:artifactId/runtime/consent` accepts `{declarationHash, granted}`. The server stores the last answer of the person with the declaration hash. A hash that is not current fails with `CONSENT_REQUIRED`. Without a declaration, the request fails with `RUNTIME_NOT_DECLARED`. A person can also answer in an archived project, because reads need consent. The route returns `{consent, declarationHash}`. Only a browser session can answer.
 
 Every document route checks consent for a browser session. API keys and MCP credentials need no consent, because no page uses them. An anonymous read needs no consent, because the page learns nothing about the person.
+
+An artifact without a declaration has nothing to accept, so its routes need no consent. The person can still read and delete the personal documents that remain. `RTM-006` must not connect a page of an artifact without a declaration.
 
 If the person refuses, the page stays open and each data request fails with `consent_required`. The person can change the answer in Review.
 
@@ -141,6 +160,10 @@ All routes are on the application origin, under `/api/v1/artifacts/:artifactId`.
 | `PUT /data/:scope/:collection/:documentId` | Replace a document. |
 | `PATCH /data/:scope/:collection/:documentId` | Merge into a document. |
 | `DELETE /data/:scope/:collection/:documentId` | Delete a document. |
+
+`GET /data/:scope` returns `{collections}`, and each entry has `collection` and `documentCount`. The list of documents accepts `limit` and `cursor`, and it returns `{documents, nextCursor}`. `nextCursor` is `null` at the end of the collection.
+
+`PUT` and `PATCH` accept `{value, expectedRevision}`. `DELETE` accepts `{expectedRevision}` or no body, and it returns `{existed}`. `expectedRevision` is optional in a browser session. Every answer has `Cache-Control: private, no-store`.
 
 No data route exists on a version origin.
 
@@ -242,7 +265,7 @@ Existing artifacts need no data migration. Backups, restores, and the Cloudflare
 
 SQLite and D1 count documents with triggers. Postgres locks the `artifact_runtime` row for each change, so writes to one artifact run one after another. D1 runs each change as one atomic batch, and each statement of the batch checks that the state is still the one that the server read. Every database sorts document IDs by their bytes.
 
-The Cloudflare recovery check reads the documents in pages. `RTM-004` adds the consent columns, and `RTM-005` adds the last write key.
+The Cloudflare recovery check reads the documents in pages. `RTM-004` adds the consent columns to `artifact_visitors`. A visitor from an earlier database keeps its visitor ID and has no answer. `RTM-005` adds the last write key.
 
 ## Conformance
 
@@ -256,4 +279,4 @@ The Cloudflare recovery check reads the documents in pages. `RTM-004` adds the c
 | `RTM-006` | Connect a page in Review to its documents without a credential. |
 | `RTM-007` | Let a person without an account read `public` collections of a public artifact. |
 
-`RTM-001` has passing behavior and failure tests on a local installation. `RTM-002` and `RTM-003` have the status `implementing`: their tests pass against the application service, but no HTTP route or MCP tool uses the service yet. The `RTM-003` tests use SQLite, a Postgres server, and the local D1 of the Workers runtime. The other requirements have the status `specified`, and no implementation proof is claimed for them.
+`RTM-001`, `RTM-002`, and `RTM-004` have passing behavior and failure tests on a local installation. `RTM-003` has passing tests on SQLite, a Postgres server, and the local D1 of the Workers runtime. `RTM-002`, `RTM-003`, and `RTM-004` have the status `implementing`, because live deployments have no evidence. The other requirements have the status `specified`, and no implementation proof is claimed for them.

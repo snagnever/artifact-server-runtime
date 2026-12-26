@@ -3,6 +3,7 @@ import {DatabaseSync} from "node:sqlite";
 import type {
   DocumentAddress,
   DocumentArea,
+  DocumentConsent,
   DocumentUsage,
   StoredDocument,
 } from "../core/artifact-data.js";
@@ -14,6 +15,7 @@ import type {
   DeleteArtifactDocument,
   ListArtifactDocuments,
   PutArtifactDocument,
+  RecordDocumentConsent,
 } from "../core/ports.js";
 import {
   artifactDocumentCountRowSchema,
@@ -22,6 +24,7 @@ import {
   artifactDocumentUsageRowSchema,
   documentAddressValues,
   documentAreaColumns,
+  documentConsentRowSchema,
   documentPageFromRows,
   documentRevisionRowSchema,
   quotaFailure,
@@ -127,6 +130,21 @@ export class SqliteArtifactDataRepository implements ArtifactDataRepository {
     });
   }
 
+  async findConsent(
+    artifactId: string,
+    principalId: string,
+  ): Promise<DocumentConsent | null> {
+    return documentConsentRowSchema.nullable().parse(
+      this.#database.prepare(`
+        SELECT consent_declaration_hash AS declarationHash,
+          consent_granted AS granted
+        FROM artifact_visitors
+        WHERE artifact_id = ? AND principal_id = ?
+          AND consent_declaration_hash IS NOT NULL
+      `).get(artifactId, principalId) ?? null,
+    );
+  }
+
   async findDocument(address: DocumentAddress): Promise<StoredDocument | null> {
     const row = artifactDocumentRowSchema.nullable().parse(
       this.#database.prepare(`
@@ -194,6 +212,31 @@ export class SqliteArtifactDataRepository implements ArtifactDataRepository {
     } catch (cause) {
       throw quotaFailure(cause, command.limits) ?? cause;
     }
+  }
+
+  async recordConsent(command: RecordDocumentConsent): Promise<boolean> {
+    const recorded = this.#database.prepare(`
+      INSERT INTO artifact_visitors (
+        artifact_id, principal_id, visitor_id, created_at,
+        consent_declaration_hash, consent_granted, consent_answered_at
+      )
+      SELECT artifact_id, ?, ?, ?, declaration_hash, ?, ?
+      FROM artifact_runtime
+      WHERE artifact_id = ? AND declaration_hash = ?
+      ON CONFLICT (artifact_id, principal_id) DO UPDATE SET
+        consent_declaration_hash = excluded.consent_declaration_hash,
+        consent_granted = excluded.consent_granted,
+        consent_answered_at = excluded.consent_answered_at
+    `).run(
+      command.principalId,
+      command.visitorId,
+      command.answeredAt,
+      command.granted ? 1 : 0,
+      command.answeredAt,
+      command.artifactId,
+      command.declarationHash,
+    );
+    return recorded.changes === 1;
   }
 
   #put(command: PutArtifactDocument): number | null {

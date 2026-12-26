@@ -25,6 +25,7 @@ import type {
   ApiOAuthResourceConfiguration,
   McpOAuthResourceConfiguration,
 } from "../../src/http/create-http-app.js";
+import type {DocumentLimits} from "../../src/core/artifact-data.js";
 import type {Clock} from "../../src/core/ports.js";
 import type {GroupRolePolicy} from "../../src/core/group-role-policy.js";
 import type {ExternalIdentityAdmissionPolicy} from "../../src/core/installation-identity.js";
@@ -92,6 +93,7 @@ export async function startTestServer(
     readonly clock?: Clock;
     readonly completedRequestLogSampleRate?: number;
     readonly developmentProxyCredential?: string;
+    readonly documentLimits?: DocumentLimits;
     readonly externalApiBearerVerifier?: BearerCredentialVerifier;
     readonly externalMcpBearerVerifier?: BearerCredentialVerifier;
     readonly externalMcpOAuthVerifier?: ExternalMcpBearerVerifier;
@@ -149,6 +151,9 @@ export async function startTestServer(
       ...config,
       developmentProxyCredential: options.developmentProxyCredential,
     };
+  }
+  if (options.documentLimits !== undefined) {
+    config = {...config, documentLimits: options.documentLimits};
   }
   if (options.externalMcpBearerVerifier !== undefined) {
     config = {

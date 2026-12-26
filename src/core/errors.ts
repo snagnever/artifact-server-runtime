@@ -9,6 +9,7 @@ export const errorCodes = {
   authenticationRequired: "AUTHENTICATION_REQUIRED",
   commentNotFound: "COMMENT_NOT_FOUND",
   commentResolved: "COMMENT_RESOLVED",
+  consentRequired: "CONSENT_REQUIRED",
   dataAccessDenied: "DATA_ACCESS_DENIED",
   dataQuotaExceeded: "DATA_QUOTA_EXCEEDED",
   dispatchNotFound: "DISPATCH_NOT_FOUND",
@@ -248,6 +249,12 @@ export class InvalidDocument extends Schema.TaggedError<InvalidDocument>()(
   messageField,
 ) {}
 
+/** The person has not accepted the current declaration of the artifact. */
+export class ConsentRequired extends Schema.TaggedError<ConsentRequired>()(
+  "ConsentRequired",
+  messageField,
+) {}
+
 /** The access level of a collection refuses the operation. */
 export class DataAccessDenied extends Schema.TaggedError<DataAccessDenied>()(
   "DataAccessDenied",
@@ -452,6 +459,7 @@ export class ArtifactRepositoryFailure extends Schema.TaggedError<ArtifactReposi
       "findArtifactForAdministration",
       "countArtifactDocuments",
       "deleteArtifactDocument",
+      "findArtifactConsent",
       "findArtifactDocument",
       "findArtifactDocumentUsage",
       "findArtifactRuntime",
@@ -484,6 +492,7 @@ export class ArtifactRepositoryFailure extends Schema.TaggedError<ArtifactReposi
       "markAgentDispatchFailed",
       "markStagedFileUploaded",
       "observeAgentDispatchAddressed",
+      "recordArtifactConsent",
       "recordAgentActivity",
       "registerAgent",
       "removeExpiredStagedUpload",
@@ -582,6 +591,7 @@ const artifactServerFailureSchema = Schema.Union([
   InvalidArtifactTags,
   InvalidRuntimeDeclaration,
   InvalidDocument,
+  ConsentRequired,
   DataAccessDenied,
   RuntimeNotDeclared,
   DocumentNotFound,

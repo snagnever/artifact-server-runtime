@@ -502,6 +502,7 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
     const read = () => authenticatedFetch(firstServer.baseUrl, identity.apiToken, `${artifactPath}/runtime`);
     expect(await (await read()).json()).toEqual({
       artifactId: publication.artifact.id,
+      consent: "not_required",
       declaration: null,
       declarationHash: null,
       usage: {

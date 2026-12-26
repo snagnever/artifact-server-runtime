@@ -4,6 +4,7 @@ import {SqlClient} from "effect/unstable/sql/SqlClient";
 import type {
   DocumentAddress,
   DocumentArea,
+  DocumentConsent,
   DocumentUsage,
   StoredDocument,
 } from "../core/artifact-data.js";
@@ -15,6 +16,7 @@ import type {
   DeleteArtifactDocument,
   ListArtifactDocuments,
   PutArtifactDocument,
+  RecordDocumentConsent,
 } from "../core/ports.js";
 import {
   artifactDocumentCountRowSchema,
@@ -23,6 +25,7 @@ import {
   artifactDocumentUsageRowSchema,
   documentAddressValues,
   documentAreaColumns,
+  documentConsentRowSchema,
   documentPageFromRows,
   documentRevisionRowSchema,
   quotaFailure,
@@ -141,6 +144,21 @@ export class PostgresArtifactDataRepository implements ArtifactDataRepository {
     }));
   }
 
+  async findConsent(
+    artifactId: string,
+    principalId: string,
+  ): Promise<DocumentConsent | null> {
+    const rows = await this.#query(
+      `SELECT consent_declaration_hash AS "declarationHash",
+        consent_granted AS "granted"
+       FROM artifact_visitors
+       WHERE installation_id = $1 AND artifact_id = $2 AND principal_id = $3
+         AND consent_declaration_hash IS NOT NULL`,
+      [this.#installationId, artifactId, principalId],
+    );
+    return documentConsentRowSchema.nullable().parse(rows[0] ?? null);
+  }
+
   async findDocument(address: DocumentAddress): Promise<StoredDocument | null> {
     const rows = await this.#query(
       `SELECT ${documentColumns}
@@ -218,6 +236,35 @@ export class PostgresArtifactDataRepository implements ArtifactDataRepository {
     } catch (cause) {
       throw quotaFailure(cause, command.limits) ?? cause;
     }
+  }
+
+  async recordConsent(command: RecordDocumentConsent): Promise<boolean> {
+    // The lock waits for a deletion of the artifact, which then leaves no row.
+    const recorded = await this.#query(
+      `INSERT INTO artifact_visitors (
+         installation_id, artifact_id, principal_id, visitor_id, created_at,
+         consent_declaration_hash, consent_granted, consent_answered_at
+       )
+       SELECT installation_id, artifact_id, $3, $4, $5, declaration_hash, $6, $5
+       FROM artifact_runtime
+       WHERE installation_id = $1 AND artifact_id = $2 AND declaration_hash = $7
+       FOR KEY SHARE
+       ON CONFLICT (installation_id, artifact_id, principal_id) DO UPDATE SET
+         consent_declaration_hash = excluded.consent_declaration_hash,
+         consent_granted = excluded.consent_granted,
+         consent_answered_at = excluded.consent_answered_at
+       RETURNING principal_id`,
+      [
+        this.#installationId,
+        command.artifactId,
+        command.principalId,
+        command.visitorId,
+        command.answeredAt,
+        command.granted,
+        command.declarationHash,
+      ],
+    );
+    return recorded.length === 1;
   }
 
   #put(command: PutArtifactDocument) {
@@ -348,7 +395,7 @@ export class PostgresArtifactDataRepository implements ArtifactDataRepository {
 
   #query(
     statement: string,
-    parameters: readonly (number | string)[],
+    parameters: readonly (boolean | number | string)[],
   ): Promise<readonly object[]> {
     return this.#database.run(Effect.gen(function*() {
       const sql = yield* SqlClient;

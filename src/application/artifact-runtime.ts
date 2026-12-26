@@ -3,6 +3,7 @@ import {createHash} from "node:crypto";
 import {Context, DateTime, Effect, Layer, type Schema} from "effect";
 
 import type {ApplicationClock} from "./application-clock.js";
+import {type FindDocumentConsent, readConsentState} from "./artifact-consent.js";
 import {ArtifactVisibilityService} from "./artifact-visibility.js";
 import {
   type AuthorizationOperations,
@@ -14,10 +15,12 @@ import {
   ProjectManagementService,
 } from "./project-management.js";
 import {parseRuntimeDeclaration} from "./runtime-declaration.js";
-import type {
-  DocumentLimits,
-  DocumentQuotaUsage,
-  DocumentUsage,
+import {
+  type ConsentState,
+  consentStates,
+  type DocumentLimits,
+  type DocumentQuotaUsage,
+  type DocumentUsage,
 } from "../core/artifact-data.js";
 import {
   type ArtifactRuntime,
@@ -29,12 +32,21 @@ import {
   type ArtifactNotFound,
   type ArtifactRepositoryFailure,
   AuthorizationDenied,
+  ConsentRequired,
   type IdempotencyConflict,
   type InvalidIdempotencyKey,
   type InvalidRuntimeDeclaration,
+  RuntimeNotDeclared,
 } from "../core/errors.js";
-import type {Principal} from "../core/identity.js";
-import type {ChangeArtifactRuntime} from "../core/ports.js";
+import {
+  isInteractiveSessionPrincipal,
+  type Principal,
+} from "../core/identity.js";
+import type {
+  ChangeArtifactRuntime,
+  IdGenerator,
+  RecordDocumentConsent,
+} from "../core/ports.js";
 
 /** Input for reading one artifact's runtime declaration. */
 export interface ReadArtifactRuntimeCommand {
@@ -54,6 +66,7 @@ export interface ChangeArtifactRuntimeCommand extends ReadArtifactRuntimeCommand
 /** Persistence required by the artifact runtime. */
 export interface ArtifactRuntimeDependencies {
   readonly clock: ApplicationClock;
+  readonly ids: Pick<IdGenerator, "visitorId">;
   readonly limits: DocumentLimits;
   readonly repository: {
     readonly changeRuntime: (
@@ -65,6 +78,7 @@ export interface ArtifactRuntimeDependencies {
       | ArtifactRepositoryFailure
       | IdempotencyConflict
     >;
+    readonly findConsent: FindDocumentConsent;
     readonly findDocumentUsage: (
       artifactId: string,
     ) => Effect.Effect<DocumentUsage, ArtifactRepositoryFailure>;
@@ -72,11 +86,28 @@ export interface ArtifactRuntimeDependencies {
       projectId: string,
       artifactId: string,
     ) => Effect.Effect<ArtifactRuntime, ArtifactRepositoryFailure>;
+    readonly recordConsent: (
+      command: RecordDocumentConsent,
+    ) => Effect.Effect<boolean, ArtifactRepositoryFailure>;
   };
 }
 
-/** The declaration of one artifact with the use of its document quota. */
+/** The answer of one person to the declaration that they read. */
+export interface AnswerConsentCommand extends ReadArtifactRuntimeCommand {
+  readonly declarationHash: string;
+  readonly granted: boolean;
+}
+
+/** The stored answer of one person. */
+export interface ConsentAnswer {
+  readonly consent: ConsentState;
+  readonly declarationHash: string;
+}
+
+/** The declaration of one artifact with the state that a caller can read. */
 export interface ArtifactRuntimeState extends ArtifactRuntime {
+  /** Whether a page can use the documents for the caller. */
+  readonly consent: ConsentState;
   readonly usage: DocumentQuotaUsage;
 }
 
@@ -92,6 +123,13 @@ export type ArtifactRuntimeFailure =
   | ProjectManagementFailure;
 
 interface ArtifactRuntimeOperations {
+  /** Store whether the person accepts the current declaration. */
+  readonly answerConsent: (
+    command: AnswerConsentCommand,
+  ) => Effect.Effect<
+    ConsentAnswer,
+    ArtifactRuntimeFailure | ConsentRequired | RuntimeNotDeclared
+  >;
   readonly changeRuntime: (
     command: ChangeArtifactRuntimeCommand,
   ) => Effect.Effect<ArtifactRuntimeChange, ArtifactRuntimeFailure>;
@@ -155,6 +193,11 @@ function makeArtifactRuntimeService(
       ], {concurrency: "unbounded"});
       const state: ArtifactRuntimeState = {
         ...runtime,
+        consent: yield* readConsentState(
+          repository.findConsent,
+          command.principal,
+          runtime,
+        ),
         usage: {
           ...usage,
           maximumDocumentBytes: limits.artifactBytes,
@@ -162,6 +205,47 @@ function makeArtifactRuntimeService(
         },
       };
       return state;
+    },
+  );
+
+  const answerConsent = Effect.fn("ArtifactRuntimeService.answerConsent")(
+    function*(command: AnswerConsentCommand) {
+      const {declarationHash, granted, principal} = command;
+      const {ids, repository} = dependencies;
+      const artifact = yield* requireArtifact(command);
+      yield* authorization.requireArtifactRead(principal);
+      if (!isInteractiveSessionPrincipal(principal)) {
+        return yield* new AuthorizationDenied({
+          message: "Only a person in a browser session can answer a declaration.",
+        });
+      }
+      const current = yield* repository.findRuntime(
+        artifact.projectId,
+        artifact.id,
+      );
+      if (current.declarationHash === null) {
+        return yield* new RuntimeNotDeclared({
+          message: "The artifact has no runtime declaration.",
+        });
+      }
+      const recorded = yield* repository.recordConsent({
+        answeredAt: DateTime.formatIso(yield* dependencies.clock.now),
+        artifactId: artifact.id,
+        declarationHash,
+        granted,
+        principalId: principal.id,
+        visitorId: ids.visitorId(),
+      });
+      if (!recorded) {
+        return yield* new ConsentRequired({
+          message: "The answer is not for the current declaration. Read it again.",
+        });
+      }
+      const answer: ConsentAnswer = {
+        consent: granted ? consentStates.granted : consentStates.refused,
+        declarationHash,
+      };
+      return answer;
     },
   );
 
@@ -200,5 +284,5 @@ function makeArtifactRuntimeService(
     },
   );
 
-  return ArtifactRuntimeService.of({changeRuntime, getRuntime});
+  return ArtifactRuntimeService.of({answerConsent, changeRuntime, getRuntime});
 }

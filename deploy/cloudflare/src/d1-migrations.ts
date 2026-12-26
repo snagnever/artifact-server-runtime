@@ -8,12 +8,13 @@ import {defaultGitHistoryMaximumCopiedFiles} from
   "../../../src/git-history/git-history-capability.js";
 
 import {
+  artifactConsentStatements,
   artifactDocumentCounterStatements,
   artifactDocumentTableStatements,
 } from "../../../src/storage/artifact-document-schema.js";
 
 /** D1 schema revision required by the Cloudflare runtime. */
-export const requiredD1SchemaVersion = 14;
+export const requiredD1SchemaVersion = 15;
 
 /** SQL literal list of every action kind the ledger accepts. */
 const actionKindList = [
@@ -980,15 +981,26 @@ async function acceptCurrentActionsIfNeeded(database: D1Database): Promise<void>
 }
 
 /**
- * Add the document tables, their triggers, and the counters. The shared schema
+ * Add the document tables, their triggers, the counters, and the consent of
+ * each visitor. The shared schema
  * statements cannot contain them, because a trigger has a semicolon in its body
  * and an older database already has `artifact_runtime` without counters.
  */
 async function addArtifactDocumentsIfMissing(database: D1Database): Promise<void> {
-  const columns = await database.prepare("PRAGMA table_info(artifact_runtime)")
+  const runtimeColumns = await database
+    .prepare("PRAGMA table_info(artifact_runtime)")
     .all<{name: string}>();
-  const statements = hasColumn(columns, "last_revision")
-    ? artifactDocumentTableStatements
-    : [...artifactDocumentCounterStatements, ...artifactDocumentTableStatements];
+  const visitorColumns = await database
+    .prepare("PRAGMA table_info(artifact_visitors)")
+    .all<{name: string}>();
+  const statements = [
+    ...(hasColumn(runtimeColumns, "last_revision")
+      ? []
+      : artifactDocumentCounterStatements),
+    ...artifactDocumentTableStatements,
+    ...(hasColumn(visitorColumns, "consent_declaration_hash")
+      ? []
+      : artifactConsentStatements),
+  ];
   await database.batch(statements.map((statement) => database.prepare(statement)));
 }

@@ -17,6 +17,8 @@ import {afterEach, describe, expect, test} from "vitest";
 import {Effect} from "effect";
 import {z} from "zod";
 
+import {defaultDocumentLimits, type DocumentLimits} from
+  "../../src/core/artifact-data.js";
 import {
   parseCompactRuntimeConfiguration,
   parseExternalStorageRuntimeConfiguration,
@@ -548,6 +550,80 @@ describe("Artifact Server lifecycle CLI", () => {
         }),
       );
       expect(longest.sessionLifetimeMilliseconds).toBe(720 * 60 * 60 * 1_000);
+    } finally {
+      await rm(parent, {force: true, recursive: true});
+    }
+  }, 30_000);
+
+  test("RTM-004: every Node server reads the document limits and refuses a value out of range", async () => {
+    const parent = await mkdtemp(
+      path.join(tmpdir(), "artifact-server-document-limits-"),
+    );
+    const dataDirectory = path.join(parent, "data");
+    try {
+      expect((await runCli([
+        "init",
+        "--admin-email",
+        "admin@example.test",
+        "--data",
+        dataDirectory,
+      ])).exitCode).toBe(0);
+      const parseBoth = (limits: Readonly<Record<string, string>>) =>
+        Promise.allSettled([
+          Effect.runPromise(parseCompactRuntimeConfiguration({
+            dataDirectory,
+            environment: compactEnvironment(limits),
+            hostname: "127.0.0.1",
+            port: "8787",
+          })),
+          Effect.runPromise(parseExternalStorageRuntimeConfiguration({
+            environment: {...externalConfigurationEnvironment(), ...limits},
+            hostname: "127.0.0.1",
+            port: "8787",
+          })),
+        ]);
+      const bothLimits = async (limits: Readonly<Record<string, string>>) =>
+        (await parseBoth(limits)).map((result) =>
+          result.status === "fulfilled" ? result.value.documentLimits : null
+        );
+      expect(await bothLimits({ARTIFACT_SERVER_DOCUMENT_COUNT_LIMIT: ""}))
+        .toEqual([defaultDocumentLimits, defaultDocumentLimits]);
+      const limits: DocumentLimits = {
+        artifactBytes: 1,
+        artifactDocuments: 10_000_000,
+        documentBytes: 262_144,
+      };
+      expect(await bothLimits({
+        ARTIFACT_SERVER_DOCUMENT_COUNT_LIMIT: "10000000",
+        ARTIFACT_SERVER_DOCUMENT_SIZE_LIMIT_BYTES: "262144",
+        ARTIFACT_SERVER_DOCUMENT_TOTAL_LIMIT_BYTES: "1",
+      })).toEqual([limits, limits]);
+      const refusedValues = [
+        ["ARTIFACT_SERVER_DOCUMENT_COUNT_LIMIT", "0"],
+        ["ARTIFACT_SERVER_DOCUMENT_COUNT_LIMIT", "10000001"],
+        ["ARTIFACT_SERVER_DOCUMENT_SIZE_LIMIT_BYTES", "262145"],
+        ["ARTIFACT_SERVER_DOCUMENT_TOTAL_LIMIT_BYTES", "1.5"],
+        ["ARTIFACT_SERVER_DOCUMENT_TOTAL_LIMIT_BYTES", "100MB"],
+      ] as const;
+      await Promise.all(refusedValues.map(async ([field, value]) => {
+        const refused = {
+          reason: {field, reason: "invalid_value"},
+          status: "rejected",
+        };
+        expect(await parseBoth({[field]: value})).toMatchObject([refused, refused]);
+      }));
+
+      const refusedStart = await runCli([
+        "start",
+        "--data",
+        dataDirectory,
+        "--port",
+        String(await availablePort()),
+      ], {ARTIFACT_SERVER_DOCUMENT_COUNT_LIMIT: "0"});
+      expect(refusedStart.exitCode).not.toBe(0);
+      expect(refusedStart.output).toContain(
+        "ARTIFACT_SERVER_DOCUMENT_COUNT_LIMIT must be an integer from 1 through 10000000.",
+      );
     } finally {
       await rm(parent, {force: true, recursive: true});
     }

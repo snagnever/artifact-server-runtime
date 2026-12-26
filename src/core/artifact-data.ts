@@ -59,6 +59,26 @@ export interface StoredDocument {
   readonly document: ArtifactDocument;
 }
 
+/** The last answer of one person to a declaration of one artifact. */
+export interface DocumentConsent {
+  /** The declaration that the person answered. */
+  readonly declarationHash: string;
+  readonly granted: boolean;
+}
+
+/** Whether a page can use the documents of an artifact for one caller. */
+export const consentStates = {
+  granted: "granted",
+  /** The caller is not a browser session, or the artifact declares nothing. */
+  notRequired: "not_required",
+  refused: "refused",
+  /** The person has not answered the current declaration. */
+  required: "required",
+} as const;
+
+/** One state of the consent of one caller. */
+export type ConsentState = (typeof consentStates)[keyof typeof consentStates];
+
 /** The limits that the operator sets for the documents of each artifact. */
 export interface DocumentLimits {
   /** The largest total size of all documents of one artifact, in bytes. */
