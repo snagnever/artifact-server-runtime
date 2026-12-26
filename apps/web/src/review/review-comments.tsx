@@ -438,6 +438,8 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
                             <>Page <code>{thread.path}</code></>
                           )}
                         </span>
+                        {parsed.success && parsed.data.proposedBy === "page"
+                          ? <span>Proposed by the page</span> : null}
                       </div>
                       {lost ? (
                         <small>Location unavailable in this version. The saved selection could not be found.</small>

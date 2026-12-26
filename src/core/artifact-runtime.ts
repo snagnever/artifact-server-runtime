@@ -68,6 +68,8 @@ export interface RuntimeCapabilities {
   /** Review uses these device functions for the page. */
   readonly device?: {readonly use: readonly RuntimeDeviceUse[]};
   /** The page offers files, and the person saves each one after a confirmation. */
+  /** Open the comment field of Review, or propose a comment. */
+  readonly comments?: Readonly<Record<string, never>>;
   readonly downloads?: Readonly<Record<string, never>>;
   /** The artifact keeps uploaded files under these access levels. */
   readonly files?: RuntimeCollectionAccess;

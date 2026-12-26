@@ -752,6 +752,7 @@ const runtimeDataSchema = z.object({
 
 /** What a version 2 declaration asks for. Version 1 has data only. */
 const runtimeCapabilitiesSchema = z.object({
+  comments: z.object({}).optional(),
   device: z.object({use: z.array(z.enum(deviceUses))}).optional(),
   downloads: z.object({}).optional(),
   files: runtimeAccessSchema.optional(),

@@ -60,7 +60,7 @@ const deviceWords = {
 function DeclaredCapabilities(
   {capabilities}: {readonly capabilities: RuntimeCapabilities},
 ) {
-  const {device, downloads, files, interface: panels, profile} = capabilities;
+  const {comments, device, downloads, files, interface: panels, profile} = capabilities;
   if (Object.keys(capabilities).length === 0) return null;
   return (
     <ul className="as-page-data__list">
@@ -80,6 +80,12 @@ function DeclaredCapabilities(
           <span>{deviceWords[use].effect}</span>
         </li>
       ))}
+      {comments === undefined ? null : (
+        <li>
+          <strong>Comments</strong>
+          <span>The page can propose a comment. You read and post each comment yourself. The page cannot read comments.</span>
+        </li>
+      )}
       {downloads === undefined ? null : (
         <li>
           <strong>Files to save</strong>

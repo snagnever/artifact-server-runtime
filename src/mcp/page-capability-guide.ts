@@ -68,6 +68,16 @@ const guides = {
       "An agent uses the same files with file_upload, file_list, file_read, file_copy, and file_delete. The author is then the visitor ID of the agent's principal, and profile.get returns its name only after that person accepted the declaration in Review.",
     ],
   },
+  comments: {
+    declaration: '"comments": {}. It has no settings.',
+    interface: [
+      "await window.artifactServer.comments.propose({body, element}) shows a comment in Review, outside the page. The person can change the text, and Review stores it with the person as author only after the person posts it. It then returns {stored: true}. body has 1 to 8,192 characters.",
+      "await window.artifactServer.comments.open({element}) opens the empty comment field of Review and returns null at once. The person writes the comment.",
+      "element is optional and is a DOM element of the page, such as document.getElementById(\"total\"). The comment then has a mark at that element. Give the element an id that stays the same: without an id, the mark is lost when its text changes, and an element without an id and without a text fails with invalid_request. Without element, the comment is on the whole version.",
+      "declined means that the person did not post it. After 3 refusals in a row, each call fails with declined until the person opens the artifact again. conflict means that Review shows another confirmation. access_denied means that the person cannot comment.",
+      "A page cannot read, change, or resolve comments. An agent reads them with comment_list, and anchor.proposedBy is \"page\" for a comment that a page proposed.",
+    ],
+  },
 } satisfies Record<
   (typeof availableCapabilities)[number],
   Pick<z.infer<typeof capabilityGuideSchema>, "declaration" | "interface">

@@ -305,7 +305,7 @@ function usePageConnection({
   readonly pageData: PageDataSession;
   readonly projectId: string;
 }): PageDataBinding | null {
-  const {confirmations, motion, openPanel} = pageActions;
+  const {comments, confirmations, motion, openPanel} = pageActions;
   const closeRef = useRef<(() => void) | null>(null);
   useEffect(() => () => {
     closeRef.current?.();
@@ -322,7 +322,7 @@ function usePageConnection({
           port,
           {artifactId, asRole: asMember ? "member" : null, projectId},
           requireConsent,
-          {confirmations, motion, openPanel},
+          {comments, confirmations, motion, openPanel},
         );
       } else {
         refusePort(port);
@@ -331,6 +331,7 @@ function usePageConnection({
   }, [
     artifactId,
     asMember,
+    comments,
     confirmations,
     leaseToken,
     motion,

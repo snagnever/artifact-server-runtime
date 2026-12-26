@@ -28,6 +28,19 @@ export const maximumDownloadBytes = 50 * 1024 * 1024;
 /** The largest file that a page can store in its artifact. */
 export const maximumUploadBytes = 20 * 1024 * 1024;
 
+/** The longest comment that a page can propose, in characters. */
+export const maximumProposedCharacters = 8_192;
+
+/** One element of a page that a comment points to. */
+export interface CommentTarget {
+  /** Words for an element without a text. */
+  readonly label: string;
+  /** Selects only this element. */
+  readonly selector: string;
+  readonly tagName: string;
+  readonly text: string;
+}
+
 /** The functions of a device that Review can use for a page. */
 export const deviceUses = ["camera", "microphone", "motion", "speech"] as const;
 
@@ -153,6 +166,7 @@ export type PageResult =
   | Pick<PageDocument, "collection" | "id" | "revision" | "updatedAt">
   | {readonly documents: readonly PageDocument[]; readonly nextCursor: string | null}
   | {readonly existed: boolean}
+  | {readonly stored: true}
   | {readonly files: readonly PageFile[]; readonly nextCursor: string | null}
   | {readonly manager: boolean; readonly visitorId: string | null};
 
@@ -199,6 +213,12 @@ export type PageOperation =
     readonly operation: "files.list";
   }
   | {readonly fileId: string; readonly operation: "files.delete"}
+  | {readonly operation: "comments.open"; readonly target?: CommentTarget | undefined}
+  | {
+    readonly body: string;
+    readonly operation: "comments.propose";
+    readonly target?: CommentTarget | undefined;
+  }
   | {readonly operation: "interface.open"; readonly panel: string}
   | {readonly operation: "profile.find"; readonly text: string}
   | {readonly operation: "profile.get"; readonly visitorIds: readonly string[]}

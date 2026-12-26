@@ -3,12 +3,13 @@ import {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import type {ArtifactRuntime} from "@/api/client";
 import {type OpenConfirmation, PageConfirmations} from "@/page-runtime/confirmations";
 import {PageRequestRefused} from "@/page-runtime/connection";
-import type {PagePanel} from "@/page-runtime/protocol";
+import type {CommentTarget, PagePanel, PageResult} from "@/page-runtime/protocol";
 
 import {PageMotion} from "./page-motion.ts";
 
 /** What the page of the selected artifact can do in Review itself. */
 export interface PageActions {
+  readonly comments: PageComments;
   /** The confirmation that Review shows, or null. */
   readonly confirmation: OpenConfirmation | null;
   /** Read the confirmations of the artifact that is open now. */
@@ -17,6 +18,26 @@ export interface PageActions {
   /** Whether a page receives the movement of the device. */
   readonly motionActive: boolean;
   readonly openPanel: (panel: PagePanel) => void;
+}
+
+/** The comments that a page can start. It can read none of them. */
+export interface PageComments {
+  /** Open the comment field, for one element or for the whole version. */
+  readonly open: (target: CommentTarget | null) => void;
+  /** Show a text of the page to the person, who can change and post it. */
+  readonly propose: (body: string, target: CommentTarget | null) => Promise<PageResult>;
+}
+
+/** What Review does with the comments of the person who uses it. */
+export interface CommentActions {
+  /** Whether the person can comment on this version. */
+  readonly allowed: boolean;
+  readonly open: (target: CommentTarget | null) => void;
+  readonly post: (
+    body: string,
+    target: CommentTarget | null,
+    idempotencyKey: string,
+  ) => Promise<boolean>;
 }
 
 /** Which Review buttons the page replaces with its own. */
@@ -35,13 +56,16 @@ export interface HiddenPanelButtons {
 export function usePageActions(
   artifactId: string | null,
   openPanel: (panel: PagePanel) => void,
+  commentActions: CommentActions,
 ): PageActions {
   const [confirmation, setConfirmation] = useState<OpenConfirmation | null>(null);
   const [motionActive, setMotionActive] = useState(false);
   const [motion] = useState(() => new PageMotion(setMotionActive));
   const current = useRef<PageConfirmations | null>(null);
   const open = useRef(openPanel);
+  const commenting = useRef(commentActions);
   useEffect(() => {
+    commenting.current = commentActions;
     open.current = openPanel;
   });
   useEffect(() => () => {
@@ -59,9 +83,24 @@ export function usePageActions(
     if (confirmations().isOpen) throw new PageRequestRefused("conflict");
     open.current(panel);
   }, [confirmations]);
+  const comments = useMemo((): PageComments => ({
+    open: (target) => {
+      if (!commenting.current.allowed) throw new PageRequestRefused("access_denied");
+      if (confirmations().isOpen) throw new PageRequestRefused("conflict");
+      commenting.current.open(target);
+    },
+    propose: async (body, target) => {
+      const {allowed, post} = commenting.current;
+      if (!allowed) throw new PageRequestRefused("access_denied");
+      return confirmations().confirm("comments", {
+        comment: {body, post: (text, key) => post(text, target, key), target},
+        kind: "comment",
+      });
+    },
+  }), [confirmations]);
   return useMemo(
-    () => ({confirmation, confirmations, motion, motionActive, openPanel: openForPage}),
-    [confirmation, confirmations, motion, motionActive, openForPage],
+    () => ({comments, confirmation, confirmations, motion, motionActive, openPanel: openForPage}),
+    [comments, confirmation, confirmations, motion, motionActive, openForPage],
   );
 }
 
