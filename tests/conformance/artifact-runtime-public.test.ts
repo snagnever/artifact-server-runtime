@@ -168,18 +168,21 @@ describe("documents of a public artifact without an account", () => {
     expect(await Promise.all(hidden.map(answersFor))).toEqual([unknown, unknown]);
   });
 
-  test("RTM-007: a public link opens the viewer only while a public collection is declared", async () => {
+  test("RTM-007: a public link opens the viewer only while the declaration has a part that the viewer or a signed-in person can use", async () => {
     const links = [`/artifacts/${artifact.id}`, `/review/${artifact.id}`, `/view/${artifact.id}`];
     const destinations = async (): Promise<(string | null)[]> =>
       (await Promise.all(links.map(open))).map(({headers}) => headers.get("location"));
     expect(await destinations()).toEqual([versionUrl, versionUrl, versionUrl]);
 
     const {news, votes} = declaration.data.collections;
+    const viewer = new URL(`/view/${artifact.id}`, server.baseUrl).toString();
     await declare(artifact, {data: {collections: {votes}}, version: 1});
-    expect(await destinations()).toEqual([versionUrl, versionUrl, versionUrl]);
+    expect(await destinations()).toEqual([viewer, viewer, null]);
+    expect(await (await readPublicly(artifact.id)).json()).toMatchObject({
+      reviewUrl: expect.stringContaining(`/review?artifact=${artifact.id}&`),
+    });
 
     await declare(artifact, {data: {collections: {news}}, version: 1});
-    const viewer = new URL(`/view/${artifact.id}`, server.baseUrl).toString();
     expect(await destinations()).toEqual([viewer, viewer, null]);
     const shown = await open(`/view/${artifact.id}`);
     expect(shown.status).toBe(200);
@@ -192,6 +195,6 @@ describe("documents of a public artifact without an account", () => {
       "x-robots-tag": "noindex, nofollow",
     });
     expect(await (await readPublicly(artifact.id)).json())
-      .toEqual({capabilities: [], id: artifact.id, name: "News", pageUrl: versionUrl});
+      .toEqual({capabilities: [], id: artifact.id, name: "News", pageUrl: versionUrl, reviewUrl: null});
   });
 });

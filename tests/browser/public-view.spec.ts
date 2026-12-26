@@ -6,7 +6,7 @@ import {
   startBrowserFixture,
   stopBrowserFixture,
 } from "./browser-fixture.js";
-import {htmlPage, PageDataFixture} from "./page-data-fixture.js";
+import {htmlPage, PageDataFixture, previewOf} from "./page-data-fixture.js";
 
 const declaration = {
   data: {
@@ -216,6 +216,51 @@ test.describe("The public viewer", () => {
     }));
     expect(sent).toHaveLength(1);
     expect(sent.filter((headers) => /cookie|csrf|authorization/iu.test(headers))).toEqual([]);
+  });
+
+  test("RTM-007: the link of a page with data for members opens Review for a signed-in person, and shows the way to Review to each other person", async ({browser}) => {
+    const {page} = fixture;
+    const published = await pages.publish([htmlPage("index.html", newsScript)], {
+      data: {collections: {news: {read: "member", write: "member"}}},
+      version: 1,
+    }, "public_link");
+    await write(published, "news", "The office moves");
+    const review = page.getByRole("link", {name: "Open in Review"});
+
+    await page.goto(published.links.artifact);
+    await expect(page).toHaveURL(new RegExp(`/view/${published.artifact.id}$`, "u"));
+    await expect(shownPage(page).locator("#news")).toHaveText("Error: access_denied");
+    await expect(review).toHaveAttribute("href", published.links.review);
+
+    await pages.signIn("Ada Lovelace", "ada@example.test");
+    await review.click();
+    await page.getByRole("button", {exact: true, name: "Allow"}).click();
+    await expect(previewOf(page).locator("#news li")).toHaveText(["The office moves"]);
+    await page.goto(published.links.artifact);
+    await expect(previewOf(page).locator("#news li")).toHaveText(["The office moves"]);
+    await page.goto(`${fixture.server.baseUrl}/review/${published.artifact.id}`);
+    await expect(previewOf(page).locator("#news li")).toHaveText(["The office moves"]);
+
+    const visitor = await browser.newContext();
+    await visitor.addCookies([
+      {name: "artifact_session", url: fixture.server.baseUrl, value: "a".repeat(43)},
+    ]);
+    const expired = await visitor.newPage();
+    await expired.goto(published.links.artifact);
+    await expect(expired).toHaveURL(new RegExp(`/view/${published.artifact.id}$`, "u"));
+    await visitor.close();
+  });
+
+  test("RTM-007: a public page without data for members shows no way to Review", async () => {
+    const {page} = fixture;
+    const published = await pages.publish([htmlPage("index.html", newsScript)], {
+      data: {collections: {news: {read: "public", write: "manager"}}},
+      version: 1,
+    }, "public_link");
+    await write(published, "news", "The office moves");
+    await page.goto(published.links.artifact);
+    await expect(shownPage(page).locator("#news li")).toHaveText(["The office moves"]);
+    await expect(page.getByRole("link", {name: "Open in Review"})).toHaveCount(0);
   });
 
   test("RTM-007: a page of another origin in the viewer gets no connection", async () => {

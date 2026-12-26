@@ -43,7 +43,7 @@ import {
   ProjectManagementService,
 } from "./project-management.js";
 import {ArtifactVisibilityService} from "./artifact-visibility.js";
-import {publicViewerCapabilities} from "./runtime-declaration.js";
+import {needsSignIn, publicViewerCapabilities} from "./runtime-declaration.js";
 
 const bootstrapLifetimeMilliseconds = 2 * 60 * 1_000;
 const contentSessionLifetimeMilliseconds = 15 * 60 * 1_000;
@@ -133,6 +133,8 @@ export interface FileHost {
 export interface PublicArtifact extends PublishedVersion {
   /** The declared capabilities that work without an account. */
   readonly capabilities: readonly RuntimeCapabilityName[];
+  /** Whether a part of the page works only in Review, after a sign-in. */
+  readonly needsSignIn: boolean;
   /**
    * Whether the declaration has a public collection. A person without an
    * account then uses the public viewer, which gives the page its documents.
@@ -517,6 +519,7 @@ function makeContentAccessService(
           ? declared.files?.read === runtimeReadLevels.public
           : declared[name] !== undefined
       ),
+      needsSignIn: needsSignIn(declaration),
       sharesDocuments: Object.values(declaration?.data.collections ?? {})
         .some(({read}) => read === runtimeReadLevels.public),
     };

@@ -18,7 +18,7 @@ Review asks each person before a page uses the data. A page receives a random vi
 
 ## Allow the public viewer through a proxy
 
-A person without an account opens `/artifacts/:artifactId`, which redirects to `/view/:artifactId` if the artifact has a public collection. If your reverse proxy requires a sign-in, allow these paths without one:
+A person without an account opens `/artifacts/:artifactId`, which redirects to `/view/:artifactId` if the artifact has a declaration that a page can use. If your reverse proxy requires a sign-in, allow these paths without one:
 
 - `/artifacts/*`, `/review/art_*`, and `/view/*`
 - `/api/v1/public/*`

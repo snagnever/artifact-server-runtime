@@ -1016,6 +1016,9 @@ export function createHttpApp(
         dependencies.contentDomain,
         current.version.contentToken,
       ),
+      reviewUrl: current.needsSignIn
+        ? currentReviewUrl(context, dependencies, current)
+        : null,
     });
   });
 
@@ -3172,10 +3175,7 @@ export function createHttpApp(
         contentAccess.resolvePublicArtifact(context.req.param("artifactId"))
       ),
     );
-    return context.redirect(
-      publicArtifactUrl(context, dependencies, current),
-      302,
-    );
+    return redirectArtifactLink(context, dependencies, current);
   });
 
   app.notFound((context) =>
@@ -3288,7 +3288,60 @@ async function resolvePublicShortLink(
   }
   const current = await findPublicArtifact(context, dependencies, artifactId);
   if (current === null) return artifactMissingResponse(context);
+  return redirectArtifactLink(context, dependencies, current);
+}
+
+/**
+ * Open the link of a public artifact. A signed-in person goes to Review if the
+ * viewer has no document of the page but Review does.
+ */
+async function redirectArtifactLink(
+  context: Context,
+  dependencies: HttpAppDependencies,
+  current: PublicArtifact,
+): Promise<Response> {
+  if (
+    current.needsSignIn && !current.sharesDocuments
+    && await hasApplicationSession(context, dependencies)
+  ) {
+    return redirectWithoutStorage(
+      context,
+      currentReviewUrl(context, dependencies, current),
+    );
+  }
   return redirectToPublicArtifact(context, dependencies, current);
+}
+
+/** Whether the browser of this request has a valid session. */
+async function hasApplicationSession(
+  context: Context,
+  dependencies: HttpAppDependencies,
+): Promise<boolean> {
+  const token = sessionTokenSchema.safeParse(
+    getCookie(context, applicationCookieNames(dependencies).session),
+  );
+  if (!token.success) return false;
+  return runHttpApplicationEffect(
+    context,
+    dependencies,
+    authenticateSession(token.data).pipe(
+      Effect.as(true),
+      Effect.catchTag("AuthenticationRequired", () => Effect.succeed(false)),
+    ),
+  );
+}
+
+function currentReviewUrl(
+  context: Context,
+  dependencies: HttpAppDependencies,
+  {artifact, version}: PublicArtifact,
+): string {
+  return artifactReviewUrl(
+    responseApplicationUrl(context, dependencies),
+    artifact.projectId,
+    artifact.id,
+    version.id,
+  );
 }
 
 /** Resolve a public artifact, or null for an unknown one and a private one. */
@@ -3321,10 +3374,14 @@ function redirectToPublicArtifact(
   dependencies: HttpAppDependencies,
   current: PublicArtifact,
 ): Response {
-  const redirect = context.redirect(
+  return redirectWithoutStorage(
+    context,
     publicArtifactUrl(context, dependencies, current),
-    302,
   );
+}
+
+function redirectWithoutStorage(context: Context, address: string): Response {
+  const redirect = context.redirect(address, 302);
   // A revoked or unpublished link must not survive in a browser or proxy cache.
   redirect.headers.set("Cache-Control", "no-store");
   return redirect;
@@ -3332,14 +3389,16 @@ function redirectToPublicArtifact(
 
 /** Whether a page has something to do in the public viewer. */
 function usesPublicViewer(
-  {capabilities, sharesDocuments}: Pick<PublicArtifact, "capabilities" | "sharesDocuments">,
+  {capabilities, needsSignIn, sharesDocuments}: PublicArtifact,
 ): boolean {
-  return sharesDocuments || capabilities.length > 0;
+  return sharesDocuments || needsSignIn || capabilities.length > 0;
 }
 
 /**
  * Where a public link opens. The version address has no connection, so an
  * artifact with a public collection or a public capability opens in the viewer.
+ * So does an artifact with data for signed-in people, because the viewer has a
+ * link to Review.
  */
 function publicArtifactUrl(
   context: Context,
