@@ -4,7 +4,7 @@ import {
   oauthMetadataResponse,
   type OAuthMetadata,
 } from "@modelcontextprotocol/server";
-import {Clock, Effect, Exit, Redacted, type Tracer} from "effect";
+import {Clock, Effect, Exit, Redacted, type Schema, type Tracer} from "effect";
 import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
@@ -47,6 +47,11 @@ import {
   type ArtifactVersionDetails,
   ArtifactManagementService,
 } from "../application/artifact-management.js";
+import {
+  ArtifactDataService,
+  defaultDocumentPageSize,
+  documentWriteModes,
+} from "../application/artifact-data.js";
 import {ArtifactRuntimeService} from "../application/artifact-runtime.js";
 import {
   type MakePublicLinkPrivateResult,
@@ -79,6 +84,7 @@ import {
   isArtifactServerFailure,
   VersionNotFound,
 } from "../core/errors.js";
+import {documentScopes} from "../core/artifact-data.js";
 import type { IssuedApplicationSession } from "../core/installation-identity.js";
 import {
   browserAccessModes,
@@ -213,6 +219,10 @@ const commitUploadSchema = z.object({
     }).strict(),
   ]),
 }).strict();
+/** The documents of one artifact in the shared or the personal area. */
+const artifactDataRoute =
+  "/api/v1/artifacts/:artifactId/data/:scope{personal|shared}";
+
 const contentTokenSchema = z
   .string()
   .min(16)
@@ -272,6 +282,25 @@ const changeRuntimeSchema = z.object({
   declaration: z.json(),
   expectedCurrentVersionId: z.string().min(1).max(200),
 }).strict();
+const answerConsentSchema = z.object({
+  declarationHash: z.string().regex(/^[a-f0-9]{64}$/u),
+  granted: z.boolean(),
+}).strict();
+// The data service is the single authority for names, values, revisions, and
+// page sizes. The value stays exactly as JSON.parse returned it, because a
+// schema would drop a `__proto__` member and recurse into any depth.
+const writeDocumentSchema = z.object({
+  expectedRevision: z.number().optional(),
+  value: z.custom<Schema.Json>((value) => value !== undefined),
+}).strict();
+const deleteDocumentSchema = z.object({
+  expectedRevision: z.number().optional(),
+}).strict();
+const documentScopeSchema = z.enum([documentScopes.personal, documentScopes.shared]);
+const documentPageQuerySchema = z.object({
+  cursor: z.string().optional(),
+  limit: z.coerce.number().default(defaultDocumentPageSize),
+});
 const comparisonQuerySchema = z.object({
   fromVersionId: z.string().min(1).max(200),
   toVersionId: z.string().min(1).max(200),
@@ -2362,6 +2391,125 @@ export function createHttpApp(
     },
   );
 
+  app.put(
+    "/api/v1/artifacts/:artifactId/runtime/consent",
+    boundedJsonBody,
+    async (context) => {
+      const body = answerConsentSchema.parse(await context.req.json());
+      return context.json(
+        await runHttpApplicationEffect(
+          context,
+          dependencies,
+          ArtifactRuntimeService.use((runtime) =>
+            runtime.answerConsent({
+              ...body,
+              artifactId: context.req.param("artifactId"),
+              principal: context.get("principal"),
+              projectId: requestedProjectId(context),
+            })
+          ),
+        ),
+      );
+    },
+  );
+
+  app.use(`${artifactDataRoute}/*`, async (context, next) => {
+    await next();
+    context.header("Cache-Control", "private, no-store");
+  });
+
+  app.get(artifactDataRoute, async (context) => {
+    const collections = await runHttpApplicationEffect(
+      context,
+      dependencies,
+      ArtifactDataService.use((data) =>
+        data.listCollections(requestedDocuments(context))
+      ),
+    );
+    return context.json({collections});
+  });
+
+  app.get(`${artifactDataRoute}/:collection`, async (context) => {
+    const {cursor, limit} = documentPageQuerySchema.parse(context.req.query());
+    const page = await runHttpApplicationEffect(
+      context,
+      dependencies,
+      ArtifactDataService.use((data) =>
+        data.listDocuments({
+          ...requestedDocuments(context),
+          after: cursor ?? null,
+          collection: context.req.param("collection"),
+          limit,
+        })
+      ),
+    );
+    return context.json({documents: page.documents, nextCursor: page.nextAfter});
+  });
+
+  app.get(`${artifactDataRoute}/:collection/:documentId`, async (context) =>
+    context.json(
+      await runHttpApplicationEffect(
+        context,
+        dependencies,
+        ArtifactDataService.use((data) =>
+          data.getDocument({
+            ...requestedDocuments(context),
+            collection: context.req.param("collection"),
+            documentId: context.req.param("documentId"),
+          })
+        ),
+      ),
+    ));
+
+  app.on(
+    ["PATCH", "PUT"],
+    `${artifactDataRoute}/:collection/:documentId`,
+    boundedJsonBody,
+    async (context) => {
+      const body = writeDocumentSchema.parse(await context.req.json());
+      return context.json(
+        await runHttpApplicationEffect(
+          context,
+          dependencies,
+          ArtifactDataService.use((data) =>
+            data.writeDocument({
+              ...requestedDocuments(context),
+              collection: context.req.param("collection"),
+              documentId: context.req.param("documentId"),
+              expectedRevision: body.expectedRevision ?? null,
+              mode: context.req.method === "PATCH"
+                ? documentWriteModes.merge
+                : documentWriteModes.replace,
+              value: body.value,
+            })
+          ),
+        ),
+      );
+    },
+  );
+
+  app.delete(
+    `${artifactDataRoute}/:collection/:documentId`,
+    boundedJsonBody,
+    async (context) => {
+      const body = await parseOptionalJsonBody(context, deleteDocumentSchema);
+      return context.json(
+        await runHttpApplicationEffect(
+          context,
+          dependencies,
+          ArtifactDataService.use((data) =>
+            data.deleteDocument({
+              ...requestedDocuments(context),
+              collection: context.req.param("collection"),
+              documentId: context.req.param("documentId"),
+              expectedRevision: body.expectedRevision ?? null,
+            })
+          ),
+        ),
+      );
+    },
+  );
+
   app.delete(
     "/api/v1/artifacts/:artifactId",
     boundedJsonBody,
@@ -3035,6 +3183,16 @@ function isUnsafeMethod(method: string): boolean {
 function requestedProjectId(context: Context<HttpEnvironment>): string | null {
   const projectId = context.req.query("projectId");
   return projectId === undefined ? null : projectIdSchema.parse(projectId);
+}
+
+/** The documents of one artifact, in one area, for the caller. */
+function requestedDocuments(context: Context<HttpEnvironment>) {
+  return {
+    artifactId: z.string().parse(context.req.param("artifactId")),
+    principal: context.get("principal"),
+    projectId: requestedProjectId(context),
+    scope: documentScopeSchema.parse(context.req.param("scope")),
+  };
 }
 
 function requestedContentPath(

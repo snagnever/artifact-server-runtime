@@ -1,4 +1,4 @@
-import {Effect, Layer, ManagedRuntime, Option, Redacted, Schema} from "effect";
+import {Effect, Layer, ManagedRuntime, Option, Redacted, Result, Schema} from "effect";
 
 import type {ApplicationRuntime} from "../../../src/application/application-runtime.js";
 import {ExpiredStagingCleanupService} from
@@ -24,7 +24,9 @@ import {
   defaultCompletedRequestLogSampleRate,
   structuredLoggingLayer,
 } from "../../../src/observability/application-observability.js";
-import {cloudflareDocumentLimits} from "../../../src/core/artifact-data.js";
+import {cloudflareDocumentLimits, type DocumentLimits} from
+  "../../../src/core/artifact-data.js";
+import {readDocumentLimits} from "../../../src/core/document-limits.js";
 import {createD1ArtifactDataRepository} from "./d1-artifact-data-repository.js";
 import {createD1ArtifactRepository} from "./d1-artifact-repository.js";
 import {createD1IdentityRepository} from "./d1-identity-repository.js";
@@ -66,6 +68,9 @@ export interface WorkerEnvironment {
   readonly ARTIFACT_SERVER_CLOUDFLARE_ARTIFACTS_ACCOUNT_ID?: string;
   readonly ARTIFACT_SERVER_CLOUDFLARE_ARTIFACTS_NAMESPACE?: string;
   readonly ARTIFACT_SERVER_D1_DATABASE: D1Database;
+  readonly ARTIFACT_SERVER_DOCUMENT_COUNT_LIMIT?: string | number;
+  readonly ARTIFACT_SERVER_DOCUMENT_SIZE_LIMIT_BYTES?: string | number;
+  readonly ARTIFACT_SERVER_DOCUMENT_TOTAL_LIMIT_BYTES?: string | number;
   readonly ARTIFACT_SERVER_INSTALLATION_ID: string;
   readonly ARTIFACT_SERVER_OIDC_AUTO_ADMIT?: string;
   readonly ARTIFACT_SERVER_OIDC_ALLOWED_EMAIL_DOMAINS?: string;
@@ -194,7 +199,7 @@ async function createCloudflareRuntime(
       environment.ARTIFACT_SERVER_BOOTSTRAP_ADMIN_EMAIL,
     clock: new SystemClock(),
     dispatches: repository,
-    documentLimits: cloudflareDocumentLimits,
+    documentLimits: documentLimits(environment),
     documents: createD1ArtifactDataRepository(
       environment.ARTIFACT_SERVER_D1_DATABASE,
     ),
@@ -553,6 +558,12 @@ function requestLogSampleRate(environment: WorkerEnvironment): number {
   return Number.isFinite(configured)
     ? Math.min(1, Math.max(0, configured))
     : defaultCompletedRequestLogSampleRate;
+}
+
+function documentLimits(environment: WorkerEnvironment): DocumentLimits {
+  const limits = readDocumentLimits(environment, cloudflareDocumentLimits);
+  if (Result.isFailure(limits)) throw new Error(limits.failure.message);
+  return limits.success;
 }
 
 const decodeConfiguredSessionLifetimeHours = Schema.decodeUnknownOption(

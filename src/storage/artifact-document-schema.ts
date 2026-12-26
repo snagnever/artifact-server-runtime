@@ -80,3 +80,18 @@ export const artifactDocumentTableStatements = [
       WHERE artifact_id = OLD.artifact_id;
     END`,
 ] as const;
+
+/**
+ * Add the consent of each visitor. Run these statements in one transaction, and
+ * only if the table `artifact_visitors` has no `consent_declaration_hash`
+ * column.
+ */
+export const artifactConsentStatements = [
+  "ALTER TABLE artifact_visitors ADD COLUMN consent_declaration_hash TEXT",
+  `ALTER TABLE artifact_visitors ADD COLUMN consent_granted INTEGER
+    CHECK (consent_granted IN (0, 1))`,
+  `ALTER TABLE artifact_visitors ADD COLUMN consent_answered_at TEXT CHECK (
+    (consent_declaration_hash IS NULL) = (consent_granted IS NULL)
+    AND (consent_declaration_hash IS NULL) = (consent_answered_at IS NULL)
+  )`,
+] as const;

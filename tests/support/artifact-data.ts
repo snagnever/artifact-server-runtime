@@ -16,6 +16,7 @@ import {StagedUploadService} from "../../src/application/staged-upload.js";
 import type {DocumentLimits} from "../../src/core/artifact-data.js";
 import {defaultDocumentLimits, documentScopes} from "../../src/core/artifact-data.js";
 import {
+  isInteractiveSessionPrincipal,
   membershipRoles,
   type MembershipRole,
   type Principal,
@@ -91,6 +92,8 @@ interface DocumentServer {
 export class ArtifactDataFixture {
   readonly artifact: ArtifactRecord;
   readonly storage: DocumentStorage;
+  /** The people whose acceptance of the current declaration is on its way. */
+  readonly #accepted = new Map<string, Promise<unknown>>();
   readonly #limits: Partial<DocumentLimits>;
   readonly #servers: DocumentServer[];
 
@@ -158,8 +161,34 @@ export class ArtifactDataFixture {
     return Result.isSuccess(result) ? result.success : result.failure._tag;
   }
 
+  /** Answer the declaration with this hash, or the current one, for a person. */
+  async answer(principal: Principal, granted: boolean, declarationHash?: string) {
+    const answered = this.attempt(ArtifactRuntimeService.use((runtime) =>
+      Effect.gen({self: this}, function*() {
+        const target = this.#target(principal);
+        const hash = declarationHash ??
+          (yield* runtime.getRuntime(target)).declarationHash ?? "";
+        return yield* runtime.answerConsent({
+          ...target,
+          declarationHash: hash,
+          granted,
+        });
+      })
+    ));
+    this.#accepted.set(principal.id, answered);
+    return answered;
+  }
+
+  /** Read what the runtime state reports about the consent of the caller. */
+  consent(principal: Principal) {
+    return this.attempt(ArtifactRuntimeService.use((runtime) =>
+      runtime.getRuntime(this.#target(principal))
+    ).pipe(Effect.map(({consent}) => consent)));
+  }
+
   /** Set or remove the declaration as one of its managers. */
   async declare(principal: Principal, declaration: Schema.Json): Promise<void> {
+    this.#accepted.clear();
     await this.#runtime.runPromise(ArtifactRuntimeService.use((runtime) =>
       runtime.changeRuntime({
         ...this.#target(principal),
@@ -181,7 +210,7 @@ export class ArtifactDataFixture {
   }
 
   collections(principal: Principal, scope: ReadDocumentCommand["scope"] = "shared") {
-    return this.attempt(ArtifactDataService.use((data) =>
+    return this.#useDocuments(principal, ArtifactDataService.use((data) =>
       data.listCollections({...this.#target(principal), scope})
     ));
   }
@@ -192,7 +221,7 @@ export class ArtifactDataFixture {
     documentId: string,
     options: ChangeOptions = {},
   ) {
-    return this.attempt(ArtifactDataService.use((data) => data.deleteDocument({
+    return this.#useDocuments(principal, ArtifactDataService.use((data) => data.deleteDocument({
       ...this.#target(principal),
       collection,
       documentId,
@@ -207,7 +236,7 @@ export class ArtifactDataFixture {
     documentId: string,
     scope: ReadDocumentCommand["scope"] = "shared",
   ) {
-    return this.attempt(ArtifactDataService.use((data) =>
+    return this.#useDocuments(principal, ArtifactDataService.use((data) =>
       data.getDocument({...this.#target(principal), collection, documentId, scope})
     ));
   }
@@ -221,7 +250,7 @@ export class ArtifactDataFixture {
       readonly scope?: ReadDocumentCommand["scope"];
     } = {},
   ) {
-    return this.attempt(ArtifactDataService.use((data) => data.listDocuments({
+    return this.#useDocuments(principal, ArtifactDataService.use((data) => data.listDocuments({
       ...this.#target(principal),
       after: options.after ?? null,
       collection,
@@ -287,6 +316,20 @@ export class ArtifactDataFixture {
     return server.runtime;
   }
 
+  /**
+   * Accept the current declaration for a person who has not answered it here,
+   * as Review does before the first request of a page. Then run the operation.
+   */
+  async #useDocuments<Value, Failure extends {readonly _tag: string}>(
+    principal: Principal,
+    operation: Effect.Effect<Value, Failure, DocumentServices>,
+  ): Promise<Value | Failure["_tag"]> {
+    if (isInteractiveSessionPrincipal(principal)) {
+      await (this.#accepted.get(principal.id) ?? this.answer(principal, true));
+    }
+    return this.attempt(operation);
+  }
+
   #target(principal: Principal) {
     return {
       artifactId: this.artifact.id,
@@ -303,7 +346,7 @@ export class ArtifactDataFixture {
     value: Schema.Json,
     options: ChangeOptions,
   ) {
-    return this.attempt(ArtifactDataService.use((data) => data.writeDocument({
+    return this.#useDocuments(principal, ArtifactDataService.use((data) => data.writeDocument({
       ...this.#target(principal),
       collection,
       documentId,

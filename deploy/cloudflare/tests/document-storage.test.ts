@@ -159,3 +159,33 @@ it("RTM-003: a D1 database from before the document tables keeps its declaration
     await fixture.close();
   }
 }, 60_000);
+
+it("RTM-004: a visitor of a D1 database from before the consent columns keeps its ID and has not answered", async () => {
+  const storage = await openD1DocumentStorage();
+  const owner = browserPerson("consent-owner");
+  const fixture = await ArtifactDataFixture.start(owner, {}, async () => storage);
+  try {
+    await fixture.declare(owner, {
+      data: {collections: {notes: {read: "member", write: "member"}}},
+      version: 1,
+    });
+    await fixture.set(owner, "notes", "first", {});
+    const visitors = () => storage.rows("SELECT visitor_id FROM artifact_visitors");
+    const before = await visitors();
+    expect(before).toHaveLength(1);
+    await storage.database.batch([
+      "ALTER TABLE artifact_visitors DROP COLUMN consent_answered_at",
+      "ALTER TABLE artifact_visitors DROP COLUMN consent_granted",
+      "ALTER TABLE artifact_visitors DROP COLUMN consent_declaration_hash",
+      "UPDATE artifact_server_schema SET version = 14 WHERE component = 'runtime'",
+    ].map((statement) => storage.database.prepare(statement)));
+
+    await migrateD1(storage.database, documentInstallationId);
+    expect(await fixture.consent(owner)).toBe("required");
+    expect(await fixture.answer(owner, true)).toMatchObject({consent: "granted"});
+    expect(await fixture.set(owner, "notes", "second", {})).toMatchObject({revision: 2});
+    expect(await visitors()).toEqual(before);
+  } finally {
+    await fixture.close();
+  }
+}, 60_000);

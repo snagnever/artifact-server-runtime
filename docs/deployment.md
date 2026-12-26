@@ -56,6 +56,20 @@ An RDS IAM token is valid for 15 minutes and is checked only when a connection o
 
 `migrate`, `integrity check`, `config check`, and the serving processes all use the same settings. In the Helm chart, set `configuration.postgresAuth: rds-iam`; see the chart README.
 
+## Limit artifact documents
+
+An artifact with a runtime declaration can store JSON documents. Set these variables to change the limits for each artifact:
+
+| Variable | Default | Largest value |
+| --- | --- | --- |
+| `ARTIFACT_SERVER_DOCUMENT_COUNT_LIMIT` | 25,000 documents | 10,000,000 |
+| `ARTIFACT_SERVER_DOCUMENT_SIZE_LIMIT_BYTES` | 262,144 bytes for one document | 262,144 |
+| `ARTIFACT_SERVER_DOCUMENT_TOTAL_LIMIT_BYTES` | 104,857,600 bytes (10,485,760 on Cloudflare) | 1,099,511,627,776 |
+
+Write each value as an integer without separators. The server does not start with a value out of range. If a limit is below the current use of an artifact, its reads and deletions continue to work.
+
+The Compose package passes these variables to the server. The Helm chart and the cloud deployment programs do not set them yet.
+
 ## Configure authentication
 
 Local-owner access works only on an exact loopback origin. Do not use it for remote access.

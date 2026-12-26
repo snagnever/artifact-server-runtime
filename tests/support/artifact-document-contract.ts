@@ -123,6 +123,32 @@ export function defineArtifactDocumentContract(
         await fixture.delete(ada, "board", "exact");
       });
 
+      test("the last answer of each person stays with its declaration, and a stale answer changes nothing", async () => {
+        const consenting = browserPerson("contract-consenting");
+        const visitors = () => fixture.rows(`
+          SELECT visitor_id FROM artifact_visitors
+          WHERE principal_id = '${consenting.id}'
+        `);
+        expect(await fixture.consent(consenting)).toBe("required");
+        expect(await fixture.answer(consenting, false)).toMatchObject({consent: "refused"});
+        expect(await fixture.consent(consenting)).toBe("refused");
+        expect(await fixture.set(consenting, "board", "refused", {})).toBe("ConsentRequired");
+        const [visitor] = await visitors();
+        expect(visitor).toEqual({visitor_id: expect.stringMatching(/^vis_/u)});
+        expect(await fixture.answer(consenting, true)).toMatchObject({consent: "granted"});
+        expect(await fixture.set(consenting, "board", "accepted", {}))
+          .toMatchObject({id: "accepted"});
+        // The answer and the documents of a person use one visitor ID.
+        expect(await visitors()).toEqual([visitor]);
+        expect(await fixture.get(ada, "board", "accepted"))
+          .toMatchObject({author: visitor?.["visitor_id"]});
+
+        expect(await fixture.answer(consenting, false, "0".repeat(64)))
+          .toBe("ConsentRequired");
+        expect(await fixture.consent(consenting)).toBe("granted");
+        await fixture.delete(consenting, "board", "accepted");
+      });
+
       test("each personal area is separate from the shared area and from other people", async () => {
         await fixture.set(ada, "votes", "same", {from: "shared"});
         await fixture.set(ada, "votes", "same", {from: "ada"}, personal);
@@ -391,13 +417,15 @@ export function defineArtifactDocumentContract(
         ...votes.flatMap((id) => [
           second.delete(ada, "votes", id),
           second.set(ben, "board", id, {id}),
+          second.answer(browserPerson(id), true),
         ]),
       ]);
-      // Each change either applied or found that the artifact is gone.
+      // Each change either applied or found that the artifact is gone. An answer
+      // that finds no declaration to store reports `ConsentRequired`.
       z.array(z.union([
-        z.literal(["ArtifactNotFound", "RuntimeNotDeclared"]),
+        z.literal(["ArtifactNotFound", "ConsentRequired", "RuntimeNotDeclared"]),
         z.object({}).loose(),
-      ])).length(24).parse(changes);
+      ])).length(36).parse(changes);
       expect(await first.rows(
         `SELECT artifact_id FROM artifact_runtime WHERE artifact_id = '${first.artifact.id}'`,
       )).toEqual([]);

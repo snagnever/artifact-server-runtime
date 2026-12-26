@@ -11,6 +11,9 @@ import {
   SessionLifetimeHoursFromString,
   sessionLifetimeMillisecondsFromHours,
 } from "../core/session-lifetime.js";
+import {defaultDocumentLimits, type DocumentLimits} from
+  "../core/artifact-data.js";
+import {readDocumentLimits} from "../core/document-limits.js";
 import {managedApiKeyCredentialPattern} from
   "../core/installation-identity.js";
 import {
@@ -105,6 +108,7 @@ export interface CompactRuntimeConfiguration {
   readonly contentDomain: string;
   readonly dataDirectory: string;
   readonly deploymentMode: "compact";
+  readonly documentLimits: DocumentLimits;
   readonly hostname: string;
   readonly gitHistory: NodeGitHistoryConfiguration;
   readonly installation: CompactInstallationMetadata;
@@ -131,6 +135,7 @@ export interface ExternalStorageRuntimeConfiguration {
   readonly databaseAuthentication: DatabaseAuthentication;
   readonly databaseUrl: Redacted.Redacted;
   readonly deploymentMode: "external-storage";
+  readonly documentLimits: DocumentLimits;
   readonly hostname: string;
   readonly gitHistory: NodeGitHistoryConfiguration;
   readonly installationId: string;
@@ -274,6 +279,7 @@ export const parseCompactRuntimeConfiguration = Effect.fn(
     contentDomain,
     dataDirectory: layout.dataDirectory,
     deploymentMode: "compact",
+    documentLimits: yield* parseDocumentLimits(input.environment),
     gitHistory: yield* loadNodeGitHistoryConfiguration(input.environment),
     hostname: yield* parseHostname(input.hostname),
     installation,
@@ -357,6 +363,7 @@ export const parseExternalStorageRuntimeConfiguration = Effect.fn(
     databaseAuthentication,
     databaseUrl: databaseUrl.value,
     deploymentMode: "external-storage",
+    documentLimits: yield* parseDocumentLimits(environment),
     gitHistory: yield* loadNodeGitHistoryConfiguration(environment),
     hostname: yield* parseHostname(input.hostname),
     installationId: yield* parseRequiredEnvironment(
@@ -793,6 +800,16 @@ function parseSessionLifetime(
         `${field} must be an integer from 1 through ${maximumSessionLifetimeHours}.`,
       )),
   );
+}
+
+/** Parse the document limits for any Node server entry point. */
+export function parseDocumentLimits(
+  environment: NodeJS.ProcessEnv,
+): Effect.Effect<DocumentLimits, RuntimeConfigurationError> {
+  return Effect.fromResult(readDocumentLimits(environment, defaultDocumentLimits))
+    .pipe(
+      Effect.catch(({field, message}) => invalidValue(field, message)),
+    );
 }
 
 function parsePostgresMaxConnections(

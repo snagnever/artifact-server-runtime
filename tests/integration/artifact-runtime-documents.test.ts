@@ -149,7 +149,7 @@ test("RTM-003: a Postgres database from before the document tables keeps its dec
         DROP CONSTRAINT actions_action_check,
         ADD CONSTRAINT actions_action_check
           CHECK (action <> 'delete_runtime_document');
-      DELETE FROM artifact_server_postgres_migrations WHERE migration_id = 16;
+      DELETE FROM artifact_server_postgres_migrations WHERE migration_id >= 16;
     END $$`);
     const migrated = await PostgresDatabase.open({
       maxConnections: 1,
@@ -159,6 +159,40 @@ test("RTM-003: a Postgres database from before the document tables keeps its dec
     expect(await fixture.set(reader, "board", "first", {})).toMatchObject({revision: 1});
     expect(await fixture.delete(owner, "board", "first")).toEqual({existed: true});
     expect(await fixture.usage(owner)).toMatchObject({documentBytes: 0, documentCount: 0});
+  } finally {
+    await fixture.close();
+  }
+});
+
+test("RTM-004: a visitor of a Postgres database from before the consent columns keeps its ID and has not answered", async () => {
+  const owner = browserPerson("consent-owner");
+  const storage = await openStorage();
+  const fixture = await ArtifactDataFixture.start(owner, {}, async () => storage);
+  try {
+    await fixture.declare(owner, {
+      data: {collections: {board: {read: "member", write: "member"}}},
+      version: 1,
+    });
+    await fixture.set(owner, "board", "first", {});
+    const visitors = () => storage.rows("SELECT visitor_id FROM artifact_visitors");
+    const before = await visitors();
+    expect(before).toHaveLength(1);
+    await storage.execute(`DO $$ BEGIN
+      ALTER TABLE artifact_visitors
+        DROP COLUMN consent_answered_at,
+        DROP COLUMN consent_granted,
+        DROP COLUMN consent_declaration_hash;
+      DELETE FROM artifact_server_postgres_migrations WHERE migration_id >= 17;
+    END $$`);
+    const migrated = await PostgresDatabase.open({
+      maxConnections: 1,
+      url: Redacted.make(storage.databaseUrl),
+    }, "apply");
+    await migrated.close();
+    expect(await fixture.consent(owner)).toBe("required");
+    expect(await fixture.answer(owner, true)).toMatchObject({consent: "granted"});
+    expect(await fixture.set(owner, "board", "second", {})).toMatchObject({revision: 2});
+    expect(await visitors()).toEqual(before);
   } finally {
     await fixture.close();
   }

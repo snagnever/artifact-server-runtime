@@ -52,6 +52,12 @@ export const artifactDocumentUsageRowSchema = z.object({
   documentCount: z.coerce.number().int().nonnegative(),
 });
 
+/** Validates a stored answer. SQLite and D1 keep a Boolean as 0 or 1. */
+export const documentConsentRowSchema = z.object({
+  declarationHash: z.string(),
+  granted: z.coerce.boolean(),
+});
+
 /** Convert one stored row into a document. */
 export function storedDocumentFromRow(
   row: z.infer<typeof artifactDocumentRowSchema>,

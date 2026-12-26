@@ -609,12 +609,18 @@ export function createApplicationLayer(
   const documentLimits = adapters.documentLimits ?? defaultDocumentLimits;
   const runtimeDependencies: ArtifactRuntimeDependencies = {
     clock,
+    ids: adapters.ids,
     limits: documentLimits,
     repository: {
       changeRuntime: (command) =>
         Effect.tryPromise({
           try: () => adapters.repository.changeRuntime(command),
           catch: classifyChangeRuntimeFailure,
+        }),
+      findConsent: (artifactId, principalId) =>
+        Effect.tryPromise({
+          try: () => adapters.documents.findConsent(artifactId, principalId),
+          catch: (cause) => repositoryFailure("findArtifactConsent", cause),
         }),
       findDocumentUsage: (artifactId) =>
         Effect.tryPromise({
@@ -626,6 +632,11 @@ export function createApplicationLayer(
         Effect.tryPromise({
           try: () => adapters.repository.findRuntime(projectId, artifactId),
           catch: (cause) => repositoryFailure("findArtifactRuntime", cause),
+        }),
+      recordConsent: (command) =>
+        Effect.tryPromise({
+          try: () => adapters.documents.recordConsent(command),
+          catch: (cause) => repositoryFailure("recordArtifactConsent", cause),
         }),
     },
   };

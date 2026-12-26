@@ -818,6 +818,19 @@ const addArtifactDocuments = Effect.gen(function*() {
   for (const statement of statements) yield* sql.unsafe(statement);
 });
 
+/** Store the last answer of each visitor to a declaration. */
+const addArtifactConsent = Effect.gen(function*() {
+  const sql = yield* SqlClient;
+  yield* sql.unsafe(`ALTER TABLE artifact_visitors
+    ADD COLUMN consent_declaration_hash TEXT,
+    ADD COLUMN consent_granted BOOLEAN,
+    ADD COLUMN consent_answered_at TEXT,
+    ADD CONSTRAINT artifact_visitors_consent CHECK (
+      (consent_declaration_hash IS NULL) = (consent_granted IS NULL)
+      AND (consent_declaration_hash IS NULL) = (consent_answered_at IS NULL)
+    )`);
+});
+
 const migrationLoader = Migrator.fromRecord({
   "0001_initial_shared_schema": initialSchema,
   "0002_project_scoped_artifacts": addProjectScope,
@@ -835,10 +848,11 @@ const migrationLoader = Migrator.fromRecord({
   "0014_artifact_owner": addArtifactOwner,
   "0015_artifact_runtime": addArtifactRuntime,
   "0016_artifact_documents": addArtifactDocuments,
+  "0017_artifact_consent": addArtifactConsent,
 });
 
 /** Schema revision required by this Artifact Server build. */
-export const requiredPostgresSchemaVersion = 16;
+export const requiredPostgresSchemaVersion = 17;
 
 /** Migration compatibility observed without changing Postgres. */
 export interface PostgresMigrationStatus {
@@ -941,6 +955,9 @@ export const readPostgresMigrationStatus = Effect.gen(function*() {
   }, {
     migration_id: 16,
     name: "artifact_documents",
+  }, {
+    migration_id: 17,
+    name: "artifact_consent",
   }] as const;
   const observedRequiredHistory = rows.filter(
     (row) => row.migration_id <= requiredPostgresSchemaVersion,

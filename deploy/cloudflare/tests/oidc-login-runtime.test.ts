@@ -205,7 +205,7 @@ describe("Cloudflare Worker browser-login provider", () => {
     }
   }, 120_000);
 
-  it("fails runtime initialization when the session lifetime is out of range or malformed", async () => {
+  it("fails runtime initialization when the session lifetime or a document limit is out of range or malformed", async () => {
     const validLogin = {
       ARTIFACT_SERVER_OIDC_CLIENT_ID: clientId,
       ARTIFACT_SERVER_OIDC_ISSUER: issuerOrigin,
@@ -225,16 +225,17 @@ describe("Cloudflare Worker browser-login provider", () => {
       await rm(accepted, {force: true, recursive: true});
     }
 
-    await expectSessionLifetimeRefused("721");
-    await expectSessionLifetimeRefused("12h");
+    await expectRefused({ARTIFACT_SERVER_SESSION_LIFETIME_HOURS: "721"});
+    await expectRefused({ARTIFACT_SERVER_SESSION_LIFETIME_HOURS: "12h"});
+    await expectRefused({ARTIFACT_SERVER_DOCUMENT_SIZE_LIMIT_BYTES: "262145"});
 
-    async function expectSessionLifetimeRefused(hours: string): Promise<void> {
+    async function expectRefused(setting: Record<string, string>): Promise<void> {
       const directory = await mkdtemp(
         join(tmpdir(), "artifact-server-session-invalid-"),
       );
       const worker = await startWorker(directory, {
         ...validLogin,
-        ARTIFACT_SERVER_SESSION_LIFETIME_HOURS: hours,
+        ...setting,
       });
       try {
         const started = await worker.fetch(`${origin}/auth/login`, {

@@ -12,6 +12,7 @@ import {
   artifactDocumentUsageRowSchema,
   documentAddressValues,
   documentAreaColumns,
+  documentConsentRowSchema,
   documentPageFromRows,
   documentRevisionRowSchema,
   quotaFailure,
@@ -152,6 +153,16 @@ export function createD1ArtifactDataRepository(
         : [deletionActionStatement(database, command, command.action), deletion]);
       return results.at(-1)?.results.length === 1;
     },
+    findConsent: async (artifactId, principalId) =>
+      documentConsentRowSchema.nullable().parse(
+        await database.prepare(`
+          SELECT consent_declaration_hash AS declarationHash,
+            consent_granted AS granted
+          FROM artifact_visitors
+          WHERE artifact_id = ? AND principal_id = ?
+            AND consent_declaration_hash IS NOT NULL
+        `).bind(artifactId, principalId).first(),
+      ),
     findDocument: async (address: DocumentAddress) => {
       const row = artifactDocumentRowSchema.nullable().parse(
         await database.prepare(`
@@ -235,6 +246,31 @@ export function createD1ArtifactDataRepository(
       } catch (cause) {
         throw quotaFailure(cause, command.limits) ?? cause;
       }
+    },
+    recordConsent: async (command) => {
+      const {results} = await database.prepare(`
+        INSERT INTO artifact_visitors (
+          artifact_id, principal_id, visitor_id, created_at,
+          consent_declaration_hash, consent_granted, consent_answered_at
+        )
+        SELECT artifact_id, ?, ?, ?, declaration_hash, ?, ?
+        FROM artifact_runtime
+        WHERE artifact_id = ? AND declaration_hash = ?
+        ON CONFLICT (artifact_id, principal_id) DO UPDATE SET
+          consent_declaration_hash = excluded.consent_declaration_hash,
+          consent_granted = excluded.consent_granted,
+          consent_answered_at = excluded.consent_answered_at
+        RETURNING principal_id
+      `).bind(
+        command.principalId,
+        command.visitorId,
+        command.answeredAt,
+        command.granted ? 1 : 0,
+        command.answeredAt,
+        command.artifactId,
+        command.declarationHash,
+      ).all();
+      return results.length === 1;
     },
   };
 }

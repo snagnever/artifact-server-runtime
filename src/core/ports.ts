@@ -1,6 +1,7 @@
 import type {
   DocumentAddress,
   DocumentArea,
+  DocumentConsent,
   DocumentLimits,
   DocumentUsage,
   StoredDocument,
@@ -812,6 +813,15 @@ export interface DeleteArtifactDocument {
   readonly projectId: string;
 }
 
+/** Values used to store the answer of one person to the current declaration. */
+export interface RecordDocumentConsent extends DocumentConsent {
+  readonly answeredAt: string;
+  readonly artifactId: string;
+  readonly principalId: string;
+  /** The visitor ID to store if the principal has none in this artifact. */
+  readonly visitorId: string;
+}
+
 /** Persistent capabilities required by the documents of artifacts. */
 export interface ArtifactDataRepository {
   countDocuments(area: DocumentArea): Promise<readonly ArtifactDocumentCount[]>;
@@ -820,6 +830,10 @@ export interface ArtifactDataRepository {
    * the declaration changed after the caller read them.
    */
   deleteDocument(command: DeleteArtifactDocument): Promise<boolean>;
+  findConsent(
+    artifactId: string,
+    principalId: string,
+  ): Promise<DocumentConsent | null>;
   findDocument(address: DocumentAddress): Promise<StoredDocument | null>;
   findDocumentUsage(artifactId: string): Promise<DocumentUsage>;
   listDocuments(query: ListArtifactDocuments): Promise<ArtifactDocumentPage>;
@@ -829,6 +843,11 @@ export interface ArtifactDataRepository {
    * them. Fails without a change if the write exceeds the quota.
    */
   putDocument(command: PutArtifactDocument): Promise<number | null>;
+  /**
+   * Replace the answer of one person. Returns false, and changes nothing, if
+   * the artifact no longer has the declaration that the person answered.
+   */
+  recordConsent(command: RecordDocumentConsent): Promise<boolean>;
 }
 
 /** Persistent capabilities required by private browser content sessions. */

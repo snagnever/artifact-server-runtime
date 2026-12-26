@@ -7,6 +7,8 @@ import type {
 } from "../application/authentication.js";
 import type {InteractiveIdentityProvider} from "../application/interactive-login.js";
 import type {Clock} from "../core/ports.js";
+import {defaultDocumentLimits, type DocumentLimits} from
+  "../core/artifact-data.js";
 import type {BrowserAccess} from "../core/browser-access.js";
 import type {GroupRolePolicy} from "../core/group-role-policy.js";
 import type {
@@ -90,6 +92,8 @@ export interface ExternalStorageRuntimeConfig {
   /** Defaults to password authentication through the database URL. */
   readonly databaseAuthentication?: PostgresAuthentication;
   readonly databaseUrl: Redacted.Redacted;
+  /** Limits for the documents of each artifact; absent keeps the defaults. */
+  readonly documentLimits?: DocumentLimits;
   readonly externalApiBearerVerifier?: BearerCredentialVerifier;
   readonly externalMcpBearerVerifier?: BearerCredentialVerifier;
   readonly externalMcpOAuthVerifier?: ExternalMcpBearerVerifier;
@@ -188,6 +192,7 @@ export async function createExternalStorageRuntime(
       bootstrapAdministratorEmail: config.bootstrapAdministratorEmail,
       clock: runtimeClock,
       dispatches: repository,
+      documentLimits: config.documentLimits ?? defaultDocumentLimits,
       documents: new PostgresArtifactDataRepository(
         database,
         config.installationId,

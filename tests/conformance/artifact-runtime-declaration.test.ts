@@ -26,6 +26,7 @@ const runtimeSchema = z.object({
   declarationHash: z.string().nullable(),
 }).strict();
 const runtimeStateSchema = runtimeSchema.extend({
+  consent: z.literal("not_required"),
   usage: z.object({
     documentBytes: z.number(),
     documentCount: z.number(),
@@ -35,7 +36,7 @@ const runtimeStateSchema = runtimeSchema.extend({
 }).strict();
 const runtimeChangeSchema = runtimeSchema.extend({replayed: z.boolean()}).strict();
 const artifactGetSchema = z.object({
-  runtime: runtimeStateSchema.omit({artifactId: true}).strict(),
+  runtime: runtimeStateSchema.omit({artifactId: true, consent: true}).strict(),
 }).loose();
 const actionPageSchema = z.object({
   actions: z.array(z.object({action: z.string()}).loose()),
@@ -127,6 +128,7 @@ describe("artifact runtime declaration", () => {
   test("RTM-001-B: the owner's declaration keeps its hash across versions, a restore, and a restart, and an exact retry adds no action", async () => {
     expect(await readRuntime(owner)).toEqual({
       artifactId: artifact.id,
+      consent: "not_required",
       declaration: null,
       declarationHash: null,
       usage: unusedQuota,
@@ -159,7 +161,11 @@ describe("artifact runtime declaration", () => {
         projectId: artifact.projectId,
       },
     );
-    expect(await readRuntime(member)).toEqual({...stored, usage: unusedQuota});
+    expect(await readRuntime(member)).toEqual({
+      ...stored,
+      consent: "not_required",
+      usage: unusedQuota,
+    });
     const restored = await client.api(
       owner,
       "POST",
@@ -170,12 +176,20 @@ describe("artifact runtime declaration", () => {
       },
     );
     expect(restored.status).toBe(200);
-    expect(await readRuntime(owner)).toEqual({...stored, usage: unusedQuota});
+    expect(await readRuntime(owner)).toEqual({
+      ...stored,
+      consent: "not_required",
+      usage: unusedQuota,
+    });
 
     await server.stop();
     server = await startTestServer(installation);
     client = await RestrictedAccessClient.start(server, installation);
-    expect(await readRuntime(owner)).toEqual({...stored, usage: unusedQuota});
+    expect(await readRuntime(owner)).toEqual({
+      ...stored,
+      consent: "not_required",
+      usage: unusedQuota,
+    });
 
     const mcpArguments = {
       artifactId: artifact.id,

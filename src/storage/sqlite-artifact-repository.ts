@@ -135,6 +135,7 @@ import {
 } from "../core/publishing-limits.js";
 import { createManifest } from "../manifest/create-manifest.js";
 import {
+  artifactConsentStatements,
   artifactDocumentCounterStatements,
   artifactDocumentTableStatements,
 } from "./artifact-document-schema.js";
@@ -5387,6 +5388,13 @@ export class SqliteArtifactRepository implements
       });
     }
     this.#database.exec(artifactDocumentTableStatements.join(";\n"));
+    if (
+      !this.#tableColumns("artifact_visitors").includes("consent_declaration_hash")
+    ) {
+      this.#transaction(() => {
+        this.#database.exec(artifactConsentStatements.join(";\n"));
+      });
+    }
   }
 
   #addArtifactReviewModeIfMissing(): void {
@@ -5987,6 +5995,7 @@ export class SqliteArtifactRepository implements
     table:
       | "actions"
       | "artifact_runtime"
+      | "artifact_visitors"
       | "artifacts"
       | "comment_threads"
       | "content_bootstraps"

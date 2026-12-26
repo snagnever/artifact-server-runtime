@@ -157,6 +157,39 @@ describe("artifact runtime persistence", () => {
     } finally {documents.close();}
   });
 
+  test("a visitor from a database without consent columns keeps its ID and has not answered", async () => {
+    await repository.changeRuntime({...action("before_upgrade"), runtime});
+    const earlier = new SqliteArtifactDataRepository(databasePath);
+    await earlier.putDocument(write("first"));
+    earlier.close();
+    repository.close();
+    const database = new DatabaseSync(databasePath);
+    try {
+      database.exec(`
+        ALTER TABLE artifact_visitors DROP COLUMN consent_answered_at;
+        ALTER TABLE artifact_visitors DROP COLUMN consent_granted;
+        ALTER TABLE artifact_visitors DROP COLUMN consent_declaration_hash;
+        PRAGMA user_version = 17;
+      `);
+    } finally {database.close();}
+    repository = new SqliteArtifactRepository(databasePath);
+    const documents = new SqliteArtifactDataRepository(databasePath);
+    try {
+      expect(await documents.findConsent("art_runtime", "publisher")).toBeNull();
+      const consent = {declarationHash: runtime.declarationHash, granted: true};
+      expect(await documents.recordConsent({
+        ...consent,
+        answeredAt: createdAt,
+        artifactId: "art_runtime",
+        principalId: "publisher",
+        visitorId: "vis_new",
+      })).toBe(true);
+      expect(await documents.findConsent("art_runtime", "publisher")).toEqual(consent);
+      expect(await documents.findDocument(write("first").address))
+        .toMatchObject({document: {author: "vis_publisher"}});
+    } finally {documents.close();}
+  });
+
   test("a write or deletion that another declaration allowed changes nothing", async () => {
     const documents = new SqliteArtifactDataRepository(databasePath);
     try {

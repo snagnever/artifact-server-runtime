@@ -39,6 +39,10 @@ export function createArtifactDataLayer(
         "deleteArtifactDocument",
         () => documents.deleteDocument(command),
       ),
+      findConsent: (artifactId, principalId) => storageEffect(
+        "findArtifactConsent",
+        () => documents.findConsent(artifactId, principalId),
+      ),
       findDocument: (address) => storageEffect(
         "findArtifactDocument",
         () => documents.findDocument(address),

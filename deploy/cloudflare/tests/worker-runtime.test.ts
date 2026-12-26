@@ -265,13 +265,14 @@ describe("Cloudflare Worker runtime", () => {
     expect(await (await worker.fetch(`${artifactUrl}/runtime`, {headers})).json())
       .toEqual({
         artifactId: publication.artifact.id,
+        consent: "not_required",
         declaration: null,
         declarationHash: null,
         usage: {
           documentBytes: 0,
           documentCount: 0,
           maximumDocumentBytes: 10 * 1024 * 1024,
-          maximumDocumentCount: 25_000,
+          maximumDocumentCount: 500,
         },
       });
     const actions = await worker.fetch(`${artifactUrl}/actions`, {headers});
@@ -530,6 +531,7 @@ function startWorker(persistenceDirectory: string): Promise<Unstable_DevWorker> 
       ARTIFACT_SERVER_BOOTSTRAP_ADMIN_EMAIL:
         "administrator@example.test",
       ARTIFACT_SERVER_CONTENT_DOMAIN: contentDomain,
+      ARTIFACT_SERVER_DOCUMENT_COUNT_LIMIT: "500",
       ARTIFACT_SERVER_INSTALLATION_ID: "cloudflare-runtime-test",
       ARTIFACT_SERVER_OIDC_CLIENT_ID: "cloudflare-worker-test",
       ARTIFACT_SERVER_OIDC_ISSUER: "https://identity.example.test",
