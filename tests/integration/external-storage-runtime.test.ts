@@ -728,7 +728,7 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
           "ALTER TABLE idempotency_records DROP COLUMN review_mode",
           "ALTER TABLE versions DROP COLUMN project_id CASCADE",
           "ALTER TABLE versions DROP COLUMN published_by_page",
-         "ALTER TABLE idempotency_records DROP COLUMN restricted",
+          "ALTER TABLE idempotency_records DROP COLUMN restricted",
           "ALTER TABLE artifacts DROP COLUMN restricted",
           "ALTER TABLE artifacts DROP COLUMN owner_principal_id",
           "ALTER TABLE staged_uploads DROP COLUMN grant_digest",
