@@ -34,7 +34,7 @@ An author publishes a page that keeps shared and personal JSON documents. People
 }
 ```
 
-- `version` is `1`.
+- `version` is `1`. [Runtime capabilities](./artifact-runtime-capabilities-spec.md) defines version 2, which adds capabilities and nested collection paths.
 - `data.personal` is a Boolean. Omission means `false`.
 - `data.collections` has 0 to 50 entries. A collection name matches `^[a-z][a-z0-9_-]{0,63}$`.
 - `read` and `write` are both required for each collection.
@@ -121,20 +121,26 @@ Deletion of the artifact deletes its documents, visitor IDs, consent records, an
 | Total size for each artifact | 100 MiB | 10 MiB |
 | Documents for each artifact | 25,000 | 25,000 |
 | Size of one document | 256 KiB | 256 KiB |
+| Total size for the installation | 10 GiB | 250 MiB |
+| Writes per minute for one principal in one artifact | 300 | 300 |
 
 The size of a document is the UTF-8 length of its stored JSON. Shared and personal documents use the same quota. The database checks the limits in the transaction that writes the document.
 
-The operator can change the limits with environment variables. Each value is an integer from 1 through the largest value. A server does not start with another value.
+The operator can change the limits with environment variables. Each value is an integer from 1 through the largest value, and the writes per minute are at least 50. A server does not start with another value.
 
 | Limit | Variable | Largest value |
 | --- | --- | --- |
 | Total size for each artifact | `ARTIFACT_SERVER_DOCUMENT_TOTAL_LIMIT_BYTES` | 1 TiB |
 | Documents for each artifact | `ARTIFACT_SERVER_DOCUMENT_COUNT_LIMIT` | 10,000,000 |
 | Size of one document | `ARTIFACT_SERVER_DOCUMENT_SIZE_LIMIT_BYTES` | 256 KiB |
+| Total size for the installation | `ARTIFACT_SERVER_DOCUMENT_INSTALLATION_LIMIT_BYTES` | 1 PiB |
+| Writes per minute | `ARTIFACT_SERVER_DOCUMENT_WRITES_PER_MINUTE` | 1,000,000 |
 
 The Compose package passes these variables to the server. The Helm chart and the cloud deployment programs do not set them yet.
 
 A write that exceeds a limit changes nothing. If the operator lowers a limit below the current use, reads and deletions continue to work.
+
+[Artifact runtime capabilities](./artifact-runtime-capabilities-spec.md#rate-limit-and-installation-quota) has the rules for the writes per minute and for the installation (`RTM-011`).
 
 ## Consent
 
@@ -161,6 +167,8 @@ All routes are on the application origin, under `/api/v1/artifacts/:artifactId`.
 | `PUT /data/:scope/:collection/:documentId` | Replace a document. |
 | `PATCH /data/:scope/:collection/:documentId` | Merge into a document. |
 | `DELETE /data/:scope/:collection/:documentId` | Delete a document. |
+
+`:collection` can be a nested path in version 2 of the declaration. The routes for documents accept `asRole`. See [runtime capabilities](./artifact-runtime-capabilities-spec.md#path-rules).
 
 `GET /data/:scope` returns `{collections}`, and each entry has `collection` and `documentCount`. The list of documents accepts `limit` and `cursor`, and it returns `{documents, nextCursor}`. `nextCursor` is `null` at the end of the collection.
 
@@ -191,7 +199,8 @@ The routes ignore each credential, so a signed-in person gets the same answers. 
 | `RUNTIME_NOT_DECLARED` | 404 | `not_declared` | The artifact has no declaration, or the collection or personal area is not declared. |
 | `DOCUMENT_NOT_FOUND` | 404 | `not_found` | The document does not exist. |
 | `DOCUMENT_CONFLICT` | 409 | `conflict` | `expectedRevision` does not match. |
-| `DATA_QUOTA_EXCEEDED` | 409 | `quota_exceeded` | The write exceeds the artifact quota. |
+| `DATA_QUOTA_EXCEEDED` | 409 | `quota_exceeded` | The write exceeds the quota of the artifact or of the installation. |
+| `DATA_RATE_LIMITED` | 429 | `rate_limited` | The principal made too many writes in the current minute. |
 | `DOCUMENT_TOO_LARGE` | 413 | `too_large` | The document or the batch exceeds the size limit. |
 | `TEXT_NOT_FOUND` | 409 | — | The text to replace does not occur in the field. |
 | `TEXT_NOT_UNIQUE` | 409 | — | The text to replace occurs more than once in the field. |
@@ -209,6 +218,7 @@ Other failures reach the page as `failed`, without the server message. The page 
 | `data_write` | Replace a document or merge into it. |
 | `data_batch`, `data_replace_text` | Change several documents in one transaction, or one text. See [runtime capabilities](./artifact-runtime-capabilities-spec.md#batch). |
 | `data_delete` | Delete one document. |
+| `data_rules`, `data_usage`, `data_whoami` | Describe the access, the use of the quota, and the caller. See [runtime capabilities](./artifact-runtime-capabilities-spec.md#roles-rules-and-use). |
 
 - `data_write` and `data_delete` require `expectedRevision`. `data_write` accepts `0` to create a document.
 - `data_write` requires an idempotency key. The document stores the last key and a digest of its input. An exact retry returns the original result with `replayed: true` if no later write changed the document. After a later write, the retry fails with `DOCUMENT_CONFLICT`. A key applies to the writes of one principal to one document. A write without a key, such as an HTTP write, removes the stored key.
@@ -309,7 +319,7 @@ Existing artifacts need no data migration. Backups, restores, and the Cloudflare
 
 SQLite and D1 count documents with triggers. Postgres locks the `artifact_runtime` row for each change, so writes to one artifact run one after another. D1 runs each change as one atomic batch, and each statement of the batch checks that the state is still the one that the server read. Every database sorts document IDs by their bytes.
 
-The Cloudflare recovery check reads the documents in pages. `RTM-004` adds the consent columns to `artifact_visitors`. A visitor from an earlier database keeps its visitor ID and has no answer. `RTM-005` adds the last write key and its input digest to `artifact_documents`. A document from an earlier database has no key.
+The Cloudflare recovery check reads the documents in pages. `RTM-004` adds the consent columns to `artifact_visitors`. A visitor from an earlier database keeps its visitor ID and has no answer. `RTM-005` adds the last write key and its input digest to `artifact_documents`. A document from an earlier database has no key. `RTM-009` adds `artifact_document_batches`, and `RTM-011` adds `artifact_document_write_counts`. They contain no document value.
 
 ## Conformance
 

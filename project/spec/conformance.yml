@@ -5626,7 +5626,8 @@ requirements:
       behavior: {id: RTM-010-B, description: "A page uses nested collections under a declared path pattern, and data_rules, data_usage, and data_whoami describe the access and the use for the caller."}
       failure: {id: RTM-010-F, description: "An undeclared nested path is refused, overlapping patterns are refused in the declaration, a manager with the member role gets the same refusals as a member, and a member cannot select a higher role."}
     deployments: *all
-    status: specified
+    status: implementing
+    proof_gap: RTM-010-B and RTM-010-F pass over HTTP and MCP on a local installation. The shared contract runs nested collections and their use on SQLite, Postgres, and the local D1. Chromium runs View as member in Review and a nested collection in the public viewer. Live deployments have no evidence.
     depends_on: [RTM-008, RTM-013]
     evidence: []
 
@@ -5639,7 +5640,8 @@ requirements:
       behavior: {id: RTM-011-B, description: "Writes below the limits succeed, and writes after the end of the minute succeed again on an installation with several replicas."}
       failure: {id: RTM-011-F, description: "Writes above the rate are refused on every route and tool with a retry time, one principal cannot use the rate of another, and a write above the installation quota changes no document or counter."}
     deployments: *all
-    status: specified
+    status: implementing
+    proof_gap: RTM-011-B passes on two servers with one SQLite database, and RTM-011-F passes over HTTP and MCP on a local installation. The shared contract runs the rate, its minutes, and the installation quota on SQLite, Postgres, and the local D1. A page in Chromium gets the code rate_limited. Live deployments have no evidence.
     depends_on: [RTM-003, RTM-009]
     evidence: []
 

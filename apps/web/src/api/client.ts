@@ -799,6 +799,8 @@ const documentSchema = z.object({
 /** Selects one collection of an artifact. */
 export interface CollectionTarget {
   readonly artifactId: string;
+  /** Apply the rules of a member. Null applies the role of the person. */
+  readonly asRole: "member" | null;
   readonly collection: string;
   readonly projectId: string;
   readonly scope: "personal" | "shared";
@@ -946,11 +948,17 @@ function folderPath(projectId: string, folderId?: string): string {
 }
 
 function collectionPath({artifactId, collection, scope}: CollectionTarget): string {
-  return `/api/v1/artifacts/${encodeURIComponent(artifactId)}/data/${scope}/${encodeURIComponent(collection)}`;
+  return `/api/v1/artifacts/${encodeURIComponent(artifactId)}/data/${scope}/${collection.split("/").map(encodeURIComponent).join("/")}`;
+}
+
+function documentsQuery({asRole, projectId}: CollectionTarget): string {
+  return asRole === null
+    ? projectQuery(projectId)
+    : `${projectQuery(projectId)}&asRole=${asRole}`;
 }
 
 function documentUrl(target: DocumentTarget): string {
-  return `${collectionPath(target)}/${encodeURIComponent(target.documentId)}?${projectQuery(target.projectId)}`;
+  return `${collectionPath(target)}/${encodeURIComponent(target.documentId)}?${documentsQuery(target)}`;
 }
 
 function versionAssetUrl(
@@ -1618,7 +1626,7 @@ export const api = {
     if (page.limit !== undefined) query.set("limit", String(page.limit));
     return request(
       z.object({documents: z.array(documentSchema), nextCursor: z.string().nullable()}),
-      `${collectionPath(target)}?${query}&${projectQuery(target.projectId)}`,
+      `${collectionPath(target)}?${query}&${documentsQuery(target)}`,
     );
   },
   queryDocuments: (
@@ -1626,7 +1634,7 @@ export const api = {
     {cursor, limit, orderBy, where}: QueryOptions,
   ) => request(
     z.object({documents: z.array(documentSchema), nextCursor: z.string().nullable()}),
-    `${collectionPath(target)}/query?${projectQuery(target.projectId)}`,
+    `${collectionPath(target)}/query?${documentsQuery(target)}`,
     {
       body: JSON.stringify({cursor, limit, orderBy, where}),
       headers: mutationHeaders(),

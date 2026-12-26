@@ -1,6 +1,7 @@
 import {randomBytes} from "node:crypto";
 import {readdir, readFile} from "node:fs/promises";
 import path from "node:path";
+import {setTimeout} from "node:timers/promises";
 
 import {Option, type Command} from "commander";
 import {Redacted} from "effect";
@@ -43,6 +44,10 @@ interface ImportFile {
 }
 
 const documentExtension = ".json";
+
+/** How often one batch waits for the limit of writes per minute. */
+const maximumRateWaits = 5;
+const maximumWaitSeconds = 120;
 const documentValueSchema = z.record(z.string(), z.unknown());
 const batchResponseSchema = z.object({
   results: z.array(z.object({}).loose()),
@@ -214,6 +219,8 @@ async function sendBatch(
   files: readonly ImportFile[],
   revisions: ReadonlyMap<string, number>,
 ): Promise<string | null> {
+  // The key makes a new attempt safe if the first response was lost.
+  const idempotencyKey = randomBytes(24).toString("base64url");
   const body = JSON.stringify({
     writes: files.map(({documentId, value}) => ({
       collection: options.collection,
@@ -229,8 +236,7 @@ async function sendBatch(
     headers: {
       ...authorization(connection),
       "Content-Type": "application/json",
-      // The key makes the second attempt safe if the first response was lost.
-      "Idempotency-Key": randomBytes(24).toString("base64url"),
+      "Idempotency-Key": idempotencyKey,
     },
     method: "POST",
     redirect: "error",
@@ -238,7 +244,7 @@ async function sendBatch(
   const url = dataUrl(connection, options, "batch");
   let response: Response;
   try {
-    response = await fetch(url, request).catch(() => fetch(url, request));
+    response = await sendWithinRate(url, request);
   } catch {
     return "Artifact Server could not be reached. Import again with --replace, because the server can have applied the batch.";
   }
@@ -257,6 +263,27 @@ async function sendBatch(
     ? " Use --replace to replace documents that already exist."
     : "";
   return `${code} (HTTP ${response.status}):${place} ${message}${hint}`;
+}
+
+/** Send a request again after a lost response, or when the rate allows it. */
+async function sendWithinRate(
+  url: URL,
+  request: RequestInit,
+  waits = 0,
+): Promise<Response> {
+  const response = await fetch(url, request).catch(() => fetch(url, request));
+  const seconds = Number(response.headers.get("Retry-After"));
+  if (
+    response.status !== 429 || waits === maximumRateWaits ||
+    !Number.isInteger(seconds) || seconds < 1 || seconds > maximumWaitSeconds
+  ) {
+    return response;
+  }
+  console.error(
+    `The limit of writes per minute is reached. The import continues in ${seconds} seconds.`,
+  );
+  await setTimeout(seconds * 1000);
+  return sendWithinRate(url, request, waits + 1);
 }
 
 /** Read the revision of each document that the collection already has. */

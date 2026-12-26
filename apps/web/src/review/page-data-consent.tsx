@@ -169,6 +169,24 @@ export function PageDataRequest({session}: {readonly session: PageDataSession}) 
   );
 }
 
+/** Show, outside the preview, that a manager uses the page as a member. */
+export function MemberViewNotice(
+  {session: {asMember, viewAsMember}}: {readonly session: PageDataSession},
+) {
+  if (!asMember) return null;
+  return (
+    <section aria-label="View as member" className="as-page-data as-page-data--member">
+      <p>
+        You use this page as a member. Your changes to its data are real, and
+        you remain their author.
+      </p>
+      <button className="as-button" onClick={() => viewAsMember(false)} type="button">
+        Stop viewing as member
+      </button>
+    </section>
+  );
+}
+
 const answers = {
   granted: "You allowed this page to use the data.",
   not_required: "No answer is necessary.",
@@ -178,7 +196,7 @@ const answers = {
 
 /** Show the declared data and let the person change the answer. */
 export function PageDataInspector({session}: {readonly session: PageDataSession}) {
-  const {answer, asking, error, load, pending, runtime} = session;
+  const {answer, asking, asMember, error, load, pending, runtime, viewAsMember} = session;
   const [loadError, setLoadError] = useState<Error | null>(null);
 
   useEffect(() => {
@@ -204,7 +222,7 @@ export function PageDataInspector({session}: {readonly session: PageDataSession}
     );
   }
   if (runtime === null || runtime.declaration === null) return null;
-  const {consent, declaration, emailGranted} = runtime;
+  const {consent, declaration, emailGranted, viewer} = runtime;
   const asksEmail = declaration.capabilities.profile?.email === true;
   return (
     <InspectorSection title="Data">
@@ -249,6 +267,17 @@ export function PageDataInspector({session}: {readonly session: PageDataSession}
           )}
         </div>
       )}
+      {viewer.manager && !asMember ? (
+        <div className="as-inspector-actions">
+          <button
+            className="as-button"
+            onClick={() => viewAsMember(true)}
+            type="button"
+          >
+            View as member
+          </button>
+        </div>
+      ) : null}
     </InspectorSection>
   );
 }

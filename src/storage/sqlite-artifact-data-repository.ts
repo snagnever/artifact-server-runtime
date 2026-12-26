@@ -3,6 +3,7 @@ import {DatabaseSync} from "node:sqlite";
 import type {
   DocumentAddress,
   DocumentArea,
+  CollectionUsage,
   DocumentUsage,
   StoredDocument,
   VisitorConsent,
@@ -16,7 +17,10 @@ import type {
   ArtifactDocumentCount,
   ArtifactDocumentPage,
   BatchDocumentWrite,
+  CountDocumentWrites,
   DeleteArtifactDocument,
+  DocumentQuotaLimits,
+  DocumentWriteCount,
   ListArtifactDocuments,
   PutArtifactDocument,
   RecordDocumentConsent,
@@ -35,9 +39,15 @@ import {
   documentConsentRowSchema,
   documentPageFromRows,
   documentRevisionRowSchema,
+  collectionUsageRowSchema,
+  documentWriteCountRowSchema,
+  visitorIdRowSchema,
+  installationBytesRowSchema,
+  installationQuotaFailure,
   quotaFailure,
   storedDocumentFromRow,
 } from "./artifact-document-row.js";
+import {countDocumentWritesStatement} from "./artifact-document-schema.js";
 
 const documentColumns = `
   document.collection AS collection,
@@ -104,6 +114,15 @@ export class SqliteArtifactDataRepository implements ArtifactDataRepository {
         GROUP BY collection
         ORDER BY collection
       `).all(area.artifactId, scope, owner),
+    );
+  }
+
+  async countDocumentWrites(
+    {artifactId, minute, principalId, writes}: CountDocumentWrites,
+  ): Promise<DocumentWriteCount | null> {
+    return documentWriteCountRowSchema.nullable().parse(
+      this.#database.prepare(countDocumentWritesStatement)
+        .get(principalId, minute, writes, artifactId) ?? null,
     );
   }
 
@@ -197,6 +216,35 @@ export class SqliteArtifactDataRepository implements ArtifactDataRepository {
         WHERE artifact_id = ?
       `).get(artifactId) ?? null,
     ) ?? {documentBytes: 0, documentCount: 0};
+  }
+
+  async findVisitorId(
+    artifactId: string,
+    principalId: string,
+  ): Promise<string | null> {
+    return visitorIdRowSchema.nullable().parse(
+      this.#database.prepare(`
+        SELECT visitor_id AS visitorId
+        FROM artifact_visitors
+        WHERE artifact_id = ? AND principal_id = ?
+      `).get(artifactId, principalId) ?? null,
+    )?.visitorId ?? null;
+  }
+
+  async measureCollections(artifactId: string): Promise<readonly CollectionUsage[]> {
+    return collectionUsageRowSchema.array().parse(
+      this.#database.prepare(`
+        SELECT scope, collection, count(*) AS documentCount,
+          sum(size_bytes) AS documentBytes
+        FROM artifact_documents
+        WHERE artifact_id = ?
+        GROUP BY scope, collection
+      `).all(artifactId),
+    );
+  }
+
+  async findInstallationBytes(): Promise<number> {
+    return this.#installationBytes();
   }
 
   async listAcceptedVisitors(
@@ -303,6 +351,7 @@ export class SqliteArtifactDataRepository implements ArtifactDataRepository {
       writeKey: command.writeKey,
       writtenAt: command.writtenAt,
     });
+    this.#requireInstallationSpace(command.limits);
     return revision;
   }
 
@@ -351,6 +400,7 @@ export class SqliteArtifactDataRepository implements ArtifactDataRepository {
         writtenAt: appliedAt,
       });
     }
+    if (command.writes.length > 0) this.#requireInstallationSpace(command.limits);
     this.#database.prepare(`
       INSERT INTO artifact_document_batches (
         artifact_id, principal_id, idempotency_key, input_digest,
@@ -388,6 +438,22 @@ export class SqliteArtifactDataRepository implements ArtifactDataRepository {
         `SELECT revision FROM artifact_documents WHERE ${oneDocument}`,
       ).get(...documentAddressValues(address)) ?? null,
     )?.revision ?? null;
+  }
+
+  #installationBytes(): number {
+    return installationBytesRowSchema.parse(
+      this.#database.prepare(`
+        SELECT COALESCE(sum(document_bytes), 0) AS installationBytes
+        FROM artifact_runtime
+      `).get(),
+    ).installationBytes;
+  }
+
+  /** Fail after the change, so the transaction ends without it. */
+  #requireInstallationSpace(limits: DocumentQuotaLimits): void {
+    if (this.#installationBytes() > limits.installationBytes) {
+      throw installationQuotaFailure(limits);
+    }
   }
 
   #lastRevision(artifactId: string): number {

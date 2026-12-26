@@ -48,6 +48,14 @@ A new version keeps the declaration and the documents.
   artifact link, which opens the public viewer. Both steps make data public, so
   the user must request them.
 
+- For documents that belong to a document, use version 2 with a nested path, such
+  as `boards/{board}/cards`. The page and the tools use the real ID:
+  `boards/roadmap/cards`. Give each path its own levels. A page cannot list the
+  nested collections, so the same people must be able to read the parent
+  collection `boards`, or a list of the IDs.
+- Test the levels with `data_rules` and with `asRole` `member` or `public` in
+  `data_list`.
+
 ## Write the page
 
 - Add `<script src="/.artifactserver/runtime.js"></script>` before your script.
@@ -76,6 +84,9 @@ A new version keeps the declaration and the documents.
 - Show document values with `textContent`. Other people wrote them.
 - Show a message for `error.code`, at least for `consent_required` and
   `unavailable`.
+- A person can make 300 writes per minute in an artifact by default. Save a text
+  field after a pause of the typing, not for each key. After `rate_limited`, wait
+  for the next minute.
 - Call `list` or `query` again to see changes of other people. The page receives none
   automatically.
 

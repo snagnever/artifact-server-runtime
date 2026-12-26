@@ -114,6 +114,37 @@ export const artifactDocumentBatchStatements = [
 ] as const;
 
 /**
+ * Create the write counts, unless they exist. Each principal has one row in each
+ * artifact, for the last minute with a write.
+ */
+export const artifactDocumentWriteCountStatement =
+  `CREATE TABLE IF NOT EXISTS artifact_document_write_counts (
+    artifact_id TEXT NOT NULL REFERENCES artifact_runtime(artifact_id),
+    principal_id TEXT NOT NULL,
+    minute INTEGER NOT NULL,
+    write_count INTEGER NOT NULL CHECK (write_count >= 0),
+    PRIMARY KEY (artifact_id, principal_id)
+  ) STRICT`;
+
+/**
+ * Add writes to the count of one principal. The parameters are the principal,
+ * the minute, the writes, and the artifact. If the clock of another server is
+ * less than one minute ahead, the row can already have the next minute.
+ */
+export const countDocumentWritesStatement =
+  `INSERT INTO artifact_document_write_counts AS counted (
+    artifact_id, principal_id, minute, write_count
+  )
+  SELECT artifact_id, ?, ?, ? FROM artifact_runtime WHERE artifact_id = ?
+  ON CONFLICT (artifact_id, principal_id) DO UPDATE SET
+    minute = CASE WHEN counted.minute = excluded.minute + 1
+      THEN counted.minute ELSE excluded.minute END,
+    write_count = excluded.write_count + CASE
+      WHEN counted.minute IN (excluded.minute, excluded.minute + 1)
+      THEN counted.write_count ELSE 0 END
+  RETURNING minute, write_count AS writes`;
+
+/**
  * Add the idempotency key of the last write of each document. Run these
  * statements in one transaction, and only if the table `artifact_documents` has
  * no `last_write_key` column.

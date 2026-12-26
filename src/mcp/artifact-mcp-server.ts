@@ -135,10 +135,12 @@ import {
   publicationSummary,
   publishedVersionProjection,
   publishedVersionSchema,
+  selectableRoleSchema,
   tagSchema,
   versionIdSchema,
   versionRecordSchema,
 } from "./artifact-tool-schemas.js";
+import {registerArtifactDataTools} from "./artifact-data-tools.js";
 import {
   registerArtifactFileTools,
   storedFileCapability,
@@ -192,7 +194,7 @@ const runtimeCollectionSchema = z.object({
 }).strict();
 const runtimeDataSchema = z.object({
   collections: z.record(z.string(), runtimeCollectionSchema).describe(
-    `At most ${maximumRuntimeCollections} shared collections by name. A name starts with a lowercase letter and has up to 64 lowercase letters, digits, "_", and "-".`,
+    `At most ${maximumRuntimeCollections} shared collections by name. A name starts with a lowercase letter and has up to 64 lowercase letters, digits, "_", and "-". Version 2 also accepts a nested path of 2 or 3 names with a name in braces between them, such as boards/{board}/cards. The braces match the ID of each document. A rule does not apply to the paths below it.`,
   ),
   personal: z.boolean().exactOptional().describe(
     "Whether each signed-in reader has a personal area. The default is false.",
@@ -256,13 +258,14 @@ const documentScopeSchema = z.enum(documentScopes).describe(
 );
 const documentTargetSchema = z.object({
   artifactId: artifactIdSchema,
+  asRole: selectableRoleSchema,
   projectId: optionalProjectIdSchema,
   scope: documentScopeSchema,
 });
 // The data service is the single authority for names, values, and page sizes.
 const oneDocumentSchema = documentTargetSchema.extend({
   collection: z.string().describe(
-    "The name of a collection. The declaration names the shared collections. A personal collection needs no declaration of its name.",
+    "The name of a collection, or a nested path with the ID of a document between the names, such as boards/roadmap/cards. The declaration names the shared collections. A personal collection needs no declaration of its name.",
   ),
   documentId: z.string().describe(
     "The ID of the document. You choose it for a new document: a letter or a digit, then letters, digits, or . _ : @ -, up to 128 characters.",
@@ -1512,6 +1515,7 @@ export function createArtifactMcpServer(
   };
   registerArtifactTextTools(toolGroup);
   registerArtifactFileTools(toolGroup);
+  registerArtifactDataTools(toolGroup);
   registerArtifactLibraryTools(toolGroup);
 
   registerNudgedTool(
@@ -1821,13 +1825,14 @@ export function createArtifactMcpServer(
       }).strict(),
       annotations: destructiveWriteAnnotations,
     },
-    async ({artifactId, idempotencyKey, projectId, ...write}) =>
+    async ({artifactId, asRole, idempotencyKey, projectId, ...write}) =>
       toolResult(async () => {
         const {appliedAt, replayed, results} = await runMcpApplicationEffect(
           dependencies,
           ArtifactDataService.use((data) =>
             data.applyBatch({
               artifactId,
+              asRole,
               idempotencyKey,
               principal: identity.principal,
               projectId,
@@ -2881,12 +2886,13 @@ function capabilities(
           "await shared(collection).set(id, value, {expectedRevision}) and .merge(id, value, {expectedRevision}) return {id, collection, revision, updatedAt}; both create a missing document; expectedRevision is optional, and 0 means that the document must not exist",
           "await shared(collection).delete(id, {expectedRevision}) returns {existed}",
           "personal(collection) has the same methods for the person's own documents",
+          "collection can be a nested path with a document ID between the names, such as shared(`boards/${boardId}/cards`), if a version 2 declaration names boards/{board}/cards",
           "await window.artifactServer.capabilities() returns an array with the names of the declared capabilities that work in this place, such as [\"downloads\"]; it asks no question, and the public viewer returns only the capabilities with publicViewer true; artifactRuntime.capabilities describes the calls of each one",
         ],
         rules: [
           "Load the script before the script of the page. It works in Review and in the public viewer, for an artifact with a runtime declaration.",
           "A person without an account can read collections with read access public. Give the artifact a public link and share links.artifact, which opens the public viewer. There, whoami works, and list, query, and get work for public collections; query fails with too_large for a large collection. Each other request for documents, and each capability with publicViewer false, fails with access_denied, so show the controls that write only if visitorId is not null. links.version opens the page without documents. Call artifact_set_runtime immediately after you publish, because a page without a declaration gets unavailable.",
-          "Every value is a JSON object. A failed promise has the reason in error.code: consent_required, declined, unavailable, not_declared, access_denied, not_found, conflict, quota_exceeded, too_large, invalid_request, or failed.",
+          "Every value is a JSON object. A failed promise has the reason in error.code: consent_required, declined, unavailable, not_declared, access_denied, not_found, conflict, quota_exceeded, rate_limited, too_large, invalid_request, or failed.",
           "Review asks each person one time for the whole declaration, at the first request for documents or for a capability, and the request waits for the answer. A capability with a confirmation then also asks for each action. After a refusal, requests fail with consent_required until the person allows the data in the Details panel of Review, so show a message for that code.",
           "In a collection with write access author, any reader can create a document with any free ID. For one document per person, use visitorId as the ID, and count only documents where id equals author.",
           "The page can use inline scripts and styles. It can load scripts, styles, images, fonts, and media only from its own published files, and images, fonts, and media also from data: and blob:.",

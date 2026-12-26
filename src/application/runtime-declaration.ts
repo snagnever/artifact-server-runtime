@@ -13,13 +13,15 @@ import {
   runtimeReadLevels,
   runtimeWriteLevels,
 } from "../core/artifact-runtime.js";
+import {
+  collectionLevel,
+  collectionNamePattern,
+  declaredPathPattern,
+} from "../core/collection-path.js";
 import {InvalidRuntimeDeclaration} from "../core/errors.js";
 
 /** The most shared collections one declaration can name. */
 export const maximumRuntimeCollections = 50;
-
-/** The names that shared and personal collections can have. */
-export const runtimeCollectionName = /^[a-z][a-z0-9_-]{0,63}$/u;
 
 const maximumReportedPathLength = 200;
 
@@ -34,24 +36,30 @@ export const availableCapabilities = [
 /** The capabilities that also work for a person without an account. */
 export const publicViewerCapabilities: readonly RuntimeCapabilityName[] = ["downloads"];
 
-const dataSchema = Schema.Struct({
+const collectionAccessSchema = Schema.Struct({
+  read: Schema.Literals([
+    runtimeReadLevels.public,
+    runtimeReadLevels.member,
+    runtimeReadLevels.manager,
+  ]),
+  write: Schema.Literals([
+    runtimeWriteLevels.member,
+    runtimeWriteLevels.author,
+    runtimeWriteLevels.manager,
+  ]),
+});
+
+/** Version 1 has names only. Version 2 also has nested paths. */
+const dataSchemaFor = (collectionPattern: RegExp) => Schema.Struct({
   collections: Schema.Record(
-    Schema.String.check(Schema.isPattern(runtimeCollectionName)),
-    Schema.Struct({
-      read: Schema.Literals([
-        runtimeReadLevels.public,
-        runtimeReadLevels.member,
-        runtimeReadLevels.manager,
-      ]),
-      write: Schema.Literals([
-        runtimeWriteLevels.member,
-        runtimeWriteLevels.author,
-        runtimeWriteLevels.manager,
-      ]),
-    }),
+    Schema.String.check(Schema.isPattern(collectionPattern)),
+    collectionAccessSchema,
   ),
   personal: Schema.optionalKey(Schema.Boolean),
 });
+const namedDataSchema = dataSchemaFor(collectionNamePattern);
+const nestedDataSchema = dataSchemaFor(declaredPathPattern);
+type DeclaredData = typeof nestedDataSchema.Type;
 
 // An empty structure would accept each field.
 const noSettings = Schema.Record(Schema.String, Schema.Never);
@@ -79,13 +87,13 @@ const capabilitiesSchema = Schema.Struct({
 });
 
 const decodeVersion1 = Schema.decodeUnknownEffect(
-  Schema.Struct({data: dataSchema, version: Schema.Literal(1)}),
+  Schema.Struct({data: namedDataSchema, version: Schema.Literal(1)}),
   {onExcessProperty: "error"},
 );
 const decodeVersion2 = Schema.decodeUnknownEffect(
   Schema.Struct({
     capabilities: Schema.optionalKey(capabilitiesSchema),
-    data: Schema.optionalKey(dataSchema),
+    data: Schema.optionalKey(nestedDataSchema),
     version: Schema.Literal(2),
   }),
   {onExcessProperty: "error"},
@@ -106,10 +114,14 @@ export const parseRuntimeDeclaration = Effect.fn("parseRuntimeDeclaration")(
       candidate.version === 2;
     const declaration = isVersion2
       ? canonicalVersion2(
-        yield* decodeVersion2(candidate).pipe(Effect.mapError(invalidDeclaration)),
+        yield* decodeVersion2(candidate).pipe(
+          Effect.mapError(invalidDeclaration(declaredPathPattern)),
+        ),
       )
       : canonicalVersion1(
-        yield* decodeVersion1(candidate).pipe(Effect.mapError(invalidDeclaration)),
+        yield* decodeVersion1(candidate).pipe(
+          Effect.mapError(invalidDeclaration(collectionNamePattern)),
+        ),
       );
     if (
       Object.keys(declaration.data.collections).length > maximumRuntimeCollections
@@ -117,6 +129,13 @@ export const parseRuntimeDeclaration = Effect.fn("parseRuntimeDeclaration")(
       return yield* new InvalidRuntimeDeclaration({
         message:
           `A runtime declaration can have at most ${maximumRuntimeCollections} collections.`,
+      });
+    }
+    const overlap = findOverlap(Object.keys(declaration.data.collections));
+    if (overlap !== null) {
+      return yield* new InvalidRuntimeDeclaration({
+        message:
+          `The runtime declaration is not valid: "${overlap.path}" and "${overlap.earlier}" name the same collections.`,
       });
     }
     return {
@@ -128,16 +147,30 @@ export const parseRuntimeDeclaration = Effect.fn("parseRuntimeDeclaration")(
   },
 );
 
+/** Find two paths that differ only in the names between their braces. */
+function findOverlap(
+  paths: readonly string[],
+): {readonly earlier: string; readonly path: string} | null {
+  const levels = new Map<string, string>();
+  for (const path of paths) {
+    const level = collectionLevel(path);
+    const earlier = levels.get(level);
+    if (earlier !== undefined) return {earlier, path};
+    levels.set(level, path);
+  }
+  return null;
+}
+
 /** Version 1 must keep this form, because each stored answer names its hash. */
 function canonicalVersion1(
-  {data}: {readonly data: typeof dataSchema.Type},
+  {data}: {readonly data: DeclaredData},
 ): RuntimeDeclaration {
   return {data: canonicalData(data), version: 1};
 }
 
 function canonicalVersion2({capabilities, data}: {
   readonly capabilities?: typeof capabilitiesSchema.Type;
-  readonly data?: typeof dataSchema.Type;
+  readonly data?: DeclaredData;
 }): RuntimeDeclaration {
   return {
     capabilities: canonicalCapabilities(capabilities ?? {}),
@@ -148,7 +181,7 @@ function canonicalVersion2({capabilities, data}: {
 
 /** Build the data with sorted keys at each level. */
 function canonicalData(
-  {collections, personal}: typeof dataSchema.Type,
+  {collections, personal}: DeclaredData,
 ): RuntimeData {
   return {
     collections: Object.fromEntries(
@@ -180,15 +213,16 @@ function canonicalCapabilities(
   return capabilities;
 }
 
-function invalidDeclaration(
+const invalidDeclaration = (collectionPattern: RegExp) => (
   {issue}: {readonly issue: SchemaIssue.Issue},
-): InvalidRuntimeDeclaration {
+): InvalidRuntimeDeclaration => {
   const first = formatIssue(issue).issues.at(0);
   const path = (first?.path ?? []).map(String);
   const location = path.join(".").slice(0, maximumReportedPathLength);
   // A collection name that fails the pattern is reported as an excess property.
   const invalidName = path.length === 3 && path[1] === "collections" &&
-    !runtimeCollectionName.test(path[2] ?? "");
+    !collectionPattern.test(path[2] ?? "");
+  const nestedInVersion1 = invalidName && declaredPathPattern.test(path[2] ?? "");
   const [section, capability = ""] = path;
   const unknownCapability = section === "capabilities" && path.length === 2 &&
     !availableCapabilities.some((name) => name === capability);
@@ -196,12 +230,14 @@ function invalidDeclaration(
     ? "Only version 2 can name capabilities"
     : unknownCapability
     ? `This server does not have this capability. It has: ${availableCapabilities.join(", ")}`
+    : nestedInVersion1
+    ? "Only version 2 can name nested collections"
     : invalidName
-    ? "A collection name must start with a lowercase letter and contain only lowercase letters, digits, \"_\", and \"-\", up to 64 characters"
+    ? "A collection name must start with a lowercase letter and contain only lowercase letters, digits, \"_\", and \"-\", up to 64 characters. A nested path in version 2 has 2 or 3 names with a name in braces between them, such as \"boards/{board}/cards\""
     : first?.message ?? "Expected a runtime declaration";
   return new InvalidRuntimeDeclaration({
     message: location === ""
       ? `The runtime declaration is not valid: ${reason}.`
       : `The runtime declaration is not valid at ${location}: ${reason}.`,
   });
-}
+};

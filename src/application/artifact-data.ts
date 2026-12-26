@@ -13,6 +13,16 @@ import {
   AuthorizationService,
 } from "./authorization.js";
 import {
+  collectionPermissions,
+  type DataCaller,
+  type DataRules,
+  type DataUsage,
+  describeRules,
+  describeUsage,
+  effectiveRole,
+  sharedPermissions,
+} from "./data-access.js";
+import {
   addedBytes,
   batchDigest,
   batchOperations,
@@ -21,6 +31,7 @@ import {
   type BatchWriteUsage,
   batchWriteValue,
   type DocumentBatchResult,
+  type DocumentSpace,
   documentValueBytes,
   findQuotaExcess,
   parseBatch,
@@ -28,7 +39,7 @@ import {
 } from "./document-batch.js";
 import {
   mergeDocumentValue,
-  parseCollectionName,
+  parseCollectionPath,
   parseDocumentId,
   parseDocumentValue,
 } from "./document-input.js";
@@ -45,7 +56,10 @@ import {
 import {
   type ArtifactDocument,
   type CollectionPermissions,
+  type CollectionUsage,
   consentStates,
+  type DataRole,
+  dataRoles,
   type DocumentAddress,
   type DocumentArea,
   type DocumentLimits,
@@ -56,17 +70,10 @@ import {
   type DocumentUsage,
   type DocumentValue,
   type DocumentWriteKey,
-  personalAreaPermissions,
-  sharedCollectionPermissions,
   type StoredDocument,
 } from "../core/artifact-data.js";
-import {
-  type ArtifactRuntime,
-  managesArtifactRuntime,
-  type RuntimeCollectionAccess,
-  type RuntimeDeclaration,
-  runtimeReadLevels,
-} from "../core/artifact-runtime.js";
+import type {ArtifactRuntime} from "../core/artifact-runtime.js";
+import {declaredCollections} from "../core/collection-path.js";
 import {
   ArtifactNotFound,
   type ArtifactRepositoryFailure,
@@ -74,6 +81,7 @@ import {
   ConsentRequired,
   DataAccessDenied,
   type DataQuotaExceeded,
+  DataRateLimited,
   DocumentConflict,
   DocumentNotFound,
   DocumentTooLarge,
@@ -95,7 +103,9 @@ import type {
   ApplyDocumentBatch,
   ArtifactDocumentCount,
   ArtifactDocumentPage,
+  CountDocumentWrites,
   DeleteArtifactDocument,
+  DocumentWriteCount,
   IdGenerator,
   ListArtifactDocuments,
   PutArtifactDocument,
@@ -123,9 +133,10 @@ const maximumPublicQueryReads = 4;
 const maximumAttempts = 8;
 const firstPauseMilliseconds = 5;
 
-interface ArtifactSelection {
+const millisecondsPerMinute = 60_000;
+
+interface ArtifactSelection extends DataCaller {
   readonly artifactId: string;
-  readonly principal: Principal;
   readonly projectId: string | null;
 }
 
@@ -217,6 +228,19 @@ export interface WriteDocumentCommand extends ChangeDocumentCommand {
   readonly value: Schema.Json;
 }
 
+/** Selects one artifact for a question about the caller's own access. */
+export type DescribeDataCommand = ArtifactSelection;
+
+/** Who the caller is for one artifact. */
+export interface DataIdentity {
+  readonly role: DataRole;
+  /**
+   * The author of the documents that the caller creates. Null until the caller
+   * writes a document or answers a declaration.
+   */
+  readonly visitorId: string | null;
+}
+
 /** One page of documents. */
 export interface DocumentPage {
   readonly documents: readonly ArtifactDocument[];
@@ -254,6 +278,9 @@ export interface ArtifactDataDependencies {
     readonly countDocuments: (
       area: DocumentArea,
     ) => Effect.Effect<readonly ArtifactDocumentCount[], ArtifactRepositoryFailure>;
+    readonly countDocumentWrites: (
+      command: CountDocumentWrites,
+    ) => Effect.Effect<DocumentWriteCount | null, ArtifactRepositoryFailure>;
     readonly deleteDocument: (
       command: DeleteArtifactDocument,
     ) => Effect.Effect<boolean, ArtifactRepositoryFailure>;
@@ -272,13 +299,24 @@ export interface ArtifactDataDependencies {
     readonly findDocumentUsage: (
       artifactId: string,
     ) => Effect.Effect<DocumentUsage, ArtifactRepositoryFailure>;
+    readonly findInstallationBytes: () => Effect.Effect<
+      number,
+      ArtifactRepositoryFailure
+    >;
     readonly findRuntime: (
       projectId: string,
       artifactId: string,
     ) => Effect.Effect<ArtifactRuntime, ArtifactRepositoryFailure>;
+    readonly findVisitorId: (
+      artifactId: string,
+      principalId: string,
+    ) => Effect.Effect<string | null, ArtifactRepositoryFailure>;
     readonly listDocuments: (
       query: ListArtifactDocuments,
     ) => Effect.Effect<ArtifactDocumentPage, ArtifactRepositoryFailure>;
+    readonly measureCollections: (
+      artifactId: string,
+    ) => Effect.Effect<readonly CollectionUsage[], ArtifactRepositoryFailure>;
     readonly putDocument: (
       command: PutArtifactDocument,
     ) => Effect.Effect<number | null, ArtifactRepositoryFailure | DataQuotaExceeded>;
@@ -305,7 +343,10 @@ export type PublicDataFailure =
   | RuntimeNotDeclared;
 
 /** Expected failures of a change to one document. */
-export type DocumentChangeFailure = ArtifactDataFailure | DocumentConflict;
+export type DocumentChangeFailure =
+  | ArtifactDataFailure
+  | DataRateLimited
+  | DocumentConflict;
 
 interface ArtifactDataOperations {
   /**
@@ -324,6 +365,14 @@ interface ArtifactDataOperations {
   readonly deleteDocument: (
     command: ChangeDocumentCommand,
   ) => Effect.Effect<DocumentDeletionResult, DocumentChangeFailure>;
+  /** Describe the rules of the declaration, and what the caller can do. */
+  readonly describeRules: (
+    command: DescribeDataCommand,
+  ) => Effect.Effect<DataRules, ArtifactDataFailure>;
+  /** Measure the collections that the caller can read, and name the limits. */
+  readonly describeUsage: (
+    command: DescribeDataCommand,
+  ) => Effect.Effect<DataUsage, ArtifactDataFailure>;
   readonly getDocument: (
     command: ReadDocumentCommand,
   ) => Effect.Effect<ArtifactDocument, ArtifactDataFailure | DocumentNotFound>;
@@ -331,6 +380,10 @@ interface ArtifactDataOperations {
   readonly getPublicDocument: (
     command: ReadPublicDocumentCommand,
   ) => Effect.Effect<ArtifactDocument, DocumentNotFound | PublicDataFailure>;
+  /** Tell the caller's role, and the ID that the caller has as an author. */
+  readonly identifyCaller: (
+    command: DescribeDataCommand,
+  ) => Effect.Effect<DataIdentity, ArtifactDataFailure>;
   /** List the collections that the principal can read, with their counts. */
   readonly listCollections: (
     command: ReadArtifactDataCommand,
@@ -342,10 +395,16 @@ interface ArtifactDataOperations {
   readonly listPublicDocuments: (
     command: ListPublicDocumentsCommand,
   ) => Effect.Effect<DocumentPage, InvalidPagination | PublicDataFailure>;
-  /** Filter and sort the documents of one collection. */
+  /**
+   * Filter and sort the documents of one collection. It fails with
+   * `DocumentTooLarge` only for the role `public`.
+   */
   readonly queryDocuments: (
     command: QueryDocumentsCommand,
-  ) => Effect.Effect<DocumentSelectionPage, ArtifactDataFailure | InvalidPagination>;
+  ) => Effect.Effect<
+    DocumentSelectionPage,
+    ArtifactDataFailure | DocumentTooLarge | InvalidPagination
+  >;
   /**
    * Query a public collection without an account. It fails with
    * `DocumentTooLarge` if the server must read too many documents.
@@ -408,7 +467,7 @@ function makeArtifactDataService(
   const requireReadableArtifact = Effect.fn(
     "ArtifactDataService.requireReadableArtifact",
   )(function*(
-    {artifactId, principal, projectId}: ArtifactSelection,
+    {artifactId, asRole, principal, projectId}: ArtifactSelection,
   ) {
     const project = projectId === null
       ? yield* projects.resolveActiveProject({principal, projectId})
@@ -419,12 +478,25 @@ function makeArtifactDataService(
       artifactId,
     );
     yield* authorization.requireArtifactRead(principal);
+    if (asRole === dataRoles.public) yield* requirePublicLink(artifactId);
     return {artifact, project};
+  });
+
+  /** Find an artifact for a person who has no account. */
+  const requirePublicLink = Effect.fnUntraced(function*(artifactId: string) {
+    const {artifact} = yield* visibility.requirePublicArtifact(artifactId).pipe(
+      // Without an account, an artifact that is not public does not exist.
+      Effect.catchTag("ContentSessionRequired", () =>
+        Effect.fail(new ArtifactNotFound({
+          message: "The artifact does not exist.",
+        }))),
+    );
+    return artifact;
   });
 
   const requireChangeableArtifact = Effect.fn(
     "ArtifactDataService.requireChangeableArtifact",
-  )(function*(command: ArtifactSelection) {
+  )(function*(command: ArtifactSelection, writes: number) {
     const {artifact, project} = yield* requireReadableArtifact(command);
     yield* authorization.requireDocumentWrite(command.principal);
     if (project.archivedAt !== null) {
@@ -432,16 +504,44 @@ function makeArtifactDataService(
         message: "The project is archived and cannot accept new work.",
       });
     }
+    yield* requireWriteRate(command, writes);
     return artifact;
+  });
+
+  /**
+   * Count the writes of a request, and refuse them above the limit of the
+   * minute. A write that the server refuses later also counts.
+   */
+  const requireWriteRate = Effect.fnUntraced(function*(
+    {artifactId, principal}: ArtifactSelection,
+    writes: number,
+  ) {
+    const now = DateTime.toEpochMillis(yield* dependencies.clock.now);
+    const counted = yield* repository.countDocumentWrites({
+      artifactId,
+      minute: Math.floor(now / millisecondsPerMinute),
+      principalId: principal.id,
+      writes,
+    });
+    if (counted === null || counted.writes <= limits.writesPerMinute) return;
+    const nextMinute = (counted.minute + 1) * millisecondsPerMinute;
+    const retryAfterSeconds = Math.ceil((nextMinute - now) / 1000);
+    yield* new DataRateLimited({
+      message:
+        `One person or service key can make ${limits.writesPerMinute} writes per minute in an artifact. Try again in ${retryAfterSeconds} seconds.`,
+      retryAfterSeconds,
+    });
   });
 
   /** Read the declaration, and refuse a page that the person did not accept. */
   const requireRuntime = Effect.fn("ArtifactDataService.requireRuntime")(
-    function*(principal: Principal, artifact: VisibleArtifact) {
+    function*({asRole, principal}: DataCaller, artifact: VisibleArtifact) {
       const runtime = yield* repository.findRuntime(
         artifact.projectId,
         artifact.id,
       );
+      // A person without an account reads public documents without a question.
+      if (asRole === dataRoles.public) return runtime;
       const {state} = yield* readCallerConsent(
         repository.findConsent,
         principal,
@@ -462,7 +562,7 @@ function makeArtifactDataService(
   const selectDocument = Effect.fnUntraced(function*(command: ReadDocumentCommand) {
     const address: DocumentAddress = {
       area: yield* documentArea(command),
-      collection: yield* parseCollectionName(command.collection),
+      collection: yield* parseCollectionPath(command.collection),
       documentId: yield* parseDocumentId(command.documentId),
     };
     return address;
@@ -472,7 +572,7 @@ function makeArtifactDataService(
     function*(command: ReadArtifactDataCommand) {
       const {artifact} = yield* requireReadableArtifact(command);
       const area = yield* documentArea(command);
-      const {declaration} = yield* requireRuntime(command.principal, artifact);
+      const {declaration} = yield* requireRuntime(command, artifact);
       const counts = yield* repository.countDocuments(area);
       if (command.scope === documentScopes.personal) {
         if (counts.length === 0 && declaration?.data.personal !== true) {
@@ -480,25 +580,76 @@ function makeArtifactDataService(
         }
         return counts;
       }
-      const isManager = managesArtifactRuntime(command.principal, artifact);
-      const declared = Object.keys(declaration?.data.collections ?? {});
-      const stored = new Map(
-        counts.map(({collection, documentCount}) => [collection, documentCount]),
+      const declared = declaredCollections(declaration);
+      const role = effectiveRole(command, artifact);
+      // A nested path stays out until one of its collections has a document.
+      const collections = new Map(
+        [...declared.values()]
+          .filter(({path}) => !path.includes("/"))
+          .map(({path}) => [path, 0]),
       );
-      const readable = [...new Set([...declared, ...stored.keys()])]
-        .filter((collection) =>
-          sharedCollectionPermissions(
-            declaredAccess(declaration, collection),
-            isManager,
-          ).read
-        );
+      for (const {collection, documentCount} of counts) {
+        collections.set(collection, documentCount);
+      }
+      const readable = [...collections]
+        .filter(([collection]) =>
+          sharedPermissions(collection, role, declared).read
+        )
+        .toSorted(([left], [right]) => left < right ? -1 : 1);
       if (declaration === null && readable.length === 0) {
         return yield* notDeclared(command.scope);
       }
-      return readable.toSorted().map((collection) => ({
+      return readable.map(([collection, documentCount]) => ({
         collection,
-        documentCount: stored.get(collection) ?? 0,
+        documentCount,
       }));
+    },
+  );
+
+  const findRules = Effect.fn("ArtifactDataService.describeRules")(
+    function*(command: DescribeDataCommand) {
+      const {artifact} = yield* requireReadableArtifact(command);
+      const {declaration} = yield* repository.findRuntime(
+        artifact.projectId,
+        artifact.id,
+      );
+      if (declaration === null) return yield* noDeclaration();
+      return describeRules(
+        declaration,
+        effectiveRole(command, artifact),
+        command.principal.kind !== principalKinds.service,
+      );
+    },
+  );
+
+  const findUsage = Effect.fn("ArtifactDataService.describeUsage")(
+    function*(command: DescribeDataCommand) {
+      const {artifact} = yield* requireReadableArtifact(command);
+      const {declaration} = yield* requireRuntime(command, artifact);
+      const stored = yield* repository.measureCollections(artifact.id);
+      if (declaration === null && stored.length === 0) {
+        return yield* noDeclaration();
+      }
+      return describeUsage(
+        stored,
+        declaration,
+        effectiveRole(command, artifact),
+        limits,
+      );
+    },
+  );
+
+  const identifyCaller = Effect.fn("ArtifactDataService.identifyCaller")(
+    function*(command: DescribeDataCommand) {
+      const {artifact} = yield* requireReadableArtifact(command);
+      const identity: DataIdentity = {
+        role: effectiveRole(command, artifact),
+        visitorId: yield* repository.findVisitorId(
+          artifact.id,
+          command.principal.id,
+        ),
+      };
+      return identity;
     },
   );
 
@@ -524,12 +675,12 @@ function makeArtifactDataService(
     function*(command: ListDocumentsCommand) {
       const {artifact} = yield* requireReadableArtifact(command);
       const area = yield* documentArea(command);
-      const collection = yield* parseCollectionName(command.collection);
+      const collection = yield* parseCollectionPath(command.collection);
       const page = yield* parsePageRequest(command);
       const permissions = permissionsFor(
         command,
         artifact,
-        yield* requireRuntime(command.principal, artifact),
+        yield* requireRuntime(command, artifact),
       );
       yield* requireRead(command.scope, permissions);
       const {documents, nextAfter} = yield* readPage(area, collection, page);
@@ -585,19 +736,21 @@ function makeArtifactDataService(
     function*(command: QueryDocumentsCommand) {
       const {artifact} = yield* requireReadableArtifact(command);
       const area = yield* documentArea(command);
-      const collection = yield* parseCollectionName(command.collection);
+      const collection = yield* parseCollectionPath(command.collection);
       const permissions = permissionsFor(
         command,
         artifact,
-        yield* requireRuntime(command.principal, artifact),
+        yield* requireRuntime(command, artifact),
       );
       yield* requireRead(command.scope, permissions);
       const {found, page} = yield* runQuery(
         area,
         collection,
         command,
-        Number.POSITIVE_INFINITY,
-      ).pipe(Effect.catchTag("DocumentTooLarge", Effect.die));
+        command.asRole === dataRoles.public
+          ? maximumPublicQueryReads
+          : Number.POSITIVE_INFINITY,
+      );
       if (!permissions.declared && !found) return yield* notDeclared(command.scope);
       return page;
     },
@@ -609,20 +762,19 @@ function makeArtifactDataService(
    */
   const requirePublicArea = Effect.fn("ArtifactDataService.requirePublicArea")(
     function*({artifactId, collection}: ReadPublicCollectionCommand) {
-      const {artifact} = yield* visibility.requirePublicArtifact(artifactId).pipe(
-        // Without an account, an artifact that is not public does not exist.
-        Effect.catchTag("ContentSessionRequired", () =>
-          Effect.fail(new ArtifactNotFound({
-            message: "The artifact does not exist.",
-          }))),
-      );
+      const artifact = yield* requirePublicLink(artifactId);
       const {declaration} = yield* repository.findRuntime(
         artifact.projectId,
         artifact.id,
       );
-      const access = declaredAccess(declaration, collection);
-      if (access === null) return yield* notDeclared(documentScopes.shared);
-      if (access.read !== runtimeReadLevels.public) return yield* accessDenied();
+      yield* requireRead(
+        documentScopes.shared,
+        sharedPermissions(
+          collection,
+          dataRoles.public,
+          declaredCollections(declaration),
+        ),
+      );
       const area: DocumentArea = {
         artifactId: artifact.id,
         ownerPrincipalId: null,
@@ -635,7 +787,7 @@ function makeArtifactDataService(
   const listPublicDocuments = Effect.fn(
     "ArtifactDataService.listPublicDocuments",
   )(function*(command: ListPublicDocumentsCommand) {
-    const collection = yield* parseCollectionName(command.collection);
+    const collection = yield* parseCollectionPath(command.collection);
     const page = yield* parsePageRequest(command);
     return yield* readPage(yield* requirePublicArea(command), collection, page);
   });
@@ -643,7 +795,7 @@ function makeArtifactDataService(
   const queryPublicDocuments = Effect.fn(
     "ArtifactDataService.queryPublicDocuments",
   )(function*(command: QueryPublicDocumentsCommand) {
-    const collection = yield* parseCollectionName(command.collection);
+    const collection = yield* parseCollectionPath(command.collection);
     const {page} = yield* runQuery(
       yield* requirePublicArea(command),
       collection,
@@ -655,7 +807,7 @@ function makeArtifactDataService(
 
   const getPublicDocument = Effect.fn("ArtifactDataService.getPublicDocument")(
     function*(command: ReadPublicDocumentCommand) {
-      const collection = yield* parseCollectionName(command.collection);
+      const collection = yield* parseCollectionPath(command.collection);
       const documentId = yield* parseDocumentId(command.documentId);
       const area = yield* requirePublicArea(command);
       const stored = yield* repository.findDocument({area, collection, documentId});
@@ -670,7 +822,7 @@ function makeArtifactDataService(
       const permissions = permissionsFor(
         command,
         artifact,
-        yield* requireRuntime(command.principal, artifact),
+        yield* requireRuntime(command, artifact),
       );
       yield* requireRead(command.scope, permissions);
       const stored = yield* repository.findDocument(address);
@@ -682,7 +834,7 @@ function makeArtifactDataService(
 
   const writeDocument = Effect.fn("ArtifactDataService.writeDocument")(
     function*(command: WriteDocumentCommand) {
-      const artifact = yield* requireChangeableArtifact(command);
+      const artifact = yield* requireChangeableArtifact(command, 1);
       yield* requireExpectedRevision(command);
       const address = yield* selectDocument(command);
       const value = yield* parseDocumentValue(command.value);
@@ -693,7 +845,7 @@ function makeArtifactDataService(
           inputDigest: writeInputDigest(command, value),
         };
       return yield* untilApplied(Effect.gen(function*() {
-        const runtime = yield* requireRuntime(command.principal, artifact);
+        const runtime = yield* requireRuntime(command, artifact);
         const permissions = permissionsFor(command, artifact, runtime);
         if (!permissions.declared || runtime.declarationHash === null) {
           return yield* notDeclared(command.scope);
@@ -830,15 +982,28 @@ function makeArtifactDataService(
     return {address, permissions, write} satisfies AdmittedWrite;
   });
 
+  /** Calculate the space that the two quotas leave for one artifact. */
+  const findSpace = Effect.fnUntraced(function*(artifactId: string) {
+    const usage = yield* repository.findDocumentUsage(artifactId);
+    const installationBytes = yield* repository.findInstallationBytes();
+    return {
+      bytes: Math.min(
+        limits.artifactBytes - usage.documentBytes,
+        limits.installationBytes - installationBytes,
+      ),
+      documents: limits.artifactDocuments - usage.documentCount,
+    } satisfies DocumentSpace;
+  });
+
   const applyBatch = Effect.fn("ArtifactDataService.applyBatch")(
     function*(command: ApplyBatchCommand) {
       const {artifactId, principal, writes} = command;
-      const artifact = yield* requireChangeableArtifact(command);
+      const artifact = yield* requireChangeableArtifact(command, writes.length);
       const idempotencyKey = yield* parseIdempotencyKey(command.idempotencyKey);
       yield* parseBatch(writes);
       const inputDigest = batchDigest(writes);
       return yield* untilApplied(Effect.gen(function*() {
-        const runtime = yield* requireRuntime(principal, artifact);
+        const runtime = yield* requireRuntime(command, artifact);
         const admitted = yield* Effect.forEach(writes, (write, index) =>
           admitWrite(command, artifact, runtime, write).pipe(
             Effect.mapError(rejectWrite(index)),
@@ -881,10 +1046,8 @@ function makeArtifactDataService(
           visitorId: dependencies.ids.visitorId(),
         }).pipe(
           Effect.catchTag("DataQuotaExceeded", (failure) =>
-            Effect.flatMap(repository.findDocumentUsage(artifactId), (usage) =>
-              Effect.fail(
-                rejectWrite(findQuotaExcess(prepared, usage, limits))(failure),
-              ))),
+            Effect.flatMap(findSpace(artifactId), (space) =>
+              Effect.fail(rejectWrite(findQuotaExcess(prepared, space))(failure)))),
         );
         return firstRevision === null
           ? null
@@ -896,11 +1059,11 @@ function makeArtifactDataService(
   const deleteDocument = Effect.fn("ArtifactDataService.deleteDocument")(
     function*(command: ChangeDocumentCommand) {
       const {principal} = command;
-      const artifact = yield* requireChangeableArtifact(command);
+      const artifact = yield* requireChangeableArtifact(command, 1);
       yield* requireExpectedRevision(command);
       const address = yield* selectDocument(command);
       return yield* untilApplied(Effect.gen(function*() {
-        const runtime = yield* requireRuntime(command.principal, artifact);
+        const runtime = yield* requireRuntime(command, artifact);
         const permissions = permissionsFor(command, artifact, runtime);
         if (!permissions.declared && permissions.delete === documentReach.none) {
           return yield* notDeclared(command.scope);
@@ -930,8 +1093,11 @@ function makeArtifactDataService(
   return ArtifactDataService.of({
     applyBatch,
     deleteDocument,
+    describeRules: findRules,
+    describeUsage: findUsage,
     getDocument,
     getPublicDocument,
+    identifyCaller,
     listCollections,
     listDocuments,
     listPublicDocuments,
@@ -1014,14 +1180,16 @@ function batchResult(
 
 /** Select the shared area, or the caller's own personal area. */
 const documentArea = Effect.fnUntraced(function*(
-  {artifactId, principal, scope}: ReadArtifactDataCommand,
+  {artifactId, asRole, principal, scope}: ReadArtifactDataCommand,
 ): Effect.fn.Return<DocumentArea, DataAccessDenied> {
   if (scope === documentScopes.shared) {
     return {artifactId, ownerPrincipalId: null, scope};
   }
-  if (principal.kind === principalKinds.service) {
+  if (
+    principal.kind === principalKinds.service || asRole === dataRoles.public
+  ) {
     return yield* new DataAccessDenied({
-      message: "Only a person has a personal area.",
+      message: "Only a person with an account has a personal area.",
     });
   }
   return {artifactId, ownerPrincipalId: principal.id, scope};
@@ -1032,23 +1200,11 @@ function permissionsFor(
   artifact: VisibleArtifact,
   {declaration}: ArtifactRuntime,
 ): CollectionPermissions {
-  return command.scope === documentScopes.personal
-    ? personalAreaPermissions(declaration?.data.personal ?? false)
-    : sharedCollectionPermissions(
-      declaredAccess(declaration, command.collection),
-      managesArtifactRuntime(command.principal, artifact),
-    );
-}
-
-/** A name such as `constructor` must not reach the prototype of the record. */
-function declaredAccess(
-  declaration: RuntimeDeclaration | null,
-  collection: string,
-): RuntimeCollectionAccess | null {
-  const collections = declaration?.data.collections ?? {};
-  return Object.hasOwn(collections, collection)
-    ? collections[collection] ?? null
-    : null;
+  return collectionPermissions(
+    command,
+    effectiveRole(command, artifact),
+    declaration,
+  );
 }
 
 const requireRead = Effect.fnUntraced(function*(
@@ -1172,6 +1328,12 @@ function notDeclared(scope: DocumentScope): RuntimeNotDeclared {
     message: scope === documentScopes.personal
       ? "The artifact does not declare a personal area."
       : "The artifact does not declare this shared collection.",
+  });
+}
+
+function noDeclaration(): RuntimeNotDeclared {
+  return new RuntimeNotDeclared({
+    message: "The artifact has no runtime declaration.",
   });
 }
 

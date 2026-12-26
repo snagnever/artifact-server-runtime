@@ -11,6 +11,7 @@ import {
   artifactConsentStatements,
   artifactEmailConsentStatement,
   artifactDocumentBatchStatements,
+  artifactDocumentWriteCountStatement,
   artifactDocumentWriteKeyStatements,
   artifactDocumentCounterStatements,
   artifactDocumentTableStatements,
@@ -19,7 +20,7 @@ import {artifactLibraryTableStatements} from
   "../../../src/storage/artifact-library-schema.js";
 
 /** D1 schema revision required by the Cloudflare runtime. */
-export const requiredD1SchemaVersion = 19;
+export const requiredD1SchemaVersion = 20;
 
 /** SQL literal list of every action kind the ledger accepts. */
 const actionKindList = [
@@ -1011,6 +1012,7 @@ async function addArtifactDocumentsIfMissing(database: D1Database): Promise<void
       : artifactDocumentCounterStatements),
     ...artifactDocumentTableStatements,
     ...artifactDocumentBatchStatements,
+    artifactDocumentWriteCountStatement,
     ...(hasColumn(visitorColumns, "consent_declaration_hash")
       ? []
       : artifactConsentStatements),

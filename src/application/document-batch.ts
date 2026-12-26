@@ -4,7 +4,6 @@ import {Effect, Predicate, type Schema} from "effect";
 
 import type {
   DocumentScope,
-  DocumentUsage,
   DocumentValue,
   StoredDocument,
 } from "../core/artifact-data.js";
@@ -16,7 +15,6 @@ import {
   TextNotFound,
   TextNotUnique,
 } from "../core/errors.js";
-import type {ApplyDocumentBatch} from "../core/ports.js";
 import {findPassage} from "../core/text-passage.js";
 import {
   isJsonObject,
@@ -249,17 +247,22 @@ export function addedBytes({previousBytes, sizeBytes}: BatchWriteUsage): number 
   return (sizeBytes ?? 0) - (previousBytes ?? 0);
 }
 
+/** The space that the quotas leave for the documents of one artifact. */
+export interface DocumentSpace {
+  readonly bytes: number;
+  readonly documents: number;
+}
+
 /**
- * Find the write that exceeds the quota: the first one that does not fit after
+ * Find the write that exceeds a quota: the first one that does not fit after
  * each deletion and each reduction of the batch.
  */
 export function findQuotaExcess(
   writes: readonly BatchWriteUsage[],
-  usage: DocumentUsage,
-  limits: ApplyDocumentBatch["limits"],
+  space: DocumentSpace,
 ): number {
-  let bytes = usage.documentBytes;
-  let count = usage.documentCount;
+  let bytes = 0;
+  let count = 0;
   for (const write of writes) {
     bytes += Math.min(0, addedBytes(write));
     if (write.sizeBytes === null && write.previousBytes !== null) count -= 1;
@@ -268,7 +271,7 @@ export function findQuotaExcess(
     if (write.sizeBytes === null) return false;
     bytes += Math.max(0, addedBytes(write));
     if (write.previousBytes === null) count += 1;
-    return bytes > limits.artifactBytes || count > limits.artifactDocuments;
+    return bytes > space.bytes || count > space.documents;
   });
   // Another request can release space before this calculation.
   return excess === -1

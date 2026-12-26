@@ -4,7 +4,6 @@ import {z} from "zod";
 import {
   type DocumentAddress,
   type DocumentArea,
-  type DocumentLimits,
   documentScopes,
   type StoredDocument,
 } from "../core/artifact-data.js";
@@ -12,6 +11,7 @@ import {DataQuotaExceeded} from "../core/errors.js";
 import type {
   AppliedDocumentBatch,
   ArtifactDocumentPage,
+  DocumentQuotaLimits,
 } from "../core/ports.js";
 
 const decodeExisted = Schema.decodeUnknownSync(
@@ -74,6 +74,26 @@ export const artifactDocumentCountRowSchema = z.object({
 export const artifactDocumentUsageRowSchema = z.object({
   documentBytes: z.coerce.number().int().nonnegative(),
   documentCount: z.coerce.number().int().nonnegative(),
+});
+
+/** Validates the use of one collection. */
+export const collectionUsageRowSchema = artifactDocumentUsageRowSchema.extend({
+  collection: z.string(),
+  scope: z.enum(documentScopes),
+});
+
+/** Validates the ID of one principal for an artifact. */
+export const visitorIdRowSchema = z.object({visitorId: z.string()});
+
+/** Validates the write count of one principal. */
+export const documentWriteCountRowSchema = z.object({
+  minute: z.coerce.number().int().nonnegative(),
+  writes: z.coerce.number().int().nonnegative(),
+});
+
+/** Validates the total size of the documents of an installation. */
+export const installationBytesRowSchema = z.object({
+  installationBytes: z.coerce.number().int().nonnegative(),
 });
 
 /** Validates a stored answer. SQLite and D1 keep a Boolean as 0 or 1. */
@@ -152,7 +172,7 @@ export function documentAreaColumns(area: DocumentArea) {
  */
 export function quotaFailure(
   cause: unknown,
-  limits: Pick<DocumentLimits, "artifactBytes" | "artifactDocuments">,
+  limits: DocumentQuotaLimits,
 ): DataQuotaExceeded | null {
   if (!(cause instanceof Error)) return null;
   if (cause.message.includes("artifact_runtime_document_count_quota")) {
@@ -167,4 +187,14 @@ export function quotaFailure(
     });
   }
   return quotaFailure(cause.cause, limits);
+}
+
+/** The failure of a write that the installation has no space for. */
+export function installationQuotaFailure(
+  {installationBytes}: Pick<DocumentQuotaLimits, "installationBytes">,
+): DataQuotaExceeded {
+  return new DataQuotaExceeded({
+    message:
+      `The documents of all artifacts can use at most ${installationBytes} bytes. An operator can change this limit.`,
+  });
 }
