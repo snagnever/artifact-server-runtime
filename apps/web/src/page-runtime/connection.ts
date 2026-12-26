@@ -6,6 +6,7 @@ import {
   maximumOpenRequests,
   maximumRequestBytes,
   type PageErrorCode,
+  pagePanels,
   type PageResponse,
   type PageResult,
 } from "./protocol.ts";
@@ -38,6 +39,18 @@ const pageRequestSchema = z.discriminatedUnion("operation", [
   z.object({id: requestIdSchema, operation: z.literal("whoami")}).strict(),
   z.object({id: requestIdSchema, operation: z.literal("capabilities")}).strict(),
   z.object({id: requestIdSchema, operation: z.literal("profile.me")}).strict(),
+  z.object({
+    content: z.instanceof(Blob),
+    id: requestIdSchema,
+    mediaType: z.string().max(200),
+    name: z.string().max(1_000),
+    operation: z.literal("downloads.save"),
+  }).strict(),
+  z.object({
+    id: requestIdSchema,
+    operation: z.literal("interface.open"),
+    panel: z.enum(pagePanels),
+  }).strict(),
   z.object({
     id: requestIdSchema,
     operation: z.literal("profile.find"),
@@ -172,9 +185,12 @@ export function connectPage(
   return () => port.close();
 }
 
+const attachmentSchema = z.object({content: z.instanceof(Blob)});
+
 /**
- * Reduce a cloned object to plain JSON, so that no `Map`, `Blob`, or cycle
- * reaches the request schema, and measure it.
+ * Reduce a cloned object to plain JSON, so that no `Map` or cycle reaches the
+ * request schema, and measure it. Only `content` can be a `Blob`, and only the
+ * operations that expect one accept it.
  */
 function readMessage({data}: MessageEvent<unknown>): {
   readonly content: unknown;
@@ -190,10 +206,11 @@ function readMessage({data}: MessageEvent<unknown>): {
   }
   if (text === undefined) return null;
   const content: unknown = JSON.parse(text);
-  const parsed = z.object({id: requestIdSchema}).safeParse(content);
+  const parsed = z.looseObject({id: requestIdSchema}).safeParse(content);
   if (!parsed.success) return null;
+  const attached = attachmentSchema.safeParse(data);
   return {
-    content,
+    content: attached.success ? {...parsed.data, content: attached.data.content} : content,
     id: parsed.data.id,
     tooLarge: new TextEncoder().encode(text).byteLength > maximumRequestBytes,
   };

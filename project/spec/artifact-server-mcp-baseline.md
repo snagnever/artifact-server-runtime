@@ -325,6 +325,8 @@ Start with a small, explicit tool surface:
 | `artifact_open` | Return the exact full-screen Review link and raw content link for the selected artifact and exact version when requested. The client opens them on the user's computer and prefers Review for human handoff. |
 | `artifact_create_upload` | Create an expiring upload handle, a direct-upload plan, and an upload grant for its file uploads. |
 | `artifact_commit_upload` | Verify the manifest and publish an immutable version. Return the exact-version review URL as the primary human handoff, plus stable and raw links. |
+| `artifact_publish_text` | Publish 1 to 50 text files with a total of at most 1 MiB as a new artifact or a new version, with the same result as `artifact_commit_upload`. |
+| `artifact_edit_text` | Change exact passages of one text file of the current version and publish the result as a new version. |
 | `artifact_set_visibility` | Change between account-required and public-link access when permitted. A public link opens only the current version. Warn that public copies cannot be recalled and perform the configured CDN purge when returning to account-required. |
 | `artifact_set_tags` | Replace the artifact's normalized tag set without changing its saved files. |
 | `artifact_set_review_mode` | Set whether HTML Review opens the artifact in Annotate or Interact mode, without creating a version or changing saved files. |

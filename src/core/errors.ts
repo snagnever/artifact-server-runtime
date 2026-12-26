@@ -15,12 +15,12 @@ export const errorCodes = {
   dispatchNotFound: "DISPATCH_NOT_FOUND",
   dispatchStateConflict: "DISPATCH_STATE_CONFLICT",
   documentConflict: "DOCUMENT_CONFLICT",
-  textNotFound: "TEXT_NOT_FOUND",
-  textNotUnique: "TEXT_NOT_UNIQUE",
   documentNotFound: "DOCUMENT_NOT_FOUND",
   documentTooLarge: "DOCUMENT_TOO_LARGE",
   contentBootstrapRejected: "CONTENT_BOOTSTRAP_REJECTED",
   contentNotPublic: "CONTENT_NOT_PUBLIC",
+  fileNotEditable: "FILE_NOT_EDITABLE",
+  fileNotFound: "FILE_NOT_FOUND",
   idempotencyConflict: "IDEMPOTENCY_CONFLICT",
   identityAdmissionDenied: "IDENTITY_ADMISSION_DENIED",
   identityConflict: "IDENTITY_CONFLICT",
@@ -50,6 +50,8 @@ export const errorCodes = {
   projectNotFound: "PROJECT_NOT_FOUND",
   projectSelectionRequired: "PROJECT_SELECTION_REQUIRED",
   runtimeNotDeclared: "RUNTIME_NOT_DECLARED",
+  textNotFound: "TEXT_NOT_FOUND",
+  textNotUnique: "TEXT_NOT_UNIQUE",
   uploadClosed: "UPLOAD_CLOSED",
   uploadExpired: "UPLOAD_EXPIRED",
   uploadFileNotFound: "UPLOAD_FILE_NOT_FOUND",
@@ -198,6 +200,36 @@ export class VersionNotFound extends Schema.TaggedError<VersionNotFound>()(
   messageField,
 ) {}
 
+/** The requested path does not exist in the saved version. */
+export class FileNotFound extends Schema.TaggedError<FileNotFound>()(
+  "FileNotFound",
+  messageField,
+) {}
+
+/** The file is not text, is not valid UTF-8, or is too large to edit. */
+export class FileNotEditable extends Schema.TaggedError<FileNotEditable>()(
+  "FileNotEditable",
+  messageField,
+) {}
+
+/** Text files or edits that an agent sent break a documented rule. */
+export class InvalidTextInput extends Schema.TaggedError<InvalidTextInput>()(
+  "InvalidTextInput",
+  messageField,
+) {}
+
+/** The text to replace does not occur in the file or in the field of a document. */
+export class TextNotFound extends Schema.TaggedError<TextNotFound>()(
+  "TextNotFound",
+  messageField,
+) {}
+
+/** The text to replace occurs more than once in the file or in the field. */
+export class TextNotUnique extends Schema.TaggedError<TextNotUnique>()(
+  "TextNotUnique",
+  messageField,
+) {}
+
 /** An artifact name cannot be parsed into the supported domain value. */
 export class InvalidArtifactName extends Schema.TaggedError<InvalidArtifactName>()(
   "InvalidArtifactName",
@@ -297,18 +329,6 @@ export class DataQuotaExceeded extends Schema.TaggedError<DataQuotaExceeded>()(
 /** One document exceeds the size limit. */
 export class DocumentTooLarge extends Schema.TaggedError<DocumentTooLarge>()(
   "DocumentTooLarge",
-  messageField,
-) {}
-
-/** The text to replace does not occur in the field of a document. */
-export class TextNotFound extends Schema.TaggedError<TextNotFound>()(
-  "TextNotFound",
-  messageField,
-) {}
-
-/** The text to replace occurs more than once in the field of a document. */
-export class TextNotUnique extends Schema.TaggedError<TextNotUnique>()(
-  "TextNotUnique",
   messageField,
 ) {}
 
@@ -644,8 +664,6 @@ const artifactServerFailureSchema = Schema.Union([
   DocumentNotFound,
   DocumentConflict,
   DocumentWriteRejected,
-  TextNotFound,
-  TextNotUnique,
   DataQuotaExceeded,
   DocumentTooLarge,
   InvalidIdempotencyKey,
@@ -667,6 +685,11 @@ const artifactServerFailureSchema = Schema.Union([
   UploadIncomplete,
   UploadNotFound,
   VersionNotFound,
+  FileNotFound,
+  FileNotEditable,
+  InvalidTextInput,
+  TextNotFound,
+  TextNotUnique,
   ContentNotPublic,
   InvalidLinkPath,
   LinkPathOutsideRoots,

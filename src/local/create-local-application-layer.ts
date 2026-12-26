@@ -49,6 +49,7 @@ import {
   type ArtifactRuntimeDependencies,
   ArtifactRuntimeService,
 } from "../application/artifact-runtime.js";
+import {ArtifactTextService} from "../application/artifact-text.js";
 import { AuthorizationService } from "../application/authorization.js";
 import {
   type CompareArtifactDependencies,
@@ -248,6 +249,7 @@ export function createApplicationLayer(
   | ArtifactCommentService
   | ArtifactManagementService
   | ArtifactRuntimeService
+  | ArtifactTextService
   | ArtifactVisibilityService
   | AuthorizationService
   | CompareArtifactService
@@ -1283,6 +1285,11 @@ export function createApplicationLayer(
   const comparisonLayer = CompareArtifactService.layer(
     comparisonDependencies,
   ).pipe(Layer.provideMerge(Layer.mergeAll(policyLayer, projectLayer)));
+  const textLayer = ArtifactTextService.layer({
+    blobs: comparisonDependencies.blobs,
+  }).pipe(
+    Layer.provideMerge(Layer.mergeAll(policyLayer, projectLayer, publishLayer)),
+  );
   return Layer.mergeAll(
     authenticationLayer,
     capabilityLayer,
@@ -1302,6 +1309,7 @@ export function createApplicationLayer(
     gitHistoryAccessLayer,
     projectGitHistoryLayer,
     projectLayer,
+    textLayer,
   );
 }
 

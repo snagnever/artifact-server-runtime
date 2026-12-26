@@ -1,5 +1,6 @@
 import {z} from "zod";
 
+import {PageConfirmations} from "@/page-runtime/confirmations";
 import {connectPage} from "@/page-runtime/connection";
 import {
   bridgeProtocolVersion,
@@ -7,6 +8,7 @@ import {
   refusePort,
 } from "@/page-runtime/protocol";
 
+import {downloadQuestion} from "./download-question.ts";
 import {
   performPublicly,
   type PublicArtifact,
@@ -16,7 +18,8 @@ import "./public-view.css";
 
 /*
  * The public viewer. It shows the current version of a public artifact in a
- * frame and answers its reads of public documents. It uses no session.
+ * frame, answers its reads of public documents, and saves its files after a
+ * confirmation. It uses no session.
  */
 
 const connectSchema = z.object({
@@ -39,12 +42,17 @@ const pagePermissions = [
   "allow-scripts",
 ];
 
-function showPage({id, name, pageUrl}: PublicArtifact): void {
+function showPage(artifact: PublicArtifact): void {
+  const {name, pageUrl} = artifact;
   const frame = document.createElement("iframe");
   frame.allowFullscreen = true;
   frame.sandbox.add(...pagePermissions);
   frame.title = name;
   const pageOrigin = new URL(pageUrl).origin;
+  const question = document.createElement("div");
+  const confirmations = new PageConfirmations((open) => {
+    question.replaceChildren(...open === null ? [] : [downloadQuestion(open)]);
+  });
   let closeConnection: (() => void) | null = null;
 
   // The page can open another page of the same version, which offers a new port.
@@ -57,12 +65,16 @@ function showPage({id, name, pageUrl}: PublicArtifact): void {
       return;
     }
     closeConnection?.();
-    closeConnection = connectPage(port, (request) => performPublicly(id, request));
+    confirmations.withdraw();
+    closeConnection = connectPage(
+      port,
+      (request) => performPublicly(artifact, request, confirmations),
+    );
   });
 
   frame.src = pageUrl;
   document.title = name;
-  document.body.replaceChildren(frame);
+  document.body.replaceChildren(question, frame);
 }
 
 async function start(): Promise<void> {

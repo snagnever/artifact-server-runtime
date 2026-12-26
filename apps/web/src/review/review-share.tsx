@@ -17,13 +17,22 @@ import {AgentReview} from "./review-share-agent.tsx";
 
 type ShareScreen = "access" | "agents" | "overview";
 
+/** The part of Share that a page asked Review to open. */
+export type ShareRequest = "access" | "overview";
+
 interface ReviewShareControlProps {
+  /** Hide the button for the access to the artifact. */
+  readonly accessConcealed: boolean;
   readonly canManageAccess: boolean;
+  /** Hide the Share button. A request can still open Share. */
+  readonly concealed: boolean;
   readonly details: ArtifactDetails | null;
   readonly initialMode: ReviewMode | null;
   readonly onArtifactChanged: (artifact: ArtifactDetails["artifact"]) => void;
   readonly onRefresh: () => Promise<void>;
+  readonly onRequestOpened: () => void;
   readonly principal: Principal;
+  readonly request: ShareRequest | null;
   readonly selectedPath: string | null;
   readonly selectedVersion: ArtifactVersion | null;
   readonly supportsMode: boolean;
@@ -32,8 +41,8 @@ interface ReviewShareControlProps {
 
 /** Both headers offer the same pinned Review, latest release and raw entry URLs. */
 export function ReviewShareControl({
-  canManageAccess, details, initialMode, onArtifactChanged, onRefresh, principal, selectedPath,
-  selectedVersion, supportsMode, triggerClassName,
+  accessConcealed, canManageAccess, concealed, details, initialMode, onArtifactChanged, onRefresh,
+  onRequestOpened, principal, request, selectedPath, selectedVersion, supportsMode, triggerClassName,
 }: ReviewShareControlProps) {
   const [open, setOpen] = useState(false);
   const [screen, setScreen] = useState<ShareScreen>("overview");
@@ -55,6 +64,17 @@ export function ReviewShareControl({
     }
     setOpen(next);
   };
+
+  useEffect(() => {
+    if (request === null) return;
+    onRequestOpened();
+    if (busy) return;
+    backTo.current = null;
+    setNotice(null);
+    setMode(supportsMode ? initialMode : null);
+    setScreen(request === "access" && canManageAccess ? "access" : "overview");
+    setOpen(true);
+  }, [busy, canManageAccess, initialMode, onRequestOpened, request, supportsMode]);
 
   useEffect(() => {
     if (screen === "overview") {
@@ -87,8 +107,10 @@ export function ReviewShareControl({
         render={(
           <button
             aria-label="Share"
-            className={triggerClassName}
+            aria-hidden={concealed}
+            className={concealed ? "as-share-anchor" : triggerClassName}
             disabled={details === null || selectedVersion === null}
+            tabIndex={concealed ? -1 : undefined}
             type="button"
           />
         )}
@@ -157,7 +179,7 @@ export function ReviewShareControl({
                   <section className="as-share-files">
                     <header>
                       <h3>Without comments</h3>
-                      {canManageAccess ? (
+                      {canManageAccess && !accessConcealed ? (
                         <button className="as-button" onClick={() => openScreen("access")} ref={manage} type="button">
                           Manage access
                         </button>

@@ -5474,7 +5474,8 @@ requirements:
       behavior: {id: AGT-001-B, description: "An agent creates an artifact and then a new version from text in one call each; the manifest digest equals the digest of an upload with the same files, files that the call does not name stay in the new version, and an exact retry returns the original result."}
       failure: {id: AGT-001-F, description: "A call above the size or file limit, a binary media type, an invalid path, a stale expected current-version ID, a reused key with different input, and a caller without the right to publish create no version, and no text appears in logs or action records."}
     deployments: *all
-    status: specified
+    status: implementing
+    proof_gap: AGT-001-B and AGT-001-F pass over MCP on a local installation with SQLite. A publication and its retry also pass on Postgres with two processes and on the local D1. Live deployments have no evidence.
     depends_on: [PUB-001, PUB-002, PUB-006, MAN-001, MCP-008]
     evidence: []
 
@@ -5487,7 +5488,8 @@ requirements:
       behavior: {id: AGT-002-B, description: "An agent changes two passages of a file with a byte order mark and CRLF line endings in one call, and the new version differs from the base only in those passages of that file."}
       failure: {id: AGT-002-F, description: "An absent passage, a passage that occurs twice, a binary or oversized file, an edit without a change, and a stale expected current-version ID create no version and return the documented error."}
     deployments: *all
-    status: specified
+    status: implementing
+    proof_gap: AGT-002-B and AGT-002-F pass over MCP on a local installation with SQLite. An edit and its retry also pass on Postgres with two processes and on the local D1. Live deployments have no evidence.
     depends_on: [AGT-001, EDT-001, EDT-002]
     evidence: []
 
@@ -5646,7 +5648,7 @@ requirements:
       failure: {id: RTM-013-F, description: "An unknown or unavailable capability is refused in the declaration, a call of an undeclared capability is refused by the server or Review, and three refused confirmations in a row end the use of that capability."}
     deployments: *all
     status: implementing
-    proof_gap: RTM-013-B and RTM-013-F pass in Chromium on a local installation with SQLite. The upgrade of stored answers passes on SQLite, a Postgres server, and the local D1. No available capability needs a confirmation yet, so the limit of three refusals has no test. Live deployments have no evidence.
+    proof_gap: RTM-013-B and RTM-013-F pass in Chromium on a local installation with SQLite. The upgrade of stored answers passes on SQLite, a Postgres server, and the local D1. A separate browser test proves the limit of three refusals with downloads. Live deployments have no evidence.
     depends_on: [RTM-001, RTM-004, RTM-006]
     evidence: []
 
@@ -5673,7 +5675,8 @@ requirements:
       behavior: {id: RTM-015-B, description: "A person saves a text file and a binary file with the exact bytes of the page, and a page with hidden Review buttons opens each panel."}
       failure: {id: RTM-015-F, description: "No file is saved without a confirmation, a name cannot contain a path, a file above the limit is refused, and the person can always show the Review buttons again."}
     deployments: *all
-    status: specified
+    status: implementing
+    proof_gap: RTM-015-B and RTM-015-F pass in Chromium on a local installation, and a browser test saves a file in the public viewer. Other browsers and live deployments have no evidence.
     depends_on: [RTM-013]
     evidence: []
 

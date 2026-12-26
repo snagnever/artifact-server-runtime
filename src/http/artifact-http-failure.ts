@@ -75,6 +75,7 @@ function singleFailureResponse(
     case "EmptyManifest":
     case "MissingManifestEntry":
     case "InvalidManifestFile":
+    case "InvalidTextInput":
     case "UploadedFileMismatch":
       return {code: errorCodes.invalidInput, message: failure.message, status: 422};
     case "InvalidRuntimeDeclaration":
@@ -97,10 +98,6 @@ function singleFailureResponse(
       return {code: errorCodes.dataQuotaExceeded, message: failure.message, status: 409};
     case "DocumentTooLarge":
       return {code: errorCodes.documentTooLarge, message: failure.message, status: 413};
-    case "TextNotFound":
-      return {code: errorCodes.textNotFound, message: failure.message, status: 409};
-    case "TextNotUnique":
-      return {code: errorCodes.textNotUnique, message: failure.message, status: 409};
     case "InvalidManifestPath":
       return {code: errorCodes.invalidManifestPath, message: failure.message, status: 422};
     case "IdempotencyConflict":
@@ -131,6 +128,14 @@ function singleFailureResponse(
       return {code: errorCodes.uploadNotFound, message: failure.message, status: 404};
     case "VersionNotFound":
       return {code: errorCodes.versionNotFound, message: failure.message, status: 404};
+    case "FileNotFound":
+      return {code: errorCodes.fileNotFound, message: failure.message, status: 404};
+    case "FileNotEditable":
+      return {code: errorCodes.fileNotEditable, message: failure.message, status: 422};
+    case "TextNotFound":
+      return {code: errorCodes.textNotFound, message: failure.message, status: 409};
+    case "TextNotUnique":
+      return {code: errorCodes.textNotUnique, message: failure.message, status: 409};
     case "InvalidLinkPath":
       return {code: errorCodes.invalidLinkPath, message: failure.message, status: 422};
     case "LinkPathOutsideRoots":

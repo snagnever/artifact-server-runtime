@@ -8,6 +8,7 @@ import {
   type RuntimeCapabilityName,
   type RuntimeData,
   type RuntimeDeclaration,
+  runtimePanels,
   runtimeReadLevels,
   runtimeWriteLevels,
 } from "../core/artifact-runtime.js";
@@ -24,7 +25,12 @@ const maximumReportedPathLength = 200;
 /** The capabilities that this server implements, in the order of the documentation. */
 export const availableCapabilities = [
   "profile",
+  "downloads",
+  "interface",
 ] as const satisfies readonly RuntimeCapabilityName[];
+
+/** The capabilities that also work for a person without an account. */
+export const publicViewerCapabilities: readonly RuntimeCapabilityName[] = ["downloads"];
 
 const dataSchema = Schema.Struct({
   collections: Schema.Record(
@@ -45,7 +51,18 @@ const dataSchema = Schema.Struct({
   personal: Schema.optionalKey(Schema.Boolean),
 });
 
+// An empty structure would accept each field.
+const noSettings = Schema.Record(Schema.String, Schema.Never);
+
 const capabilitiesSchema = Schema.Struct({
+  downloads: Schema.optionalKey(noSettings),
+  interface: Schema.optionalKey(Schema.Struct({
+    hide: Schema.optionalKey(Schema.Array(Schema.Literals([
+      runtimePanels.comments,
+      runtimePanels.people,
+      runtimePanels.share,
+    ]))),
+  })),
   profile: Schema.optionalKey(Schema.Struct({
     email: Schema.optionalKey(Schema.Boolean),
   })),
@@ -135,11 +152,15 @@ function canonicalData(
 
 /** Build the capabilities with sorted keys and with each default. */
 function canonicalCapabilities(
-  {profile}: typeof capabilitiesSchema.Type,
+  {downloads, interface: panels, profile}: typeof capabilitiesSchema.Type,
 ): RuntimeCapabilities {
   const capabilities: {
     -readonly [Name in RuntimeCapabilityName]?: Required<RuntimeCapabilities>[Name];
   } = {};
+  if (downloads !== undefined) capabilities.downloads = {};
+  if (panels !== undefined) {
+    capabilities.interface = {hide: [...new Set(panels.hide)].toSorted()};
+  }
   if (profile !== undefined) {
     capabilities.profile = {email: profile.email ?? false};
   }
@@ -158,7 +179,9 @@ function invalidDeclaration(
   const [section, capability = ""] = path;
   const unknownCapability = section === "capabilities" && path.length === 2 &&
     !availableCapabilities.some((name) => name === capability);
-  const reason = unknownCapability
+  const reason = section === "capabilities" && path.length === 1
+    ? "Only version 2 can name capabilities"
+    : unknownCapability
     ? `This server does not have this capability. It has: ${availableCapabilities.join(", ")}`
     : invalidName
     ? "A collection name must start with a lowercase letter and contain only lowercase letters, digits, \"_\", and \"-\", up to 64 characters"

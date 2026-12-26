@@ -4212,6 +4212,7 @@ export class PostgresArtifactRepository implements
     manifestDigest: string,
     commitTime: string,
   ): Effect.Effect<void, unknown, SqlClient> {
+    if (source.kind === "stored_files") return Effect.void;
     const installationId = this.#installationId;
     return Effect.gen({self: this}, function*() {
       const sql = yield* SqlClient;
@@ -4274,6 +4275,7 @@ export class PostgresArtifactRepository implements
     source: PublicationSource,
     versionId: string,
   ): Effect.Effect<void, unknown, SqlClient> {
+    if (source.kind === "stored_files") return Effect.void;
     const installationId = this.#installationId;
     return Effect.gen({self: this}, function*() {
       const sql = yield* SqlClient;

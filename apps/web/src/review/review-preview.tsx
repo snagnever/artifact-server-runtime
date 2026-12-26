@@ -6,6 +6,7 @@ import {
 } from "@/api/client";
 
 import {connectReviewPage} from "./page-data-connection.ts";
+import {PageConfirmationRequest} from "./page-confirmation.tsx";
 import {PageDataRequest} from "./page-data-consent.tsx";
 import {
   PreviewState,
@@ -21,6 +22,7 @@ import {
 
 import {refusePort} from "@/page-runtime/protocol";
 
+import type {PageActions} from "./use-page-actions.ts";
 import type { PageDataSession } from "./use-page-data.ts";
 import type { MarkdownPreview as MarkdownPreviewComponent } from "./markdown-preview.tsx";
 
@@ -42,6 +44,7 @@ export function ReviewPreview({
   selectionRequest,
   onUnanchoredChange,
   opening,
+  pageActions,
   pageData,
   projectId,
   readOnly,
@@ -57,6 +60,7 @@ export function ReviewPreview({
   readonly onSelectPath: (path: string) => void;
   readonly onViewFiles: () => void;
   readonly opening: boolean;
+  readonly pageActions: PageActions;
   readonly pageData: PageDataSession;
   readonly projectId: string;
   readonly selectedPath: string | null;
@@ -117,6 +121,7 @@ export function ReviewPreview({
         bindings={bindings}
         entry={entry}
         key={identity}
+        pageActions={pageActions}
         pageData={pageData}
         projectId={projectId}
         version={version}
@@ -179,6 +184,7 @@ function HtmlPreview({
   artifactId,
   bindings,
   entry,
+  pageActions,
   pageData,
   projectId,
   version,
@@ -187,13 +193,14 @@ function HtmlPreview({
   readonly artifactId: string;
   readonly bindings: ReviewFrameBindings;
   readonly entry: PreviewEntry;
+  readonly pageActions: PageActions;
   readonly pageData: PageDataSession;
   readonly projectId: string;
   readonly version: ArtifactVersion;
 }) {
   const [previewDocument, setPreviewDocument] = useState<PreviewDocument | null>(null);
   const [leaseToken, setLeaseToken] = useState<string | null>(null);
-  const binding = usePageConnection({artifactId, leaseToken, pageData, projectId});
+  const binding = usePageConnection({artifactId, leaseToken, pageActions, pageData, projectId});
   const {load: loadPageData} = pageData;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
@@ -267,6 +274,7 @@ function HtmlPreview({
   return (
     <div className="as-html-preview">
       <PageDataRequest session={pageData} />
+      <PageConfirmationRequest open={pageActions.confirmation} />
       <ReviewDocumentFrame
         bindings={bindings}
         pageData={binding}
@@ -284,29 +292,39 @@ function HtmlPreview({
 function usePageConnection({
   artifactId,
   leaseToken,
+  pageActions,
   pageData: {requireConsent, withdraw},
   projectId,
 }: {
   readonly artifactId: string;
   readonly leaseToken: string | null;
+  readonly pageActions: PageActions;
   readonly pageData: PageDataSession;
   readonly projectId: string;
 }): PageDataBinding | null {
+  const {confirmations, openPanel} = pageActions;
   const closeRef = useRef<(() => void) | null>(null);
   useEffect(() => () => {
     closeRef.current?.();
     withdraw();
-  }, [withdraw]);
+    confirmations().withdraw();
+  }, [confirmations, withdraw]);
+
   return useMemo(() => leaseToken === null ? null : {
     leaseToken,
     onConnect: (port) => {
       if (closeRef.current === null) {
-        closeRef.current = connectReviewPage(port, {artifactId, projectId}, requireConsent);
+        closeRef.current = connectReviewPage(
+          port,
+          {artifactId, projectId},
+          requireConsent,
+          {confirmations, openPanel},
+        );
       } else {
         refusePort(port);
       }
     },
-  }, [artifactId, leaseToken, projectId, requireConsent]);
+  }, [artifactId, confirmations, leaseToken, openPanel, projectId, requireConsent]);
 }
 
 function documentBaseUrl(versionBaseUrl: string, entryPath: string): string {

@@ -1,6 +1,11 @@
 import { z } from "zod";
 
-import type { DocumentValue, JsonValue, QueryOptions } from "@/page-runtime/protocol";
+import {
+  type DocumentValue,
+  type JsonValue,
+  pagePanels,
+  type QueryOptions,
+} from "@/page-runtime/protocol";
 
 const accessSettingSchema = z.enum(["account_required", "public_link", "restricted"]);
 const reviewModeSchema = z.enum(["annotate", "interact"]);
@@ -738,6 +743,8 @@ const runtimeDataSchema = z.object({
 
 /** What a version 2 declaration asks for. Version 1 has data only. */
 const runtimeCapabilitiesSchema = z.object({
+  downloads: z.object({}).optional(),
+  interface: z.object({hide: z.array(z.enum(pagePanels))}).optional(),
   profile: z.object({email: z.boolean()}).optional(),
 });
 

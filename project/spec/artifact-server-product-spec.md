@@ -374,6 +374,8 @@ artifact_get
 artifact_open
 artifact_create_upload
 artifact_commit_upload
+artifact_publish_text
+artifact_edit_text
 artifact_set_visibility
 artifact_set_tags
 artifact_set_review_mode

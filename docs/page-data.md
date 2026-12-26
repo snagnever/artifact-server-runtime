@@ -96,7 +96,7 @@ A version 2 declaration has the same `data` field and can also name capabilities
 }
 ```
 
-`data` and `capabilities` are optional. Review lists each capability in its question. Name only the capabilities that the page needs. A change from version 1 to version 2 is a new declaration, so Review asks each person again. `await window.artifactServer.capabilities()` returns the names that the page can use. In the public viewer, `profile` is not available.
+`data` and `capabilities` are optional. Review lists each capability in its question. Name only the capabilities that the page needs. A change from version 1 to version 2 is a new declaration, so Review asks each person again. `await window.artifactServer.capabilities()` returns the names that the page can use. In the public viewer, only `downloads` is available.
 
 ### The person
 
@@ -115,6 +115,31 @@ const people = await profile.get(documents.map(({author}) => author));
 
 - A page finds only people who accepted the current declaration of the same artifact. Show a neutral text for an ID without a name.
 - With `"email": true`, Review has a separate question for the email address. `me()` has the field `email` only if the person accepted it. `find` and `get` never return an email address.
+
+### Files to save
+
+With `"downloads": {}`, a page offers a file to the person:
+
+```js
+await window.artifactServer.downloads.save({
+  name: "report.csv",
+  content: "name,total\r\nAda,3\r\n",
+  mediaType: "text/csv",
+});
+```
+
+- `content` is a string or a `Blob` of at most 50 MiB. The saved file has the same bytes. `mediaType` is optional.
+- Review shows the name, the type, and the size, and the person confirms each file. The promise then resolves with `{name, size}`.
+- Review removes path separators and control characters from the name.
+- `declined` means that the person did not save the file. After 3 refusals in a row, each call fails with `declined` until the person opens the artifact again.
+- Only one confirmation can be open. A second one fails with `conflict`.
+- It also works in the public viewer. An artifact with a public link and `downloads` opens in the viewer.
+
+### The panels of Review
+
+With `"interface": {"hide": []}`, `interface.open(panel)` opens the panel `share`, `comments`, or `people` of Review. `people` shows who can open the artifact.
+
+`hide` names the panels whose Review buttons are hidden, for example `{"hide": ["share", "comments"]}`. Draw your own buttons for them. The person can select **Show Review buttons** to get them back. Review hides no button while it shows a file that is not an HTML page.
 
 ## Share data without an account
 
@@ -137,19 +162,20 @@ A failed promise has an error with one of these codes in `code`:
 | Code | Cause |
 | --- | --- |
 | `consent_required` | The person did not allow the data. The person can change the answer in **Details**. |
+| `declined` | The person refused the confirmation, or refused the last 3 confirmations. |
 | `unavailable` | The page is not in Review or in the public viewer, the artifact has no declaration, the preview in Review opened another page, or the artifact is not available any more. |
-| `not_declared` | The declaration does not name the collection or the personal area. |
+| `not_declared` | The declaration does not name the collection, the personal area, or the capability. |
 | `access_denied` | The access level does not allow the operation. |
 | `not_found` | The document does not exist. |
-| `conflict` | `expectedRevision` is not the current revision. |
+| `conflict` | `expectedRevision` is not the current revision, or another confirmation is open. |
 | `quota_exceeded` | The artifact has no space for the write. |
-| `too_large` | The document or the request is too large, or a query in the public viewer must read too many documents. |
+| `too_large` | The document, the file, or the request is too large, or a query in the public viewer must read too many documents. |
 | `invalid_request` | A name, an ID, a value, or an option is not valid. |
 | `failed` | Another failure occurred. |
 
 ## Limits of a page with data
 
-These limits apply in Review. A page cannot submit a `<form>`, and the `submit` event does not occur. Use a button with `type="button"` and its `click` event. `alert`, `confirm`, `prompt`, and `localStorage` do not work there either.
+These limits apply in Review. A page cannot submit a `<form>`, and the `submit` event does not occur. Use a button with `type="button"` and its `click` event. `alert`, `confirm`, `prompt`, and `localStorage` do not work there either. A download link of the page does not work, so use [`downloads.save`](#files-to-save).
 
 A page of an artifact with a declaration can load images, fonts, and media only from the files of its own version, `data:`, and `blob:`. It cannot embed a page of another artifact. This stops the page from sending documents to another host. Publish each image and font with the artifact.
 

@@ -44,9 +44,9 @@ The access token is valid for that exact `/mcp` resource. A token for another in
 
 ## Publish from an agent
 
-MCP sends metadata and small results. Artifact files use the staged upload API.
+MCP sends metadata, small results, and small text files. Other artifact files use the staged upload API.
 
-An agent uses this sequence:
+For the staged upload API, an agent uses this sequence:
 
 1. Call `artifact_capabilities` to read limits and available features.
 2. Call `artifact_create_upload` with each path, size, media type, and SHA-256 fingerprint.
@@ -56,6 +56,25 @@ An agent uses this sequence:
 When the agent publishes a new version, it first reads the current version ID. It sends that ID as `expectedCurrentVersionId`.
 
 For a new artifact, `artifact_commit_upload` accepts `target.reviewMode` as `annotate` (the default) or `interact`. Use `interact` for an HTML prototype that should accept clicks immediately. A new version keeps the existing artifact default. To change that default later, use `artifact_set_review_mode` with `artifactId`, `reviewMode`, `expectedCurrentVersionId`, an `idempotencyKey`, and an optional `projectId`. See [Review mode](./review-mode.md) for link overrides and the HTTP equivalent.
+
+### Publish and edit small text files
+
+An agent that cannot send HTTP requests can publish text files in one MCP call:
+
+| Tool | Use |
+| --- | --- |
+| `artifact_publish_text` | Publish 1 to 50 text files with a total of at most 1 MiB, as a new artifact or a new version. |
+| `artifact_edit_text` | Change 1 to 64 exact passages of one text file of the current version. |
+
+For a new version, send `artifactId` and `expectedCurrentVersionId`. The new version keeps each file that the call does not name. Use `remove` to leave files out, or `keepOtherFiles: false` to keep none.
+
+In `artifact_edit_text`, each `oldText` must occur exactly once in the file. The edits apply in order. One failed edit fails the call: `TEXT_NOT_FOUND` and `TEXT_NOT_UNIQUE` name the edit by its index. Each byte outside a changed passage stays the same.
+
+A new artifact needs the capability `artifact:create`, and a new version needs `artifact:publish:any`. An edit also needs `artifact:read`.
+
+Use the upload plan for a file that already exists on disk, for a binary file, and for more than 1 MiB. No tool accepts base64 file contents.
+
+### Set the runtime declaration
 
 `artifact_set_runtime` sets, replaces, or removes the runtime declaration of an artifact. The declaration names shared collections with their access levels, and it can enable a personal area. Only the artifact's owner, an administrator, or a service key with `artifact:manage:any` can change it. `artifact_get` returns the declaration, its hash, and the use of the document quota. People in a browser session can read and write documents through the HTTP API after they accept the declaration. A page in Review can use the documents of its artifact with the script `/.artifactserver/runtime.js`. A person without an account can read `public` collections through the public link. See [Page data](./page-data.md). The HTTP equivalent is `PUT /api/v1/artifacts/:artifactId/runtime`. See the [artifact runtime specification](../project/spec/artifact-runtime-spec.md).
 
@@ -118,7 +137,7 @@ opens its raw immutable content. Agents should hand people the Review URL.
 | Discovery | `artifact_capabilities` |
 | Projects | `project_list`, `project_create`, `project_rename`, `project_archive`, `project_unarchive` |
 | Artifacts | `artifact_list`, `artifact_get`, `artifact_open`, `artifact_version_list`, `artifact_diff` |
-| Publication | `artifact_create_upload`, `artifact_commit_upload` |
+| Publication | `artifact_create_upload`, `artifact_commit_upload`, `artifact_publish_text`, `artifact_edit_text` |
 | Management | `artifact_set_visibility`, `artifact_set_tags`, `artifact_set_review_mode`, `artifact_set_runtime`, `artifact_restore_version`, `artifact_delete` |
 | Documents | `data_list`, `data_get`, `data_query`, `data_write`, `data_batch`, `data_replace_text`, `data_delete`, `data_profiles` |
 | Comments | `comment_list`, `comment_get`, `comment_create`, `comment_reply`, `comment_update`, `comment_resolve`, `comment_delete` |

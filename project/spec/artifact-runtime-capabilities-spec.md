@@ -1,6 +1,6 @@
 # Artifact runtime capabilities
 
-**Status:** Queries (`RTM-008`), batches (`RTM-009`), version 2 of the declaration (`RTM-013`), and the person (`RTM-014`) are implemented. Each other requirement of this document is specified.
+**Status:** Queries (`RTM-008`), batches (`RTM-009`), version 2 of the declaration (`RTM-013`), the person (`RTM-014`), and downloads and the interface (`RTM-015`) are implemented. Each other requirement of this document is specified.
 **Owner:** Artifact runtime
 **Companion documents:** [Artifact runtime data](./artifact-runtime-spec.md), [Agent tools](./agent-tools-spec.md), [Conformance ledger](./conformance.yml), [Decision 0039](./decisions/0039-agent-text-tools-and-page-capabilities.md)
 
@@ -147,7 +147,7 @@ The public viewer reads `GET /api/v1/public/artifacts/:artifactId/data/changes?a
 - The page reads the available names from `window.artifactServer.capabilities()`. A call of another capability fails with `not_declared`.
 - Each capability call goes through the port of the page. Review does the work and uses the session of the person. The server checks each route again.
 
-Some actions need a confirmation each time. Review shows the confirmation outside the page, and it shows the exact content. The page cannot open two confirmations at once. After 3 refusals in a row, Review refuses that capability until the person opens the artifact again. A refused confirmation fails with `declined`.
+Some actions need a confirmation each time. Review shows the confirmation outside the page, and it shows the exact content. The page cannot open two confirmations at once. After 3 refusals in a row, Review refuses that capability until the person opens the artifact again. A refused confirmation fails with `declined`. A second confirmation, or a request to open a panel while a confirmation is open, fails with `conflict`.
 
 | Capability | Confirmation each time | Public viewer |
 | --- | --- | --- |
@@ -177,9 +177,9 @@ A capability that is not available in the public viewer fails with `access_denie
 
 ### Downloads and interface
 
-`downloads.save({name, content, mediaType})` offers one file to the person. `content` is a string or a `Blob` with a maximum of 50 MiB. Review shows the name, the type, and the size. It removes path separators and control characters from the name. The saved file has the same bytes as `content`.
+`downloads.save({name, content, mediaType})` offers one file to the person. `content` is a string or a `Blob` with a maximum of 50 MiB. Review shows the name, the type, and the size. It removes path separators and control characters from the name. The saved file has the same bytes as `content`. The call returns `{name, size}`. The public viewer has the same confirmation. A public artifact with this capability opens in the viewer, because the version address has no connection.
 
-`interface.open(panel)` opens the panel `share`, `comments`, or `people` of Review. `interface.hide` in the declaration hides the Review buttons for these panels. The page then draws its own buttons. The person can always show the Review buttons again. Review never hides the consent state, a confirmation, or the way to leave the artifact.
+`interface.open(panel)` opens the panel `share`, `comments`, or `people` of Review. `interface.hide` in the declaration hides the Review buttons for these panels. The page then draws its own buttons. The person can always show the Review buttons again. `people` shows the access to the artifact. Review hides buttons only while it shows an HTML page. Review never hides the consent state, a confirmation, or the way to leave the artifact.
 
 ### Device
 

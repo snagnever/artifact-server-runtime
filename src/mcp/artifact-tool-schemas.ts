@@ -1,0 +1,92 @@
+import {z} from "zod";
+
+import {accessSettings, type PublishedVersion} from "../core/model.js";
+import {
+  artifactBrowserUrl,
+  artifactReviewUrl,
+  versionBrowserUrl,
+} from "../http/artifact-http-links.js";
+
+export const accessSettingSchema = z.enum([
+  accessSettings.accountRequired,
+  accessSettings.publicLink,
+  accessSettings.restricted,
+]);
+export const artifactIdSchema = z.string().min(1).max(200);
+export const projectIdSchema = z.string().min(1).max(200);
+export const optionalProjectIdSchema = projectIdSchema.nullable().default(null);
+export const versionIdSchema = z.string().min(1).max(200);
+export const idempotencyKeySchema = z.string().min(16).max(200);
+export const expectedVersionSchema = z.string().min(1).max(200);
+export const tagSchema = z.string().min(1).max(200);
+export const artifactRecordSchema = z.object({
+  accessSetting: accessSettingSchema,
+  createdAt: z.string(),
+  ownerPrincipalId: z.string().nullable(),
+  currentVersionId: z.string(),
+  deletedAt: z.string().nullable(),
+  id: z.string(),
+  name: z.string(),
+  projectId: z.string(),
+  reviewMode: z.enum(["annotate", "interact"]),
+  tags: z.array(z.string()),
+}).strict();
+export const versionRecordSchema = z.object({
+  artifactId: z.string(),
+  contentToken: z.string(),
+  createdAt: z.string(),
+  entryPath: z.string(),
+  id: z.string(),
+  manifestDigest: z.string(),
+  number: z.number().int().positive(),
+  publisherPrincipalId: z.string(),
+  projectId: z.string(),
+  routingMode: z.enum(["static", "spa"]),
+}).strict();
+export const artifactStateSchema = z.object({
+  artifact: artifactRecordSchema,
+  replayed: z.boolean(),
+  version: versionRecordSchema,
+}).strict();
+export const publishedVersionSchema = artifactStateSchema.extend({
+  links: z.object({artifact: z.url(), review: z.url(), version: z.url()}).strict(),
+}).strict();
+
+/** The result of each tool that publishes a version. */
+export function publishedVersionProjection(
+  applicationUrl: URL,
+  contentDomain: string,
+  published: PublishedVersion,
+) {
+  return {
+    artifact: published.artifact,
+    links: {
+      artifact: artifactBrowserUrl(applicationUrl, published.artifact.id),
+      review: artifactReviewUrl(
+        applicationUrl,
+        published.version.projectId,
+        published.artifact.id,
+        published.version.id,
+      ),
+      version: versionBrowserUrl(
+        applicationUrl,
+        contentDomain,
+        published.version.contentToken,
+      ),
+    },
+    replayed: published.replayed,
+    version: published.version,
+  };
+}
+
+/** The links that a person needs after a publication. */
+export function publicationSummary(published: {
+  readonly artifact: {readonly name: string};
+  readonly links: {readonly review: string; readonly version: string};
+}): string {
+  return [
+    `Published ${JSON.stringify(published.artifact.name)}.`,
+    `Review and comment: ${published.links.review}`,
+    `Raw artifact: ${published.links.version}`,
+  ].join("\n");
+}

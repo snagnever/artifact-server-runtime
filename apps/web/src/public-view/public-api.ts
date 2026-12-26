@@ -1,10 +1,12 @@
 import {z} from "zod";
 
+import type {PageConfirmations} from "@/page-runtime/confirmations";
 import {
   pageErrorCode,
   type PageRequest,
   PageRequestRefused,
 } from "@/page-runtime/connection";
+import {saveDownload} from "@/page-runtime/downloads";
 import type {JsonValue, PageResult} from "@/page-runtime/protocol";
 
 /*
@@ -13,6 +15,7 @@ import type {JsonValue, PageResult} from "@/page-runtime/protocol";
  */
 
 const publicArtifactSchema = z.object({
+  capabilities: z.array(z.string()),
   id: z.string(),
   name: z.string(),
   pageUrl: z.url(),
@@ -65,12 +68,16 @@ export function readPublicArtifact(artifactId: string): Promise<PublicArtifact> 
 
 /** Perform one request of the page as a person without an account. */
 export async function performPublicly(
-  artifactId: string,
+  {capabilities, id: artifactId}: PublicArtifact,
   request: PageRequest,
+  confirmations: PageConfirmations,
 ): Promise<PageResult> {
   if (request.operation === "whoami") return {manager: false, visitorId: null};
-  // No capability that the server implements works without an account.
-  if (request.operation === "capabilities") return [];
+  if (request.operation === "capabilities") return capabilities;
+  if (request.operation === "downloads.save") {
+    if (!capabilities.includes("downloads")) throw new PageRequestRefused("not_declared");
+    return saveDownload(confirmations, request);
+  }
   const isRead = request.operation === "get" || request.operation === "list" ||
     request.operation === "query";
   if (!isRead || request.scope === "personal") {
