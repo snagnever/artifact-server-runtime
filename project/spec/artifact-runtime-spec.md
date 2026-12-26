@@ -1,12 +1,12 @@
 # Artifact runtime data
 
-**Status:** The runtime declaration (`RTM-001`) is implemented. The document rules (`RTM-002`) and their storage on SQLite, Postgres, and Cloudflare D1 (`RTM-003`) are implemented. The HTTP routes and consent (`RTM-004`) are implemented on the server. The MCP tools (`RTM-005`) are implemented. The connection of a page in Review (`RTM-006`) is implemented. No other part is implemented.
+**Status:** The runtime declaration (`RTM-001`) is implemented. The document rules (`RTM-002`) and their storage on SQLite, Postgres, and Cloudflare D1 (`RTM-003`) are implemented. The HTTP routes and consent (`RTM-004`) are implemented on the server. The MCP tools (`RTM-005`) are implemented. The connection of a page in Review (`RTM-006`) is implemented. The public viewer (`RTM-007`) is implemented.
 **Owner:** Artifact runtime
 **Companion documents:** [Product specification](./artifact-server-product-spec.md), [Conformance ledger](./conformance.yml), [Decision 0038](./decisions/0038-artifact-runtime-data.md)
 
 ## Outcome
 
-An author publishes a page that keeps shared and personal JSON documents. People use the page in Review. An agent reads and writes the shared documents through MCP. The page receives no credential.
+An author publishes a page that keeps shared and personal JSON documents. People use the page in Review. A person without an account uses it through a public link. An agent reads and writes the shared documents through MCP. The page receives no credential.
 
 ## Terms
 
@@ -167,6 +167,16 @@ All routes are on the application origin, under `/api/v1/artifacts/:artifactId`.
 
 No data route exists on a version origin.
 
+A person without an account uses these routes on the application origin, under `/api/v1/public/artifacts/:artifactId`. They exist only for an artifact with a public link.
+
+| Route | Use |
+| --- | --- |
+| `GET /` | Read `{id, name, pageUrl}`. `pageUrl` is the address of the current version. |
+| `GET /data/shared/:collection` | List documents of a `public` collection. |
+| `GET /data/shared/:collection/:documentId` | Read one document of a `public` collection. |
+
+The routes ignore each credential, so a signed-in person gets the same answers. No other method and no list of collections exists there. An artifact without a public link gives the answer for an unknown artifact. The server reads the public link and the declaration for each request.
+
 ## Errors
 
 | Server code | HTTP | Page code | Cause |
@@ -181,7 +191,7 @@ No data route exists on a version origin.
 | `DATA_QUOTA_EXCEEDED` | 409 | `quota_exceeded` | The write exceeds the artifact quota. |
 | `DOCUMENT_TOO_LARGE` | 413 | `too_large` | The document exceeds the size limit. |
 
-Other failures reach the page as `failed`, without the server message. The page code `unavailable` means that no bridge exists.
+Other failures reach the page as `failed`, without the server message. The page code `unavailable` means that no bridge exists, or that the artifact is not available any more.
 
 ## MCP tools
 
@@ -262,6 +272,21 @@ A policy with every content host is not sufficient. The page could then open a p
 
 Artifacts without a declaration keep their current policy. The policy does not stop a page that uses WebRTC or DNS prefetch.
 
+## Public viewer
+
+`/view/:artifactId` on the application origin shows the current version of an artifact with a public link. It needs no account. The artifact links `/artifacts/:artifactId` and `/review/:artifactId` open the viewer if the declaration has a `public` collection. If it has none, the three addresses open the version address, which has no bridge. An artifact without a public link gets the answer for an unknown artifact.
+
+- The viewer shows the version address in a sandboxed frame. The page keeps the origin of its version. It cannot navigate the viewer.
+- The page script offers a port without a key, because the review frame did not mount the page. The viewer accepts a port only from its own frame and from the origin of the version. Each other port is refused.
+- A page that opens another page of the same version connects again. The new port replaces the earlier one.
+- `list` and `get` work for `public` collections. `whoami` returns `{visitorId: null, manager: false}`. Each other operation, and each other declared collection, fails with `access_denied`.
+- The viewer sends no cookie. A signed-in person is anonymous there, so the viewer needs no consent.
+- The viewer keeps no copy after the artifact stops being public. An open page then gets `unavailable` for each request.
+
+The frame has no content policy of its own, because each document that the page can read there is public. The policy of the viewer limits its frame to the version address, so a link to another site must open a new tab.
+
+A site that embeds the version address can answer the page script in place of the viewer. It then controls only what the page shows on that site. A site that copies the public page can do the same.
+
 ## Storage
 
 SQLite, Postgres, and Cloudflare D1 each add four tables:
@@ -291,4 +316,4 @@ The Cloudflare recovery check reads the documents in pages. `RTM-004` adds the c
 | `RTM-006` | Connect a page in Review to its documents without a credential. |
 | `RTM-007` | Let a person without an account read `public` collections of a public artifact. |
 
-`RTM-001`, `RTM-002`, `RTM-004`, and `RTM-005` have passing behavior and failure tests on a local installation. `RTM-006` has passing browser tests in Chromium on a local installation. `RTM-003` has passing tests on SQLite, a Postgres server, and the local D1 of the Workers runtime. `RTM-002`, `RTM-003`, `RTM-004`, `RTM-005`, and `RTM-006` have the status `implementing`, because live deployments have no evidence. `RTM-007` has the status `specified`, and no implementation proof is claimed for it.
+`RTM-001`, `RTM-002`, `RTM-004`, and `RTM-005` have passing behavior and failure tests on a local installation. `RTM-006` and `RTM-007` have passing browser tests in Chromium on a local installation. `RTM-003` has passing tests on SQLite, a Postgres server, and the local D1 of the Workers runtime. `RTM-002`, `RTM-003`, `RTM-004`, `RTM-005`, `RTM-006`, and `RTM-007` have the status `implementing`, because live deployments have no evidence.

@@ -5,7 +5,7 @@ import {
   type ArtifactVersion,
 } from "@/api/client";
 
-import {connectPage} from "./page-data-connection.ts";
+import {connectReviewPage} from "./page-data-connection.ts";
 import {PageDataRequest} from "./page-data-consent.tsx";
 import {
   PreviewState,
@@ -301,7 +301,7 @@ function usePageConnection({
     leaseToken,
     onConnect: (port) => {
       if (closeRef.current === null) {
-        closeRef.current = connectPage(port, {artifactId, projectId}, requireConsent);
+        closeRef.current = connectReviewPage(port, {artifactId, projectId}, requireConsent);
       } else {
         refusePort(port);
       }

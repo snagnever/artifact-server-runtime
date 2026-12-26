@@ -22,6 +22,9 @@ export default defineConfig({
       // separate entry so untrusted artifact rendering never carries the
       // application's API client.
       input: {
+        // People without an account use this entry. It carries no API client
+        // that sends a session.
+        "public-view": new URL("./public-view.html", import.meta.url).pathname,
         "review-frame": new URL("./review-frame.html", import.meta.url).pathname,
         review: new URL("./review.html", import.meta.url).pathname,
       },
@@ -75,6 +78,8 @@ function documentRoutes(): Plugin {
         }
         if (pathname === "/review-frame") {
           request.url = `/review-frame.html${query}`;
+        } else if (pathname.startsWith("/view/")) {
+          request.url = `/public-view.html${query}`;
         } else if (pathname === "/review" || pathname.startsWith("/review/")) {
           request.url = `/review.html${query}`;
         }

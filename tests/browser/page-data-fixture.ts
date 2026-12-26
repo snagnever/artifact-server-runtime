@@ -70,8 +70,9 @@ export class PageDataFixture {
   async publish(
     files: readonly TestSiteFile[],
     declaration: RequestBody | null = pollDeclaration,
+    access: "account_required" | "public_link" = "account_required",
   ): Promise<PublishResponse> {
-    const published = await publishFiles(this.#fixture, files, {mode: "interact"});
+    const published = await publishFiles(this.#fixture, files, {access, mode: "interact"});
     if (declaration !== null) await this.declare(published, declaration);
     return published;
   }

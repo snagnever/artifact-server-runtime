@@ -22,7 +22,7 @@ import {
   type PublishedVersion,
   type VersionContent,
 } from "../core/model.js";
-import type {ArtifactRuntime} from "../core/artifact-runtime.js";
+import {type ArtifactRuntime, runtimeReadLevels} from "../core/artifact-runtime.js";
 import type {
   CreateContentBootstrap,
   CreatePreviewLease,
@@ -103,6 +103,15 @@ export interface ContentAccessRepository {
 export interface PreviewContent extends VersionContent {
   /** Whether the artifact has a runtime declaration, so pages can use data. */
   readonly declaresRuntime: boolean;
+}
+
+/** The current version that a public link opens. */
+export interface PublicArtifact extends PublishedVersion {
+  /**
+   * Whether the declaration has a public collection. A person without an
+   * account then uses the public viewer, which gives the page its documents.
+   */
+  readonly sharesDocuments: boolean;
 }
 
 /** The only repository-level fallback allowed for one content lookup. */
@@ -203,7 +212,7 @@ interface ContentAccessOperations {
   ) => Effect.Effect<IssuedPreviewLease, ContentAccessFailure>;
   readonly resolvePublicArtifact: (
     artifactId: string,
-  ) => Effect.Effect<PublishedVersion, ContentAccessFailure>;
+  ) => Effect.Effect<PublicArtifact, ContentAccessFailure>;
 }
 
 /** Owns public-link and private version-scoped browser authorization. */
@@ -426,8 +435,20 @@ function makeContentAccessService(
     return {...content, declaresRuntime: runtime.declaration !== null};
   });
 
-  const resolvePublicArtifact = (artifactId: string) =>
-    visibility.requirePublicArtifact(artifactId);
+  const resolvePublicArtifact = Effect.fn(
+    "ContentAccessService.resolvePublicArtifact",
+  )(function*(artifactId: string) {
+    const current = yield* visibility.requirePublicArtifact(artifactId);
+    const {declaration} = yield* dependencies.repository.findRuntime(
+      current.artifact.projectId,
+      current.artifact.id,
+    );
+    return {
+      ...current,
+      sharesDocuments: Object.values(declaration?.data.collections ?? {})
+        .some(({read}) => read === runtimeReadLevels.public),
+    };
+  });
 
   return ContentAccessService.of({
     authorizePreviewContent,

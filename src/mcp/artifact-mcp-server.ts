@@ -142,7 +142,7 @@ const declaredFileSchema = z.object({
 }).strict();
 const runtimeCollectionSchema = z.object({
   read: z.enum(runtimeReadLevels).describe(
-    "Who can read the documents: anyone who can open the artifact (public), any signed-in reader (member), or the artifact's managers (manager).",
+    "Who can read the documents: anyone who can open the artifact (public), any signed-in reader (member), or the artifact's managers, which are its owner and administrators (manager).",
   ),
   write: z.enum(runtimeWriteLevels).describe(
     "Who can write documents: any signed-in reader (member), any signed-in reader but only to documents that they created (author; a manager can delete but not change the documents of other people), or the artifact's managers (manager).",
@@ -2654,7 +2654,7 @@ function capabilities(
         available: true as const,
         interface: [
           "const {shared, personal, whoami} = window.artifactServer.data",
-          "await whoami() returns {visitorId, manager}; visitorId stays the same for one person in one artifact, and it is a valid document ID",
+          "await whoami() returns {visitorId, manager}; manager is true for the owner of the artifact and for administrators; visitorId stays the same for one person in one artifact and is a valid document ID; in the public viewer, the result is always {visitorId: null, manager: false}",
           "await shared(collection).list({limit, cursor}) returns {documents, nextCursor}; each item has the fields that get returns, limit is at most 200, and nextCursor is null on the last page",
           "await shared(collection).get(id) returns {id, collection, value, revision, author, createdAt, updatedAt}; author is the visitorId of the person who created it; a missing document fails with not_found",
           "await shared(collection).set(id, value, {expectedRevision}) and .merge(id, value, {expectedRevision}) return {id, collection, revision, updatedAt}; both create a missing document; expectedRevision is optional, and 0 means that the document must not exist",
@@ -2662,13 +2662,15 @@ function capabilities(
           "personal(collection) has the same methods for the person's own documents",
         ],
         rules: [
-          "Load the script before the script of the page. It works only in Review, for an artifact with a runtime declaration.",
+          "Load the script before the script of the page. It works in Review and in the public viewer, for an artifact with a runtime declaration.",
+          "A person without an account can read collections with read access public. Give the artifact a public link and share links.artifact, which opens the public viewer. There, whoami works, and list and get work for public collections. Each other request fails with access_denied, so show the controls that write only if visitorId is not null. links.version opens the page without documents. Call artifact_set_runtime immediately after you publish, because a page without a declaration gets unavailable.",
           "Every value is a JSON object. A failed promise has the reason in error.code: consent_required, unavailable, not_declared, access_denied, not_found, conflict, quota_exceeded, too_large, invalid_request, or failed.",
           "Review asks each person at the first request, and the request waits for the answer. After a refusal, requests fail with consent_required until the person allows the data in the Details panel of Review, so show a message for that code.",
           "In a collection with write access author, any reader can create a document with any free ID. For one document per person, use visitorId as the ID, and count only documents where id equals author.",
           "The page can use inline scripts and styles. It can load scripts, styles, images, fonts, and media only from its own published files, and images, fonts, and media also from data: and blob:.",
           "The declaration and the documents belong to the artifact, so a new version keeps them.",
-          "Only the first page that Review opens has a connection. Do not reload the page or navigate to another page.",
+          "In Review, only the first page that opens has a connection. Do not reload the page or navigate to another page.",
+          "In Review, a page cannot submit a form element, and its submit event does not occur. Put type=button on each button and use its click event. alert, confirm, prompt, and localStorage do not work there either.",
           "Publish the page with reviewMode interact when people must use its controls.",
         ],
         script: '<script src="/.artifactserver/runtime.js"></script>',
