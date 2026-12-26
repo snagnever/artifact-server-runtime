@@ -4574,7 +4574,7 @@ requirements:
 
   - id: SCP-002
     kind: exclusion
-    behavior: The first release has no custom PDF or office viewer, media conversion, adaptive streaming, thumbnailing, transcription, ZIP browsing, server-side document or Markdown conversion, standalone source-file highlighting, or binary-media comparison engine. Review renders declared Markdown in the browser (MDV-001).
+    behavior: The first release has no custom PDF or office viewer, media conversion, adaptive streaming, thumbnailing, transcription, ZIP browsing, server-side document or Markdown conversion, standalone source-file highlighting, or binary-media comparison engine. Review renders declared Markdown in the browser (MDV-001). Speech recognition and reading aloud use the browser of the person, and the server receives no audio (RTM-016, RTM-024).
     owner: product-core
     source: {file: artifact-server-product-spec.html, anchor: scope}
     acceptance:
@@ -5823,4 +5823,45 @@ requirements:
     deployments: *all
     status: specified
     depends_on: [RTM-013, AGT-003, VIS-002]
+    evidence: []
+
+  - id: RTM-022
+    kind: security
+    behavior: A page can send a question that the person confirmed to an agent of that person, and only that person's page receives the answer.
+    owner: artifact-runtime
+    source: {file: artifact-runtime-services-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: RTM-022-B, description: "An agent takes a confirmed question through dispatch_inbox and answers it, and the page shows the text or the JSON value, also after the page opens again."}
+      failure: {id: RTM-022-F, description: "A refused confirmation sends nothing, an agent of another person is not offered and cannot answer, another member cannot read the question or the answer, an answer that does not match the schema is refused, and without a connected agent the call is unavailable."}
+    deployments: *all
+    status: specified
+    depends_on: [RTM-012, RTM-020, DSP-005]
+    evidence: []
+
+  - id: RTM-024
+    kind: behavior
+    behavior: A page can read text aloud and get text from speech with the functions of the browser, and the server receives no audio.
+    owner: artifact-runtime
+    source: {file: artifact-runtime-services-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: RTM-024-B, description: "In Review, a page starts and stops the speech output of the browser and shows the text of a recognized sentence."}
+      failure: {id: RTM-024-F, description: "Without a voice or without speech recognition, the page gets a clear state and still accepts typed text, and no request with audio or spoken text reaches the server."}
+    deployments: *all
+    status: implementing
+    proof_gap: RTM-024-B and RTM-024-F pass in Chromium with a speech output and a speech recognition of the test. A manual check on December 26, 2026 measured the sound of a local voice in Chromium 159 on Linux, in Review and at a public address. Other browsers, other systems, and live deployments have no evidence.
+    depends_on: [RTM-016]
+    evidence: []
+
+  - id: RTM-025
+    kind: behavior
+    behavior: A person can install an artifact as an application of the browser that opens the current version of that artifact in Review.
+    owner: artifact-runtime
+    source: {file: artifact-runtime-services-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: RTM-025-B, description: "Chromium offers the installation of two artifacts as two applications, and each application opens its own artifact in a window with the name and the icon of that artifact."}
+      failure: {id: RTM-025-F, description: "A person without access gets no manifest, title, or icon, no other page of the application origin offers an installation, and a removed artifact shows the answer for an unknown artifact."}
+    deployments: *all
+    status: implementing
+    proof_gap: RTM-025-B and RTM-025-F pass in Chromium, which installs and opens the applications with its developer protocol. The installation dialog, other browsers, telephones, and live deployments have no evidence.
+    depends_on: [SEC-001, VIS-002]
     evidence: []
