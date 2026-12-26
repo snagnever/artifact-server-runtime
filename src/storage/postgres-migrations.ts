@@ -1051,6 +1051,44 @@ const addArtifactTemplates = Effect.gen(function*() {
     ))`;
 });
 
+/** Keep the people who have a page open, and the events between pages. */
+const addPagePresence = Effect.gen(function*() {
+  const sql = yield* SqlClient;
+  const statements = [
+    `CREATE TABLE artifact_presence (
+      installation_id TEXT NOT NULL,
+      artifact_id TEXT NOT NULL,
+      principal_id TEXT NOT NULL,
+      visitor_id TEXT NOT NULL COLLATE "C",
+      state_json TEXT NOT NULL,
+      expires_at TEXT NOT NULL COLLATE "C",
+      PRIMARY KEY (installation_id, artifact_id, principal_id),
+      FOREIGN KEY (installation_id, artifact_id)
+        REFERENCES artifact_runtime(installation_id, artifact_id)
+    )`,
+    `CREATE INDEX artifact_presence_expiry
+      ON artifact_presence (installation_id, expires_at)`,
+    `CREATE TABLE artifact_page_events (
+      number BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+      installation_id TEXT NOT NULL,
+      artifact_id TEXT NOT NULL,
+      principal_id TEXT NOT NULL,
+      visitor_id TEXT NOT NULL,
+      page TEXT NOT NULL,
+      topic TEXT NOT NULL,
+      value_json TEXT NOT NULL,
+      expires_at TEXT NOT NULL COLLATE "C",
+      FOREIGN KEY (installation_id, artifact_id)
+        REFERENCES artifact_runtime(installation_id, artifact_id)
+    )`,
+    `CREATE INDEX artifact_page_events_order
+      ON artifact_page_events (installation_id, artifact_id, number)`,
+    `CREATE INDEX artifact_page_events_expiry
+      ON artifact_page_events (installation_id, expires_at)`,
+  ];
+  for (const statement of statements) yield* sql.unsafe(statement);
+});
+
 const migrationLoader = Migrator.fromRecord({
   "0001_initial_shared_schema": initialSchema,
   "0002_project_scoped_artifacts": addProjectScope,
@@ -1078,10 +1116,11 @@ const migrationLoader = Migrator.fromRecord({
   "0024_artifact_collection_revisions": addArtifactCollectionRevisions,
   "0025_page_publications": addPagePublications,
   "0026_artifact_templates": addArtifactTemplates,
+  "0027_page_presence": addPagePresence,
 });
 
 /** Schema revision required by this Artifact Server build. */
-export const requiredPostgresSchemaVersion = 26;
+export const requiredPostgresSchemaVersion = 27;
 
 /** Migration compatibility observed without changing Postgres. */
 export interface PostgresMigrationStatus {
@@ -1214,6 +1253,9 @@ export const readPostgresMigrationStatus = Effect.gen(function*() {
   }, {
     migration_id: 26,
     name: "artifact_templates",
+  }, {
+    migration_id: 27,
+    name: "page_presence",
   }] as const;
   const observedRequiredHistory = rows.filter(
     (row) => row.migration_id <= requiredPostgresSchemaVersion,

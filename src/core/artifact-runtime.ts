@@ -78,6 +78,8 @@ export interface RuntimeCapabilities {
     /** The panels whose Review buttons are hidden until the person shows them. */
     readonly hide: readonly RuntimePanel[];
   };
+  /** The open pages of the artifact show each other and exchange events. */
+  readonly presence?: {readonly topics: readonly string[]};
   /** The page gets the name and the role of the person. */
   readonly profile?: {
     /** Whether Review also asks for the email address of the person. */

@@ -5809,7 +5809,8 @@ requirements:
       behavior: {id: RTM-020-B, description: "Two browsers show the presence of each other and exchange an event, also through two server processes; a person sends a confirmed message to an agent's mailbox."}
       failure: {id: RTM-020-F, description: "An expired entry is absent from the database, an undeclared topic and an excess of events are refused, and a person who loses access disappears and receives no event."}
     deployments: *all
-    status: specified
+    status: implementing
+    proof_gap: RTM-020-B passes in Chromium for presence and events, but the message to the mailbox of an agent is not implemented. RTM-020-F passes in Chromium. The storage rules pass on SQLite, Postgres, and local D1. Other browsers and live deployments have no evidence.
     depends_on: [RTM-012, RTM-014, DSP-005]
     evidence: []
 
@@ -5879,5 +5880,5 @@ requirements:
     deployments: *all
     status: implementing
     proof_gap: RTM-026-B and RTM-026-F pass in Chromium against a local server. Other browsers have no evidence.
-    depends_on: [RTM-006, RTM-007, RTM-010, RTM-012, RTM-014, RTM-021]
+    depends_on: [RTM-006, RTM-007, RTM-010, RTM-012, RTM-014, RTM-020, RTM-021]
     evidence: []

@@ -16,13 +16,14 @@ export function pageTestGuide(
     controls: [
       "window.artifactServerTest.calls() returns each request of the page as {operation, request, error}; error is null or the code that the page got",
       "window.artifactServerTest.changeAs(visitorId, {collection, id, value}) writes a shared document as another person, and value null deletes it; watch then gives the page the change",
+      "window.artifactServerTest.presentAs(visitorId, state) shows another person who has the page open, and state null removes the person; sendAs(visitorId, topic, value) sends an event from the page of that person",
       "window.artifactServerTest.configure({answers, failures}) changes the answers or the failures while the page is open; failures replaces the earlier failures",
       "window.artifactServerTest.documents() returns each document of the test",
       "window.artifactServerTest.reset() makes the next reload start again with test.json",
     ],
     script: new URL("/page-test.js", applicationUrl).href,
     settings:
-      'test.json is {declaration, visitor: {name, role, visitorId, email}, people: [{visitorId, name}], documents: [{collection, id, author, value, scope}], projectFiles: [{artifactId, name, files: [{path, mediaType, text}]}], answers: {consent, email, refuse, speech}, failures: {operation: code}}. Only declaration is necessary, and it is the one that you send to artifact_set_runtime. role is member, manager, or public (the public viewer). refuse is an array of comments, device, downloads, and publish. scope is shared, the default, or personal. An operation is the name of the function after window.artifactServer, without data, shared, and personal: {"set": "quota_exceeded", "query": "failed", "profile.me": "consent_required", "device.takePhoto": "unavailable", "files.upload": "too_large", "publish.save": "conflict"}. A wrong name gives an error in the console.',
+      'test.json is {declaration, visitor: {name, role, visitorId, email}, people: [{visitorId, name}], documents: [{collection, id, author, value, scope}], projectFiles: [{artifactId, name, files: [{path, mediaType, text}]}], answers: {consent, email, refuse, speech}, failures: {operation: code}}. Only declaration is necessary, and it is the one that you send to artifact_set_runtime. role is member, manager, or public (the public viewer). refuse is an array of comments, device, downloads, and publish. scope is shared, the default, or personal. An operation is the name of the function after window.artifactServer, without data, shared, and personal: {"set": "quota_exceeded", "query": "failed", "profile.me": "consent_required", "device.takePhoto": "unavailable", "files.upload": "too_large", "publish.save": "conflict"}. For presence.watch and events.on, the name is presence.start. A wrong name gives an error in the console.',
     steps: [
       "Use this test if you have files and a browser on the same computer. It needs no publication and no account.",
       "Download script to .artifactserver/runtime.js in the directory of the page, and write .artifactserver/test.json next to it.",

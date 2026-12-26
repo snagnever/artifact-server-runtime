@@ -69,6 +69,20 @@ const guides = {
       "An agent uses the same files with file_upload, file_list, file_read, file_copy, and file_delete. The author is then the visitor ID of the agent's principal, and profile.get returns its name only after that person accepted the declaration in Review.",
     ],
   },
+  presence: {
+    declaration:
+      '"presence": {"topics": ["cursor"]}. topics names the events that the page sends, at most 20. Leave it out if the page only shows who has it open. Add "profile": {} to also get the names of the people.',
+    interface: [
+      "const stop = window.artifactServer.presence.watch(callback, onError) calls callback with an array of {visitorId, name, state} immediately and after each change. It has the person who uses the page too. name is present only with the profile capability. state is {} until a page sets it.",
+      "await window.artifactServer.presence.set(state) replaces the state of the person, for example {\"editing\": \"title\"}. state is a JSON object of at most 1 KiB. A person who has the page open two times has one entry, and the last state applies. So do not set an empty state when the page starts: it erases the state of the other tab.",
+      "const stop = window.artifactServer.events.on(topic, callback, onError) calls callback(value, {visitorId}) for each event that another open page sends. The page does not receive its own events, so show its own action immediately.",
+      "await window.artifactServer.events.send(topic, value) sends a JSON value of at most 4 KiB. One person can send 60 events in 60 seconds in one artifact, and more fail with rate_limited, so do not send each movement of the pointer.",
+      "Changes and events arrive after 1 to 2 seconds. An event can be lost, and a page that opens later does not get it, so store in a document each thing that must stay.",
+      "A person appears after the first call of presence.watch, presence.set, or events.on, and disappears at most 30 seconds after the page closes, the browser tab is hidden, or the person loses the access. When the tab is visible again, the person returns with the last state that this page set.",
+      "Use the state for something that lasts, such as a raised hand, because each person who opens the page later gets it too. Use an event for something that happens one time, such as a signal to look at a line.",
+      "The public viewer has no presence and no events.",
+    ],
+  },
   comments: {
     declaration: '"comments": {}. It has no settings.',
     interface: [

@@ -17,6 +17,7 @@ import {
 import {type PageRequest, PageRequestRefused} from "../page-runtime/connection.ts";
 import type {DocumentValue, PageDocument, PageResult} from "../page-runtime/protocol.ts";
 import type {PageChanges} from "../page-runtime/watches.ts";
+import type {ChangeSignal} from "./change-signal.ts";
 import {runRule} from "./rules.ts";
 import type {SeededDocument, TestSettings} from "./settings.ts";
 
@@ -62,15 +63,16 @@ interface StoredState {
  * the query rules of the server, and they stay after a reload of the page.
  */
 export class TestDocuments {
+  readonly #changed: ChangeSignal;
   readonly #changedAt = new Map<string, {readonly collection: string; readonly scope: Scope; revision: number}>();
   readonly #documents = new Map<string, StoredDocument>();
   #revision = 0;
   readonly #seed: string;
   readonly #settings: TestSettings;
   readonly #storage: Storage | null;
-  readonly #waiting = new Set<() => void>();
 
-  constructor(settings: TestSettings, storage: Storage | null) {
+  constructor(settings: TestSettings, storage: Storage | null, changed: ChangeSignal) {
+    this.#changed = changed;
     this.#settings = settings;
     this.#storage = storage;
     this.#seed = JSON.stringify([settings.documents, settings.visitor.visitorId]);
@@ -121,9 +123,12 @@ export class TestDocuments {
     this.#store({author, collection, id, scope: "shared", value});
   }
 
-  /** Wait for a change after a revision, as the server does. */
-  async readChanges(after: number | null, signal: AbortSignal): Promise<PageChanges> {
-    if (after !== null && after >= this.#revision) await this.#nextChange(signal);
+  hasChangedAfter(revision: number): boolean {
+    return this.#revision > revision;
+  }
+
+  /** The collections that changed after a revision. Null gives only the revision. */
+  changesAfter(after: number | null): PageChanges {
     const collections = after === null
       ? []
       : [...this.#changedAt.values()]
@@ -294,21 +299,7 @@ export class TestDocuments {
         "Page test: the browser has no space for the documents, so they do not stay after a reload.",
       );
     }
-    for (const wake of this.#waiting) wake();
-  }
-
-  #nextChange(signal: AbortSignal): Promise<void> {
-    return new Promise((resolve, reject) => {
-      const wake = (): void => {
-        this.#waiting.delete(wake);
-        resolve();
-      };
-      this.#waiting.add(wake);
-      signal.addEventListener("abort", () => {
-        this.#waiting.delete(wake);
-        reject(new PageRequestRefused("failed"));
-      }, {once: true});
-    });
+    this.#changed.notify();
   }
 
   #readState(): StoredState | null {

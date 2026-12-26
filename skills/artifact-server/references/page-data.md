@@ -168,6 +168,14 @@ an `id`. In `comment_list`, `anchor.proposedBy` is `page` for a proposed comment
 and accepts the changed lines, and Review opens the new version. Keep the content
 that changes in its own file, such as `data.json`, and publish only that file.
 
+## Show who has the page open
+
+`"presence": {"topics": ["wave"]}` gives the page `presence.watch(callback)`,
+`presence.set(state)`, `events.on(topic, callback)`, and `events.send(topic,
+value)`. Add `"profile": {}` to get the names. The entries and the events are
+temporary: use a document for each thing that must stay. Do not send each
+movement of the pointer, because one person can send 60 events in 60 seconds.
+
 ## Read files of other artifacts
 
 `"projectFiles": {"artifacts": ["art_example"]}` gives the page

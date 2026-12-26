@@ -19,6 +19,7 @@ const pollRoot = new URL("../../skills/artifact-server/assets/poll/", import.met
 const comparedDeclaration = (sourceId: string) => ({
   capabilities: {
     files: {read: "member", write: "author"},
+    presence: {topics: ["hint"]},
     profile: {email: false},
     projectFiles: {artifacts: [sourceId, "art_unknown"]},
   },
@@ -49,7 +50,7 @@ const comparedPage = (sourceId: string) => `
   <pre id="result"></pre>
   <script>
     (async () => {
-      const {data: {personal, shared, whoami}, downloads, files, profile, projectFiles, capabilities} =
+      const {data: {personal, shared, whoami}, downloads, files, events, presence, profile, projectFiles, capabilities} =
         window.artifactServer;
       const votes = shared("votes");
       const cards = shared("boards/one/cards");
@@ -101,7 +102,7 @@ const comparedPage = (sourceId: string) => `
       await add("own area list", () => personal("notes").list());
       await add("delete", () => votes.delete("mine"));
       await add("delete nothing", () => votes.delete("mine"));
-      await add("me", async () => ({...(await profile.me()), name: null}));
+      await add("me", profile.me);
       await add("short search", () => profile.find("a"));
       await add("unknown people", () => profile.get(["vis_unknown"]));
       await add("undeclared download", () => downloads.save({content: "a", name: "a.txt"}));
@@ -134,6 +135,25 @@ const comparedPage = (sourceId: string) => `
       await add("no other file", () => readPart("none.csv"));
       await add("unknown artifact", () => projectFiles.list("art_unknown"));
       await add("undeclared artifact", () => projectFiles.list("art_other"));
+      let people = [];
+      const received = [];
+      const leave = presence.watch((present) => { people = present; });
+      const mute = events.on("hint", (value) => received.push(value));
+      await add("undeclared topic", () => new Promise((resolve, reject) => {
+        events.on("other", resolve, reject);
+      }));
+      await add("own state", () => presence.set({hand: true}));
+      await add("large state", () => presence.set({text: "a".repeat(1100)}));
+      await add("event", () => events.send("hint", {line: 3}));
+      await add("event of another topic", () => events.send("other", 1));
+      await add("large event", () => events.send("hint", "a".repeat(4100)));
+      for (let tries = 0; tries < 50 && people[0]?.state.hand !== true; tries += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      await add("people", async () => people);
+      await add("own events", async () => received);
+      leave();
+      mute();
       for (let tries = 0; tries < 100 && heard.at(-1) !== 1; tries += 1) {
         await new Promise((resolve) => setTimeout(resolve, 100));
       }
@@ -148,7 +168,7 @@ const controlAnswer = z.array(z.looseObject({})).nullable();
 /** Call one function of the test script, as an agent does in its browser. */
 async function control(
   page: Page,
-  name: "calls" | "changeAs" | "configure" | "documents",
+  name: "calls" | "changeAs" | "configure" | "documents" | "presentAs" | "sendAs",
   ...values: readonly z.core.util.JSONType[]
 ): Promise<z.infer<typeof controlAnswer>> {
   return controlAnswer.parse(await page.evaluate(
@@ -168,7 +188,9 @@ const capabilityPage = `
   <head><title>Capabilities</title><script src="/.artifactserver/runtime.js"></script></head>
   <h1 id="title">Order</h1><p id="result"></p>
   <script>
-    const {comments, device, downloads, interface: panels, profile, publish} = window.artifactServer;
+    const {
+      comments, device, downloads, events, interface: panels, presence, profile, publish,
+    } = window.artifactServer;
     const title = document.getElementById("title");
     const calls = {
       comment: () => comments.propose({body: "Please check.", element: title}),
@@ -182,6 +204,11 @@ const capabilityPage = `
         await stop();
         return {end: samples.at(-1), gravity: samples[0].accelerationIncludingGravity.z};
       },
+      others: () => new Promise((resolve) => {
+        let names = [];
+        presence.watch((people) => { names = people.map(({name}) => name); });
+        events.on("hint", (value, {visitorId}) => resolve({names, value, visitorId}));
+      }),
       panel: () => panels.open("share"),
       photo: async () => {
         const image = await createImageBitmap(await device.takePhoto());
@@ -216,6 +243,7 @@ const capabilityDeclaration = {
     device: {use: ["camera", "microphone", "motion", "speech"]},
     downloads: {},
     interface: {hide: []},
+    presence: {topics: ["hint"]},
     profile: {email: true},
     publish: {},
   },
@@ -321,6 +349,7 @@ test.describe("The local test of a page", () => {
       declaration,
       documents: [{author: "vis_ben", collection: "votes", id: "foreign", value: foreignVote}],
       projectFiles: [{artifactId: sourceId, files: sourceFiles, name: "Prices"}],
+      visitor: {name: "Ada Voter"},
     });
     expect(await readComparison(compared.locator("#result"))).toEqual(inReview);
 
@@ -360,6 +389,16 @@ test.describe("The local test of a page", () => {
     await use("download", {name: "list.csv", size: 3});
     await use("find", [{name: "Ben Ortiz", visitorId: "vis_ben"}]);
     await use("motion", {end: null, gravity: 9.81});
+    await page.getByRole("button", {exact: true, name: "others"}).click();
+    await control(page, "presentAs", "vis_ben", {hand: true});
+    await expect.poll(async () => {
+      await control(page, "sendAs", "vis_ben", "hint", 3);
+      return result.textContent();
+    }).toBe(`others ${JSON.stringify({
+      names: ["Ben Ortiz", "Ada Voter"],
+      value: 3,
+      visitorId: "vis_ben",
+    })}`);
     await use("panel", null);
     await use("photo", {height: 480, width: 640});
     await use("publish", {number: 2, versionId: "ver_test_2"});
@@ -417,6 +456,7 @@ test.describe("The local test of a page", () => {
       const asPublic = await readComparison(page.locator("#result"));
       expect(asPublic).toMatchObject({
         capabilities: ["files"],
+        event: "access_denied",
         create: "access_denied",
         list: "access_denied",
         me: "access_denied",

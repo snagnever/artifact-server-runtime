@@ -16,11 +16,14 @@ import {
   type PagePerson,
   type PageResult,
 } from "../page-runtime/protocol.ts";
-import {PageWatches} from "../page-runtime/watches.ts";
+import {type PageChanges, PageWatches} from "../page-runtime/watches.ts";
+import {PagePresence} from "../review/page-presence.ts";
+import type {ChangeSignal} from "./change-signal.ts";
 import {RuleBroken} from "./rules.ts";
 import type {TestSettings} from "./settings.ts";
 import type {TestDocuments} from "./test-documents.ts";
 import type {FileRequest, TestFiles} from "./test-files.ts";
+import type {TestPresence} from "./test-presence.ts";
 import {type ProjectFileRequest, readProjectFiles} from "./test-project-files.ts";
 import {TestMotion, testPhoto, testRecording} from "./test-media.ts";
 
@@ -36,8 +39,10 @@ export interface TestCall {
 /** What one test keeps while its page is open. */
 export interface TestState {
   readonly calls: TestCall[];
+  readonly changed: ChangeSignal;
   readonly documents: TestDocuments;
   readonly files: TestFiles;
+  readonly presence: TestPresence;
   settings: TestSettings;
 }
 
@@ -48,6 +53,10 @@ const maximumFoundPeople = 20;
 
 type DeviceRequest = Extract<PageRequest, {operation: `device.${string}`}>;
 type ProfileRequest = Extract<PageRequest, {operation: `profile.${string}`}>;
+type PresenceRequest = Extract<
+  PageRequest,
+  {operation: "events.send" | "presence.set" | "presence.start"}
+>;
 type ReviewRequest =
   | DeviceRequest
   | Extract<PageRequest, {
@@ -64,16 +73,25 @@ export function openTestService(
     pauseMilliseconds: 0,
     query: async ({collection, limit, orderBy, scope, where}) =>
       withPageCode(() => documents.query({collection, limit, orderBy, scope, where})),
-    readChanges: (after, signal) => documents.readChanges(after, signal),
+    readChanges: (after, position, signal) => readChanges(state, after, position, signal),
   }, send);
+  const presence = new PagePresence(state.presence, watches, send);
   const motion = new TestMotion(send);
   const confirmations = new PageConfirmations((open) => {
     if (open !== null) void answerQuestion(state.settings, open);
   });
-  const context: ServiceContext = {confirmations, motion, publishedVersions: 1, state, watches};
+  const context: ServiceContext = {
+    confirmations,
+    motion,
+    presence,
+    publishedVersions: 1,
+    state,
+    watches,
+  };
   return {
     close: () => {
       motion.stop();
+      presence.close();
       watches.close();
     },
     perform: async (request) => {
@@ -94,10 +112,30 @@ export function openTestService(
 interface ServiceContext {
   readonly confirmations: PageConfirmations;
   readonly motion: TestMotion;
+  readonly presence: PagePresence;
   /** The number of the version that the page shows. */
   publishedVersions: number;
   readonly state: TestState;
   readonly watches: PageWatches;
+}
+
+/** Answer after a change, as the server does. */
+async function readChanges(
+  state: TestState,
+  after: number | null,
+  position: string | null,
+  signal: AbortSignal,
+): Promise<PageChanges> {
+  const {changed, documents, presence} = state;
+  if (
+    after === null || documents.hasChangedAfter(after) ||
+    (position !== null && presence.hasChangedAfter(position))
+  ) {
+    const changes = documents.changesAfter(after);
+    return position === null ? changes : {...changes, presence: presence.read(position)};
+  }
+  await changed.next(signal);
+  return readChanges(state, after, position, signal);
 }
 
 /** Tell the agent the reason of a refused value, which a page never gets. */
@@ -129,6 +167,10 @@ async function perform(context: ServiceContext, request: PageRequest): Promise<P
     watches.stop(request.watch);
     return null;
   }
+  if (request.operation === "presence.stop") {
+    context.presence.stop();
+    return null;
+  }
   if (isPublic && !worksInPublicViewer(request)) {
     throw new PageRequestRefused("access_denied");
   }
@@ -140,6 +182,7 @@ async function perform(context: ServiceContext, request: PageRequest): Promise<P
       : {manager: visitor.role === "manager", visitorId: visitor.visitorId};
   }
   if (isProfileRequest(request)) return findPeople(settings, request);
+  if (isPresenceRequest(request)) return performWithPeople(context, request);
   if (isFileRequest(request)) return files.perform(request);
   if (isProjectFileRequest(request)) {
     return readProjectFiles(
@@ -170,6 +213,28 @@ function isProfileRequest(request: PageRequest): request is ProfileRequest {
 
 function isFileRequest(request: PageRequest): request is FileRequest {
   return request.operation.startsWith("files.");
+}
+
+function isPresenceRequest(request: PageRequest): request is PresenceRequest {
+  return /^(?:events|presence)\./u.test(request.operation);
+}
+
+async function performWithPeople(
+  {presence, state}: ServiceContext,
+  request: PresenceRequest,
+): Promise<null> {
+  switch (request.operation) {
+    case "events.send":
+      await presence.send(request.topic, request.value);
+      break;
+    case "presence.set":
+      await presence.set(request.state);
+      break;
+    default:
+      state.presence.requireTopic(request.topic ?? null);
+      await presence.start();
+  }
+  return null;
 }
 
 function isProjectFileRequest(request: PageRequest): request is ProjectFileRequest {

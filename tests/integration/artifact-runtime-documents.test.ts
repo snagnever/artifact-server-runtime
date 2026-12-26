@@ -11,6 +11,7 @@ import {PostgresDatabase} from "../../src/storage/postgres-database.js";
 import {ArtifactDataFixture, browserPerson} from "../support/artifact-data.js";
 import {defineArtifactDocumentContract} from "../support/artifact-document-contract.js";
 import {defineArtifactLibraryContract} from "../support/artifact-library-contract.js";
+import {definePagePresenceContract} from "../support/page-presence-contract.js";
 import {definePagePublicationContract} from "../support/page-publication-contract.js";
 import {defineUploadedFileContract} from "../support/uploaded-file-contract.js";
 import {createPostgresDocumentStorage} from "../support/postgres-document-storage.js";
@@ -34,9 +35,10 @@ interface DocumentWrite {
 const refused = (results: readonly z.infer<typeof resultsSchema>[], tag: string) =>
   results.flat().filter((result) => result === tag).length;
 
-/** Statements for a database from before the uploaded files and the publications of a page. */
+/** Statements for a database from before the uploaded files, the publications, and the presence of a page. */
 const dropUploadedFiles = `
       ALTER TABLE versions DROP COLUMN published_by_page;
+      DROP TABLE artifact_presence, artifact_page_events;
       DROP TABLE artifact_files;
       ALTER TABLE artifact_runtime
         DROP COLUMN file_count,
@@ -51,6 +53,8 @@ const openStorage = () => createPostgresDocumentStorage(
 defineArtifactDocumentContract({name: "Postgres", openStorage});
 defineArtifactLibraryContract({name: "Postgres", openStorage});
 defineUploadedFileContract({name: "Postgres", openStorage});
+definePagePresenceContract({name: "Postgres", openStorage});
+
 definePagePublicationContract({name: "Postgres", openStorage});
 
 test("RTM-003-F: writes from two processes never exceed the size or count quota, and one expected revision wins once", async () => {

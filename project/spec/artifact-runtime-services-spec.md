@@ -91,14 +91,14 @@ A page needs no capability for this function, and it cannot start the installati
 An agent tests a page in its own browser, without a publication, an account, or a change on the server.
 
 - `GET /page-test.js` on the application origin returns the test script. It needs no session, because it contains no data. The agent puts it at `.artifactserver/runtime.js` next to the page, with the settings in `.artifactserver/test.json`, and serves the directory.
-- The script defines `window.artifactServer` with the same functions as `runtime.js`. The request checks, the declaration check, the access levels, the query, the merge, the live updates, the confirmations, and the SVG check are the code of the server and of Review, not a second description of them.
+- The script defines `window.artifactServer` with the same functions as `runtime.js`. The request checks, the declaration check, the access levels, the query, the merge, the live updates, the renewal of the presence, the confirmations, and the SVG check are the code of the server and of Review, not a second description of them.
 - The settings name the declaration, the person with the role `member`, `manager`, or `public`, the other people, the first documents, the answers of the person, and the operations that fail with a selected code.
 - With the role `member` or `manager`, the script blocks the functions that do not work in Review: browser storage, cookies, dialogs, and forms. Each role gets the content policy of a page with a declaration. A blocked use writes a message in the console.
-- `window.artifactServerTest` gives the agent the requests of the page and the documents, writes a document as another person, and changes the answers.
+- `window.artifactServerTest` gives the agent the requests of the page and the documents, writes a document as another person, shows the presence of another person, sends an event from the page of that person, and changes the answers.
 - The documents stay in the `sessionStorage` of the test address. Uploaded files stay in the memory of the page.
 - The script sends nothing. If `test.json` is absent or not valid, the console has the reason, and each request of the page fails with `unavailable`.
 - The script does not work in a frame, so a published copy cannot show simulated answers in Review or in the public viewer. A publication refuses the directory `.artifactserver`.
-- The test has no quota, no limit of writes for each minute, and no controls of Review. It does not replace the check of the published page.
+- The test has no quota, no limit of document writes for each minute, and no controls of Review. It does not replace the check of the published page.
 
 ## Not included
 

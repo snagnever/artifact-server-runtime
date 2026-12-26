@@ -3,7 +3,8 @@ import "./schemas-without-code.ts";
 import {declaredCapabilities} from "../../../../src/core/artifact-runtime.js";
 import {connectPage} from "../page-runtime/connection.ts";
 import {createRuntime, openConnection} from "../page-runtime/page-client.ts";
-import type {PageDocument} from "../page-runtime/protocol.ts";
+import type {DocumentValue, JsonValue, PageDocument} from "../page-runtime/protocol.ts";
+import {ChangeSignal} from "./change-signal.ts";
 import {applyContentPolicy, applyReviewLimits} from "./review-limits.ts";
 import {
   changesSchema,
@@ -12,6 +13,7 @@ import {
   type TestSettings,
 } from "./settings.ts";
 import {type ForeignChange, TestDocuments} from "./test-documents.ts";
+import {TestPresence} from "./test-presence.ts";
 import {TestFiles} from "./test-files.ts";
 import {openTestService, type TestCall, type TestState} from "./test-service.ts";
 
@@ -32,8 +34,12 @@ interface PageTest {
   readonly configure: (changes: SettingsChanges) => void;
   /** Every document of the test, also those that the visitor cannot read. */
   readonly documents: () => readonly PageDocument[];
+  /** Show another person who has the page open. Null removes the person. */
+  readonly presentAs: (visitorId: string, state: DocumentValue | null) => void;
   /** Forget the documents. The next page starts with `test.json`. */
   readonly reset: () => void;
+  /** Send an event from the page of another person. */
+  readonly sendAs: (visitorId: string, topic: string, value: JsonValue) => void;
 }
 
 declare global {
@@ -66,10 +72,13 @@ function readStorage(): Storage | null {
 function startTest(): void {
   const settings = readSettings();
   const {declaration, visitor} = settings;
+  const changed = new ChangeSignal();
   const state: TestState = {
     calls: [],
-    documents: new TestDocuments(settings, readStorage()),
+    changed,
+    documents: new TestDocuments(settings, readStorage(), changed),
     files: new TestFiles(declaredCapabilities(declaration).files ?? null, visitor),
+    presence: new TestPresence(settings, changed),
     settings,
   };
   applyContentPolicy();
@@ -88,7 +97,11 @@ function startTest(): void {
       };
     },
     documents: () => state.documents.all,
+    presentAs: (visitorId: string, value: DocumentValue | null) =>
+      state.presence.presentAs(visitorId, structuredClone(value)),
     reset: () => state.documents.reset(),
+    sendAs: (visitorId: string, topic: string, value: JsonValue) =>
+      state.presence.sendAs(visitorId, topic, structuredClone(value)),
   });
   window.artifactServer = createRuntime(
     openConnection((port) => {

@@ -1,4 +1,5 @@
 import {defineArtifactDocumentContract} from "../support/artifact-document-contract.js";
+import {definePagePresenceContract} from "../support/page-presence-contract.js";
 import {definePagePublicationContract} from "../support/page-publication-contract.js";
 import {defineUploadedFileContract} from "../support/uploaded-file-contract.js";
 import {openSqliteDocumentStorage} from "../support/document-storage.js";
@@ -9,6 +10,11 @@ defineArtifactDocumentContract({
 });
 
 defineUploadedFileContract({
+  name: "SQLite",
+  openStorage: openSqliteDocumentStorage,
+});
+
+definePagePresenceContract({
   name: "SQLite",
   openStorage: openSqliteDocumentStorage,
 });

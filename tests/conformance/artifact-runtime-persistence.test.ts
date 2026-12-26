@@ -120,6 +120,8 @@ describe("artifact runtime persistence", () => {
       database.exec(`
         DROP TABLE artifact_document_batches;
         DROP TABLE artifact_document_write_counts;
+        DROP TABLE artifact_presence;
+        DROP TABLE artifact_page_events;
         DROP TABLE artifact_files;
         DROP TABLE artifact_documents;
         DROP TABLE artifact_collection_revisions;
@@ -147,6 +149,8 @@ describe("artifact runtime persistence", () => {
       database.exec(`
         DROP TABLE artifact_document_batches;
         DROP TABLE artifact_document_write_counts;
+        DROP TABLE artifact_presence;
+        DROP TABLE artifact_page_events;
         DROP TABLE artifact_files;
         DROP TABLE artifact_documents;
         DROP TABLE artifact_collection_revisions;

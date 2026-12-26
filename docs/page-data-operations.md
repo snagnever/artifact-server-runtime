@@ -29,9 +29,9 @@ Do not allow another path below `/api`. If the installation must have no public 
 
 ## Allow requests that wait
 
-A page that watches its documents keeps one request to `/api/v1/artifacts/:artifactId/data/changes` open in each visible browser tab. The server answers after at most 25 seconds. If your reverse proxy ends a request earlier, set its read timeout to 30 seconds or more. Otherwise Review shows the changes later.
+A page that watches its documents or shows its [people](./page-data.md#people-who-have-the-page-open) keeps one request to `/api/v1/artifacts/:artifactId/data/changes` open in each visible browser tab. The server answers after at most 25 seconds. If your reverse proxy ends a request earlier, set its read timeout to 30 seconds or more. Otherwise Review shows the changes later.
 
-While a request waits, the server reads one row of the metadata database each second. On Cloudflare, each read is a D1 query, so many open pages increase the use of D1. The public viewer does not wait. It sends one short request every 10 seconds.
+While a request waits, the server reads one row of the metadata database each second. On Cloudflare, each read is a D1 query, so many open pages increase the use of D1. A page that shows its people reads two more rows or lists each second, and writes one row every 10 seconds. The public viewer does not wait. It sends one short request every 10 seconds.
 
 ## Set and watch the limits
 
@@ -46,6 +46,8 @@ A write above the rate fails with `DATA_RATE_LIMITED` until the next minute star
 The documents, the declarations, the visitor IDs, and the answers of each person are in the metadata database. The records of uploaded files are there too, and their bytes are in the blob storage with the files of the versions. The [backup procedure](./deployment.md#back-up-the-installation) of the installation includes them. It needs no other step. The integrity check also reads the bytes of each uploaded file.
 
 A restore returns each document to the time of the backup. Votes and notes after that time are lost. A new artifact version does not store a copy of the documents, so a version restore does not change them.
+
+The people who have a page open and the events between pages are temporary rows. They expire after 30 and 60 seconds, and the next use of presence deletes them. The recovery checks ignore them.
 
 ## Delete documents
 

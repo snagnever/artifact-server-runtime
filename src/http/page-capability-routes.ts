@@ -1,4 +1,4 @@
-import type {Effect} from "effect";
+import type {Effect, Schema} from "effect";
 import type {Context, Hono, MiddlewareHandler} from "hono";
 import {z} from "zod";
 
@@ -13,6 +13,7 @@ import type {
   AuthenticationService,
 } from "../application/authentication.js";
 import type {Principal} from "../core/identity.js";
+import {PagePresenceService} from "../application/page-presence.js";
 import {PagePublicationService} from "../application/page-publication.js";
 import {ProjectFileService} from "../application/project-files.js";
 import type {HttpEnvironment} from "./create-http-app.js";
@@ -20,8 +21,12 @@ import type {HttpEnvironment} from "./create-http-app.js";
 const peopleRoute = "/api/v1/artifacts/:artifactId/people";
 const publicationRoute = "/api/v1/artifacts/:artifactId/page-publications";
 
+const presenceRoute = "/api/v1/artifacts/:artifactId/presence";
+const pageEventsRoute = "/api/v1/artifacts/:artifactId/page-events";
 const projectFilesRoute = "/api/v1/artifacts/:artifactId/project-files/:sourceArtifactId";
 
+// A schema for JSON would drop a `__proto__` member and recurse into any depth.
+const jsonValueSchema = z.custom<Schema.Json>((value) => value !== undefined);
 // The people service is the single authority for the length of a search.
 const findPeopleSchema = z.object({text: z.string()}).strict();
 const getPeopleSchema = z.object({
@@ -37,6 +42,13 @@ const pagePublicationSchema = z.object({
     text: z.string(),
   }).strict()),
   remove: z.array(z.string()).default([]),
+}).strict();
+// The presence service is the single authority for the sizes and the topics.
+const presenceSchema = z.object({state: jsonValueSchema}).strict();
+const pageEventSchema = z.object({
+  page: z.string().min(1).max(100),
+  topic: z.string().max(100),
+  value: jsonValueSchema,
 }).strict();
 const projectFileQuerySchema = z.object({
   offset: z.coerce.number().int().nonnegative().default(0),
@@ -130,6 +142,24 @@ export function registerPageCapabilityRoutes(
         ),
       ),
     });
+  });
+
+  app.put(presenceRoute, boundedJsonBody, async (context) => {
+    const {state} = presenceSchema.parse(await context.req.json());
+    await run(
+      context,
+      PagePresenceService.use((presence) => presence.enter({...target(context), state})),
+    );
+    return context.body(null, 204);
+  });
+
+  app.post(pageEventsRoute, boundedJsonBody, async (context) => {
+    const event = pageEventSchema.parse(await context.req.json());
+    await run(
+      context,
+      PagePresenceService.use((presence) => presence.send({...target(context), ...event})),
+    );
+    return context.body(null, 204);
   });
 
   app.post(publicationRoute, boundedJsonBody, async (context) => {

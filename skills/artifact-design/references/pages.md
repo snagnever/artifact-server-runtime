@@ -60,6 +60,7 @@ A declaration of version 2 names each capability that the page uses. Call `artif
 | Start a comment on an element, for example from a **Report an error** button | `comments` |
 | Open the panels of Review from its own buttons | `interface` |
 | Publish a new version of its own text files, for example an edited list | `publish` |
+| Show who has the page open, or react immediately to an action in another open page | `presence` |
 | Show files of other artifacts of the same project, for example an overview | `projectFiles` |
 
 Each function can fail or be refused. Show a message in the page for each error, and keep the rest of the page usable.

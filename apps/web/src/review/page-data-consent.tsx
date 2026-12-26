@@ -79,7 +79,7 @@ function DeclaredCapabilities({capabilities, projectFiles}: {
   readonly projectFiles: ArtifactRuntime["projectFiles"];
 }) {
   const {
-    comments, device, downloads, files, interface: panels, profile, publish,
+    comments, device, downloads, files, interface: panels, presence, profile, publish,
   } = capabilities;
   if (Object.keys(capabilities).length === 0) return null;
   return (
@@ -91,6 +91,15 @@ function DeclaredCapabilities({capabilities, projectFiles}: {
             The page gets your name, and whether you manage this artifact. It can
             show your name to other people who allowed this page, and it can find
             their names.
+          </span>
+        </li>
+      )}
+      {presence === undefined ? null : (
+        <li>
+          <strong>That you have the page open</strong>
+          <span>
+            Other people who allowed this page can see that you have it open, and
+            what the page tells them about your actions in it.
           </span>
         </li>
       )}
