@@ -116,7 +116,7 @@ describe("artifact review mode persistence", () => {
     expect(access.artifact.reviewMode).toBe("interact");
     const restored = await repository.restoreVersion({...management, idempotencyKey: "restore", inputDigest: "restore", versionId: result.version.id});
     expect(restored.artifact.reviewMode).toBe("interact");
-    const listed = await repository.listArtifacts({comments: "all", cursor: null, limit: 10, projectId, restrictedScope: {kind: "all"}, sort: "newest", tags: []});
+    const listed = await repository.listArtifacts({comments: "all", cursor: null, folderId: null, limit: 10, pinned: null, projectId, readerPrincipalId: "reader", restrictedScope: {kind: "all"}, sort: "newest", tags: []});
     expect(listed.items).toEqual([expect.objectContaining({reviewMode: "interact", currentVersionId: result.version.id})]);
   });
 

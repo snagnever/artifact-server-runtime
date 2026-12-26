@@ -27,6 +27,8 @@ import {
 import {cloudflareDocumentLimits, type DocumentLimits} from
   "../../../src/core/artifact-data.js";
 import {readDocumentLimits} from "../../../src/core/document-limits.js";
+import {createD1ArtifactLibraryRepository} from
+  "./d1-artifact-library-repository.js";
 import {createD1ArtifactDataRepository} from "./d1-artifact-data-repository.js";
 import {createD1ArtifactRepository} from "./d1-artifact-repository.js";
 import {createD1IdentityRepository} from "./d1-identity-repository.js";
@@ -203,6 +205,9 @@ async function createCloudflareRuntime(
     dispatches: repository,
     documentLimits: documentLimits(environment),
     documents: createD1ArtifactDataRepository(
+      environment.ARTIFACT_SERVER_D1_DATABASE,
+    ),
+    library: createD1ArtifactLibraryRepository(
       environment.ARTIFACT_SERVER_D1_DATABASE,
     ),
     externalApiBearerVerifier: null,

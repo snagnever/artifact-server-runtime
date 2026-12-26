@@ -270,8 +270,14 @@ export type RestrictedArtifactScope =
 export interface ListArtifacts {
   readonly comments: "all" | "with" | "without";
   readonly cursor: PageCursor | null;
+  /** Only artifacts in this folder, when supplied. */
+  readonly folderId: string | null;
   readonly limit: number;
+  /** Only artifacts that the reader pinned (true) or did not pin (false). */
+  readonly pinned: boolean | null;
   readonly projectId: string;
+  /** The person whose pins count. */
+  readonly readerPrincipalId: string;
   /** Which restricted artifacts the reader may see; others are filtered out. */
   readonly restrictedScope: RestrictedArtifactScope;
   /** Normalized name-substring or exact-tag search, when supplied. */
@@ -1044,6 +1050,7 @@ export interface IdGenerator {
   commentReplyId(): string;
   commentThreadId(): string;
   contentToken(): string;
+  folderId(): string;
   projectId(): string;
   registeredAgentId(): string;
   stagedFileToken(): string;

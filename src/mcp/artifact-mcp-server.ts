@@ -143,6 +143,11 @@ import {
   registerArtifactFileTools,
   storedFileCapability,
 } from "./artifact-file-tools.js";
+import {
+  folderIdSchema,
+  libraryCapability,
+  registerArtifactLibraryTools,
+} from "./artifact-library-tools.js";
 import {registerArtifactTextTools, textFileCapability} from "./artifact-text-tools.js";
 import type {ToolGroupContext} from "./tool-group.js";
 import {
@@ -778,6 +783,7 @@ export function createArtifactMcpServer(
           provider: z.enum(gitHistoryProviders).nullable(),
           providerState: z.enum(gitHistoryProviderStates),
         }).strict(),
+        library: libraryCapability.schema,
         publishing: z.object({
           acceptsInlineContent: z.literal(true),
           localPathTool: z.literal(false),
@@ -1037,11 +1043,18 @@ export function createArtifactMcpServer(
     {
       title: "List artifacts",
       description:
-        "Find artifacts visible to the caller. Use tag for exact normalized-tag filtering and nextCursor to continue a large result set.",
+        "Find artifacts visible to the caller, newest first. Each result has its folderId and your pinned state. query finds a part of the name or a complete tag, without regard to case. tag, folderId, and pinned filter the list, and all filters apply together. To continue, send nextCursor as cursor with the same filters.",
       inputSchema: z.object({
         cursor: z.string().max(1_024).nullable().default(null),
+        folderId: folderIdSchema.nullable().default(null).describe(
+          "Only the artifacts in this folder. folder_list gives the ID.",
+        ),
         limit: z.number().int().min(1).max(maximumListedArtifacts).default(50),
+        pinned: z.boolean().nullable().default(null).describe(
+          "true for only your pinned artifacts, false for only the others.",
+        ),
         projectId: optionalProjectIdSchema,
+        query: z.string().max(200).nullable().default(null),
         tag: tagSchema.nullable().default(null),
       }).strict(),
       outputSchema: z.object({
@@ -1050,8 +1063,10 @@ export function createArtifactMcpServer(
           browserUrl: z.url(),
           createdAt: z.string(),
           currentVersionId: z.string(),
+          folderId: z.string().nullable(),
           id: z.string(),
           name: z.string(),
+          pinned: z.boolean(),
           projectId: z.string(),
           tags: z.array(z.string()),
           versionCount: z.number().int().positive(),
@@ -1060,16 +1075,18 @@ export function createArtifactMcpServer(
       }),
       annotations: readOnlyAnnotations,
     },
-    async ({cursor, limit, projectId, tag}) => toolResult(async () => {
+    async ({cursor, folderId, limit, pinned, projectId, query, tag}) => toolResult(async () => {
       const page = await runMcpApplicationEffect(
         dependencies,
         ArtifactManagementService.use((management) =>
           management.listArtifacts({
             cursor: decodePageCursor(cursor),
+            folderId,
             limit,
+            pinned,
             principal: identity.principal,
             projectId,
-            search: null,
+            search: query,
             tags: tag === null ? [] : [tag],
           })
         ),
@@ -1080,8 +1097,10 @@ export function createArtifactMcpServer(
           browserUrl: artifactBrowserUrl(applicationUrl, artifact.id),
           createdAt: artifact.createdAt,
           currentVersionId: artifact.currentVersionId,
+          folderId: artifact.folderId,
           id: artifact.id,
           name: artifact.name,
+          pinned: artifact.pinned,
           projectId: artifact.projectId,
           tags: [...artifact.tags],
           versionCount: artifact.versionCount,
@@ -1492,6 +1511,7 @@ export function createArtifactMcpServer(
   };
   registerArtifactTextTools(toolGroup);
   registerArtifactFileTools(toolGroup);
+  registerArtifactLibraryTools(toolGroup);
 
   registerNudgedTool(
     "artifact_set_visibility",
@@ -2846,6 +2866,7 @@ function agentInstructions(mode: "local" | "remote"): string {
     "Start with artifact_capabilities when you do not know this installation's limits.",
     "Artifacts belong to projects. Omit projectId only when the installation has one active project; otherwise call project_list and choose explicitly.",
     "Use artifact_publish_text for a small page that you write yourself, and artifact_edit_text to change exact passages of a published text file. Read the file with artifact_read_file before you edit it. artifact_copy_files copies stored files between artifacts, also images. Use the upload plan for a file or a directory that already exists, for a binary file, and for more than 1 MiB.",
+    "To find an artifact, use artifact_list with query, folderId, or pinned. folder_list and the other folder tools organize the artifacts of a project; a folder does not change who can read an artifact.",
     "For the upload plan, inspect the selected file or finished directory on the client, compute each relative path, byte length, media type, and SHA-256 fingerprint, call artifact_create_upload, PUT the exact bytes to every returned uploadUrl with Authorization: Bearer <uploadGrant.token>, then call artifact_commit_upload. The upload grant works only for that upload; never print it or repeat it in chat.",
     "After publishing, always give the user links.review first so they can see the exact version full screen and comment. Mention links.version second when the raw artifact is useful. Do not put content bootstrap URLs or credentials in chat.",
     "When publishing a new version, first call artifact_get and pass its current version ID as expectedCurrentVersionId. On conflict, inspect the new current version before retrying.",
@@ -2913,6 +2934,7 @@ function capabilities(
     },
     comparison: {maximumTextFileBytes: maximumTextDiffBytes},
     deployment: {mode},
+    library: libraryCapability.value,
     publishing: {
       acceptsInlineContent: true as const,
       localPathTool: false as const,
@@ -3236,21 +3258,23 @@ async function linkedToolResult<Value extends object>(
   }
 }
 
-function encodePageCursor(cursor: {readonly createdAt: string; readonly id: string} | null): string | null {
+function encodePageCursor(cursor: PageCursor | null): string | null {
   return cursor === null
     ? null
     : Buffer.from(JSON.stringify(cursor), "utf8").toString("base64url");
 }
 
-function decodePageCursor(token: string | null): {readonly createdAt: string; readonly id: string} | null {
+function decodePageCursor(token: string | null): PageCursor | null {
   if (token === null) return null;
   try {
-    return z.object({
+    const {createdAt, id, selection} = z.object({
       createdAt: z.string().min(1).max(100),
       id: z.string().min(1).max(200),
+      selection: z.string().min(1).max(100).optional(),
     }).strict().parse(
       JSON.parse(Buffer.from(token, "base64url").toString("utf8")),
     );
+    return selection === undefined ? {createdAt, id} : {createdAt, id, selection};
   } catch {
     throw new InvalidPagination({
       message: "The artifact page cursor is invalid.",

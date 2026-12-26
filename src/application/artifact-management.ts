@@ -26,6 +26,7 @@ import {
   type ArtifactMutationConflict,
   type ArtifactRepositoryFailure,
   AuthorizationDenied,
+  FolderNotFound,
   type IdempotencyConflict,
   IdentityNotFound,
   type InvalidArtifactTags,
@@ -33,6 +34,7 @@ import {
   InvalidPagination,
   VersionNotFound,
 } from "../core/errors.js";
+import type {ArtifactFolder} from "../core/artifact-library.js";
 import {mayChangeRestriction} from "../core/artifact-visibility.js";
 import {
   isHumanAdministrator,
@@ -130,7 +132,11 @@ export interface ChangeArtifactTagsCommand extends ReadArtifactCommand {
 export interface ListArtifactsCommand {
   readonly comments?: "all" | "with" | "without";
   readonly cursor: PageCursor | null;
+  /** Only artifacts in this folder, when supplied. */
+  readonly folderId?: string | null;
   readonly limit: number;
+  /** Only artifacts that the caller pinned (true) or did not pin (false). */
+  readonly pinned?: boolean | null;
   readonly principal: Principal;
   readonly projectId: string | null;
   readonly search: string | null;
@@ -196,6 +202,10 @@ export interface ArtifactManagementRepository {
     artifact: VisibleArtifact,
     command: Omit<ListArtifactActions, "artifactId" | "projectId">,
   ) => Effect.Effect<ArtifactActionPage, ArtifactRepositoryFailure>;
+  readonly findFolder: (
+    projectId: string,
+    folderId: string,
+  ) => Effect.Effect<ArtifactFolder | null, ArtifactRepositoryFailure>;
   readonly listArtifacts: (
     command: ListArtifacts,
   ) => Effect.Effect<ArtifactPage, ArtifactRepositoryFailure>;
@@ -236,6 +246,7 @@ export type ArtifactManagementFailure =
   | IdempotencyConflict
   | InvalidIdempotencyKey
   | InvalidArtifactTags
+  | FolderNotFound
   | InvalidPagination
   | AuthorizationDenied
   | IdentityNotFound
@@ -311,6 +322,22 @@ export class ArtifactManagementService extends Context.Service<
         );
       }),
     );
+}
+
+/** Identify the filters and the order of a list, so that a cursor keeps them. */
+function listSelection(selection: {
+  readonly comments: string;
+  readonly folderId: string | null;
+  readonly pinned: boolean | null;
+  readonly projectId: string;
+  readonly search: string | null;
+  readonly sort: string;
+  readonly tags: readonly string[];
+}): string {
+  const {comments, folderId, pinned, projectId, search, sort, tags} = selection;
+  return createHash("sha256").update(JSON.stringify([
+    comments, folderId, pinned, projectId, search, sort, tags,
+  ])).digest("base64url").slice(0, 22);
 }
 
 function normalizeArtifactSearch(candidate: string | null): string | null {
@@ -436,16 +463,42 @@ function makeArtifactManagementService(
         command.principal,
         command.projectId,
       );
-      return yield* dependencies.repository.listArtifacts({
+      const folderId = command.folderId ?? null;
+      const pinned = command.pinned ?? null;
+      const selection = listSelection({
+        comments, folderId, pinned, projectId: project.id, search, sort, tags,
+      });
+      if (command.cursor !== null && command.cursor.selection !== selection) {
+        return yield* new InvalidPagination({
+          message:
+            "The page cursor belongs to a list with other filters or another order. Start again without a cursor.",
+        });
+      }
+      if (
+        folderId !== null &&
+        (yield* dependencies.repository.findFolder(project.id, folderId)) === null
+      ) {
+        return yield* new FolderNotFound({message: "The project has no such folder."});
+      }
+      const page = yield* dependencies.repository.listArtifacts({
         comments,
         cursor: command.cursor,
+        folderId,
         limit,
+        pinned,
         projectId: project.id,
+        readerPrincipalId: command.principal.id,
         restrictedScope: visibility.listingScope(command.principal),
         search,
         sort,
         tags,
       });
+      return {
+        items: page.items,
+        nextCursor: page.nextCursor === null
+          ? null
+          : {...page.nextCursor, selection},
+      };
     },
   );
 

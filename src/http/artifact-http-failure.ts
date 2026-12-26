@@ -87,6 +87,7 @@ function singleFailureResponse(
     case "MissingManifestEntry":
     case "InvalidManifestFile":
     case "InvalidFileInput":
+    case "InvalidFolderName":
     case "UploadedFileMismatch":
       return {code: errorCodes.invalidInput, message: failure.message, status: 422};
     case "InvalidRuntimeDeclaration":
@@ -143,6 +144,12 @@ function singleFailureResponse(
       return {code: errorCodes.versionNotFound, message: failure.message, status: 404};
     case "FileNotFound":
       return {code: errorCodes.fileNotFound, message: failure.message, status: 404};
+    case "FolderNotFound":
+      return {code: errorCodes.folderNotFound, message: failure.message, status: 404};
+    case "FolderNameTaken":
+      return {code: errorCodes.folderAlreadyExists, message: failure.message, status: 409};
+    case "LibraryLimitReached":
+      return {code: errorCodes.libraryLimitReached, message: failure.message, status: 409};
     case "FileAlreadyExists":
       return {code: errorCodes.fileAlreadyExists, message: failure.message, status: 409};
     case "FileNotEditable":

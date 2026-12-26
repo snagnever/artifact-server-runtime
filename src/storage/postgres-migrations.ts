@@ -866,6 +866,72 @@ const addArtifactDocumentBatches = Effect.gen(function*() {
   )`;
 });
 
+/** Add folders, the folder of each artifact, folder actions, and pins. */
+const addArtifactLibrary = Effect.gen(function*() {
+  const sql = yield* SqlClient;
+  const statements = [
+    `CREATE TABLE artifact_folders (
+      installation_id TEXT NOT NULL,
+      project_id TEXT NOT NULL,
+      id TEXT NOT NULL,
+      name TEXT NOT NULL,
+      name_key TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (installation_id, project_id, id),
+      UNIQUE (installation_id, project_id, name_key),
+      FOREIGN KEY (installation_id, project_id)
+        REFERENCES projects(installation_id, id)
+    )`,
+    `CREATE TABLE artifact_folder_items (
+      installation_id TEXT NOT NULL,
+      project_id TEXT NOT NULL,
+      artifact_id TEXT NOT NULL,
+      folder_id TEXT NOT NULL,
+      PRIMARY KEY (installation_id, artifact_id),
+      FOREIGN KEY (installation_id, project_id, artifact_id)
+        REFERENCES artifacts(installation_id, project_id, id),
+      FOREIGN KEY (installation_id, project_id, folder_id)
+        REFERENCES artifact_folders(installation_id, project_id, id)
+    )`,
+    `CREATE INDEX artifact_folder_items_folder
+      ON artifact_folder_items (installation_id, project_id, folder_id)`,
+    `CREATE TABLE artifact_folder_actions (
+      installation_id TEXT NOT NULL,
+      id TEXT NOT NULL,
+      project_id TEXT NOT NULL,
+      folder_id TEXT NOT NULL,
+      folder_name TEXT NOT NULL,
+      action TEXT NOT NULL CHECK (action IN ('create', 'delete', 'rename')),
+      principal_id TEXT NOT NULL,
+      authorized_by_principal_id TEXT,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (installation_id, id),
+      FOREIGN KEY (installation_id, project_id)
+        REFERENCES projects(installation_id, id)
+    )`,
+    `CREATE TABLE artifact_pins (
+      installation_id TEXT NOT NULL,
+      principal_id TEXT NOT NULL,
+      artifact_id TEXT NOT NULL,
+      pinned_at TEXT NOT NULL,
+      PRIMARY KEY (installation_id, principal_id, artifact_id),
+      FOREIGN KEY (installation_id, artifact_id)
+        REFERENCES artifacts(installation_id, id)
+    )`,
+    `CREATE INDEX artifact_pins_artifact
+      ON artifact_pins (installation_id, artifact_id)`,
+    `ALTER TABLE actions
+      DROP CONSTRAINT actions_action_check,
+      ADD CONSTRAINT actions_action_check CHECK (action IN (
+        'publish', 'restore', 'change_access', 'change_folder',
+        'change_review_mode', 'change_runtime', 'change_tags', 'delete',
+        'delete_runtime_document', 'comment_create', 'comment_reply',
+        'comment_update', 'comment_resolve', 'comment_reopen', 'comment_delete'
+      ))`,
+  ] as const;
+  for (const statement of statements) yield* sql.unsafe(statement);
+});
+
 /** Count the writes of each principal in each artifact in the last minute. */
 const addArtifactDocumentWriteCounts = Effect.gen(function*() {
   const sql = yield* SqlClient;
@@ -902,11 +968,12 @@ const migrationLoader = Migrator.fromRecord({
   "0018_artifact_document_write_key": addArtifactDocumentWriteKey,
   "0019_artifact_email_consent": addArtifactEmailConsent,
   "0020_artifact_document_batches": addArtifactDocumentBatches,
-  "0021_artifact_document_write_counts": addArtifactDocumentWriteCounts,
+  "0021_artifact_library": addArtifactLibrary,
+  "0022_artifact_document_write_counts": addArtifactDocumentWriteCounts,
 });
 
 /** Schema revision required by this Artifact Server build. */
-export const requiredPostgresSchemaVersion = 21;
+export const requiredPostgresSchemaVersion = 22;
 
 /** Migration compatibility observed without changing Postgres. */
 export interface PostgresMigrationStatus {
@@ -1023,6 +1090,9 @@ export const readPostgresMigrationStatus = Effect.gen(function*() {
     name: "artifact_document_batches",
   }, {
     migration_id: 21,
+    name: "artifact_library",
+  }, {
+    migration_id: 22,
     name: "artifact_document_write_counts",
   }] as const;
   const observedRequiredHistory = rows.filter(

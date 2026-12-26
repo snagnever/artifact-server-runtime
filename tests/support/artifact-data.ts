@@ -449,7 +449,7 @@ async function startDocumentServer(
   clock: Clock,
 ): Promise<DocumentServer> {
   const directory = await mkdtemp(path.join(tmpdir(), "document-server-"));
-  const {close, documents, identityRepository, repository} =
+  const {close, documents, identityRepository, library, repository} =
     await storage.connect();
   const runtime = ManagedRuntime.make(createApplicationLayer({
     apiToken: Redacted.make("document-api-token"),
@@ -459,6 +459,7 @@ async function startDocumentServer(
     dispatches: repository,
     documentLimits: {...defaultDocumentLimits, ...limits},
     documents,
+    library,
     externalApiBearerVerifier: null,
     externalMcpBearerVerifier: null,
     externalMcpOAuthVerifier: null,

@@ -8,6 +8,8 @@ import {
   type QueryOptions,
 } from "@/page-runtime/protocol";
 
+import {folderEnvelopeSchema, listedFolderSchema, placementSchema} from "./library.ts";
+
 const accessSettingSchema = z.enum(["account_required", "public_link", "restricted"]);
 const reviewModeSchema = z.enum(["annotate", "interact"]);
 const membershipRoleSchema = z.enum(["administrator", "member"]);
@@ -282,10 +284,12 @@ export interface ArtifactPage {
   readonly artifacts: readonly {
     readonly artifact: Artifact;
     readonly commentCount: number;
+    readonly folderId: string | null;
     readonly links: {
       readonly artifact: string;
       readonly management: string;
     };
+    readonly pinned: boolean;
     readonly versionCount: number;
   }[];
   readonly nextCursor: string | null;
@@ -308,6 +312,7 @@ export interface ArtifactAction {
   readonly action:
     | "capture"
     | "change_access"
+    | "change_folder"
     | "change_review_mode"
     | "change_runtime"
     | "change_tags"
@@ -374,7 +379,9 @@ const artifactPageSchema: z.ZodType<ArtifactPage> = z.object({
   artifacts: z.array(z.object({
     artifact: artifactSchema,
     commentCount: z.number().int().nonnegative(),
+    folderId: z.string().nullable(),
     links: z.object({ artifact: z.url(), management: z.url() }),
+    pinned: z.boolean(),
     versionCount: z.number().int().positive(),
   })),
   nextCursor: z.string().nullable(),
@@ -410,6 +417,7 @@ const actionSchema: z.ZodType<ArtifactAction> = z.object({
   action: z.enum([
     "capture",
     "change_access",
+    "change_folder",
     "change_review_mode",
     "change_runtime",
     "change_tags",
@@ -930,6 +938,13 @@ function projectQuery(projectId: string): string {
   return `projectId=${encodeURIComponent(projectId)}`;
 }
 
+function folderPath(projectId: string, folderId?: string): string {
+  const folders = `/api/v1/projects/${encodeURIComponent(projectId)}/folders`;
+  return folderId === undefined
+    ? folders
+    : `${folders}/${encodeURIComponent(folderId)}`;
+}
+
 function collectionPath({artifactId, collection, scope}: CollectionTarget): string {
   return `/api/v1/artifacts/${encodeURIComponent(artifactId)}/data/${scope}/${encodeURIComponent(collection)}`;
 }
@@ -1049,6 +1064,8 @@ export const api = {
     search = "",
     options: {
       readonly comments?: "all" | "with" | "without";
+      readonly folderId?: string | null;
+      readonly pinned?: boolean;
       readonly sort?: "comments" | "newest";
     } = {},
   ) => {
@@ -1058,8 +1075,44 @@ export const api = {
     if (cursor !== null) query.set("cursor", cursor);
     for (const tag of tags) query.append("tag", tag);
     if (search.trim() !== "") query.set("search", search.trim());
+    if (options.folderId !== undefined && options.folderId !== null) {
+      query.set("folderId", options.folderId);
+    }
+    if (options.pinned === true) query.set("pinned", "true");
     return request(artifactPageSchema, `/api/v1/artifacts?${query}`);
   },
+  folders: (projectId: string) => request(
+    z.object({folders: z.array(listedFolderSchema)}),
+    folderPath(projectId),
+  ).then(({folders}) => folders),
+  createFolder: (projectId: string, name: string) => request(
+    folderEnvelopeSchema,
+    folderPath(projectId),
+    {body: JSON.stringify({name}), headers: mutationHeaders(), method: "POST"},
+  ).then(({folder}) => folder),
+  renameFolder: (projectId: string, folderId: string, name: string) => request(
+    folderEnvelopeSchema,
+    folderPath(projectId, folderId),
+    {body: JSON.stringify({name}), headers: mutationHeaders(), method: "PATCH"},
+  ).then(({folder}) => folder),
+  deleteFolder: (projectId: string, folderId: string) => requestNoContent(
+    folderPath(projectId, folderId),
+    {headers: mutationHeaders(), method: "DELETE"},
+  ),
+  placement: (projectId: string, artifactId: string) => request(
+    placementSchema,
+    `/api/v1/artifacts/${encodeURIComponent(artifactId)}/library?${projectQuery(projectId)}`,
+  ),
+  setFolder: (projectId: string, artifactId: string, folderId: string | null) => request(
+    placementSchema,
+    `/api/v1/artifacts/${encodeURIComponent(artifactId)}/folder?${projectQuery(projectId)}`,
+    {body: JSON.stringify({folderId}), headers: mutationHeaders(), method: "PUT"},
+  ),
+  setPinned: (projectId: string, artifactId: string, pinned: boolean) => request(
+    placementSchema,
+    `/api/v1/artifacts/${encodeURIComponent(artifactId)}/pin?${projectQuery(projectId)}`,
+    {body: JSON.stringify({pinned}), headers: mutationHeaders(), method: "PUT"},
+  ),
   artifact: (projectId: string, artifactId: string) => request(
     artifactDetailsSchema,
     `/api/v1/artifacts/${encodeURIComponent(artifactId)}?${projectQuery(projectId)}`,

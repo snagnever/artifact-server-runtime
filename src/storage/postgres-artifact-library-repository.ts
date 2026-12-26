@@ -1,0 +1,357 @@
+import {Effect} from "effect";
+import {SqlClient} from "effect/unstable/sql/SqlClient";
+
+import type {
+  ArtifactFolder,
+  ArtifactLibraryRepository,
+  ArtifactPlacement,
+  CreateFolder,
+  DeleteFolder,
+  FolderChangeAuthor,
+  FolderNameOutcome,
+  ListedFolder,
+  MoveArtifact,
+  RenameFolder,
+  SetArtifactPin,
+} from "../core/artifact-library.js";
+import {artifactActionKinds} from "../core/model.js";
+import type {RestrictedArtifactScope} from "../core/ports.js";
+import {
+  folderNameOutcome,
+  folderRowSchema,
+  listedFolderRowSchema,
+  pinnedRowSchema,
+} from "./artifact-library-row.js";
+import type {PostgresDatabase} from "./postgres-database.js";
+import {restrictedScopeParameters} from "./restricted-access-storage.js";
+
+type FolderAction = "create" | "delete" | "rename";
+
+/**
+ * Stores folders and pins in one trusted installation of a shared Postgres
+ * database.
+ *
+ * The changes to the folders of one project run one after another, and so do
+ * the changes to the pins of one person. The limits then also hold for several
+ * replicas.
+ */
+export class PostgresArtifactLibraryRepository
+  implements ArtifactLibraryRepository {
+  readonly #database: PostgresDatabase;
+  readonly #installationId: string;
+
+  constructor(database: PostgresDatabase, installationId: string) {
+    this.#database = database;
+    this.#installationId = installationId;
+  }
+
+  async createFolder(command: CreateFolder): Promise<FolderNameOutcome> {
+    const {author, folder, maximumFolders, nameKey} = command;
+    const installationId = this.#installationId;
+    const candidates = await this.#database.run(Effect.gen({self: this}, function*() {
+      const sql = yield* SqlClient;
+      return yield* sql.withTransaction(Effect.gen({self: this}, function*() {
+        yield* this.#lock("folders", folder.projectId);
+        yield* sql`INSERT INTO artifact_folders (
+            installation_id, project_id, id, name, name_key, created_at
+          )
+          SELECT ${installationId}::text, ${folder.projectId}::text,
+            ${folder.id}::text, ${folder.name}::text, ${nameKey}::text,
+            ${folder.createdAt}::text
+          WHERE (
+            SELECT count(*) FROM artifact_folders
+            WHERE installation_id = ${installationId}
+              AND project_id = ${folder.projectId}
+          ) < ${maximumFolders}
+          ON CONFLICT (installation_id, project_id, name_key) DO NOTHING`;
+        yield* this.#recordFolderAction(folder.projectId, folder.id, "create", author);
+        return yield* this.#foldersWithIdOrName(folder.projectId, folder.id, nameKey);
+      }));
+    }));
+    return folderNameOutcome(
+      folderRowSchema.array().parse(candidates),
+      folder.id,
+      folder.name,
+      "limit_reached",
+    );
+  }
+
+  async deleteFolder(command: DeleteFolder): Promise<boolean> {
+    const {author, folderId, projectId} = command;
+    const installationId = this.#installationId;
+    return this.#database.run(Effect.gen({self: this}, function*() {
+      const sql = yield* SqlClient;
+      return yield* sql.withTransaction(Effect.gen({self: this}, function*() {
+        yield* this.#lock("folders", projectId);
+        yield* this.#recordFolderAction(projectId, folderId, "delete", author);
+        yield* sql`DELETE FROM artifact_folder_items
+          WHERE installation_id = ${installationId}
+            AND project_id = ${projectId} AND folder_id = ${folderId}`;
+        const deleted = yield* sql`DELETE FROM artifact_folders
+          WHERE installation_id = ${installationId}
+            AND project_id = ${projectId} AND id = ${folderId}
+          RETURNING id`;
+        return deleted.length === 1;
+      }));
+    }));
+  }
+
+  async findFolder(
+    projectId: string,
+    folderId: string,
+  ): Promise<ArtifactFolder | null> {
+    const rows = await this.#query(
+      `SELECT id, project_id AS "projectId", name, created_at AS "createdAt"
+       FROM artifact_folders
+       WHERE installation_id = $1 AND project_id = $2 AND id = $3`,
+      [this.#installationId, projectId, folderId],
+    );
+    return folderRowSchema.nullable().parse(rows[0] ?? null);
+  }
+
+  async findPlacement(
+    artifactId: string,
+    principalId: string,
+  ): Promise<ArtifactPlacement> {
+    const [folders, pins] = await Promise.all([
+      this.#query(
+        `SELECT folder.id, folder.project_id AS "projectId", folder.name,
+          folder.created_at AS "createdAt"
+         FROM artifact_folder_items AS item
+         JOIN artifact_folders AS folder
+           ON folder.installation_id = item.installation_id
+           AND folder.project_id = item.project_id
+           AND folder.id = item.folder_id
+         WHERE item.installation_id = $1 AND item.artifact_id = $2`,
+        [this.#installationId, artifactId],
+      ),
+      this.#query(
+        `SELECT EXISTS (
+           SELECT 1 FROM artifact_pins
+           WHERE installation_id = $1 AND principal_id = $2 AND artifact_id = $3
+         ) AS "pinned"`,
+        [this.#installationId, principalId, artifactId],
+      ),
+    ]);
+    return {
+      folder: folderRowSchema.nullable().parse(folders[0] ?? null),
+      pinned: pinnedRowSchema.parse(pins[0]).pinned,
+    };
+  }
+
+  async listFolders(
+    projectId: string,
+    restrictedScope: RestrictedArtifactScope,
+  ): Promise<readonly ListedFolder[]> {
+    return listedFolderRowSchema.array().parse(await this.#query(
+      `SELECT folder.id, folder.project_id AS "projectId", folder.name,
+        folder.created_at AS "createdAt", (
+          SELECT count(*) FROM artifact_folder_items AS item
+          JOIN artifacts AS artifact
+            ON artifact.installation_id = item.installation_id
+            AND artifact.id = item.artifact_id
+          WHERE item.installation_id = folder.installation_id
+            AND item.folder_id = folder.id AND artifact.deleted_at IS NULL
+            AND (NOT artifact.restricted OR $3::int = 1
+              OR artifact.owner_principal_id = $4::text)
+        ) AS "artifactCount"
+       FROM artifact_folders AS folder
+       WHERE folder.installation_id = $1 AND folder.project_id = $2
+       ORDER BY folder.name_key COLLATE "C"`,
+      [
+        this.#installationId,
+        projectId,
+        ...restrictedScopeParameters(restrictedScope),
+      ],
+    ));
+  }
+
+  async moveArtifact(command: MoveArtifact): Promise<boolean> {
+    const {artifactId, author, folderId, projectId} = command;
+    const installationId = this.#installationId;
+    const action = artifactActionKinds.changeFolder;
+    return this.#database.run(Effect.gen({self: this}, function*() {
+      const sql = yield* SqlClient;
+      return yield* sql.withTransaction(Effect.gen({self: this}, function*() {
+        yield* this.#lock("folders", projectId);
+        if (!(yield* this.#lockArtifact(projectId, artifactId))) return false;
+        if (folderId !== null) {
+          const folders = yield* sql`SELECT 1 FROM artifact_folders
+            WHERE installation_id = ${installationId}
+              AND project_id = ${projectId} AND id = ${folderId}`;
+          if (folders.length === 0) return false;
+        }
+        const changed = folderId === null
+          ? yield* sql`DELETE FROM artifact_folder_items
+              WHERE installation_id = ${installationId}
+                AND artifact_id = ${artifactId}
+              RETURNING artifact_id`
+          : yield* sql`INSERT INTO artifact_folder_items AS item (
+                installation_id, project_id, artifact_id, folder_id
+              ) VALUES (${installationId}, ${projectId}, ${artifactId}, ${folderId})
+              ON CONFLICT (installation_id, artifact_id)
+                DO UPDATE SET folder_id = excluded.folder_id
+                WHERE item.folder_id <> excluded.folder_id
+              RETURNING artifact_id`;
+        // A repeated call changes nothing, so it records no action.
+        if (changed.length === 0) return true;
+        yield* sql`INSERT INTO actions (
+            installation_id, project_id, id, artifact_id, version_id, action,
+            principal_id, authorized_by_principal_id, idempotency_key,
+            created_at
+          )
+          SELECT installation_id, project_id, gen_random_uuid()::text, id,
+            current_version_id, ${action}, ${author.principalId},
+            ${author.authorizedByPrincipalId},
+            ${action} || ':' || gen_random_uuid()::text, ${author.changedAt}
+          FROM artifacts
+          WHERE installation_id = ${installationId} AND id = ${artifactId}`;
+        return true;
+      }));
+    }));
+  }
+
+  async renameFolder(command: RenameFolder): Promise<FolderNameOutcome> {
+    const {author, folderId, name, nameKey, projectId} = command;
+    const installationId = this.#installationId;
+    const candidates = await this.#database.run(Effect.gen({self: this}, function*() {
+      const sql = yield* SqlClient;
+      return yield* sql.withTransaction(Effect.gen({self: this}, function*() {
+        yield* this.#lock("folders", projectId);
+        const renamed = yield* sql`UPDATE artifact_folders AS folder
+          SET name = ${name}, name_key = ${nameKey}
+          WHERE installation_id = ${installationId}
+            AND project_id = ${projectId} AND id = ${folderId}
+            AND name <> ${name} AND NOT EXISTS (
+              SELECT 1 FROM artifact_folders AS other
+              WHERE other.installation_id = folder.installation_id
+                AND other.project_id = folder.project_id
+                AND other.name_key = ${nameKey} AND other.id <> folder.id
+            )
+          RETURNING id`;
+        if (renamed.length === 1) {
+          yield* this.#recordFolderAction(projectId, folderId, "rename", author);
+        }
+        return yield* this.#foldersWithIdOrName(projectId, folderId, nameKey);
+      }));
+    }));
+    return folderNameOutcome(
+      folderRowSchema.array().parse(candidates),
+      folderId,
+      name,
+      "not_found",
+    );
+  }
+
+  async setPin(command: SetArtifactPin): Promise<boolean> {
+    const {artifactId, maximumPins, pinnedAt, principalId, projectId} = command;
+    const installationId = this.#installationId;
+    if (!command.pinned) {
+      await this.#query(
+        `DELETE FROM artifact_pins
+         WHERE installation_id = $1 AND principal_id = $2 AND artifact_id = $3`,
+        [installationId, principalId, artifactId],
+      );
+      return true;
+    }
+    const [readsAll, ownerId] = restrictedScopeParameters(command.restrictedScope);
+    return this.#database.run(Effect.gen({self: this}, function*() {
+      const sql = yield* SqlClient;
+      return yield* sql.withTransaction(Effect.gen({self: this}, function*() {
+        yield* this.#lock("pins", principalId);
+        if (!(yield* this.#lockArtifact(projectId, artifactId))) return false;
+        yield* sql`INSERT INTO artifact_pins (
+            installation_id, principal_id, artifact_id, pinned_at
+          )
+          SELECT ${installationId}::text, ${principalId}::text,
+            ${artifactId}::text, ${pinnedAt}::text
+          WHERE (
+            SELECT count(*) FROM artifact_pins AS pin
+            JOIN artifacts AS artifact
+              ON artifact.installation_id = pin.installation_id
+              AND artifact.id = pin.artifact_id
+            WHERE pin.installation_id = ${installationId}
+              AND pin.principal_id = ${principalId}
+              AND artifact.deleted_at IS NULL
+              AND (NOT artifact.restricted OR ${readsAll}::int = 1
+                OR artifact.owner_principal_id = ${ownerId}::text)
+          ) < ${maximumPins}
+          ON CONFLICT (installation_id, principal_id, artifact_id) DO NOTHING`;
+        const pins = yield* sql`SELECT 1 FROM artifact_pins
+          WHERE installation_id = ${installationId}
+            AND principal_id = ${principalId} AND artifact_id = ${artifactId}`;
+        return pins.length === 1;
+      }));
+    }));
+  }
+
+  #foldersWithIdOrName(projectId: string, folderId: string, nameKey: string) {
+    const installationId = this.#installationId;
+    return Effect.gen(function*() {
+      const sql = yield* SqlClient;
+      return yield* sql.unsafe<object>(
+        `SELECT id, project_id AS "projectId", name, created_at AS "createdAt"
+         FROM artifact_folders
+         WHERE installation_id = $1 AND project_id = $2
+           AND (id = $3 OR name_key = $4)`,
+        [installationId, projectId, folderId, nameKey],
+      );
+    });
+  }
+
+  /** Wait for the other changes with this key until the transaction ends. */
+  #lock(kind: "folders" | "pins", id: string) {
+    const key = ["artifact-library", kind, this.#installationId, id].join(":");
+    return Effect.gen(function*() {
+      const sql = yield* SqlClient;
+      yield* sql`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`;
+    });
+  }
+
+  /** Keep a live artifact until the transaction ends. False if it is deleted. */
+  #lockArtifact(projectId: string, artifactId: string) {
+    const installationId = this.#installationId;
+    return Effect.gen(function*() {
+      const sql = yield* SqlClient;
+      const rows = yield* sql`SELECT 1 FROM artifacts
+        WHERE installation_id = ${installationId}
+          AND project_id = ${projectId} AND id = ${artifactId}
+          AND deleted_at IS NULL
+        FOR SHARE`;
+      return rows.length === 1;
+    });
+  }
+
+  /** Record the action with the name that the folder has now, if it exists. */
+  #recordFolderAction(
+    projectId: string,
+    folderId: string,
+    action: FolderAction,
+    author: FolderChangeAuthor,
+  ) {
+    const installationId = this.#installationId;
+    return Effect.gen(function*() {
+      const sql = yield* SqlClient;
+      yield* sql`INSERT INTO artifact_folder_actions (
+          installation_id, id, project_id, folder_id, folder_name, action,
+          principal_id, authorized_by_principal_id, created_at
+        )
+        SELECT installation_id, gen_random_uuid()::text, project_id, id, name,
+          ${action}, ${author.principalId}, ${author.authorizedByPrincipalId},
+          ${author.changedAt}
+        FROM artifact_folders
+        WHERE installation_id = ${installationId}
+          AND project_id = ${projectId} AND id = ${folderId}`;
+    });
+  }
+
+  #query(
+    statement: string,
+    parameters: readonly (number | string | null)[],
+  ): Promise<readonly object[]> {
+    return this.#database.run(Effect.gen(function*() {
+      const sql = yield* SqlClient;
+      return yield* sql.unsafe<object>(statement, parameters);
+    }));
+  }
+}
