@@ -8,7 +8,7 @@ import {
   type JsonValue,
   type MotionSample,
   type PageErrorCode,
-  type PageMotionEvent,
+  type PageEvent,
   type PageOperation,
   type PageResponse,
   type PageResult,
@@ -37,6 +37,12 @@ interface ChangeOptions {
 
 type DocumentScope = "personal" | "shared";
 
+/** Receives the first result of a watch, and one more after each change. */
+type WatchCallback = (result: PageResult) => void;
+
+/** Receives the reason if the watch ends without a call of the page. */
+type WatchErrorCallback = (error: PageDataError) => void;
+
 /** The documents of one collection. */
 interface Collection {
   readonly delete: (documentId: string, options?: ChangeOptions) => Promise<PageResult>;
@@ -45,6 +51,12 @@ interface Collection {
   readonly merge: (documentId: string, value: JsonValue, options?: ChangeOptions) => Promise<PageResult>;
   readonly query: (options?: PageQuery) => Promise<PageResult>;
   readonly set: (documentId: string, value: JsonValue, options?: ChangeOptions) => Promise<PageResult>;
+  /** Watch the first page of a query. The returned function ends the watch. */
+  readonly watch: (
+    options: Omit<PageQuery, "cursor">,
+    callback: WatchCallback,
+    onError?: WatchErrorCallback,
+  ) => () => void;
 }
 
 /** One file that the page offers to the person. */
@@ -137,6 +149,17 @@ interface PageConnection {
   /** Set the receiver of each movement that Review sends. */
   readonly receiveMotion: (callback: MotionCallback | null) => void;
   readonly send: SendRequest;
+  readonly watch: (
+    request: Omit<WatchOperation, "operation" | "watch">,
+    receiver: WatchReceiver,
+  ) => () => void;
+}
+
+type WatchOperation = Extract<PageOperation, {operation: "watch"}>;
+
+interface WatchReceiver {
+  readonly callback: WatchCallback;
+  readonly onError: WatchErrorCallback;
 }
 
 /**
@@ -146,6 +169,8 @@ interface PageConnection {
 function openConnection(): PageConnection {
   const waiting: PendingRequest[] = [];
   const open = new Map<number, PendingRequest>();
+  const watches = new Map<number, WatchReceiver>();
+  let lastWatch = 0;
   let motionCallback: MotionCallback | null = null;
   let port: MessagePort | null = null;
   let unavailable = false;
@@ -165,9 +190,23 @@ function openConnection(): PageConnection {
     for (const request of waiting.splice(0)) request.reject(new PageDataError("unavailable"));
   };
 
-  const receive = (response: PageMotionEvent | PageResponse): void => {
+  const endWatch = (watch: number, error: PageDataError): void => {
+    const receiver = watches.get(watch);
+    watches.delete(watch);
+    receiver?.onError(error);
+  };
+
+  const receive = (response: PageEvent | PageResponse): void => {
     if ("motion" in response) {
       motionCallback?.(response.motion);
+      return;
+    }
+    if ("watch" in response) {
+      if ("error" in response) {
+        endWatch(response.watch, new PageDataError(response.error.code));
+      } else {
+        watches.get(response.watch)?.callback(response.value);
+      }
       return;
     }
     const request = open.get(response.id);
@@ -199,7 +238,7 @@ function openConnection(): PageConnection {
         becomeUnavailable();
         return;
       }
-      port1.addEventListener("message", (event: MessageEvent<PageMotionEvent | PageResponse>) => receive(event.data));
+      port1.addEventListener("message", (event: MessageEvent<PageEvent | PageResponse>) => receive(event.data));
       port = port1;
       sendWaiting();
     }, {once: true});
@@ -235,6 +274,19 @@ function openConnection(): PageConnection {
       motionCallback = callback;
     },
     send,
+    watch: (request, receiver) => {
+      lastWatch += 1;
+      const watch = lastWatch;
+      watches.set(watch, receiver);
+      void send({...request, operation: "watch", watch}).then(
+        (value) => watches.get(watch)?.callback(value),
+        (error: PageDataError) => endWatch(watch, error),
+      );
+      return () => {
+        // Without a connection there is nothing left to end.
+        if (watches.delete(watch)) void send({operation: "unwatch", watch}).catch(() => null);
+      };
+    },
   };
 }
 
@@ -246,7 +298,7 @@ function targetOf(element: Element | null | undefined) {
   return target;
 }
 
-function createRuntime({receiveMotion, send}: PageConnection): PageRuntime {
+function createRuntime({receiveMotion, send, watch}: PageConnection): PageRuntime {
   const collectionOf = (scope: DocumentScope) => (collection: string): Collection => {
     const target = {collection, scope};
     const documents: Collection = {
@@ -269,6 +321,8 @@ function createRuntime({receiveMotion, send}: PageConnection): PageRuntime {
         }),
       set: (documentId, value, {expectedRevision} = {}) =>
         send({...target, documentId, expectedRevision, operation: "set", value}),
+      watch: ({limit, orderBy, where}, callback, onError = reportError) =>
+        watch({...target, limit, orderBy, where}, {callback, onError}),
     };
     return Object.freeze(documents);
   };

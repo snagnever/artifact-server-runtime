@@ -37,6 +37,10 @@ A new version keeps the declaration and the documents.
 | `manager` | The owner and administrators | The owner and administrators |
 
 - Use `author` for votes, answers, and comments.
+- The levels apply to a collection, not to a field. If each person deletes only
+  their own orders, but everyone marks an order as ready, use two collections:
+  `orders` with `write` `author`, and `ready` with `write` `member` and the order
+  ID as the document ID.
 - Votes are not anonymous. With `read` `member`, each reader can read each vote
   with the visitor ID of its author. Tell the user if the subject is sensitive.
 - Use `manager` for content that only the owner changes, such as a status page.
@@ -60,7 +64,7 @@ A new version keeps the declaration and the documents.
 
 - Add `<script src="/.artifactserver/runtime.js"></script>` before your script.
 - Use `window.artifactServer.data`: `shared(name)` and `personal(name)` have
-  `list`, `query`, `get`, `set`, `merge`, and `delete`. `whoami()` returns
+  `list`, `query`, `get`, `set`, `merge`, `delete`, and `watch`. `whoami()` returns
   `{visitorId, manager}`.
 - To filter or sort, call `query({where, orderBy, limit, cursor})`, for example
   `query({where: [{field: ["status"], op: "eq", value: "open"}], orderBy:
@@ -87,8 +91,12 @@ A new version keeps the declaration and the documents.
 - A person can make 300 writes per minute in an artifact by default. Save a text
   field after a pause of the typing, not for each key. After `rate_limited`, wait
   for the next minute.
-- Call `list` or `query` again to see changes of other people. The page receives none
-  automatically.
+- To show the changes of other people, call `watch(options, callback, onError)`
+  instead of a timer. The options are those of `query`, without `cursor`. The
+  callback gets `{documents, nextCursor}` first and after each change of the
+  collection. `watch` returns a function that ends it, not a promise. A page can
+  have 20 watches. For more than 200 documents, use `{limit: 1}` as a signal and
+  read all pages with `list` in the callback, as the example does.
 
 ## Use the name of the person
 

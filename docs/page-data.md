@@ -44,7 +44,7 @@ const {documents, nextCursor} = await shared("votes").list({limit: 100});
 await personal("drafts").merge("current", {text: "Hello"});
 ```
 
-`shared(collection)` and `personal(collection)` have these methods. Each method returns a promise.
+`shared(collection)` and `personal(collection)` have these methods. Each method except `watch` returns a promise.
 
 | Method | Result |
 | --- | --- |
@@ -54,13 +54,14 @@ await personal("drafts").merge("current", {text: "Hello"});
 | `set(id, value, {expectedRevision})` | `{id, collection, revision, updatedAt}`. It replaces the value. |
 | `merge(id, value, {expectedRevision})` | The same result as `set`. `null` deletes a member. |
 | `delete(id, {expectedRevision})` | `{existed}`. |
+| `watch(options, callback, onError)` | A function that ends the watch. It is not a promise. See [Show the changes of other people](#show-the-changes-of-other-people). |
 
 - A value is a JSON object of at most 256 KiB, unless the operator sets another limit.
 - `expectedRevision` is optional. Send the revision that the page read to detect a change by another person. Send `0` if the document must not exist.
 - `author` and `visitorId` are IDs that apply to one artifact. Without the `profile` capability, the page receives no name and no email address. It never receives an account ID.
 - In a collection with `write` `author`, a person can create a document with any free ID. For one vote for each person, use `visitorId` as the ID and count only documents where `id` equals `author`.
 - A collection can be a nested path, such as `shared("boards/roadmap/cards")`. See [Nested collections](#nested-collections).
-- A page receives no change automatically. Call `list` or `query` again to read new documents.
+- `list`, `query`, and `get` return the documents of one moment. Use `watch` to receive later changes.
 
 ## Nested collections
 
@@ -106,6 +107,26 @@ const {documents, nextCursor} = await shared("tasks").query({
 - Dates sort correctly as ISO 8601 text, for example `2027-01-31`.
 - Send `nextCursor` as `cursor` with the same `where` and `orderBy` to read the next page. If a document changes between two pages, it can appear twice or not at all.
 - A query has at most 10 conditions. It can read every document of the collection, so a large collection takes more time.
+
+## Show the changes of other people
+
+`watch` runs a query and runs it again after each change of the collection:
+
+```js
+const stop = shared("tasks").watch(
+  {orderBy: {field: ["due"]}, limit: 100},
+  ({documents}) => showTasks(documents),
+  ({code}) => showMessage(code),
+);
+```
+
+- The options are those of `query`, without `cursor`. Send `{}` for the first 100 documents in the order of their ID.
+- The callback receives `{documents, nextCursor}`: first the current result, then the complete new result after each change. It also runs after a change that does not affect the result, and after a write of the page itself.
+- In Review, a change usually arrives in 1 to 3 seconds. In the public viewer, it takes about 10 seconds. Several fast changes can arrive as one result.
+- To follow a collection with more than 200 documents, use `limit: 1` as a signal and read all pages with `list` in the callback.
+- `onError` receives the error if the watch cannot start or if it ends. For example, `consent_required` means that the person withdrew the permission. A short network failure does not end a watch.
+- A page can have 20 watches at the same time. One more fails with `limit_reached`. Call `stop()` for a part of the page that is not visible any more.
+- Nothing arrives while the browser tab is hidden. When the tab is visible again, the callback runs if something changed.
 
 ## Use capabilities
 
@@ -233,7 +254,7 @@ A person without an account can read a collection with `read` `public`:
 2. Give the artifact a public link.
 3. Share the artifact link, `/artifacts/:artifactId`. It opens the public viewer at `/view/:artifactId`.
 
-In the viewer, a page can call `list`, `query`, and `get` for `public` collections, and `files.list` and `files.url` if `files` has `read` `public`. `query` fails with `too_large` if the collection has more than about 4,000 documents or 4 MiB. `whoami` returns `{visitorId: null, manager: false}`, also for a signed-in person. Each other operation fails with `access_denied`, so show the controls that write only if `visitorId` is not `null`. Open links to other sites in a new tab with `target="_blank"`.
+In the viewer, a page can call `list`, `query`, `get`, and `watch` for `public` collections, and `files.list` and `files.url` if `files` has `read` `public`. `query` fails with `too_large` if the collection has more than about 4,000 documents or 4 MiB. `whoami` returns `{visitorId: null, manager: false}`, also for a signed-in person. Each other operation fails with `access_denied`, so show the controls that write only if `visitorId` is not `null`. Open links to other sites in a new tab with `target="_blank"`.
 
 Everyone who has the link can read each document of a `public` collection. If you remove the public link, the viewer and its data stop.
 
@@ -255,6 +276,7 @@ A failed promise has an error with one of these codes in `code`:
 | `conflict` | `expectedRevision` is not the current revision, or another confirmation is open. |
 | `quota_exceeded` | The artifact or the installation has no space for the write. |
 | `rate_limited` | The person made too many writes in this minute. Wait for the next minute. |
+| `limit_reached` | The page already has 20 watches. |
 | `too_large` | The document, the file, or the request is too large, or a query in the public viewer must read too many documents. |
 | `invalid_request` | A name, an ID, a value, or an option is not valid. |
 | `failed` | Another failure occurred. |

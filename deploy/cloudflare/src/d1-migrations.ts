@@ -8,6 +8,7 @@ import {defaultGitHistoryMaximumCopiedFiles} from
   "../../../src/git-history/git-history-capability.js";
 
 import {
+  artifactCollectionRevisionStatements,
   artifactConsentStatements,
   artifactEmailConsentStatement,
   artifactDocumentBatchStatements,
@@ -24,7 +25,7 @@ import {
 } from "../../../src/storage/uploaded-file-schema.js";
 
 /** D1 schema revision required by the Cloudflare runtime. */
-export const requiredD1SchemaVersion = 21;
+export const requiredD1SchemaVersion = 22;
 
 /** SQL literal list of every action kind the ledger accepts. */
 const actionKindList = [
@@ -996,10 +997,11 @@ async function acceptCurrentActionsIfNeeded(database: D1Database): Promise<void>
 
 /**
  * Add the document tables, their triggers, the counters, the consent of each
- * visitor, the last write key of each document, the receipts of batches, and
- * the uploaded files. The shared schema statements cannot contain them, because
- * a trigger has a semicolon in its body and an older database already has
- * `artifact_runtime` without counters.
+ * visitor, the last write key of each document, the receipts of batches, the
+ * write counts, the uploaded files, and the last revision of each collection.
+ * The shared schema statements cannot contain them, because a trigger has a
+ * semicolon in its body and an older database already has `artifact_runtime`
+ * without counters.
  */
 async function addArtifactDocumentsIfMissing(database: D1Database): Promise<void> {
   const runtimeColumns = await database
@@ -1010,6 +1012,9 @@ async function addArtifactDocumentsIfMissing(database: D1Database): Promise<void
     .all<{name: string}>();
   const documentColumns = await database
     .prepare("PRAGMA table_info(artifact_documents)")
+    .all<{name: string}>();
+  const revisionColumns = await database
+    .prepare("PRAGMA table_info(artifact_collection_revisions)")
     .all<{name: string}>();
   const statements = [
     ...(hasColumn(runtimeColumns, "last_revision")
@@ -1029,6 +1034,9 @@ async function addArtifactDocumentsIfMissing(database: D1Database): Promise<void
       : artifactDocumentWriteKeyStatements),
     ...(hasColumn(runtimeColumns, "file_count") ? [] : uploadedFileCounterStatements),
     ...uploadedFileTableStatements,
+    ...(hasColumn(revisionColumns, "revision")
+      ? []
+      : artifactCollectionRevisionStatements),
   ];
   await database.batch(statements.map((statement) => database.prepare(statement)));
 }

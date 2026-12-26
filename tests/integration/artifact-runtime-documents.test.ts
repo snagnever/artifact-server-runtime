@@ -153,7 +153,8 @@ test("RTM-003: a Postgres database from before the document tables keeps its dec
     await storage.execute(`DO $$ BEGIN
       ${dropUploadedFiles}
       DROP TABLE artifact_pins, artifact_folder_actions, artifact_folder_items, artifact_folders;
-      DROP TABLE artifact_document_write_counts, artifact_document_batches,
+      DROP TABLE artifact_collection_revisions, artifact_document_write_counts,
+        artifact_document_batches,
         artifact_documents,
         artifact_visitors;
       ALTER TABLE artifact_runtime
@@ -197,7 +198,8 @@ test("RTM-004: a visitor of a Postgres database from before the consent columns 
     await storage.execute(`DO $$ BEGIN
       ${dropUploadedFiles}
       DROP TABLE artifact_pins, artifact_folder_actions, artifact_folder_items, artifact_folders;
-      DROP TABLE artifact_document_batches, artifact_document_write_counts;
+      DROP TABLE artifact_collection_revisions, artifact_document_batches,
+        artifact_document_write_counts;
       ALTER TABLE artifact_visitors
         DROP COLUMN consent_email,
         DROP COLUMN consent_answered_at,
@@ -236,7 +238,8 @@ test("RTM-005: a document of a Postgres database from before the last write key 
     await storage.execute(`DO $$ BEGIN
       ${dropUploadedFiles}
       DROP TABLE artifact_pins, artifact_folder_actions, artifact_folder_items, artifact_folders;
-      DROP TABLE artifact_document_batches, artifact_document_write_counts;
+      DROP TABLE artifact_collection_revisions, artifact_document_batches,
+        artifact_document_write_counts;
       ALTER TABLE artifact_documents
         DROP COLUMN last_write_digest,
         DROP COLUMN last_write_key;

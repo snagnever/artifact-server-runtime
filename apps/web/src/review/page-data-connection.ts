@@ -4,15 +4,16 @@ import {
   pageErrorCode,
   type PageRequest,
   PageRequestRefused,
-  type SendMotion,
 } from "@/page-runtime/connection";
 import {
   type DeviceUse,
   maximumUploadBytes,
   type PageResult,
 } from "@/page-runtime/protocol";
+import {PageWatches, type WatchSource} from "@/page-runtime/watches";
 import {saveDownload} from "@/page-runtime/downloads";
 import {type DeviceRequest, neededUses, useDevice} from "./page-device-requests.ts";
+import type {SendMotion} from "./page-motion.ts";
 import type {PageActions} from "./use-page-actions.ts";
 import type {PageDataSession} from "./use-page-data.ts";
 
@@ -27,6 +28,18 @@ interface PageArtifact {
 /** What the page can do in Review itself. */
 type ReviewActions = Pick<PageActions, "comments" | "confirmations" | "motion" | "openPanel">;
 
+/** What one connection uses to perform the requests of its page. */
+interface PageConnectionContext {
+  readonly actions: ReviewActions;
+  readonly artifact: PageArtifact;
+  readonly requireConsent: PageDataSession["requireConsent"];
+  readonly sendMotion: SendMotion;
+  readonly watches: PageWatches;
+}
+
+/** The time that Review leaves between two requests that wait for a change. */
+const changePauseMilliseconds = 1_000;
+
 /** A request that Review performs without the server. */
 type LocalRequest =
   | DeviceRequest
@@ -39,12 +52,10 @@ function isLocalRequest(request: PageRequest): request is LocalRequest {
 }
 
 async function performLocally(
-  {artifactId, projectId}: PageArtifact,
-  requireConsent: PageDataSession["requireConsent"],
-  actions: ReviewActions,
+  {actions, artifact, requireConsent, sendMotion}: PageConnectionContext,
   request: LocalRequest,
-  sendMotion: SendMotion,
 ): Promise<PageResult> {
+  const {artifactId, projectId} = artifact;
   // An undeclared capability is refused before Review asks for consent.
   const {declaration} = await api.artifactRuntime(projectId, artifactId);
   if (!declaresRequest(declaration?.capabilities ?? {}, request)) {
@@ -82,8 +93,8 @@ function declaresRequest(
 }
 
 async function callServer(
-  artifact: PageArtifact,
-  request: Exclude<PageRequest, LocalRequest | {operation: "whoami"}>,
+  {artifact, watches}: PageConnectionContext,
+  request: Exclude<PageRequest, LocalRequest | {operation: "unwatch" | "whoami"}>,
 ): Promise<PageResult> {
   const {artifactId, projectId} = artifact;
   switch (request.operation) {
@@ -110,6 +121,8 @@ async function callServer(
         throw new PageRequestRefused("too_large");
       }
       return api.uploadFile(artifact, request);
+    case "watch":
+      return watches.start(request);
     default:
       return callDocuments(artifact, request);
   }
@@ -117,7 +130,7 @@ async function callServer(
 
 async function callDocuments(
   artifact: PageArtifact,
-  request: Extract<PageRequest, {collection: string}>,
+  request: Exclude<Extract<PageRequest, {collection: string}>, {operation: "watch"}>,
 ): Promise<PageResult> {
   const {collection, scope} = request;
   const target = {...artifact, collection, scope};
@@ -135,14 +148,14 @@ async function callDocuments(
  * so an answer that changes in another tab applies at the next request.
  */
 async function perform(
-  artifact: PageArtifact,
-  requireConsent: PageDataSession["requireConsent"],
-  actions: ReviewActions,
+  context: PageConnectionContext,
   request: PageRequest,
-  sendMotion: SendMotion,
 ): Promise<PageResult> {
-  if (isLocalRequest(request)) {
-    return performLocally(artifact, requireConsent, actions, request, sendMotion);
+  const {artifact, requireConsent, watches} = context;
+  if (isLocalRequest(request)) return performLocally(context, request);
+  if (request.operation === "unwatch") {
+    watches.stop(request.watch);
+    return null;
   }
   if (request.operation === "whoami") {
     const {declaration, viewer} = await acceptedRuntime(requireConsent);
@@ -150,18 +163,45 @@ async function perform(
     return artifact.asRole === null ? viewer : {...viewer, manager: false};
   }
   try {
-    return await callServer(artifact, request);
+    return await callServer(context, request);
   } catch (cause) {
-    if (!(cause instanceof ApiError) || cause.code !== "CONSENT_REQUIRED") throw cause;
+    if (!needsConsent(cause)) throw cause;
   }
   await acceptedRuntime(requireConsent);
-  return callServer(artifact, request);
+  return callServer(context, request);
+}
+
+function needsConsent(cause: unknown): boolean {
+  return cause instanceof PageRequestRefused
+    ? cause.code === "consent_required"
+    : cause instanceof ApiError && cause.code === "CONSENT_REQUIRED";
 }
 
 async function acceptedRuntime(requireConsent: PageDataSession["requireConsent"]) {
   const runtime = await requireConsent();
   if (runtime === null) throw new PageRequestRefused("consent_required");
   return runtime;
+}
+
+/** Read what the watches of one page need, as the person who uses Review. */
+function watchSource(artifact: PageArtifact): WatchSource {
+  return {
+    pauseMilliseconds: changePauseMilliseconds,
+    query: ({operation: _operation, watch: _watch, ...query}) =>
+      refusing(api.queryDocuments({...artifact, ...query}, query)),
+    readChanges: (after, signal) =>
+      refusing(api.dataChanges(artifact, after, signal)),
+  };
+}
+
+/** Give the page a code instead of the failure of the server. */
+async function refusing<Result>(result: Promise<Result>): Promise<Result> {
+  try {
+    return await result;
+  } catch (cause) {
+    if (!(cause instanceof ApiError)) throw cause;
+    throw new PageRequestRefused(pageErrorCode(cause.code));
+  }
 }
 
 /** Answer the requests of one page as the person who uses Review. */
@@ -171,12 +211,18 @@ export function connectReviewPage(
   requireConsent: PageDataSession["requireConsent"],
   actions: ReviewActions,
 ): () => void {
-  return connectPage(port, async (request, sendMotion) => {
-    try {
-      return await perform(artifact, requireConsent, actions, request, sendMotion);
-    } catch (cause) {
-      if (!(cause instanceof ApiError)) throw cause;
-      throw new PageRequestRefused(pageErrorCode(cause.code));
-    }
+  return connectPage(port, (send) => {
+    const watches = new PageWatches(watchSource(artifact), send);
+    const context: PageConnectionContext = {
+      actions,
+      artifact,
+      requireConsent,
+      sendMotion: (motion) => send({motion}),
+      watches,
+    };
+    return {
+      close: () => watches.close(),
+      perform: (request) => refusing(perform(context, request)),
+    };
   });
 }
