@@ -196,7 +196,7 @@ await window.artifactServer.comments.propose({
 ```
 
 - `comments.propose({body, element})` shows the text to the person, who can change it. Review stores it only after the person posts it, with the person as author. The result is `{stored: true}`. The comment has the note **Proposed by the page**.
-- `comments.open({element})` opens the empty comment field of Review. It returns `null` immediately.
+- `comments.open({element})` opens the empty comment field of Review. It returns `null` when the field is open. The page cannot learn whether the person posts a comment.
 - `element` is an element of the page, and the comment has a mark there. Without it, the comment is on the whole version. Give the element an `id` that stays the same. An element without an `id` and without a text fails with `invalid_request`.
 - The page cannot read, change, or resolve a comment.
 - `declined` means that the person did not post the comment. `access_denied` means that the person cannot comment, for example in an archived project.
