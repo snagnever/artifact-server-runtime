@@ -19,6 +19,8 @@ import type {PageDataSession} from "./use-page-data.ts";
 /** The artifact that Review opened. A request can never name another one. */
 interface PageArtifact {
   readonly artifactId: string;
+  /** Set while a manager uses the page as a member. */
+  readonly asRole: "member" | null;
   readonly projectId: string;
 }
 
@@ -77,8 +79,10 @@ async function callServer(
       const {declaration} = await api.artifactRuntime(projectId, artifactId);
       return Object.keys(declaration?.capabilities ?? {});
     }
-    case "profile.me":
-      return api.profile(projectId, artifactId);
+    case "profile.me": {
+      const person = await api.profile(projectId, artifactId);
+      return {...person, role: artifact.asRole ?? person.role};
+    }
     case "profile.find":
       return (await api.people(projectId, artifactId, {text: request.text})).people;
     case "profile.get": {
@@ -86,14 +90,14 @@ async function callServer(
       return (await api.people(projectId, artifactId, {visitorIds})).people;
     }
     case "files.delete":
-      return api.deleteFile(projectId, artifactId, request.fileId);
+      return api.deleteFile(artifact, request.fileId);
     case "files.list":
-      return api.files(projectId, artifactId, request);
+      return api.files(artifact, request);
     case "files.upload":
       if (request.content.size > maximumUploadBytes) {
         throw new PageRequestRefused("too_large");
       }
-      return api.uploadFile(projectId, artifactId, request);
+      return api.uploadFile(artifact, request);
     default:
       return callDocuments(artifact, request);
   }
@@ -131,7 +135,7 @@ async function perform(
   if (request.operation === "whoami") {
     const {declaration, viewer} = await acceptedRuntime(requireConsent);
     if (declaration === null) throw new PageRequestRefused("not_declared");
-    return viewer;
+    return artifact.asRole === null ? viewer : {...viewer, manager: false};
   }
   try {
     return await callServer(artifact, request);

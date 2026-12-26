@@ -261,6 +261,20 @@ describe("uploaded files over HTTP, content hosts, and MCP", () => {
     expect(await list(person)).toHaveLength(2);
   });
 
+  test("RTM-017: a manager who uses the role of a member gets the rules of a member", async () => {
+    await setDeclaration("member", "author");
+    const other = await upload(await accept(ben), "dot.png", "image/png", png);
+    const as = (method: string, role: string, suffix = "") =>
+      client.api(ada, method, route(`/files${suffix}?asRole=${role}`));
+    expect((await as("GET", "member")).status).toBe(200);
+    expect(await refusal(as("DELETE", "member", `/${other.id}`)))
+      .toEqual([403, "DATA_ACCESS_DENIED"]);
+    await setDeclaration("manager", "manager");
+    expect(await refusal(as("GET", "member"))).toEqual([403, "DATA_ACCESS_DENIED"]);
+    expect(await refusal(as("GET", "manager"))).toEqual([422, "INVALID_INPUT"]);
+    expect(await list(ada)).toEqual([other]);
+  });
+
   test("RTM-017: the integrity check reads the bytes of each uploaded file", async () => {
     await setDeclaration("member", "author");
     const {id, sha256} = await upload(await accept(ben), "dot.png", "image/png", png);

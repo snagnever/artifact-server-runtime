@@ -22,7 +22,9 @@ import {
   documentConsentRowSchema,
   documentPageFromRows,
   documentRevisionRowSchema,
+  collectionUsageRowSchema,
   documentWriteCountRowSchema,
+  visitorIdRowSchema,
   installationBytesRowSchema,
   installationQuotaFailure,
   quotaFailure,
@@ -254,6 +256,24 @@ export function createD1ArtifactDataRepository(
           FROM artifact_runtime
         `).first(),
       ).installationBytes,
+    findVisitorId: async (artifactId, principalId) =>
+      visitorIdRowSchema.nullable().parse(
+        await database.prepare(`
+          SELECT visitor_id AS visitorId
+          FROM artifact_visitors
+          WHERE artifact_id = ? AND principal_id = ?
+        `).bind(artifactId, principalId).first(),
+      )?.visitorId ?? null,
+    measureCollections: async (artifactId) => {
+      const {results} = await database.prepare(`
+        SELECT scope, collection, count(*) AS documentCount,
+          sum(size_bytes) AS documentBytes
+        FROM artifact_documents
+        WHERE artifact_id = ?
+        GROUP BY scope, collection
+      `).bind(artifactId).all();
+      return collectionUsageRowSchema.array().parse(results);
+    },
     listAcceptedVisitors: async (artifactId, declarationHash) => {
       const {results} = await database.prepare(`
         SELECT principal_id AS principalId, visitor_id AS visitorId

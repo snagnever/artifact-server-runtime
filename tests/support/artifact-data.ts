@@ -16,7 +16,10 @@ import type {DocumentQuery} from "../../src/application/document-query.js";
 import {ArtifactRuntimeService} from "../../src/application/artifact-runtime.js";
 import {StagedUploadService} from "../../src/application/staged-upload.js";
 import {UploadedFileService} from "../../src/application/uploaded-files.js";
-import type {DocumentLimits} from "../../src/core/artifact-data.js";
+import type {
+  DocumentLimits,
+  SelectableRole,
+} from "../../src/core/artifact-data.js";
 import {defaultDocumentLimits, documentScopes} from "../../src/core/artifact-data.js";
 import {
   isInteractiveSessionPrincipal,
@@ -121,6 +124,7 @@ export class ArtifactDataFixture {
   readonly storage: DocumentStorage;
   /** The people whose acceptance of the current declaration is on its way. */
   readonly #accepted = new Map<string, Promise<unknown>>();
+  readonly #asRole: SelectableRole | null;
   readonly #limits: Partial<DocumentLimits>;
   readonly #servers: DocumentServer[];
 
@@ -129,7 +133,9 @@ export class ArtifactDataFixture {
     storage: DocumentStorage,
     limits: Partial<DocumentLimits>,
     server: DocumentServer,
+    asRole: SelectableRole | null = null,
   ) {
+    this.#asRole = asRole;
     this.artifact = artifact;
     this.storage = storage;
     this.#limits = limits;
@@ -177,6 +183,40 @@ export class ArtifactDataFixture {
       this.#limits,
       server,
     );
+  }
+
+  /** Use the same artifact with the rules of a lower role. */
+  as(role: SelectableRole): ArtifactDataFixture {
+    const [server] = this.#servers;
+    if (server === undefined) throw new Error("The fixture has no server.");
+    return new ArtifactDataFixture(
+      this.artifact,
+      this.storage,
+      this.#limits,
+      server,
+      role,
+    );
+  }
+
+  /** Read the rules that apply to the caller. */
+  rules(principal: Principal) {
+    return this.#useDocuments(principal, ArtifactDataService.use((data) =>
+      data.describeRules(this.#target(principal))
+    ));
+  }
+
+  /** Measure the collections that the caller can read. */
+  measure(principal: Principal) {
+    return this.#useDocuments(principal, ArtifactDataService.use((data) =>
+      data.describeUsage(this.#target(principal))
+    ));
+  }
+
+  /** Read the role and the visitor ID of the caller. */
+  identify(principal: Principal) {
+    return this.attempt(ArtifactDataService.use((data) =>
+      data.identifyCaller(this.#target(principal))
+    ));
   }
 
   /** Start one more server on the same storage. It closes with this fixture. */
@@ -435,6 +475,7 @@ export class ArtifactDataFixture {
   #target(principal: Principal) {
     return {
       artifactId: this.artifact.id,
+      asRole: this.#asRole,
       principal,
       projectId: this.artifact.projectId,
     };

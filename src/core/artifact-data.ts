@@ -154,6 +154,33 @@ export interface DocumentQuotaUsage extends DocumentUsage {
   readonly maximumDocumentCount: number;
 }
 
+/** What the documents of one collection use. */
+export interface CollectionUsage extends DocumentUsage {
+  readonly collection: string;
+  readonly scope: DocumentScope;
+}
+
+/** The roles that the access rules of an artifact know. */
+export const dataRoles = {
+  manager: "manager",
+  member: "member",
+  /** A person without an account who has the public link. */
+  public: "public",
+} as const;
+
+/** One role that the access rules of an artifact know. */
+export type DataRole = (typeof dataRoles)[keyof typeof dataRoles];
+
+/** The roles that a caller can select. No selection can give more access. */
+export const selectableRoles = {
+  member: dataRoles.member,
+  public: dataRoles.public,
+} as const;
+
+/** One role that a caller can select to use the rules of that role. */
+export type SelectableRole =
+  (typeof selectableRoles)[keyof typeof selectableRoles];
+
 /** Which documents of a collection a principal can change. */
 export const documentReach = {
   any: "any",
@@ -182,8 +209,9 @@ export interface CollectionPermissions {
  */
 export function sharedCollectionPermissions(
   access: RuntimeCollectionAccess | null,
-  isManager: boolean,
+  role: DataRole,
 ): CollectionPermissions {
+  const isManager = role === dataRoles.manager;
   if (access === null) {
     return {
       declared: false,
@@ -192,11 +220,12 @@ export function sharedCollectionPermissions(
       write: documentReach.none,
     };
   }
-  const write = sharedWriteReach(access, isManager);
+  const write = sharedWriteReach(access, role);
   return {
     declared: true,
     delete: isManager ? documentReach.any : write,
-    read: isManager || access.read !== runtimeReadLevels.manager,
+    read: isManager || access.read === runtimeReadLevels.public ||
+      (role === dataRoles.member && access.read === runtimeReadLevels.member),
     write,
   };
 }
@@ -213,9 +242,10 @@ export function personalAreaPermissions(declared: boolean): CollectionPermission
 
 function sharedWriteReach(
   access: RuntimeCollectionAccess,
-  isManager: boolean,
+  role: DataRole,
 ): DocumentReach {
+  if (role === dataRoles.public) return documentReach.none;
   if (access.write === runtimeWriteLevels.member) return documentReach.any;
   if (access.write === runtimeWriteLevels.author) return documentReach.own;
-  return isManager ? documentReach.any : documentReach.none;
+  return role === dataRoles.manager ? documentReach.any : documentReach.none;
 }

@@ -126,6 +126,9 @@ An artifact with a runtime declaration stores JSON documents. These tools read a
 | `data_batch` | Apply 1 to 50 writes in one transaction, or none of them. |
 | `data_replace_text` | Replace one passage in a text field of a document. |
 | `data_delete` | Delete one document. |
+| `data_rules` | Show the access levels of each collection, and what the caller can do in it. |
+| `data_usage` | Measure the shared collections and the totals, and return the limits. |
+| `data_whoami` | Show the role and the visitor ID of the caller. |
 | `data_profiles` | Return the names for visitor IDs, if the declaration has the `profile` capability. |
 
 `scope` is `shared` or `personal`. A person's own credential reaches only that person's personal area. A service key has no personal area.
@@ -135,6 +138,10 @@ An artifact with a runtime declaration stores JSON documents. These tools read a
 Use `data_batch` for several documents. Each write is `set`, `merge`, `replace_text`, or `delete`, and it has its own `expectedRevision`. If one write fails, the batch changes nothing, and the error has the `index` of that write. The server recognizes a retry with the same `idempotencyKey` for 24 hours. The CLI command [`artifactserver data import`](./cli.md#import-documents) writes a directory of JSON files.
 
 `replace_text` and `data_replace_text` need an `oldText` that occurs exactly once in the field. If not, they fail with `TEXT_NOT_FOUND` or `TEXT_NOT_UNIQUE`. They need read and write access to the collection.
+
+A collection can be a nested path, such as `boards/roadmap/cards`, if version 2 of the declaration names `boards/{board}/cards`. The middle part is the ID of a document.
+
+The document tools and `data_rules` accept `asRole` with `member` or `public`. The server then answers as it answers a signed-in reader or a person without an account. Use it to test the access levels. An allowed write with `asRole` changes the document.
 
 An API key needs `artifact:read` to read documents, and also `artifact-data:write` to change them. The access levels of the declaration apply to every caller.
 
@@ -170,7 +177,7 @@ Every successful publication returns structured data and a short text summary.
 }
 ```
 
-The server instructions tell the agent to share `links.review` first. This link opens the exact version full screen with comments.
+The server sends the agent short instructions of at most 2,000 characters. The description of each tool has the rules for that tool. The instructions tell the agent to share `links.review` first. This link opens the exact version full screen with comments.
 
 `links.artifact` follows the current version. `links.version` opens the immutable raw artifact without the Artifact Server interface.
 
@@ -191,7 +198,7 @@ opens its raw immutable content. Agents should hand people the Review URL.
 | Artifacts | `artifact_list`, `artifact_get`, `artifact_open`, `artifact_version_list`, `artifact_diff` |
 | Publication | `artifact_create_upload`, `artifact_commit_upload`, `artifact_publish_text`, `artifact_edit_text`, `artifact_copy_files` |
 | Management | `artifact_set_visibility`, `artifact_set_tags`, `artifact_set_folder`, `artifact_set_pinned`, `artifact_set_review_mode`, `artifact_set_runtime`, `artifact_restore_version`, `artifact_delete` |
-| Documents | `data_list`, `data_get`, `data_query`, `data_write`, `data_batch`, `data_replace_text`, `data_delete`, `data_profiles` |
+| Documents | `data_list`, `data_get`, `data_query`, `data_write`, `data_batch`, `data_replace_text`, `data_delete`, `data_rules`, `data_usage`, `data_whoami`, `data_profiles` |
 | Uploaded files | `file_upload`, `file_list`, `file_read`, `file_copy`, `file_delete` |
 | Comments | `comment_list`, `comment_get`, `comment_create`, `comment_reply`, `comment_update`, `comment_resolve`, `comment_delete` |
 | Git history planning | `project_git_history_status`, `project_git_history_estimate` |

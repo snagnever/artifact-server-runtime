@@ -20,6 +20,7 @@ import {
 import {ProjectManagementService} from "./project-management.js";
 import type {UploadGrantSecretProvider} from "./staged-upload.js";
 import {
+  dataRoles,
   type DocumentLimits,
   documentReach,
   sharedCollectionPermissions,
@@ -77,8 +78,14 @@ export const defaultFilePageSize = 50;
 /** The largest number of files that a list returns. */
 export const maximumFilePageSize = 200;
 
+/** Selects the artifact whose files the caller uses. */
+export interface FileCommand extends CapabilityCommand {
+  /** Apply the rules of a member also to a manager, who then tests the page. */
+  readonly asRole?: "member";
+}
+
 /** Input for one upload with the session of the caller. */
-export interface UploadFileCommand extends CapabilityCommand {
+export interface UploadFileCommand extends FileCommand {
   readonly body: ReadableStream<Uint8Array>;
   readonly mediaType: string;
   readonly name: string;
@@ -108,7 +115,7 @@ export interface ReceiveFileCommand {
 }
 
 /** Input for one page of a file list. */
-export interface ListFilesCommand extends CapabilityCommand {
+export interface ListFilesCommand extends FileCommand {
   readonly cursor: string | null;
   readonly limit: number;
 }
@@ -118,7 +125,7 @@ export interface ListPublicFilesCommand extends
   Pick<ListFilesCommand, "artifactId" | "cursor" | "limit"> {}
 
 /** Selects one uploaded file. */
-export interface SelectFileCommand extends CapabilityCommand {
+export interface SelectFileCommand extends FileCommand {
   readonly fileId: string;
 }
 
@@ -289,23 +296,26 @@ export class UploadedFileService extends Context.Service<
         const visibility = yield* ArtifactVisibilityService;
         const {blobs, clock, ids, limits, repository, secrets} = dependencies;
 
-        const admit = Effect.fnUntraced(function*(command: CapabilityCommand) {
+        const admit = Effect.fnUntraced(function*(command: FileCommand) {
           const {artifact, declarationHash, manager, settings} =
             yield* requireCapability(command, "files");
           return {
             artifact,
             declarationHash,
-            permissions: sharedCollectionPermissions(settings, manager),
+            permissions: sharedCollectionPermissions(
+              settings,
+              command.asRole ?? (manager ? dataRoles.manager : dataRoles.member),
+            ),
           };
         });
 
-        const admitRead = Effect.fnUntraced(function*(command: CapabilityCommand) {
+        const admitRead = Effect.fnUntraced(function*(command: FileCommand) {
           const {artifact, permissions} = yield* admit(command);
           if (!permissions.read) return yield* accessDenied();
           return artifact;
         });
 
-        const admitChange = Effect.fnUntraced(function*(command: CapabilityCommand) {
+        const admitChange = Effect.fnUntraced(function*(command: FileCommand) {
           const admitted = yield* admit(command);
           const {principal} = command;
           yield* authorization.requireDocumentWrite(principal);

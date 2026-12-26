@@ -34,7 +34,7 @@ An author publishes a page that keeps shared and personal JSON documents. People
 }
 ```
 
-- `version` is `1`.
+- `version` is `1`. [Runtime capabilities](./artifact-runtime-capabilities-spec.md) defines version 2, which adds capabilities and nested collection paths.
 - `data.personal` is a Boolean. Omission means `false`.
 - `data.collections` has 0 to 50 entries. A collection name matches `^[a-z][a-z0-9_-]{0,63}$`.
 - `read` and `write` are both required for each collection.
@@ -168,6 +168,8 @@ All routes are on the application origin, under `/api/v1/artifacts/:artifactId`.
 | `PATCH /data/:scope/:collection/:documentId` | Merge into a document. |
 | `DELETE /data/:scope/:collection/:documentId` | Delete a document. |
 
+`:collection` can be a nested path in version 2 of the declaration. The routes for documents accept `asRole`. See [runtime capabilities](./artifact-runtime-capabilities-spec.md#path-rules).
+
 `GET /data/:scope` returns `{collections}`, and each entry has `collection` and `documentCount`. The list of documents accepts `limit` and `cursor`, and it returns `{documents, nextCursor}`. `nextCursor` is `null` at the end of the collection.
 
 `PUT` and `PATCH` accept `{value, expectedRevision}`. `DELETE` accepts `{expectedRevision}` or no body, and it returns `{existed}`. `expectedRevision` is optional in a browser session. Every answer has `Cache-Control: private, no-store`.
@@ -219,6 +221,7 @@ Other failures reach the page as `failed`, without the server message. The page 
 | `data_write` | Replace a document or merge into it. |
 | `data_batch`, `data_replace_text` | Change several documents in one transaction, or one text. See [runtime capabilities](./artifact-runtime-capabilities-spec.md#batch). |
 | `data_delete` | Delete one document. |
+| `data_rules`, `data_usage`, `data_whoami` | Describe the access, the use of the quota, and the caller. See [runtime capabilities](./artifact-runtime-capabilities-spec.md#roles-rules-and-use). |
 
 - `data_write` and `data_delete` require `expectedRevision`. `data_write` accepts `0` to create a document.
 - `data_write` requires an idempotency key. The document stores the last key and a digest of its input. An exact retry returns the original result with `replayed: true` if no later write changed the document. After a later write, the retry fails with `DOCUMENT_CONFLICT`. A key applies to the writes of one principal to one document. A write without a key, such as an HTTP write, removes the stored key.

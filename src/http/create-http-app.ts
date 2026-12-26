@@ -51,6 +51,7 @@ import {
   ArtifactDataService,
   defaultDocumentPageSize,
   documentWriteModes,
+  type ReadDocumentCommand,
 } from "../application/artifact-data.js";
 import {ArtifactRuntimeService} from "../application/artifact-runtime.js";
 import {batchOperations} from "../application/document-batch.js";
@@ -92,7 +93,11 @@ import {
   isArtifactServerFailure,
   VersionNotFound,
 } from "../core/errors.js";
-import {documentScopes} from "../core/artifact-data.js";
+import {
+  documentScopes,
+  type SelectableRole,
+  selectableRoles,
+} from "../core/artifact-data.js";
 import type { IssuedApplicationSession } from "../core/installation-identity.js";
 import {
   browserAccessModes,
@@ -331,6 +336,7 @@ const reviewFrameQuerySchema = z.object({
   dataLease: z.string().regex(previewLeaseTokenPattern).optional(),
 });
 const documentScopeSchema = z.enum([documentScopes.personal, documentScopes.shared]);
+const selectableRoleSchema = z.enum(selectableRoles);
 const documentPageQuerySchema = z.object({
   cursor: z.string().optional(),
   limit: z.coerce.number().default(defaultDocumentPageSize),
@@ -1006,7 +1012,20 @@ export function createHttpApp(
       ),
     ));
 
-  app.get(`${publicArtifactRoute}/data/shared/:collection`, async (context) => {
+  app.get(`${publicArtifactRoute}/data/shared/:path{.+}`, async (context) => {
+    const artifactId = context.req.param("artifactId");
+    const {collection, documentId} = selectedPath(context.req.param("path"));
+    if (documentId !== null) {
+      return context.json(
+        await runHttpApplicationEffect(
+          context,
+          dependencies,
+          ArtifactDataService.use((data) =>
+            data.getPublicDocument({artifactId, collection, documentId})
+          ),
+        ),
+      );
+    }
     const {cursor, limit} = documentPageQuerySchema.parse(context.req.query());
     const page = await runHttpApplicationEffect(
       context,
@@ -1014,8 +1033,8 @@ export function createHttpApp(
       ArtifactDataService.use((data) =>
         data.listPublicDocuments({
           after: cursor ?? null,
-          artifactId: context.req.param("artifactId"),
-          collection: context.req.param("collection"),
+          artifactId,
+          collection,
           limit,
         })
       ),
@@ -1024,7 +1043,7 @@ export function createHttpApp(
   });
 
   app.post(
-    `${publicArtifactRoute}/data/shared/:collection/query`,
+    `${publicArtifactRoute}/data/shared/:path{.+/query}`,
     boundedJsonBody,
     async (context) => {
       const query = queryDocumentsSchema.parse(await context.req.json());
@@ -1036,30 +1055,12 @@ export function createHttpApp(
             data.queryPublicDocuments({
               ...query,
               artifactId: context.req.param("artifactId"),
-              collection: context.req.param("collection"),
+              collection: queriedCollection(context.req.param("path")),
             })
           ),
         ),
       );
     },
-  );
-
-  app.get(
-    `${publicArtifactRoute}/data/shared/:collection/:documentId`,
-    async (context) =>
-      context.json(
-        await runHttpApplicationEffect(
-          context,
-          dependencies,
-          ArtifactDataService.use((data) =>
-            data.getPublicDocument({
-              artifactId: context.req.param("artifactId"),
-              collection: context.req.param("collection"),
-              documentId: context.req.param("documentId"),
-            })
-          ),
-        ),
-      ),
   );
 
   app.on(["GET", "HEAD"], "/workbench", (context) => {
@@ -2669,7 +2670,23 @@ export function createHttpApp(
     return context.json({collections});
   });
 
-  app.get(`${artifactDataRoute}/:collection`, async (context) => {
+  app.get(`${artifactDataRoute}/:path{.+}`, async (context) => {
+    const {collection, documentId} = selectedPath(context.req.param("path"));
+    if (documentId !== null) {
+      return context.json(
+        await runHttpApplicationEffect(
+          context,
+          dependencies,
+          ArtifactDataService.use((data) =>
+            data.getDocument({
+              ...requestedDocuments(context),
+              collection,
+              documentId,
+            })
+          ),
+        ),
+      );
+    }
     const {cursor, limit} = documentPageQuerySchema.parse(context.req.query());
     const page = await runHttpApplicationEffect(
       context,
@@ -2678,7 +2695,7 @@ export function createHttpApp(
         data.listDocuments({
           ...requestedDocuments(context),
           after: cursor ?? null,
-          collection: context.req.param("collection"),
+          collection,
           limit,
         })
       ),
@@ -2686,23 +2703,8 @@ export function createHttpApp(
     return context.json({documents: page.documents, nextCursor: page.nextAfter});
   });
 
-  app.get(`${artifactDataRoute}/:collection/:documentId`, async (context) =>
-    context.json(
-      await runHttpApplicationEffect(
-        context,
-        dependencies,
-        ArtifactDataService.use((data) =>
-          data.getDocument({
-            ...requestedDocuments(context),
-            collection: context.req.param("collection"),
-            documentId: context.req.param("documentId"),
-          })
-        ),
-      ),
-    ));
-
   app.post(
-    `${artifactDataRoute}/:collection/query`,
+    `${artifactDataRoute}/:path{.+/query}`,
     boundedJsonBody,
     async (context) => {
       const query = queryDocumentsSchema.parse(await context.req.json());
@@ -2714,7 +2716,7 @@ export function createHttpApp(
             data.queryDocuments({
               ...query,
               ...requestedDocuments(context),
-              collection: context.req.param("collection"),
+              collection: queriedCollection(context.req.param("path")),
             })
           ),
         ),
@@ -2734,6 +2736,7 @@ export function createHttpApp(
           ArtifactDataService.use((data) =>
             data.applyBatch({
               artifactId: context.req.param("artifactId"),
+              asRole: requestedRole(context),
               idempotencyKey: requiredIdempotencyKey(
                 context.req.header("idempotency-key"),
               ),
@@ -2749,7 +2752,7 @@ export function createHttpApp(
 
   app.on(
     ["PATCH", "PUT"],
-    `${artifactDataRoute}/:collection/:documentId`,
+    `${artifactDataRoute}/:path{.+/.+}`,
     boundedJsonBody,
     async (context) => {
       const body = writeDocumentSchema.parse(await context.req.json());
@@ -2759,8 +2762,7 @@ export function createHttpApp(
         ArtifactDataService.use((data) =>
           data.writeDocument({
             ...requestedDocuments(context),
-            collection: context.req.param("collection"),
-            documentId: context.req.param("documentId"),
+            ...selectedDocument(context.req.param("path")),
             expectedRevision: body.expectedRevision ?? null,
             // This route takes no key, so its writes are never a replay.
             idempotencyKey: null,
@@ -2781,7 +2783,7 @@ export function createHttpApp(
   );
 
   app.delete(
-    `${artifactDataRoute}/:collection/:documentId`,
+    `${artifactDataRoute}/:path{.+/.+}`,
     boundedJsonBody,
     async (context) => {
       const body = await parseOptionalJsonBody(context, deleteDocumentSchema);
@@ -2792,8 +2794,7 @@ export function createHttpApp(
           ArtifactDataService.use((data) =>
             data.deleteDocument({
               ...requestedDocuments(context),
-              collection: context.req.param("collection"),
-              documentId: context.req.param("documentId"),
+              ...selectedDocument(context.req.param("path")),
               expectedRevision: body.expectedRevision ?? null,
             })
           ),
@@ -3519,10 +3520,43 @@ function requestedProjectId(context: Context<HttpEnvironment>): string | null {
   return projectId === undefined ? null : projectIdSchema.parse(projectId);
 }
 
+/** The lower role that the caller selects, or null for the caller's own role. */
+function requestedRole(context: Context<HttpEnvironment>): SelectableRole | null {
+  const role = context.req.query("asRole");
+  return role === undefined ? null : selectableRoleSchema.parse(role);
+}
+
+/**
+ * Read the path after the scope. Collections and documents alternate in it, so
+ * an even number of segments selects a document. The service validates each
+ * segment.
+ */
+function selectedPath(
+  path: string,
+): Pick<ReadDocumentCommand, "collection"> & {readonly documentId: string | null} {
+  return path.split("/").length % 2 === 0
+    ? selectedDocument(path)
+    : {collection: path, documentId: null};
+}
+
+/** Read the path of a request that must select a document. */
+function selectedDocument(
+  path: string,
+): Pick<ReadDocumentCommand, "collection" | "documentId"> {
+  const end = path.lastIndexOf("/");
+  return {collection: path.slice(0, end), documentId: path.slice(end + 1)};
+}
+
+/** Read the path of a query, which ends with `/query`. */
+function queriedCollection(path: string): string {
+  return selectedDocument(path).collection;
+}
+
 /** The documents of one artifact, in one area, for the caller. */
 function requestedDocuments(context: Context<HttpEnvironment>) {
   return {
     artifactId: z.string().parse(context.req.param("artifactId")),
+    asRole: requestedRole(context),
     principal: context.get("principal"),
     projectId: requestedProjectId(context),
     scope: documentScopeSchema.parse(context.req.param("scope")),

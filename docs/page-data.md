@@ -59,7 +59,30 @@ await personal("drafts").merge("current", {text: "Hello"});
 - `expectedRevision` is optional. Send the revision that the page read to detect a change by another person. Send `0` if the document must not exist.
 - `author` and `visitorId` are IDs that apply to one artifact. Without the `profile` capability, the page receives no name and no email address. It never receives an account ID.
 - In a collection with `write` `author`, a person can create a document with any free ID. For one vote for each person, use `visitorId` as the ID and count only documents where `id` equals `author`.
+- A collection can be a nested path, such as `shared("boards/roadmap/cards")`. See [Nested collections](#nested-collections).
 - A page receives no change automatically. Call `list` or `query` again to read new documents.
+
+## Nested collections
+
+Version 2 of the declaration accepts a path with 2 or 3 collection names. A name in braces stands for the ID of a document:
+
+```json
+{
+  "version": 2,
+  "data": {
+    "collections": {
+      "boards": {"read": "member", "write": "manager"},
+      "boards/{board}/cards": {"read": "member", "write": "author"}
+    }
+  }
+}
+```
+
+The page uses the real ID, for example `shared("boards/roadmap/cards")`. Each path has its own access levels: the levels of `boards` do not apply to the cards. The deletion of a board does not delete its cards. A page cannot list the nested collections. It reads the IDs from the documents in `boards`, so the same people need access to that collection.
+
+## Test the access levels
+
+The owner and the administrators can see the page as a member sees it. Open the artifact in Review, open **Details**, and select **View as member**. The page opens again with the rules of a member. Writes in this state are real. Select **Stop viewing as member** to end it.
 
 ## Find documents
 

@@ -1,21 +1,19 @@
 import {Effect, Predicate, type Schema} from "effect";
 
 import type {DocumentValue} from "../core/artifact-data.js";
+import {collectionPathPattern, documentIdPattern} from "../core/collection-path.js";
 import {InvalidDocument} from "../core/errors.js";
-import {runtimeCollectionName} from "./runtime-declaration.js";
 
 /** The deepest nesting of objects and arrays in one document. */
 export const maximumDocumentDepth = 32;
 
-const documentIdPattern = /^[A-Za-z0-9][A-Za-z0-9._:@-]{0,127}$/u;
-
-/** Validate the name of a collection that a request selects. */
-export const parseCollectionName = Effect.fnUntraced(
+/** Validate the name or the nested path of a collection that a request selects. */
+export const parseCollectionPath = Effect.fnUntraced(
   function*(candidate: string): Effect.fn.Return<string, InvalidDocument> {
-    if (!runtimeCollectionName.test(candidate)) {
+    if (!collectionPathPattern.test(candidate)) {
       return yield* new InvalidDocument({
         message:
-          "A collection name must start with a lowercase letter and contain only lowercase letters, digits, \"_\", and \"-\", up to 64 characters.",
+          "A collection name must start with a lowercase letter and contain only lowercase letters, digits, \"_\", and \"-\", up to 64 characters. A nested collection has 2 or 3 names with a document ID between them, such as \"boards/roadmap/cards\".",
       });
     }
     return candidate;

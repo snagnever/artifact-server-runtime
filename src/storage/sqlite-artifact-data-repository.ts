@@ -3,6 +3,7 @@ import {DatabaseSync} from "node:sqlite";
 import type {
   DocumentAddress,
   DocumentArea,
+  CollectionUsage,
   DocumentUsage,
   StoredDocument,
   VisitorConsent,
@@ -38,7 +39,9 @@ import {
   documentConsentRowSchema,
   documentPageFromRows,
   documentRevisionRowSchema,
+  collectionUsageRowSchema,
   documentWriteCountRowSchema,
+  visitorIdRowSchema,
   installationBytesRowSchema,
   installationQuotaFailure,
   quotaFailure,
@@ -213,6 +216,31 @@ export class SqliteArtifactDataRepository implements ArtifactDataRepository {
         WHERE artifact_id = ?
       `).get(artifactId) ?? null,
     ) ?? {documentBytes: 0, documentCount: 0};
+  }
+
+  async findVisitorId(
+    artifactId: string,
+    principalId: string,
+  ): Promise<string | null> {
+    return visitorIdRowSchema.nullable().parse(
+      this.#database.prepare(`
+        SELECT visitor_id AS visitorId
+        FROM artifact_visitors
+        WHERE artifact_id = ? AND principal_id = ?
+      `).get(artifactId, principalId) ?? null,
+    )?.visitorId ?? null;
+  }
+
+  async measureCollections(artifactId: string): Promise<readonly CollectionUsage[]> {
+    return collectionUsageRowSchema.array().parse(
+      this.#database.prepare(`
+        SELECT scope, collection, count(*) AS documentCount,
+          sum(size_bytes) AS documentBytes
+        FROM artifact_documents
+        WHERE artifact_id = ?
+        GROUP BY scope, collection
+      `).all(artifactId),
+    );
   }
 
   async findInstallationBytes(): Promise<number> {

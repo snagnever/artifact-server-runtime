@@ -1,9 +1,10 @@
 import {Redacted} from "effect";
-import type {Hono} from "hono";
+import type {Context, Hono} from "hono";
 import {z} from "zod";
 
 import {
   defaultFilePageSize,
+  type FileCommand,
   UploadedFileService,
 } from "../application/uploaded-files.js";
 import {InvalidCapabilityRequest} from "../core/errors.js";
@@ -23,6 +24,8 @@ const filePageQuerySchema = z.object({
   limit: z.coerce.number().default(defaultFilePageSize),
 }).loose();
 
+const fileRoleSchema = z.object({asRole: z.literal("member").exactOptional()}).loose();
+
 /** What the routes use of the application that contains them. */
 export type UploadedFileRouteContext = Pick<PageCapabilityRouteContext, "run" | "target">;
 
@@ -41,6 +44,12 @@ export function registerUploadedFileRoutes(
   app: Hono<HttpEnvironment>,
   {run, target}: UploadedFileRouteContext,
 ): void {
+  // A manager can use the page with the rules of a member.
+  const caller = (context: Context<HttpEnvironment>): FileCommand => {
+    const {asRole} = fileRoleSchema.parse(context.req.query());
+    return asRole === undefined ? target(context) : {...target(context), asRole};
+  };
+
   app.use(`${filesRoute}/*`, async (context, next) => {
     await next();
     context.header("Cache-Control", "private, no-store");
@@ -50,7 +59,7 @@ export function registerUploadedFileRoutes(
     context.json(await run(
       context,
       UploadedFileService.use((files) =>
-        files.listFiles({...target(context), ...requestedFilePage(context.req.query())})
+        files.listFiles({...caller(context), ...requestedFilePage(context.req.query())})
       ),
     )));
 
@@ -60,7 +69,7 @@ export function registerUploadedFileRoutes(
       context,
       UploadedFileService.use((files) =>
         files.uploadFile({
-          ...target(context),
+          ...caller(context),
           body: context.req.raw.body ?? new Blob([]).stream(),
           mediaType: context.req.header("content-type") ?? "",
           name,
@@ -74,7 +83,7 @@ export function registerUploadedFileRoutes(
     context.json(await run(
       context,
       UploadedFileService.use((files) =>
-        files.deleteFile({...target(context), fileId: context.req.param("fileId")})
+        files.deleteFile({...caller(context), fileId: context.req.param("fileId")})
       ),
     )));
 

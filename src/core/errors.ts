@@ -586,6 +586,8 @@ export class ArtifactRepositoryFailure extends Schema.TaggedError<ArtifactReposi
       "findUploadedFileReservation",
       "findArtifactDocument",
       "findArtifactDocumentUsage",
+      "findArtifactVisitor",
+      "measureArtifactCollections",
       "findArtifactRuntime",
       "findArtifactViewer",
       "findGitHistoryRepository",

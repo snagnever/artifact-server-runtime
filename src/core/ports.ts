@@ -4,6 +4,7 @@ import type {
   DocumentArea,
   DocumentConsent,
   DocumentLimits,
+  CollectionUsage,
   DocumentUsage,
   DocumentWriteKey,
   StoredDocument,
@@ -940,6 +941,10 @@ export interface ArtifactDataRepository {
    */
   applyDocumentBatch(command: ApplyDocumentBatch): Promise<number | null>;
   countDocuments(area: DocumentArea): Promise<readonly ArtifactDocumentCount[]>;
+  /** Add up the size and the number of documents of each stored collection. */
+  measureCollections(artifactId: string): Promise<readonly CollectionUsage[]>;
+  /** Find the ID of one principal for an artifact, or null before the first write or answer. */
+  findVisitorId(artifactId: string, principalId: string): Promise<string | null>;
   /**
    * Add writes to the count of one principal in the current minute, and return
    * the new count. Returns null if the artifact never had a declaration. If the

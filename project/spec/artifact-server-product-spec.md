@@ -395,6 +395,9 @@ data_write
 data_batch
 data_replace_text
 data_delete
+data_rules
+data_usage
+data_whoami
 data_profiles
 file_upload
 file_list

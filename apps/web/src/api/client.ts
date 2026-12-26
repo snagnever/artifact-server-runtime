@@ -807,11 +807,17 @@ const fileSchema = z.object({
   size: z.number(),
 });
 
-/** Selects one collection of an artifact. */
-export interface CollectionTarget {
+/** Selects the artifact whose documents and files a page uses. */
+export interface PageDataTarget {
   readonly artifactId: string;
-  readonly collection: string;
+  /** Apply the rules of a member. Null applies the role of the person. */
+  readonly asRole: "member" | null;
   readonly projectId: string;
+}
+
+/** Selects one collection of an artifact. */
+export interface CollectionTarget extends PageDataTarget {
+  readonly collection: string;
   readonly scope: "personal" | "shared";
 }
 
@@ -961,11 +967,17 @@ function folderPath(projectId: string, folderId?: string): string {
 }
 
 function collectionPath({artifactId, collection, scope}: CollectionTarget): string {
-  return `/api/v1/artifacts/${encodeURIComponent(artifactId)}/data/${scope}/${encodeURIComponent(collection)}`;
+  return `/api/v1/artifacts/${encodeURIComponent(artifactId)}/data/${scope}/${collection.split("/").map(encodeURIComponent).join("/")}`;
+}
+
+function dataQuery({asRole, projectId}: PageDataTarget): string {
+  return asRole === null
+    ? projectQuery(projectId)
+    : `${projectQuery(projectId)}&asRole=${asRole}`;
 }
 
 function documentUrl(target: DocumentTarget): string {
-  return `${collectionPath(target)}/${encodeURIComponent(target.documentId)}?${projectQuery(target.projectId)}`;
+  return `${collectionPath(target)}/${encodeURIComponent(target.documentId)}?${dataQuery(target)}`;
 }
 
 function versionAssetUrl(
@@ -1626,8 +1638,7 @@ export const api = {
   ),
   /** Store one file. Its name goes in a header, so it reaches no access log. */
   uploadFile: (
-    projectId: string,
-    artifactId: string,
+    target: PageDataTarget,
     file: {readonly content: Blob; readonly mediaType: string; readonly name: string},
   ) => {
     const headers = mutationHeaders();
@@ -1635,13 +1646,12 @@ export const api = {
     headers.set("X-File-Name", encodeURIComponent(file.name));
     return request(
       fileSchema,
-      `${filesPath(artifactId)}?${projectQuery(projectId)}`,
+      `${filesPath(target.artifactId)}?${dataQuery(target)}`,
       {body: file.content, headers, method: "POST"},
     );
   },
   files: (
-    projectId: string,
-    artifactId: string,
+    target: PageDataTarget,
     page: {readonly cursor?: string | undefined; readonly limit?: number | undefined},
   ) => {
     const query = new URLSearchParams();
@@ -1649,12 +1659,12 @@ export const api = {
     if (page.limit !== undefined) query.set("limit", String(page.limit));
     return request(
       z.object({files: z.array(fileSchema), nextCursor: z.string().nullable()}),
-      `${filesPath(artifactId)}?${query}&${projectQuery(projectId)}`,
+      `${filesPath(target.artifactId)}?${query}&${dataQuery(target)}`,
     );
   },
-  deleteFile: (projectId: string, artifactId: string, fileId: string) => request(
+  deleteFile: (target: PageDataTarget, fileId: string) => request(
     z.object({existed: z.boolean()}),
-    `${filesPath(artifactId)}/${encodeURIComponent(fileId)}?${projectQuery(projectId)}`,
+    `${filesPath(target.artifactId)}/${encodeURIComponent(fileId)}?${dataQuery(target)}`,
     {headers: mutationHeaders(), method: "DELETE"},
   ),
   documents: (
@@ -1666,7 +1676,7 @@ export const api = {
     if (page.limit !== undefined) query.set("limit", String(page.limit));
     return request(
       z.object({documents: z.array(documentSchema), nextCursor: z.string().nullable()}),
-      `${collectionPath(target)}?${query}&${projectQuery(target.projectId)}`,
+      `${collectionPath(target)}?${query}&${dataQuery(target)}`,
     );
   },
   queryDocuments: (
@@ -1674,7 +1684,7 @@ export const api = {
     {cursor, limit, orderBy, where}: QueryOptions,
   ) => request(
     z.object({documents: z.array(documentSchema), nextCursor: z.string().nullable()}),
-    `${collectionPath(target)}/query?${projectQuery(target.projectId)}`,
+    `${collectionPath(target)}/query?${dataQuery(target)}`,
     {
       body: JSON.stringify({cursor, limit, orderBy, where}),
       headers: mutationHeaders(),
