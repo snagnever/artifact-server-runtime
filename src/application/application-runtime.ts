@@ -9,6 +9,7 @@ import type { ContentAccessService } from "./content-access.js";
 import type { ArtifactCommentService } from "./artifact-comments.js";
 import type { ArtifactManagementService } from "./artifact-management.js";
 import type {ArtifactDataService} from "./artifact-data.js";
+import type {ArtifactTextService} from "./artifact-text.js";
 import type {ArtifactRuntimeService} from "./artifact-runtime.js";
 import type { CompareArtifactService } from "./compare-artifact.js";
 import type { InstallationAccessService } from "./installation-access.js";
@@ -28,6 +29,7 @@ export type ApplicationServices =
   | ArtifactDataService
   | ArtifactManagementService
   | ArtifactRuntimeService
+  | ArtifactTextService
   | AuthenticationService
   | AuthorizationService
   | CompareArtifactService

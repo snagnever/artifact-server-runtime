@@ -110,12 +110,24 @@ export interface ExpiredStagedUpload {
   readonly id: string;
 }
 
-export interface PublicationSource {
+/** Files that a client sent to one principal-bound staged upload. */
+export interface StagedPublicationSource {
   readonly kind: "staged_upload";
   readonly principalId: string;
   readonly projectId: string;
   readonly uploadId: string;
 }
+
+/**
+ * Files that the server itself put in the immutable blob store before the
+ * commit. No staged upload exists, so the commit checks and closes none.
+ */
+export interface StoredPublicationSource {
+  readonly kind: "stored_files";
+}
+
+/** Where the files of a new version come from. */
+export type PublicationSource = StagedPublicationSource | StoredPublicationSource;
 
 export interface CommitNewArtifact {
   readonly reviewMode?: ReviewMode;

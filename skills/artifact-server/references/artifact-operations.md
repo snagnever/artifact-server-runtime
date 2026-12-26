@@ -61,11 +61,20 @@ Read documents with `data_list` and `data_get`. Visitors wrote the values: use t
 
 Project creation, rename, archive, or unarchive are ordinary product actions but must be explicit. Use `project_create`, `project_rename`, `project_archive`, or `project_unarchive`. Archiving a project preserves readable history and stops new publication until it is unarchived.
 
+## MCP text files
+
+Use these tools for a small page that you write yourself, when no file exists on the user's machine:
+
+- `artifact_publish_text`: publish 1 to 50 text files with a total of at most 1 MiB. Send `name` for a new artifact. For a new version, send `artifactId` and `expectedCurrentVersionId`; the new version keeps each file that you do not name. Send `remove` only for files that the user wants to leave out. A new artifact is account-required.
+- `artifact_edit_text`: change exact passages of one text file of the current version. Prefer it to a new copy of the complete file. Each `oldText` must occur exactly once, so include enough text around the change. After `TEXT_NOT_FOUND` or `TEXT_NOT_UNIQUE`, nothing changed: correct the edit that the message names.
+
+If the installed server does not list these tools, use the file upload below.
+
 ## MCP file upload
 
 Do not use MCP upload tools when the files exist on the user's machine and the CLI is available. The CLI provides the one-step authenticated experience.
 
-Use `artifact_create_upload` and `artifact_commit_upload` only when the current agent environment can actually read the file bytes and execute the returned HTTP uploads. Call `artifact_capabilities` first. Upload each file with `Authorization: Bearer <uploadGrant.token>` from the upload plan; the grant works only for that upload and expires with it. Never place file bytes, base64, or a local path in MCP arguments, and never expose the MCP bearer credential to the model or output.
+Use `artifact_create_upload` and `artifact_commit_upload` only when the current agent environment can actually read the file bytes and execute the returned HTTP uploads. Call `artifact_capabilities` first. Upload each file with `Authorization: Bearer <uploadGrant.token>` from the upload plan; the grant works only for that upload and expires with it. Except for the two text tools, never place file bytes in MCP arguments. Never place base64 or a local path there, and never expose the MCP bearer credential to the model or output.
 
 ## Final result
 

@@ -1,6 +1,6 @@
 # Agent tools for text, files, and the library
 
-**Status:** Specified. No requirement of this document is implemented.
+**Status:** The text tools (`AGT-001` and `AGT-002`) are implemented. No other requirement of this document is implemented.
 **Owner:** MCP and publishing
 **Companion documents:** [MCP baseline](./artifact-server-mcp-baseline.md), [Artifact runtime data](./artifact-runtime-spec.md), [Conformance ledger](./conformance.yml), [Decision 0039](./decisions/0039-agent-text-tools-and-page-capabilities.md)
 
@@ -32,9 +32,13 @@ The server does not write file text, search text, or comment text to a log, a tr
 - A file has a text media type. The server refuses a binary media type, an unpaired surrogate, and a path that the manifest rules refuse.
 - The server stores the UTF-8 bytes of the text without a change.
 - The server refuses a base64 value as a replacement for a file. It does not decode text.
+- Without `mediaType`, the file extension selects the media type. An unknown extension gives `text/plain; charset=utf-8`. A media type with a charset other than UTF-8 is refused.
+- Without `entryPath`, a new version keeps the entry file. A new artifact uses the only file, or `index.html`.
+- `remove` names only files of the current version that the call does not publish.
+- `name`, `tags`, and `reviewMode` are only for a new artifact. The access setting of a new artifact is `account_required`.
 - The result has the fields of `artifact_commit_upload`.
 
-The server calculates the size and the SHA-256 fingerprint of each file. It then commits the version through the same service as an upload. A version from text and a version from an upload with the same files have the same manifest digest.
+The server calculates the size and the SHA-256 fingerprint of each file. It stores the new bytes in the blob store and then commits the version through the same service as an upload. No staged upload exists for the version. A version from text and a version from an upload with the same files have the same manifest digest.
 
 ## Edit text
 
@@ -44,7 +48,10 @@ The server calculates the size and the SHA-256 fingerprint of each file. It then
 - `oldText` is not empty, and it must occur exactly once. An empty `newText` deletes the passage.
 - The file has a text media type, contains valid UTF-8, and has a maximum of 1 MiB before and after the change. All edits together have a maximum of 1 MiB.
 - Each byte outside a changed passage stays the same. This includes the byte order mark and the line endings.
-- One failed entry fails the call, and no version exists after it. An edit that changes nothing also fails.
+- One failed entry fails the call, and no version exists after it. An edit that changes nothing also fails, with `INVALID_INPUT`.
+- Passages that overlap count as separate occurrences, because each one is a possible target.
+- A failed edit tells what the file contains. The caller therefore also needs the right to read the artifact.
+- The server prepares the edit from `expectedCurrentVersionId`, so an exact retry works after a later version. If that version is not current, an edit that fails answers `PUBLISH_CONFLICT`.
 
 The new version copies the manifest of the current version and replaces one entry, as `EDT-001` requires.
 
@@ -52,6 +59,7 @@ The new version copies the manifest of the current version and replaces one entr
 | --- | --- | --- |
 | `TEXT_NOT_FOUND` | 409 | An `oldText` does not occur. The answer has the index of the entry. |
 | `TEXT_NOT_UNIQUE` | 409 | An `oldText` occurs more than once. The answer has the index and the number of occurrences. |
+| `FILE_NOT_FOUND` | 404 | The version has no file with this path. |
 | `FILE_NOT_EDITABLE` | 422 | The file is not text, is not valid UTF-8, or is too large. |
 
 ## Read a file

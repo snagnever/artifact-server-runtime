@@ -62,6 +62,9 @@ afterAll(async () => {
   await rm(persistPath, {force: true, recursive: true});
 });
 
+const textDigest = (text: string) =>
+  createHash("sha256").update(text).digest("hex");
+
 describe("Cloudflare Worker runtime", () => {
   it("publishes through MCP with an upload grant on D1", async () => {
     const bytes = new TextEncoder().encode("<h1>D1 grant</h1>");
@@ -100,6 +103,44 @@ describe("Cloudflare Worker runtime", () => {
     }, z.object({links: z.object({review: z.url()}).loose()}).loose());
     expect(new URL(committed.links.review).pathname).toBe("/review");
     expect((await putWithGrant()).status).toBe(409);
+  }, 60_000);
+
+  it("publishes and edits text through MCP on D1 and replays an exact retry", async () => {
+    const versionSchema = z.object({
+      artifact: z.object({id: z.string()}).loose(),
+      replayed: z.boolean(),
+      version: z.object({id: z.string(), number: z.number()}).loose(),
+    }).loose();
+    const created = await mcpTool("artifact_publish_text", {
+      files: [
+        {path: "index.html", text: "<h1>First</h1>"},
+        {path: "site.css", text: "h1{color:red}"},
+      ],
+      idempotencyKey: "d1-publish-text-create",
+      name: "D1 text",
+    }, versionSchema);
+    const edit = {
+      artifactId: created.artifact.id,
+      edits: [{newText: "Second", oldText: "First"}],
+      expectedCurrentVersionId: created.version.id,
+      idempotencyKey: "d1-edit-text-second",
+      path: "index.html",
+    };
+    const edited = await mcpTool("artifact_edit_text", edit, versionSchema);
+    expect(edited).toMatchObject({replayed: false, version: {number: 2}});
+    expect(await mcpTool("artifact_edit_text", edit, versionSchema))
+      .toMatchObject({replayed: true, version: {id: edited.version.id}});
+    const {current} = await mcpTool(
+      "artifact_get",
+      {artifactId: created.artifact.id},
+      z.object({
+        current: z.object({manifest: z.object({entries: z.array(z.unknown())}).loose()}).loose(),
+      }).loose(),
+    );
+    expect(current.manifest.entries).toMatchObject([
+      {path: "index.html", sha256: textDigest("<h1>Second</h1>")},
+      {path: "site.css", sha256: textDigest("h1{color:red}")},
+    ]);
   }, 60_000);
 
   it("ART-012: a populated older D1 schema upgrades saved artifacts and retries to annotate", async () => {
