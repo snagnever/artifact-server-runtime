@@ -108,6 +108,13 @@ A version 2 declaration can name capabilities. `artifactRuntime.capabilities` in
   `comments`, and `people`. Put a panel in `hide` only if the page draws its own
   button for it.
 
+## Use the camera, the microphone, speech, or movement
+
+`"device": {"use": ["camera"]}` gives the page `device.takePhoto()`. Read the
+other calls in `artifactRuntime.capabilities`. Review shows the controls, so the
+page must not call `getUserMedia`. Handle `declined` and `unavailable`, and give
+another way to enter the same data.
+
 ## Verify
 
 Call `artifact_get` and confirm the declaration. Then call `data_list` for each

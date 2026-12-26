@@ -1,16 +1,28 @@
 import {PageRequestRefused} from "./connection.ts";
 import type {OfferedDownload} from "./downloads.ts";
+import type {DeviceUse, PageErrorCode, PageResult} from "./protocol.ts";
+
+/** One use of the device that a page asks for. */
+export type DeviceTask =
+  | {readonly kind: "motion" | "photo"}
+  | {readonly kind: "permissions"; readonly names: readonly DeviceUse[]}
+  | {readonly kind: "recording"; readonly maximumSeconds: number}
+  | {readonly kind: "speech"; readonly language: string | null};
 
 /** What the application shows to the person before it acts for the page. */
-export interface PageConfirmation {
-  readonly capability: "downloads";
-  readonly file: OfferedDownload;
-}
+export type PageQuestion =
+  | DeviceTask
+  | {readonly file: OfferedDownload; readonly kind: "download"};
 
-/** A confirmation that waits for the person. */
+/** The result that the person accepted, or the reason that the page gets. */
+export type ConfirmationAnswer =
+  | {readonly code: PageErrorCode}
+  | {readonly result: PageResult};
+
+/** A question that waits for the person. */
 export interface OpenConfirmation {
-  readonly answer: (accepted: boolean) => void;
-  readonly confirmation: PageConfirmation;
+  readonly answer: (answer: ConfirmationAnswer) => void;
+  readonly question: PageQuestion;
 }
 
 const maximumRefusals = 3;
@@ -22,7 +34,7 @@ const maximumRefusals = 3;
  */
 export class PageConfirmations {
   #close: (() => void) | null = null;
-  readonly #refusals = new Map<PageConfirmation["capability"], number>();
+  readonly #refusals = new Map<string, number>();
   readonly #show: (open: OpenConfirmation | null) => void;
 
   constructor(show: (open: OpenConfirmation | null) => void) {
@@ -34,22 +46,27 @@ export class PageConfirmations {
     return this.#close !== null;
   }
 
-  /** Resolve after the person accepted. Each other end is a refused request. */
-  async confirm(confirmation: PageConfirmation): Promise<void> {
-    const {capability} = confirmation;
+  /** Resolve with the accepted result. Each other end is a refused request. */
+  async confirm(
+    capability: "device" | "downloads",
+    question: PageQuestion,
+  ): Promise<PageResult> {
     if (this.isOpen) throw new PageRequestRefused("conflict");
     const refusals = this.#refusals.get(capability) ?? 0;
     if (refusals >= maximumRefusals) throw new PageRequestRefused("declined");
-    const accepted = await new Promise<boolean | null>((resolve) => {
-      this.#close = () => resolve(null);
-      this.#show({answer: resolve, confirmation});
+    const answer = await new Promise<ConfirmationAnswer>((resolve) => {
+      // The preview closed, so the person gave no answer.
+      this.#close = () => resolve({code: "unavailable"});
+      this.#show({answer: resolve, question});
     });
     this.#close = null;
     this.#show(null);
-    // The preview closed, so the person gave no answer.
-    if (accepted === null) throw new PageRequestRefused("unavailable");
-    this.#refusals.set(capability, accepted ? 0 : refusals + 1);
-    if (!accepted) throw new PageRequestRefused("declined");
+    if ("result" in answer) {
+      this.#refusals.delete(capability);
+      return answer.result;
+    }
+    if (answer.code === "declined") this.#refusals.set(capability, refusals + 1);
+    throw new PageRequestRefused(answer.code);
   }
 
   /** Remove the confirmation of a page that closed. */

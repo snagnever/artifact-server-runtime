@@ -1,6 +1,6 @@
 # Artifact runtime capabilities
 
-**Status:** Queries (`RTM-008`), version 2 of the declaration (`RTM-013`), the person (`RTM-014`), and downloads and the interface (`RTM-015`) are implemented. Each other requirement of this document is specified.
+**Status:** Queries (`RTM-008`), version 2 of the declaration (`RTM-013`), the person (`RTM-014`), downloads and the interface (`RTM-015`), and the device (`RTM-016`) are implemented. Each other requirement of this document is specified.
 **Owner:** Artifact runtime
 **Companion documents:** [Artifact runtime data](./artifact-runtime-spec.md), [Agent tools](./agent-tools-spec.md), [Conformance ledger](./conformance.yml), [Decision 0039](./decisions/0039-agent-text-tools-and-page-capabilities.md)
 
@@ -184,15 +184,16 @@ The page gets no browser permission. Review uses the device and gives the result
 
 | Call | Result |
 | --- | --- |
-| `device.takePhoto()` | One image that the person took and accepted, with a maximum of 10 MiB. |
+| `device.takePhoto()` | One JPEG image that the person took and accepted, with a maximum of 10 MiB. |
 | `device.recordAudio({maximumSeconds})` | One recording that the person ended and accepted, with a maximum of 5 minutes. |
 | `device.listen({language})` | The text that the browser recognized. |
-| `device.watchMotion(callback)` | Movement and orientation, up to 30 times per second, until the page ends it or the person closes it. |
+| `device.watchMotion(callback)` | Movement and orientation, up to 30 times per second, until the page ends it or the person closes it. A page has one watch at a time. |
 | `device.request(names)` | Asks for the browser permissions before the first use. |
 
 - Review shows that the camera, the microphone, or the motion sensor is active. It ends the use when the person leaves the artifact.
 - A browser can send speech to a service of its vendor. Review states this before the first use. The Artifact Server receives no audio.
-- A call fails with `unavailable` if the browser or the device does not have the function.
+- A call fails with `unavailable` if the browser or the device does not have the function. It fails with `declined` if the browser does not allow the function.
+- The content policy of Review allows `blob:` for media, so that the person can hear a recording before the page gets it.
 - Each content policy and permission policy of the page frame stays as it is.
 
 ### Uploaded files

@@ -22,7 +22,7 @@ export async function saveDownload(
     mediaType: shownMediaType(mediaType),
     name: downloadName(name),
   };
-  await confirmations.confirm({capability: "downloads", file});
+  await confirmations.confirm("downloads", {file, kind: "download"});
   saveFile(file);
   return {name: file.name, size: content.size};
 }

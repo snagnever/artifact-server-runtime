@@ -25,6 +25,43 @@ export const maximumRequestBytes = 300 * 1024;
 /** The largest file that a page can offer. */
 export const maximumDownloadBytes = 50 * 1024 * 1024;
 
+/** The functions of a device that Review can use for a page. */
+export const deviceUses = ["camera", "microphone", "motion", "speech"] as const;
+
+/** One function of a device that Review can use for a page. */
+export type DeviceUse = (typeof deviceUses)[number];
+
+/** Whether the browser lets Review use one function. */
+export type DevicePermission = "denied" | "granted" | "unavailable";
+
+/** The largest photo that a page receives. */
+export const maximumPhotoBytes = 10 * 1024 * 1024;
+
+/** The longest recording that a page receives. */
+export const maximumRecordingSeconds = 300;
+
+/** One movement of the device, as the browser reports it. */
+export interface MotionSample {
+  readonly acceleration: MotionVector | null;
+  readonly accelerationIncludingGravity: MotionVector | null;
+  readonly orientation: MotionAngles | null;
+  readonly rotationRate: MotionAngles | null;
+  /** Milliseconds since the watch started. */
+  readonly time: number;
+}
+
+interface MotionVector {
+  readonly x: number | null;
+  readonly y: number | null;
+  readonly z: number | null;
+}
+
+interface MotionAngles {
+  readonly alpha: number | null;
+  readonly beta: number | null;
+  readonly gamma: number | null;
+}
+
 /** The panels of Review that a page can open. */
 export const pagePanels = ["comments", "people", "share"] as const;
 
@@ -88,6 +125,9 @@ export interface PageSelf extends PagePerson {
 /** What each operation returns to the page. */
 export type PageResult =
   | null
+  | Blob
+  | Readonly<Partial<Record<DeviceUse, DevicePermission>>>
+  | {readonly text: string}
   | {readonly name: string; readonly size: number}
   | PageSelf
   | readonly PagePerson[]
@@ -118,6 +158,10 @@ export interface QueryOptions {
 
 /** One request without its ID. */
 export type PageOperation =
+  | {readonly operation: "device.listen"; readonly language?: string | undefined}
+  | {readonly maximumSeconds?: number | undefined; readonly operation: "device.recordAudio"}
+  | {readonly names: readonly string[]; readonly operation: "device.request"}
+  | {readonly operation: "device.takePhoto" | "device.unwatchMotion" | "device.watchMotion"}
   | {readonly operation: "capabilities" | "profile.me" | "whoami"}
   | {
     readonly content: Blob;
@@ -152,6 +196,11 @@ export type PageResponse =
     readonly id: number;
     readonly ok: false;
   };
+
+/** A movement that Review sends without a request. Null ends the watch. */
+export interface PageMotionEvent {
+  readonly motion: MotionSample | null;
+}
 
 /** Refuse one port, so that its page does not wait for an answer. */
 export function refusePort(port: MessagePort): void {

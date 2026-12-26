@@ -128,11 +128,17 @@ describe("page capabilities over HTTP and MCP", () => {
     );
 
     await accepted({
-      capabilities: {profile: {}, interface: {hide: ["share", "comments", "share"]}, downloads: {}},
+      capabilities: {
+        device: {use: ["motion", "camera", "motion"]},
+        profile: {},
+        interface: {hide: ["share", "comments", "share"]},
+        downloads: {},
+      },
       version: 2,
     });
     const canonical = {
       capabilities: {
+        device: {use: ["camera", "motion"]},
         downloads: {},
         interface: {hide: ["comments", "share"]},
         profile: {email: false},
@@ -163,6 +169,8 @@ describe("page capabilities over HTTP and MCP", () => {
     const others = await Promise.all([
       refused({capabilities: {profile: {photo: true}}, version: 2}),
       refused({capabilities: {profile: {email: "yes"}}, version: 2}),
+      refused({capabilities: {device: {use: []}}, version: 2}),
+      refused({capabilities: {device: {use: ["location"]}}, version: 2}),
       refused({capabilities: {downloads: {automatic: true}}, version: 2}),
       refused({capabilities: {interface: {hide: ["details"]}}, version: 2}),
       refused({capabilities: {}, version: 3}),
@@ -299,6 +307,7 @@ describe("page capabilities over HTTP and MCP", () => {
           {name: "profile", publicViewer: false},
           {name: "downloads", publicViewer: true},
           {name: "interface", publicViewer: false},
+          {name: "device", publicViewer: false},
         ],
       },
     });

@@ -5,7 +5,9 @@ import {
   connectMessageType,
   maximumOpenRequests,
   type JsonValue,
+  type MotionSample,
   type PageErrorCode,
+  type PageMotionEvent,
   type PageOperation,
   type PageResponse,
   type PageResult,
@@ -51,6 +53,14 @@ interface OfferedFile {
   readonly name: string;
 }
 
+/** Receives each movement. Null means that the watch ended. */
+type MotionCallback = (sample: MotionSample | null) => void;
+
+/** A watch that the page can end. */
+interface MotionWatch {
+  readonly stop: () => Promise<PageResult>;
+}
+
 interface PageRuntime {
   /** The names of the capabilities that the page can use here. */
   readonly capabilities: () => Promise<PageResult>;
@@ -58,6 +68,13 @@ interface PageRuntime {
     readonly personal: (collection: string) => Collection;
     readonly shared: (collection: string) => Collection;
     readonly whoami: () => Promise<PageResult>;
+  };
+  readonly device: {
+    readonly listen: (options?: {readonly language?: string}) => Promise<PageResult>;
+    readonly recordAudio: (options?: {readonly maximumSeconds?: number}) => Promise<PageResult>;
+    readonly request: (names: readonly string[]) => Promise<PageResult>;
+    readonly takePhoto: () => Promise<PageResult>;
+    readonly watchMotion: (callback: MotionCallback) => Promise<MotionWatch>;
   };
   readonly downloads: {
     readonly save: (file: OfferedFile) => Promise<PageResult>;
@@ -97,13 +114,20 @@ interface PendingRequest {
 
 type SendRequest = (message: PageOperation) => Promise<PageResult>;
 
+interface PageConnection {
+  /** Set the receiver of each movement that Review sends. */
+  readonly receiveMotion: (callback: MotionCallback | null) => void;
+  readonly send: SendRequest;
+}
+
 /**
- * Offer one port to the parent window and return a function that sends requests on it.
+ * Offer one port to the parent window and return the functions that use it.
  * Requests wait for the connection, and at most 32 of them are open at a time.
  */
-function openConnection(): SendRequest {
+function openConnection(): PageConnection {
   const waiting: PendingRequest[] = [];
   const open = new Map<number, PendingRequest>();
+  let motionCallback: MotionCallback | null = null;
   let port: MessagePort | null = null;
   let unavailable = false;
   let lastId = 0;
@@ -122,7 +146,11 @@ function openConnection(): SendRequest {
     for (const request of waiting.splice(0)) request.reject(new PageDataError("unavailable"));
   };
 
-  const receive = (response: PageResponse): void => {
+  const receive = (response: PageMotionEvent | PageResponse): void => {
+    if ("motion" in response) {
+      motionCallback?.(response.motion);
+      return;
+    }
     const request = open.get(response.id);
     if (request === undefined) return;
     open.delete(response.id);
@@ -152,7 +180,7 @@ function openConnection(): SendRequest {
         becomeUnavailable();
         return;
       }
-      port1.addEventListener("message", (event: MessageEvent<PageResponse>) => receive(event.data));
+      port1.addEventListener("message", (event: MessageEvent<PageMotionEvent | PageResponse>) => receive(event.data));
       port = port1;
       sendWaiting();
     }, {once: true});
@@ -164,7 +192,7 @@ function openConnection(): SendRequest {
     );
   }
 
-  return async (message) => {
+  const send: SendRequest = async (message) => {
     let snapshot: PageOperation;
     try {
       // The page can change its value while the request waits.
@@ -183,9 +211,15 @@ function openConnection(): SendRequest {
       sendWaiting();
     });
   };
+  return {
+    receiveMotion: (callback) => {
+      motionCallback = callback;
+    },
+    send,
+  };
 }
 
-function createRuntime(send: SendRequest): PageRuntime {
+function createRuntime({receiveMotion, send}: PageConnection): PageRuntime {
   const collectionOf = (scope: DocumentScope) => (collection: string): Collection => {
     const target = {collection, scope};
     const documents: Collection = {
@@ -217,6 +251,21 @@ function createRuntime(send: SendRequest): PageRuntime {
       personal: collectionOf("personal"),
       shared: collectionOf("shared"),
       whoami: () => send({operation: "whoami"}),
+    }),
+    device: Object.freeze({
+      listen: ({language}: {readonly language?: string} = {}) =>
+        send({language, operation: "device.listen"}),
+      recordAudio: ({maximumSeconds}: {readonly maximumSeconds?: number} = {}) =>
+        send({maximumSeconds, operation: "device.recordAudio"}),
+      request: (names: readonly string[]) => send({names, operation: "device.request"}),
+      takePhoto: () => send({operation: "device.takePhoto"}),
+      watchMotion: async (callback: MotionCallback) => {
+        await send({operation: "device.watchMotion"});
+        receiveMotion(callback);
+        return Object.freeze({
+          stop: () => send({operation: "device.unwatchMotion"}),
+        });
+      },
     }),
     downloads: Object.freeze({
       save: async ({content, mediaType, name}: OfferedFile) => {
