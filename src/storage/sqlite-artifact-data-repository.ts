@@ -1,7 +1,5 @@
 import {DatabaseSync} from "node:sqlite";
 
-import {z} from "zod";
-
 import type {
   DocumentAddress,
   DocumentArea,
@@ -22,13 +20,13 @@ import {
   artifactDocumentPageRowSchema,
   artifactDocumentRowSchema,
   artifactDocumentUsageRowSchema,
+  documentAddressValues,
   documentAreaColumns,
   documentPageFromRows,
+  documentRevisionRowSchema,
   quotaFailure,
   storedDocumentFromRow,
 } from "./artifact-document-row.js";
-
-const revisionRowSchema = z.object({revision: z.number().int().positive()});
 
 const documentColumns = `
   document.collection AS collection,
@@ -99,7 +97,7 @@ export class SqliteArtifactDataRepository implements ArtifactDataRepository {
             AND runtime.declaration_hash IS ? AND projects.archived_at IS NULL
         )
       `).run(
-        ...addressValues(command.address),
+        ...documentAddressValues(command.address),
         command.expectedRevision,
         area.artifactId,
         command.projectId,
@@ -137,7 +135,7 @@ export class SqliteArtifactDataRepository implements ArtifactDataRepository {
         WHERE document.artifact_id = ? AND document.scope = ?
           AND document.owner_principal_id = ? AND document.collection = ?
           AND document.document_id = ?
-      `).get(...addressValues(address)) ?? null,
+      `).get(...documentAddressValues(address)) ?? null,
     );
     return row === null ? null : storedDocumentFromRow(row);
   }
@@ -200,14 +198,14 @@ export class SqliteArtifactDataRepository implements ArtifactDataRepository {
 
   #put(command: PutArtifactDocument): number | null {
     const {artifactId} = command.address.area;
-    const address = addressValues(command.address);
-    const stored = revisionRowSchema.nullable().parse(
+    const address = documentAddressValues(command.address);
+    const stored = documentRevisionRowSchema.nullable().parse(
       this.#database.prepare(
         `SELECT revision FROM artifact_documents WHERE ${oneDocument}`,
       ).get(...address) ?? null,
     );
     if ((stored?.revision ?? null) !== command.expectedRevision) return null;
-    const next = revisionRowSchema.nullable().parse(
+    const next = documentRevisionRowSchema.nullable().parse(
       this.#database.prepare(`
         UPDATE artifact_runtime
         SET last_revision = last_revision + 1,
@@ -285,9 +283,4 @@ export class SqliteArtifactDataRepository implements ArtifactDataRepository {
       throw error;
     }
   }
-}
-
-function addressValues({area, collection, documentId}: DocumentAddress) {
-  const {owner, scope} = documentAreaColumns(area);
-  return [area.artifactId, scope, owner, collection, documentId] as const;
 }

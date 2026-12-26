@@ -321,7 +321,7 @@ Start with a small, explicit tool surface:
 | --- | --- |
 | `artifact_capabilities` | Report the upload workflow, deployment mode, sharing settings, and current limits. |
 | `artifact_list` | Find artifacts the current principal may access. |
-| `artifact_get` | Read artifact metadata, the current immutable version, its complete manifest, and its exact full-screen Review link. |
+| `artifact_get` | Read artifact metadata, the current immutable version, its complete manifest, its exact full-screen Review link, its runtime declaration, and its use of the document quota. |
 | `artifact_open` | Return the exact full-screen Review link and raw content link for the selected artifact and exact version when requested. The client opens them on the user's computer and prefers Review for human handoff. |
 | `artifact_create_upload` | Create an expiring upload handle, a direct-upload plan, and an upload grant for its file uploads. |
 | `artifact_commit_upload` | Verify the manifest and publish an immutable version. Return the exact-version review URL as the primary human handoff, plus stable and raw links. |

@@ -10,6 +10,7 @@ export default defineConfig({
     },
     fileParallelism: false,
     include: [
+      "tests/integration/artifact-runtime-documents.test.ts",
       "tests/integration/external-storage-runtime.test.ts",
       "tests/integration/postgres-rds-iam-authentication.test.ts",
     ],

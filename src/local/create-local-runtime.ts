@@ -32,6 +32,8 @@ import {
 } from "../observability/application-observability.js";
 import { LocalBlobStore } from "../storage/local-blob-store.js";
 import { LocalStagingStore } from "../storage/local-staging-store.js";
+import {SqliteArtifactDataRepository} from
+  "../storage/sqlite-artifact-data-repository.js";
 import { SqliteArtifactRepository } from "../storage/sqlite-artifact-repository.js";
 import { SqliteIdentityRepository } from "../storage/sqlite-identity-repository.js";
 import {
@@ -152,6 +154,7 @@ export async function createLocalRuntime(
     gitHistory.capability,
   );
   const repository = new SqliteArtifactRepository(databasePath, installationId);
+  const documents = new SqliteArtifactDataRepository(databasePath);
   const identityRepository = new SqliteIdentityRepository(databasePath);
   const configuredGitHistory = configuredNodeGitHistory(gitHistory);
   const gitHistoryProvider = configuredGitHistory === null
@@ -170,6 +173,7 @@ export async function createLocalRuntime(
         repository: identityRepository,
       });
     } catch (cause) {
+      documents.close();
       identityRepository.close();
       repository.close();
       throw cause;
@@ -181,6 +185,7 @@ export async function createLocalRuntime(
       ? null
       : new SqliteGitHistoryProviderIdentityStore(databasePath, installationId);
   } catch (cause) {
+    documents.close();
     identityRepository.close();
     repository.close();
     throw cause;
@@ -216,11 +221,13 @@ export async function createLocalRuntime(
   const resourceLayer = Layer.effectDiscard(
     Effect.acquireRelease(
       Effect.succeed({
+        documents,
         gitHistoryIdentityStore,
         identityRepository,
         repository,
       }),
       (owned) => Effect.sync(() => {
+        owned.documents.close();
         owned.gitHistoryIdentityStore?.close();
         owned.identityRepository.close();
         owned.repository.close();
@@ -236,6 +243,7 @@ export async function createLocalRuntime(
       "local-administrator@artifactserver.invalid",
     clock: runtimeClock,
     dispatches: repository,
+    documents,
     externalApiBearerVerifier: config.externalApiBearerVerifier ?? null,
     externalMcpBearerVerifier: config.externalMcpBearerVerifier ?? null,
     externalMcpOAuthVerifier: config.externalMcpOAuthVerifier ?? null,

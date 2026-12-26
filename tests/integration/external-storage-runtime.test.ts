@@ -59,6 +59,13 @@ import {
   startStubKeycloak,
 } from "../support/stub-keycloak-directory.js";
 
+import {ArtifactDataFixture, browserPerson} from "../support/artifact-data.js";
+import type {DocumentStorage} from "../support/document-storage.js";
+import {
+  attachPostgresDocumentStorage,
+  createPostgresDocumentStorage,
+} from "../support/postgres-document-storage.js";
+
 const repositoryRoot = path.resolve(import.meta.dirname, "../..");
 const externalStorageCli = path.join(repositoryRoot, "dist/cli/main.js");
 const region = "us-east-1";
@@ -361,9 +368,9 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
       await database.run(Effect.gen(function*() {
         const sql = yield* SqlClient;
         yield* sql.withTransaction(Effect.gen(function*() {
-          // Migrations 14 (artifact owners) and 15 (artifact runtime) follow
-          // review mode, so roll them back first.
-          yield* sql.unsafe("DROP TABLE artifact_runtime_changes, artifact_runtime");
+          // Migrations 14 (artifact owners), 15 (artifact runtime), and 16
+          // (artifact documents) follow review mode, so roll them back first.
+          yield* sql.unsafe("DROP TABLE artifact_documents, artifact_visitors, artifact_runtime_changes, artifact_runtime");
           yield* sql.unsafe("DROP INDEX artifacts_project_owner_active_created");
           yield* sql.unsafe("ALTER TABLE artifacts DROP COLUMN owner_principal_id, DROP COLUMN restricted");
           yield* sql.unsafe("ALTER TABLE idempotency_records DROP COLUMN restricted");
@@ -497,6 +504,12 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
       artifactId: publication.artifact.id,
       declaration: null,
       declarationHash: null,
+      usage: {
+        documentBytes: 0,
+        documentCount: 0,
+        maximumDocumentBytes: 100 * 1024 * 1024,
+        maximumDocumentCount: 25_000,
+      },
     });
     const actions = await authenticatedFetch(
       firstServer.baseUrl,
@@ -714,6 +727,8 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
           "ALTER TABLE artifacts DROP COLUMN review_mode",
           "ALTER TABLE artifacts DROP COLUMN project_id CASCADE",
           "ALTER TABLE login_attempts DROP COLUMN nonce",
+          "DROP TABLE artifact_documents",
+          "DROP TABLE artifact_visitors",
           "DROP TABLE artifact_runtime_changes",
           "DROP TABLE artifact_runtime",
           "DROP TABLE comment_replies",
@@ -2018,6 +2033,51 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
     );
     expect(rendered.status).toBe(200);
     expect(await rendered.text()).toBe("<article>logical backup survives</article>");
+  });
+
+  test("RTM-003-B: a restored Postgres backup keeps every runtime row, and its documents accept new writes", async () => {
+    const storage = await createPostgresDocumentStorage(environment.databaseUrl);
+    const owner = browserPerson("backup-owner");
+    const reader = browserPerson("backup-reader");
+    const fixture = await ArtifactDataFixture.start(owner, {}, async () => storage);
+    try {
+      await fixture.declare(owner, {
+        data: {collections: {notes: {read: "member", write: "member"}}, personal: true},
+        version: 1,
+      });
+      await fixture.set(owner, "notes", "shared", {text: "é 😀"});
+      await fixture.set(reader, "notes", "mine", {text: "personal"}, {scope: "personal"});
+      const before = await runtimeRows(storage);
+      expect(before.map((rows) => rows.length)).toEqual([1, 1, 2, 2]);
+
+      const restoredDatabase = `artifactserver_restore_${randomUUID().replaceAll("-", "")}`;
+      await restorePostgres(
+        environment,
+        restoredDatabase,
+        await dumpPostgres({...environment, databaseUrl: storage.databaseUrl}),
+      );
+      const restoredStorage = attachPostgresDocumentStorage(
+        databaseUrlFor(environment.databaseUrl, restoredDatabase),
+      );
+      expect(await runtimeRows(restoredStorage)).toEqual(before);
+      const restored = await ArtifactDataFixture.attach(
+        fixture.artifact,
+        restoredStorage,
+        {},
+      );
+      try {
+        expect(await restored.get(reader, "notes", "mine", "personal"))
+          .toEqual(await fixture.get(reader, "notes", "mine", "personal"));
+        expect(await restored.set(reader, "notes", "shared", {}, {expectedRevision: 1}))
+          .toMatchObject({revision: 3});
+        expect(await restored.usage(owner))
+          .toMatchObject({documentBytes: 21, documentCount: 2});
+      } finally {
+        await restored.close();
+      }
+    } finally {
+      await fixture.close();
+    }
   });
 
   test("external-storage foundation: invalid database and object-store credentials fail before readiness", async () => {
@@ -3740,6 +3800,18 @@ function fetchContentThroughServer(
     outgoing.on("error", reject);
     outgoing.end();
   });
+}
+
+/** Read every row of the runtime tables, as text that shows each column. */
+function runtimeRows(storage: DocumentStorage) {
+  return Promise.all([
+    "artifact_runtime",
+    "artifact_runtime_changes",
+    "artifact_visitors",
+    "artifact_documents",
+  ].map((table) => storage.rows(
+    `SELECT to_jsonb(stored)::text AS stored FROM ${table} AS stored ORDER BY 1`,
+  )));
 }
 
 function dumpPostgres(

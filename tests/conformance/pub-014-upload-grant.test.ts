@@ -27,6 +27,7 @@ import {SystemIdGenerator} from "../../src/core/system.js";
 import {createLocalApplicationLayer} from "../../src/local/create-local-application-layer.js";
 import {LocalBlobStore} from "../../src/storage/local-blob-store.js";
 import {LocalStagingStore} from "../../src/storage/local-staging-store.js";
+import {SqliteArtifactDataRepository} from "../../src/storage/sqlite-artifact-data-repository.js";
 import {SqliteArtifactRepository} from "../../src/storage/sqlite-artifact-repository.js";
 import {SqliteIdentityRepository} from "../../src/storage/sqlite-identity-repository.js";
 import {
@@ -82,6 +83,7 @@ describe("upload grants: staged upload service", () => {
   let clock: ControlledClock;
   let dataDirectory: string;
   let identityRepository: SqliteIdentityRepository;
+  let documents: SqliteArtifactDataRepository;
   let repository: SqliteArtifactRepository;
   let runtime: ApplicationRuntime;
 
@@ -90,6 +92,7 @@ describe("upload grants: staged upload service", () => {
     clock = new ControlledClock(new Date("2026-10-12T08:00:00.000Z"));
     const databasePath = path.join(dataDirectory, "artifact-server.db");
     repository = new SqliteArtifactRepository(databasePath);
+    documents = new SqliteArtifactDataRepository(databasePath);
     identityRepository = new SqliteIdentityRepository(databasePath);
     runtime = ManagedRuntime.make(createLocalApplicationLayer({
       apiToken: Redacted.make("test-api-token"),
@@ -97,6 +100,7 @@ describe("upload grants: staged upload service", () => {
       bootstrapAdministratorEmail: "admin@example.test",
       clock,
       dispatches: repository,
+      documents,
       externalApiBearerVerifier: null,
       externalMcpBearerVerifier: null,
       externalMcpOAuthVerifier: null,
@@ -114,6 +118,7 @@ describe("upload grants: staged upload service", () => {
 
   afterEach(async () => {
     await runtime.dispose();
+    documents.close();
     identityRepository.close();
     repository.close();
     await rm(dataDirectory, {force: true, recursive: true});

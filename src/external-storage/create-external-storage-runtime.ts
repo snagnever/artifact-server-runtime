@@ -28,6 +28,8 @@ import {
   structuredLoggingLayer,
 } from "../observability/application-observability.js";
 import {createApplicationLayer} from "../local/create-local-application-layer.js";
+import {PostgresArtifactDataRepository} from
+  "../storage/postgres-artifact-data-repository.js";
 import {PostgresArtifactRepository} from "../storage/postgres-artifact-repository.js";
 import {
   PostgresDatabase,
@@ -186,6 +188,10 @@ export async function createExternalStorageRuntime(
       bootstrapAdministratorEmail: config.bootstrapAdministratorEmail,
       clock: runtimeClock,
       dispatches: repository,
+      documents: new PostgresArtifactDataRepository(
+        database,
+        config.installationId,
+      ),
       externalApiBearerVerifier: config.externalApiBearerVerifier ?? null,
       externalMcpBearerVerifier: config.externalMcpBearerVerifier ?? null,
       externalMcpOAuthVerifier: config.externalMcpOAuthVerifier ?? null,

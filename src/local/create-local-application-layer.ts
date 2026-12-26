@@ -40,6 +40,8 @@ import {
   type ArtifactManagementDependencies,
   ArtifactManagementService,
 } from "../application/artifact-management.js";
+import type {ArtifactDataService} from "../application/artifact-data.js";
+import {createArtifactDataLayer} from "./create-artifact-data-layer.js";
 import {
   type ArtifactRuntimeDependencies,
   ArtifactRuntimeService,
@@ -126,8 +128,11 @@ import {
   principalKinds,
   type Principal,
 } from "../core/identity.js";
+import {defaultDocumentLimits, type DocumentLimits} from
+  "../core/artifact-data.js";
 import type {
   AgentDispatchRepository,
+  ArtifactDataRepository,
   ArtifactRepository,
   ArtifactRuntimeRepository,
   BlobStore,
@@ -176,6 +181,10 @@ export interface ApplicationAdapters {
    * so omitting the slot is a compile error rather than a runtime failure.
    */
   readonly dispatches: AgentDispatchRepository;
+  /** Limits for the documents of each artifact; absent keeps the defaults. */
+  readonly documentLimits?: DocumentLimits;
+  /** Persistence for the documents of artifacts. */
+  readonly documents: ArtifactDataRepository;
   readonly ids: IdGenerator;
   readonly identityRepository: IdentityRepository;
   readonly installationId: string;
@@ -229,6 +238,7 @@ export function createApplicationLayer(
   adapters: ApplicationAdapters,
 ): Layer.Layer<
   | AgentDispatchService
+  | ArtifactDataService
   | AuthenticationService
   | ArtifactCommentService
   | ArtifactManagementService
@@ -596,13 +606,21 @@ export function createApplicationLayer(
         }),
     },
   };
+  const documentLimits = adapters.documentLimits ?? defaultDocumentLimits;
   const runtimeDependencies: ArtifactRuntimeDependencies = {
     clock,
+    limits: documentLimits,
     repository: {
       changeRuntime: (command) =>
         Effect.tryPromise({
           try: () => adapters.repository.changeRuntime(command),
           catch: classifyChangeRuntimeFailure,
+        }),
+      findDocumentUsage: (artifactId) =>
+        Effect.tryPromise({
+          try: () => adapters.documents.findDocumentUsage(artifactId),
+          catch: (cause) =>
+            repositoryFailure("findArtifactDocumentUsage", cause),
         }),
       findRuntime: (projectId, artifactId) =>
         Effect.tryPromise({
@@ -1147,6 +1165,15 @@ export function createApplicationLayer(
   const runtimeLayer = ArtifactRuntimeService.layer(runtimeDependencies).pipe(
     Layer.provideMerge(Layer.mergeAll(policyLayer, projectLayer)),
   );
+  const dataLayer = createArtifactDataLayer({
+    clock: adapters.clock,
+    documents: adapters.documents,
+    ids: adapters.ids,
+    limits: documentLimits,
+    runtimes: adapters.repository,
+  }).pipe(
+    Layer.provideMerge(Layer.mergeAll(policyLayer, projectLayer)),
+  );
   const linked = adapters.linked;
   const linkedLayer = linked === undefined
     ? disabledLinkedArtifactLayer
@@ -1229,6 +1256,7 @@ export function createApplicationLayer(
   return Layer.mergeAll(
     authenticationLayer,
     commentLayer,
+    dataLayer,
     dispatchLayer,
     identityLayer,
     interactiveLoginLayer,

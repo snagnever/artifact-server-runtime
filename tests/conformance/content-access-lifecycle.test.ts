@@ -20,12 +20,14 @@ import {SystemIdGenerator} from "../../src/core/system.js";
 import {createLocalApplicationLayer} from "../../src/local/create-local-application-layer.js";
 import {LocalBlobStore} from "../../src/storage/local-blob-store.js";
 import {LocalStagingStore} from "../../src/storage/local-staging-store.js";
+import {SqliteArtifactDataRepository} from "../../src/storage/sqlite-artifact-data-repository.js";
 import {SqliteArtifactRepository} from "../../src/storage/sqlite-artifact-repository.js";
 import {SqliteIdentityRepository} from "../../src/storage/sqlite-identity-repository.js";
 
 describe("content access lifecycle", () => {
   let clock: ControlledClock;
   let dataDirectory: string;
+  let documents: SqliteArtifactDataRepository;
   let repository: SqliteArtifactRepository;
   let identityRepository: SqliteIdentityRepository;
   let runtime: ApplicationRuntime;
@@ -35,6 +37,7 @@ describe("content access lifecycle", () => {
     clock = new ControlledClock(new Date("2026-08-13T00:00:00.000Z"));
     const databasePath = path.join(dataDirectory, "artifact-server.db");
     repository = new SqliteArtifactRepository(databasePath);
+    documents = new SqliteArtifactDataRepository(databasePath);
     identityRepository = new SqliteIdentityRepository(databasePath);
     runtime = ManagedRuntime.make(createLocalApplicationLayer({
       apiToken: Redacted.make("test-api-token"),
@@ -42,6 +45,7 @@ describe("content access lifecycle", () => {
       bootstrapAdministratorEmail: "admin@example.test",
       clock,
       dispatches: repository,
+      documents,
       externalApiBearerVerifier: null,
       externalMcpBearerVerifier: null,
       externalMcpOAuthVerifier: null,
@@ -59,6 +63,7 @@ describe("content access lifecycle", () => {
 
   afterEach(async () => {
     await runtime.dispose();
+    documents.close();
     identityRepository.close();
     repository.close();
     await rm(dataDirectory, {force: true, recursive: true});

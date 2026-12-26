@@ -1,0 +1,86 @@
+import {randomUUID} from "node:crypto";
+
+import {Effect, Redacted} from "effect";
+import {SqlClient} from "effect/unstable/sql/SqlClient";
+
+import {PostgresArtifactDataRepository} from "../../src/storage/postgres-artifact-data-repository.js";
+import {PostgresArtifactRepository} from "../../src/storage/postgres-artifact-repository.js";
+import {PostgresDatabase} from "../../src/storage/postgres-database.js";
+import {PostgresIdentityRepository} from "../../src/storage/postgres-identity-repository.js";
+import {
+  documentInstallationId,
+  type DocumentStorage,
+  type StoredRow,
+} from "./document-storage.js";
+
+/** Create one new database on the test server and apply every migration. */
+export async function createPostgresDocumentStorage(
+  serverUrl: string,
+): Promise<DocumentStorage & {readonly databaseUrl: string}> {
+  const name = `artifactserver_documents_${randomUUID().replaceAll("-", "")}`;
+  await onServer(serverUrl, `CREATE DATABASE ${name}`);
+  const url = new URL(serverUrl);
+  url.pathname = `/${name}`;
+  const migrated = await PostgresDatabase.open({
+    maxConnections: 1,
+    url: Redacted.make(url.href),
+  }, "apply");
+  await migrated.close();
+  return {
+    ...attachPostgresDocumentStorage(url.href),
+    close: async () => {
+      await onServer(serverUrl, `DROP DATABASE ${name} WITH (FORCE)`);
+    },
+    databaseUrl: url.href,
+  };
+}
+
+/** Use a migrated database that another process created. It stays on close. */
+export function attachPostgresDocumentStorage(databaseUrl: string): DocumentStorage {
+  return {
+    close: async () => undefined,
+    connect: async () => {
+      const database = await PostgresDatabase.open({
+        maxConnections: 10,
+        url: Redacted.make(databaseUrl),
+      }, "validate");
+      return {
+        close: () => database.close(),
+        documents: new PostgresArtifactDataRepository(
+          database,
+          documentInstallationId,
+        ),
+        identityRepository: new PostgresIdentityRepository(
+          database,
+          documentInstallationId,
+        ),
+        repository: await PostgresArtifactRepository.open(
+          database,
+          documentInstallationId,
+        ),
+      };
+    },
+    execute: async (sql) => {
+      await onServer(databaseUrl, sql);
+    },
+    rows: async (sql) => onServer(databaseUrl, sql),
+  };
+}
+
+async function onServer(
+  serverUrl: string,
+  statement: string,
+): Promise<readonly StoredRow[]> {
+  const database = await PostgresDatabase.inspect({
+    maxConnections: 1,
+    url: Redacted.make(serverUrl),
+  });
+  try {
+    return await database.run(Effect.gen(function*() {
+      const sql = yield* SqlClient;
+      return yield* sql.unsafe<StoredRow>(statement);
+    }));
+  } finally {
+    await database.close();
+  }
+}

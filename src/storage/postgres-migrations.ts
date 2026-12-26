@@ -750,6 +750,74 @@ const addArtifactRuntime = Effect.gen(function*() {
   for (const statement of statements) yield* sql.unsafe(statement);
 });
 
+/**
+ * `PostgresArtifactDataRepository` changes the counters in the transaction that
+ * changes a document. The named CHECK constraints then refuse a write above the
+ * limits. The "C" collation sorts IDs by bytes, as SQLite does.
+ */
+const addArtifactDocuments = Effect.gen(function*() {
+  const sql = yield* SqlClient;
+  const statements = [
+    `ALTER TABLE artifact_runtime
+      ADD COLUMN last_revision BIGINT NOT NULL DEFAULT 0
+        CHECK (last_revision >= 0),
+      ADD COLUMN document_count BIGINT NOT NULL DEFAULT 0
+        CHECK (document_count >= 0),
+      ADD COLUMN document_bytes BIGINT NOT NULL DEFAULT 0
+        CHECK (document_bytes >= 0),
+      ADD COLUMN maximum_document_count BIGINT NOT NULL DEFAULT 0,
+      ADD COLUMN maximum_document_bytes BIGINT NOT NULL DEFAULT 0,
+      ADD CONSTRAINT artifact_runtime_document_count_quota
+        CHECK (document_count <= maximum_document_count),
+      ADD CONSTRAINT artifact_runtime_document_bytes_quota
+        CHECK (document_bytes <= maximum_document_bytes)`,
+    `CREATE TABLE artifact_visitors (
+      installation_id TEXT NOT NULL,
+      artifact_id TEXT NOT NULL,
+      principal_id TEXT NOT NULL,
+      visitor_id TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (installation_id, artifact_id, principal_id),
+      UNIQUE (installation_id, visitor_id),
+      FOREIGN KEY (installation_id, artifact_id)
+        REFERENCES artifact_runtime(installation_id, artifact_id)
+    )`,
+    `CREATE TABLE artifact_documents (
+      installation_id TEXT NOT NULL,
+      artifact_id TEXT NOT NULL,
+      scope TEXT NOT NULL CHECK (scope IN ('personal', 'shared')),
+      owner_principal_id TEXT NOT NULL,
+      collection TEXT COLLATE "C" NOT NULL,
+      document_id TEXT COLLATE "C" NOT NULL,
+      size_bytes BIGINT NOT NULL CHECK (size_bytes > 0),
+      revision BIGINT NOT NULL CHECK (revision > 0),
+      author_principal_id TEXT NOT NULL,
+      last_writer_principal_id TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      value_json TEXT NOT NULL,
+      PRIMARY KEY (
+        installation_id, artifact_id, scope, owner_principal_id, collection,
+        document_id
+      ),
+      FOREIGN KEY (installation_id, artifact_id)
+        REFERENCES artifact_runtime(installation_id, artifact_id),
+      FOREIGN KEY (installation_id, artifact_id, author_principal_id)
+        REFERENCES artifact_visitors(installation_id, artifact_id, principal_id),
+      CHECK ((scope = 'shared') = (owner_principal_id = ''))
+    )`,
+    `ALTER TABLE actions
+      DROP CONSTRAINT actions_action_check,
+      ADD CONSTRAINT actions_action_check CHECK (action IN (
+        'publish', 'restore', 'change_access', 'change_review_mode',
+        'change_runtime', 'change_tags', 'delete', 'delete_runtime_document',
+        'comment_create', 'comment_reply', 'comment_update', 'comment_resolve',
+        'comment_reopen', 'comment_delete'
+      ))`,
+  ] as const;
+  for (const statement of statements) yield* sql.unsafe(statement);
+});
+
 const migrationLoader = Migrator.fromRecord({
   "0001_initial_shared_schema": initialSchema,
   "0002_project_scoped_artifacts": addProjectScope,
@@ -766,10 +834,11 @@ const migrationLoader = Migrator.fromRecord({
   "0013_artifact_review_mode": addArtifactReviewMode,
   "0014_artifact_owner": addArtifactOwner,
   "0015_artifact_runtime": addArtifactRuntime,
+  "0016_artifact_documents": addArtifactDocuments,
 });
 
 /** Schema revision required by this Artifact Server build. */
-export const requiredPostgresSchemaVersion = 15;
+export const requiredPostgresSchemaVersion = 16;
 
 /** Migration compatibility observed without changing Postgres. */
 export interface PostgresMigrationStatus {
@@ -869,6 +938,9 @@ export const readPostgresMigrationStatus = Effect.gen(function*() {
   }, {
     migration_id: 15,
     name: "artifact_runtime",
+  }, {
+    migration_id: 16,
+    name: "artifact_documents",
   }] as const;
   const observedRequiredHistory = rows.filter(
     (row) => row.migration_id <= requiredPostgresSchemaVersion,

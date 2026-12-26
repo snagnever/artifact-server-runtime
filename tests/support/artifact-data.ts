@@ -2,9 +2,8 @@ import {createHash} from "node:crypto";
 import {mkdtemp, rm} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import path from "node:path";
-import {DatabaseSync, type SQLOutputValue} from "node:sqlite";
 
-import {Effect, Layer, ManagedRuntime, Redacted, Result, type Schema} from "effect";
+import {Effect, ManagedRuntime, Redacted, Result, type Schema} from "effect";
 
 import {
   ArtifactDataService,
@@ -26,15 +25,15 @@ import {
 } from "../../src/core/identity.js";
 import type {ArtifactRecord} from "../../src/core/model.js";
 import {SystemClock, SystemIdGenerator} from "../../src/core/system.js";
-import {createArtifactDataLayer} from "../../src/local/create-artifact-data-layer.js";
-import {createLocalApplicationLayer} from "../../src/local/create-local-application-layer.js";
+import {createApplicationLayer} from "../../src/local/create-local-application-layer.js";
 import {LocalBlobStore} from "../../src/storage/local-blob-store.js";
 import {LocalStagingStore} from "../../src/storage/local-staging-store.js";
-import {SqliteArtifactDataRepository} from "../../src/storage/sqlite-artifact-data-repository.js";
-import {SqliteArtifactRepository} from "../../src/storage/sqlite-artifact-repository.js";
-import {SqliteIdentityRepository} from "../../src/storage/sqlite-identity-repository.js";
-
-const installationId = "document-installation";
+import {
+  documentInstallationId,
+  type DocumentStorage,
+  openSqliteDocumentStorage,
+  type StoredRow,
+} from "./document-storage.js";
 
 /** A person in a browser session. */
 export function browserPerson(
@@ -47,7 +46,7 @@ export function browserPerson(
     credential: principalCredentials.applicationSession,
     displayName: id,
     id,
-    installationId,
+    installationId: documentInstallationId,
     kind: principalKinds.human,
     membershipRole,
   };
@@ -63,7 +62,7 @@ export function serviceKey(
     capabilities,
     displayName: id,
     id,
-    installationId,
+    installationId: documentInstallationId,
     kind: principalKinds.service,
     membershipRole: membershipRoles.member,
   };
@@ -75,92 +74,85 @@ export interface ChangeOptions {
   readonly scope?: ReadDocumentCommand["scope"];
 }
 
-type DataRuntime = ManagedRuntime.ManagedRuntime<
+type DocumentServices =
   | ArtifactDataService
   | ArtifactManagementService
   | ArtifactRuntimeService
-  | StagedUploadService,
-  never
->;
+  | StagedUploadService;
 
-/** The document service over one temporary installation with one artifact. */
+type DataRuntime = ManagedRuntime.ManagedRuntime<DocumentServices, never>;
+
+interface DocumentServer {
+  readonly close: () => Promise<void>;
+  readonly runtime: DataRuntime;
+}
+
+/** The document service of one server process, with one artifact. */
 export class ArtifactDataFixture {
   readonly artifact: ArtifactRecord;
-  readonly databasePath: string;
-  readonly #close: () => Promise<void>;
-  readonly #runtime: DataRuntime;
+  readonly storage: DocumentStorage;
+  readonly #limits: Partial<DocumentLimits>;
+  readonly #servers: DocumentServer[];
 
   private constructor(
     artifact: ArtifactRecord,
-    databasePath: string,
-    runtime: DataRuntime,
-    close: () => Promise<void>,
+    storage: DocumentStorage,
+    limits: Partial<DocumentLimits>,
+    server: DocumentServer,
   ) {
     this.artifact = artifact;
-    this.databasePath = databasePath;
-    this.#runtime = runtime;
-    this.#close = close;
+    this.storage = storage;
+    this.#limits = limits;
+    this.#servers = [server];
   }
 
-  /** Publish one artifact as its owner. */
+  /** Publish one artifact as its owner, by default on SQLite. */
   static async start(
     owner: Principal,
     limits: Partial<DocumentLimits> = {},
+    openStorage: () => Promise<DocumentStorage> = openSqliteDocumentStorage,
   ): Promise<ArtifactDataFixture> {
-    const directory = await mkdtemp(path.join(tmpdir(), "artifact-data-"));
-    const databasePath = path.join(directory, "artifact-server.db");
-    const repository = new SqliteArtifactRepository(databasePath, installationId);
-    const identityRepository = new SqliteIdentityRepository(databasePath);
-    const documents = new SqliteArtifactDataRepository(databasePath);
-    const clock = new SystemClock();
-    const ids = new SystemIdGenerator();
-    const runtime = ManagedRuntime.make(
-      createArtifactDataLayer({
-        clock,
-        documents,
-        ids,
-        limits: {...defaultDocumentLimits, ...limits},
-        runtimes: repository,
-      }).pipe(Layer.provideMerge(createLocalApplicationLayer({
-        apiToken: Redacted.make("document-api-token"),
-        blobs: new LocalBlobStore(path.join(directory, "blobs")),
-        bootstrapAdministratorEmail: "admin@example.test",
-        clock,
-        dispatches: repository,
-        externalApiBearerVerifier: null,
-        externalMcpBearerVerifier: null,
-        externalMcpOAuthVerifier: null,
-        ids,
-        identityRepository,
-        installationId,
-        interactiveIdentityProvider: null,
-        localBootstrapCredential: null,
-        protectBootstrapAdministrator: false,
-        repository,
-        staging: new LocalStagingStore(path.join(directory, "staging")),
-      }))),
-    );
+    const storage = await openStorage();
+    const server = await startDocumentServer(storage, limits);
     return new ArtifactDataFixture(
-      await publishPage(runtime, owner),
-      databasePath,
-      runtime,
-      async () => {
-        await runtime.dispose();
-        documents.close();
-        identityRepository.close();
-        repository.close();
-        await rm(directory, {force: true, recursive: true});
-      },
+      await publishPage(server.runtime, owner),
+      storage,
+      limits,
+      server,
     );
   }
 
-  close(): Promise<void> {
-    return this.#close();
+  /** Use an artifact that another process published. */
+  static async attach(
+    artifact: ArtifactRecord,
+    storage: DocumentStorage,
+    limits: Partial<DocumentLimits>,
+  ): Promise<ArtifactDataFixture> {
+    return new ArtifactDataFixture(
+      artifact,
+      storage,
+      limits,
+      await startDocumentServer(storage, limits),
+    );
+  }
+
+  /** Start one more server on the same storage. It closes with this fixture. */
+  async replica(
+    limits: Partial<DocumentLimits> = this.#limits,
+  ): Promise<ArtifactDataFixture> {
+    const server = await startDocumentServer(this.storage, limits);
+    this.#servers.push(server);
+    return new ArtifactDataFixture(this.artifact, this.storage, limits, server);
+  }
+
+  async close(): Promise<void> {
+    await Promise.all(this.#servers.map((server) => server.close()));
+    await this.storage.close();
   }
 
   /** Run one operation and return its result or the tag of its failure. */
   async attempt<Value, Failure extends {readonly _tag: string}>(
-    operation: Effect.Effect<Value, Failure, ArtifactDataService>,
+    operation: Effect.Effect<Value, Failure, DocumentServices>,
   ): Promise<Value | Failure["_tag"]> {
     const result = await this.#runtime.runPromise(Effect.result(operation));
     return Result.isSuccess(result) ? result.success : result.failure._tag;
@@ -272,30 +264,27 @@ export class ArtifactDataFixture {
     );
   }
 
+  /** Read the quota use that the runtime state reports. */
   usage(principal: Principal) {
-    return this.attempt(ArtifactDataService.use((data) =>
-      data.getUsage(this.#target(principal))
-    ));
+    return this.attempt(ArtifactRuntimeService.use((runtime) =>
+      runtime.getRuntime(this.#target(principal))
+    ).pipe(Effect.map(({usage}) => usage)));
   }
 
   /** Read stored rows without the application. */
-  rows(sql: string): readonly Record<string, SQLOutputValue>[] {
-    const database = new DatabaseSync(this.databasePath, {readOnly: true});
-    try {
-      return database.prepare(sql).all();
-    } finally {
-      database.close();
-    }
+  rows(sql: string): Promise<readonly StoredRow[]> {
+    return this.storage.rows(sql);
   }
 
   /** Change stored rows without the application. */
-  execute(sql: string): void {
-    const database = new DatabaseSync(this.databasePath);
-    try {
-      database.exec(sql);
-    } finally {
-      database.close();
-    }
+  execute(sql: string): Promise<void> {
+    return this.storage.execute(sql);
+  }
+
+  get #runtime(): DataRuntime {
+    const [server] = this.#servers;
+    if (server === undefined) throw new Error("The fixture has no server.");
+    return server.runtime;
   }
 
   #target(principal: Principal) {
@@ -324,6 +313,44 @@ export class ArtifactDataFixture {
       value,
     })));
   }
+}
+
+/** Compose the application layer of one server process over the storage. */
+async function startDocumentServer(
+  storage: DocumentStorage,
+  limits: Partial<DocumentLimits>,
+): Promise<DocumentServer> {
+  const directory = await mkdtemp(path.join(tmpdir(), "document-server-"));
+  const {close, documents, identityRepository, repository} =
+    await storage.connect();
+  const runtime = ManagedRuntime.make(createApplicationLayer({
+    apiToken: Redacted.make("document-api-token"),
+    blobs: new LocalBlobStore(path.join(directory, "blobs")),
+    bootstrapAdministratorEmail: "admin@example.test",
+    clock: new SystemClock(),
+    dispatches: repository,
+    documentLimits: {...defaultDocumentLimits, ...limits},
+    documents,
+    externalApiBearerVerifier: null,
+    externalMcpBearerVerifier: null,
+    externalMcpOAuthVerifier: null,
+    ids: new SystemIdGenerator(),
+    identityRepository,
+    installationId: documentInstallationId,
+    interactiveIdentityProvider: null,
+    localBootstrapCredential: null,
+    protectBootstrapAdministrator: false,
+    repository,
+    staging: new LocalStagingStore(path.join(directory, "staging")),
+  }));
+  return {
+    close: async () => {
+      await runtime.dispose();
+      await close();
+      await rm(directory, {force: true, recursive: true});
+    },
+    runtime,
+  };
 }
 
 async function publishPage(

@@ -118,7 +118,7 @@ describe("artifact runtime documents", () => {
     await fixture.deleteArtifact(ada);
     expect(await fixture.get(ada, "board", "plan")).toBe("ArtifactNotFound");
     expect(await fixture.set(ada, "board", "plan", {})).toBe("ArtifactNotFound");
-    expect(fixture.rows(`
+    expect(await fixture.rows(`
       SELECT (SELECT count(*) FROM artifact_documents) AS documents,
         (SELECT count(*) FROM artifact_visitors) AS visitors,
         (SELECT count(*) FROM artifact_runtime) AS runtimes
@@ -137,7 +137,7 @@ describe("artifact runtime documents", () => {
       JOIN artifact_documents AS document USING (artifact_id)
       ORDER BY document.revision
     `);
-    const before = storedRows();
+    const before = await storedRows();
     expect(before).toHaveLength(3);
 
     const refusals = {
@@ -180,7 +180,7 @@ describe("artifact runtime documents", () => {
       "a document exceeds its size": "DocumentTooLarge",
       "a merge makes a document exceed its size": "DocumentTooLarge",
     });
-    expect(storedRows()).toEqual(before);
+    expect(await storedRows()).toEqual(before);
 
     // The owner and an administrator get their own empty areas, never Ben's.
     const [adaView, administratorView] = await Promise.all(
@@ -198,28 +198,28 @@ describe("artifact runtime documents", () => {
       documents: noDocuments,
     });
     expect(administratorView).toEqual(adaView);
-    expect(storedRows()).toEqual(before);
+    expect(await storedRows()).toEqual(before);
 
     // The size quota: 14 + 13 + 16 bytes are in use.
     expect(await fixture.usage(ada))
       .toEqual({...maximums, documentBytes: 43, documentCount: 3});
     expect(await fixture.set(ada, "board", "first", valueOfSize(100)))
       .toMatchObject({revision: 4});
-    const nearlyFull = storedRows();
+    const nearlyFull = await storedRows();
     expect(await fixture.set(ada, "config", "main", valueOfSize(71)))
       .toBe("DataQuotaExceeded");
-    expect(storedRows()).toEqual(nearlyFull);
+    expect(await storedRows()).toEqual(nearlyFull);
     expect(await fixture.set(ada, "config", "main", valueOfSize(70)))
       .toMatchObject({revision: 5});
 
     // The count quota: 4 documents are the limit.
     await fixture.delete(ada, "board", "first");
     await fixture.set(ada, "board", "first", {});
-    const full = storedRows();
+    const full = await storedRows();
     expect(await fixture.set(cyd, "board", "second", {})).toBe("DataQuotaExceeded");
     expect(await fixture.set(cyd, "board", "own", {}, {scope: "personal"}))
       .toBe("DataQuotaExceeded");
-    expect(storedRows()).toEqual(full);
+    expect(await storedRows()).toEqual(full);
   });
 
   test("an access level decides who reads a collection and which collections a list shows", async () => {
@@ -253,12 +253,12 @@ describe("artifact runtime documents", () => {
     await fixture.set(ben, "votes", "ben", {choice: "b"});
     await fixture.set(cyd, "votes", "cyd", {choice: "c"});
     expect(await fixture.delete(cyd, "votes", "cyd")).toEqual({existed: true});
-    expect(deletionActions()).toEqual([]);
+    expect(await deletionActions()).toEqual([]);
     expect(await fixture.delete(ada, "votes", "ben", {expectedRevision: 1}))
       .toEqual({existed: true});
     expect(await fixture.delete(ada, "votes", "ben", {expectedRevision: 1}))
       .toEqual({existed: false});
-    expect(deletionActions()).toEqual([{
+    expect(await deletionActions()).toEqual([{
       artifactId: fixture.artifact.id,
       principalId: "ada",
       versionId: fixture.artifact.currentVersionId,
@@ -345,12 +345,12 @@ describe("artifact runtime documents", () => {
     expect(await fixture.set(token, "votes", "ben", {}, {expectedRevision: 1}))
       .toMatchObject({revision: 2});
 
-    fixture.execute("UPDATE artifacts SET restricted = 1");
+    await fixture.execute("UPDATE artifacts SET restricted = 1");
     expect(await fixture.get(ben, "votes", "ben")).toBe("ArtifactNotFound");
     expect(await fixture.set(ben, "votes", "ben", {})).toBe("ArtifactNotFound");
     expect(await fixture.get(ada, "votes", "ben")).toMatchObject({id: "ben"});
 
-    fixture.execute("UPDATE projects SET archived_at = '2026-12-26T00:00:00.000Z'");
+    await fixture.execute("UPDATE projects SET archived_at = '2026-12-26T00:00:00.000Z'");
     expect(await fixture.get(ada, "votes", "ben")).toMatchObject({id: "ben"});
     expect(await fixture.set(ada, "board", "late", {})).toBe("ProjectArchived");
     expect(await fixture.delete(ada, "votes", "ben")).toBe("ProjectArchived");

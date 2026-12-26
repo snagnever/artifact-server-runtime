@@ -7,8 +7,13 @@ import {normalizeArtifactSearchText} from
 import {defaultGitHistoryMaximumCopiedFiles} from
   "../../../src/git-history/git-history-capability.js";
 
+import {
+  artifactDocumentCounterStatements,
+  artifactDocumentTableStatements,
+} from "../../../src/storage/artifact-document-schema.js";
+
 /** D1 schema revision required by the Cloudflare runtime. */
-export const requiredD1SchemaVersion = 13;
+export const requiredD1SchemaVersion = 14;
 
 /** SQL literal list of every action kind the ledger accepts. */
 const actionKindList = [
@@ -19,6 +24,7 @@ const actionKindList = [
   "'change_runtime'",
   "'change_tags'",
   "'delete'",
+  "'delete_runtime_document'",
   "'comment_create'",
   "'comment_reply'",
   "'comment_update'",
@@ -651,7 +657,8 @@ export async function migrateD1(
     // flag that is already there; the owner migration adds what is missing.
     await addArtifactReviewModeIfMissing(database);
     await addArtifactOwnerIfMissing(database);
-    await acceptRuntimeActionsIfNeeded(database);
+    await acceptCurrentActionsIfNeeded(database);
+    await addArtifactDocumentsIfMissing(database);
   }
   await database.batch([
     database.prepare(`
@@ -958,16 +965,30 @@ async function addArtifactReviewModeIfMissing(database: D1Database): Promise<voi
 }
 
 /**
- * Rebuild `actions` so that its CHECK accepts `change_runtime`. SQLite cannot
- * change a CHECK in place. A database that the review-mode upgrade rebuilt in
- * this same run already accepts every current action kind.
+ * Rebuild `actions` if its CHECK does not accept every current action kind.
+ * SQLite cannot change a CHECK in place. A database that the review-mode
+ * upgrade rebuilt in this same run already accepts every kind.
  */
-async function acceptRuntimeActionsIfNeeded(database: D1Database): Promise<void> {
+async function acceptCurrentActionsIfNeeded(database: D1Database): Promise<void> {
   const sql = await database.prepare(
     "SELECT sql FROM sqlite_schema WHERE type = 'table' AND name = 'actions'",
   ).first<string>("sql");
-  if (sql?.includes("'change_runtime'") === true) return;
+  if (sql?.includes(actionKindList) === true) return;
   await database.batch(
     rebuildActionsStatements.map((statement) => database.prepare(statement)),
   );
+}
+
+/**
+ * Add the document tables, their triggers, and the counters. The shared schema
+ * statements cannot contain them, because a trigger has a semicolon in its body
+ * and an older database already has `artifact_runtime` without counters.
+ */
+async function addArtifactDocumentsIfMissing(database: D1Database): Promise<void> {
+  const columns = await database.prepare("PRAGMA table_info(artifact_runtime)")
+    .all<{name: string}>();
+  const statements = hasColumn(columns, "last_revision")
+    ? artifactDocumentTableStatements
+    : [...artifactDocumentCounterStatements, ...artifactDocumentTableStatements];
+  await database.batch(statements.map((statement) => database.prepare(statement)));
 }

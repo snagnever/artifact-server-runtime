@@ -25,9 +25,17 @@ const runtimeSchema = z.object({
   declaration: z.unknown(),
   declarationHash: z.string().nullable(),
 }).strict();
+const runtimeStateSchema = runtimeSchema.extend({
+  usage: z.object({
+    documentBytes: z.number(),
+    documentCount: z.number(),
+    maximumDocumentBytes: z.number(),
+    maximumDocumentCount: z.number(),
+  }).strict(),
+}).strict();
 const runtimeChangeSchema = runtimeSchema.extend({replayed: z.boolean()}).strict();
 const artifactGetSchema = z.object({
-  runtime: runtimeSchema.omit({artifactId: true}).strict(),
+  runtime: runtimeStateSchema.omit({artifactId: true}).strict(),
 }).loose();
 const actionPageSchema = z.object({
   actions: z.array(z.object({action: z.string()}).loose()),
@@ -47,6 +55,14 @@ const canonicalVotes =
   '{"data":{"collections":{"config":{"read":"public","write":"manager"},"votes":{"read":"member","write":"author"}},"personal":false},"version":1}';
 const votesHash = createHash("sha256").update(canonicalVotes).digest("hex");
 const notesDeclaration = {data: {collections: {}, personal: true}, version: 1};
+
+/** The state of an artifact without documents, under the default limits. */
+const unusedQuota = {
+  documentBytes: 0,
+  documentCount: 0,
+  maximumDocumentBytes: 100 * 1024 * 1024,
+  maximumDocumentCount: 25_000,
+};
 
 async function refusal(response: Response) {
   return {
@@ -95,7 +111,7 @@ describe("artifact runtime declaration", () => {
       `/api/v1/artifacts/${artifact.id}/runtime`,
     );
     expect(response.status).toBe(200);
-    return runtimeSchema.parse(await response.json());
+    return runtimeStateSchema.parse(await response.json());
   }
 
   async function runtimeActionCount(): Promise<number> {
@@ -113,6 +129,7 @@ describe("artifact runtime declaration", () => {
       artifactId: artifact.id,
       declaration: null,
       declarationHash: null,
+      usage: unusedQuota,
     });
 
     const stored = {
@@ -142,7 +159,7 @@ describe("artifact runtime declaration", () => {
         projectId: artifact.projectId,
       },
     );
-    expect(await readRuntime(member)).toEqual(stored);
+    expect(await readRuntime(member)).toEqual({...stored, usage: unusedQuota});
     const restored = await client.api(
       owner,
       "POST",
@@ -153,12 +170,12 @@ describe("artifact runtime declaration", () => {
       },
     );
     expect(restored.status).toBe(200);
-    expect(await readRuntime(owner)).toEqual(stored);
+    expect(await readRuntime(owner)).toEqual({...stored, usage: unusedQuota});
 
     await server.stop();
     server = await startTestServer(installation);
     client = await RestrictedAccessClient.start(server, installation);
-    expect(await readRuntime(owner)).toEqual(stored);
+    expect(await readRuntime(owner)).toEqual({...stored, usage: unusedQuota});
 
     const mcpArguments = {
       artifactId: artifact.id,
@@ -177,6 +194,7 @@ describe("artifact runtime declaration", () => {
     expect(artifactGetSchema.parse(details.structured).runtime).toEqual({
       declaration: change.declaration,
       declarationHash: change.declarationHash,
+      usage: unusedQuota,
     });
 
     // The first key still returns its original result after the later change.

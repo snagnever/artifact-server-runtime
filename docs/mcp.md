@@ -57,7 +57,7 @@ When the agent publishes a new version, it first reads the current version ID. I
 
 For a new artifact, `artifact_commit_upload` accepts `target.reviewMode` as `annotate` (the default) or `interact`. Use `interact` for an HTML prototype that should accept clicks immediately. A new version keeps the existing artifact default. To change that default later, use `artifact_set_review_mode` with `artifactId`, `reviewMode`, `expectedCurrentVersionId`, an `idempotencyKey`, and an optional `projectId`. See [Review mode](./review-mode.md) for link overrides and the HTTP equivalent.
 
-`artifact_set_runtime` sets, replaces, or removes the runtime declaration of an artifact. The declaration names shared collections with their access levels, and it can enable a personal area. Only the artifact's owner, an administrator, or a service key with `artifact:manage:any` can change it. `artifact_get` returns the declaration and its hash. No document store exists yet, so a page cannot use the declared data. The HTTP equivalent is `PUT /api/v1/artifacts/:artifactId/runtime`. See the [artifact runtime specification](../project/spec/artifact-runtime-spec.md).
+`artifact_set_runtime` sets, replaces, or removes the runtime declaration of an artifact. The declaration names shared collections with their access levels, and it can enable a personal area. Only the artifact's owner, an administrator, or a service key with `artifact:manage:any` can change it. `artifact_get` returns the declaration, its hash, and the use of the document quota. No page, MCP tool, or HTTP route can write documents yet. The HTTP equivalent is `PUT /api/v1/artifacts/:artifactId/runtime`. See the [artifact runtime specification](../project/spec/artifact-runtime-spec.md).
 
 ## Use the publication result
 
