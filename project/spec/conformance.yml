@@ -5661,6 +5661,20 @@ requirements:
     depends_on: [AGT-010, AGT-011]
     evidence: []
 
+  - id: AGT-014
+    kind: behavior
+    behavior: The result of a publication asks the agent to look at the page in a browser before it gives the link to the user.
+    owner: mcp
+    source: {file: agent-tools-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: AGT-014-B, description: "Each tool that publishes a page of the agent returns the next step in the structured result and in the text, and it names the guide with the steps and what to do without a browser."}
+      failure: {id: AGT-014-F, description: "A version that does not open an HTML page has no next step, and an edit does not ask for the complete check again."}
+    deployments: *all
+    status: implementing
+    proof_gap: AGT-014-B and AGT-014-F pass on a local installation. The server cannot confirm that an agent did the check. Claude Desktop, Claude Code, Codex, and OpenCode have no evidence.
+    depends_on: [AGT-001, AGT-002, AGT-010]
+    evidence: []
+
   - id: RTM-008
     kind: behavior
     behavior: A query filters, sorts, and pages the documents of one collection with the same result on SQLite, Postgres, and D1.

@@ -179,6 +179,15 @@ A client puts the instructions of the server in the context of each conversation
 - The guides are in English and tell the agent to write the page in the language of the user.
 - `skills/artifact-design/NOTICE.md` names the source, the license, and the changes of adapted text.
 
+### Check of the published page
+
+An agent sees the topic `check` only if it opens it. For this reason, the publication result asks for the check.
+
+- The results of `artifact_publish_text`, `artifact_edit_text`, and `artifact_commit_upload` have `nextStep` when the entry file of the version is an HTML page. Other tools and other files have no `nextStep`.
+- After a publication, `nextStep` asks for one look at the page in a browser before the link goes to the user. After an edit, it asks for a look only at a change of appearance or behavior.
+- An agent without a browser does the source check and tells the user that it did not see the page.
+- The server cannot confirm that the agent did the check.
+
 ### Design language
 
 The guides separate the fixed part of a page from its character.
@@ -230,5 +239,6 @@ The colors in the guides `themes` and `charts` must pass this check. A test read
 | `AGT-011` | Check the colors of a page. | PR 36 |
 | `AGT-012` | Publish the page guides as a skill over MCP. | PR 37 |
 | `AGT-013` | Give an agent a design language and a base style sheet. | After the plan |
+| `AGT-014` | Ask an agent to look at the page before it gives the link. | After the plan |
 
 `artifact_capabilities` lists a tool only after its pull request adds it. An agent then does not plan with a tool that the server does not have.
