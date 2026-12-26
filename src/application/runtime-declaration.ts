@@ -32,6 +32,7 @@ export const availableCapabilities = [
   "interface",
   "device",
   "files",
+  "comments",
 ] as const satisfies readonly RuntimeCapabilityName[];
 
 /** The capabilities that also work for a person without an account. */
@@ -77,6 +78,7 @@ const capabilitiesSchema = Schema.Struct({
       runtimeDeviceUses.speech,
     ])),
   })),
+  comments: Schema.optionalKey(noSettings),
   downloads: Schema.optionalKey(noSettings),
   files: Schema.optionalKey(collectionAccessSchema),
   interface: Schema.optionalKey(Schema.Struct({
@@ -200,11 +202,12 @@ function canonicalData(
 
 /** Build the capabilities with sorted keys and with each default. */
 function canonicalCapabilities(
-  {device, downloads, files, interface: panels, profile}: typeof capabilitiesSchema.Type,
+  {comments, device, downloads, files, interface: panels, profile}: typeof capabilitiesSchema.Type,
 ): RuntimeCapabilities {
   const capabilities: {
     -readonly [Name in RuntimeCapabilityName]?: Required<RuntimeCapabilities>[Name];
   } = {};
+  if (comments !== undefined) capabilities.comments = {};
   if (device !== undefined) {
     capabilities.device = {use: [...new Set(device.use)].toSorted()};
   }

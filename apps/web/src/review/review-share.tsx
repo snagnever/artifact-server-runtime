@@ -13,6 +13,7 @@ import {useEffect, useRef, useState} from "react";
 import type {ArtifactDetails, ArtifactVersion, Principal, ReviewMode} from "@/api/client";
 import {CopyField} from "./copy-field.tsx";
 import {ShareAccess} from "./review-share-access.tsx";
+import {applicationHref} from "./review-routes.ts";
 import {AgentReview} from "./review-share-agent.tsx";
 
 type ShareScreen = "access" | "agents" | "overview";
@@ -27,6 +28,8 @@ interface ReviewShareControlProps {
   /** Hide the Share button. A request can still open Share. */
   readonly concealed: boolean;
   readonly details: ArtifactDetails | null;
+  /** The window of an installed artifact does not offer itself again. */
+  readonly inApplication: boolean;
   readonly initialMode: ReviewMode | null;
   readonly onArtifactChanged: (artifact: ArtifactDetails["artifact"]) => void;
   readonly onRefresh: () => Promise<void>;
@@ -41,7 +44,7 @@ interface ReviewShareControlProps {
 
 /** Both headers offer the same pinned Review, latest release and raw entry URLs. */
 export function ReviewShareControl({
-  accessConcealed, canManageAccess, concealed, details, initialMode, onArtifactChanged, onRefresh,
+  accessConcealed, canManageAccess, concealed, details, inApplication, initialMode, onArtifactChanged, onRefresh,
   onRequestOpened, principal, request, selectedPath, selectedVersion, supportsMode, triggerClassName,
 }: ReviewShareControlProps) {
   const [open, setOpen] = useState(false);
@@ -175,6 +178,16 @@ export function ReviewShareControl({
                       </label>
                     ) : null}
                     <CopyField action="Copy Review link" label="Review link" primary value={reviewLink} />
+                    {inApplication ? null : (
+                      <a
+                        className="as-button as-button--secondary"
+                        href={applicationHref(details.artifact.projectId, details.artifact.id)}
+                        rel="noopener"
+                        target="_blank"
+                      >
+                        Open as an app
+                      </a>
+                    )}
                   </section>
                   <section className="as-share-files">
                     <header>

@@ -154,6 +154,7 @@ import {registerArtifactGuideTool} from "./artifact-guide-tool.js";
 import {registerUploadedFileTools} from "./uploaded-file-tools.js";
 import {registerArtifactTextTools, textFileCapability} from "./artifact-text-tools.js";
 import {serverInstructions} from "./server-instructions.js";
+import {registerPaletteTool} from "./palette-tool.js";
 import type {ToolGroupContext} from "./tool-group.js";
 import {
   additiveWriteAnnotations,
@@ -209,6 +210,9 @@ const runtimeCapabilitiesSchema = z.object({
     ),
   }).strict().exactOptional().describe(
     "Review uses the device for the page, and the page gets only the results that the person accepted.",
+  ),
+  comments: z.object({}).strict().exactOptional().describe(
+    "The page opens the comment field of Review or proposes a comment, and the person posts each one. The page cannot read comments.",
   ),
   downloads: z.object({}).strict().exactOptional().describe(
     "The page offers files, and the person confirms each one before Review saves it.",
@@ -1519,6 +1523,7 @@ export function createArtifactMcpServer(
     run: (effect) => runMcpApplicationEffect(dependencies, effect),
   };
   registerArtifactGuideTool(toolGroup);
+  registerPaletteTool(toolGroup);
   registerArtifactTextTools(toolGroup);
   registerArtifactFileTools(toolGroup);
   registerArtifactDataTools(toolGroup);

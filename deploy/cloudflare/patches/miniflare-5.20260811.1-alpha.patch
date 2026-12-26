@@ -1,0 +1,23 @@
+diff --git a/dist/src/index.js b/dist/src/index.js
+index 3188c5d..7f051bd 100644
+--- a/dist/src/index.js
++++ b/dist/src/index.js
+@@ -100223,13 +100223,11 @@ var SynchronousFetcher = class {
+       headers: init3.headers,
+       body: init3.body
+     });
+-    Atomics.wait(
+-      this.#notifyHandle,
+-      /* index */
+-      0,
+-      /* value */
+-      0
+-    );
++    // A late notification of the previous call can end the wait before this
++    // call has an answer. Wait again until the worker stores 1.
++    while (Atomics.load(this.#notifyHandle, 0) === 0) {
++      Atomics.wait(this.#notifyHandle, 0, 0);
++    }
+     const message = (0, import_node_worker_threads.receiveMessageOnPort)(
+       this.#channel.port1
+     )?.message;

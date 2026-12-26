@@ -5603,6 +5603,20 @@ requirements:
     depends_on: [MCP-004, AGT-009]
     evidence: []
 
+  - id: AGT-011
+    kind: behavior
+    behavior: An agent checks the colors of a chart, a theme, or a text by calculation, and the colors in the guides pass that check.
+    owner: mcp
+    source: {file: agent-tools-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: AGT-011-B, description: "The tool returns the contrast of WCAG 2.2 and the closest pair of colors, and every theme and every set of chart colors in the guides passes."}
+      failure: {id: AGT-011-F, description: "The tool names a color with too little contrast, two colors that look alike in one type of vision, and a step in the wrong direction; it refuses a color in another format."}
+    deployments: *all
+    status: implementing
+    proof_gap: AGT-011-B and AGT-011-F pass on a local installation. A browser test in Chromium shows the example of the diagram guide in both themes. The simulation is a model, and no person with a color vision deficiency has checked the colors. Live deployments have no evidence.
+    depends_on: [AGT-010]
+    evidence: []
+
   - id: RTM-008
     kind: behavior
     behavior: A query filters, sorts, and pages the documents of one collection with the same result on SQLite, Postgres, and D1.
@@ -5752,7 +5766,8 @@ requirements:
       behavior: {id: RTM-018-B, description: "An accepted proposal appears in Review at the marked element with the person as author and a record that a page proposed it."}
       failure: {id: RTM-018-F, description: "A refused proposal stores nothing, a page cannot read or change a comment, and a proposal cannot name another author or artifact."}
     deployments: *all
-    status: specified
+    status: implementing
+    proof_gap: RTM-018-B and RTM-018-F pass in Chromium. Other browsers and live deployments have no evidence.
     depends_on: [RTM-013, CMT-001, CMT-003]
     evidence: []
 
@@ -5830,6 +5845,7 @@ requirements:
       behavior: {id: RTM-025-B, description: "Chromium offers the installation of two artifacts as two applications, and each application opens its own artifact in a window with the name and the icon of that artifact."}
       failure: {id: RTM-025-F, description: "A person without access gets no manifest, title, or icon, no other page of the application origin offers an installation, and a removed artifact shows the answer for an unknown artifact."}
     deployments: *all
-    status: specified
+    status: implementing
+    proof_gap: RTM-025-B and RTM-025-F pass in Chromium, which installs and opens the applications with its developer protocol. The installation dialog, other browsers, telephones, and live deployments have no evidence.
     depends_on: [SEC-001, VIS-002]
     evidence: []

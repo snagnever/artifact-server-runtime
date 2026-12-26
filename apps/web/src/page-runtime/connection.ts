@@ -5,6 +5,7 @@ import {
   deviceUses,
   type JsonValue,
   maximumOpenRequests,
+  maximumProposedCharacters,
   maximumRecordingSeconds,
   maximumRequestBytes,
   type PageErrorCode,
@@ -53,6 +54,13 @@ const queryOptions = {
 };
 const watchNumber = z.number().int().positive();
 
+const commentTargetSchema = z.object({
+  label: z.string().max(64),
+  selector: z.string().min(1).max(1_024),
+  tagName: z.string().min(1).max(64),
+  text: z.string().max(400),
+}).strict();
+
 const pageRequestSchema = z.discriminatedUnion("operation", [
   z.object({id: requestIdSchema, operation: z.literal("whoami")}).strict(),
   z.object({id: requestIdSchema, operation: z.literal("capabilities")}).strict(),
@@ -99,6 +107,17 @@ const pageRequestSchema = z.discriminatedUnion("operation", [
     fileId: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/u),
     id: requestIdSchema,
     operation: z.literal("files.delete"),
+  }).strict(),
+  z.object({
+    id: requestIdSchema,
+    operation: z.literal("comments.open"),
+    target: commentTargetSchema.optional(),
+  }).strict(),
+  z.object({
+    body: z.string().trim().min(1).max(maximumProposedCharacters),
+    id: requestIdSchema,
+    operation: z.literal("comments.propose"),
+    target: commentTargetSchema.optional(),
   }).strict(),
   z.object({
     id: requestIdSchema,
