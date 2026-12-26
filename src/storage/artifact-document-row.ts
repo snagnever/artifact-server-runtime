@@ -2,6 +2,7 @@ import {Schema} from "effect";
 import {z} from "zod";
 
 import {
+  type DocumentAddress,
   type DocumentArea,
   type DocumentLimits,
   documentScopes,
@@ -17,6 +18,11 @@ const decodeValue = Schema.decodeUnknownSync(
   Schema.fromJsonString(Schema.JsonObject),
 );
 
+/** Validates the revision of one stored document or of one change. */
+export const documentRevisionRowSchema = z.object({
+  revision: z.coerce.number().int().positive(),
+});
+
 /** Validates the selected columns of one stored document. */
 export const artifactDocumentRowSchema = z.object({
   author: z.string(),
@@ -24,26 +30,26 @@ export const artifactDocumentRowSchema = z.object({
   collection: z.string(),
   createdAt: z.string(),
   id: z.string(),
-  revision: z.number().int().positive(),
+  revision: z.coerce.number().int().positive(),
   updatedAt: z.string(),
   valueJson: z.string(),
 });
 
 /** Validates one row of a document page. */
 export const artifactDocumentPageRowSchema = artifactDocumentRowSchema.extend({
-  availableRows: z.number().int().positive(),
+  availableRows: z.coerce.number().int().positive(),
 });
 
 /** Validates one row of a document count. */
 export const artifactDocumentCountRowSchema = z.object({
   collection: z.string(),
-  documentCount: z.number().int().positive(),
+  documentCount: z.coerce.number().int().positive(),
 });
 
 /** Validates the quota counters of one artifact. */
 export const artifactDocumentUsageRowSchema = z.object({
-  documentBytes: z.number().int().nonnegative(),
-  documentCount: z.number().int().nonnegative(),
+  documentBytes: z.coerce.number().int().nonnegative(),
+  documentCount: z.coerce.number().int().nonnegative(),
 });
 
 /** Convert one stored row into a document. */
@@ -77,6 +83,14 @@ export function documentPageFromRows(
   };
 }
 
+/** The columns that select one document, in primary key order. */
+export function documentAddressValues(
+  {area, collection, documentId}: DocumentAddress,
+) {
+  const {owner, scope} = documentAreaColumns(area);
+  return [area.artifactId, scope, owner, collection, documentId] as const;
+}
+
 /** The scope and owner columns that select one area. */
 export function documentAreaColumns(area: DocumentArea) {
   return area.scope === documentScopes.shared
@@ -84,7 +98,10 @@ export function documentAreaColumns(area: DocumentArea) {
     : {owner: area.ownerPrincipalId, scope: area.scope};
 }
 
-/** Convert a violated quota constraint, named by the database, into a failure. */
+/**
+ * Convert a violated quota constraint into a failure. The message of the
+ * database names the constraint, and a client can wrap it in other errors.
+ */
 export function quotaFailure(
   cause: unknown,
   limits: Pick<DocumentLimits, "artifactBytes" | "artifactDocuments">,
@@ -101,5 +118,5 @@ export function quotaFailure(
         `The documents of the artifact can use at most ${limits.artifactBytes} bytes.`,
     });
   }
-  return null;
+  return quotaFailure(cause.cause, limits);
 }

@@ -186,6 +186,7 @@ const actionSchema = z.enum([
   artifactActionKinds.commentResolve,
   artifactActionKinds.commentUpdate,
   artifactActionKinds.delete,
+  artifactActionKinds.deleteRuntimeDocument,
   artifactActionKinds.publish,
   artifactActionKinds.restore,
 ]);
@@ -3130,6 +3131,10 @@ export function createD1ArtifactRepository(
             artifactActionKinds.delete,
             artifact.accessSetting,
           ),
+          database.prepare("DELETE FROM artifact_documents WHERE artifact_id = ?")
+            .bind(command.artifactId),
+          database.prepare("DELETE FROM artifact_visitors WHERE artifact_id = ?")
+            .bind(command.artifactId),
           database.prepare("DELETE FROM artifact_runtime WHERE artifact_id = ?")
             .bind(command.artifactId),
           database.prepare(

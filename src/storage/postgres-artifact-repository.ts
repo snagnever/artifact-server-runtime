@@ -193,6 +193,7 @@ const artifactActionKindSchema = z.enum([
   artifactActionKinds.commentResolve,
   artifactActionKinds.commentUpdate,
   artifactActionKinds.delete,
+  artifactActionKinds.deleteRuntimeDocument,
   artifactActionKinds.publish,
   artifactActionKinds.restore,
 ]);
@@ -1762,6 +1763,17 @@ export class PostgresArtifactRepository implements
           tagsJson: null,
           versionId: command.expectedCurrentVersionId,
         });
+        // The lock waits for a document write in progress and stops new ones.
+        yield* sql`SELECT 1 FROM artifact_runtime
+          WHERE installation_id = ${installationId}
+            AND artifact_id = ${command.artifactId}
+          FOR UPDATE`;
+        yield* sql`DELETE FROM artifact_documents
+          WHERE installation_id = ${installationId}
+            AND artifact_id = ${command.artifactId}`;
+        yield* sql`DELETE FROM artifact_visitors
+          WHERE installation_id = ${installationId}
+            AND artifact_id = ${command.artifactId}`;
         yield* sql`DELETE FROM artifact_runtime
           WHERE installation_id = ${installationId}
             AND artifact_id = ${command.artifactId}`;

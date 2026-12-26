@@ -22,12 +22,7 @@ export interface ArtifactDataAdapters {
   readonly runtimes: Pick<ArtifactRuntimeRepository, "findRuntime">;
 }
 
-/**
- * Build the document service over the selected persistence adapters.
- *
- * No server composes this layer yet. RTM-003 adds it to the application layer
- * when every deployment has an adapter for documents.
- */
+/** Build the document service over the selected persistence adapters. */
 export function createArtifactDataLayer(
   {clock, documents, ids, limits, runtimes}: ArtifactDataAdapters,
 ): ReturnType<typeof ArtifactDataService.layer> {
@@ -47,10 +42,6 @@ export function createArtifactDataLayer(
       findDocument: (address) => storageEffect(
         "findArtifactDocument",
         () => documents.findDocument(address),
-      ),
-      findDocumentUsage: (artifactId) => storageEffect(
-        "findArtifactDocumentUsage",
-        () => documents.findDocumentUsage(artifactId),
       ),
       findRuntime: (projectId, artifactId) => storageEffect(
         "findArtifactRuntime",

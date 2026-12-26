@@ -15,6 +15,7 @@ import {
 } from "../../../src/lifecycle/integrity-check.js";
 import {createR2ObjectStorageAdapters} from "./r2-object-storage.js";
 import {requiredD1SchemaVersion} from "./d1-migrations.js";
+import {readStateDigest} from "./recovery-state.js";
 
 interface RecoveryEnvironment {
   readonly ARTIFACT_SERVER_INSTALLATION_ID: string;
@@ -24,11 +25,6 @@ interface RecoveryEnvironment {
   readonly RECOVERY_R2?: R2Bucket;
   readonly SOURCE_R2?: R2Bucket;
   readonly TARGET_R2?: R2Bucket;
-}
-
-interface NamedQuery {
-  readonly name: string;
-  readonly sql: string;
 }
 
 type ObjectMetadata = R2HTTPMetadata | Record<string, string>;
@@ -54,39 +50,6 @@ class RecoveryOperationError extends Error {
     this.operation = operation;
   }
 }
-
-const stateQueries: readonly NamedQuery[] = [
-  {name: "artifact_server_schema", sql: "SELECT * FROM artifact_server_schema ORDER BY component"},
-  {name: "projects", sql: "SELECT * FROM projects ORDER BY id"},
-  {name: "artifacts", sql: "SELECT * FROM artifacts ORDER BY id"},
-  {name: "versions", sql: "SELECT * FROM versions ORDER BY id"},
-  {name: "manifest_entries", sql: "SELECT * FROM manifest_entries ORDER BY version_id, path"},
-  {name: "artifact_tags", sql: "SELECT * FROM artifact_tags ORDER BY artifact_id, tag"},
-  {name: "artifact_runtime", sql: "SELECT * FROM artifact_runtime ORDER BY artifact_id"},
-  {name: "artifact_runtime_changes", sql: "SELECT * FROM artifact_runtime_changes ORDER BY project_id, idempotency_key"},
-  {name: "idempotency_records", sql: "SELECT * FROM idempotency_records ORDER BY project_id, idempotency_key"},
-  {name: "actions", sql: "SELECT * FROM actions ORDER BY id"},
-  {name: "staged_uploads", sql: "SELECT * FROM staged_uploads ORDER BY id"},
-  {name: "staged_upload_files", sql: "SELECT * FROM staged_upload_files ORDER BY upload_id, storage_token"},
-  {name: "content_bootstraps", sql: "SELECT * FROM content_bootstraps ORDER BY token_digest"},
-  {name: "content_sessions", sql: "SELECT * FROM content_sessions ORDER BY token_digest"},
-  {name: "installation_members", sql: "SELECT * FROM installation_members ORDER BY id"},
-  {name: "external_identities", sql: "SELECT * FROM external_identities ORDER BY provider, subject"},
-  {name: "application_sessions", sql: "SELECT * FROM application_sessions ORDER BY id"},
-  {name: "git_history_provider_identity", sql: "SELECT * FROM git_history_provider_identity ORDER BY installation_id"},
-  {name: "git_history_project_settings", sql: "SELECT * FROM git_history_project_settings ORDER BY project_id"},
-  {name: "git_history_repositories", sql: "SELECT * FROM git_history_repositories ORDER BY artifact_id"},
-  {name: "git_history_jobs", sql: "SELECT * FROM git_history_jobs ORDER BY id"},
-  {name: "git_history_mappings", sql: "SELECT * FROM git_history_mappings ORDER BY installation_id, project_id, artifact_id, version_id"},
-  {name: "git_history_budget_reservations", sql: "SELECT * FROM git_history_budget_reservations ORDER BY job_id"},
-  {name: "managed_api_keys", sql: "SELECT * FROM managed_api_keys ORDER BY id"},
-  {name: "login_attempts", sql: "SELECT * FROM login_attempts ORDER BY state_digest"},
-  {name: "mutation_checks", sql: "SELECT * FROM mutation_checks ORDER BY id"},
-  {name: "registered_agents", sql: "SELECT * FROM registered_agents ORDER BY id"},
-  {name: "agent_dispatches", sql: "SELECT * FROM agent_dispatches ORDER BY id"},
-  {name: "comment_threads", sql: "SELECT * FROM comment_threads ORDER BY id"},
-  {name: "comment_replies", sql: "SELECT * FROM comment_replies ORDER BY id"},
-];
 
 export default {
   async fetch(
@@ -247,19 +210,6 @@ async function readIntegrityCatalog(
     projects: projects.results,
     projectReferences: projectReferences.results,
     versions: versions.results,
-  };
-}
-
-async function readStateDigest(database: D1Database) {
-  const tables = await Promise.all(stateQueries.map(async ({name, sql}) => {
-    const result = await database.prepare(sql).all();
-    return {name, rows: result.results};
-  }));
-  return {
-    digest: sha256(JSON.stringify(tables)),
-    tableRows: Object.fromEntries(
-      tables.map(({name, rows}) => [name, rows.length]),
-    ),
   };
 }
 

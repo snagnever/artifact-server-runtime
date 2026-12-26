@@ -76,10 +76,22 @@ export const defaultDocumentLimits: DocumentLimits = {
   documentBytes: 256 * 1024,
 };
 
+/** The default limits on Cloudflare, where one D1 database holds at most 10 GB. */
+export const cloudflareDocumentLimits: DocumentLimits = {
+  ...defaultDocumentLimits,
+  artifactBytes: 10 * 1024 * 1024,
+};
+
 /** What the documents of one artifact use of its quota. */
 export interface DocumentUsage {
   readonly documentBytes: number;
   readonly documentCount: number;
+}
+
+/** What the documents of one artifact use, and what they can use. */
+export interface DocumentQuotaUsage extends DocumentUsage {
+  readonly maximumDocumentBytes: number;
+  readonly maximumDocumentCount: number;
 }
 
 /** Which documents of a collection a principal can change. */

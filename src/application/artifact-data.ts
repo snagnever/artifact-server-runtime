@@ -29,7 +29,6 @@ import {
   type DocumentReach,
   type DocumentScope,
   documentScopes,
-  type DocumentUsage,
   type DocumentValue,
   personalAreaPermissions,
   sharedCollectionPermissions,
@@ -152,12 +151,6 @@ export interface DocumentDeletionResult {
   readonly existed: boolean;
 }
 
-/** What the documents of one artifact use, and what they can use. */
-export interface ArtifactDataUsage extends DocumentUsage {
-  readonly maximumDocumentBytes: number;
-  readonly maximumDocumentCount: number;
-}
-
 /** Persistence and configuration required by the documents of artifacts. */
 export interface ArtifactDataDependencies {
   readonly clock: ApplicationClock;
@@ -173,9 +166,6 @@ export interface ArtifactDataDependencies {
     readonly findDocument: (
       address: DocumentAddress,
     ) => Effect.Effect<StoredDocument | null, ArtifactRepositoryFailure>;
-    readonly findDocumentUsage: (
-      artifactId: string,
-    ) => Effect.Effect<DocumentUsage, ArtifactRepositoryFailure>;
     readonly findRuntime: (
       projectId: string,
       artifactId: string,
@@ -210,9 +200,6 @@ interface ArtifactDataOperations {
   readonly getDocument: (
     command: ReadDocumentCommand,
   ) => Effect.Effect<ArtifactDocument, ArtifactDataFailure | DocumentNotFound>;
-  readonly getUsage: (
-    command: Omit<ReadArtifactDataCommand, "scope">,
-  ) => Effect.Effect<ArtifactDataUsage, ArtifactDataFailure>;
   /** List the collections that the principal can read, with their counts. */
   readonly listCollections: (
     command: ReadArtifactDataCommand,
@@ -268,7 +255,7 @@ function makeArtifactDataService(
   const requireReadableArtifact = Effect.fn(
     "ArtifactDataService.requireReadableArtifact",
   )(function*(
-    {artifactId, principal, projectId}: Omit<ReadArtifactDataCommand, "scope">,
+    {artifactId, principal, projectId}: ReadArtifactDataCommand,
   ) {
     const project = projectId === null
       ? yield* projects.resolveActiveProject({principal, projectId})
@@ -307,18 +294,6 @@ function makeArtifactDataService(
     };
     return address;
   });
-
-  const getUsage = Effect.fn("ArtifactDataService.getUsage")(
-    function*(command: Omit<ReadArtifactDataCommand, "scope">) {
-      const {artifact} = yield* requireReadableArtifact(command);
-      const usage = yield* repository.findDocumentUsage(artifact.id);
-      return {
-        ...usage,
-        maximumDocumentBytes: limits.artifactBytes,
-        maximumDocumentCount: limits.artifactDocuments,
-      };
-    },
-  );
 
   const listCollections = Effect.fn("ArtifactDataService.listCollections")(
     function*(command: ReadArtifactDataCommand) {
@@ -492,7 +467,6 @@ function makeArtifactDataService(
   return ArtifactDataService.of({
     deleteDocument,
     getDocument,
-    getUsage,
     listCollections,
     listDocuments,
     writeDocument,

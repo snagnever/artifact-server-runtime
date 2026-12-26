@@ -1,0 +1,165 @@
+import {spawn} from "node:child_process";
+import {once} from "node:events";
+import path from "node:path";
+import {createInterface} from "node:readline";
+
+import {Redacted} from "effect";
+import {expect, test} from "vitest";
+import {z} from "zod";
+
+import {PostgresDatabase} from "../../src/storage/postgres-database.js";
+import {ArtifactDataFixture, browserPerson} from "../support/artifact-data.js";
+import {defineArtifactDocumentContract} from "../support/artifact-document-contract.js";
+import {createPostgresDocumentStorage} from "../support/postgres-document-storage.js";
+
+const writerProcess = path.resolve(
+  import.meta.dirname,
+  "../support/document-writer-process.ts",
+);
+const resultsSchema = z.array(z.union([
+  z.string(),
+  z.object({revision: z.number()}).loose(),
+]));
+
+interface DocumentWrite {
+  readonly expectedRevision: number | null;
+  readonly id: string;
+  readonly value: Readonly<Record<string, string>>;
+}
+
+/** Count the writes that failed with one tag, in every process. */
+const refused = (results: readonly z.infer<typeof resultsSchema>[], tag: string) =>
+  results.flat().filter((result) => result === tag).length;
+
+const openStorage = () => createPostgresDocumentStorage(
+  z.string().parse(process.env["ARTIFACT_SERVER_TEST_DATABASE_URL"]),
+);
+
+defineArtifactDocumentContract({name: "Postgres", openStorage});
+
+test("RTM-003-F: writes from two processes never exceed the size or count quota, and one expected revision wins once", async () => {
+  const owner = browserPerson("process-owner");
+  const storage = await openStorage();
+  const limits = {artifactBytes: 2_000, artifactDocuments: 30};
+  const fixture = await ArtifactDataFixture.start(owner, limits, async () => storage);
+  try {
+    await fixture.declare(owner, {
+      data: {collections: {board: {read: "member", write: "member"}}},
+      version: 1,
+    });
+
+    /** Give each process its writes, and start both at the same time. */
+    const writeFromProcesses = async (
+      tasks: readonly (readonly DocumentWrite[])[],
+    ) => {
+      const processes = await Promise.all(tasks.map(async (writes, index) => {
+        const child = spawn(process.execPath, ["--import", "tsx", writerProcess], {
+          stdio: ["pipe", "pipe", "inherit"],
+        });
+        const lines = createInterface({input: child.stdout})[Symbol.asyncIterator]();
+        child.stdin.write(`${JSON.stringify({
+          artifact: fixture.artifact,
+          databaseUrl: storage.databaseUrl,
+          limits,
+          person: `process-writer-${index}`,
+          writes,
+        })}\n`);
+        expect((await lines.next()).value).toBe("ready");
+        return {child, lines};
+      }));
+      return Promise.all(processes.map(async ({child, lines}) => {
+        const exit = once(child, "exit");
+        child.stdin.write("start\n");
+        const results = resultsSchema.parse(
+          JSON.parse(z.string().parse((await lines.next()).value)),
+        );
+        expect(await exit).toEqual([0, null]);
+        return results;
+      }));
+    };
+    const documentsOf = (prefix: string, count: number, bytes: number) =>
+      Array.from({length: count}, (_, index): DocumentWrite => ({
+        expectedRevision: 0,
+        id: `${prefix}-${index}`,
+        value: {t: "x".repeat(bytes - 8)},
+      }));
+
+    // The count quota: 30 of 40 documents fit.
+    const small = await writeFromProcesses([
+      documentsOf("a", 20, 10),
+      documentsOf("b", 20, 10),
+    ]);
+    expect(refused(small, "DataQuotaExceeded")).toBe(10);
+    expect(await fixture.usage(owner))
+      .toMatchObject({documentBytes: 300, documentCount: 30});
+
+    // Both processes know the same revision of one document.
+    const contested = z.object({
+      documents: z.array(z.object({id: z.string(), revision: z.number()}).loose()),
+    }).loose().parse(await fixture.list(owner, "board")).documents;
+    const [first] = contested;
+    if (first === undefined) throw new Error("No document is stored.");
+    const replacement = {expectedRevision: first.revision, id: first.id, value: {t: "yy"}};
+    const replaced = await writeFromProcesses([
+      [replacement, replacement, replacement],
+      [replacement, replacement, replacement],
+    ]);
+    expect(refused(replaced, "DocumentConflict")).toBe(5);
+    expect(await fixture.get(owner, "board", first.id))
+      .toMatchObject({revision: 31, value: {t: "yy"}});
+
+    // The size quota: 6 of 20 documents of 300 bytes fit in 2,000 bytes.
+    await Promise.all(contested.map(({id}) => fixture.delete(owner, "board", id)));
+    const large = await writeFromProcesses([
+      documentsOf("c", 10, 300),
+      documentsOf("d", 10, 300),
+    ]);
+    expect(refused(large, "DataQuotaExceeded")).toBe(14);
+    expect(await fixture.usage(owner))
+      .toMatchObject({documentBytes: 1_800, documentCount: 6});
+    expect(await fixture.rows(`
+      SELECT CAST(count(*) AS INTEGER) AS documents,
+        CAST(sum(size_bytes) AS INTEGER) AS bytes
+      FROM artifact_documents
+    `)).toEqual([{bytes: 1_800, documents: 6}]);
+  } finally {
+    await fixture.close();
+  }
+});
+
+test("RTM-003: a Postgres database from before the document tables keeps its declaration and accepts documents", async () => {
+  const owner = browserPerson("upgrade-owner");
+  const reader = browserPerson("upgrade-reader");
+  const storage = await openStorage();
+  const fixture = await ArtifactDataFixture.start(owner, {}, async () => storage);
+  try {
+    await fixture.declare(owner, {
+      data: {collections: {board: {read: "member", write: "member"}}},
+      version: 1,
+    });
+    await storage.execute(`DO $$ BEGIN
+      DROP TABLE artifact_documents, artifact_visitors;
+      ALTER TABLE artifact_runtime
+        DROP COLUMN last_revision,
+        DROP COLUMN document_count,
+        DROP COLUMN document_bytes,
+        DROP COLUMN maximum_document_count,
+        DROP COLUMN maximum_document_bytes;
+      ALTER TABLE actions
+        DROP CONSTRAINT actions_action_check,
+        ADD CONSTRAINT actions_action_check
+          CHECK (action <> 'delete_runtime_document');
+      DELETE FROM artifact_server_postgres_migrations WHERE migration_id = 16;
+    END $$`);
+    const migrated = await PostgresDatabase.open({
+      maxConnections: 1,
+      url: Redacted.make(storage.databaseUrl),
+    }, "apply");
+    await migrated.close();
+    expect(await fixture.set(reader, "board", "first", {})).toMatchObject({revision: 1});
+    expect(await fixture.delete(owner, "board", "first")).toEqual({existed: true});
+    expect(await fixture.usage(owner)).toMatchObject({documentBytes: 0, documentCount: 0});
+  } finally {
+    await fixture.close();
+  }
+});

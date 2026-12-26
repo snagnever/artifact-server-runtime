@@ -24,6 +24,8 @@ import {
   defaultCompletedRequestLogSampleRate,
   structuredLoggingLayer,
 } from "../../../src/observability/application-observability.js";
+import {cloudflareDocumentLimits} from "../../../src/core/artifact-data.js";
+import {createD1ArtifactDataRepository} from "./d1-artifact-data-repository.js";
 import {createD1ArtifactRepository} from "./d1-artifact-repository.js";
 import {createD1IdentityRepository} from "./d1-identity-repository.js";
 import {migrateD1, requiredD1SchemaVersion} from "./d1-migrations.js";
@@ -192,6 +194,10 @@ async function createCloudflareRuntime(
       environment.ARTIFACT_SERVER_BOOTSTRAP_ADMIN_EMAIL,
     clock: new SystemClock(),
     dispatches: repository,
+    documentLimits: cloudflareDocumentLimits,
+    documents: createD1ArtifactDataRepository(
+      environment.ARTIFACT_SERVER_D1_DATABASE,
+    ),
     externalApiBearerVerifier: null,
     externalMcpBearerVerifier: null,
     externalMcpOAuthVerifier:

@@ -14,6 +14,11 @@ import {
   ProjectManagementService,
 } from "./project-management.js";
 import {parseRuntimeDeclaration} from "./runtime-declaration.js";
+import type {
+  DocumentLimits,
+  DocumentQuotaUsage,
+  DocumentUsage,
+} from "../core/artifact-data.js";
 import {
   type ArtifactRuntime,
   type ArtifactRuntimeChange,
@@ -49,6 +54,7 @@ export interface ChangeArtifactRuntimeCommand extends ReadArtifactRuntimeCommand
 /** Persistence required by the artifact runtime. */
 export interface ArtifactRuntimeDependencies {
   readonly clock: ApplicationClock;
+  readonly limits: DocumentLimits;
   readonly repository: {
     readonly changeRuntime: (
       command: ChangeArtifactRuntime,
@@ -59,11 +65,19 @@ export interface ArtifactRuntimeDependencies {
       | ArtifactRepositoryFailure
       | IdempotencyConflict
     >;
+    readonly findDocumentUsage: (
+      artifactId: string,
+    ) => Effect.Effect<DocumentUsage, ArtifactRepositoryFailure>;
     readonly findRuntime: (
       projectId: string,
       artifactId: string,
     ) => Effect.Effect<ArtifactRuntime, ArtifactRepositoryFailure>;
   };
+}
+
+/** The declaration of one artifact with the use of its document quota. */
+export interface ArtifactRuntimeState extends ArtifactRuntime {
+  readonly usage: DocumentQuotaUsage;
 }
 
 /** Expected failures of the artifact runtime operations. */
@@ -83,7 +97,7 @@ interface ArtifactRuntimeOperations {
   ) => Effect.Effect<ArtifactRuntimeChange, ArtifactRuntimeFailure>;
   readonly getRuntime: (
     command: ReadArtifactRuntimeCommand,
-  ) => Effect.Effect<ArtifactRuntime, ArtifactRuntimeFailure>;
+  ) => Effect.Effect<ArtifactRuntimeState, ArtifactRuntimeFailure>;
 }
 
 /** Reads and changes the runtime declaration of an artifact. */
@@ -134,10 +148,20 @@ function makeArtifactRuntimeService(
     function*(command: ReadArtifactRuntimeCommand) {
       const artifact = yield* requireArtifact(command);
       yield* authorization.requireArtifactRead(command.principal);
-      return yield* dependencies.repository.findRuntime(
-        artifact.projectId,
-        artifact.id,
-      );
+      const {limits, repository} = dependencies;
+      const [runtime, usage] = yield* Effect.all([
+        repository.findRuntime(artifact.projectId, artifact.id),
+        repository.findDocumentUsage(artifact.id),
+      ], {concurrency: "unbounded"});
+      const state: ArtifactRuntimeState = {
+        ...runtime,
+        usage: {
+          ...usage,
+          maximumDocumentBytes: limits.artifactBytes,
+          maximumDocumentCount: limits.artifactDocuments,
+        },
+      };
+      return state;
     },
   );
 

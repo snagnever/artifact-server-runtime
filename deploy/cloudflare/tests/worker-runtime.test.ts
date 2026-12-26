@@ -215,10 +215,13 @@ describe("Cloudflare Worker runtime", () => {
         if (actions === undefined) continue;
         const legacyActions = actions.sql
           .replace(/^CREATE TABLE "?actions"?/u, "CREATE TABLE actions_legacy")
-          .replace("'change_runtime', ", "");
+          .replace("'change_runtime', ", "")
+          .replace("'delete_runtime_document', ", "");
         expect(legacyActions).toMatch(/^CREATE TABLE actions_legacy/u);
         expect(legacyActions).not.toContain("change_runtime");
         database.exec(`
+          DROP TABLE artifact_documents;
+          DROP TABLE artifact_visitors;
           DROP TABLE artifact_runtime_changes;
           DROP TABLE artifact_runtime;
           ${legacyActions};
@@ -260,7 +263,17 @@ describe("Cloudflare Worker runtime", () => {
     expect(await replay.json()).toEqual({...stored, replayed: true});
     const headers = {Authorization: `Bearer ${apiToken}`};
     expect(await (await worker.fetch(`${artifactUrl}/runtime`, {headers})).json())
-      .toEqual({artifactId: publication.artifact.id, declaration: null, declarationHash: null});
+      .toEqual({
+        artifactId: publication.artifact.id,
+        declaration: null,
+        declarationHash: null,
+        usage: {
+          documentBytes: 0,
+          documentCount: 0,
+          maximumDocumentBytes: 10 * 1024 * 1024,
+          maximumDocumentCount: 25_000,
+        },
+      });
     const actions = await worker.fetch(`${artifactUrl}/actions`, {headers});
     expect(actionListSchema.parse(await actions.json()).actions.map(({action}) => action).toSorted())
       .toEqual(["change_runtime", "change_runtime", "publish"]);

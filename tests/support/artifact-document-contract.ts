@@ -1,0 +1,406 @@
+import {afterAll, beforeAll, describe, expect, test} from "vitest";
+import {z} from "zod";
+
+import type {PutArtifactDocument} from "../../src/core/ports.js";
+import {ArtifactDataFixture, browserPerson} from "./artifact-data.js";
+import type {DocumentStorage} from "./document-storage.js";
+
+const contractTimeoutMilliseconds = 60_000;
+
+const declaration = {
+  data: {
+    collections: {
+      board: {read: "member", write: "member"},
+      votes: {read: "member", write: "author"},
+    },
+    personal: true,
+  },
+  version: 1,
+};
+const ada = browserPerson("contract-ada");
+const ben = browserPerson("contract-ben");
+const personal = {scope: "personal"} as const;
+const emptyPage = {documents: [], nextAfter: null};
+
+/** A value whose stored JSON has exactly this many bytes. */
+const valueOfSize = (bytes: number) => ({t: "x".repeat(bytes - 8)});
+
+const idsFrom = (prefix: string, count: number) =>
+  Array.from({length: count}, (_, index) => `${prefix}${index}`);
+
+const usageSchema = z.object({
+  documentBytes: z.number(),
+  documentCount: z.number(),
+}).loose();
+
+/** One database product that must store documents with the same results. */
+export interface ArtifactDocumentContract {
+  readonly name: string;
+  readonly openStorage: () => Promise<DocumentStorage>;
+}
+
+/**
+ * Register the behavior that every database must give to the document service.
+ *
+ * The rules that do not depend on a database have their own tests, which use
+ * SQLite: `tests/conformance/artifact-runtime-documents.test.ts`.
+ */
+export function defineArtifactDocumentContract(
+  {name, openStorage}: ArtifactDocumentContract,
+): void {
+  describe.sequential(`RTM-003 document contract on ${name}`, () => {
+    const fixtures: ArtifactDataFixture[] = [];
+
+    const start = async (
+      limits?: Parameters<typeof ArtifactDataFixture.start>[1],
+    ) => {
+      const fixture = await ArtifactDataFixture.start(ada, limits, openStorage);
+      fixtures.push(fixture);
+      await fixture.declare(ada, declaration);
+      return fixture;
+    };
+
+    afterAll(async () => {
+      await Promise.all(fixtures.map((fixture) => fixture.close()));
+    }, contractTimeoutMilliseconds);
+
+    describe.sequential("documents, areas, and pages", () => {
+      let fixture: ArtifactDataFixture;
+
+      beforeAll(async () => {
+        fixture = await start();
+      }, contractTimeoutMilliseconds);
+
+      /** The counters, computed again from the stored documents. */
+      const countedRows = () => fixture.rows(`
+        SELECT CAST(count(*) AS INTEGER) AS documents,
+          CAST(coalesce(sum(size_bytes), 0) AS INTEGER) AS bytes
+        FROM artifact_documents
+        WHERE artifact_id = '${fixture.artifact.id}'
+      `);
+
+      const expectExactCounters = async () => {
+        const [counted] = await countedRows();
+        const usage = usageSchema.parse(await fixture.usage(ada));
+        expect({bytes: usage.documentBytes, documents: usage.documentCount})
+          .toEqual({...counted});
+      };
+
+      test("a value and its exact characters return after a write, a replacement, and a merge", async () => {
+        const text = "é 漢字 😀 \u0000 \u001f \" \\ ' \ud800";
+        const value = {
+          list: [1, -0.5, 1e21, null, true, {deep: []}],
+          text,
+          "": {"$1": "?"},
+        };
+        expect(await fixture.set(ada, "board", "exact", value, {expectedRevision: 0}))
+          .toMatchObject({collection: "board", id: "exact", revision: 1});
+        const stored = await fixture.get(ben, "board", "exact");
+        expect(stored).toMatchObject({
+          author: expect.stringMatching(/^vis_/u),
+          collection: "board",
+          id: "exact",
+          revision: 1,
+          value,
+        });
+        await expectExactCounters();
+        expect(await fixture.merge(ben, "board", "exact", {list: null, more: text}))
+          .toMatchObject({revision: 2});
+        expect(await fixture.get(ada, "board", "exact")).toEqual({
+          ...z.object({}).loose().parse(stored),
+          revision: 2,
+          updatedAt: expect.any(String),
+          value: {"": {"$1": "?"}, more: text, text},
+        });
+        await expectExactCounters();
+        expect(await fixture.delete(ada, "board", "exact", {expectedRevision: 2}))
+          .toEqual({existed: true});
+        expect(await fixture.get(ada, "board", "exact")).toBe("DocumentNotFound");
+        await expectExactCounters();
+        // A new document never repeats a revision.
+        expect(await fixture.set(ada, "board", "exact", {}, {expectedRevision: 0}))
+          .toMatchObject({revision: 3});
+        await fixture.delete(ada, "board", "exact");
+      });
+
+      test("each personal area is separate from the shared area and from other people", async () => {
+        await fixture.set(ada, "votes", "same", {from: "shared"});
+        await fixture.set(ada, "votes", "same", {from: "ada"}, personal);
+        await fixture.set(ben, "votes", "same", {from: "ben"}, personal);
+        expect(await Promise.all([
+          fixture.get(ben, "votes", "same"),
+          fixture.get(ada, "votes", "same", "personal"),
+          fixture.get(ben, "votes", "same", "personal"),
+        ])).toMatchObject([
+          {value: {from: "shared"}},
+          {value: {from: "ada"}},
+          {value: {from: "ben"}},
+        ]);
+        expect(await fixture.collections(ben)).toEqual([
+          {collection: "board", documentCount: 0},
+          {collection: "votes", documentCount: 1},
+        ]);
+        expect(await fixture.collections(ben, "personal"))
+          .toEqual([{collection: "votes", documentCount: 1}]);
+        expect(await fixture.delete(ada, "votes", "same", personal))
+          .toEqual({existed: true});
+        expect(await fixture.get(ben, "votes", "same", "personal"))
+          .toMatchObject({value: {from: "ben"}});
+        await expectExactCounters();
+      });
+
+      test("a list sorts IDs by their bytes and ends a page before 1 MiB", async () => {
+        const ids = ["B", "Z", "a", "a-1", "a.1", "a1", "a_1", "b"];
+        await Promise.all(ids.map((id) => fixture.set(ada, "board", id, {id})));
+        expect(await fixture.list(ben, "board", {limit: 3})).toMatchObject({
+          documents: [{id: "B"}, {id: "Z"}, {id: "a"}],
+          nextAfter: "a",
+        });
+        expect(await fixture.list(ben, "board", {after: "a", limit: 5})).toMatchObject({
+          documents: [{id: "a-1"}, {id: "a.1"}, {id: "a1"}, {id: "a_1"}, {id: "b"}],
+          nextAfter: null,
+        });
+        expect(await fixture.list(ben, "board", {after: "b"})).toEqual(emptyPage);
+
+        // Four documents of 256 KiB fill one page exactly.
+        const large = valueOfSize(256 * 1024);
+        await Promise.all(["1", "2", "3", "4", "5"].map((id) =>
+          fixture.set(ada, "large", id, large, personal)
+        ));
+        expect(await fixture.list(ada, "large", personal)).toMatchObject({
+          documents: [{id: "1"}, {id: "2"}, {id: "3"}, {id: "4"}],
+          nextAfter: "4",
+        });
+        expect(await fixture.list(ada, "large", {...personal, after: "4"}))
+          .toMatchObject({documents: [{id: "5"}], nextAfter: null});
+        await expectExactCounters();
+      });
+
+      test("only the deletion of another person's document adds an action", async () => {
+        const actions = () => fixture.rows(`
+          SELECT principal_id, version_id FROM actions
+          WHERE action = 'delete_runtime_document'
+            AND artifact_id = '${fixture.artifact.id}'
+        `);
+        const vote = async (id: string) => {
+          const written = await fixture.set(ben, "votes", id, {choice: id});
+          return z.object({revision: z.number()}).loose().parse(written).revision;
+        };
+        await vote("own");
+        expect(await fixture.delete(ben, "votes", "own")).toEqual({existed: true});
+        expect(await actions()).toEqual([]);
+        const revision = await vote("other");
+        expect(await fixture.delete(ada, "votes", "other", {expectedRevision: revision + 1}))
+          .toBe("DocumentConflict");
+        expect(await actions()).toEqual([]);
+        expect(await fixture.delete(ada, "votes", "other", {expectedRevision: revision}))
+          .toEqual({existed: true});
+        await vote("other");
+        expect(await fixture.delete(ada, "votes", "other")).toEqual({existed: true});
+        const action = {
+          principal_id: ada.id,
+          version_id: fixture.artifact.currentVersionId,
+        };
+        expect(await actions()).toEqual([action, action]);
+      });
+
+      test("a change that started from an old state changes nothing", async () => {
+        const {close, documents, repository} = await fixture.storage.connect();
+        try {
+          const {id: artifactId, projectId} = fixture.artifact;
+          const {declarationHash} = await repository.findRuntime(projectId, artifactId);
+          if (declarationHash === null) throw new Error("No declaration is stored.");
+          const write: PutArtifactDocument = {
+            address: {
+              area: {artifactId, ownerPrincipalId: null, scope: "shared"},
+              collection: "board",
+              documentId: "conditional",
+            },
+            declarationHash,
+            expectedRevision: null,
+            limits: {artifactBytes: 100_000_000, artifactDocuments: 1_000},
+            principalId: "contract-new-writer",
+            projectId,
+            sizeBytes: 2,
+            valueJson: "{}",
+            visitorId: "vis_contract_new_writer",
+            writtenAt: "2026-12-26T00:00:00.000Z",
+          };
+          const deletion = {
+            action: {authorizedByPrincipalId: null, principalId: ada.id},
+            address: write.address,
+            declarationHash,
+            deletedAt: write.writtenAt,
+            projectId,
+          };
+          const stored = () => fixture.rows(`
+            SELECT CAST(last_revision AS INTEGER) AS revision,
+              CAST(document_count AS INTEGER) AS documents,
+              (SELECT CAST(count(*) AS INTEGER) FROM artifact_visitors
+                WHERE artifact_id = '${artifactId}') AS visitors,
+              (SELECT CAST(count(*) AS INTEGER) FROM actions
+                WHERE artifact_id = '${artifactId}') AS actions
+            FROM artifact_runtime WHERE artifact_id = '${artifactId}'
+          `);
+          const otherHash = "0".repeat(64);
+          const before = await stored();
+          expect(await documents.putDocument({...write, expectedRevision: 1})).toBeNull();
+          expect(await documents.putDocument({...write, declarationHash: otherHash}))
+            .toBeNull();
+          expect(await documents.putDocument({...write, projectId: "prj_other"}))
+            .toBeNull();
+          expect(await stored()).toEqual(before);
+
+          const revision = await documents.putDocument(write);
+          if (revision === null) throw new Error("The write did not apply.");
+          const after = await stored();
+          expect(await documents.putDocument(write)).toBeNull();
+          expect(await documents.putDocument({...write, expectedRevision: revision + 1}))
+            .toBeNull();
+          expect(await documents.deleteDocument({
+            ...deletion,
+            expectedRevision: revision + 1,
+          })).toBe(false);
+          expect(await documents.deleteDocument({
+            ...deletion,
+            declarationHash: otherHash,
+            expectedRevision: revision,
+          })).toBe(false);
+          expect(await stored()).toEqual(after);
+
+          const archive = (archivedAt: string | null) =>
+            repository.setProjectArchive({archivedAt, projectId});
+          await archive(write.writtenAt);
+          expect(await documents.putDocument({...write, expectedRevision: revision}))
+            .toBeNull();
+          expect(await documents.deleteDocument({...deletion, expectedRevision: revision}))
+            .toBe(false);
+          await archive(null);
+          expect(await stored()).toEqual(after);
+          expect(await documents.deleteDocument({...deletion, expectedRevision: revision}))
+            .toBe(true);
+        } finally {
+          await close();
+        }
+      });
+
+      test("the deletion of the artifact deletes every runtime row", async () => {
+        await fixture.deleteArtifact(ada);
+        expect(await fixture.get(ada, "votes", "same")).toBe("ArtifactNotFound");
+        const tables = [
+          "artifact_documents",
+          "artifact_visitors",
+          "artifact_runtime",
+          "artifact_runtime_changes",
+        ];
+        const rows = await Promise.all(tables.map((table) =>
+          fixture.rows(
+            `SELECT artifact_id FROM ${table} WHERE artifact_id = '${fixture.artifact.id}'`,
+          )
+        ));
+        expect(rows).toEqual(tables.map(() => []));
+      });
+    });
+
+    test("a refused write leaves the counters unchanged, and a lower limit still allows reads and deletions", async () => {
+      const fixture = await start({artifactBytes: 200, artifactDocuments: 3});
+      await fixture.set(ada, "board", "a", valueOfSize(100));
+      await fixture.set(ada, "board", "b", valueOfSize(90));
+      const maximums = {maximumDocumentBytes: 200, maximumDocumentCount: 3};
+      expect(await fixture.set(ben, "board", "c", valueOfSize(11))).toBe("DataQuotaExceeded");
+      expect(await fixture.set(ada, "board", "b", valueOfSize(101))).toBe("DataQuotaExceeded");
+      expect(await fixture.usage(ada))
+        .toEqual({...maximums, documentBytes: 190, documentCount: 2});
+      expect(await fixture.get(ada, "board", "b")).toMatchObject({revision: 2});
+      // The refused writes took no revision.
+      expect(await fixture.set(ben, "board", "c", valueOfSize(10)))
+        .toMatchObject({revision: 3});
+      expect(await fixture.usage(ada))
+        .toEqual({...maximums, documentBytes: 200, documentCount: 3});
+      await fixture.set(ada, "board", "a", valueOfSize(10));
+      expect(await fixture.set(ben, "board", "d", {})).toBe("DataQuotaExceeded");
+      expect(await fixture.usage(ada))
+        .toEqual({...maximums, documentBytes: 110, documentCount: 3});
+
+      const lowered = await fixture.replica({artifactBytes: 50, artifactDocuments: 1});
+      expect(await lowered.set(ada, "board", "a", {})).toBe("DataQuotaExceeded");
+      expect(await lowered.get(ada, "board", "b")).toMatchObject({id: "b"});
+      expect(await lowered.delete(ada, "board", "b")).toEqual({existed: true});
+      expect(await lowered.delete(ada, "board", "c")).toEqual({existed: true});
+      expect(await lowered.set(ada, "board", "a", {})).toMatchObject({id: "a"});
+      expect(await lowered.usage(ada)).toMatchObject({documentBytes: 2, documentCount: 1});
+    }, contractTimeoutMilliseconds);
+
+    test("writes from two servers never exceed the quota, and one expected revision wins once", async () => {
+      const first = await start({artifactBytes: 1_000, artifactDocuments: 12});
+      const second = await first.replica();
+      const contest = async (expectedRevision: number) => {
+        const results = await Promise.all(
+          [first, second, first, second, first, second].map((server) =>
+            server.set(ada, "board", "contested", {}, {expectedRevision})
+          ),
+        );
+        expect(results.filter((result) => result === "DocumentConflict"))
+          .toHaveLength(5);
+      };
+      await contest(0);
+      await contest(1);
+
+      const ids = [...idsFrom("first-", 10), ...idsFrom("second-", 10)];
+      const created = await Promise.all(ids.map((id, index) =>
+        (index < 10 ? first : second).set(ada, "board", id, {id})
+      ));
+      expect(created.filter((result) => result === "DataQuotaExceeded")).toHaveLength(9);
+      const revisions = z.array(z.object({revision: z.number()}).loose()).length(11)
+        .parse(created.filter((result) => result !== "DataQuotaExceeded"))
+        .map(({revision}) => revision);
+      expect(revisions.toSorted((left, right) => left - right))
+        .toEqual(Array.from({length: 11}, (_, index) => index + 3));
+      await Promise.all(ids.map((id) => second.delete(ada, "board", id)));
+      expect(await second.usage(ada)).toMatchObject({documentBytes: 2, documentCount: 1});
+
+      // Only three of the ten documents of 300 bytes fit.
+      const large = await Promise.all(idsFrom("large-", 10).map((id, index) =>
+        (index % 2 === 0 ? first : second).set(ada, "board", id, valueOfSize(300))
+      ));
+      expect(large.filter((result) => result === "DataQuotaExceeded")).toHaveLength(7);
+      expect(await second.usage(ada)).toMatchObject({documentBytes: 902, documentCount: 4});
+    }, contractTimeoutMilliseconds);
+
+    test("simultaneous merges from two servers into one document all apply", async () => {
+      const first = await start();
+      const second = await first.replica();
+      const names = idsFrom("n", 8);
+      const merged = await Promise.all(names.map((key, index) =>
+        (index % 2 === 0 ? first : second).merge(ben, "board", "tally", {[key]: true})
+      ));
+      expect(merged.filter((result) => result === "DocumentConflict")).toEqual([]);
+      expect(await first.get(ada, "board", "tally")).toMatchObject({
+        revision: names.length,
+        value: Object.fromEntries(names.map((key) => [key, true])),
+      });
+    }, contractTimeoutMilliseconds);
+
+    test("the deletion of an artifact succeeds during writes and leaves no document", async () => {
+      const first = await start();
+      const second = await first.replica();
+      const votes = idsFrom("vote-", 12);
+      await Promise.all(votes.map((id) => first.set(ben, "votes", id, {id})));
+      const [, ...changes] = await Promise.all([
+        first.deleteArtifact(ada),
+        ...votes.flatMap((id) => [
+          second.delete(ada, "votes", id),
+          second.set(ben, "board", id, {id}),
+        ]),
+      ]);
+      // Each change either applied or found that the artifact is gone.
+      z.array(z.union([
+        z.literal(["ArtifactNotFound", "RuntimeNotDeclared"]),
+        z.object({}).loose(),
+      ])).length(24).parse(changes);
+      expect(await first.rows(
+        `SELECT artifact_id FROM artifact_runtime WHERE artifact_id = '${first.artifact.id}'`,
+      )).toEqual([]);
+    }, contractTimeoutMilliseconds);
+  });
+}

@@ -156,6 +156,16 @@ const runtimeProjectionSchema = z.object({
   declaration: runtimeDeclarationSchema.nullable(),
   declarationHash: z.string().nullable(),
 }).strict();
+const runtimeStateSchema = runtimeProjectionSchema.extend({
+  usage: z.object({
+    documentBytes: z.number(),
+    documentCount: z.number(),
+    maximumDocumentBytes: z.number(),
+    maximumDocumentCount: z.number(),
+  }).strict().describe(
+    "The totals of all documents of the artifact, shared and personal, and the largest totals that it can have.",
+  ),
+}).strict();
 const artifactRecordSchema = z.object({
   accessSetting: accessSettingSchema,
   createdAt: z.string(),
@@ -949,7 +959,7 @@ export function createArtifactMcpServer(
     {
       title: "Get an artifact",
       description:
-        "Get one artifact with its current immutable version, complete canonical manifest, exact full-screen Review link, stable artifact link, sharing mode, tags, and runtime declaration in one call.",
+        "Get one artifact with its current immutable version, complete canonical manifest, exact full-screen Review link, stable artifact link, sharing mode, tags, runtime declaration, and use of the document quota in one call.",
       inputSchema: z.object({
         artifactId: artifactIdSchema,
         projectId: optionalProjectIdSchema,
@@ -965,7 +975,7 @@ export function createArtifactMcpServer(
           version: versionRecordSchema,
         }).strict(),
         links: z.object({artifact: z.url()}).strict(),
-        runtime: runtimeProjectionSchema,
+        runtime: runtimeStateSchema,
       }).strict(),
       annotations: readOnlyAnnotations,
     },
@@ -996,6 +1006,7 @@ export function createArtifactMcpServer(
         runtime: {
           declaration: runtime.declaration,
           declarationHash: runtime.declarationHash,
+          usage: runtime.usage,
         },
       };
     }),

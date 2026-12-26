@@ -21,6 +21,7 @@ import {SystemIdGenerator} from "../../src/core/system.js";
 import {createLocalApplicationLayer} from "../../src/local/create-local-application-layer.js";
 import {LocalBlobStore} from "../../src/storage/local-blob-store.js";
 import {LocalStagingStore} from "../../src/storage/local-staging-store.js";
+import {SqliteArtifactDataRepository} from "../../src/storage/sqlite-artifact-data-repository.js";
 import {SqliteArtifactRepository} from "../../src/storage/sqlite-artifact-repository.js";
 import {SqliteIdentityRepository} from "../../src/storage/sqlite-identity-repository.js";
 
@@ -28,6 +29,7 @@ describe("staged upload lifecycle", () => {
   let clock: ControlledClock;
   let dataDirectory: string;
   let blobs: LocalBlobStore;
+  let documents: SqliteArtifactDataRepository;
   let repository: SqliteArtifactRepository;
   let identityRepository: SqliteIdentityRepository;
   let runtime: ApplicationRuntime;
@@ -39,6 +41,7 @@ describe("staged upload lifecycle", () => {
     const databasePath = path.join(dataDirectory, "artifact-server.db");
     blobs = new LocalBlobStore(path.join(dataDirectory, "blobs"));
     repository = new SqliteArtifactRepository(databasePath);
+    documents = new SqliteArtifactDataRepository(databasePath);
     identityRepository = new SqliteIdentityRepository(databasePath);
     staging = new LocalStagingStore(path.join(dataDirectory, "staging"));
     runtime = ManagedRuntime.make(createLocalApplicationLayer({
@@ -47,6 +50,7 @@ describe("staged upload lifecycle", () => {
       bootstrapAdministratorEmail: "admin@example.test",
       clock,
       dispatches: repository,
+      documents,
       externalApiBearerVerifier: null,
       externalMcpBearerVerifier: null,
       externalMcpOAuthVerifier: null,
@@ -64,6 +68,7 @@ describe("staged upload lifecycle", () => {
 
   afterEach(async () => {
     await runtime.dispose();
+    documents.close();
     identityRepository.close();
     repository.close();
     await rm(dataDirectory, {force: true, recursive: true});
@@ -112,6 +117,9 @@ describe("staged upload lifecycle", () => {
     const foreignRepository = new SqliteArtifactRepository(
       path.join(dataDirectory, "foreign-installation.db"),
     );
+    const foreignDocuments = new SqliteArtifactDataRepository(
+      path.join(dataDirectory, "foreign-installation.db"),
+    );
     const foreignIdentityRepository = new SqliteIdentityRepository(
       path.join(dataDirectory, "foreign-installation.db"),
     );
@@ -123,6 +131,7 @@ describe("staged upload lifecycle", () => {
           bootstrapAdministratorEmail: "foreign-admin@example.test",
           clock,
           dispatches: foreignRepository,
+          documents: foreignDocuments,
           externalApiBearerVerifier: null,
           externalMcpBearerVerifier: null,
           externalMcpOAuthVerifier: null,
@@ -172,6 +181,7 @@ describe("staged upload lifecycle", () => {
         await foreignRuntime.dispose();
       }
     } finally {
+      foreignDocuments.close();
       foreignIdentityRepository.close();
       foreignRepository.close();
     }

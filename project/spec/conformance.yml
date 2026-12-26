@@ -5391,7 +5391,7 @@ requirements:
       failure: {id: RTM-002-F, description: "A write outside the access level, a stale revision, an oversized document, and a write above the size or count quota change no document or counter; a manager and an administrator cannot list or read another person's personal documents."}
     deployments: *all
     status: implementing
-    proof_gap: RTM-002-B and RTM-002-F pass against the application service on SQLite, but no server composes the service yet. Postgres, D1, and live deployments have no implementation.
+    proof_gap: RTM-002-B and RTM-002-F pass against the application service on SQLite. Every server composes the service, but no HTTP route or MCP tool uses it yet, and live deployments have no evidence.
     depends_on: [RTM-001, VIS-002, SEC-002, ART-006]
     evidence: []
 
@@ -5404,7 +5404,8 @@ requirements:
       behavior: {id: RTM-003-B, description: "One shared contract suite passes on SQLite, Postgres, and D1, and backup, restore, and recovery checks include every runtime table."}
       failure: {id: RTM-003-F, description: "Concurrent writes from two processes to one artifact near its quota never exceed the size or count limit, and concurrent writes with the same expected revision let only one succeed."}
     deployments: *external_storage
-    status: specified
+    status: implementing
+    proof_gap: The shared contract passes on SQLite, on a Postgres server, and on the local D1 of the Workers runtime. RTM-003-F uses two processes on Postgres. No HTTP route or MCP tool uses the service yet, and live deployments, including hosted D1, have no evidence.
     depends_on: [RTM-002, SEC-004]
     evidence: []
 
