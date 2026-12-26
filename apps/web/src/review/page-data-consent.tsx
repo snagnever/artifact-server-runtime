@@ -1,11 +1,15 @@
 import {useEffect, useState} from "react";
 
-import type {ArtifactRuntime, RuntimeAccess} from "@/api/client";
+import type {ArtifactRuntime, RuntimeAccess, RuntimeCapabilities} from "@/api/client";
 
 import {InspectorSection} from "./inspector-section.tsx";
 import type {PageDataSession} from "./use-page-data.ts";
 
 type Declaration = NonNullable<ArtifactRuntime["declaration"]>;
+
+function declaresData({data}: Declaration): boolean {
+  return data.personal || Object.keys(data.collections).length > 0;
+}
 
 const readers = {
   manager: "Only the owner and administrators can read this collection.",
@@ -19,9 +23,30 @@ const writers = {
   member: "Signed-in people can add documents, and change every document.",
 } satisfies Record<RuntimeAccess["write"], string>;
 
+/** Name each capability that the page asks for, in words that say its effect. */
+function DeclaredCapabilities(
+  {capabilities}: {readonly capabilities: RuntimeCapabilities},
+) {
+  const {profile} = capabilities;
+  if (profile === undefined) return null;
+  return (
+    <ul className="as-page-data__list">
+      <li>
+        <strong>Your name and role</strong>
+        <span>
+          The page gets your name, and whether you manage this artifact. It can
+          show your name to other people who allowed this page, and it can find
+          their names.
+        </span>
+      </li>
+    </ul>
+  );
+}
+
 /** Name each collection with the people who can read and change it. */
 function DeclaredData({declaration}: {readonly declaration: Declaration}) {
   const {collections, personal} = declaration.data;
+  if (!declaresData(declaration)) return null;
   return (
     <ul className="as-page-data__list">
       {Object.entries(collections).map(([name, access]) => (
@@ -43,22 +68,41 @@ function DeclaredData({declaration}: {readonly declaration: Declaration}) {
 /** Ask the person, outside the preview, whether the page can use documents. */
 export function PageDataRequest({session}: {readonly session: PageDataSession}) {
   const {answer, asking, error, pending, runtime} = session;
+  const [shareEmail, setShareEmail] = useState(false);
   const declaration = runtime?.declaration ?? null;
   if (!asking || declaration === null) return null;
+  const {capabilities} = declaration;
+  const named = capabilities.profile !== undefined;
+  const asksEmail = capabilities.profile?.email === true;
   return (
     <section aria-label="Data request" className="as-page-data">
-      <h2>This page wants to use stored data</h2>
+      <h2>
+        {named ? "This page asks for your permission" : "This page wants to use stored data"}
+      </h2>
       <p>
-        If you allow it, the page reads and writes these documents as you. The
-        page gets an ID for you, but not your name or email address.
+        {declaresData(declaration)
+          ? "If you allow it, the page reads and writes these documents as you. "
+          : "If you allow it, the page can do this as you. "}
+        {named ? null : "The page gets an ID for you, but not your name or email address."}
       </p>
+      <DeclaredCapabilities capabilities={capabilities} />
       <DeclaredData declaration={declaration} />
+      {asksEmail ? (
+        <label className="as-page-data__choice">
+          <input
+            checked={shareEmail}
+            onChange={(event) => setShareEmail(event.target.checked)}
+            type="checkbox"
+          />
+          Also give the page my email address
+        </label>
+      ) : null}
       {error === null ? null : <p className="as-inspector-error" role="alert">{error.message}</p>}
       <div className="as-page-data__actions">
         <button
           className="as-button as-button--primary"
           disabled={pending}
-          onClick={() => void answer(true)}
+          onClick={() => void answer(true, asksEmail && shareEmail)}
           type="button"
         >
           Allow
@@ -112,11 +156,24 @@ export function PageDataInspector({session}: {readonly session: PageDataSession}
     );
   }
   if (runtime === null || runtime.declaration === null) return null;
-  const {consent, declaration} = runtime;
+  const {consent, declaration, emailGranted} = runtime;
+  const asksEmail = declaration.capabilities.profile?.email === true;
   return (
     <InspectorSection title="Data">
       <p className="as-inspector-empty">{answers[consent]}</p>
+      <DeclaredCapabilities capabilities={declaration.capabilities} />
       <DeclaredData declaration={declaration} />
+      {asksEmail && consent === "granted" ? (
+        <label className="as-page-data__choice">
+          <input
+            checked={emailGranted}
+            disabled={pending}
+            onChange={(event) => void answer(true, event.target.checked)}
+            type="checkbox"
+          />
+          Give the page my email address
+        </label>
+      ) : null}
       {error === null || asking ? null : (
         <p className="as-inspector-error" role="alert">{error.message}</p>
       )}

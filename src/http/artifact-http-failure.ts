@@ -61,6 +61,8 @@ export function artifactServerFailureResponse(failure: ArtifactServerFailure) {
       return {code: errorCodes.invalidRuntimeDeclaration, message: failure.message, status: 400};
     case "InvalidDocument":
       return {code: errorCodes.invalidDocument, message: failure.message, status: 400};
+    case "InvalidCapabilityRequest":
+      return {code: errorCodes.invalidCapabilityRequest, message: failure.message, status: 400};
     case "ConsentRequired":
       return {code: errorCodes.consentRequired, message: failure.message, status: 403};
     case "DataAccessDenied":

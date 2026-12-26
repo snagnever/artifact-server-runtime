@@ -28,6 +28,7 @@ export const errorCodes = {
   identityProviderFailure: "IDENTITY_PROVIDER_FAILURE",
   interactiveLoginUnavailable: "INTERACTIVE_LOGIN_UNAVAILABLE",
   invalidComment: "INVALID_COMMENT",
+  invalidCapabilityRequest: "INVALID_CAPABILITY_REQUEST",
   invalidRuntimeDeclaration: "INVALID_RUNTIME_DECLARATION",
   invalidDispatch: "INVALID_DISPATCH",
   invalidDocument: "INVALID_DOCUMENT",
@@ -283,6 +284,12 @@ export class InvalidDocument extends Schema.TaggedError<InvalidDocument>()(
   messageField,
 ) {}
 
+/** A request of a page capability has a value that is not valid. */
+export class InvalidCapabilityRequest extends Schema.TaggedError<InvalidCapabilityRequest>()(
+  "InvalidCapabilityRequest",
+  messageField,
+) {}
+
 /** The person has not accepted the current declaration of the artifact. */
 export class ConsentRequired extends Schema.TaggedError<ConsentRequired>()(
   "ConsentRequired",
@@ -514,6 +521,7 @@ export class ArtifactRepositoryFailure extends Schema.TaggedError<ArtifactReposi
       "deleteArtifact",
       "listAgentDispatches",
       "listArtifactActions",
+      "listArtifactAcceptedVisitors",
       "listArtifactDocuments",
       "listArtifacts",
       "listCommentReplies",
@@ -625,6 +633,7 @@ const artifactServerFailureSchema = Schema.Union([
   InvalidArtifactTags,
   InvalidRuntimeDeclaration,
   InvalidDocument,
+  InvalidCapabilityRequest,
   ConsentRequired,
   DataAccessDenied,
   RuntimeNotDeclared,

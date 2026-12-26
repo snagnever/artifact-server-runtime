@@ -204,11 +204,14 @@ it("RTM-005: a document of a D1 database from before the last write key keeps it
     await storage.database.batch([
       "ALTER TABLE artifact_documents DROP COLUMN last_write_digest",
       "ALTER TABLE artifact_documents DROP COLUMN last_write_key",
+      "ALTER TABLE artifact_visitors DROP COLUMN consent_email",
       "UPDATE artifact_server_schema SET version = 15 WHERE component = 'runtime'",
     ].map((statement) => storage.database.prepare(statement)));
 
     await migrateD1(storage.database, documentInstallationId);
     expect(await fixture.get(owner, "notes", "first")).toEqual(before);
+    // The answer from before the email question stays valid.
+    expect(await fixture.consent(owner)).toBe("granted");
     const keyed = {expectedRevision: 1, idempotencyKey: "after-the-upgrade"};
     expect(await fixture.set(owner, "notes", "first", {n: 2}, keyed))
       .toMatchObject({replayed: false, revision: 2});

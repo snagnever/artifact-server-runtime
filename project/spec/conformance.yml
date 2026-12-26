@@ -5646,7 +5646,8 @@ requirements:
       behavior: {id: RTM-013-B, description: "A version 1 declaration keeps its hash and its answers after an upgrade, and the consent request of a version 2 declaration describes each capability."}
       failure: {id: RTM-013-F, description: "An unknown or unavailable capability is refused in the declaration, a call of an undeclared capability is refused by the server or Review, and three refused confirmations in a row end the use of that capability."}
     deployments: *all
-    status: specified
+    status: implementing
+    proof_gap: RTM-013-B and RTM-013-F pass in Chromium on a local installation with SQLite. The upgrade of stored answers passes on SQLite, a Postgres server, and the local D1. No available capability needs a confirmation yet, so the limit of three refusals has no test. Live deployments have no evidence.
     depends_on: [RTM-001, RTM-004, RTM-006]
     evidence: []
 
@@ -5659,7 +5660,8 @@ requirements:
       behavior: {id: RTM-014-B, description: "A page shows the names of two people after both accepted, and an email address only after its own answer."}
       failure: {id: RTM-014-F, description: "Without consent a page gets no name, a search never returns a person who did not accept, and no call returns the email address or the account ID of another person."}
     deployments: *all
-    status: specified
+    status: implementing
+    proof_gap: RTM-014-B and RTM-014-F pass in Chromium on a local installation with SQLite. The list of people who accepted passes the shared contract on Postgres and on the local D1. Live deployments have no evidence.
     depends_on: [RTM-013, AUTH-001]
     evidence: []
 

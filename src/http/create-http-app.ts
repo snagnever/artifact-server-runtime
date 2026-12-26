@@ -144,6 +144,7 @@ import {
   signInDeniedPageHeaders,
   signInDeniedPageHtml,
 } from "./sign-in-denied-page.js";
+import {registerPageCapabilityRoutes} from "./page-capability-routes.js";
 import {
   isBrowserDocumentNavigation,
   permitsSpaEntryFallback,
@@ -295,6 +296,8 @@ const changeRuntimeSchema = z.object({
 }).strict();
 const answerConsentSchema = z.object({
   declarationHash: z.string().regex(/^[a-f0-9]{64}$/u),
+  /** The separate answer to the question about the email address. */
+  email: z.boolean().default(false),
   granted: z.boolean(),
 }).strict();
 // The data service is the single authority for names, values, revisions, and
@@ -548,7 +551,8 @@ const maximumClaimWaitSeconds = 25;
 /** Spacing of the bounded re-checks inside one held claim poll. */
 const claimRecheckIntervalMilliseconds = 1_000;
 
-interface HttpEnvironment {
+/** The values that authentication attaches to one request. */
+export interface HttpEnvironment {
   readonly Variables: {
     readonly authenticationMethod: "bearer" | "session";
     readonly principal: Principal;
@@ -2550,7 +2554,7 @@ export function createHttpApp(
     "/api/v1/artifacts/:artifactId/runtime/consent",
     boundedJsonBody,
     async (context) => {
-      const body = answerConsentSchema.parse(await context.req.json());
+      const {email, ...body} = answerConsentSchema.parse(await context.req.json());
       return context.json(
         await runHttpApplicationEffect(
           context,
@@ -2558,6 +2562,7 @@ export function createHttpApp(
           ArtifactRuntimeService.use((runtime) =>
             runtime.answerConsent({
               ...body,
+              emailGranted: email,
               artifactId: context.req.param("artifactId"),
               principal: context.get("principal"),
               projectId: requestedProjectId(context),
@@ -2567,6 +2572,17 @@ export function createHttpApp(
       );
     },
   );
+
+  registerPageCapabilityRoutes(app, {
+    boundedJsonBody,
+    run: (context, effect) =>
+      runHttpApplicationEffect(context, dependencies, effect),
+    target: (context) => ({
+      artifactId: z.string().parse(context.req.param("artifactId")),
+      principal: context.get("principal"),
+      projectId: requestedProjectId(context),
+    }),
+  });
 
   app.use(`${artifactDataRoute}/*`, async (context, next) => {
     await next();

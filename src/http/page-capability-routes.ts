@@ -1,0 +1,74 @@
+import type {Effect} from "effect";
+import type {Context, Hono, MiddlewareHandler} from "hono";
+import {z} from "zod";
+
+import type {ApplicationServices} from "../application/application-runtime.js";
+import type {CapabilityCommand} from "../application/artifact-capability.js";
+import {
+  ArtifactPeopleService,
+  maximumPeopleIds,
+} from "../application/artifact-people.js";
+import type {HttpEnvironment} from "./create-http-app.js";
+
+const peopleRoute = "/api/v1/artifacts/:artifactId/people";
+
+// The people service is the single authority for the length of a search.
+const findPeopleSchema = z.object({text: z.string()}).strict();
+const getPeopleSchema = z.object({
+  visitorIds: z.array(z.string().max(200)).max(maximumPeopleIds),
+}).strict();
+
+/** What the routes use of the application that contains them. */
+export interface PageCapabilityRouteContext {
+  readonly boundedJsonBody: MiddlewareHandler<HttpEnvironment>;
+  readonly run: <Value, Failure>(
+    context: Context<HttpEnvironment>,
+    effect: Effect.Effect<Value, Failure, ApplicationServices>,
+  ) => Promise<Value>;
+  /** The artifact that the request names, for its authenticated caller. */
+  readonly target: (context: Context<HttpEnvironment>) => CapabilityCommand;
+}
+
+/**
+ * Add the routes behind the capabilities of a page. A search is a POST, so that
+ * no name reaches the address of a request or an access log.
+ */
+export function registerPageCapabilityRoutes(
+  app: Hono<HttpEnvironment>,
+  {boundedJsonBody, run, target}: PageCapabilityRouteContext,
+): void {
+  app.use(`${peopleRoute}/*`, async (context, next) => {
+    await next();
+    context.header("Cache-Control", "private, no-store");
+  });
+
+  app.get(`${peopleRoute}/me`, async (context) =>
+    context.json(await run(
+      context,
+      ArtifactPeopleService.use((people) => people.me(target(context))),
+    )));
+
+  app.post(`${peopleRoute}/find`, boundedJsonBody, async (context) => {
+    const {text} = findPeopleSchema.parse(await context.req.json());
+    return context.json({
+      people: await run(
+        context,
+        ArtifactPeopleService.use((people) =>
+          people.find({...target(context), text})
+        ),
+      ),
+    });
+  });
+
+  app.post(`${peopleRoute}/get`, boundedJsonBody, async (context) => {
+    const {visitorIds} = getPeopleSchema.parse(await context.req.json());
+    return context.json({
+      people: await run(
+        context,
+        ArtifactPeopleService.use((people) =>
+          people.get({...target(context), visitorIds})
+        ),
+      ),
+    });
+  });
+}

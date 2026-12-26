@@ -309,6 +309,7 @@ describe("Cloudflare Worker runtime", () => {
         consent: "not_required",
         declaration: null,
         declarationHash: null,
+        emailGranted: false,
         usage: {
           documentBytes: 0,
           documentCount: 0,

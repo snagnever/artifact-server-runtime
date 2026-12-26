@@ -838,6 +838,12 @@ export interface RecordDocumentConsent extends DocumentConsent {
   readonly visitorId: string;
 }
 
+/** One person who accepted a declaration, with that person's visitor ID. */
+export interface AcceptedVisitor {
+  readonly principalId: string;
+  readonly visitorId: string;
+}
+
 /** Persistent capabilities required by the documents of artifacts. */
 export interface ArtifactDataRepository {
   countDocuments(area: DocumentArea): Promise<readonly ArtifactDocumentCount[]>;
@@ -852,6 +858,11 @@ export interface ArtifactDataRepository {
   ): Promise<VisitorConsent | null>;
   findDocument(address: DocumentAddress): Promise<StoredDocument | null>;
   findDocumentUsage(artifactId: string): Promise<DocumentUsage>;
+  /** List every person whose last answer accepted exactly this declaration. */
+  listAcceptedVisitors(
+    artifactId: string,
+    declarationHash: string,
+  ): Promise<readonly AcceptedVisitor[]>;
   listDocuments(query: ListArtifactDocuments): Promise<ArtifactDocumentPage>;
   /**
    * Store one document and return its new revision. Returns null, and changes

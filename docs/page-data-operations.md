@@ -13,7 +13,7 @@ A published page can store JSON documents in the metadata database. No artifact 
 
 A person who can read the database or a backup can read every document. The server does not encrypt documents itself.
 
-Review asks each person before a page uses the data. A page receives a random visitor ID, and no name, email address, or account ID. An owner who knows who voted when can still guess the person behind a visitor ID.
+Review asks each person before a page uses the data. A page receives a random visitor ID and no account ID. It receives names only if the declaration has the `profile` capability, and the email address of a person only if that person accepted a separate question. An owner who knows who voted when can still guess the person behind a visitor ID.
 
 ## Allow the public viewer through a proxy
 
