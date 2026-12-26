@@ -211,6 +211,9 @@ const runtimeCapabilitiesSchema = z.object({
   }).strict().exactOptional().describe(
     "Review uses the device for the page, and the page gets only the results that the person accepted.",
   ),
+  publish: z.object({}).strict().exactOptional().describe(
+    "The page publishes a new version of its own artifact, and the person accepts each change in Review.",
+  ),
   comments: z.object({}).strict().exactOptional().describe(
     "The page opens the comment field of Review or proposes a comment, and the person posts each one. The page cannot read comments.",
   ),
@@ -1267,6 +1270,7 @@ export function createArtifactMcpServer(
           id: z.string(),
           manifestDigest: z.string(),
           number: z.number().int().positive(),
+          publishedByPage: z.boolean(),
           publisherPrincipalId: z.string(),
         }).strict()),
       }).strict(),
@@ -1296,6 +1300,7 @@ export function createArtifactMcpServer(
           id: version.id,
           manifestDigest: version.manifestDigest,
           number: version.number,
+          publishedByPage: version.publishedByPage,
           publisherPrincipalId: version.publisherPrincipalId,
         })),
       };

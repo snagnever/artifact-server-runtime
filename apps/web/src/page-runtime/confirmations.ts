@@ -1,6 +1,7 @@
 import {PageRequestRefused} from "./connection.ts";
 import type {ProposedComment} from "./comments.ts";
 import type {OfferedDownload} from "./downloads.ts";
+import type {ProposedPublication} from "./publication.ts";
 import type {DeviceUse, PageErrorCode, PageResult} from "./protocol.ts";
 
 /** One use of the device that a page asks for. */
@@ -14,7 +15,8 @@ export type DeviceTask =
 export type PageQuestion =
   | DeviceTask
   | {readonly comment: ProposedComment; readonly kind: "comment"}
-  | {readonly file: OfferedDownload; readonly kind: "download"};
+  | {readonly file: OfferedDownload; readonly kind: "download"}
+  | {readonly kind: "publication"; readonly publication: ProposedPublication};
 
 /** The result that the person accepted, or the reason that the page gets. */
 export type ConfirmationAnswer =
@@ -50,7 +52,7 @@ export class PageConfirmations {
 
   /** Resolve with the accepted result. Each other end is a refused request. */
   async confirm(
-    capability: "comments" | "device" | "downloads",
+    capability: "comments" | "device" | "downloads" | "publish",
     question: PageQuestion,
   ): Promise<PageResult> {
     if (this.isOpen) throw new PageRequestRefused("conflict");

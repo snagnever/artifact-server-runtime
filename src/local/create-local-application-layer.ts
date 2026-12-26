@@ -55,6 +55,7 @@ import {
 } from "../application/artifact-runtime.js";
 import {ArtifactFileService} from "../application/artifact-files.js";
 import {ArtifactTextService} from "../application/artifact-text.js";
+import {PagePublicationService} from "../application/page-publication.js";
 import { AuthorizationService } from "../application/authorization.js";
 import {
   type CompareArtifactDependencies,
@@ -264,6 +265,7 @@ export function createApplicationLayer(
   | ArtifactRuntimeService
   | ArtifactFileService
   | ArtifactTextService
+  | PagePublicationService
   | ArtifactVisibilityService
   | AuthorizationService
   | CompareArtifactService
@@ -1339,6 +1341,9 @@ export function createApplicationLayer(
   }).pipe(
     Layer.provideMerge(Layer.mergeAll(policyLayer, projectLayer, publishLayer)),
   );
+  const pagePublicationLayer = PagePublicationService.layer.pipe(
+    Layer.provideMerge(Layer.mergeAll(capabilityLayer, textLayer)),
+  );
   return Layer.mergeAll(
     authenticationLayer,
     capabilityLayer,
@@ -1358,6 +1363,7 @@ export function createApplicationLayer(
     publicLinkAdministrationLayer,
     comparisonLayer,
     gitHistoryAccessLayer,
+    pagePublicationLayer,
     projectGitHistoryLayer,
     projectLayer,
     textLayer,

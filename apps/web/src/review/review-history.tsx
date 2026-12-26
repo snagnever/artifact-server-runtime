@@ -47,6 +47,7 @@ export function VersionsInspector({
                 <span>
                   <strong>Version {version.number}</strong>
                   <time dateTime={version.createdAt}>{formatTimestamp(version.createdAt)}</time>
+                  {version.publishedByPage ? <small>Published from the page</small> : null}
                 </span>
                 <span className="as-version-list__state">
                   {selectedVersionId === version.id ? (
@@ -133,7 +134,7 @@ export function ActivityInspector({
               <li key={action.id}>
                 <details>
                   <summary>
-                    <strong>{actionLabel(action.action)}</strong>
+                    <strong>{actionLabel(action.action)}{action.byPage ? " from the page" : ""}</strong>
                     <span>{number === undefined ? "Version details" : `v${number}`}</span>
                     <span className="as-activity-byline">
                       {actor}

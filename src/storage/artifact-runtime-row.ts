@@ -33,6 +33,7 @@ const storedDeclarationSchema: z.ZodType<RuntimeDeclaration> =
         files: storedAccessSchema.exactOptional(),
         interface: z.object({hide: z.array(z.enum(runtimePanels))}).exactOptional(),
         profile: z.object({email: z.boolean()}).exactOptional(),
+        publish: z.object({}).strict().exactOptional(),
       }),
       data: storedDataSchema,
       version: z.literal(2),

@@ -12,6 +12,7 @@ import {
   type PageOperation,
   type PageResponse,
   type PageResult,
+  type PublishedText,
   type QueryOptions,
 } from "./protocol.ts";
 
@@ -113,6 +114,15 @@ interface PageRuntime {
     readonly get: (visitorIds: readonly string[]) => Promise<PageResult>;
     readonly me: () => Promise<PageResult>;
   };
+  readonly publish: {
+    readonly save: (change: PublishedChange) => Promise<PageResult>;
+  };
+}
+
+/** The files that the new version adds, changes, or does not keep. */
+interface PublishedChange {
+  readonly files: readonly PublishedText[];
+  readonly remove?: readonly string[];
 }
 
 /** The place of a comment in the page. */
@@ -390,6 +400,10 @@ function createRuntime({receiveMotion, send, watch}: PageConnection): PageRuntim
       find: (text: string) => send({operation: "profile.find", text}),
       get: (visitorIds: readonly string[]) => send({operation: "profile.get", visitorIds}),
       me: () => send({operation: "profile.me"}),
+    }),
+    publish: Object.freeze({
+      save: async ({files, remove}: PublishedChange) =>
+        send({files, operation: "publish.save", remove}),
     }),
   });
 }

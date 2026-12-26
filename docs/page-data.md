@@ -222,6 +222,27 @@ await window.artifactServer.comments.propose({
 - The page cannot read, change, or resolve a comment.
 - `declined` means that the person did not post the comment. `access_denied` means that the person cannot comment, for example in an archived project.
 
+### New versions
+
+With `"publish": {}`, a page can publish a new version of its own artifact:
+
+```js
+const address = new URL("data.json", document.baseURI);
+const list = await (await fetch(address)).json();
+list.push("One more line");
+await window.artifactServer.publish.save({
+  files: [{path: "data.json", text: JSON.stringify(list, null, 2)}],
+});
+```
+
+- `files` has 1 to 50 text files with at most 1 MiB together. `mediaType` is optional. `remove` is a list of paths that the new version does not have. Each other file stays the same.
+- Review shows each added, changed, and removed file with its changed lines. The person accepts or refuses all of them together.
+- The result is `{number, versionId}`. Review then opens the new version, so the page starts again.
+- The person is the publisher. The version and its activity state that the page made the change.
+- `conflict` means that the page does not show the current version. Open the artifact again.
+- Do not publish `document.documentElement.outerHTML`. Review adds elements to the open page, and they do not belong in the file.
+- The page cannot change its declaration, its visibility, its name, or its tags. Use documents for data that many people change.
+
 ### The panels of Review
 
 With `"interface": {"hide": []}`, `interface.open(panel)` opens the panel `share`, `comments`, or `people` of Review. `people` shows who can open the artifact.
@@ -325,7 +346,7 @@ A failed promise has an error with one of these codes in `code`:
 | `access_denied` | The access level does not allow the operation. |
 | `not_found` | The document or the file does not exist. |
 | `file_refused` | The server does not store this SVG file, because it can run code or load another resource. |
-| `conflict` | `expectedRevision` is not the current revision, or another confirmation is open. |
+| `conflict` | `expectedRevision` is not the current revision, the page does not show the current version, or another confirmation is open. |
 | `quota_exceeded` | The artifact or the installation has no space for the write. |
 | `rate_limited` | The person made too many writes in this minute. Wait for the next minute. |
 | `limit_reached` | The page already has 20 watches. |

@@ -31,6 +31,7 @@ const actionRecordSchema = z.object({
   action: z.string(),
   artifactId: z.string(),
   authorizedByPrincipalId: z.string().nullable(),
+  byPage: z.literal(false),
   createdAt: z.iso.datetime(),
   id: z.string(),
   idempotencyKey: z.string(),
