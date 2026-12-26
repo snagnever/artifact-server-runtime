@@ -1,6 +1,6 @@
 # Artifact runtime services
 
-**Status:** Speech in the browser (`RTM-024`) is implemented. Each other requirement of this document is specified. No external service is a part of this document.
+**Status:** Speech in the browser (`RTM-024`) and the application (`RTM-025`) are implemented. The questions to the agent (`RTM-022`) are specified. No external service is a part of this document.
 **Owner:** Artifact runtime
 **Companion documents:** [Runtime capabilities](./artifact-runtime-capabilities-spec.md), [Artifact runtime data](./artifact-runtime-spec.md), [Conformance ledger](./conformance.yml), decisions [0040](./decisions/0040-page-questions-to-an-agent.md), [0041](./decisions/0041-connectors-for-a-page.md), [0042](./decisions/0042-speech-in-the-browser.md), and [0043](./decisions/0043-artifact-as-a-browser-application.md)
 
@@ -71,12 +71,13 @@ A page sends a question to an agent of the person, and the agent answers through
 
 A person installs an artifact as an application of the browser. It opens in its own window, with its own name and icon.
 
-- `/app/:artifactId` on the application origin opens Review for the current version, without the navigation of the installation. The consent state, the confirmations, and the way to end the access of the page stay visible.
+- `/app/:artifactId` on the application origin opens Review for the current version, in full screen and without the navigation of the installation. The parameter `project` names the project, as in Review. The consent state, the confirmations, and the way to end the access of the page stay visible.
 - The address needs a session, as Review does. A person without access gets the answer for an unknown artifact.
-- `/app/:artifactId/manifest.webmanifest` is the application manifest. `id`, `start_url`, and `scope` are `/app/:artifactId`, and `display` is `standalone`. The name is the title of the artifact.
+- `GET /api/v1/artifacts/:artifactId/application/manifest` is the application manifest. `id` and `scope` are `/app/:artifactId`. `start_url` adds the project, and `display` is `standalone`. The name is the title of the artifact.
 - The manifest and the icon need the session of the person. The page links the manifest with `crossorigin="use-credentials"`. Without access, both answer like an unknown artifact, so a title does not reach a person without access.
-- The icon is an SVG image with the first letter of the title and a color from the artifact ID. If the current version has a square PNG file `app-icon.png` of 192 to 1,024 pixels in its root directory, the manifest names that file also.
-- Review shows "Install as an app" when the browser offers the installation. If the browser does not offer it, Review shows no such button.
+- The icon is an SVG image with the first letter of the title and a color from the artifact ID. If the current version has a square PNG file `app-icon.png` in its root directory, the manifest names that file first. The file has 192 to 1,024 pixels on each side and a maximum of 256 KiB. `application/icon.svg` and `application/icon.png` return the two icons.
+- The Share panel of Review has the link "Open as an app". The new page shows "Install as an app" when the browser offers the installation. If the browser does not offer it, the page shows no such button.
+- In the installed window, the controls of Review start hidden. The person can show them, and "Open in Review" opens the browser.
 - No other page of the application origin has a manifest. A manifest with the scope `/` would contain each artifact.
 - The application has no service worker. It does not work offline.
 - Each application of one installation uses the same session and the same browser permissions, because the origin is the same.

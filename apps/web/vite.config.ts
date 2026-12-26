@@ -80,7 +80,7 @@ function documentRoutes(): Plugin {
           request.url = `/review-frame.html${query}`;
         } else if (pathname.startsWith("/view/")) {
           request.url = `/public-view.html${query}`;
-        } else if (pathname === "/review" || pathname.startsWith("/review/")) {
+        } else if (pathname === "/review" || pathname.startsWith("/review/") || pathname.startsWith("/app/")) {
           request.url = `/review.html${query}`;
         }
         next();

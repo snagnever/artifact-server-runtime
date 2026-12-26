@@ -28,6 +28,7 @@ const storedDeclarationSchema: z.ZodType<RuntimeDeclaration> =
     z.object({
       capabilities: z.object({
         device: z.object({use: z.array(z.enum(runtimeDeviceUses))}).exactOptional(),
+        comments: z.object({}).strict().exactOptional(),
         downloads: z.object({}).strict().exactOptional(),
         files: storedAccessSchema.exactOptional(),
         interface: z.object({hide: z.array(z.enum(runtimePanels))}).exactOptional(),

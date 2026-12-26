@@ -205,6 +205,23 @@ image.src = files.url(id);
 - With `read` `public` and a public link, a person without an account can list and see the files.
 - An uploaded file belongs to the artifact and not to a version.
 
+### Comments
+
+With `"comments": {}`, a page can start a comment in Review:
+
+```js
+await window.artifactServer.comments.propose({
+  body: "The total looks wrong.",
+  element: document.getElementById("total"),
+});
+```
+
+- `comments.propose({body, element})` shows the text to the person, who can change it. Review stores it only after the person posts it, with the person as author. The result is `{stored: true}`. The comment has the note **Proposed by the page**.
+- `comments.open({element})` opens the empty comment field of Review. It returns `null` when the field is open. The page cannot learn whether the person posts a comment.
+- `element` is an element of the page, and the comment has a mark there. Without it, the comment is on the whole version. Give the element an `id` that stays the same. An element without an `id` and without a text fails with `invalid_request`.
+- The page cannot read, change, or resolve a comment.
+- `declined` means that the person did not post the comment. `access_denied` means that the person cannot comment, for example in an archived project.
+
 ### The panels of Review
 
 With `"interface": {"hide": []}`, `interface.open(panel)` opens the panel `share`, `comments`, or `people` of Review. `people` shows who can open the artifact.
@@ -269,6 +286,17 @@ A page reads text aloud with `window.speechSynthesis`, a function of the browser
 - `speak` works only after the person selects something in the page.
 - `cancel` causes an `error` event and no `end` event.
 - Review ends the reading when the person leaves the page.
+
+## Install a page as an app
+
+A person can install an artifact as an application of the browser. It opens in its own window with the name of the artifact. No declaration is necessary, and an artifact without data has the same function.
+
+1. In Review, open **Share** and select **Open as an app**.
+2. Select **Install as an app**. The button appears only if the browser offers the installation. Some browsers have this function only in their own menu.
+
+The window shows the current version. The person signs in as in Review, and the page has the same consent, limits, and confirmations. The controls of Review start hidden at the bottom of the window. The application does not work offline.
+
+To set the icon, publish a square PNG file `app-icon.png` in the root directory of the artifact. Each side has 192 to 1,024 pixels, and the file has a maximum of 256 KiB. Without this file, the icon is the first letter of the name on a color.
 
 ## Share data without an account
 

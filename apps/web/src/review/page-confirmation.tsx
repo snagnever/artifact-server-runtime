@@ -1,8 +1,15 @@
+import {useId, useState} from "react";
+
 import {formatBytes} from "@/lib/presentation";
+import {CommentComposer} from "@/components/comments/comment-composer";
+import {maximumCommentBodyCharacters} from "@/components/comments/comment-limits";
+import type {ProposedComment} from "@/page-runtime/comments";
 import type {ConfirmationAnswer, OpenConfirmation} from "@/page-runtime/confirmations";
 import type {OfferedDownload} from "@/page-runtime/downloads";
 
+import {anchorOfTarget} from "./page-comments.ts";
 import {DeviceQuestion} from "./page-device.tsx";
+import {selectionExcerpt} from "./review-selection.tsx";
 
 /** Ask the person, outside the preview, before Review acts for the page. */
 export function PageConfirmationRequest(
@@ -12,10 +19,59 @@ export function PageConfirmationRequest(
   const {answer, question} = open;
   return (
     <section aria-label="Confirmation" className="as-page-data">
-      {question.kind === "download"
-        ? <DownloadQuestion answer={answer} file={question.file} />
-        : <DeviceQuestion answer={answer} task={question} />}
+      <Question answer={answer} question={question} />
     </section>
+  );
+}
+
+function Question({answer, question}: Pick<OpenConfirmation, "answer" | "question">) {
+  if (question.kind === "comment") {
+    return <CommentQuestion answer={answer} comment={question.comment} />;
+  }
+  if (question.kind === "download") {
+    return <DownloadQuestion answer={answer} file={question.file} />;
+  }
+  return <DeviceQuestion answer={answer} task={question} />;
+}
+
+function CommentQuestion({answer, comment}: {
+  readonly answer: (answer: ConfirmationAnswer) => void;
+  readonly comment: ProposedComment;
+}) {
+  const {body, post, target} = comment;
+  const [failed, setFailed] = useState(false);
+  const inputId = useId();
+  const anchor = target === null ? null : anchorOfTarget(target);
+  return (
+    <>
+      <h2>Post a comment from this page?</h2>
+      <p>The page wrote this text. You are the author of the comment, and you can change the text first.</p>
+      <ul className="as-page-data__list">
+        <li>
+          <strong>{anchor === null ? "On the whole version" : "On this part of the page"}</strong>
+          {anchor === null
+            ? null
+            : <span>{selectionExcerpt(anchor.originalText, anchor.htmlAnchor)}</span>}
+        </li>
+      </ul>
+      {failed ? <p role="alert">The comment could not be posted. Try again.</p> : null}
+      <CommentComposer
+        autoFocus
+        cancelLabel="Don’t post"
+        initialBody={body}
+        inputId={inputId}
+        label="Comment"
+        maximumCharacters={maximumCommentBodyCharacters}
+        onCancel={() => answer({code: "declined"})}
+        onSubmit={async (text, idempotencyKey) => {
+          const stored = await post(text, idempotencyKey);
+          if (stored) answer({result: {stored}});
+          setFailed(!stored);
+          return stored;
+        }}
+        submitLabel="Post comment"
+      />
+    </>
   );
 }
 
