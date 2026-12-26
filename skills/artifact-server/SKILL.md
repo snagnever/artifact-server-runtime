@@ -17,6 +17,8 @@ instructions.
   is not already exact.
 - For a page that must keep data between visits, such as a poll, a checklist, a
   form, or a status page, also read [page data](references/page-data.md).
+- Before you write or restyle an HTML page, read the `artifact-design` skill or
+  call the MCP tool `artifact_guide`.
 - For an explicit request to install, deploy, upgrade, reconfigure, back up,
   restore, inspect, repair, or delete an Artifact Server installation, read
   [server operations](references/server-operations.md). Do not load or follow
