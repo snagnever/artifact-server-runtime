@@ -14,6 +14,8 @@ import {defineArtifactLibraryContract} from
   "../../../tests/support/artifact-library-contract.js";
 import {defineArtifactDocumentContract} from
   "../../../tests/support/artifact-document-contract.js";
+import {definePagePublicationContract} from
+  "../../../tests/support/page-publication-contract.js";
 import {defineUploadedFileContract} from
   "../../../tests/support/uploaded-file-contract.js";
 import {
@@ -91,6 +93,11 @@ defineUploadedFileContract({
   openStorage: openD1DocumentStorage,
 });
 
+definePagePublicationContract({
+  name: "Cloudflare D1",
+  openStorage: openD1DocumentStorage,
+});
+
 it("RTM-003: the recovery digest covers every D1 table and every stored document", async () => {
   const storage = await openD1DocumentStorage();
   const owner = browserPerson("recovery-owner");
@@ -152,6 +159,7 @@ it("RTM-003: a D1 database from before the document tables keeps its declaration
     expect(olderActions).toMatch(/^CREATE TABLE actions_older/u);
     expect(olderActions).not.toContain("delete_runtime_document");
     await storage.database.batch([
+      "ALTER TABLE versions DROP COLUMN published_by_page",
       "DROP TABLE artifact_files",
       "DROP TABLE artifact_documents",
       "DROP TABLE artifact_visitors",

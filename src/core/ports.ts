@@ -129,8 +129,16 @@ export interface StoredPublicationSource {
   readonly kind: "stored_files";
 }
 
+/** Files that a page sent and the server put in the immutable blob store. */
+export interface PagePublicationSource {
+  readonly kind: "page";
+}
+
 /** Where the files of a new version come from. */
-export type PublicationSource = StagedPublicationSource | StoredPublicationSource;
+export type PublicationSource =
+  | PagePublicationSource
+  | StagedPublicationSource
+  | StoredPublicationSource;
 
 export interface CommitNewArtifact {
   readonly reviewMode?: ReviewMode;

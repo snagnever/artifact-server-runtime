@@ -5780,7 +5780,8 @@ requirements:
       behavior: {id: RTM-019-B, description: "A page saves an edited list as a new version, and Review opens it; the version names the person as publisher."}
       failure: {id: RTM-019-F, description: "A refused confirmation, a person without the right to publish, and a newer current version create no version, and the page cannot change its declaration or access setting."}
     deployments: *all
-    status: specified
+    status: implementing
+    proof_gap: RTM-019-B and RTM-019-F pass in Chromium. Other browsers and live deployments have no evidence.
     depends_on: [RTM-013, AGT-001]
     evidence: []
 

@@ -149,6 +149,7 @@ import {
   uploadedFileCounterStatements,
   uploadedFileTableStatements,
 } from "./uploaded-file-schema.js";
+import {actionByPageSql, publishedByPageStatement} from "./page-publication-schema.js";
 import {requiredSqliteSchemaVersion} from "./sqlite-schema.js";
 import type {
   ListPublicLinks,
@@ -252,6 +253,7 @@ const publishedRowSchema = z.object({
   entryPath: z.string(),
   manifestDigest: z.string(),
   ownerPrincipalId: z.string().nullable(),
+  publishedByPage: z.coerce.boolean(),
   publisherPrincipalId: z.string(),
   projectId: z.string(),
   routingMode: routingModeSchema,
@@ -290,6 +292,7 @@ const artifactActionRowSchema = z.object({
   action: artifactActionKindSchema,
   artifactId: z.string(),
   authorizedByPrincipalId: z.string().nullable(),
+  byPage: z.coerce.boolean(),
   createdAt: z.string(),
   id: z.string(),
   idempotencyKey: z.string(),
@@ -326,6 +329,7 @@ const versionRowSchema = z.object({
   id: z.string(),
   manifestDigest: z.string(),
   number: z.number().int().positive(),
+  publishedByPage: z.coerce.boolean(),
   publisherPrincipalId: z.string(),
   projectId: z.string(),
   routingMode: routingModeSchema,
@@ -1418,6 +1422,7 @@ export class SqliteArtifactRepository implements
       1,
       command.manifest,
       command.principalId,
+      command.source,
     );
     this.#database
       .prepare("UPDATE artifacts SET current_version_id = ? WHERE id = ?")
@@ -1508,6 +1513,7 @@ export class SqliteArtifactRepository implements
       nextNumber,
       command.manifest,
       command.principalId,
+      command.source,
     );
     const update = this.#database
       .prepare(
@@ -2139,6 +2145,7 @@ export class SqliteArtifactRepository implements
             entry_path AS entryPath,
             routing_mode AS routingMode,
             content_token AS contentToken,
+            published_by_page AS publishedByPage,
             publisher_principal_id AS publisherPrincipalId,
             created_at AS createdAt
            FROM versions
@@ -2293,6 +2300,7 @@ export class SqliteArtifactRepository implements
             version.entry_path AS entryPath,
             version.routing_mode AS routingMode,
             version.content_token AS contentToken,
+            version.published_by_page AS publishedByPage,
             version.publisher_principal_id AS publisherPrincipalId,
             version.created_at AS versionCreatedAt
            FROM artifacts artifact
@@ -2349,7 +2357,8 @@ export class SqliteArtifactRepository implements
             principal_id AS principalId,
             authorized_by_principal_id AS authorizedByPrincipalId,
             idempotency_key AS idempotencyKey,
-            created_at AS createdAt
+            created_at AS createdAt,
+            ${actionByPageSql} AS byPage
            FROM actions
            WHERE project_id = ? AND artifact_id = ?
              AND (
@@ -3233,6 +3242,7 @@ export class SqliteArtifactRepository implements
           entry_path AS entryPath,
           routing_mode AS routingMode,
           content_token AS contentToken,
+          published_by_page AS publishedByPage,
           publisher_principal_id AS publisherPrincipalId,
           created_at AS createdAt
          FROM versions
@@ -3310,7 +3320,7 @@ export class SqliteArtifactRepository implements
     manifestDigest: string,
     commitTime: string,
   ): void {
-    if (source.kind === "stored_files") return;
+    if (source.kind !== "staged_upload") return;
     const row = this.#database
       .prepare(
         `SELECT
@@ -3349,7 +3359,7 @@ export class SqliteArtifactRepository implements
   }
 
   #sealStagedUpload(source: PublicationSource, versionId: string): void {
-    if (source.kind === "stored_files") return;
+    if (source.kind !== "staged_upload") return;
     const update = this.#database
       .prepare(
         `UPDATE staged_uploads
@@ -3418,13 +3428,15 @@ export class SqliteArtifactRepository implements
     number: number,
     manifest: CommitNewArtifact["manifest"],
     publisherPrincipalId: string,
+    source: PublicationSource,
   ): void {
     this.#database
       .prepare(
         `INSERT INTO versions (
           id, project_id, artifact_id, number, manifest_digest, entry_path,
-          routing_mode, content_token, publisher_principal_id, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          routing_mode, content_token, publisher_principal_id,
+          published_by_page, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         versionId,
@@ -3436,6 +3448,7 @@ export class SqliteArtifactRepository implements
         manifest.routingMode,
         contentToken,
         publisherPrincipalId,
+        source.kind === "page" ? 1 : 0,
         createdAt,
       );
 
@@ -5349,6 +5362,7 @@ export class SqliteArtifactRepository implements
     this.#addArtifactRuntimeTablesIfMissing();
     this.#addArtifactDocumentTablesIfMissing();
     this.#database.exec(artifactLibraryTableStatements.join(";\n"));
+    this.#addPublishedByPageIfMissing();
     this.#database.exec(`
       CREATE INDEX IF NOT EXISTS projects_active_created
         ON projects (archived_at, created_at, id);
@@ -6063,6 +6077,11 @@ export class SqliteArtifactRepository implements
     );
   }
 
+  #addPublishedByPageIfMissing(): void {
+    if (this.#tableColumns("versions").includes("published_by_page")) return;
+    this.#database.exec(publishedByPageStatement);
+  }
+
   #tableColumns(
     table:
       | "actions"
@@ -6210,6 +6229,7 @@ export class SqliteArtifactRepository implements
           v.entry_path AS entryPath,
           v.routing_mode AS routingMode,
           v.content_token AS contentToken,
+          v.published_by_page AS publishedByPage,
           v.publisher_principal_id AS publisherPrincipalId,
           v.created_at AS versionCreatedAt
         FROM versions v
@@ -6238,6 +6258,7 @@ export class SqliteArtifactRepository implements
       id: parsed.versionId,
       manifestDigest: parsed.manifestDigest,
       number: parsed.versionNumber,
+      publishedByPage: parsed.publishedByPage,
       publisherPrincipalId: parsed.publisherPrincipalId,
       projectId: parsed.projectId,
       routingMode: parsed.routingMode,
