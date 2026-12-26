@@ -333,6 +333,7 @@ Start with a small, explicit tool surface:
 | `data_get` | Read one document with its revision. |
 | `data_write` | Create, replace, or merge into one document at an expected revision, with an idempotency key. |
 | `data_delete` | Delete one document at an expected revision. |
+| `data_profiles` | Return the names of visitors who accepted the declaration, without an email address or an account ID. |
 | `artifact_version_list` | List immutable saved versions and their exact content addresses. Use `artifact_open` when a user needs an authorized browser address. |
 | `artifact_diff` | Return a bounded comparison summary and a link to the full comparison. |
 | `artifact_restore_version` | Make an existing immutable version current again. |

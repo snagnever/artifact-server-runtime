@@ -56,9 +56,41 @@ await personal("drafts").merge("current", {text: "Hello"});
 
 - A value is a JSON object of at most 256 KiB, unless the operator sets another limit.
 - `expectedRevision` is optional. Send the revision that the page read to detect a change by another person. Send `0` if the document must not exist.
-- `author` and `visitorId` are IDs that apply to one artifact. The page never receives a name, an email address, or an account ID.
+- `author` and `visitorId` are IDs that apply to one artifact. Without the `profile` capability, the page receives no name and no email address. It never receives an account ID.
 - In a collection with `write` `author`, a person can create a document with any free ID. For one vote for each person, use `visitorId` as the ID and count only documents where `id` equals `author`.
 - A page receives no change automatically. Call `list` again to read new documents.
+
+## Use capabilities
+
+A version 2 declaration has the same `data` field and can also name capabilities:
+
+```json
+{
+  "version": 2,
+  "data": {"collections": {"guests": {"read": "member", "write": "author"}}},
+  "capabilities": {"profile": {"email": false}}
+}
+```
+
+`data` and `capabilities` are optional. Review lists each capability in its question. Name only the capabilities that the page needs. A change from version 1 to version 2 is a new declaration, so Review asks each person again. `await window.artifactServer.capabilities()` returns the names that the page can use. In the public viewer, `profile` is not available.
+
+### The person
+
+| Call | Result |
+| --- | --- |
+| `profile.me()` | `{visitorId, name, role}`. `role` is `manager` or `member`. |
+| `profile.find(text)` | Up to 20 people `{visitorId, name}`. The text needs at least 2 characters. |
+| `profile.get(visitorIds)` | `{visitorId, name}` for up to 100 IDs, such as the `author` of each document. |
+
+```js
+const {data, profile} = window.artifactServer;
+
+const {documents} = await data.shared("guests").list();
+const people = await profile.get(documents.map(({author}) => author));
+```
+
+- A page finds only people who accepted the current declaration of the same artifact. Show a neutral text for an ID without a name.
+- With `"email": true`, Review has a separate question for the email address. `me()` has the field `email` only if the person accepted it. `find` and `get` never return an email address.
 
 ## Share data without an account
 

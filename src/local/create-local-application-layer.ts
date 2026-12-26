@@ -42,6 +42,9 @@ import {
 } from "../application/artifact-management.js";
 import type {ArtifactDataService} from "../application/artifact-data.js";
 import {createArtifactDataLayer} from "./create-artifact-data-layer.js";
+import {createPageCapabilityLayer} from "./create-page-capability-layer.js";
+import type {ArtifactCapabilityService} from "../application/artifact-capability.js";
+import type {ArtifactPeopleService} from "../application/artifact-people.js";
 import {
   type ArtifactRuntimeDependencies,
   ArtifactRuntimeService,
@@ -238,7 +241,9 @@ export function createApplicationLayer(
   adapters: ApplicationAdapters,
 ): Layer.Layer<
   | AgentDispatchService
+  | ArtifactCapabilityService
   | ArtifactDataService
+  | ArtifactPeopleService
   | AuthenticationService
   | ArtifactCommentService
   | ArtifactManagementService
@@ -1191,6 +1196,14 @@ export function createApplicationLayer(
   }).pipe(
     Layer.provideMerge(Layer.mergeAll(policyLayer, projectLayer)),
   );
+  const capabilityLayer = createPageCapabilityLayer({
+    documents: adapters.documents,
+    identityRepository: adapters.identityRepository,
+    installationId: adapters.installationId,
+    runtimes: adapters.repository,
+  }).pipe(
+    Layer.provideMerge(Layer.mergeAll(policyLayer, projectLayer)),
+  );
   const linked = adapters.linked;
   const linkedLayer = linked === undefined
     ? disabledLinkedArtifactLayer
@@ -1272,6 +1285,7 @@ export function createApplicationLayer(
   ).pipe(Layer.provideMerge(Layer.mergeAll(policyLayer, projectLayer)));
   return Layer.mergeAll(
     authenticationLayer,
+    capabilityLayer,
     commentLayer,
     dataLayer,
     dispatchLayer,

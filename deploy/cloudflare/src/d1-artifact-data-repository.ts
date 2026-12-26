@@ -6,6 +6,7 @@ import type {
   PutArtifactDocument,
 } from "../../../src/core/ports.js";
 import {
+  acceptedVisitorRowSchema,
   artifactDocumentCountRowSchema,
   artifactDocumentPageRowSchema,
   artifactDocumentRowSchema,
@@ -165,7 +166,8 @@ export function createD1ArtifactDataRepository(
       documentConsentRowSchema.nullable().parse(
         await database.prepare(`
           SELECT consent_declaration_hash AS declarationHash,
-            consent_granted AS granted, visitor_id AS visitorId
+            consent_email AS emailGranted, consent_granted AS granted,
+            visitor_id AS visitorId
           FROM artifact_visitors
           WHERE artifact_id = ? AND principal_id = ?
             AND consent_declaration_hash IS NOT NULL
@@ -191,6 +193,15 @@ export function createD1ArtifactDataRepository(
           WHERE artifact_id = ?
         `).bind(artifactId).first(),
       ) ?? {documentBytes: 0, documentCount: 0},
+    listAcceptedVisitors: async (artifactId, declarationHash) => {
+      const {results} = await database.prepare(`
+        SELECT principal_id AS principalId, visitor_id AS visitorId
+        FROM artifact_visitors
+        WHERE artifact_id = ? AND consent_declaration_hash = ?
+          AND consent_granted = 1
+      `).bind(artifactId, declarationHash).all();
+      return acceptedVisitorRowSchema.array().parse(results);
+    },
     listDocuments: async (query) => {
       const {owner, scope} = documentAreaColumns(query.area);
       // One extra row shows whether documents remain after the page.
@@ -259,14 +270,16 @@ export function createD1ArtifactDataRepository(
       const {results} = await database.prepare(`
         INSERT INTO artifact_visitors (
           artifact_id, principal_id, visitor_id, created_at,
-          consent_declaration_hash, consent_granted, consent_answered_at
+          consent_declaration_hash, consent_granted, consent_email,
+          consent_answered_at
         )
-        SELECT artifact_id, ?, ?, ?, declaration_hash, ?, ?
+        SELECT artifact_id, ?, ?, ?, declaration_hash, ?, ?, ?
         FROM artifact_runtime
         WHERE artifact_id = ? AND declaration_hash = ?
         ON CONFLICT (artifact_id, principal_id) DO UPDATE SET
           consent_declaration_hash = excluded.consent_declaration_hash,
           consent_granted = excluded.consent_granted,
+          consent_email = excluded.consent_email,
           consent_answered_at = excluded.consent_answered_at
         RETURNING principal_id
       `).bind(
@@ -274,6 +287,7 @@ export function createD1ArtifactDataRepository(
         command.visitorId,
         command.answeredAt,
         command.granted ? 1 : 0,
+        command.emailGranted ? 1 : 0,
         command.answeredAt,
         command.artifactId,
         command.declarationHash,

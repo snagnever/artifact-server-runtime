@@ -106,3 +106,12 @@ export const artifactDocumentWriteKeyStatements = [
   `ALTER TABLE artifact_documents ADD COLUMN last_write_digest TEXT
     CHECK ((last_write_key IS NULL) = (last_write_digest IS NULL))`,
 ] as const;
+
+/**
+ * Add the separate answer to the email question. Run this statement only if the
+ * table `artifact_visitors` has no `consent_email` column. An earlier answer
+ * did not include an email address.
+ */
+export const artifactEmailConsentStatement =
+  `ALTER TABLE artifact_visitors ADD COLUMN consent_email INTEGER NOT NULL
+    DEFAULT 0 CHECK (consent_email IN (0, 1))`;

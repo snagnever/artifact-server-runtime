@@ -63,8 +63,23 @@ export interface PageDocument {
   readonly value: DocumentValue;
 }
 
+/** Another person as a page receives it. */
+export interface PagePerson {
+  readonly name: string;
+  readonly visitorId: string;
+}
+
+/** The person who uses the page. */
+export interface PageSelf extends PagePerson {
+  readonly email?: string | undefined;
+  readonly role: "manager" | "member";
+}
+
 /** What each operation returns to the page. */
 export type PageResult =
+  | PageSelf
+  | readonly PagePerson[]
+  | readonly string[]
   | PageDocument
   | Pick<PageDocument, "collection" | "id" | "revision" | "updatedAt">
   | {readonly documents: readonly PageDocument[]; readonly nextCursor: string | null}
@@ -73,7 +88,9 @@ export type PageResult =
 
 /** One request without its ID. */
 export type PageOperation =
-  | {readonly operation: "whoami"}
+  | {readonly operation: "capabilities" | "profile.me" | "whoami"}
+  | {readonly operation: "profile.find"; readonly text: string}
+  | {readonly operation: "profile.get"; readonly visitorIds: readonly string[]}
   | {
     readonly collection: string;
     readonly cursor?: string | undefined;

@@ -20,6 +20,8 @@ export type FindDocumentConsent = (
 
 /** The consent of one caller, with the caller's own ID for the artifact. */
 export interface CallerConsent {
+  /** Whether the person also accepted that the page gets the email address. */
+  readonly emailGranted: boolean;
   readonly state: ConsentState;
   /** Null until the person answers a declaration in a browser session. */
   readonly visitorId: string | null;
@@ -36,14 +38,15 @@ export const readCallerConsent = Effect.fnUntraced(function*(
   {artifactId, declarationHash}: ArtifactRuntime,
 ): Effect.fn.Return<CallerConsent, ArtifactRepositoryFailure> {
   if (declarationHash === null || !isInteractiveSessionPrincipal(principal)) {
-    return {state: consentStates.notRequired, visitorId: null};
+    return {emailGranted: false, state: consentStates.notRequired, visitorId: null};
   }
   const answer = yield* findConsent(artifactId, principal.id);
   const visitorId = answer?.visitorId ?? null;
   if (answer?.declarationHash !== declarationHash) {
-    return {state: consentStates.required, visitorId};
+    return {emailGranted: false, state: consentStates.required, visitorId};
   }
   return {
+    emailGranted: answer.granted && answer.emailGranted,
     state: answer.granted ? consentStates.granted : consentStates.refused,
     visitorId,
   };

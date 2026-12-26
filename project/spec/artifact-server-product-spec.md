@@ -382,6 +382,7 @@ data_list
 data_get
 data_write
 data_delete
+data_profiles
 artifact_version_list
 artifact_diff
 artifact_restore_version

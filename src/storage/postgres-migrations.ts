@@ -842,6 +842,13 @@ const addArtifactDocumentWriteKey = Effect.gen(function*() {
     )`);
 });
 
+/** Store the separate answer to the question about the email address. */
+const addArtifactEmailConsent = Effect.gen(function*() {
+  const sql = yield* SqlClient;
+  yield* sql.unsafe(`ALTER TABLE artifact_visitors
+    ADD COLUMN consent_email BOOLEAN NOT NULL DEFAULT FALSE`);
+});
+
 const migrationLoader = Migrator.fromRecord({
   "0001_initial_shared_schema": initialSchema,
   "0002_project_scoped_artifacts": addProjectScope,
@@ -861,10 +868,11 @@ const migrationLoader = Migrator.fromRecord({
   "0016_artifact_documents": addArtifactDocuments,
   "0017_artifact_consent": addArtifactConsent,
   "0018_artifact_document_write_key": addArtifactDocumentWriteKey,
+  "0019_artifact_email_consent": addArtifactEmailConsent,
 });
 
 /** Schema revision required by this Artifact Server build. */
-export const requiredPostgresSchemaVersion = 18;
+export const requiredPostgresSchemaVersion = 19;
 
 /** Migration compatibility observed without changing Postgres. */
 export interface PostgresMigrationStatus {
@@ -973,6 +981,9 @@ export const readPostgresMigrationStatus = Effect.gen(function*() {
   }, {
     migration_id: 18,
     name: "artifact_document_write_key",
+  }, {
+    migration_id: 19,
+    name: "artifact_email_consent",
   }] as const;
   const observedRequiredHistory = rows.filter(
     (row) => row.migration_id <= requiredPostgresSchemaVersion,

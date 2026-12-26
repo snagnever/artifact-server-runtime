@@ -27,6 +27,7 @@ const runtimeSchema = z.object({
 }).strict();
 const runtimeStateSchema = runtimeSchema.extend({
   consent: z.literal("not_required"),
+  emailGranted: z.literal(false),
   usage: z.object({
     documentBytes: z.number(),
     documentCount: z.number(),
@@ -37,7 +38,12 @@ const runtimeStateSchema = runtimeSchema.extend({
 }).strict();
 const runtimeChangeSchema = runtimeSchema.extend({replayed: z.boolean()}).strict();
 const artifactGetSchema = z.object({
-  runtime: runtimeStateSchema.omit({artifactId: true, consent: true, viewer: true}).strict(),
+  runtime: runtimeStateSchema.omit({
+    artifactId: true,
+    consent: true,
+    emailGranted: true,
+    viewer: true,
+  }).strict(),
 }).loose();
 const actionPageSchema = z.object({
   actions: z.array(z.object({action: z.string()}).loose()),
@@ -113,7 +119,7 @@ describe("artifact runtime declaration", () => {
       `/api/v1/artifacts/${artifact.id}/runtime`,
     );
     expect(response.status).toBe(200);
-    const {viewer: _viewer, ...runtime} = runtimeStateSchema.parse(await response.json());
+    const {emailGranted: _emailGranted, viewer: _viewer, ...runtime} = runtimeStateSchema.parse(await response.json());
     return runtime;
   }
 

@@ -26,6 +26,7 @@ import {
 import {
   type ArtifactRuntime,
   type ArtifactRuntimeChange,
+  declaredCapabilities,
   managesArtifactRuntime,
 } from "../core/artifact-runtime.js";
 import {
@@ -96,6 +97,8 @@ export interface ArtifactRuntimeDependencies {
 /** The answer of one person to the declaration that they read. */
 export interface AnswerConsentCommand extends ReadArtifactRuntimeCommand {
   readonly declarationHash: string;
+  /** The separate answer to the question about the person's email address. */
+  readonly emailGranted: boolean;
   readonly granted: boolean;
 }
 
@@ -109,6 +112,8 @@ export interface ConsentAnswer {
 export interface ArtifactRuntimeState extends ArtifactRuntime {
   /** Whether a page can use the documents for the caller. */
   readonly consent: ConsentState;
+  /** Whether the page can also get the email address of the caller. */
+  readonly emailGranted: boolean;
   readonly usage: DocumentQuotaUsage;
   readonly viewer: RuntimeViewer;
 }
@@ -201,6 +206,7 @@ function makeArtifactRuntimeService(
       const state: ArtifactRuntimeState = {
         ...runtime,
         consent: consent.state,
+        emailGranted: consent.emailGranted,
         usage: {
           ...usage,
           maximumDocumentBytes: limits.artifactBytes,
@@ -217,7 +223,7 @@ function makeArtifactRuntimeService(
 
   const answerConsent = Effect.fn("ArtifactRuntimeService.answerConsent")(
     function*(command: AnswerConsentCommand) {
-      const {declarationHash, granted, principal} = command;
+      const {declarationHash, emailGranted, granted, principal} = command;
       const {ids, repository} = dependencies;
       const artifact = yield* requireArtifact(command);
       yield* authorization.requireArtifactRead(principal);
@@ -239,6 +245,8 @@ function makeArtifactRuntimeService(
         answeredAt: DateTime.formatIso(yield* dependencies.clock.now),
         artifactId: artifact.id,
         declarationHash,
+        emailGranted: granted && emailGranted &&
+          declaredCapabilities(current.declaration).profile?.email === true,
         granted,
         principalId: principal.id,
         visitorId: ids.visitorId(),

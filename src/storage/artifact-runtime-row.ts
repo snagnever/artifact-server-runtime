@@ -10,16 +10,25 @@ import {
 import {IdempotencyConflict} from "../core/errors.js";
 import type {ChangeArtifactRuntime} from "../core/ports.js";
 
-const storedDeclarationSchema: z.ZodType<RuntimeDeclaration> = z.object({
-  data: z.object({
-    collections: z.record(z.string(), z.object({
-      read: z.enum(runtimeReadLevels),
-      write: z.enum(runtimeWriteLevels),
-    })),
-    personal: z.boolean(),
-  }),
-  version: z.literal(1),
+const storedDataSchema = z.object({
+  collections: z.record(z.string(), z.object({
+    read: z.enum(runtimeReadLevels),
+    write: z.enum(runtimeWriteLevels),
+  })),
+  personal: z.boolean(),
 });
+
+const storedDeclarationSchema: z.ZodType<RuntimeDeclaration> =
+  z.discriminatedUnion("version", [
+    z.object({data: storedDataSchema, version: z.literal(1)}),
+    z.object({
+      capabilities: z.object({
+        profile: z.object({email: z.boolean()}).exactOptional(),
+      }),
+      data: storedDataSchema,
+      version: z.literal(2),
+    }),
+  ]);
 
 /** Validates the selected columns of one stored runtime. */
 export const artifactRuntimeRowSchema = z.object({

@@ -68,6 +68,8 @@ export async function performPublicly(
   request: PageRequest,
 ): Promise<PageResult> {
   if (request.operation === "whoami") return {manager: false, visitorId: null};
+  // No capability that the server implements works without an account.
+  if (request.operation === "capabilities") return [];
   const isRead = request.operation === "get" || request.operation === "list";
   if (!isRead || request.scope === "personal") {
     throw new PageRequestRefused("access_denied");

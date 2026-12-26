@@ -5,7 +5,7 @@ import {api, ApiError, type ArtifactRuntime} from "@/api/client";
 /** What Review knows about the data of the selected artifact. */
 export interface PageDataSession {
   /** Store the answer of the person to the declaration that Review shows. */
-  readonly answer: (granted: boolean) => Promise<void>;
+  readonly answer: (granted: boolean, shareEmail?: boolean) => Promise<void>;
   /** A page waits for the first answer of the person. */
   readonly asking: boolean;
   readonly error: Error | null;
@@ -101,7 +101,7 @@ export function usePageData(
   }, [load]);
 
   const {runtime} = state;
-  const answer = useCallback(async (granted: boolean): Promise<void> => {
+  const answer = useCallback(async (granted: boolean, shareEmail = false): Promise<void> => {
     const declarationHash = runtime?.declarationHash ?? null;
     if (artifactId === null || declarationHash === null) return;
     const current = generation.current;
@@ -109,7 +109,7 @@ export function usePageData(
     let error: Error | null = null;
     try {
       try {
-        await api.answerDataConsent(projectId, artifactId, declarationHash, granted);
+        await api.answerDataConsent(projectId, artifactId, declarationHash, granted, shareEmail);
       } catch (cause) {
         // The declaration changed after Review showed it. The next read shows
         // the current one, and the person answers that one.

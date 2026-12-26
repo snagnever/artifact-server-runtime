@@ -731,15 +731,24 @@ const runtimeAccessSchema = z.object({
   write: z.enum(["member", "author", "manager"]),
 });
 
+const runtimeDataSchema = z.object({
+  collections: z.record(z.string(), runtimeAccessSchema),
+  personal: z.boolean().default(false),
+});
+
+/** What a version 2 declaration asks for. Version 1 has data only. */
+const runtimeCapabilitiesSchema = z.object({
+  profile: z.object({email: z.boolean()}).optional(),
+});
+
 const artifactRuntimeSchema = z.object({
   consent: z.enum(["granted", "not_required", "refused", "required"]),
   declaration: z.object({
-    data: z.object({
-      collections: z.record(z.string(), runtimeAccessSchema),
-      personal: z.boolean().default(false),
-    }),
+    capabilities: runtimeCapabilitiesSchema.default({}),
+    data: runtimeDataSchema,
   }).nullable(),
   declarationHash: z.string().nullable(),
+  emailGranted: z.boolean(),
   viewer: z.object({
     manager: z.boolean(),
     visitorId: z.string().nullable(),
@@ -748,7 +757,15 @@ const artifactRuntimeSchema = z.object({
 
 /** The runtime declaration of an artifact, and the answer of this person. */
 export type ArtifactRuntime = z.infer<typeof artifactRuntimeSchema>;
+export type RuntimeCapabilities = z.infer<typeof runtimeCapabilitiesSchema>;
 export type RuntimeAccess = z.infer<typeof runtimeAccessSchema>;
+
+const personSchema = z.object({name: z.string(), visitorId: z.string()});
+const selfSchema = personSchema.extend({
+  email: z.string().optional(),
+  role: z.enum(["manager", "member"]),
+});
+const peopleSchema = z.object({people: z.array(personSchema)});
 
 const documentSchema = z.object({
   author: z.string(),
@@ -1506,14 +1523,29 @@ export const api = {
     artifactId: string,
     declarationHash: string,
     granted: boolean,
+    email: boolean,
   ) => request(
     z.object({declarationHash: z.string()}),
     `/api/v1/artifacts/${encodeURIComponent(artifactId)}/runtime/consent?${projectQuery(projectId)}`,
     {
-      body: JSON.stringify({declarationHash, granted}),
+      body: JSON.stringify({declarationHash, email, granted}),
       headers: mutationHeaders(),
       method: "PUT",
     },
+  ),
+  profile: (projectId: string, artifactId: string) => request(
+    selfSchema,
+    `/api/v1/artifacts/${encodeURIComponent(artifactId)}/people/me?${projectQuery(projectId)}`,
+  ),
+  /** Search people by name, or name the visitors with these IDs. */
+  people: (
+    projectId: string,
+    artifactId: string,
+    query: {readonly text: string} | {readonly visitorIds: readonly string[]},
+  ) => request(
+    peopleSchema,
+    `/api/v1/artifacts/${encodeURIComponent(artifactId)}/people/${"text" in query ? "find" : "get"}?${projectQuery(projectId)}`,
+    {body: JSON.stringify(query), headers: mutationHeaders(), method: "POST"},
   ),
   documents: (
     target: CollectionTarget,

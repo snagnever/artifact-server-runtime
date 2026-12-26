@@ -177,7 +177,11 @@ describe("artifact runtime persistence", () => {
     const documents = new SqliteArtifactDataRepository(databasePath);
     try {
       expect(await documents.findConsent("art_runtime", "publisher")).toBeNull();
-      const consent = {declarationHash: runtime.declarationHash, granted: true};
+      const consent = {
+        declarationHash: runtime.declarationHash,
+        emailGranted: false,
+        granted: true,
+      };
       expect(await documents.recordConsent({
         ...consent,
         answeredAt: createdAt,
@@ -189,6 +193,40 @@ describe("artifact runtime persistence", () => {
         .toEqual({...consent, visitorId: "vis_publisher"});
       expect(await documents.findDocument(write("first").address))
         .toMatchObject({document: {author: "vis_publisher"}});
+    } finally {documents.close();}
+  });
+
+  test("RTM-013: an answer from a database without the email question stays valid and has no email answer", async () => {
+    await repository.changeRuntime({...action("before_upgrade"), runtime});
+    const answered = {
+      answeredAt: createdAt,
+      artifactId: "art_runtime",
+      declarationHash: runtime.declarationHash,
+      emailGranted: true,
+      granted: true,
+      principalId: "publisher",
+      visitorId: "vis_publisher",
+    };
+    const earlier = new SqliteArtifactDataRepository(databasePath);
+    await earlier.recordConsent(answered);
+    earlier.close();
+    repository.close();
+    const database = new DatabaseSync(databasePath);
+    try {
+      database.exec(`
+        ALTER TABLE artifact_visitors DROP COLUMN consent_email;
+        PRAGMA user_version = 19;
+      `);
+    } finally {database.close();}
+    repository = new SqliteArtifactRepository(databasePath);
+    const documents = new SqliteArtifactDataRepository(databasePath);
+    try {
+      expect(await documents.findConsent("art_runtime", "publisher")).toEqual({
+        declarationHash: runtime.declarationHash,
+        emailGranted: false,
+        granted: true,
+        visitorId: "vis_publisher",
+      });
     } finally {documents.close();}
   });
 
