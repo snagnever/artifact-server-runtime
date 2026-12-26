@@ -148,6 +148,11 @@ import {
   runtimeChangeRowSchema,
   runtimeColumns,
 } from "../../../src/storage/artifact-runtime-row.js";
+import {
+  deliveredDispatchColumns,
+  dispatchContentColumns,
+  dispatchContentFromColumn,
+} from "../../../src/storage/agent-dispatch-content.js";
 import {templateCommitStatements} from
   "../../../src/storage/artifact-template-statements.js";
 import {
@@ -515,6 +520,7 @@ const agentDispatchRowSchema = z.object({
   agentId: z.string(),
   canceledAt: z.string().nullable(),
   claimedAt: z.string().nullable(),
+  contentJson: z.string().nullable(),
   createdAt: z.string(),
   deliveredAt: z.string().nullable(),
   failedAt: z.string().nullable(),
@@ -607,7 +613,7 @@ const agentDispatchSelect = `
   SELECT d.id, d.installation_id AS installationId,
     d.project_id AS projectId, d.agent_id AS agentId,
     d.agent_display_name AS agentDisplayName,
-    d.thread_ids_json AS threadIdsJson, d.note, d.state,
+    d.thread_ids_json AS threadIdsJson, d.content_json AS contentJson, d.note, d.state,
     d.sender_principal_id AS senderPrincipalId,
     d.sender_principal_kind AS senderPrincipalKind,
     d.sender_display_name AS senderDisplayName,
@@ -3205,6 +3211,9 @@ export function createD1ArtifactRepository(
           database.prepare(
             "DELETE FROM artifact_collection_revisions WHERE artifact_id = ?",
           ).bind(command.artifactId),
+          database.prepare(`DELETE FROM agent_dispatches
+            WHERE content_json ->> '$.artifactId' = ?`)
+            .bind(command.artifactId),
           database.prepare("DELETE FROM artifact_presence WHERE artifact_id = ?")
             .bind(command.artifactId),
           database.prepare("DELETE FROM artifact_page_events WHERE artifact_id = ?")
@@ -4148,10 +4157,11 @@ export function createD1ArtifactRepository(
               sender_principal_kind, sender_display_name,
               sender_authorized_by_principal_id, idempotency_key, claimed_at,
               lease_expires_at, delivered_at, addressed_at, failed_at,
-              failure_reason, canceled_at, created_at, updated_at
+              failure_reason, canceled_at, created_at, updated_at,
+              kind, content_json
             ) VALUES (
               ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?,
-              NULL, NULL, NULL, NULL, NULL, NULL, NULL, ?, ?
+              NULL, NULL, NULL, NULL, NULL, NULL, NULL, ?, ?, ?, ?
             )
           `).bind(
             command.id,
@@ -4168,6 +4178,7 @@ export function createD1ArtifactRepository(
             command.idempotencyKey,
             command.createdAt,
             command.createdAt,
+            ...dispatchContentColumns(command.content),
           ),
           // The marker moves the thread off the default listings, so it
           // counts as a thread edit: a `since` poller must see it leave.
@@ -4319,9 +4330,14 @@ export function createD1ArtifactRepository(
         [agentDispatchStates.claimed],
         [database.prepare(`
           UPDATE agent_dispatches
-          SET state = 'delivered', delivered_at = ?, updated_at = ?
+          SET state = ?, addressed_at = ?, delivered_at = ?, updated_at = ?
           WHERE id = ? AND state = 'claimed'
-        `).bind(command.deliveredAt, command.deliveredAt, row.id)],
+        `).bind(
+          ...deliveredDispatchColumns(row.contentJson, command.deliveredAt),
+          command.deliveredAt,
+          command.deliveredAt,
+          row.id,
+        )],
         "reported delivered",
       );
       return agentDispatchFromRow(
@@ -4412,6 +4428,7 @@ export function createD1ArtifactRepository(
         WHERE d.installation_id = ? AND d.project_id = ?
           AND (? IS NULL OR d.state = ?)
           AND (? IS NULL OR d.agent_id = ?)
+          AND (? IS NULL OR d.kind = ?)
           AND (? IS NULL OR d.created_at < ? OR (d.created_at = ? AND d.id < ?))
         ORDER BY d.created_at DESC, d.id DESC LIMIT ?
       `).bind(
@@ -4421,6 +4438,8 @@ export function createD1ArtifactRepository(
         command.state,
         command.agentId,
         command.agentId,
+        command.kind,
+        command.kind,
         command.cursor?.createdAt ?? null,
         command.cursor?.createdAt ?? null,
         command.cursor?.createdAt ?? null,
@@ -4650,6 +4669,7 @@ function agentDispatchFromRow(
       principalKind: row.senderPrincipalKind,
     },
     state: row.state,
+    content: dispatchContentFromColumn(row.contentJson),
     threadIds: threadIdsSchema.parse(JSON.parse(row.threadIdsJson)),
     updatedAt: row.updatedAt,
   };
@@ -4663,6 +4683,7 @@ function replayedDispatch(
   if (
     row.agentId !== command.agentId ||
     row.threadIdsJson !== threadIdsJson ||
+    row.contentJson !== dispatchContentColumns(command.content)[1] ||
     row.note !== command.note
   ) {
     throw new IdempotencyConflict({

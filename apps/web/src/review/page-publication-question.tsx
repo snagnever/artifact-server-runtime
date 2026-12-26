@@ -1,13 +1,11 @@
 import {useMemo, useState} from "react";
 
 import {type DiffBlock, diffLines} from "@/lib/line-diff";
+import {visibleText} from "@/lib/visible-text";
 import type {ConfirmationAnswer} from "@/page-runtime/confirmations";
 import type {FileChange, ProposedPublication} from "@/page-runtime/publication";
 
 const contextLines = 3;
-// These characters change the order of the text on the screen, so the person
-// could read another text than the one that the page sent.
-const directionMarks = /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/gu;
 
 const changeNames = {
   added: "Added",
@@ -126,11 +124,4 @@ function Block({block: {kind, lines}, first, last}: {
 
 function lineCount(count: number): string {
   return `${count} ${count === 1 ? "line" : "lines"}`;
-}
-
-function visibleText(text: string): string {
-  return text.replaceAll(
-    directionMarks,
-    (mark) => `\\u{${(mark.codePointAt(0) ?? 0).toString(16)}}`,
-  );
 }

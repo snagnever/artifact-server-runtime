@@ -570,7 +570,27 @@ export function dispatchHoldsCommentThread(
     state === agentDispatchStates.delivered;
 }
 
-/** One bundle of comment threads sent to one registered agent. */
+/** What a dispatch carries to an agent. */
+export const agentDispatchKinds = {
+  comments: "comments",
+  pageMessage: "page_message",
+} as const;
+
+/** One kind of dispatch. */
+export type AgentDispatchKind =
+  (typeof agentDispatchKinds)[keyof typeof agentDispatchKinds];
+
+/** A text that a page proposed and a person sent. The names are from the send time. */
+export interface PageMessageContent {
+  readonly artifactId: string;
+  readonly artifactName: string;
+  readonly kind: typeof agentDispatchKinds.pageMessage;
+  readonly text: string;
+  readonly versionId: string;
+  readonly versionNumber: number;
+}
+
+/** What a person sent to one registered agent. */
 export interface AgentDispatchRecord {
   readonly addressedAt: string | null;
   /** Snapshot at send time, so history survives agent-row deletion. */
@@ -579,6 +599,8 @@ export interface AgentDispatchRecord {
   readonly agentId: string;
   readonly canceledAt: string | null;
   readonly claimedAt: string | null;
+  /** Null for a bundle of comment threads. */
+  readonly content: PageMessageContent | null;
   readonly createdAt: string;
   readonly deliveredAt: string | null;
   readonly failedAt: string | null;
@@ -593,7 +615,7 @@ export interface AgentDispatchRecord {
   readonly projectId: string;
   readonly sender: CommentAuthor;
   readonly state: AgentDispatchState;
-  /** Ordered thread ids, all open and undispatched at send time. */
+  /** Ordered thread ids, all open and undispatched at send time. Empty with content. */
   readonly threadIds: readonly string[];
   readonly updatedAt: string;
 }

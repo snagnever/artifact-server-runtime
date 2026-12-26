@@ -1,4 +1,5 @@
 import {defineArtifactDocumentContract} from "../support/artifact-document-contract.js";
+import {definePageMessageContract} from "../support/page-message-contract.js";
 import {definePagePresenceContract} from "../support/page-presence-contract.js";
 import {definePagePublicationContract} from "../support/page-publication-contract.js";
 import {defineUploadedFileContract} from "../support/uploaded-file-contract.js";
@@ -10,6 +11,11 @@ defineArtifactDocumentContract({
 });
 
 defineUploadedFileContract({
+  name: "SQLite",
+  openStorage: openSqliteDocumentStorage,
+});
+
+definePageMessageContract({
   name: "SQLite",
   openStorage: openSqliteDocumentStorage,
 });

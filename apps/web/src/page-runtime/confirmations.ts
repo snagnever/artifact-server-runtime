@@ -1,4 +1,5 @@
 import {PageRequestRefused} from "./connection.ts";
+import type {ProposedAgentMessage} from "./agent-message.ts";
 import type {ProposedComment} from "./comments.ts";
 import type {OfferedDownload} from "./downloads.ts";
 import type {ProposedPublication} from "./publication.ts";
@@ -14,6 +15,7 @@ export type DeviceTask =
 /** What the application shows to the person before it acts for the page. */
 export type PageQuestion =
   | DeviceTask
+  | {readonly kind: "agentMessage"; readonly message: ProposedAgentMessage}
   | {readonly comment: ProposedComment; readonly kind: "comment"}
   | {readonly file: OfferedDownload; readonly kind: "download"}
   | {readonly kind: "publication"; readonly publication: ProposedPublication};
@@ -52,7 +54,7 @@ export class PageConfirmations {
 
   /** Resolve with the accepted result. Each other end is a refused request. */
   async confirm(
-    capability: "comments" | "device" | "downloads" | "publish",
+    capability: "agent" | "comments" | "device" | "downloads" | "publish",
     question: PageQuestion,
   ): Promise<PageResult> {
     if (this.isOpen) throw new PageRequestRefused("conflict");

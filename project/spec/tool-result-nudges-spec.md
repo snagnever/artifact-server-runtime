@@ -24,7 +24,7 @@ block is appended to the result's text content:
 
 ```
 — artifact server —
-2 review bundles are queued for your inbox. Call dispatch_inbox
+2 items are queued for your inbox. Call dispatch_inbox
 {"operation": "claim"} to pick up the oldest.
 ```
 

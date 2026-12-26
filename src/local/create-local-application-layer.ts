@@ -60,6 +60,7 @@ import {
 } from "../application/artifact-runtime.js";
 import {ArtifactFileService} from "../application/artifact-files.js";
 import {ArtifactTextService} from "../application/artifact-text.js";
+import {PageMessageService} from "../application/page-messages.js";
 import {PagePublicationService} from "../application/page-publication.js";
 import {ProjectFileService} from "../application/project-files.js";
 import { AuthorizationService } from "../application/authorization.js";
@@ -277,6 +278,7 @@ export function createApplicationLayer(
   | ArtifactRuntimeService
   | ArtifactFileService
   | ArtifactTextService
+  | PageMessageService
   | PagePublicationService
   | ProjectFileService
   | ArtifactVisibilityService
@@ -1369,6 +1371,9 @@ export function createApplicationLayer(
   const pagePublicationLayer = PagePublicationService.layer.pipe(
     Layer.provideMerge(Layer.mergeAll(capabilityLayer, textLayer)),
   );
+  const pageMessageLayer = PageMessageService.layer.pipe(
+    Layer.provideMerge(Layer.mergeAll(capabilityLayer, dispatchLayer)),
+  );
   const projectFileLayer = ProjectFileService.layer({
     readRange: readStoredRange,
   }).pipe(Layer.provideMerge(capabilityLayer));
@@ -1392,6 +1397,7 @@ export function createApplicationLayer(
     publicLinkAdministrationLayer,
     comparisonLayer,
     gitHistoryAccessLayer,
+    pageMessageLayer,
     pagePublicationLayer,
     projectFileLayer,
     projectGitHistoryLayer,

@@ -12,6 +12,7 @@ import {
 } from "@/page-runtime/protocol";
 import {PageWatches, type WatchSource} from "@/page-runtime/watches";
 import {saveDownload} from "@/page-runtime/downloads";
+import {sendAgentMessage} from "./page-agent-message.ts";
 import {type DeviceRequest, neededUses, useDevice} from "./page-device-requests.ts";
 import type {SendMotion} from "./page-motion.ts";
 import {publishFromPage, type PageVersion} from "./page-publication.ts";
@@ -45,11 +46,11 @@ const changePauseMilliseconds = 1_000;
 type LocalRequest =
   | DeviceRequest
   | Extract<PageRequest, {
-    operation: "comments.open" | "comments.propose" | "downloads.save" | "interface.open" | "publish.save";
+    operation: "agent.send" | "comments.open" | "comments.propose" | "downloads.save" | "interface.open" | "publish.save";
   }>;
 
 function isLocalRequest(request: PageRequest): request is LocalRequest {
-  return /^(?:comments|device|downloads|interface|publish)\./u.test(request.operation);
+  return /^(?:agent|comments|device|downloads|interface|publish)\./u.test(request.operation);
 }
 
 async function performLocally(
@@ -73,6 +74,9 @@ async function performLocally(
   if (request.operation === "comments.propose") {
     return actions.comments.propose(request.body, request.target ?? null);
   }
+  if (request.operation === "agent.send") {
+    return sendAgentMessage(artifact, actions.confirmations(), request.text);
+  }
   if (request.operation === "interface.open") {
     actions.openPanel(request.panel);
     return null;
@@ -87,12 +91,13 @@ async function performLocally(
 }
 
 function declaresRequest(
-  {comments, device, downloads, interface: panels, publish}: RuntimeCapabilities,
+  {comments, device, downloads, interface: panels, presence, publish}: RuntimeCapabilities,
   request: LocalRequest,
 ): boolean {
   if (request.operation === "comments.open" || request.operation === "comments.propose") {
     return comments !== undefined;
   }
+  if (request.operation === "agent.send") return presence?.agent === true;
   if (request.operation === "downloads.save") return downloads !== undefined;
   if (request.operation === "interface.open") return panels !== undefined;
   if (request.operation === "publish.save") return publish !== undefined;

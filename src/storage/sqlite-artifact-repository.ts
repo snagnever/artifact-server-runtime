@@ -149,6 +149,12 @@ import {
   uploadedFileCounterStatements,
   uploadedFileTableStatements,
 } from "./uploaded-file-schema.js";
+import {
+  agentDispatchContentStatements,
+  deliveredDispatchColumns,
+  dispatchContentColumns,
+  dispatchContentFromColumn,
+} from "./agent-dispatch-content.js";
 import {pagePresenceTableStatements} from "./page-presence-schema.js";
 import {actionByPageSql, publishedByPageStatement} from "./page-publication-schema.js";
 import {artifactTemplateTableStatements} from "./artifact-template-schema.js";
@@ -569,6 +575,7 @@ const agentDispatchRowSchema = z.object({
   agentId: z.string(),
   canceledAt: z.string().nullable(),
   claimedAt: z.string().nullable(),
+  contentJson: z.string().nullable(),
   createdAt: z.string(),
   deliveredAt: z.string().nullable(),
   failedAt: z.string().nullable(),
@@ -2085,6 +2092,10 @@ export class SqliteArtifactRepository implements
           .run(command.artifactId);
         this.#database
           .prepare("DELETE FROM artifact_collection_revisions WHERE artifact_id = ?")
+          .run(command.artifactId);
+        this.#database
+          .prepare(`DELETE FROM agent_dispatches
+            WHERE content_json ->> '$.artifactId' = ?`)
           .run(command.artifactId);
         this.#database
           .prepare("DELETE FROM artifact_presence WHERE artifact_id = ?")
@@ -4348,6 +4359,7 @@ export class SqliteArtifactRepository implements
     return Promise.resolve().then(() =>
       this.#transaction(() => {
         const threadIdsJson = JSON.stringify(command.threadIds);
+        const [kind, contentJson] = dispatchContentColumns(command.content);
         const replayed = this.#readIdempotentDispatchRowOrNull(
           command.installationId,
           command.projectId,
@@ -4357,6 +4369,7 @@ export class SqliteArtifactRepository implements
           if (
             replayed.agentId !== command.agentId ||
             replayed.threadIdsJson !== threadIdsJson ||
+            replayed.contentJson !== contentJson ||
             replayed.note !== command.note
           ) {
             throw new IdempotencyConflict({
@@ -4413,10 +4426,11 @@ export class SqliteArtifactRepository implements
               sender_principal_kind, sender_display_name,
               sender_authorized_by_principal_id, idempotency_key,
               claimed_at, lease_expires_at, delivered_at, addressed_at,
-              failed_at, failure_reason, canceled_at, created_at, updated_at
+              failed_at, failure_reason, canceled_at, created_at, updated_at,
+              kind, content_json
             ) VALUES (
               ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?,
-              NULL, NULL, NULL, NULL, NULL, NULL, NULL, ?, ?
+              NULL, NULL, NULL, NULL, NULL, NULL, NULL, ?, ?, ?, ?
             )`,
           )
           .run(
@@ -4434,6 +4448,8 @@ export class SqliteArtifactRepository implements
             command.idempotencyKey,
             command.createdAt,
             command.createdAt,
+            kind,
+            contentJson,
           );
         // The marker moves the thread off the default listings, so it counts
         // as a thread edit: an incremental `since` poller must see it leave.
@@ -4581,10 +4597,10 @@ export class SqliteArtifactRepository implements
         this.#database
           .prepare(
             `UPDATE agent_dispatches
-             SET state = 'delivered', delivered_at = ?, updated_at = ?
+             SET state = ?, addressed_at = ?, delivered_at = ?, updated_at = ?
              WHERE id = ? AND state = 'claimed'`,
           )
-          .run(command.deliveredAt, command.deliveredAt, row.id);
+          .run(...deliveredDispatchColumns(row.contentJson, command.deliveredAt), command.deliveredAt, command.deliveredAt, row.id);
         return agentDispatchFromRow(
           this.#readDispatchRow(command.installationId, row.id),
         );
@@ -4669,6 +4685,7 @@ export class SqliteArtifactRepository implements
              WHERE d.installation_id = ? AND d.project_id = ?
                AND (? IS NULL OR d.state = ?)
                AND (? IS NULL OR d.agent_id = ?)
+               AND (? IS NULL OR d.kind = ?)
                AND (
                  ? IS NULL
                  OR d.created_at < ?
@@ -4684,6 +4701,8 @@ export class SqliteArtifactRepository implements
             command.state,
             command.agentId,
             command.agentId,
+            command.kind,
+            command.kind,
             cursorCreatedAt,
             cursorCreatedAt,
             cursorCreatedAt,
@@ -5162,6 +5181,9 @@ export class SqliteArtifactRepository implements
       CREATE INDEX IF NOT EXISTS agent_dispatches_project_created
         ON agent_dispatches (project_id, created_at DESC, id DESC);
     `);
+    if (!this.#tableColumns("agent_dispatches").includes("content_json")) {
+      this.#database.exec(agentDispatchContentStatements.join(";\n"));
+    }
     if (!this.#tableColumns("comment_threads").includes("dispatch_id")) {
       this.#database.exec(
         "ALTER TABLE comment_threads ADD COLUMN dispatch_id TEXT REFERENCES agent_dispatches(id)",
@@ -6142,6 +6164,7 @@ export class SqliteArtifactRepository implements
       | "artifact_runtime"
       | "artifact_visitors"
       | "artifacts"
+      | "agent_dispatches"
       | "comment_threads"
       | "content_bootstraps"
       | "content_sessions"
@@ -6444,6 +6467,7 @@ const agentDispatchColumns = `SELECT
     d.agent_id AS agentId,
     d.agent_display_name AS agentDisplayName,
     d.thread_ids_json AS threadIdsJson,
+    d.content_json AS contentJson,
     d.note AS note,
     d.state AS state,
     d.sender_principal_id AS senderPrincipalId,
@@ -6605,6 +6629,7 @@ function agentDispatchFromRow(
       principalKind: row.senderPrincipalKind,
     },
     state: row.state,
+    content: dispatchContentFromColumn(row.contentJson),
     threadIds: threadIdsSchema.parse(JSON.parse(row.threadIdsJson)),
     updatedAt: row.updatedAt,
   };

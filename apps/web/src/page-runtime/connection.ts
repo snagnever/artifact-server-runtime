@@ -7,6 +7,7 @@ import {
   maximumOpenRequests,
   maximumProposedCharacters,
   maximumRecordingSeconds,
+  maximumAgentMessageCharacters,
   maximumPublicationFiles,
   maximumPublicationRequestBytes,
   maximumRequestBytes,
@@ -198,6 +199,11 @@ const pageRequestSchema = z.discriminatedUnion("operation", [
     id: requestIdSchema,
     operation: z.literal("presence.set"),
     state: z.record(z.string(), documentValue),
+  }).strict(),
+  z.object({
+    id: requestIdSchema,
+    operation: z.literal("agent.send"),
+    text: z.string().trim().min(1).max(maximumAgentMessageCharacters),
   }).strict(),
   z.object({
     id: requestIdSchema,

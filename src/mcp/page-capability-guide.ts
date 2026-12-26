@@ -71,7 +71,7 @@ const guides = {
   },
   presence: {
     declaration:
-      '"presence": {"topics": ["cursor"]}. topics names the events that the page sends, at most 20. Leave it out if the page only shows who has it open. Add "profile": {} to also get the names of the people.',
+      '"presence": {"topics": ["cursor"]}. topics names the events that the page sends, at most 20. Leave it out if the page only shows who has it open. Add "agent": true if the page also sends messages to an agent. Add "profile": {} to also get the names of the people.',
     interface: [
       "const stop = window.artifactServer.presence.watch(callback, onError) calls callback with an array of {visitorId, name, state} immediately and after each change. It has the person who uses the page too. name is present only with the profile capability. state is {} until a page sets it.",
       "await window.artifactServer.presence.set(state) replaces the state of the person, for example {\"editing\": \"title\"}. state is a JSON object of at most 1 KiB. A person who has the page open two times has one entry, and the last state applies. So do not set an empty state when the page starts: it erases the state of the other tab.",
@@ -80,7 +80,9 @@ const guides = {
       "Changes and events arrive after 1 to 2 seconds. An event can be lost, and a page that opens later does not get it, so store in a document each thing that must stay.",
       "A person appears after the first call of presence.watch, presence.set, or events.on, and disappears at most 30 seconds after the page closes, the browser tab is hidden, or the person loses the access. When the tab is visible again, the person returns with the last state that this page set.",
       "Use the state for something that lasts, such as a raised hand, because each person who opens the page later gets it too. Use an event for something that happens one time, such as a signal to look at a line.",
-      "The public viewer has no presence and no events.",
+      "With \"agent\": true, await window.artifactServer.agent.send({text}) proposes a message of at most 2,000 characters. Review shows the complete text, and the person selects one of the connected agents and sends it. It then returns {sent: true}. It fails with declined if the person refuses, and with unavailable if no agent is connected. An agent without a live connection counts as connected only in the 90 seconds after its last list or claim call of dispatch_inbox, so show a clear message for unavailable. The page gets no answer: ask the agent in the text to publish a new version, write a document, or reply to a comment.",
+      "An agent gets this message from dispatch_inbox as an item of the kind page_message.",
+      "The public viewer has no presence, no events, and no messages to an agent.",
     ],
   },
   comments: {

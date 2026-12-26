@@ -4,6 +4,7 @@ import {DatabaseSync} from "node:sqlite";
 import {expect, type FrameLocator, type Page, test} from "@playwright/test";
 import {z} from "zod";
 
+import type {RequestBody} from "../support/restricted-access.js";
 import {startTestServer} from "../support/runtime-harness.js";
 import {
   type BrowserFixture,
@@ -28,8 +29,9 @@ const board = htmlPage("index.html", `
   <button type="button" id="other">Other topic</button>
   <button type="button" id="large">Large state</button>
   <button type="button" id="stop">Stop</button>
+  <button type="button" id="ask">Ask an agent</button>
   <script>
-    const {events, presence} = window.artifactServer;
+    const {agent, events, presence} = window.artifactServer;
     const show = (id, text) => { document.getElementById(id).textContent = text; };
     const ended = ({code}) => show("ended", "Ended: " + code);
     const stop = presence.watch((people) => {
@@ -46,6 +48,10 @@ const board = htmlPage("index.html", `
       show("result", text);
     };
     const actions = {
+      ask: () => answer(async () => {
+        const result = await agent.send({text: "Make the title blue.\\nThen publish it."});
+        if (JSON.stringify(result) !== '{"sent":true}') throw {code: "unexpected"};
+      }),
       large: () => answer(() => presence.set({text: "x".repeat(1024)})),
       many: () => answer(async () => {
         const calls = Array.from({length: 61}, (_, index) =>
@@ -66,6 +72,10 @@ const board = htmlPage("index.html", `
     }
   </script>`);
 
+const inboxSchema = z.object({
+  claimed: z.json().nullable(),
+  inbox: z.array(z.json()).nullable(),
+}).loose();
 const runtimeSchema = z.object({declarationHash: z.string()}).loose();
 
 const allow = (page: Page) =>
@@ -85,13 +95,18 @@ test.describe("Presence and events of a page", () => {
 
   test.afterEach(() => stopBrowserFixture(fixture));
 
-  test("RTM-020-B: two browsers on two servers show each other with their states and exchange an event", async ({browser}) => {
+  test("RTM-020-B: two browsers on two servers show each other with their states and exchange an event, and a message that the person confirms arrives in the mailbox of an agent", async ({browser}) => {
     const {installation, page} = fixture;
     await pages.signIn("Ana", "ana@example.test");
-    const published = await pages.publish([board], declaration);
+    const published = await pages.publish([board], {
+      capabilities: {presence: {agent: true, topics: ["wave"]}, profile: {}},
+      version: 2,
+    });
     const ana = await pages.open(published);
-    await expect(page.getByRole("region", {name: "Data request"}))
+    const request = page.getByRole("region", {name: "Data request"});
+    await expect(request)
       .toContainText("Other people who allowed this page can see that you have it open");
+    await expect(request).toContainText("Messages to an agent");
     await allow(page);
     await expect(ana.locator("#people")).toHaveText("Ana");
 
@@ -124,6 +139,31 @@ test.describe("Presence and events of a page", () => {
       await act(bruno, "Wave");
       await expect(ana.getByRole("listitem")).toHaveCount(2);
       await expect(ana.locator("#people")).toHaveText("Ana with pen, Bruno");
+
+      await act(ana, "Ask an agent");
+      await expect(ana.locator("#result")).toHaveText("unavailable");
+      const robot = await pages.client.issueKey(null, "Robot");
+      const inbox = async (toolArguments: RequestBody) =>
+        inboxSchema.parse(
+          (await pages.client.mcp(robot, "dispatch_inbox", toolArguments)).structured,
+        );
+      await inbox({agentName: "Robot", operation: "list"});
+      const question = page.getByRole("region", {name: "Confirmation"});
+      await act(ana, "Ask an agent");
+      await expect(question).toContainText("Make the title blue.");
+      await question.getByRole("button", {name: "Don’t send"}).click();
+      await expect(ana.locator("#result")).toHaveText("declined");
+      await act(ana, "Ask an agent");
+      await expect(question.getByRole("combobox", {name: "Agent"})).toContainText("Robot");
+      expect((await inbox({operation: "list"})).inbox).toEqual([]);
+      await question.getByRole("button", {name: "Send message"}).click();
+      await expect(ana.locator("#result")).toHaveText("done");
+      expect((await inbox({operation: "claim"})).claimed).toMatchObject({
+        artifactId: published.artifact.id,
+        kind: "page_message",
+        senderDisplayName: "Ana",
+        text: "Make the title blue.\nThen publish it.",
+      });
     } finally {
       await context.close();
       await secondServer.stop();

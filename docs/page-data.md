@@ -265,6 +265,19 @@ await events.send("wave", {text: "Hello"});
 - A person appears after the page first calls `presence.watch`, `presence.set`, or `events.on`. The person disappears at most 30 seconds after the page closes, the browser tab is hidden, or the access ends. When the tab is visible again, the person returns with the last state that this page set.
 - `presence.watch` and `events.on` return a function that ends them. Both take `onError` as the last parameter, as [`watch`](#show-the-changes-of-other-people) does.
 
+### Messages to an agent
+
+With `"presence": {"agent": true}`, a page proposes a message to an agent:
+
+```js
+await window.artifactServer.agent.send({text: "Publish the list with the new prices."});
+```
+
+- The text has at most 2,000 characters. Review shows the complete text. The person selects one of the connected agents and sends the message, or refuses it.
+- The result is `{sent: true}`. The call fails with `declined` if the person refuses, and with `unavailable` if no agent is connected.
+- The page does not learn the name of the agent and gets no answer. Ask the agent in the text to do something that the person can see, such as a new version, a document, or a reply to a comment.
+- The agent gets the message from its mailbox. See [Messages from a page](mcp.md#messages-from-a-page).
+
 ### Files of other artifacts
 
 With `"projectFiles": {"artifacts": ["art_example"]}`, a page reads the current files of up to 20 other artifacts of the same project:

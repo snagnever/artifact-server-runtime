@@ -28,7 +28,7 @@ describe("tool-result nudge composition", () => {
       activeBundle: {dispatchId: "dsp_active"},
       queuedBundles: 2,
       settledBundle: {dispatchId: "dsp_settled", threadCount: 3},
-    })).toContain("2 review bundles are queued");
+    })).toContain("2 items are queued");
     expect(composeToolResultNudge({
       activeBundle: {dispatchId: "dsp_active"},
       queuedBundles: 0,
