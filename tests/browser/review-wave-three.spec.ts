@@ -10,7 +10,7 @@ import {
 import {createReplyOverApi, createThreadOverApi} from "./comment-api.js";
 
 test.describe("Artifact Server Review wave three", () => {
-  test("ART-010-B ART-010-F: Make current confirms, handles pointer conflicts, and preserves the exact review", async ({browser}) => {
+  test("ART-010-B ART-010-F: Use this version confirms, handles pointer conflicts, and preserves the exact review", async ({browser}) => {
     const fixture = await startBrowserFixture(browser);
     try {
       const first = await publishNew(fixture.server, fixture.installation, {
@@ -37,12 +37,12 @@ test.describe("Artifact Server Review wave three", () => {
 
       await fixture.page.getByRole("tab", {name: /History/u}).click();
       const firstRow = fixture.page.locator(".as-version-list li").filter({hasText: "Version 1"});
-      await firstRow.getByRole("button", {name: "Make current"}).click();
+      await firstRow.getByRole("button", {name: "Use this version"}).click();
       const confirmation = fixture.page.getByRole("dialog", {
-        name: "Make Version 1 current?",
+        name: "Use Version 1 as the current version?",
       });
-      await expect(confirmation).toContainText("No saved version is changed or duplicated.");
-      await confirmation.getByRole("button", {name: "Make current"}).click();
+      await expect(confirmation).toContainText("Nothing is deleted.");
+      await confirmation.getByRole("button", {name: "Use this version"}).click();
       await expect(firstRow.getByText("current", {exact: true})).toBeVisible();
       await expect(preview.getByRole("heading", {name: "Historical review stays open"}))
         .toBeVisible();
@@ -50,16 +50,16 @@ test.describe("Artifact Server Review wave three", () => {
         .toBe(first.body.version.id);
 
       const secondRow = fixture.page.locator(".as-version-list li").filter({hasText: "Version 2"});
-      await secondRow.getByRole("button", {name: "Make current"}).click();
+      await secondRow.getByRole("button", {name: "Use this version"}).click();
       const third = await publishVersion(fixture.server, fixture.installation, {
         artifactId: first.body.artifact.id,
         content: "<!doctype html><html lang=\"en\"><h1>Concurrent version</h1></html>",
         expectedCurrentVersionId: first.body.version.id,
         idempotencyKey: "review-make-current-v3",
       });
-      await fixture.page.getByRole("dialog", {name: "Make Version 2 current?"})
-        .getByRole("button", {name: "Make current"}).click();
-      await expect(fixture.page.getByRole("dialog", {name: "Make Version 2 current?"}))
+      await fixture.page.getByRole("dialog", {name: "Use Version 2 as the current version?"})
+        .getByRole("button", {name: "Use this version"}).click();
+      await expect(fixture.page.getByRole("dialog", {name: "Use Version 2 as the current version?"}))
         .toHaveCount(0);
       await expect(fixture.page.getByText(/current version changed/u)).toBeVisible();
       await expect(preview.getByRole("heading", {name: "Historical review stays open"}))

@@ -86,6 +86,7 @@ test.describe("Uploaded files of a page", () => {
     const published = await pages.publish([albumPage], declaration, "public_link");
     const preview = await pages.open(published);
     const request = page.getByRole("region", {name: "Data request"});
+    await request.getByRole("button", {name: "See details"}).click();
     await expect(request).toContainText("Files in this artifact");
     await expect(request).toContainText("Everyone who can open the artifact can open these files.");
     await request.getByRole("button", {exact: true, name: "Allow"}).click();

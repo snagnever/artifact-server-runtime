@@ -86,6 +86,7 @@ test.describe("Questions of a page to an agent", () => {
     result = preview.locator("#result");
     confirmation = page.getByRole("region", {name: "Confirmation"});
     const request = page.getByRole("region", {name: "Data request"});
+    await request.getByRole("button", {name: "See details"}).click();
     await expect(request).toContainText("Questions to your agent");
     await request.getByRole("button", {exact: true, name: "Allow"}).click();
   });

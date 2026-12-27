@@ -51,6 +51,7 @@ test.describe("Page capabilities in Review", () => {
     let preview = await pages.open(published);
     await expect(preview.locator("#names")).toHaveText("[]");
     await expect(request).toContainText("This page wants to use stored data");
+    await request.getByRole("button", {name: "See details"}).click();
     await expect(request).toContainText("not your name or email address");
     await allow.click();
     await expect(preview.locator("#who")).toContainText("vis_");
@@ -65,6 +66,7 @@ test.describe("Page capabilities in Review", () => {
     preview = await pages.open(published);
     await expect(preview.locator("#names")).toHaveText('["profile"]');
     await expect(request).toContainText("This page asks for your permission");
+    await request.getByRole("button", {name: "See details"}).click();
     await expect(request).toContainText("Your name and role");
     await expect(request.getByLabel("Also give the page my email address")).not.toBeChecked();
     await expect(request).not.toContainText("not your name or email address");
@@ -133,6 +135,7 @@ test.describe("Page capabilities in Review", () => {
     const openInspector = page.getByRole("button", {name: "Open inspector"});
     if (await openInspector.isVisible()) await openInspector.click();
     await page.getByRole("tab", {name: "Details"}).click();
+    await page.getByRole("button", {name: "See and change"}).click();
     const share = page.getByLabel("Give the page my email address");
     await expect(share).toBeChecked();
     await share.click();

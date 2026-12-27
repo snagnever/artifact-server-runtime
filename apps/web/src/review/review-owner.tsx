@@ -7,7 +7,7 @@ import {
   type InstallationMember,
   type Principal,
 } from "@/api/client";
-import {isDirectAdministrator} from "./artifact-ownership.ts";
+import {isDirectAdministrator, localAgentId, localAgentName} from "./artifact-ownership.ts";
 
 /**
  * The owner of one artifact, for the Details inspector. Administrators see the
@@ -61,7 +61,9 @@ export function ArtifactOwner({
       ? "You"
       : !administrator
         ? "Another member"
-        : ownerMember?.displayName ?? ownerId;
+        : ownerId === localAgentId
+          ? localAgentName
+          : ownerMember?.displayName ?? ownerId;
   const showsId = ownerName === ownerId;
 
   return (

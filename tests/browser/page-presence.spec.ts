@@ -118,6 +118,7 @@ test.describe("Presence and events of a page", () => {
     });
     const ana = await pages.open(published);
     const request = page.getByRole("region", {name: "Data request"});
+    await request.getByRole("button", {name: "See details"}).click();
     await expect(request)
       .toContainText("Other people who allowed this page can see that you have it open");
     await expect(request).toContainText("Messages to an agent");

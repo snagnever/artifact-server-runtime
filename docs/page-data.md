@@ -27,7 +27,7 @@ For a complete page, see the [poll example](../skills/artifact-server/assets/pol
    }
    ```
 
-4. Open the artifact in Review. Review asks each person one time whether the page can use the data.
+4. Open the artifact in Review. Review asks each person one time whether the page can use the data. The question has one line for each thing, and **See details** has the rule of each collection.
 
 The script works in Review and in the public viewer. In a raw version link, each request fails with `unavailable`. Do not publish the page with `reviewMode` `annotate` if people must use its controls immediately. See [Review mode](./review-mode.md).
 
@@ -500,7 +500,7 @@ A failed promise has an error with one of these codes in `code`:
 
 | Code | Cause |
 | --- | --- |
-| `consent_required` | The person did not allow the data. The person can change the answer in **Details**. In the full-screen view, the person opens **More** and selects **Page permission**. |
+| `consent_required` | The person did not allow the data. The person can change the answer in **Details**, with **See and change**. In the full-screen view, the person opens **More** and selects **Page permission**. |
 | `declined` | The person refused the confirmation, or refused the last 3 confirmations. |
 | `unavailable` | The page is not in Review or in the public viewer, the artifact has no declaration, the preview in Review opened another page, or the artifact is not available any more. |
 | `not_declared` | The declaration does not name the collection, the personal area, the capability, or the topic. |

@@ -123,7 +123,7 @@ export function DetailsInspector({
         </InspectorSection>
       </AdvancedSection>
       {canManage ? (
-        <InspectorSection title="Danger zone">
+        <InspectorSection title="Delete">
           <TombstoneArtifactControl artifact={details.artifact} onConfirm={onTombstone} />
         </InspectorSection>
       ) : null}
@@ -286,7 +286,7 @@ function TombstoneArtifactControl({
         <Dialog.Popup className="as-confirm-dialog">
           <Dialog.Title>Delete {artifact.name}?</Dialog.Title>
           <Dialog.Description>
-            This removes the artifact from normal use but retains its immutable version records. Type the artifact name to confirm.
+            People can no longer open the artifact, and its links stop. The server keeps a record of its versions. Type the artifact name to confirm.
           </Dialog.Description>
           <label>
             <span className="as-visually-hidden">Artifact name</span>

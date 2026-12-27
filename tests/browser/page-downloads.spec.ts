@@ -86,6 +86,7 @@ test.describe("Files and panels of a page", () => {
 
     await click("Save text");
     const request = page.getByRole("region", {name: "Data request"});
+    await request.getByRole("button", {name: "See details"}).click();
     await expect(request).toContainText("You confirm each file before it is saved");
     await expect(request).toContainText("It hides the Review buttons for some of them");
     await expect(confirmation).toHaveCount(0);

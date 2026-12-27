@@ -168,7 +168,7 @@ The public viewer reads `GET /api/v1/public/artifacts/:artifactId/data/changes?a
 - Version 1 declarations stay valid, with the same meaning and the same hash.
 - In version 2, `data` and `capabilities` are optional. The stored declaration states each default. An absent capability is not available to the page.
 - The server refuses a capability that it does not implement. `artifact_capabilities` lists the available ones in `artifactRuntime.capabilities`.
-- Review lists each capability in the consent request, in words that describe its effect.
+- Review lists each capability in the consent request, one line for each, in words that describe its effect. **See details** in the request shows the complete rules, with the name of each collection.
 - The page reads the available names from `window.artifactServer.capabilities()`. A call of another capability fails with `not_declared`.
 - Each capability call goes through the port of the page. Review does the work and uses the session of the person. The server checks each route again.
 

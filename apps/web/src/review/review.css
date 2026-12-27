@@ -2084,6 +2084,43 @@ select:focus-visible {
   padding: 0;
 }
 
+.as-page-data__brief {
+  color: var(--as-text);
+  display: grid;
+  gap: 0.375rem;
+  list-style: none;
+  margin: 0.5rem 0 0.75rem;
+  max-width: 65ch;
+  overflow-wrap: anywhere;
+  padding: 0;
+}
+
+.as-page-data__permissions li {
+  display: grid;
+  gap: 0.625rem;
+  grid-template-columns: 1.125rem minmax(0, 1fr);
+}
+
+/* The icon has the height of the first line of its text. */
+.as-page-data__permissions svg {
+  color: var(--as-subtle);
+  height: 1.45em;
+  width: 1.125rem;
+}
+
+.as-page-data__more {
+  background: transparent;
+  border: 0;
+  color: var(--as-subtle);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.8125rem;
+  margin-bottom: 0.75rem;
+  min-height: 2rem;
+  padding: 0;
+  text-decoration: underline;
+}
+
 .as-page-data__list strong {
   display: block;
   font-weight: 600;
@@ -2205,6 +2242,11 @@ select:focus-visible {
 
 .as-page-data__actions small {
   color: var(--as-subtle);
+  flex-basis: 100%;
+}
+
+.as-page-data__actions .as-page-data__more {
+  margin: 0 0 0 0.5rem;
 }
 
 .as-page-data .as-page-device__active {
@@ -2822,7 +2864,6 @@ select:focus-visible {
 }
 
 .as-comment-filter,
-.as-comments__tools .as-comments__sent,
 .as-comments__connect {
   align-items: center;
   background: transparent;
@@ -3301,9 +3342,34 @@ select:focus-visible {
   text-transform: none;
 }
 
-.as-comment-card__actions .as-send-to-agent,
-.as-comment-card__actions .as-send-to-agent__buttons,
-.as-comment-card__actions .as-send-to-agent__primary {
+.as-comment-options {
+  background: transparent;
+  border: 0;
+  color: var(--as-subtle);
+}
+
+.as-comment-options__popup {
+  background: var(--as-surface);
+  border-radius: 14px;
+  box-shadow: 0 6px 32px rgb(0 0 0 / 20%);
+  max-width: var(--available-width);
+  padding: 12px;
+}
+
+.as-comment-options__popup button {
+  border-radius: 0.5rem 0 0 0.5rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.as-comment-options__popup .as-send-to-agent__menu {
+  border-radius: 0 0.5rem 0.5rem 0;
+}
+
+.as-comment-options__popup .as-send-to-agent,
+.as-comment-options__popup .as-send-to-agent__buttons,
+.as-comment-options__popup .as-send-to-agent__primary {
   max-width: 100%;
   min-width: 0;
 }
