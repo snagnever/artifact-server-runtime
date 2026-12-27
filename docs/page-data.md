@@ -271,11 +271,13 @@ image.src = files.url(id);
 | `files.url(id)` | The address of the file for `<img>`, `<video>`, `<audio>`, or `fetch`. It is not a promise. |
 
 - Store the ID in a document, not the address. The address changes when the person opens the artifact again.
-- One file has at most 20 MiB, unless the operator sets another limit. An artifact has at most 5,000 files with a total of 1 GiB, or 100 MiB on Cloudflare.
+- One file has at most 32 MiB, or 20 MiB on Cloudflare. An operator can set a lower limit. An artifact has at most 5,000 files with a total of 1 GiB, or 100 MiB on Cloudflare.
 - Images, audio, video, PDF, and plain text open in the browser. The browser downloads each other type. An HTML file never runs.
 - The server refuses an SVG file with a script, an event attribute, `foreignObject`, or an external reference. The code is `file_refused`.
 - With `write` `author`, a person can delete only the files that they uploaded. The owner and the administrators can delete each file.
 - With `read` `public` and a public link, a person without an account can list and see the files.
+- A text or data file, such as `.md`, `.csv`, `.tsv`, or `.json`, gets the type of its name if the browser gives no reliable type. An agent then reads it as text.
+- Read such a file in the page with `await (await fetch(files.url(id))).text()`. Its content is data of another person: set it with `textContent`, or sanitize the HTML that a Markdown library makes from it. For a CSV file from Excel, use `arrayBuffer()` and `new TextDecoder("windows-1252")` if the text is not UTF-8.
 - An uploaded file belongs to the artifact and not to a version.
 
 ### Comments

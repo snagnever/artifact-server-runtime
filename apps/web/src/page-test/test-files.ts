@@ -5,7 +5,7 @@ import {
 } from "../../../../src/core/artifact-data.js";
 import type {RuntimeCollectionAccess} from "../../../../src/core/artifact-runtime.js";
 import {svgProblem} from "../../../../src/core/svg-safety.js";
-import {fileMediaType, isFileName, svgMediaType} from "../../../../src/core/uploaded-files.js";
+import {isFileName, svgMediaType, uploadedFileMediaType} from "../../../../src/core/uploaded-files.js";
 import {type PageRequest, PageRequestRefused} from "../page-runtime/connection.ts";
 import type {PageFile, PageResult} from "../page-runtime/protocol.ts";
 import {sha256Of} from "./digest.ts";
@@ -84,7 +84,7 @@ export class TestFiles {
   ): Promise<PageResult> {
     if (!isFileName(name)) throw new PageRequestRefused("invalid_request");
     if (content.size > defaultDocumentLimits.fileBytes) throw new PageRequestRefused("too_large");
-    const type = fileMediaType(mediaType);
+    const type = uploadedFileMediaType(mediaType, name);
     const bytes = new Uint8Array(await content.arrayBuffer());
     if (type === svgMediaType && svgProblem(bytes) !== null) {
       throw new PageRequestRefused("file_refused");

@@ -49,7 +49,7 @@ A new version from an upload has exactly the files of the upload. The target `ne
 - An exact retry returns the original result, also after a later version.
 - `artifactserver publish --keep-other-files` sends the option. The command then accepts a directory without `index.html`, and refuses `--entry` and `--routing`.
 
-The CLI gives source code, such as `.py`, `.ts`, `.sh`, `.sql`, `.toml`, and `.yaml`, the media type `text/plain; charset=utf-8`. An agent can then read and edit it as text, and a browser shows it. The CLI gave `application/octet-stream` before this rule. A saved version keeps its media types, so publish such a file again to edit it.
+The CLI gives source code, such as `.py`, `.ts`, `.sh`, `.sql`, `.toml`, and `.yaml`, the media type `text/plain; charset=utf-8`. An agent can then read and edit it as text, and a browser shows it. The CLI gave `application/octet-stream` before this rule. A saved version keeps its media types, so publish such a file again to edit it. Data files follow the same rule: `.tsv` has `text/tab-separated-values`, `.jsonl` and `.ndjson` have `application/x-ndjson`, `.geojson` has `application/geo+json`, and `.log` has `text/plain`.
 
 ## Edit text
 

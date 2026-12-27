@@ -4630,7 +4630,7 @@ requirements:
 
   - id: SCP-002
     kind: exclusion
-    behavior: The first release has no custom PDF or office viewer, media conversion, adaptive streaming, thumbnailing, transcription, ZIP browsing, server-side document or Markdown conversion, standalone source-file highlighting, or binary-media comparison engine. Review renders declared Markdown in the browser (MDV-001). Speech recognition and reading aloud use the browser of the person, and the server receives no audio (RTM-016, RTM-024).
+    behavior: The first release has no custom PDF or office viewer, media conversion, adaptive streaming, thumbnailing, transcription, ZIP browsing, server-side document or Markdown conversion, standalone source-file highlighting, or binary-media comparison engine. Review renders declared Markdown (MDV-001) and declared data files (PRV-007) in the browser. Speech recognition and reading aloud use the browser of the person, and the server receives no audio (RTM-016, RTM-024).
     owner: product-core
     source: {file: artifact-server-product-spec.html, anchor: scope}
     acceptance:
@@ -5337,6 +5337,20 @@ requirements:
     depends_on: [ART-012, PRV-004, CMT-013]
     evidence: []
 
+  - id: PRV-007
+    kind: behavior
+    behavior: A declared CSV or TSV file opens in Review as a table with its original text, and a declared JSON file opens as its original text, without a conversion on the server.
+    owner: web-application
+    source: {file: media-preview-spec.md, anchor: conformance-requirements}
+    acceptance:
+      behavior: {id: PRV-007-B, description: "A CSV file with semicolons, decimal commas, and a line break in a value and a TSV file open as tables, the source has the exact text, and a JSON file with a long number and a file of JSON lines open as exact text."}
+      failure: {id: PRV-007-F, description: "Markup and a script address in a value stay text; a file above 1 MiB shows its first part and says so; a Windows-1252 file is readable with a notice; and a binary file, an empty file, and a CSV name with another declared type reach an explicit state."}
+    deployments: *all
+    status: implementing
+    proof_gap: PRV-007-B and PRV-007-F pass in Chromium against a local server. Other browsers and live deployments have no evidence.
+    depends_on: [PRV-004, PRV-005, CMT-013]
+    evidence: []
+
   - id: MDV-001
     kind: behavior
     behavior: A declared text/markdown entry opens in Review with a formatted Preview and its exact original Source, chosen by the declared media type alone, while download returns the original bytes.
@@ -5886,7 +5900,7 @@ requirements:
     owner: artifact-runtime
     source: {file: artifact-runtime-capabilities-spec.md, anchor: conformance}
     acceptance:
-      behavior: {id: RTM-017-B, description: "A person uploads an image that appears after a reload, and an agent uploads, lists, reads, copies, and deletes files."}
+      behavior: {id: RTM-017-B, description: "A person uploads an image and a Markdown file that the page shows after a reload, and an agent uploads, lists, reads, copies, and deletes files."}
       failure: {id: RTM-017-F, description: "An SVG file with a script or an external reference, a file above a limit, and a write without access are refused; an HTML file never runs; and a deleted file is not available at its earlier address."}
     deployments: *all
     status: implementing
@@ -6144,4 +6158,18 @@ requirements:
     status: implementing
     proof_gap: RTM-036-B and RTM-036-F pass against a local server with SQLite, and the table passes in Chromium. The other databases use the same ports, and live deployments have no evidence.
     depends_on: [RTM-002, RTM-004]
+    evidence: []
+
+  - id: RTM-037
+    kind: behavior
+    behavior: An uploaded data file without a reliable declared type gets the text type of its name, so that an agent reads it as text.
+    owner: artifact-runtime
+    source: {file: artifact-runtime-capabilities-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: RTM-037-B, description: "A CSV file with the type of an Excel file, and TSV, JSON lines, GeoJSON, Markdown, and text files without a type, get their text types, and file_read returns them as utf8 for an upload of a person and of an agent."}
+      failure: {id: RTM-037-F, description: "The names of HTML, SVG, JavaScript, Excel, and unknown files give no type and the content host only downloads them; a declared type stays; and a CSV file that is not UTF-8 keeps its exact bytes as base64."}
+    deployments: *all
+    status: implementing
+    proof_gap: RTM-037-B and RTM-037-F pass on a local installation with SQLite, over HTTP and MCP. Live deployments have no evidence.
+    depends_on: [RTM-017]
     evidence: []

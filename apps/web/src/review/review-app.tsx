@@ -53,6 +53,7 @@ import {useArtifactCatalog} from "./use-artifact-catalog.ts";
 import {ArtifactMark} from "./artifact-mark.tsx";
 import {mayChangeRestriction} from "./artifact-ownership.ts";
 import {useReviewComments} from "./use-review-comments.ts";
+import {dataFileKind} from "./data-file-kind.ts";
 import {
   ReviewCommentsInspector,
   type ReviewCommentsInspectorHandle,
@@ -2222,7 +2223,7 @@ function reviewDocumentTitle(artifactName: string | null, projectName: string | 
 function reviewPreviewKind(
   version: ArtifactVersion | null,
   selectedPath: string | null,
-): "html" | "markdown" | "media" | "other" {
+): "data" | "html" | "markdown" | "media" | "other" {
   if (version === null) return "other";
   const path = selectedPath ?? version.manifest.entryPath;
   const mediaType = version.manifest.entries
@@ -2235,5 +2236,6 @@ function reviewPreviewKind(
   if (mediaType?.startsWith("image/") || mediaType?.startsWith("video/")) {
     return "media";
   }
+  if (mediaType !== undefined && dataFileKind(mediaType) !== null) return "data";
   return "other";
 }

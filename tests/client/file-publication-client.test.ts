@@ -300,6 +300,8 @@ describe("file publication client", () => {
       mediaTypeForPath("movie.mp4"),
       mediaTypeForPath("generator/build.py"),
       mediaTypeForPath("generator/build.ts"),
+      mediaTypeForPath("data/sales.tsv"),
+      mediaTypeForPath("data/events.jsonl"),
       mediaTypeForPath("unknown.custom"),
     ]).toEqual([
       "text/html; charset=utf-8",
@@ -307,6 +309,8 @@ describe("file publication client", () => {
       "video/mp4",
       "text/plain; charset=utf-8",
       "text/plain; charset=utf-8",
+      "text/tab-separated-values; charset=utf-8",
+      "application/x-ndjson; charset=utf-8",
       "application/octet-stream",
     ]);
   });

@@ -213,7 +213,7 @@ describe("uploaded files over HTTP, content hosts, and MCP", () => {
     expect(await Promise.all(unsafe.map((content) =>
       refusal(send(person, "a.svg", "image/svg+xml", textBytes(content)))
     ))).toEqual([[422, "FILE_REFUSED"], [422, "FILE_REFUSED"]]);
-    const large = new Uint8Array(20 * 1024 * 1024 + 1);
+    const large = new Uint8Array(32 * 1024 * 1024 + 1);
     expect(await refusal(send(person, "large.bin", "", large)))
       .toEqual([413, "FILE_TOO_LARGE"]);
     expect(await list(person)).toEqual([]);
@@ -259,6 +259,92 @@ describe("uploaded files over HTTP, content hosts, and MCP", () => {
     expect(await removed.json()).toEqual({existed: true});
     expect((await open(host, html.id)).status).toBe(404);
     expect(await list(person)).toHaveLength(2);
+  });
+
+  describe("data files", () => {
+    let person: BrowserActor;
+    let agent: KeyActor;
+
+    beforeEach(async () => {
+      await setDeclaration("member", "author");
+      person = await accept(ben);
+      agent = await client.issueKey(null, "Agent", ["artifact:read", "artifact-data:write"]);
+    });
+
+    const read = async (file: UploadedFile) => {
+      const {structured} = await client.mcp(agent, "file_read", {
+        artifactId: artifact.id,
+        fileId: file.id,
+      });
+      return z.object({content: z.string(), encoding: z.string()}).loose().parse(structured);
+    };
+
+    test("RTM-037-B: an agent reads a data file as text when the browser gives no reliable type", async () => {
+      const results = await Promise.all(([
+        ["sales.csv", "application/vnd.ms-excel", "text/csv"],
+        ["sales.TSV", "", "text/tab-separated-values"],
+        ["events.jsonl", "", "application/x-ndjson"],
+        ["map.geojson", "application/octet-stream", "application/geo+json"],
+        ["settings.yaml", "application/yaml", "application/yaml"],
+        ["prices.json", "application/json", "application/json"],
+        ["notes.md", "", "text/markdown"],
+        ["notes.markdown", "text/markdown", "text/markdown"],
+        ["readme.txt", "", "text/plain"],
+      ] as const).map(async ([name, declared, stored]) => {
+        const file = await upload(person, name, declared, textBytes("São Paulo\t1\n"));
+        const {content, encoding} = await read(file);
+        return {actual: [name, file.mediaType, encoding, content], stored};
+      }));
+      expect(results.map(({actual}) => actual)).toEqual(results.map(({actual: [name], stored}) =>
+        [name, stored, "utf8", "São Paulo\t1\n"]
+      ));
+      const planned = planSchema.parse((await client.mcp(agent, "file_upload", {
+        artifactId: artifact.id,
+        mediaType: "application/octet-stream",
+        name: "agent.tsv",
+        sha256: fingerprint(textBytes("a\tb\n")),
+        size: 4,
+      })).structured);
+      const sent = await fetch(planned.uploadUrl, {
+        body: textBytes("a\tb\n"),
+        headers: {Authorization: `Bearer ${planned.uploadGrant.token}`},
+        method: "PUT",
+      });
+      expect(fileSchema.parse(await sent.json()).mediaType).toBe("text/tab-separated-values");
+    });
+
+    test("RTM-037-F: a name gives no type that can run code, and a file that is not UTF-8 keeps its bytes", async () => {
+      const host = await lease(person);
+      const refusedTypes = await Promise.all(([
+        ["page.html", ""],
+        ["drawing.svg", ""],
+        ["code.js", ""],
+        ["book.xls", "application/vnd.ms-excel"],
+        ["data.parquet", ""],
+      ] as const).map(async ([name, declared]) => {
+        const file = await upload(person, name, declared, textBytes("<script>1</script>"));
+        const {headers} = await open(host, file.id);
+        return [
+          name,
+          file.mediaType,
+          headers.get("content-type"),
+          headers.get("content-disposition")?.split(";")[0],
+        ];
+      }));
+      const binary = "application/octet-stream";
+      expect(refusedTypes).toEqual([
+        ["page.html", binary, binary, "attachment"],
+        ["drawing.svg", binary, binary, "attachment"],
+        ["code.js", binary, binary, "attachment"],
+        ["book.xls", "application/vnd.ms-excel", binary, "attachment"],
+        ["data.parquet", binary, binary, "attachment"],
+      ]);
+      // A declared type stays, also if the name says something else.
+      expect((await upload(person, "photo.csv", "image/png", png)).mediaType).toBe("image/png");
+      const latin = Uint8Array.from(Buffer.from("São Paulo;1,5\n", "latin1"));
+      expect(await read(await upload(person, "latin.csv", "text/csv", latin)))
+        .toMatchObject({content: Buffer.from(latin).toString("base64"), encoding: "base64"});
+    });
   });
 
   test("RTM-017: a manager who uses the role of a member gets the rules of a member", async () => {

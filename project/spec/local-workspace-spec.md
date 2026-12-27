@@ -196,7 +196,7 @@ The first broader-preview slice is specified in [Image and video previews](./med
 
 The authenticated version-file route remains download-only. Native media uses a separate application-origin route that returns the manifest media type only to authenticated same-origin `image` or `video` subresource requests and rejects top-level document navigation. This corrects the earlier assumption that a browser subresource could render the version-file route despite its `application/octet-stream` and `attachment` response. `CMT-013` remains unchanged.
 
-Audio, PDF, and preformatted text presentation are follow-on preview slices, not part of `PRV-001` through `PRV-005`. Everything without an implemented browser-native presentation uses a typed fallback and never renders inline. Comments on non-HTML files keep the existing whole-file anchor. Deployments: all six.
+Data files (CSV, TSV, and JSON) have a preview (`PRV-007`). Audio, PDF, and other preformatted text presentation are follow-on preview slices. Everything without an implemented browser-native presentation uses a typed fallback and never renders inline. Comments on non-HTML files keep the existing whole-file anchor. Deployments: all six.
 
 ## 9. Security summary
 

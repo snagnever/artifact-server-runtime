@@ -142,16 +142,20 @@ export const defaultDocumentLimits: DocumentLimits = {
   documentBytes: 256 * 1024,
   installationBytes: 10 * 1024 ** 3,
   writesPerMinute: 300,
-  fileBytes: 20 * 1024 * 1024,
+  fileBytes: 32 * 1024 * 1024,
   files: 5_000,
   filesBytes: 1024 ** 3,
 };
 
-/** The default limits on Cloudflare, where one D1 database holds at most 10 GB. */
+/**
+ * The default limits on Cloudflare. One D1 database holds at most 10 GB, and a
+ * Worker has 128 MB of memory for all of its requests.
+ */
 export const cloudflareDocumentLimits: DocumentLimits = {
   ...defaultDocumentLimits,
   artifactBytes: 10 * 1024 * 1024,
   installationBytes: 250 * 1024 * 1024,
+  fileBytes: 20 * 1024 * 1024,
   filesBytes: 100 * 1024 * 1024,
 };
 

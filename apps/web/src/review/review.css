@@ -4507,8 +4507,70 @@ select:focus-visible {
   padding-top: 4.25rem;
 }
 
-.as-app[data-focus-mode="true"] .as-preview-panel__body[data-preview-kind="markdown"] {
+.as-app[data-focus-mode="true"] .as-preview-panel__body:is([data-preview-kind="markdown"], [data-preview-kind="data"]) {
   background: var(--as-surface);
+}
+
+/* A CSV or TSV file as a table, and a JSON file as its text. */
+.as-data-file__toolbar {
+  min-height: 2.4rem;
+  padding-bottom: 0.3rem;
+}
+
+.as-data-file__scroll {
+  height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.as-data-file__scroll:focus-visible {
+  outline: 2px solid var(--as-iris);
+  outline-offset: -2px;
+}
+
+.as-data-file__note {
+  color: var(--as-subtle);
+  font-size: 0.78rem;
+  left: 0;
+  margin: 0;
+  max-width: 80ch;
+  padding: 0.75rem 1rem 0;
+  position: sticky;
+}
+
+.as-data-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  color: var(--as-text);
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+  margin: 0.75rem 1rem 4rem;
+  width: max-content;
+}
+
+.as-data-table :is(td, th) {
+  border-bottom: 1px solid var(--as-border);
+  max-width: 40ch;
+  overflow-wrap: anywhere;
+  padding: 0.4rem 0.75rem;
+  text-align: left;
+  vertical-align: top;
+  white-space: pre-wrap;
+}
+
+.as-data-table thead th {
+  background: var(--as-surface);
+  font-weight: 650;
+  position: sticky;
+  top: 0;
+}
+
+.as-data-table tbody th {
+  color: var(--as-muted);
+  font-weight: 400;
+  text-align: right;
+  white-space: nowrap;
 }
 
 .as-artifact-frame[data-pending="true"] {

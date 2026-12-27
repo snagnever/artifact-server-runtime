@@ -1047,6 +1047,18 @@ async function requestText(path: string): Promise<string> {
   return await response.text();
 }
 
+/** Read a file, or only its first bytes if it is longer than the maximum. */
+async function requestFirstBytes(path: string, maximumBytes: number): Promise<Uint8Array> {
+  const response = await fetch(path, {
+    credentials: "same-origin",
+    headers: {Range: `bytes=0-${maximumBytes - 1}`},
+  });
+  notifySessionExpiry(response);
+  if (!response.ok) throw await parseFailure(response);
+  // A server can ignore the range and send the complete file.
+  return new Uint8Array(await response.arrayBuffer()).subarray(0, maximumBytes);
+}
+
 async function requestHead(path: string): Promise<void> {
   const response = await fetch(path, {
     credentials: "same-origin",
@@ -1477,6 +1489,16 @@ export const api = {
     versionId,
     path,
   )),
+  versionFileStart: (
+    projectId: string,
+    artifactId: string,
+    versionId: string,
+    path: string,
+    maximumBytes: number,
+  ) => requestFirstBytes(
+    versionAssetUrl("file", projectId, artifactId, versionId, path),
+    maximumBytes,
+  ),
   versionFileUrl: (
     projectId: string,
     artifactId: string,
