@@ -52,6 +52,13 @@ export async function localLogin(
   }
 }
 
+/** Select an item in the More menu of the full-screen view. */
+export async function chooseInMore(page: Page, name: string): Promise<void> {
+  await page.getByRole("toolbar", {name: "Artifact viewer controls"})
+    .getByRole("button", {name: "More"}).click();
+  await page.getByRole("dialog", {name: "Viewer options"}).getByRole("button", {name}).click();
+}
+
 export async function closeTopDialog(page: Page): Promise<void> {
   await page.keyboard.press("Escape");
 }

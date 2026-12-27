@@ -8,13 +8,14 @@ import {
   MutableClock,
   signInAdministrator,
 } from "../support/agent-dispatch.js";
-import {exactReviewLink, publishNew} from "../support/publishing.js";
+import {currentReviewLink, exactReviewLink, publishNew} from "../support/publishing.js";
 import {
   createTestInstallation,
   removeTestInstallation,
   startTestServer,
 } from "../support/runtime-harness.js";
 import {
+  chooseInMore,
   localLogin,
   startBrowserFixture,
   stopBrowserFixture,
@@ -137,7 +138,7 @@ test.describe("Review send-all", () => {
       const bar = page.getByRole("toolbar", {name: "Artifact viewer controls"});
       const allComments = bar.getByRole("button", {name: "Comments 101 open"});
       await expect(allComments).toContainText("99+");
-      await expect(bar.getByRole("button")).toHaveCount(5);
+      await expect(bar.getByRole("button")).toHaveCount(4);
       await Promise.all((await bar.getByRole("button").all()).map(async (button) => {
         await expect(button).toBeInViewport({ratio: 1});
       }));
@@ -145,7 +146,7 @@ test.describe("Review send-all", () => {
       await expect(page.getByRole("complementary", {name: "Comments"}).getByRole("article")).toHaveCount(101);
       await page.getByRole("button", {name: "Close comments"}).click();
       await expect(allComments).toHaveAttribute("aria-expanded", "false");
-      await bar.getByRole("button", {name: "Exit full screen"}).click();
+      await chooseInMore(page, "All artifacts");
       await page.setViewportSize({width: 1280, height: 720});
       const catalogRow = page.getByRole("button", {name: /Send all fixture.*101 comments across versions/u});
       await expect(catalogRow).toBeVisible();
@@ -355,7 +356,7 @@ test("SND-002-B SND-002-F: two same-name sessions require a folder choice, and a
     const other = await connectAgent(fixture, {key: "send-same-02", name: "coast", directory: "/field/west"});
     const owner = new ApiClient(fixture.server, fixture.installation.apiToken);
     const sends = async () => dispatchPageSchema.parse((await (await owner.listDispatches("prj_default")).json())).items;
-    const url = new URL(body.links.review);
+    const url = new URL(currentReviewLink(body));
     url.searchParams.delete("view");
     await page.route("**/api/v1/agents", async (route) => {
       await gate.promise;
@@ -527,7 +528,7 @@ test("SND-001-F: retrying an interrupted send reuses the note and key only for t
       if (requests.length !== 2 && requests.length !== 3) return route.continue();
       return route.fulfill({status: 503, json: {error: {code: "TEMPORARILY_UNAVAILABLE", message: "Busy"}}});
     });
-    const url = new URL(body.links.review);
+    const url = new URL(currentReviewLink(body));
     url.searchParams.delete("view");
     await page.goto(url.href);
     await expect(page.getByRole("button", {name: "Send all open (101) to studio"})).toBeEnabled();

@@ -1,4 +1,4 @@
-import {expect, test} from "@playwright/test";
+import {expect, test, type Page} from "@playwright/test";
 import {z} from "zod";
 
 import {RestrictedAccessClient} from "../support/restricted-access.js";
@@ -26,13 +26,15 @@ test("VIS-002-B VIS-002-F ADM-005-F: an older Public links confirmation cannot w
     await editor.goto(new URL(address, server.baseUrl).href);
     await editor.getByRole("button", {name: "Share", exact: true}).tap();
     const share = editor.getByRole("dialog", {name: "Share artifact"});
-    await share.getByRole("button", {name: "Manage access"}).tap();
-    await expect(share.getByRole("radio")).toHaveCount(3);
-    await expect(share.getByRole("radio", {name: /Only me/u})).toHaveCount(0);
-    await share.getByRole("radio", {name: /^Only the owner/u}).check();
-    await share.getByRole("button", {name: "Save access for v1"}).tap();
-    await expect(share).toContainText("Restricted files");
-    await expect(share).toContainText("Only the owner and installation administrators can open this discussion.");
+    const access = share.getByRole("combobox", {name: "Who can open it"});
+    await expect(access.getByRole("option")).toHaveText([
+      "Only the owner", "Members of this server", "Anyone with the link",
+    ]);
+    await access.selectOption("Only the owner");
+    await share.getByRole("button", {name: "Save", exact: true}).tap();
+    await expect(share.getByText("Only the owner and the server administrators can open the link.")).toBeVisible();
+    await expect(share.getByRole("button", {name: "Copy link", exact: true})).toBeVisible();
+    await share.getByRole("button", {name: "Advanced"}).tap();
     await share.getByRole("button", {name: "Review with an agent"}).tap();
     await expect(share.getByRole("textbox", {name: "Review prompt"})).toHaveValue(/Service keys cannot read it/u);
     await expect(share).toBeInViewport();
@@ -55,6 +57,8 @@ test("VIS-002-B VIS-002-F ADM-005-F: an older Public links confirmation cannot w
   }
 });
 
+const accessOf = (page: Page) => page.getByRole("combobox", {name: "Who can open it"});
+
 test("VIS-002-B AUTH-004-F: the owner sees Only me and a stale Share cannot replace that choice", async ({browser}) => {
   const fixture = await startBrowserFixture(browser);
   const {page, context, server, installation} = fixture;
@@ -76,17 +80,16 @@ test("VIS-002-B AUTH-004-F: the owner sees Only me and a stale Share cannot repl
     await Promise.all([page, later].map(async (tab) => {
       await tab.goto(address);
       await tab.getByRole("button", {name: "Share", exact: true}).click();
-      await tab.getByRole("button", {name: "Manage access"}).click();
-      await expect(tab.getByRole("radio", {name: /Signed-in members/u})).toBeChecked();
+      await expect(accessOf(tab)).toHaveValue("account_required");
     }));
-    await page.getByRole("radio", {name: /Public link/u}).check();
-    await later.getByRole("radio", {name: /Only me/u}).check();
-    await later.getByRole("button", {name: "Save access for v1"}).click();
-    await expect(later.getByRole("dialog")).toContainText("Restricted files");
-    await page.getByRole("button", {name: "Save access for v1"}).click();
-    await expect(page.getByRole("alert")).toContainText("choose access again");
-    await expect(page.getByRole("radio", {name: /Only me/u})).toBeChecked();
-    await expect(page.getByRole("button", {name: "Save access for v1"})).toBeDisabled();
+    await accessOf(page).selectOption("Anyone with the link");
+    await accessOf(later).selectOption("Only me");
+    await later.getByRole("button", {name: "Save", exact: true}).click();
+    await expect(later.getByRole("dialog")).toContainText("Only you and the server administrators can open the link.");
+    await page.getByRole("button", {name: "Save and copy link"}).click();
+    await expect(page.getByRole("alert")).toContainText("Check who can open it and choose again.");
+    await expect(accessOf(page)).toHaveValue("restricted");
+    await expect(page.getByRole("button", {name: "Save and copy link"})).toHaveCount(0);
     expect((await client.read(client.administrator, artifact.id)).accessSetting).toBe("restricted");
     expect(await client.listedNames(other)).not.toContain(artifact.name);
   } finally {

@@ -1,6 +1,6 @@
 import {expect, test} from "@playwright/test";
 
-import {publishNew} from "../support/publishing.js";
+import {currentReviewLink, publishNew} from "../support/publishing.js";
 import {
   localLogin,
   startBrowserFixture,
@@ -84,7 +84,7 @@ test.describe("Review sandbox isolation", () => {
         }
       });
       await localLogin(fixture);
-      const url = new URL(body.links.review);
+      const url = new URL(currentReviewLink(body));
       url.searchParams.delete("view");
       await page.goto(url.href);
       const targets = page.getByRole("list", {name: "Selected targets"});

@@ -149,7 +149,7 @@ export function PublicLinksScreen() {
             {loading === "reload" ? "Reloading…" : "Reload"}
           </Button>
         )}
-        description="Review opens the version shown. Open raw follows the public link to the latest version."
+        description="Review opens the version shown. Open link opens the shared address, which always has the latest version."
         title="Public links"
       />
       {error === null ? null : (

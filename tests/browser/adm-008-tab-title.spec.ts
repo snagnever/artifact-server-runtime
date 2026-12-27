@@ -2,9 +2,10 @@ import {expect, test} from "@playwright/test";
 
 import {z} from "zod";
 
-import {publishNew} from "../support/publishing.js";
+import {currentReviewLink, publishNew} from "../support/publishing.js";
 import {apiHeaders} from "../support/runtime-harness.js";
 import {
+  chooseInMore,
   localLogin,
   startBrowserFixture,
   stopBrowserFixture,
@@ -39,6 +40,7 @@ test("ADM-008-B: the browser tab names the open artifact and its project, follow
     const rail = page.getByRole("complementary", {name: "Artifact catalog"});
     await rail.getByRole("button", {name: /Tide survey/u}).click();
     await expect(page).toHaveTitle("Tide survey · Default — Artifact Server");
+    await chooseInMore(page, "All artifacts");
     await rail.getByRole("button", {name: /Harbour notes/u}).click();
     await expect(page).toHaveTitle("Harbour notes · Default — Artifact Server");
     await page.goto(`${fixture.server.baseUrl}/review?project=${emptyProject.id}`);
@@ -61,7 +63,7 @@ test("ADM-008-F: artifact content cannot set the tab title, names stay literal, 
       name,
     });
     await localLogin(fixture);
-    const url = new URL(published.body.links.review);
+    const url = new URL(currentReviewLink(published.body));
     url.searchParams.delete("view");
     await page.goto(url.href);
     const preview = page.frameLocator(".as-artifact-frame").frameLocator("iframe");

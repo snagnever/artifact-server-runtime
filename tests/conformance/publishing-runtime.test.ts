@@ -54,14 +54,9 @@ describe("local publishing runtime", () => {
     expect(first.body.artifact.currentVersionId).toBe(first.body.version.id);
     const firstReview = new URL(first.body.links.review);
     expect(firstReview.origin).toBe(new URL(server.baseUrl).origin);
-    expect(firstReview.pathname).toBe("/review");
-    expect(Object.fromEntries(firstReview.searchParams)).toEqual({
-      artifact: first.body.artifact.id,
-      project: first.body.artifact.projectId,
-      view: "focus",
-    });
-    expect(first.body.links.review).not.toContain("__artifact_bootstrap=");
-    expect(first.body.links.artifact).not.toBe(first.body.links.review);
+    expect(firstReview.pathname).toBe(`/artifacts/${first.body.artifact.id}`);
+    expect(firstReview.search).toBe("");
+    expect(first.body.links.artifact).toBe(first.body.links.review);
     expect(first.body.links.version).not.toBe(first.body.links.review);
     const firstWhileCurrent = await fetchVersion(server, first.body.links.version);
     expect(await firstWhileCurrent.text()).toBe(firstHtml);

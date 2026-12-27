@@ -97,7 +97,7 @@ function LinkRow({item, checked, disabled, onChange, onConfirm}: InventoryAction
             target="_blank"
             variant="outline"
           >
-            Open raw
+            Open link
           </ButtonLink>
           <Button
             aria-describedby={label}

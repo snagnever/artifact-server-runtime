@@ -6,7 +6,7 @@ Test a page with data or capabilities before the publication. `artifactRuntime.b
 
 ## With a browser
 
-1. Publish the page and open the Review link. If Review asks you to sign in, use `artifact_open` and open its `browserUrl`. The address works one time: keep the same browser context, or call `artifact_open` again. It opens the raw page, which does not have the limits of Review and has no stored data. Do not give this address to the user. `links.version` also needs a sign-in.
+1. Publish the page and open its link, `links.artifact`. If Review asks you to sign in, use `artifact_open` and open its `browserUrl`. The address works one time: keep the same browser context, or call `artifact_open` again. It opens the raw page, which does not have the limits of Review and has no stored data. Do not give this address to the user. `links.version` also needs a sign-in.
 2. Wait until the page is ready: wait for an element or a text of the page, not for a fixed time.
 3. Capture an image at these settings, and look at each image:
    - 1280 px wide, light theme
@@ -52,6 +52,6 @@ If the person says that something does not work, call `artifact_get`. `pageRepor
 
 ## Tell the user
 
-Give the Review link first. Then say in one or two sentences what you checked and what you did not check. For example: "I looked at it in light and dark themes and on a narrow screen. I did not test the vote with two people."
+Give the link of the page first. Then say in one or two sentences what you checked and what you did not check. For example: "I looked at it in light and dark themes and on a narrow screen. I did not test the vote with two people."
 
 Source: the sequence is adapted and changed from webapp-testing in github.com/anthropics/skills, Apache License 2.0.

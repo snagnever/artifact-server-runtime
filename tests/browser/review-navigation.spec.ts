@@ -1,7 +1,7 @@
 import {expect, test, type Page} from "@playwright/test";
 
-import {publishNew} from "../support/publishing.js";
-import {startBrowserFixture, stopBrowserFixture} from "./browser-fixture.js";
+import {currentReviewLink, publishNew} from "../support/publishing.js";
+import {chooseInMore, startBrowserFixture, stopBrowserFixture} from "./browser-fixture.js";
 import {createThreadOverApi} from "./comment-api.js";
 
 const pageHtml = `<!doctype html><html lang="en"><title>Inlet</title>
@@ -28,7 +28,7 @@ test("CMT-015-B CMT-015-F: shortcut preferences persist, fields keep their keys 
     const guide = (await publishNew(fixture.server, fixture.installation, {
       accessSetting: "account_required", content: pageHtml, idempotencyKey: "review-navigation-keyboard-guide",
     })).body;
-    await page.goto(regular(guide.links.review));
+    await page.goto(regular(currentReviewLink(guide)));
     const preview = page.locator(".as-preview-panel");
     const search = page.getByRole("searchbox", {name: "Search artifacts"});
     await expect(documentIn(page).getByText("North shore")).toBeVisible();
@@ -103,7 +103,7 @@ test("CMT-015-F: Review stays usable when the browser denies access to site pref
         get() { throw new DOMException("Site data unavailable", "SecurityError"); },
       });
     });
-    await page.goto(regular(body.links.review));
+    await page.goto(regular(currentReviewLink(body)));
     await expect(documentIn(page).getByText("North shore")).toBeVisible();
     const separator = page.getByRole("separator", {name: "Artifact catalog width"});
     const original = await separator.getAttribute("aria-valuenow");
@@ -135,7 +135,7 @@ test("CMT-015-B CMT-015-F: touch and keyboard reach every tablet control, dismis
       name: "North shore survey · ".repeat(5).trim(),
     })).body;
     await page.setViewportSize({width: 768, height: 900});
-    await page.goto(regular(guide.links.review));
+    await page.goto(regular(currentReviewLink(guide)));
     const doc = documentIn(page);
     const comment = page.getByRole("button", {name: "Add comment"});
     const inspector = page.getByRole("button", {name: "Open inspector"});
@@ -287,22 +287,21 @@ test("CMT-015-B: viewer controls stay readable over black, white and patterned p
       await page.setViewportSize({width, height: 900});
       await page.goto(guide.links.review);
       const tools = page.getByRole("toolbar", {name: "Artifact viewer controls"});
-      const exit = page.getByRole("button", {name: "Exit full screen"});
       await expect(tools).toBeInViewport({ratio: 1});
       await expect(tools).toHaveCSS("background-color", /^rgb\(/u);
       await expect.poll(async () => {
         const bounds = await tools.boundingBox();
         return bounds === null ? -1 : Math.round(bounds.x + bounds.width / 2);
       }).toBe(width / 2);
-      await tools.getByRole("button", {name: "Hide viewer controls"}).click();
+      await chooseInMore(page, "Hide this bar");
       await expect(tools).toBeHidden();
-      await expect(exit).toBeInViewport({ratio: 1});
+      await expect(page.getByRole("button", {name: "Show viewer controls"})).toBeInViewport({ratio: 1});
       const document = documentIn(page);
       await document.getByRole("button", {name: "Save"}).click();
       await expect(document.getByRole("button", {name: "Saved"})).toBeVisible();
       await page.getByRole("button", {name: "Show viewer controls"}).click();
       await expect(tools).toBeInViewport({ratio: 1});
-      await exit.click();
+      await chooseInMore(page, "All artifacts");
       await expect(page).not.toHaveURL(/view=focus/u);
       await expect(document.getByRole("button", {name: "Saved"})).toBeVisible();
     };

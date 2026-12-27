@@ -3,6 +3,7 @@ import {expect, type Page, test} from "@playwright/test";
 import type {PublishResponse} from "../support/publishing.js";
 import {
   type BrowserFixture,
+  chooseInMore,
   localLogin,
   startBrowserFixture,
   stopBrowserFixture,
@@ -50,11 +51,18 @@ test.describe("The name of a view in the address", () => {
     const first = await publishFiles(fixture, [tabsPage(1)], {mode: "interact"});
     const preview = previewOf(page);
     const tab = preview.locator("#tab");
+    await fixture.context.grantPermissions(["clipboard-read", "clipboard-write"], {origin: fixture.server.baseUrl});
     await page.goto(address(first, "#costs"));
     await expect(tab).toHaveText("costs");
     // The first script of the page has the name, and no event occurs.
     await expect(preview.locator("#facts")).toHaveText("#costs 0");
     expect(fragmentOf(page)).toBe("#costs");
+    // The link of Share opens the same view.
+    await page.getByRole("button", {name: "Share"}).click();
+    await page.getByRole("button", {name: "Copy link", exact: true}).click();
+    await expect(page.getByRole("button", {name: "Link copied"})).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(address(first, "#costs"));
+    await page.getByRole("button", {name: "Close Share"}).click();
 
     await preview.getByRole("link", {name: "Sales"}).click();
     await expect(tab).toHaveText("sales");
@@ -108,7 +116,7 @@ test.describe("The name of a view in the address", () => {
 
     await page.goto(address(published, "#costs"));
     await expect(tab).toHaveText("costs");
-    await page.getByRole("button", {name: "Exit full screen"}).click();
+    await chooseInMore(page, "All artifacts");
     await expect(tab).toHaveText("costs");
     expect(fragmentOf(page)).toBe("#costs");
     await page.getByRole("tab", {name: /^Files/u}).click();

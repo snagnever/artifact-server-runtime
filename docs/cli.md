@@ -20,8 +20,8 @@ Publication returns JSON with three browser links:
 
 | Link | Purpose |
 | --- | --- |
-| `links.review` | Opens the current version full screen with comments. Share this link first. |
-| `links.artifact` | Opens the stable link that follows the current version. |
+| `links.artifact` | The link of the artifact. Share this link. It always opens the current version, with comments for a signed-in person who can see the artifact. |
+| `links.review` | The same address as `links.artifact`. |
 | `links.version` | Opens the immutable raw version without the Artifact Server interface. |
 
 ## Use a remote server

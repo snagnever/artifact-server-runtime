@@ -159,9 +159,9 @@ describe("modern MCP HTTP", () => {
     expect(discoveryResult.supportedVersions).toEqual([protocolVersion]);
     expect(discoveryResult.instructions).toContain("artifact_create_upload");
     expect(discoveryResult.instructions).toContain("actual files");
-    expect(discoveryResult.instructions).toContain("links.review first");
+    expect(discoveryResult.instructions).toContain("one link, links.artifact");
     expect(discoveryResult.instructions).toContain(
-      "never describe browserUrl as a Review link",
+      "never give them as the link",
     );
     expect(discoveryResult.instructions).toContain("content bootstrap URLs, or credentials in chat");
     expect(discoveryBody.result).not.toHaveProperty("capabilities.subscriptions");
@@ -487,15 +487,12 @@ describe("modern MCP HTTP", () => {
     expect(committed.replayed).toBe(false);
     expect(commitResult.content[0]?.text).toBe([
       "Published \"MCP publication proof\".",
-      `Review and comment: ${committed.links.review}`,
-      `Raw artifact: ${committed.links.version}`,
+      `Link: ${committed.links.artifact}`,
     ].join("\n"));
-    expect(Object.fromEntries(new URL(committed.links.review).searchParams)).toEqual({
-      artifact: committed.artifact.id,
-      project: "prj_default",
-      view: "focus",
-    });
-    expect(committed.links.review).not.toContain("__artifact_bootstrap=");
+    expect(committed.links.artifact).toBe(
+      new URL(`/artifacts/${committed.artifact.id}`, server.baseUrl).href,
+    );
+    expect(committed.links.review).toBe(committed.links.artifact);
     const replay = publicationCommitResultSchema.parse(
       (await callTool(server, installation.apiToken, {
         arguments: commitArguments,
@@ -552,11 +549,7 @@ describe("modern MCP HTTP", () => {
     expect(details.current.manifest.entries).toContainEqual(
       expect.objectContaining({path: "proof.txt", sha256: declaredFile.sha256}),
     );
-    expectReviewUrl(details.current.links.review, {
-      artifactId: committed.artifact.id,
-      projectId: committed.artifact.projectId,
-      versionId: null,
-    });
+    expect(details.current.links.review).toBe(committed.links.artifact);
 
     const listedResult = await callTool(server, installation.apiToken, {
       arguments: {cursor: null, limit: 10, tag: "mcp"},
@@ -584,11 +577,7 @@ describe("modern MCP HTTP", () => {
     expect(opened.versionId).toBe(committed.version.id);
     expect(opened.exactVersion).toBe(false);
     expect(opened.browserUrl).toContain("__artifact_bootstrap=");
-    expectReviewUrl(opened.reviewUrl, {
-      artifactId: committed.artifact.id,
-      projectId: committed.artifact.projectId,
-      versionId: null,
-    });
+    expect(opened.reviewUrl).toBe(committed.links.artifact);
 
     const resourceUri = `artifact://projects/${committed.artifact.projectId}/artifacts/${committed.artifact.id}/versions/${committed.version.id}/manifest`;
     const resourceResponse = await mcpRequest(
@@ -1105,13 +1094,13 @@ type McpParameterValue =
   | readonly McpParameterValue[]
   | McpParameters;
 
-/** Check a Review link. A null versionId means the link that follows the current version. */
+/** Check the Review link of one version. */
 function expectReviewUrl(
   reviewUrl: string,
   expected: {
     readonly artifactId: string;
     readonly projectId: string;
-    readonly versionId: string | null;
+    readonly versionId: string;
   },
 ): void {
   const parsed = new URL(reviewUrl);

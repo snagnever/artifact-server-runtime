@@ -1,6 +1,6 @@
 import {expect, test} from "@playwright/test";
 
-import {exactReviewLink, publishNew} from "../support/publishing.js";
+import {currentReviewLink, exactReviewLink, publishNew} from "../support/publishing.js";
 import {startBrowserFixture, stopBrowserFixture, type BrowserFixture} from "./browser-fixture.js";
 import {createThreadOverApi} from "./comment-api.js";
 import {htmlFile, publishFiles} from "./review-files-fixture.js";
@@ -121,7 +121,7 @@ test("CMT-016-F ADM-006-F: opening, settings and catalog failures offer their ow
   try {
     const guide = await publishFiles(fixture, [htmlFile("index.html", "First target")]);
     await publishFiles(fixture, [htmlFile("index.html", "Unrelated preview")], {name: "Other"});
-    const url = new URL(guide.links.review);
+    const url = new URL(currentReviewLink(guide));
     url.searchParams.delete("view");
     await page.route("**/api/v1/projects", (route) => route.fulfill({
       status: 503, json: {error: {code: "RETRY", message: "Server starting."}},
@@ -191,14 +191,14 @@ test("CMT-015-B CMT-016-B: a phone starts in the list for a project and on the e
     await expect(row).toBeInViewport({ratio: 1});
     await row.tap();
     await expect(rail).toBeHidden();
-    await expect(page.getByRole("heading", {name, exact: true})).toBeVisible();
+    await expect(page).toHaveTitle(new RegExp(`^${name} ·`, "u"));
     await page.goBack();
     await expect(rail).toBeVisible();
     await expect.poll(() => list.evaluate((node) => node.scrollTop)).toBe(355);
     await page.goForward();
     await expect(rail).toBeHidden();
-    await expect(page.getByRole("heading", {name, exact: true})).toBeVisible();
-    const exact = new URL(guide.links.review);
+    await expect(page).toHaveTitle(new RegExp(`^${name} ·`, "u"));
+    const exact = new URL(currentReviewLink(guide));
     exact.searchParams.delete("view");
     exact.searchParams.set("path", "pages/birds.html");
     await page.goto(exact.href);

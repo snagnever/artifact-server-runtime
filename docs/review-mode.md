@@ -6,13 +6,20 @@ Every artifact has a default `reviewMode`: `annotate` or `interact`. A new artif
 
 ## Review a file
 
-Open a Review link to use the current version of the page. A link with `version` in its address always shows that version. In full screen, open **Comments** to see the discussion. On a phone, **More** also gives you access to files and downloads. If a page asked for your permission, **More** has **Page permission**, where you can change your answer. Use **Exit full screen** to return to the workspace.
+Open the link of an artifact, or select the artifact in the catalog. You see the current version of the page and a bar with three controls. A link with `version` in its address always shows that version.
 
-- Select **Comment**. Then select text or a page element. Check the excerpt, add another target if needed and select **Post comment**. A numbered marker opens its thread. Use **Add a comment** in **Comments** for a note about the version as a whole.
+- **Comment** starts a comment on a part of the page. The number next to it opens the discussion.
+- **Share** changes who can open the artifact and copies its link.
+- **More** has the download, the files, the version history, and **All artifacts**, which opens the catalog. If a page asked for your permission, **More** also has **Page permission**, where you can change your answer. **Hide this bar** leaves only a small button that shows the bar again.
+
+To review the page:
+
+- Select **Comment**. Then select text or a page element. Check the excerpt, add another target if needed and select **Post comment**. A numbered marker opens its thread. Use **Add a comment** in the discussion for a note about the version as a whole.
 - Use **Cancel** on an unfinished reply to keep a local draft. Select **Resume reply** on that thread to continue. **Discard** removes the draft.
 - In **Files**, choose the file you want to preview. You can download that file or download the version as a ZIP when it contains several files.
 - In **History**, select **Versions** to compare two versions, or to copy the link of one version. Select **Activity** to see what happened. Opening an older version leaves the current release alone. **Make current** requires confirmation.
 - Drag a panel divider to change its width. Shift-click it to restore the default. With the divider focused, use the left and right arrows to resize it or **Shift+Enter** to reset it. A plain click or **Enter** closes the panel.
+- In **Details**, the owner of the artifact and administrators see the errors of the open page: scripts that failed, files that did not load, and addresses that Review blocks. To open **Details** from the page, select **More**, then **All artifacts**. Your agent can read the errors of the current version with `artifact_get`, so you can ask it to correct the page without a copy of the message.
 
 Open **Keyboard shortcuts** in the catalog footer to see the available keys or turn off single-key shortcuts. When those shortcuts are enabled, **?** opens the same list.
 
@@ -26,24 +33,35 @@ An agent can publish a new version while you have the artifact open. Review chec
 
 A reload shows the current version, unless the address names a version.
 
-## Share a review
+## Share an artifact
 
-Open **Share** and select **Copy link**. The link always opens the current version, also after a later publication. To start with comments, choose **Annotate** under **Open in** before you copy the link. This choice has no effect on the saved default.
+1. Open **Share**.
+2. Select who can open it: **Only me**, **Members of this server**, or **Anyone with the link**.
+3. Select **Copy link**. If you changed who can open it, the button is **Save and copy link**.
 
-If you view an earlier version, **Share** also shows a link for only that version. **History** has a link for each version.
+An artifact has one link, `/artifacts/ID`. It always opens the current version, also after a later publication.
 
-| Destination | What the recipient opens |
+| Person who opens the link | What the person gets |
 | --- | --- |
-| Link to this page | The current version in Review with its discussion, subject to the recipient's access. |
-| Version N only | The selected version and file in Review. Each later publication leaves this link unchanged. |
-| Latest release | The current release without Review. This address follows later releases and works while the release is public. |
-| Raw version | The selected version's entry file without Review. For a private version, first open the raw artifact from Review to authorize the browser. |
+| Signed in, and can see the artifact | The page with **Comment**, **Share**, and **More** |
+| Not signed in, and the artifact has a public link | Only the page |
+| Each other person | A sign-in. If the person has no access, a message says that the artifact is not available |
 
-If the page has views with a name, such as `#costs`, the address of Review shows the name of the open view, and the Review link includes it. You can add a name to a link yourself.
+A member who is not signed in sees only the page of a public artifact. To comment, the member signs in at the address of the server and opens the link again.
 
-**Details** shows the errors of the open page to the owner of the artifact and to administrators: scripts that failed, files that did not load, and addresses that Review blocks. Your agent can read the errors of the current version with `artifact_get`, so you can ask it to correct the page without a copy of the message.
+If the version changed while you selected who can open the artifact, Review does not save the selection. Check the current version and select again.
 
-**Manage access** changes who can open the artifact. Even while viewing an older version, the public link serves the current release. Check its version before saving. If the version or the audience changed, review the refreshed details and choose again.
+**Advanced** has the other options:
+
+| Option | Result |
+| --- | --- |
+| Open ready to comment | **Copy link** gives a link that starts in Annotate. The saved default does not change. |
+| Link to version N only | A link that never opens another version. **History** has this link for each version. |
+| Page without the bar | The address of the files of this version. For a private version, a person must first open the version in Review. |
+| Open as an app | The artifact in its own window, which a person can install. |
+| Review with an agent | A prompt that gives an agent this exact version. |
+
+If the page has views with a name, such as `#costs`, the address of Review shows the name of the open view, and **Copy link** includes it. You can add a name to a link yourself.
 
 ## Choose a default when publishing
 
@@ -85,7 +103,7 @@ The project query is optional. The operation requires artifact-management permis
 
 ## Override a mode in a link
 
-Add `mode=interact` or `mode=annotate` to a Review URL. For example, add `&mode=annotate` to the returned `links.review` URL, which already has query parameters.
+Add `mode=interact` or `mode=annotate` to the link of an artifact. For example, add `?mode=annotate` to the returned `links.artifact` URL. The parameter `path` opens another file of the artifact.
 
 The initial mode is chosen in this order: a valid link override, the artifact's stored default, then `interact`. An invalid mode value is ignored. Review navigation preserves a valid override, and browser back and forward restore it. Changing the mode with **Comment** or Escape does not change the stored default. Refreshing Review data or changing the selected version does not reset a manual choice.
 

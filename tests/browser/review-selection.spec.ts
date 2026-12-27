@@ -2,7 +2,7 @@ import {AxeBuilder} from "@axe-core/playwright";
 import {expect, test} from "@playwright/test";
 
 import {MutableClock} from "../support/agent-dispatch.js";
-import {publishNew, publishVersion} from "../support/publishing.js";
+import {currentReviewLink, publishNew, publishVersion} from "../support/publishing.js";
 import {localLogin, startBrowserFixture, stopBrowserFixture} from "./browser-fixture.js";
 import {createThreadOverApi, listThreadsOverApi} from "./comment-api.js";
 
@@ -24,7 +24,7 @@ test("CMT-001-B CMT-003-F DRF-001-B: anchored drafts survive a failed request an
       accessSetting: "account_required", reviewMode: "annotate", content: sample, idempotencyKey: "selection-draft-and-retry",
     });
     await localLogin(fixture);
-    const url = new URL(body.links.review);
+    const url = new URL(currentReviewLink(body));
     url.searchParams.delete("view");
     await page.goto(url.href);
     const document = page.frameLocator(".as-artifact-frame").frameLocator("iframe");
@@ -103,7 +103,7 @@ test("CMT-003-F DRF-001-F: Escape and Shift-click cannot move a pending comment 
       accessSetting: "account_required", reviewMode: "annotate", content: sample, idempotencyKey: "pending-selection",
     });
     await localLogin(fixture);
-    const url = new URL(body.links.review);
+    const url = new URL(currentReviewLink(body));
     url.searchParams.delete("view");
     await page.goto(url.href);
     const document = page.frameLocator(".as-artifact-frame").frameLocator("iframe");
@@ -181,7 +181,7 @@ test("CMT-003-B CMT-003-F: coincident notes share one margin control and open th
     clock.advance(1);
     await Promise.all(["Third suggestion", "Fourth suggestion", "Fifth suggestion"].map(addSuggestion));
     await localLogin(fixture);
-    const url = new URL(body.links.review);
+    const url = new URL(currentReviewLink(body));
     url.searchParams.delete("view");
     await page.goto(url.href);
     const document = page.frameLocator(".as-artifact-frame").frameLocator("iframe");
@@ -304,7 +304,7 @@ test("DRF-001-B CMT-015-F: rotating a phone keeps the active draft beside the se
     const {body} = await publishNew(fixture.server, fixture.installation, {
       accessSetting: "account_required", reviewMode: "annotate", content: sample, idempotencyKey: "selection-rotate",
     });
-    const url = new URL(body.links.review);
+    const url = new URL(currentReviewLink(body));
     url.searchParams.delete("view");
     await page.setViewportSize({width: 390, height: 844});
     await page.goto(url.href);
@@ -430,7 +430,7 @@ test("DRF-001-B CMT-003-F: a failed pin stays with its version and a slow retry 
       versionId: first.version.id,
     });
     await localLogin(fixture);
-    const url = new URL(second.links.review);
+    const url = new URL(currentReviewLink(second));
     url.searchParams.delete("view");
     await page.goto(url.href);
     const heading = page.frameLocator(".as-artifact-frame").frameLocator("iframe").locator("#heading");

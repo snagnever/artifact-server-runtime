@@ -1495,7 +1495,7 @@ select:focus-visible {
   top: 0.75rem;
   transform: none;
   transition: none;
-  width: 92px;
+  width: 44px;
 }
 
 @media (min-width: 68.001rem) {
@@ -1528,24 +1528,16 @@ select:focus-visible {
   padding: 6px;
 }
 
-.as-focus-controls .as-focus-controls__wide .as-button__label {
-  display: none;
+/* Comment and the number of comments look like one button. */
+.as-focus-controls__comment {
+  align-items: center;
+  display: flex;
 }
 
-.as-focus-controls-dock .as-focus-controls__exit-edge,
 .as-focus-controls-dock .as-focus-controls__restore {
   background: var(--as-surface);
   box-shadow: 0 3px 14px rgb(0 0 0 / 18%);
   color: var(--as-text);
-}
-
-.as-focus-controls-dock .as-focus-controls__exit-edge {
-  border-radius: 8px;
-  height: 44px;
-  min-width: 44px;
-  position: absolute;
-  right: 0;
-  top: 0;
 }
 
 .as-focus-options {
@@ -1621,18 +1613,6 @@ select:focus-visible {
   padding: 0 0.2rem;
 }
 
-.as-focus-controls__collapse {
-  transition:
-    background-color 140ms ease,
-    border-color 140ms ease;
-}
-
-.as-focus-controls__collapse:focus-visible {
-  opacity: 1;
-  pointer-events: auto;
-  transform: translateX(0);
-}
-
 .as-focus-controls__restore {
   align-items: center;
   border: 1px solid var(--as-border);
@@ -1643,7 +1623,7 @@ select:focus-visible {
   justify-content: center;
   padding: 0;
   position: absolute;
-  right: 48px;
+  right: 0;
   top: 0;
   width: 44px;
 }
@@ -4078,7 +4058,6 @@ select:focus-visible {
 
 @media (hover: hover) and (pointer: fine) {
   .as-focus-controls__button:hover,
-  .as-focus-controls__collapse:hover,
   .as-focus-controls__restore:hover {
     background: color-mix(in oklab, var(--as-surface-raised) 88%, transparent);
     border-color: var(--as-subtle);
@@ -4160,14 +4139,6 @@ select:focus-visible {
 }
 
 @media (pointer: coarse) {
-  .as-focus-controls__collapse {
-    min-height: 2.75rem;
-    min-width: 2.75rem;
-    opacity: 1;
-    pointer-events: auto;
-    transform: translateX(0);
-  }
-
   .as-focus-controls .as-button {
     min-height: 44px;
     min-width: 44px;
@@ -4314,12 +4285,6 @@ select:focus-visible {
     padding-inline: 5px;
   }
 
-  .as-focus-controls .as-focus-controls__wide,
-  .as-focus-controls .as-focus-controls__collapse,
-  .as-focus-controls .as-focus-controls__share .as-button__label {
-    display: none;
-  }
-
   .as-focus-controls .as-button svg {
     height: 1.125rem;
     width: 1.125rem;
@@ -4330,7 +4295,7 @@ select:focus-visible {
     height: 44px;
     right: max(8px, env(safe-area-inset-right));
     top: auto;
-    width: 92px;
+    width: 44px;
   }
 
   .as-focus-comments {
@@ -4538,9 +4503,7 @@ select:focus-visible {
 }
 
 @container preview-panel (max-width: 26rem) {
-  .as-focus-controls__mode svg,
-  .as-focus-controls__comments svg,
-  .as-focus-controls__count {
+  .as-focus-controls__mode svg {
     display: none;
   }
 }
@@ -4565,7 +4528,6 @@ select:focus-visible {
   }
 
   .as-focus-controls,
-  .as-focus-controls__collapse,
   .as-focus-controls__restore,
   .as-focus-comments {
     transform: none !important;

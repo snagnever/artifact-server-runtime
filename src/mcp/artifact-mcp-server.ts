@@ -132,7 +132,6 @@ import {
 } from "../core/errors.js";
 import {
   artifactBrowserUrl,
-  artifactCurrentReviewUrl,
   artifactReviewUrl,
   contentBootstrapBrowserUrl,
   versionBrowserUrl,
@@ -1180,7 +1179,7 @@ export function createArtifactMcpServer(
     {
       title: "List artifacts",
       description:
-        "Find artifacts visible to the caller, newest first. Each result has its folderId and your pinned state. query finds a part of the name or a complete tag, without regard to case, and does not search the content. For the Review link, call artifact_get. tag, folderId, and pinned filter the list, and all filters apply together. To continue, send nextCursor as cursor with the same filters.",
+        "Find artifacts visible to the caller, newest first. Each result has its folderId and your pinned state. query finds a part of the name or a complete tag, without regard to case, and does not search the content. browserUrl is its link. tag, folderId, and pinned filter the list, and all filters apply together. To continue, send nextCursor as cursor with the same filters.",
       inputSchema: z.object({
         cursor: z.string().max(1_024).nullable().default(null),
         folderId: folderIdSchema.nullable().default(null).describe(
@@ -1252,7 +1251,7 @@ export function createArtifactMcpServer(
     {
       title: "Get an artifact",
       description:
-        "Get one artifact with its current immutable version, complete canonical manifest, Review link, stable artifact link, sharing mode, tags, runtime declaration, use of the document quota, template state, and the errors of the page in Review in one call. current.links.review opens the current version full screen in Review, and links.artifact always opens the latest version. links.artifact opens Review for a signed-in person who can see the artifact. For each other person it needs a public link, or it answers CONTENT_NOT_PUBLIC. To hand the page to a person, use the Review link.",
+        "Get one artifact with its current immutable version, complete canonical manifest, link, sharing mode, tags, runtime declaration, use of the document quota, template state, and the errors of the page in Review in one call. Give links.artifact to people. It always opens the current version, with comments for a signed-in person who can see the artifact. If accessSetting is public_link, each other person sees the page without an account; if not, the server asks them to sign in. current.links.review is the same address.",
       inputSchema: z.object({
         artifactId: artifactIdSchema,
         projectId: optionalProjectIdSchema,
@@ -1322,7 +1321,7 @@ export function createArtifactMcpServer(
     {
       title: "Open an artifact",
       description:
-        "Return the full-screen Review URL and the raw content URL of an artifact. Without versionId, reviewUrl always opens the current version, also after a later publication: prefer it for people. With versionId, it opens exactly that version. The MCP client opens URLs on the user's computer; the server never opens a browser remotely.",
+        "Return the full-screen Review URL and the raw content URL of an artifact. Without versionId, reviewUrl is the link of the artifact, which always opens the current version: give it to people. With versionId, it opens exactly that version. The MCP client opens URLs on the user's computer; the server never opens a browser remotely.",
       inputSchema: z.object({
         artifactId: artifactIdSchema,
         projectId: optionalProjectIdSchema,
@@ -1374,7 +1373,7 @@ export function createArtifactMcpServer(
         browserUrl,
         exactVersion: versionId !== null,
         reviewUrl: versionId === null
-          ? artifactCurrentReviewUrl(applicationUrl, saved.version.projectId, artifactId)
+          ? artifactBrowserUrl(applicationUrl, artifactId)
           : artifactReviewUrl(applicationUrl, saved.version.projectId, artifactId, versionId),
         versionId: saved.version.id,
       };
@@ -1676,7 +1675,7 @@ export function createArtifactMcpServer(
     {
       title: "Change artifact visibility",
       description:
-        "Change who can see an artifact without changing its saved files: restricted (only its owner and administrators), account_required (every signed-in member), or public_link. Only the owner or an administrator can switch to or from restricted. Public copies already downloaded outside Artifact Server cannot be recalled.",
+        "Change who can see an artifact without changing its saved files: restricted (only its owner and administrators), account_required (every signed-in member), or public_link (also people without an account). The link stays the same. A link with 127.0.0.1 opens only on this computer, also with public_link. Only the owner or an administrator can switch to or from restricted. Public copies already downloaded outside Artifact Server cannot be recalled.",
       inputSchema: z.object({
         accessSetting: accessSettingSchema,
         artifactId: artifactIdSchema,
@@ -1721,7 +1720,7 @@ export function createArtifactMcpServer(
     {
       title: "Change the initial review mode",
       description:
-        "Set the artifact's default HTML review mode to annotate or interact without changing saved files or versions. A valid mode parameter on a review link overrides this default for that visit.",
+        "Set the artifact's default HTML review mode to annotate or interact without changing saved files or versions. For one link only, add ?mode=annotate or ?mode=interact to links.artifact instead: it overrides this default for that visit.",
       inputSchema: z.object({
         artifactId: artifactIdSchema,
         expectedCurrentVersionId: expectedVersionSchema,
@@ -3171,7 +3170,7 @@ function capabilities(
         ],
         rules: [
           "Load the script before the script of the page. It works in Review and in the public viewer, for an artifact with a runtime declaration.",
-          "A person without an account can read collections with read access public. Give the artifact a public link and share links.artifact, which opens the public viewer. There, whoami works, and list, query, get, and watch work for public collections; query fails with too_large for a large collection. Each other request for documents, and each capability with publicViewer false, fails with access_denied, so show the controls that write only if visitorId is not null. links.version opens the page without documents. Call artifact_set_runtime immediately after you publish, because a page without a declaration gets unavailable.",
+          "A person without an account can read collections with read access public. Give the artifact a public link and share links.artifact, which opens the public viewer for them. There, whoami works, and list, query, get, and watch work for public collections; query fails with too_large for a large collection. Each other request for documents, and each capability with publicViewer false, fails with access_denied, so show the controls that write only if visitorId is not null. links.version opens the page without documents. Call artifact_set_runtime immediately after you publish, because a page without a declaration gets unavailable.",
           "Every value is a JSON object. A failed promise has the reason in error.code: consent_required, declined, unavailable, not_declared, access_denied, not_found, conflict, quota_exceeded, rate_limited, limit_reached, too_large, file_refused, invalid_request, or failed.",
           "Use watch instead of a timer to show the changes of other people. A page can have 20 watches at the same time, and one more fails with limit_reached. A change usually arrives in 1 to 3 seconds, and in the public viewer in about 10 seconds.",
           "Review asks each person one time for the whole declaration, at the first request for documents or for a capability, and the request waits for the answer. A capability with a confirmation then also asks for each action. After a refusal, requests fail with consent_required until the person allows the data in the Details panel of Review, so show a message for that code, and a button that calls again. A review link opens in full screen, and the person must first leave it to see Details.",
@@ -3384,7 +3383,7 @@ function currentVersionProjection(
 ) {
   return {
     links: {
-      review: artifactCurrentReviewUrl(applicationUrl, saved.version.projectId, artifactId),
+      review: artifactBrowserUrl(applicationUrl, artifactId),
       version: versionBrowserUrl(
         applicationUrl,
         contentDomain,

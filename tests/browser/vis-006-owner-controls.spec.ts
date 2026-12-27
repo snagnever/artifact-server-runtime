@@ -28,8 +28,9 @@ test.describe("Review owner controls", () => {
       await expect(ownerRow(page).getByText("You", {exact: true})).toBeVisible();
       await expect(ownerRow(page).getByRole("button", {name: "Change"})).toHaveCount(0);
       const ownerShare = await openAccess(page);
-      await expect(ownerShare.getByRole("radio")).toHaveCount(3);
-      await expect(ownerShare.getByRole("radio", {name: /^Only me/u})).toBeVisible();
+      await expect(ownerShare.getByRole("option")).toHaveText([
+        "Only me", "Members of this server", "Anyone with the link",
+      ]);
       await page.keyboard.press("Escape");
 
       // An administrator restricts someone else's artifact and hands it over.
@@ -39,10 +40,13 @@ test.describe("Review owner controls", () => {
       await page.getByRole("tab", {name: "Details"}).click();
       await expect(ownerRow(page).getByText("Ada", {exact: true})).toBeVisible();
       const share = await openAccess(page);
-      await expect(share.getByRole("radio", {name: /^Only me/u})).toHaveCount(0);
-      await share.getByRole("radio", {name: /^Only the owner/u}).check();
-      await share.getByRole("button", {name: "Save"}).click();
-      await expect(share.getByRole("button", {name: "Manage access"})).toBeVisible();
+      await expect(share.getByRole("option")).toHaveText([
+        "Only the owner", "Members of this server", "Anyone with the link",
+      ]);
+      await share.getByRole("combobox").selectOption("restricted");
+      await expect(share.getByText(/Other members will lose access/u)).toBeVisible();
+      await share.getByRole("button", {exact: true, name: "Save"}).click();
+      await expect(share.getByRole("button", {name: "Copy link"})).toBeVisible();
       await share.getByRole("button", {name: "Close Share"}).click();
       await expect(accessRow(page).getByText("restricted", {exact: true})).toBeVisible();
 
@@ -83,17 +87,10 @@ test.describe("Review owner controls", () => {
       await signInMember(fixture, requiredMemberId(grace.memberId));
       await openArtifact(fixture, artifact.id);
       const share = await openAccess(page);
-      const options = share.getByRole("radio");
-      await expect(options).toHaveCount(2);
-      await expect(share.getByRole("radio", {name: /^Only (?:me|the owner)/u})).toHaveCount(0);
+      await expect(share.getByRole("option")).toHaveText([
+        "Members of this server", "Anyone with the link",
+      ]);
       await expect(share.getByText(/Only (?:me|the owner)/u)).toHaveCount(0);
-      // The first remaining option starts where the list starts: no gap.
-      const fieldset = share.locator("fieldset");
-      const firstOption = share.locator(".as-share-access-option").first();
-      await expect(firstOption).toContainText("Signed-in members");
-      const fieldsetTop = (await fieldset.boundingBox())?.y;
-      expect(fieldsetTop).toBeDefined();
-      expect((await firstOption.boundingBox())?.y).toBe(fieldsetTop);
       await page.keyboard.press("Escape");
       await page.getByRole("tab", {name: "Details"}).click();
       await expect(ownerRow(page).getByText("Another member", {exact: true})).toBeVisible();
@@ -187,8 +184,7 @@ async function openArtifact(fixture: BrowserFixture, artifactId: string): Promis
 async function openAccess(page: Page) {
   await page.getByRole("button", {exact: true, name: "Share"}).click();
   const share = page.locator(".as-share-popover[data-open]");
-  await share.getByRole("button", {name: "Manage access"}).click();
-  await expect(share.getByRole("heading", {name: "Artifact access"})).toBeVisible();
+  await expect(share.getByRole("combobox", {name: "Who can open it"})).toBeVisible();
   return share;
 }
 

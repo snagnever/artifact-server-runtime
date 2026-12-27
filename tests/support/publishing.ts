@@ -60,12 +60,31 @@ export interface TestSiteFile {
   readonly path: string;
 }
 
-/** The Review address of one version. links.review shows the current version. */
+/** The address in Review of the current version, without the redirect of links.artifact. */
+export function currentReviewLink(
+  {artifact, links}: {
+    readonly artifact: {readonly id: string; readonly projectId: string};
+    readonly links: {readonly review: string};
+  },
+): string {
+  const url = new URL("/review", links.review);
+  url.search = new URLSearchParams({
+    artifact: artifact.id,
+    project: artifact.projectId,
+    view: "focus",
+  }).toString();
+  return url.href;
+}
+
+/** The Review address of one version. links.review is the address of the artifact. */
 export function exactReviewLink({links, version}: PublishResponse): string {
-  const url = new URL(links.review);
-  url.searchParams.delete("view");
-  url.searchParams.set("version", version.id);
-  url.searchParams.set("view", "focus");
+  const url = new URL("/review", links.review);
+  url.search = new URLSearchParams({
+    artifact: version.artifactId,
+    project: version.projectId,
+    version: version.id,
+    view: "focus",
+  }).toString();
   return url.href;
 }
 

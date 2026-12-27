@@ -25,7 +25,7 @@ const protocolVersion = "2026-07-28";
 const toolRules = {
   artifact_create_upload: ["Authorization: Bearer <uploadGrant.token>", "never print it"],
   artifact_edit_text: ["artifact_read_file first", "exactly once"],
-  artifact_get: ["current.links.review", "links.artifact"],
+  artifact_get: ["Give links.artifact to people"],
   artifact_open: ["never opens a browser remotely"],
   artifact_publish_text: ["Never send base64", "review URL"],
   artifact_set_runtime: ["artifactRuntime.bridge"],
@@ -89,7 +89,7 @@ describe("MCP server instructions", () => {
       expect(text.length).toBeLessThanOrEqual(maximumInstructionsLength);
       const start = text.slice(0, instructionsSummaryLength);
       expect(start).toContain("Use this server when the user wants to publish");
-      expect(start).toContain("links.review first: it always opens the current version, ready for use and comments.\n");
+      expect(start).toContain("one link, links.artifact: it always opens the current version, ready for use and comments.\n");
     }
   });
 

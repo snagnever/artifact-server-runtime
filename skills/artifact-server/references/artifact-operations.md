@@ -37,7 +37,7 @@ The CLI owns local file inspection, symlink policy, media types, SHA-256 hashing
 - `artifact_capabilities`: inspect limits, sharing modes, project rules, and deployment mode.
 - `project_list`: resolve a project when more than one exists.
 - `artifact_list`: list artifacts; use `projectId`, exact `tag`, cursor, and bounded limit when relevant.
-- `artifact_get`: obtain the errors of the page in Review (`pageReport`), current metadata, manifest, current version ID, tags, access, `current.links.review` for full-screen Review of the current version, and `links.artifact` for moving latest in one call.
+- `artifact_get`: obtain the errors of the page in Review (`pageReport`), current metadata, manifest, current version ID, tags, access, and `links.artifact`, the link to give to people, in one call.
 - `artifact_open`: obtain `reviewUrl` for full-screen Review and `browserUrl` for raw immutable content. Without `versionId`, `reviewUrl` always shows the current version. With `versionId`, it shows only that version. Prefer `reviewUrl` for human handoff. Never describe `browserUrl` as Review.
 - `artifact_version_list`: list immutable versions newest first.
 - `artifact_diff`: compare two exact version IDs.
@@ -114,13 +114,13 @@ For publication, collect these fields from the structured result:
 - project ID;
 - artifact ID;
 - exact version ID;
-- full-screen review link, stable artifact link, and exact-version raw link;
+- the link of the artifact, `links.artifact`, and the exact-version raw link;
 - access setting.
 
-Present the full-screen review link first because it is the primary human link
-for using the page and commenting on it. It always shows the current version.
-If the user asks for a link to one version, call `artifact_open` with its
-`versionId` and present `reviewUrl`. Present the raw
-immutable link second when direct artifact content is useful.
+Give the user one link: `links.artifact`. It always opens the current version. A
+signed-in person who can see the artifact can use the page and comment on it. If
+the user asks for a link to one version, call `artifact_open` with its
+`versionId` and give `reviewUrl`. Give the raw immutable link only if the user
+asks for the content without the interface.
 
 For comparisons, summarize added, removed, renamed, and changed files and link the compared versions. For a mutation, report the new current version ID or confirm that the current immutable version did not change, as appropriate.
