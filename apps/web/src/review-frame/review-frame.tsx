@@ -13,6 +13,7 @@ import { withBaseHref } from "./base-href.ts";
 import {fragmentMessageType, setFragmentPrefix} from "./page-fragment.ts";
 import {lineInFile, pageErrorMessageType} from "./page-errors.ts";
 import { readFieldsMessageType } from "./page-fields.ts";
+import {scrollMessageType} from "./page-scroll.ts";
 import {setThemePrefix} from "./page-theme.ts";
 import {
   fragmentSchema,
@@ -21,6 +22,7 @@ import {
   reviewAnchorFrom,
   reviewLinkSchema,
   reviewProtocolVersion,
+  scrollDirectionSchema,
   type FrameMessage,
   type PageError,
   type ReviewAnnotation,
@@ -57,6 +59,12 @@ const documentLinkSchema = z.object({
 const pageFragmentSchema = z.object({
   fragment: fragmentSchema,
   type: z.literal(fragmentMessageType),
+}).strict();
+
+/** The direction in which the person moves a page. */
+const pageScrollSchema = z.object({
+  direction: scrollDirectionSchema,
+  type: z.literal(scrollMessageType),
 }).strict();
 
 /** An error that a page reports from its opaque sandbox. */
@@ -279,6 +287,11 @@ export function ReviewFrame(): React.ReactNode {
           type: "as-review-page-error",
           v: reviewProtocolVersion,
         });
+        return;
+      }
+      const scrolled = pageScrollSchema.safeParse(event.data);
+      if (scrolled.success) {
+        send({direction: scrolled.data.direction, type: "as-review-page-scroll", v: reviewProtocolVersion});
         return;
       }
       const parsed = pageFragmentSchema.safeParse(event.data);

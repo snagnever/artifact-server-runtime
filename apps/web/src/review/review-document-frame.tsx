@@ -12,6 +12,7 @@ import {
   type ReviewAnnotation,
   type ReviewLink,
 } from "@/review-frame/protocol";
+import type {ScrollDirection} from "@/review-frame/page-scroll";
 import {refusePort} from "@/page-runtime/protocol";
 
 import type {PageTypedFields} from "./page-typed-fields.ts";
@@ -58,6 +59,7 @@ export interface ReviewFrameBindings {
   /** The choice of the person, which the page also gets. */
   readonly pageTheme: ThemeChoice;
   readonly onAnnotateModeChange: (active: boolean) => void;
+  readonly onPageScroll: (direction: ScrollDirection) => void;
   readonly onSelectAnnotation: (threadId: string | null) => void;
   readonly onSelectionChange: (selection: PageSelection | null) => void;
   readonly selectionRequest: number;
@@ -138,6 +140,7 @@ export function ReviewDocumentFrame({
     annotations,
     isLight,
     onAnnotateModeChange,
+    onPageScroll,
     onSelectAnnotation,
     onSelectionChange,
     selectionRequest,
@@ -199,6 +202,10 @@ export function ReviewDocumentFrame({
         fragment?.onChange(message.fragment);
         return;
       }
+      if (message.type === "as-review-page-scroll") {
+        if (!suspended) onPageScroll(message.direction);
+        return;
+      }
       if (message.type === "as-review-page-error") {
         if (entryPath !== null) pageReport?.onError(entryPath, message.error);
         return;
@@ -230,6 +237,7 @@ export function ReviewDocumentFrame({
     linkRelay,
     onAnnotateModeChange,
     onOpenLink,
+    onPageScroll,
     onSelectAnnotation,
     onSelectionChange,
     onUnanchoredChange,

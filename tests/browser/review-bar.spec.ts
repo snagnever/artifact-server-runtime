@@ -134,3 +134,111 @@ test.describe("The bar of the full-screen view", () => {
     await expect(field).toHaveValue("Shorter name");
   });
 });
+
+test.describe("The bar on a narrow screen", () => {
+  const rows = Array.from({length: 60}, (_, index) => `<p>Reading ${index}</p>`).join("");
+  const longPage = `<!doctype html><html lang="en"><title>Tide</title><h1 id="heading">Estuary</h1>
+    <div id="list" style="height:120px;overflow:auto">${rows}</div>${rows}</html>`;
+  const longMarkdown = Array.from({length: 60}, (_, index) => `Reading ${index}`).join("\n\n");
+  let fixture: BrowserFixture;
+
+  const open = async (options: {content: string; key: string; mediaType?: string; path?: string}): Promise<void> => {
+    const {content: text, key, ...file} = options;
+    const {body} = await publishNew(fixture.server, fixture.installation, {
+      accessSetting: "account_required", content: text, idempotencyKey: key, ...file,
+    });
+    await fixture.page.goto(currentReviewLink(body));
+  };
+  /** Turn the wheel in small steps, as a person moves a page. */
+  const scroll = async (distance: number): Promise<void> => {
+    const {page} = fixture;
+    await page.mouse.move(180, 400);
+    for (let step = 0; step < 6; step += 1) {
+      // eslint-disable-next-line no-await-in-loop
+      await page.mouse.wheel(0, distance / 6);
+      // eslint-disable-next-line no-await-in-loop
+      await page.waitForTimeout(40);
+    }
+  };
+
+  test.beforeEach(async ({browser}) => {
+    fixture = await startBrowserFixture(browser, {colorScheme: "light", hasTouch: true});
+    await localLogin(fixture);
+    await fixture.page.setViewportSize({height: 640, width: 360});
+  });
+
+  test.afterEach(async () => stopBrowserFixture(fixture));
+
+  test("CMT-015-B CMT-015-F: the bar leaves while the person reads forward, and one button always shows it", async () => {
+    const {page} = fixture;
+    await open({content: longPage, key: "review-bar-narrow-scroll"});
+    const bar = barOf(page);
+    const show = page.getByRole("button", {name: "Show viewer controls"});
+    await expect(documentOf(page).locator("#heading")).toBeVisible();
+    const frame = await page.locator(".as-artifact-frame").boundingBox();
+    expect(frame?.height).toBe(640);
+    await scroll(600);
+    await expect(bar).toBeHidden();
+    await expect(show).toBeInViewport({ratio: 1});
+    await scroll(-200);
+    await expect(bar).toBeVisible();
+    // The button shows the bar, and the page that still moves does not hide it.
+    await scroll(400);
+    await expect(bar).toBeHidden();
+    await show.tap();
+    await scroll(200);
+    await expect(bar).toBeVisible();
+    // Comments keep the bar, and the page keeps its size and its position.
+    await bar.getByRole("button", {name: "Comments 0 open"}).tap();
+    await expect(page.getByRole("complementary", {name: "Comments"})).toBeVisible();
+    expect((await page.locator(".as-artifact-frame").boundingBox())?.height).toBe(640);
+    await page.getByRole("button", {name: "Close comments"}).tap();
+    await expect(bar.getByRole("button", {name: "Comments 0 open"})).toBeFocused();
+  });
+
+  test("CMT-015-F: the bar stays during a comment, after a manual choice, and for a small list", async () => {
+    const {page} = fixture;
+    await open({content: longPage, key: "review-bar-narrow-stays"});
+    const bar = barOf(page);
+    const show = page.getByRole("button", {name: "Show viewer controls"});
+    await expect(documentOf(page).locator("#heading")).toBeVisible();
+    await documentOf(page).locator("#list").evaluate(async (list) => {
+      for (const top of [40, 200, 400, 600]) {
+        list.scrollTop = top;
+        // eslint-disable-next-line no-await-in-loop
+        await new Promise((resolve) => { requestAnimationFrame(resolve); });
+      }
+    });
+    await expect(bar).toBeVisible();
+    await bar.getByRole("button", {name: "Add comment"}).tap();
+    await scroll(600);
+    await expect(bar).toBeVisible();
+    await bar.getByRole("button", {name: "Add comment"}).tap();
+    await bar.getByRole("button", {name: "More"}).tap();
+    await page.getByRole("button", {name: "Hide this bar"}).tap();
+    await scroll(-900);
+    await expect(show).toBeVisible();
+    await expect(bar).toBeHidden();
+    await show.tap();
+    await expect(bar).toBeVisible();
+    // A wide screen has space for the bar.
+    await page.setViewportSize({height: 640, width: 1280});
+    await page.waitForTimeout(2_100);
+    await scroll(600);
+    await expect(bar).toBeVisible();
+  });
+
+  test("CMT-015-B: the bar also leaves in a Markdown page and in its source", async () => {
+    const {page} = fixture;
+    await open({content: longMarkdown, key: "review-bar-narrow-markdown", mediaType: "text/markdown", path: "index.md"});
+    const bar = barOf(page);
+    await expect(documentOf(page).getByText("Reading 0", {exact: true})).toBeVisible();
+    await scroll(600);
+    await expect(bar).toBeHidden();
+    await scroll(-900);
+    await expect(bar).toBeVisible();
+    await page.getByRole("tab", {exact: true, name: "Source"}).click();
+    await scroll(600);
+    await expect(bar).toBeHidden();
+  });
+});

@@ -94,6 +94,8 @@ export type ReviewSelection = z.infer<typeof selectionSchema>;
 /** The `#name` of an address with its first character, or an empty text. */
 export const fragmentSchema = z.string().max(2_000).regex(/^(?:#\S*)?$/u);
 
+export const scrollDirectionSchema = z.enum(["back", "forward"]);
+
 /** One error that the browser reported for a page. */
 const pageErrorSchema = z.object({
   kind: z.enum(["blocked", "resource", "script"]),
@@ -269,6 +271,11 @@ export const frameMessageSchema = z.discriminatedUnion("type", [
   z.object({
     error: pageErrorSchema,
     type: z.literal("as-review-page-error"),
+    v: versionSchema,
+  }).strict(),
+  z.object({
+    direction: scrollDirectionSchema,
+    type: z.literal("as-review-page-scroll"),
     v: versionSchema,
   }).strict(),
 ]);

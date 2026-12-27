@@ -26,10 +26,11 @@ test("CMT-015-B CMT-015-F CMT-021-B PUB-013-B: touch links leave every viewer ac
     const bar = page.getByRole("toolbar", {name: "Artifact viewer controls"});
     await expect(bar.getByRole("button", {name: "Add comment"})).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
+    // The compact bar has no theme icon. The menu has the theme.
     const checkWidth = async (width: number): Promise<void> => {
       await page.setViewportSize({height: 844, width});
       const targets = bar.getByRole("button");
-      await expect(targets).toHaveCount(5);
+      await expect(targets).toHaveCount(4);
       await Promise.all((await targets.all()).map(async (target) => {
         await expect(target).toBeInViewport({ratio: 1});
         // Read the browser's own dimensions. Subtracting rounded screen
@@ -41,9 +42,11 @@ test("CMT-015-B CMT-015-F CMT-021-B PUB-013-B: touch links leave every viewer ac
         expect(bounds.width).toBeGreaterThanOrEqual(44);
         expect(bounds.height).toBeGreaterThanOrEqual(44);
       }));
-      const row = await bar.boundingBox();
-      expect(row?.height).toBe(44);
+      // One row. The bar moves while it enters, so its box can have a fraction.
+      await expect(bar).toHaveCSS("height", "52px");
+      expect((await bar.boundingBox())?.width).toBeLessThan(200);
     };
+    await checkWidth(240);
     await checkWidth(320);
     await checkWidth(375);
     await checkWidth(390);
