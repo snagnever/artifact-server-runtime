@@ -59,6 +59,11 @@ test.describe("ADM-010: words for a person who is not technical", () => {
     await pages.open(published);
     const request = page.getByRole("region", {name: "Data request"});
     await expect(request.getByRole("listitem")).toHaveText(brief);
+    // Each line has its own icon. The icon adds no words for a screen reader.
+    const icons = request.getByRole("listitem").locator("svg[aria-hidden=true]");
+    await expect(icons).toHaveCount(brief.length);
+    expect(new Set(await icons.evaluateAll((all) => all.map(({innerHTML}) => innerHTML))).size)
+      .toBe(brief.length);
     await expect(request.getByLabel("Also give the page my email address")).not.toBeChecked();
 
     await request.getByRole("button", {name: "See details"}).click();

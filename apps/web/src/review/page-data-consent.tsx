@@ -1,3 +1,22 @@
+import {
+  Camera01Icon,
+  Comment01Icon,
+  DatabaseIcon,
+  Download04Icon,
+  Edit02Icon,
+  FileUploadIcon,
+  FolderLibraryIcon,
+  HelpCircleIcon,
+  Mic01Icon,
+  PanelRightIcon,
+  SentIcon,
+  SmartPhone01Icon,
+  SpeechToTextIcon,
+  SquareLock01Icon,
+  UserIcon,
+  ViewIcon,
+} from "@hugeicons/core-free-icons";
+import {HugeiconsIcon, type IconSvgElement} from "@hugeicons/react";
 import {type ReactNode, useEffect, useRef, useState} from "react";
 
 import type {ArtifactRuntime, RuntimeAccess} from "@/api/client";
@@ -27,10 +46,11 @@ const fileWriters = {
   member: "Signed-in people can add files, and delete every file.",
 } satisfies Record<RuntimeAccess["write"], string>;
 
-/** One thing that a page asks for: a line for the question, and its full effect. */
+/** One thing that a page asks for: an icon, a line for the question, and its full effect. */
 interface PermissionItem {
   readonly brief: string;
   readonly effect: ReactNode;
+  readonly icon: IconSvgElement;
   readonly id: string;
   readonly title: string;
 }
@@ -39,21 +59,25 @@ const deviceItems = {
   camera: {
     brief: "Ask you to take a photo with the camera. The page gets only the photos you accept.",
     effect: "The page can ask you to take a photo with the camera. You take each photo in Review, and the page gets only the photos you accept. It cannot see your other photos.",
+    icon: Camera01Icon,
     title: "Photos",
   },
   microphone: {
     brief: "Ask you to record sound with the microphone. The page gets only the recordings you accept.",
     effect: "The page can ask you to record sound with the microphone. You make each recording in Review, and the page gets only the recordings you accept.",
+    icon: Mic01Icon,
     title: "Recordings",
   },
   motion: {
     brief: "Read the movement of this device. You can stop it at any time.",
     effect: "The page can ask for the movement of this device. You can stop it at any time.",
+    icon: SmartPhone01Icon,
     title: "Movement",
   },
   speech: {
     brief: "Ask for text from your speech. Your browser can send the audio to a service of its vendor.",
     effect: "The page can ask for text from your speech. Your browser can send the audio to a service of its vendor.",
+    icon: SpeechToTextIcon,
     title: "Speech",
   },
 } satisfies Record<DeviceUse, Omit<PermissionItem, "id">>;
@@ -80,6 +104,7 @@ function projectFileItem(
         The page can store what it reads, and other people can then read it there.
       </>
     ),
+    icon: FolderLibraryIcon,
     id: "project files",
     title: "Files of other artifacts",
   };
@@ -98,6 +123,7 @@ function capabilityItems(
     items.push({
       brief: "Use your name and role, and show your name to other people who allowed this page.",
       effect: "The page gets your name, and whether you manage this artifact. It can show your name to other people who allowed this page, and it can find their names.",
+      icon: UserIcon,
       id: "profile",
       title: "Your name and role",
     });
@@ -106,6 +132,7 @@ function capabilityItems(
     items.push({
       brief: "Show other people that you have it open, and what you do in it.",
       effect: "Other people who allowed this page can see that you have it open, and what the page tells them about your actions in it.",
+      icon: ViewIcon,
       id: "presence",
       title: "That you have the page open",
     });
@@ -114,6 +141,7 @@ function capabilityItems(
     items.push({
       brief: "Propose messages to an agent. You read and send each one.",
       effect: "The page can propose a message. You read each message, select the agent, and send it yourself.",
+      icon: SentIcon,
       id: "messages",
       title: "Messages to an agent",
     });
@@ -122,6 +150,7 @@ function capabilityItems(
     items.push({
       brief: "Propose questions to your agent and get the answers. You read and send each one.",
       effect: "The page can ask a question. You read each question, select the agent, and send it yourself. The page gets the answer.",
+      icon: HelpCircleIcon,
       id: "questions",
       title: "Questions to your agent",
     });
@@ -131,6 +160,7 @@ function capabilityItems(
     items.push({
       brief: "Propose comments. You read and post each one.",
       effect: "The page can propose a comment. You read and post each comment yourself. The page cannot read comments.",
+      icon: Comment01Icon,
       id: "comments",
       title: "Comments",
     });
@@ -139,6 +169,7 @@ function capabilityItems(
     items.push({
       brief: "Offer files to save. You confirm each one.",
       effect: "The page can offer files. You confirm each file before it is saved.",
+      icon: Download04Icon,
       id: "downloads",
       title: "Files to save",
     });
@@ -147,6 +178,7 @@ function capabilityItems(
     items.push({
       brief: `Store files that you give to it. ${readers[files.read]} open them.`,
       effect: `${readers[files.read]} open these files. ${fileWriters[files.write]} The page can store a file that you give to it.`,
+      icon: FileUploadIcon,
       id: "files",
       title: "Files in this artifact",
     });
@@ -155,6 +187,7 @@ function capabilityItems(
     items.push({
       brief: "Change this artifact in your name. You read and accept each change.",
       effect: "The page can change the files of this artifact as a new version. You read and accept each change. The version has your name as publisher.",
+      icon: Edit02Icon,
       id: "publish",
       title: "New versions",
     });
@@ -169,6 +202,7 @@ function capabilityItems(
       effect: `The page can open the share, comments, and people panels.${hides
         ? " It hides the Review buttons for some of them. You can show the buttons again."
         : ""}`,
+      icon: PanelRightIcon,
       id: "interface",
       title: "Review panels",
     });
@@ -189,6 +223,7 @@ function dataItems({data: {collections, personal}}: Declaration): readonly Permi
   const items = Object.entries(collections).map(([name, access]): PermissionItem => ({
     brief: "",
     effect: `${readers[access.read]} read it. ${writers[access.write]}`,
+    icon: DatabaseIcon,
     id: `collection ${name}`,
     title: name,
   }));
@@ -196,11 +231,16 @@ function dataItems({data: {collections, personal}}: Declaration): readonly Permi
     items.push({
       brief: "Keep data that only you can read.",
       effect: "Only you can read and change it.",
+      icon: SquareLock01Icon,
       id: "personal area",
       title: "Your personal area",
     });
   }
   return items;
+}
+
+function PermissionIcon({icon}: {readonly icon: IconSvgElement}) {
+  return <HugeiconsIcon aria-hidden="true" icon={icon} size={18} strokeWidth={1.6} />;
 }
 
 /** The short question: what the page can do, one line for each thing. */
@@ -210,13 +250,20 @@ function PermissionBrief({declaration, projectFiles}: {
 }) {
   const collections = Object.values(declaration.data.collections);
   const lines = [
-    ...capabilityItems(declaration, projectFiles).map(({brief}) => brief),
-    ...(collections.length === 0 ? [] : [sharedDataBrief(collections)]),
-    ...dataItems(declaration).map(({brief}) => brief).filter((brief) => brief !== ""),
+    ...capabilityItems(declaration, projectFiles),
+    ...(collections.length === 0
+      ? []
+      : [{brief: sharedDataBrief(collections), icon: DatabaseIcon}]),
+    ...dataItems(declaration).filter(({brief}) => brief !== ""),
   ];
   return (
-    <ul className="as-page-data__brief">
-      {lines.map((line) => <li key={line}>{line}</li>)}
+    <ul className="as-page-data__brief as-page-data__permissions">
+      {lines.map(({brief, icon}) => (
+        <li key={brief}>
+          <PermissionIcon icon={icon} />
+          <span>{brief}</span>
+        </li>
+      ))}
     </ul>
   );
 }
@@ -229,11 +276,14 @@ function PermissionDetails({declaration, projectFiles}: {
   const items = [...capabilityItems(declaration, projectFiles), ...dataItems(declaration)];
   return (
     <>
-      <ul className="as-page-data__list">
-        {items.map(({effect, id, title}) => (
+      <ul className="as-page-data__list as-page-data__permissions">
+        {items.map(({effect, icon, id, title}) => (
           <li key={id}>
-            <strong>{title}</strong>
-            <span>{effect}</span>
+            <PermissionIcon icon={icon} />
+            <div>
+              <strong>{title}</strong>
+              <span>{effect}</span>
+            </div>
           </li>
         ))}
       </ul>
