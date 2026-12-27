@@ -6131,3 +6131,17 @@ requirements:
     proof_gap: RTM-035-B and RTM-035-F pass in Chromium against a local server. Other browsers and live deployments have no evidence.
     depends_on: [CMT-022]
     evidence: []
+
+  - id: RTM-036
+    kind: behavior
+    behavior: The owner and the administrators see, download, change, and delete the shared documents of a page in Review, with the access levels of a manager and without an answer to the question of the page.
+    owner: artifact-runtime
+    source: {file: artifact-runtime-spec.md, anchor: stored-data-in-review}
+    acceptance:
+      behavior: {id: RTM-036-B, description: "An owner who did not answer the question of the page lists each shared collection with its count, reads its documents, changes one, and deletes one of another author; documents of a collection that the declaration no longer names stay readable and can be deleted."}
+      failure: {id: RTM-036-F, description: "A member and a person without an account get no document and change none, no answer contains a personal document, the owner cannot change a document of another author in an author collection, and a change without the current revision changes nothing."}
+    deployments: *all
+    status: implementing
+    proof_gap: RTM-036-B and RTM-036-F pass against a local server with SQLite, and the table passes in Chromium. The other databases use the same ports, and live deployments have no evidence.
+    depends_on: [RTM-002, RTM-004]
+    evidence: []

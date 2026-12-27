@@ -49,8 +49,8 @@ function shownMediaType(mediaType: string): string {
     : "application/octet-stream";
 }
 
-/** The neutral type stops a browser from opening the file as a page. */
-function saveFile({content, name}: OfferedDownload): void {
+/** Save one file. The neutral type stops a browser from opening the file as a page. */
+export function saveFile({content, name}: Pick<OfferedDownload, "content" | "name">): void {
   const url = URL.createObjectURL(new Blob([content], {type: "application/octet-stream"}));
   const link = document.createElement("a");
   link.download = name;

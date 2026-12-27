@@ -29,6 +29,11 @@ import type {ArtifactRecord} from "../core/model.js";
 export interface DataCaller {
   /** Null keeps the caller's own role. A selection can only give less access. */
   readonly asRole: SelectableRole | null;
+  /**
+   * A manager reads the stored data outside the page. No page acts for the
+   * person then, so the answer of the person to the page has no effect.
+   */
+  readonly outsidePage?: true;
   readonly principal: Principal;
 }
 
