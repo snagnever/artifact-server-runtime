@@ -1528,7 +1528,6 @@ select:focus-visible {
   padding: 6px;
 }
 
-.as-focus-controls .as-focus-controls__mode,
 .as-focus-controls .as-focus-controls__wide .as-button__label {
   display: none;
 }
@@ -1740,8 +1739,7 @@ select:focus-visible {
 .as-preview-header__identity,
 .as-preview-header__actions,
 .as-preview-access,
-.as-version-switch,
-.as-mode-switch {
+.as-version-switch {
   align-items: center;
   display: flex;
   gap: 0.5rem;
@@ -1792,35 +1790,9 @@ select:focus-visible {
   color: var(--as-iris);
 }
 
-.as-mode-switch {
-  background: color-mix(in oklab, var(--as-surface-raised) 84%, var(--as-surface));
-  border-radius: 0.625rem;
-  gap: 0;
-  margin-inline-end: 0.25rem;
-  padding: 3px;
-}
-
-.as-mode-switch .as-icon-button {
-  border-radius: 0.4375rem;
-  font-size: 0.875rem;
-  gap: 6px;
-  height: 1.875rem;
-  padding: 0 0.625rem;
-}
-
-.as-mode-switch .as-icon-button[data-active="true"] {
-  background: color-mix(in oklab, var(--as-text) 11%, var(--as-surface-raised));
-  border-color: transparent;
-  box-shadow: 0 1px 3px rgb(0 0 0 / 10%);
-  color: var(--as-text);
-}
-
-:root[data-review-theme="dawn"] .as-mode-switch .as-icon-button[data-active="true"] {
-  background: var(--as-surface);
-}
-
-.as-mode-switch [data-active="true"] svg {
-  color: var(--as-iris);
+.as-comment-switch[data-active="true"] {
+  background: color-mix(in oklab, var(--as-iris) 18%, var(--as-surface));
+  border-color: color-mix(in oklab, var(--as-iris) 48%, var(--as-border));
 }
 
 .as-hint-positioner {
@@ -2301,8 +2273,7 @@ select:focus-visible {
 }
 
 @container preview-panel (max-width: 42rem) {
-  .as-preview-access,
-  .as-mode-switch .as-icon-button svg {
+  .as-preview-access {
     display: none;
   }
 
@@ -2328,7 +2299,7 @@ select:focus-visible {
     justify-content: end;
   }
 
-  .as-mode-switch {
+  .as-comment-switch {
     margin-right: auto;
   }
 
@@ -2368,10 +2339,6 @@ select:focus-visible {
 
   .as-preview-header__actions .as-button {
     padding-inline: 0.5rem;
-  }
-
-  .as-mode-switch .as-icon-button {
-    padding-inline: 0.4375rem;
   }
 
   .as-preview-header__actions {
@@ -3535,6 +3502,11 @@ select:focus-visible {
   grid-template-columns: minmax(0, 1fr) auto;
 }
 
+.as-version-list__actions {
+  align-items: center;
+  display: flex;
+}
+
 .as-version-list__select {
   align-items: center;
   background: transparent;
@@ -3555,9 +3527,9 @@ select:focus-visible {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .as-version-list__make-current {
+  .as-version-list__actions {
     justify-self: end;
-    margin: -6px -6px 4px 0;
+    margin: -6px 0 4px;
   }
 }
 
@@ -4198,7 +4170,6 @@ select:focus-visible {
 
   .as-preview-path,
   .as-preview-header__actions .as-button,
-  .as-mode-switch .as-icon-button,
   .as-version-switch,
   .as-tab,
   .as-catalog-filter-trigger,
@@ -4321,14 +4292,6 @@ select:focus-visible {
     min-height: 44px;
     min-width: 44px;
     padding-inline: 5px;
-  }
-
-  .as-focus-controls .as-focus-controls__mode {
-    display: inline-flex;
-  }
-
-  .as-focus-controls .as-mode-switch {
-    display: none;
   }
 
   .as-focus-controls .as-focus-controls__wide,
@@ -4762,10 +4725,6 @@ select:focus-visible {
   .as-app [aria-selected="true"] {
     text-decoration: underline;
     text-underline-offset: 0.18em;
-  }
-
-  .as-app .as-mode-switch [data-active="true"] svg {
-    color: ButtonText;
   }
 
   .as-app :is(button, input, textarea, select, a):focus-visible {

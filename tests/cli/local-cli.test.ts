@@ -210,7 +210,6 @@ describe("local Artifact Server CLI", () => {
         .toEqual({
           artifact: reportPublication.artifact.id,
           project: reportPublication.artifact.projectId,
-          version: reportPublication.version.id,
           view: "focus",
         });
       expect(openedReport.headers.get("content-type")).toBe("application/pdf");

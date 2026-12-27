@@ -117,7 +117,7 @@ https://VERSION_TOKEN.content.example.net/
 
 Every successful publication returns three links with distinct jobs. `review` is
 the primary human handoff: a durable application-origin review URL naming the
-exact project, artifact, and version with focus view active, normal team
+project and the artifact, which always opens the current version with focus view active, normal team
 authentication, and commenting available. `artifact` is the stable current-version
 link. `version` is the immutable raw content URL. The review URL contains no
 content bootstrap token or credential. MCP publication results tell agents to
@@ -354,9 +354,9 @@ Account-required artifact links use normal Artifact Server browser sign-in.
 Public artifact links require no sign-in. MCP credentials never become browser
 cookies.
 
-`artifact_get` returns the exact full-screen Review URL for the current version.
-`artifact_open` returns that Review URL and the raw immutable content URL for the
-selected version. Agents prefer the Review URL for human handoff and never label
+`artifact_get` returns the full-screen Review URL that follows the current version.
+`artifact_open` returns that Review URL, or the exact Review URL when the call names
+a version, and the raw immutable content URL for the selected version. Agents prefer the Review URL for human handoff and never label
 the raw content URL as Review.
 
 These paths are release requirements. Each advertised client must pass clean

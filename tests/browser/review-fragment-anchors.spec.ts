@@ -89,8 +89,8 @@ test.describe("Review fragment links", () => {
       expect(contentBase).toMatch(/^http:\/\/review-[a-f0-9]+\.localhost:\d+\/$/u);
       await preview.locator("#nested-link").focus();
       await fixture.page.keyboard.press("Escape");
-      const interactMode = fixture.page.getByRole("button", {name: /^Interact mode$/u});
-      await expect(interactMode).toHaveAttribute("aria-pressed", "true");
+      await expect(fixture.page.getByRole("button", {name: "Add comment"}))
+        .toHaveAttribute("aria-pressed", "false");
       const reviewUrl = fixture.page.url();
       expect(await previewLocation(preview)).toBe("about:srcdoc");
       await expect(preview.locator("#section")).not.toHaveCSS("outline-color", targetOutline);
@@ -157,8 +157,8 @@ test.describe("Review fragment links", () => {
       expect(await previewLocation(preview)).toBe("about:srcdoc#/settings");
 
       const routedChanges = await hashChanges.count();
-      await fixture.page.getByRole("button", {name: "Annotate mode"}).click();
-      await expect(fixture.page.getByRole("button", {name: /^Annotate mode$/u}))
+      await fixture.page.getByRole("button", {name: "Add comment"}).click();
+      await expect(fixture.page.getByRole("button", {name: "Add comment"}))
         .toHaveAttribute("aria-pressed", "true");
       await preview.locator("#nested-link span").click();
       await expect(fixture.page.getByRole("textbox", {name: "Comment on selection"})).toBeVisible();
@@ -185,6 +185,7 @@ test.describe("Review fragment links", () => {
         accessSetting: "account_required",
         content: anchorArtifact,
         idempotencyKey: "review-fragment-annotation",
+        reviewMode: "annotate",
         name: "Fragment annotation",
       });
       await localLogin(fixture);
@@ -194,7 +195,7 @@ test.describe("Review fragment links", () => {
       const review = fixture.page.frameLocator(".as-artifact-frame");
       const preview = review.frameLocator("iframe");
       await expect(review.locator("iframe")).toHaveAttribute("sandbox", "allow-scripts");
-      await expect(fixture.page.getByRole("button", {name: /^Annotate mode$/u}))
+      await expect(fixture.page.getByRole("button", {name: "Add comment"}))
         .toHaveAttribute("aria-pressed", "true");
       await preview.locator("#nested-link span").click();
       const composer = fixture.page.getByRole("textbox", {name: "Comment on selection"});

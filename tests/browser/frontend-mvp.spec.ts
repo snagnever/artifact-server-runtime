@@ -9,6 +9,7 @@ import {
   fetchVersion,
 } from "../support/runtime-harness.js";
 import {
+  exactReviewLink,
   commitStagedUpload,
   createStagedUpload,
   publishNew,
@@ -147,23 +148,19 @@ test.describe("Artifact Server frontend MVP", () => {
       await expect(preview.getByRole("heading", {name: "Review preview content"}))
         .toBeVisible();
 
-      const annotateMode = fixture.page.getByRole("button", {
-        name: /^Annotate mode$/u,
-      });
-      await expect(annotateMode).toHaveAttribute("aria-pressed", "true");
+      const addComment = fixture.page.getByRole("button", {name: "Add comment"});
+      await expect(addComment).toHaveAttribute("aria-pressed", "false");
+      await addComment.click();
+      await expect(addComment).toHaveAttribute("aria-pressed", "true");
       await preview.locator("#review-native-action").focus();
       await fixture.page.keyboard.press("Escape");
-      const interactMode = fixture.page.getByRole("button", {
-        name: /^Interact mode$/u,
-      });
-      await expect(interactMode).toHaveAttribute("aria-pressed", "true");
-      await expect(annotateMode).toHaveAttribute("aria-pressed", "false");
+      await expect(addComment).toHaveAttribute("aria-pressed", "false");
       await preview.locator("#review-native-action").click();
       await expect(preview.locator("#review-native-action"))
         .toHaveAttribute("data-clicked", "true");
       await expect(fixture.page.getByRole("textbox", {name: "Comment on selection"})).toHaveCount(0);
-      await annotateMode.click();
-      await expect(annotateMode).toHaveAttribute("aria-pressed", "true");
+      await addComment.click();
+      await expect(addComment).toHaveAttribute("aria-pressed", "true");
 
       const catalog = fixture.page.getByRole("complementary", {
         name: "Artifact catalog",
@@ -466,16 +463,12 @@ test.describe("Artifact Server frontend MVP", () => {
       await fixture.page.locator(".as-preview-panel").focus();
       await fixture.page.keyboard.press("f");
       await expect(fixture.page.getByRole("button", {name: "Exit full screen"})).toBeVisible();
-      await expect(fixture.page.getByRole("button", {name: "Annotate mode", exact: true}))
-        .toHaveAttribute("aria-pressed", "true");
+      await addComment.click();
+      await expect(addComment).toHaveAttribute("aria-pressed", "true");
       await fixture.page.keyboard.press("Escape");
-      const focusInteractMode = fixture.page.getByRole("button", {
-        name: "Interact mode",
-        exact: true,
-      });
-      await expect(focusInteractMode).toHaveAttribute("aria-pressed", "true");
-      await fixture.page.getByRole("button", {name: "Annotate mode", exact: true}).click();
-      await expect(focusInteractMode).toHaveAttribute("aria-pressed", "false");
+      await expect(addComment).toHaveAttribute("aria-pressed", "false");
+      await addComment.click();
+      await expect(addComment).toHaveAttribute("aria-pressed", "true");
       const focusComments = fixture.page.getByRole("complementary", {name: "Comments"});
       await expect(focusComments).toBeHidden();
       await preview.locator("#review-native-action").click();
@@ -619,8 +612,8 @@ test.describe("Artifact Server frontend MVP", () => {
         .analyze();
       expect(accessibility.violations).toEqual([]);
 
-      await expect(fixture.page.getByRole("button", {name: /^Annotate mode$/u}))
-        .toHaveAttribute("aria-pressed", "true");
+      await addComment.click();
+      await expect(addComment).toHaveAttribute("aria-pressed", "true");
       await preview.locator("#review-theme-target").click();
       const themedCommentSurface = fixture.page.locator(".as-selection");
       await expect(reviewFrame.locator('[data-comment-popover="true"]')).toHaveCount(0);
@@ -798,7 +791,7 @@ test.describe("Artifact Server frontend MVP", () => {
     }
   });
 
-  test("PUB-013-B PUB-013-F: publication review links deep-link the exact version into full-screen commenting", async ({browser}) => {
+  test("PUB-013-B PUB-013-F: publication review links open the current version full screen, and an exact address keeps its version", async ({browser}) => {
     const fixture = await startBrowserFixture(browser);
     try {
       const published = await publishNew(fixture.server, fixture.installation, {
@@ -817,9 +810,11 @@ test.describe("Artifact Server frontend MVP", () => {
       expect(Object.fromEntries(new URL(fixture.page.url()).searchParams)).toEqual({
         artifact: published.body.artifact.id,
         project: published.body.artifact.projectId,
-        version: published.body.version.id,
         view: "focus",
       });
+      await fixture.page.goto(exactReviewLink(published.body));
+      await expect(fixture.page.getByRole("button", {name: "Exit full screen"})).toBeVisible();
+      expect(new URL(fixture.page.url()).searchParams.get("version")).toBe(published.body.version.id);
       const focusViewerControls = fixture.page.getByRole("toolbar", {
         name: "Artifact viewer controls",
       });
@@ -965,7 +960,7 @@ test.describe("Artifact Server frontend MVP", () => {
         });
       });
 
-      await fixture.page.goto(target.body.links.review);
+      await fixture.page.goto(exactReviewLink(target.body));
       const reviewFrame = fixture.page.frameLocator(".as-artifact-frame");
       const preview = reviewFrame.frameLocator("iframe");
       await expect(preview.getByRole("heading", {name: "Historical exact target"}))
@@ -1014,7 +1009,7 @@ test.describe("Artifact Server frontend MVP", () => {
     try {
       const historical = await publishReviewMultifileFixture(fixture);
       await localLogin(fixture);
-      const historicalReview = new URL(historical.body.links.review);
+      const historicalReview = new URL(exactReviewLink(historical.body));
       historicalReview.searchParams.set("path", "site/pages/index.html");
       await fixture.page.goto(historicalReview.toString());
 
@@ -1076,7 +1071,7 @@ test.describe("Artifact Server frontend MVP", () => {
     }
   });
 
-  test("CMT-017-B CMT-017-F: Review shares the selected exact version and path before moving and raw links", async ({browser, browserName}) => {
+  test("CMT-017-B CMT-017-F: Review shares the link of the current version first, then the viewed version, latest and raw links", async ({browser, browserName}) => {
     const fixture = await startBrowserFixture(browser);
     try {
       const published = await publishNew(fixture.server, fixture.installation, {
@@ -1100,8 +1095,8 @@ test.describe("Artifact Server frontend MVP", () => {
         );
       }
       await localLogin(fixture);
-      const exactReviewLink = new URL(published.body.links.review);
-      exactReviewLink.searchParams.set("path", "index.html");
+      const exactLink = new URL(exactReviewLink(published.body));
+      exactLink.searchParams.set("path", "index.html");
       await fixture.page.goto(
         `${fixture.server.baseUrl}/review?${new URLSearchParams({
           artifact: published.body.artifact.id,
@@ -1130,8 +1125,10 @@ test.describe("Artifact Server frontend MVP", () => {
       await headerShare.click();
       const share = fixture.page.locator(".as-share-popover[data-open]");
       await expect(share.getByRole("heading", {name: "Share fixture"})).toBeVisible();
-      await expect(share.getByRole("heading", {name: "Review version 1"})).toBeVisible();
-      await expect(share.getByRole("textbox", {name: "Review link"})).toHaveValue(exactReviewLink.toString());
+      await expect(share.getByRole("heading", {name: "Link to this page"})).toBeVisible();
+      await expect(share.getByRole("textbox", {name: "Review link"})).toHaveValue(published.body.links.review);
+      await expect(share.getByRole("heading", {name: "Version 1 only"})).toBeVisible();
+      await expect(share.getByRole("textbox", {name: "link to version 1"})).toHaveValue(exactLink.href);
       await expect(share.getByRole("textbox", {name: "latest link"})).toHaveValue(published.body.links.artifact);
       await expect(share.getByText(
         "Opens the discussion for people with server access.",
@@ -1149,10 +1146,10 @@ test.describe("Artifact Server frontend MVP", () => {
         .analyze();
       expect(shareAccessibility.violations).toEqual([]);
       if (canInspectClipboard) {
-        await share.getByRole("button", {name: "Copy Review link"}).click();
+        await share.getByRole("button", {exact: true, name: "Copy link"}).click();
         await expect(share.getByRole("button", {name: "Copied"})).toBeVisible();
         expect(await fixture.page.evaluate(() => navigator.clipboard.readText())).toBe(
-          exactReviewLink.toString(),
+          published.body.links.review,
         );
         await share.getByRole("button", {name: "Copy latest link"}).click();
         expect(await fixture.page.evaluate(() => navigator.clipboard.readText())).toBe(
@@ -1178,7 +1175,7 @@ test.describe("Artifact Server frontend MVP", () => {
         expect(agentPrompt).toContain(published.body.artifact.projectId);
         expect(agentPrompt).toContain(published.body.artifact.id);
         expect(agentPrompt).toContain(published.body.version.id);
-        expect(agentPrompt).toContain(exactReviewLink.toString());
+        expect(agentPrompt).toContain(exactLink.href);
         expect(agentPrompt).toContain(published.body.links.version);
         expect(agentPrompt).toContain(`${fixture.server.baseUrl}/mcp`);
         expect(agentPrompt).toContain("artifactserver connect");
@@ -1218,7 +1215,7 @@ test.describe("Artifact Server frontend MVP", () => {
       );
       await focusShare.click();
       await expect(share.getByRole("heading", {name: "Share fixture"})).toBeVisible();
-      await expect(share.getByRole("textbox", {name: "Review link"})).toHaveValue(exactReviewLink.toString());
+      await expect(share.getByRole("textbox", {name: "Review link"})).toHaveValue(published.body.links.review);
       await expect(share.getByRole("textbox", {name: "raw link"})).toHaveValue(published.body.links.version);
       await expect(share.getByRole("textbox", {name: "raw link"})).not.toHaveValue(latest.body.links.version);
       await share.getByRole("button", {name: "Close Share"}).click();

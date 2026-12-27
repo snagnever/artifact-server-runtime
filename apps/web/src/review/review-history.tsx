@@ -5,6 +5,7 @@ import {useCallback, useEffect, useState} from "react";
 
 import {api, type ArtifactAction, type Session, type Version} from "@/api/client";
 import {actionLabel, formatTimestamp} from "@/lib/presentation";
+import {CopyButton} from "./copy-field.tsx";
 import {InspectorSection} from "./inspector-section.tsx";
 import type {ReviewCommentSession} from "./use-review-comments.ts";
 
@@ -34,7 +35,7 @@ export function VersionsInspector({
   return (
     <InspectorSection count={versions.length} title="Saved versions">
       <ol className="as-version-list">
-        {versions.map(({version}) => (
+        {versions.map(({links, version}) => (
           <li key={version.id}>
             <div className="as-version-list__row">
               <button
@@ -59,13 +60,16 @@ export function VersionsInspector({
                   {version.id === current.id ? <span>current</span> : null}
                 </span>
               </button>
-              {!canManage || version.id === current.id ? null : (
-                <MakeCurrentControl
-                  current={current}
-                  onConfirm={onMakeCurrent}
-                  version={version}
-                />
-              )}
+              <div className="as-version-list__actions">
+                {!canManage || version.id === current.id ? null : (
+                  <MakeCurrentControl
+                    current={current}
+                    onConfirm={onMakeCurrent}
+                    version={version}
+                  />
+                )}
+                <CopyButton label={`link to version ${version.number}`} value={links.review} />
+              </div>
             </div>
           </li>
         ))}

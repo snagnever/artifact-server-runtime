@@ -6,7 +6,7 @@ export function artifactBrowserUrl(
   return new URL(`/artifacts/${artifactId}`, applicationUrl).toString();
 }
 
-/** Build the authenticated, exact-version review URL used for review and comments. */
+/** Build the authenticated review URL of one exact version, which never follows a later one. */
 export function artifactReviewUrl(
   applicationUrl: URL,
   projectId: string,
@@ -23,7 +23,7 @@ export function artifactReviewUrl(
   return reviewUrl.toString();
 }
 
-/** Build the authenticated review URL that follows the current version. */
+/** Build the authenticated review URL that a person shares. It follows the current version. */
 export function artifactCurrentReviewUrl(
   applicationUrl: URL,
   projectId: string,

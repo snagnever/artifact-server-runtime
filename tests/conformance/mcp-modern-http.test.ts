@@ -493,7 +493,6 @@ describe("modern MCP HTTP", () => {
     expect(Object.fromEntries(new URL(committed.links.review).searchParams)).toEqual({
       artifact: committed.artifact.id,
       project: "prj_default",
-      version: committed.version.id,
       view: "focus",
     });
     expect(committed.links.review).not.toContain("__artifact_bootstrap=");
@@ -553,10 +552,10 @@ describe("modern MCP HTTP", () => {
     expect(details.current.manifest.entries).toContainEqual(
       expect.objectContaining({path: "proof.txt", sha256: declaredFile.sha256}),
     );
-    expectExactReviewUrl(details.current.links.review, {
+    expectReviewUrl(details.current.links.review, {
       artifactId: committed.artifact.id,
       projectId: committed.artifact.projectId,
-      versionId: committed.version.id,
+      versionId: null,
     });
 
     const listedResult = await callTool(server, installation.apiToken, {
@@ -585,10 +584,10 @@ describe("modern MCP HTTP", () => {
     expect(opened.versionId).toBe(committed.version.id);
     expect(opened.exactVersion).toBe(false);
     expect(opened.browserUrl).toContain("__artifact_bootstrap=");
-    expectExactReviewUrl(opened.reviewUrl, {
+    expectReviewUrl(opened.reviewUrl, {
       artifactId: committed.artifact.id,
       projectId: committed.artifact.projectId,
-      versionId: committed.version.id,
+      versionId: null,
     });
 
     const resourceUri = `artifact://projects/${committed.artifact.projectId}/artifacts/${committed.artifact.id}/versions/${committed.version.id}/manifest`;
@@ -672,7 +671,7 @@ describe("modern MCP HTTP", () => {
     expect(openedHistorical.artifactId).toBe(committed.artifact.id);
     expect(openedHistorical.versionId).toBe(committed.version.id);
     expect(openedHistorical.browserUrl).toContain("__artifact_bootstrap=");
-    expectExactReviewUrl(openedHistorical.reviewUrl, {
+    expectReviewUrl(openedHistorical.reviewUrl, {
       artifactId: committed.artifact.id,
       projectId: committed.artifact.projectId,
       versionId: committed.version.id,
@@ -1106,20 +1105,22 @@ type McpParameterValue =
   | readonly McpParameterValue[]
   | McpParameters;
 
-function expectExactReviewUrl(
+/** Check a Review link. A null versionId means the link that follows the current version. */
+function expectReviewUrl(
   reviewUrl: string,
   expected: {
     readonly artifactId: string;
     readonly projectId: string;
-    readonly versionId: string;
+    readonly versionId: string | null;
   },
 ): void {
   const parsed = new URL(reviewUrl);
   expect(parsed.pathname).toBe("/review");
+  expect(parsed.searchParams.get("version")).toBe(expected.versionId);
+  parsed.searchParams.delete("version");
   expect(Object.fromEntries(parsed.searchParams)).toEqual({
     artifact: expected.artifactId,
     project: expected.projectId,
-    version: expected.versionId,
     view: "focus",
   });
   expect(reviewUrl).not.toContain("__artifact_bootstrap=");

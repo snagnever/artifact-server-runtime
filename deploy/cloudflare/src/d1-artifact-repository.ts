@@ -41,6 +41,7 @@ import {
 import {actionByPageSql} from "../../../src/storage/page-publication-schema.js";
 import {
   accessSettings,
+  defaultReviewMode,
   reviewModes,
   agentBeaconStates,
   agentDispatchStates,
@@ -2424,7 +2425,7 @@ export function createD1ArtifactRepository(
             normalizeArtifactSearchText(command.name),
             storedAccessSetting(command.accessSetting).accessSetting,
             storedAccessSetting(command.accessSetting).restricted ? 1 : 0,
-            command.reviewMode ?? reviewModes.annotate,
+            command.reviewMode ?? defaultReviewMode,
             command.principalId,
             command.createdAt,
           ),

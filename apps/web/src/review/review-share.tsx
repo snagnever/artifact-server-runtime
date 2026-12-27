@@ -13,7 +13,7 @@ import {useEffect, useRef, useState} from "react";
 import type {ArtifactDetails, ArtifactVersion, Principal, ReviewMode} from "@/api/client";
 import {CopyField} from "./copy-field.tsx";
 import {ShareAccess} from "./review-share-access.tsx";
-import {applicationHref} from "./review-routes.ts";
+import {applicationHref, currentReviewLink, exactReviewLink} from "./review-routes.ts";
 import {AgentReview} from "./review-share-agent.tsx";
 
 type ShareScreen = "access" | "agents" | "overview";
@@ -42,7 +42,7 @@ interface ReviewShareControlProps {
   readonly triggerClassName: string;
 }
 
-/** Both headers offer the same pinned Review, latest release and raw entry URLs. */
+/** Both headers offer the same Review link of the current version, latest release and raw entry URLs. */
 export function ReviewShareControl({
   accessConcealed, canManageAccess, concealed, details, inApplication, initialMode, onArtifactChanged, onRefresh,
   onRequestOpened, principal, request, selectedPath, selectedVersion, supportsMode, triggerClassName,
@@ -89,10 +89,16 @@ export function ReviewShareControl({
   }, [screen]);
 
   const release = details?.current;
-  const path = selectedPath !== null && selectedVersion?.manifest.entries.some((entry) => entry.path === selectedPath)
-    ? selectedPath
-    : null;
-  const reviewLink = selectedVersion === null ? "" : exactReviewLink(selectedVersion, path, mode);
+  const path = pathIn(selectedVersion, selectedPath);
+  const exactLink = selectedVersion === null ? "" : exactReviewLink(
+    selectedVersion.links.review, selectedVersion.version.id, {mode, path},
+  );
+  // The current release can lack the open file. The link then opens its entry.
+  const releasePath = pathIn(release ?? null, selectedPath);
+  const currentPath = releasePath === release?.manifest.entryPath ? null : releasePath;
+  const reviewLink = selectedVersion === null
+    ? ""
+    : currentReviewLink(selectedVersion.links.review, {mode, path: currentPath});
   const isPublic = details?.artifact.accessSetting === "public_link";
   const restricted = details?.artifact.accessSetting === "restricted";
   const isCurrent = selectedVersion?.version.id === release?.version.id;
@@ -156,8 +162,9 @@ export function ReviewShareControl({
               {overview ? (
                 <div className="as-share-overview">
                   <section className="as-share-review">
-                    <h3>Review version {selectedVersion.version.number}</h3>
-                    <p className="as-share-path">{path ?? selectedVersion.manifest.entryPath}</p>
+                    <h3>Link to this page</h3>
+                    <p className="as-share-path">{currentPath ?? release.manifest.entryPath}</p>
+                    <p>Always opens the current version, now v{release.version.number}.</p>
                     <p>{restricted
                       ? "Only the owner and installation administrators can open this discussion."
                       : "Opens the discussion for people with server access."}</p>
@@ -171,13 +178,20 @@ export function ReviewShareControl({
                             setMode(next === "interact" || next === "annotate" ? next : null);
                           }}
                         >
-                          <option value="">Default ({details.artifact.reviewMode === "interact" ? "Interact" : "Annotate"})</option>
+                          <option value="">Default ({details.artifact.reviewMode === "annotate" ? "Annotate" : "Interact"})</option>
                           <option value="interact">Interact</option>
                           <option value="annotate">Annotate</option>
                         </select>
                       </label>
                     ) : null}
-                    <CopyField action="Copy Review link" label="Review link" primary value={reviewLink} />
+                    <CopyField action="Copy link" label="Review link" primary value={reviewLink} />
+                    {isCurrent ? null : (
+                      <div>
+                        <h4>Version {selectedVersion.version.number} only</h4>
+                        <p>You are viewing this version. This link never opens another one.</p>
+                        <CopyField label={`link to version ${selectedVersion.version.number}`} value={exactLink} />
+                      </div>
+                    )}
                     {inApplication ? null : (
                       <a
                         className="as-button as-button--secondary"
@@ -238,7 +252,7 @@ export function ReviewShareControl({
                 <AgentReview
                   details={details}
                   path={path ?? selectedVersion.manifest.entryPath}
-                  reviewLink={reviewLink}
+                  reviewLink={exactLink}
                   selectedVersion={selectedVersion}
                 />
               ) : (
@@ -265,16 +279,6 @@ export function ReviewShareControl({
   );
 }
 
-function exactReviewLink(
-  selectedVersion: ArtifactVersion,
-  selectedPath: string | null,
-  mode: ReviewMode | null,
-): string {
-  const reviewUrl = new URL(selectedVersion.links.review);
-  reviewUrl.searchParams.set("view", "focus");
-  if (selectedPath === null) reviewUrl.searchParams.delete("path");
-  else reviewUrl.searchParams.set("path", selectedPath);
-  if (mode === null) reviewUrl.searchParams.delete("mode");
-  else reviewUrl.searchParams.set("mode", mode);
-  return reviewUrl.toString();
+function pathIn(version: ArtifactVersion | null, path: string | null): string | null {
+  return version?.manifest.entries.some((entry) => entry.path === path) === true ? path : null;
 }

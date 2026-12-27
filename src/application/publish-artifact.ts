@@ -24,6 +24,7 @@ import type {TemplateSource} from "../core/artifact-template.js";
 import type { Principal } from "../core/identity.js";
 import {
   accessSettings,
+  defaultReviewMode,
   type AccessSetting,
   type CanonicalManifest,
   type PublishedVersion,
@@ -264,7 +265,7 @@ function makePublishArtifactService(
     );
     const idempotencyKey = yield* parseIdempotencyKey(command.idempotencyKey);
     const tags = yield* parseArtifactTags(command.tags ?? []);
-    const reviewMode = command.reviewMode ?? "annotate";
+    const reviewMode = command.reviewMode ?? defaultReviewMode;
     // The template can change before a retry, so its caller gives the digest.
     const inputDigest = command.template?.inputDigest ?? newArtifactInputDigest({
       accessSetting: command.accessSetting,
@@ -401,7 +402,9 @@ function newArtifactInputDigest(input: NewArtifactDigestInput): string {
     projectId: input.projectId,
     tags: input.tags,
   };
-  const canonicalInput = JSON.stringify(input.reviewMode === "annotate"
+  // The default mode is not in the digest, so a retry without a mode still
+  // matches a request from before the default changed to Interact.
+  const canonicalInput = JSON.stringify(input.reviewMode === defaultReviewMode
     ? value
     : {...value, reviewMode: input.reviewMode});
   return createHash("sha256").update(canonicalInput).digest("hex");

@@ -60,6 +60,15 @@ export interface TestSiteFile {
   readonly path: string;
 }
 
+/** The Review address of one version. links.review shows the current version. */
+export function exactReviewLink({links, version}: PublishResponse): string {
+  const url = new URL(links.review);
+  url.searchParams.delete("view");
+  url.searchParams.set("version", version.id);
+  url.searchParams.set("view", "focus");
+  return url.href;
+}
+
 export function parsePublishResponse(value: z.input<typeof publishResponseSchema>): PublishResponse {
   return publishResponseSchema.parse(value);
 }

@@ -1,4 +1,4 @@
-import {Copy01Icon, Tick02Icon} from "@hugeicons/core-free-icons";
+import {Copy01Icon, Link01Icon, Tick02Icon} from "@hugeicons/core-free-icons";
 import {HugeiconsIcon} from "@hugeicons/react";
 import {useEffect, useId, useRef, useState} from "react";
 
@@ -8,6 +8,40 @@ interface CopyFieldProps {
   readonly action?: string;
   readonly format?: "line" | "prompt" | "code";
   readonly primary?: boolean;
+}
+
+/** Copy a value that the page does not show, such as the link of one row in a list. */
+export function CopyButton({label, value}: {readonly label: string; readonly value: string}) {
+  const [state, setState] = useState<"ready" | "copied" | "blocked">("ready");
+  useEffect(() => {
+    if (state !== "copied") return undefined;
+    const timer = setTimeout(() => setState("ready"), 1_800);
+    return () => clearTimeout(timer);
+  }, [state]);
+  const copy = async (): Promise<void> => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setState("copied");
+    } catch {
+      setState("blocked");
+    }
+  };
+  if (state === "blocked") return <CopyField label={label} value={value} />;
+  const copied = state === "copied";
+  return (
+    <>
+      <button
+        aria-label={`Copy ${label}`}
+        className="as-icon-button"
+        onClick={() => void copy()}
+        title={copied ? "Copied" : `Copy ${label}`}
+        type="button"
+      >
+        <HugeiconsIcon aria-hidden="true" icon={copied ? Tick02Icon : Link01Icon} size={16} strokeWidth={1.8} />
+      </button>
+      <span className="as-visually-hidden" role="status">{copied ? `${label} copied` : null}</span>
+    </>
+  );
 }
 
 /** Keep the original value available for native copy, including on denial. */

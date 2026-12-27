@@ -17,7 +17,6 @@ import {
   BookOpen01Icon,
   Cancel01Icon,
   Comment01Icon,
-  Cursor01Icon,
   Edit02Icon,
   ExternalLinkIcon,
   File01Icon,
@@ -401,7 +400,7 @@ function ArtifactReview({
   // Markdown Preview or Source; kept while moving between versions and files.
   const [markdownSourceView, setMarkdownSourceView] = useState(false);
   const [htmlAnnotateModeActive, setHtmlAnnotateModeActive] = useState(
-    initialLocation.mode !== "interact",
+    initialLocation.mode === "annotate",
   );
   // History restores the URL's mode; refreshing details preserves manual choices.
   const reviewModeContext = `${projectId}:${selectedArtifactId}:${modeOverride}:${reviewModeRestoration}`;
@@ -420,7 +419,7 @@ function ArtifactReview({
     if (initialization.context !== reviewModeContext) {
       initialization.context = reviewModeContext;
       initialization.initialized = modeOverride !== null;
-      setHtmlAnnotateModeActive(modeOverride !== "interact");
+      setHtmlAnnotateModeActive(modeOverride === "annotate");
     }
     if (
       !initialization.initialized
@@ -428,7 +427,7 @@ function ArtifactReview({
       && details.artifact.projectId === projectId
     ) {
       initialization.initialized = true;
-      setHtmlAnnotateModeActive(details.artifact.reviewMode !== "interact");
+      setHtmlAnnotateModeActive(details.artifact.reviewMode === "annotate");
     }
   }, [details, modeOverride, projectId, reviewModeContext, selectedArtifactId]);
   const [homeOpen, setHomeOpen] = useState(false);
@@ -1292,32 +1291,31 @@ function ArtifactReview({
     }
   });
   const covered = overlay !== null && !(overlay === "inspector" && targeting);
-  const pageMode = canToggleMode ? (
-    <div aria-label="Page mode" className="as-mode-switch" role="group">
-      <IconButton
-        active={!htmlAnnotateModeActive || annotationPaused}
+  const annotating = htmlAnnotateModeActive && !annotationPaused;
+  const commentHint = annotationPaused
+    ? markdownSourceAnnotationLabel
+    : annotating
+    ? "Select text or click an element to comment. Press Escape to use the page."
+    : "Comment on a part of the page";
+  const addComment = (className: string) => canToggleMode ? (
+    <>
+      <button
+        aria-label="Add comment"
+        aria-pressed={annotating}
+        className={className}
+        data-active={annotating}
         disabled={annotationPaused}
-        label="Interact mode"
-        onClick={() => changeHtmlAnnotateMode(false)}
-        title={annotationPaused ? markdownSourceAnnotationLabel : "Use links and controls on the page (Esc)"}
-      >
-        <HugeiconsIcon aria-hidden="true" icon={Cursor01Icon} strokeWidth={1.8} />
-        <span>Interact</span>
-      </IconButton>
-      <IconButton
-        active={htmlAnnotateModeActive && !annotationPaused}
-        disabled={annotationPaused}
-        label="Annotate mode"
-        onClick={() => changeHtmlAnnotateMode(true)}
-        title={annotationPaused ? markdownSourceAnnotationLabel : "Click an element or select text to comment"}
+        onClick={() => changeHtmlAnnotateMode((active) => !active)}
+        title={commentHint}
+        type="button"
       >
         <HugeiconsIcon aria-hidden="true" icon={Edit02Icon} strokeWidth={1.8} />
-        <span>Annotate</span>
-      </IconButton>
+        <span className="as-button__label">Comment</span>
+      </button>
       <span className="as-visually-hidden" role="status">
-        {annotationPaused ? markdownSourceAnnotationLabel : htmlAnnotateModeActive ? "Annotate mode" : "Interact mode"}
+        {annotationPaused ? markdownSourceAnnotationLabel : annotating ? commentHint : null}
       </span>
-    </div>
+    </>
   ) : null;
   const hideFocusControls = (event: ReactMouseEvent<HTMLButtonElement>): void => {
     previewPanelRef.current?.focus({preventScroll: true});
@@ -1625,26 +1623,7 @@ function ArtifactReview({
                   inert={focusControlsCollapsed}
                   role="toolbar"
                 >
-                  {pageMode}
-                  {canToggleMode ? (
-                    <button
-                      aria-label={htmlAnnotateModeActive ? "Annotate mode" : "Interact mode"}
-                      aria-pressed={htmlAnnotateModeActive && !annotationPaused}
-                      className="as-button as-focus-controls__button as-focus-controls__mode"
-                      data-active={htmlAnnotateModeActive && !annotationPaused}
-                      disabled={annotationPaused}
-                      onClick={() => changeHtmlAnnotateMode((active) => !active)}
-                      title={annotationPaused
-                        ? markdownSourceAnnotationLabel
-                        : htmlAnnotateModeActive
-                        ? "Annotate mode: click an element or select text to comment. Press Escape to interact."
-                        : "Interact mode: links and controls work normally. Select text or turn annotation mode back on to comment."}
-                      type="button"
-                    >
-                      <HugeiconsIcon aria-hidden="true" icon={htmlAnnotateModeActive ? Edit02Icon : Cursor01Icon} strokeWidth={1.8} />
-                      <span>{htmlAnnotateModeActive ? "Annotate" : "Interact"}</span>
-                    </button>
-                  ) : null}
+                  {addComment("as-button as-focus-controls__button as-focus-controls__mode")}
                   {showButtons}
                   {commentsHidden && !focusCommentsOpen ? null : <button
                     aria-controls="review-focus-comments"
@@ -1692,17 +1671,6 @@ function ArtifactReview({
                     <Popover.Portal>
                       <Popover.Positioner align="end" className="as-focus-options" side="top" sideOffset={10}>
                         <Popover.Popup aria-label="Viewer options" className="as-focus-options__menu">
-                          {canToggleMode && !annotationPaused ? (
-                            <button
-                              onClick={() => {
-                                changeHtmlAnnotateMode((active) => !active);
-                                setFocusOptionsOpen(false);
-                              }}
-                              type="button"
-                            >
-                              Switch to {htmlAnnotateModeActive ? "Interact" : "Annotate"}
-                            </button>
-                          ) : null}
                           {inApplication ? null : <button
                             disabled={selectedVersion === null}
                             onClick={() => {
@@ -1886,7 +1854,7 @@ function ArtifactReview({
               ) : null}
             </div>
             <div className="as-preview-header__actions">
-              {pageMode}
+              {addComment("as-button as-button--secondary as-comment-switch")}
               {showButtons}
               <ReviewShareControl
                 {...share}
