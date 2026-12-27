@@ -8,6 +8,11 @@ import {z} from "zod";
 import {fetchLoopbackContent} from "../support/fetch-loopback-content.js";
 import {insertMemberSession} from "../support/member-session.js";
 import {
+  pageFontHosts,
+  pageScriptHosts,
+  pageStyleHosts,
+} from "../../src/core/page-resource-hosts.js";
+import {
   type BrowserActor,
   type KeyActor,
   type RequestBody,
@@ -32,6 +37,13 @@ const runtimeSchema = z.object({
   viewer: z.object({manager: z.boolean(), visitorId: z.string().nullable()}).strict(),
 }).loose();
 const leaseSchema = z.object({baseUrl: z.url()}).loose();
+
+/** The public hosts that each directive permits. No other directive has one. */
+const publicHosts = new Map<string, readonly string[]>([
+  ["font-src", pageFontHosts],
+  ["script-src", pageScriptHosts],
+  ["style-src", pageStyleHosts],
+]);
 
 /** Each directive of a policy with its sources. */
 function directivesOf(response: Response): Map<string, readonly string[]> {
@@ -145,19 +157,19 @@ describe("the bridge between a page and its documents", () => {
     expect(Object.fromEntries(directives)).toEqual({
       "connect-src": network,
       "default-src": ["'none'"],
-      "font-src": media,
+      "font-src": [...media, ...pageFontHosts],
       "frame-src": network,
       "img-src": media,
       "media-src": media,
-      "script-src": ["'unsafe-inline'", ...network],
-      "style-src": ["'unsafe-inline'", ...network],
+      "script-src": ["'unsafe-inline'", ...network, ...pageScriptHosts],
+      "style-src": ["'unsafe-inline'", ...network, ...pageStyleHosts],
     });
     await declare(null);
     expect((await fetchLoopbackContent(lease)).headers.has("content-security-policy"))
       .toBe(false);
   });
 
-  test("RTM-006: the review frame limits a page with data to its own lease", async () => {
+  test("RTM-006: the review frame limits a page with data to its own lease and the public hosts", async () => {
     const token = new URL(await openLease()).hostname.split(".", 1)[0] ?? "";
     const frame = (query: string) => fetch(new URL(`/review-frame${query}`, server.baseUrl));
     const plain = directivesOf(await frame(""));
@@ -167,7 +179,8 @@ describe("the bridge between a page and its documents", () => {
     expect(limited.get("frame-ancestors")).toEqual(["'self'"]);
     for (const [name, sources] of limited) {
       const hosts = sources.filter((source) => source.includes("//"))
-        .filter((source) => source !== `${server.baseUrl}/favicon.svg`);
+        .filter((source) => source !== `${server.baseUrl}/favicon.svg`)
+        .filter((source) => !publicHosts.get(name)?.includes(source));
       expect({hosts: hosts.filter((source) => !source.includes(`//${token}.`)), name})
         .toEqual({hosts: [], name});
       expect(sources).not.toContain("*");

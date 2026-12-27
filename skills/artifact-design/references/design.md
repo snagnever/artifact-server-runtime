@@ -38,7 +38,7 @@ These patterns show that nobody made a choice. Use one only if the user asks for
 
 - Set body text at 16 px or more, with a line height near 1.5 and at most 75 characters in a line.
 - Make the difference between levels clear in size, weight, or space.
-- System fonts are always available: `system-ui`, `ui-serif`, `ui-monospace`. For another font, publish the file with the page.
+- System fonts are always available: `system-ui`, `ui-serif`, `ui-monospace`. For another font, use Google Fonts, as the guide `libraries` shows, or publish the file with the page.
 - Use `font-variant-numeric: tabular-nums` for numbers in a column.
 - Use `text-wrap: balance` for headlines.
 

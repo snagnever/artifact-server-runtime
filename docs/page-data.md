@@ -145,7 +145,7 @@ A test can use `window.artifactServerTest` in the console or in a script:
 - `configure({answers, failures})` changes these settings while the page is open.
 - `documents()` returns each document of the test. `reset()` makes the next reload start again with `test.json`.
 
-The access levels, the revisions, the queries, and the error codes are those of the server. The test also blocks what Review blocks: other hosts, `localStorage`, dialogs, and forms. These parts are different from the server:
+The access levels, the revisions, the queries, and the error codes are those of the server. The test also blocks what Review blocks: hosts that are not on the [list of public hosts](#public-hosts-for-code-and-fonts), `localStorage`, dialogs, and forms. These parts are different from the server:
 
 - The documents and the questions to the agent stay until the tab closes. Uploaded files do not stay after a reload.
 - No agent receives the message of `agent.send`. The call returns `{sent: true}`. Set `failures` to `{"agent.send": "unavailable"}` to see the state without a connected agent.
@@ -517,7 +517,21 @@ A failed promise has an error with one of these codes in `code`:
 
 These limits apply in Review. A page cannot submit a `<form>`, and the `submit` event does not occur. Use a button with `type="button"` and its `click` event. `alert`, `confirm`, `prompt`, and `localStorage` do not work there either. A download link of the page does not work, so use [`downloads.save`](#files-to-save).
 
-A page of an artifact with a declaration can load images, fonts, and media only from the files of its own version, its [uploaded files](#files-in-the-artifact), `data:`, and `blob:`. It cannot embed a page of another artifact. This stops the page from sending documents to another host. Publish each image and font with the artifact.
+A page of an artifact with a declaration can load images and media only from the files of its own version, its [uploaded files](#files-in-the-artifact), `data:`, and `blob:`. It cannot embed a page of another artifact, and `fetch` reads only its own content host. Publish each image with the artifact.
+
+### Public hosts for code and fonts
+
+Each page in Review can load scripts, styles, and fonts from these public hosts, with or without a declaration:
+
+| Host | Scripts | Styles | Fonts |
+| --- | --- | --- | --- |
+| `fonts.googleapis.com` | | Yes | |
+| `fonts.gstatic.com` | | | Yes |
+| `cdnjs.cloudflare.com`, `cdn.jsdelivr.net/npm/`, `unpkg.com` | Yes | Yes | Yes |
+| `cdn.jsdelivr.net/pyodide/`, `cdn.jsdelivr.net/gh/python-visualization/` | Yes | | |
+| `cdn.tailwindcss.com`, `code.jquery.com`, `cdn.plot.ly` | Yes | | |
+
+The browser of the reader contacts these hosts directly, so a host receives the IP address of the reader and the address of the file. A page can put text in that address. A page with a harmful script can therefore send stored data to a listed host. Allow the data only for a page that you trust. The installation itself needs no internet connection: without one, the page shows its fallback fonts and has no external library.
 
 Review connects the first page that it opens. If the page navigates to another page, or reloads itself, the new page has no connection. Open the artifact again to connect.
 

@@ -4,20 +4,26 @@
  * publication.
  */
 
+import {
+  pageFontHosts,
+  pageScriptHosts,
+  pageStyleHosts,
+} from "../../../../src/core/page-resource-hosts.js";
+
 /** What the policy of a page with a declaration permits. */
 const contentPolicy = [
   "default-src 'none'",
-  "script-src 'self' 'unsafe-inline'",
-  "style-src 'self' 'unsafe-inline'",
+  `script-src 'self' 'unsafe-inline' ${pageScriptHosts.join(" ")}`,
+  `style-src 'self' 'unsafe-inline' ${pageStyleHosts.join(" ")}`,
   "img-src 'self' data: blob:",
-  "font-src 'self' data: blob:",
+  `font-src 'self' data: blob: ${pageFontHosts.join(" ")}`,
   "media-src 'self' data: blob:",
   // The test keeps an uploaded file at a `blob:` address.
   "connect-src 'self' blob:",
   "frame-src 'self'",
 ].join("; ");
 
-/** Block the resources of other hosts, as the server does. */
+/** Block the resources that the server also blocks. */
 export function applyContentPolicy(): void {
   const policy = document.createElement("meta");
   policy.httpEquiv = "Content-Security-Policy";
