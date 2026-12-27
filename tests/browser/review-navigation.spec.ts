@@ -219,6 +219,9 @@ test("DRF-001-B CMT-015-F: Back closes a phone discussion without losing the rep
     await marker.tap();
     const sheet = page.getByRole("complementary", {name: "Comments"});
     await expect(sheet.getByRole("article")).toHaveAttribute("aria-current", "true");
+    // The sheet moves up when it opens, and a tap during the movement misses the button.
+    const sheetIsStill = () => expect(sheet).toHaveCSS("transform", "none");
+    await sheetIsStill();
     const trigger = sheet.getByRole("button", {name: "Reply", exact: true});
     await trigger.tap();
     const reply = sheet.getByRole("textbox", {name: "Reply", exact: true});
@@ -257,6 +260,7 @@ test("DRF-001-B CMT-015-F: Back closes a phone discussion without losing the rep
 
     // A whole-version note shares this space but has its own draft and controls.
     await page.getByRole("button", {name: /Comments 1 open/u}).tap();
+    await sheetIsStill();
     await sheet.getByRole("button", {name: "Add a comment"}).tap();
     const note = sheet.getByRole("textbox", {name: "Add a comment"});
     await note.fill("Also check the tide table");

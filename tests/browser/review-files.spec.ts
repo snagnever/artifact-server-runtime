@@ -146,11 +146,16 @@ test("PRV-004-F PRV-005-B PRV-005-F: a missing file opens Files and failed HTML 
     await expect(failure.getByRole("link", {name: "Download file"})).toHaveCount(0);
     await failure.getByRole("button", {name: "View files"}).tap();
     const list = page.getByRole("list", {name: "Version files"});
-    const failOnce = async (resource: string) => page.route(
-      `**/versions/${release.version.id}/${resource}?*`,
-      (route) => route.fulfill({status: 503, json: {error: {code: "TEMPORARILY_UNAVAILABLE", message: "Busy."}}}),
-      {times: 1},
-    );
+    // Review sends a HEAD request immediately after an image fails. A route with
+    // `times: 1` ends at that moment, and the request can stay without an answer.
+    const failOnce = async (resource: string) => {
+      let failed = false;
+      await page.route(`**/versions/${release.version.id}/${resource}?*`, async (route) => {
+        if (failed) return route.fallback();
+        failed = true;
+        return route.fulfill({status: 503, json: {error: {code: "TEMPORARILY_UNAVAILABLE", message: "Busy."}}});
+      });
+    };
     await failOnce("media");
     await list.getByRole("button", {name: /inlet.svg/u}).tap();
     await expect(failure.getByRole("heading")).toHaveText("Image preview unavailable");
