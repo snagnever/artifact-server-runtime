@@ -45,12 +45,18 @@ export function ThemeToggle({className}: {readonly className: string}) {
 }
 
 /** One choice of the theme for Review and for the page that it shows. */
-export function ThemeChoiceField() {
+export function ThemeChoiceField({showsIcon = false}: {
+  /** In a menu where each item has an icon. */
+  readonly showsIcon?: boolean;
+}) {
   const {choice} = useReviewTheme();
   const name = useId();
   return (
     <fieldset className="as-theme-choice">
-      <legend>Theme</legend>
+      <legend>
+        {showsIcon ? <ThemeIcon choice={choice} /> : null}
+        Theme
+      </legend>
       <div>
         {choices.map(({label, value}) => (
           <label key={value} title={value === "auto" ? "Use the theme of this device" : undefined}>

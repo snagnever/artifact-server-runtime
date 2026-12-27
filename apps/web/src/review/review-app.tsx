@@ -16,6 +16,8 @@ import {
   BookOpen01Icon,
   Cancel01Icon,
   Comment01Icon,
+  ComputerAddIcon,
+  DashboardSquare01Icon,
   Edit02Icon,
   ExternalLinkIcon,
   File01Icon,
@@ -30,9 +32,12 @@ import {
   Link01Icon,
   PanelRightIcon,
   RefreshIcon,
+  SecurityCheckIcon,
   SecurityLockIcon,
   Settings02Icon,
   Tick02Icon,
+  TransactionHistoryIcon,
+  ViewOffSlashIcon,
 } from "@hugeicons/core-free-icons";
 import {HugeiconsIcon} from "@hugeicons/react";
 import {Dialog} from "@base-ui/react/dialog";
@@ -1754,10 +1759,11 @@ function ArtifactReview({
                               }}
                               type="button"
                             >
+                              <HugeiconsIcon aria-hidden="true" icon={ComputerAddIcon} strokeWidth={1.8} />
                               Install as an app
                             </button>
                           )}
-                          <ReviewDownloadControl className="as-focus-options__download" download={download} />
+                          <ReviewDownloadControl className="" download={download} />
                           {inApplication ? null : <button
                             disabled={selectedVersion === null}
                             onClick={() => {
@@ -1766,6 +1772,7 @@ function ArtifactReview({
                             }}
                             type="button"
                           >
+                            <HugeiconsIcon aria-hidden="true" icon={File01Icon} strokeWidth={1.8} />
                             View files
                           </button>}
                           {previewKind === "html" && pageAnswered ? (
@@ -1776,6 +1783,7 @@ function ArtifactReview({
                               }}
                               type="button"
                             >
+                              <HugeiconsIcon aria-hidden="true" icon={SecurityCheckIcon} strokeWidth={1.8} />
                               Page permission
                             </button>
                           ) : null}
@@ -1787,6 +1795,7 @@ function ArtifactReview({
                               }}
                               type="button"
                             >
+                              <HugeiconsIcon aria-hidden="true" icon={ExternalLinkIcon} strokeWidth={1.8} />
                               Open in Review
                             </button>
                           ) : <button
@@ -1800,6 +1809,7 @@ function ArtifactReview({
                             }}
                             type="button"
                           >
+                            <HugeiconsIcon aria-hidden="true" icon={TransactionHistoryIcon} strokeWidth={1.8} />
                             Version history
                           </button>}
                           {inApplication ? null : (
@@ -1812,11 +1822,15 @@ function ArtifactReview({
                               }}
                               type="button"
                             >
+                              <HugeiconsIcon aria-hidden="true" icon={DashboardSquare01Icon} strokeWidth={1.8} />
                               All artifacts
                             </button>
                           )}
-                          <ThemeChoiceField />
-                          <button onClick={hideFocusControls} type="button">Hide this bar</button>
+                          <ThemeChoiceField showsIcon />
+                          <button onClick={hideFocusControls} type="button">
+                            <HugeiconsIcon aria-hidden="true" icon={ViewOffSlashIcon} strokeWidth={1.8} />
+                            Hide this bar
+                          </button>
                         </Popover.Popup>
                       </Popover.Positioner>
                     </Popover.Portal>

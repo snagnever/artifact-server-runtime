@@ -1574,7 +1574,7 @@ select:focus-visible {
   cursor: pointer;
   display: flex;
   font-size: 0.9375rem;
-  gap: 8px;
+  gap: 10px;
   min-height: 44px;
   padding: 6px 12px;
   text-align: start;
@@ -1669,9 +1669,17 @@ select:focus-visible {
   padding: 10px 12px;
 }
 
-.as-focus-options__download svg {
+.as-focus-options__menu svg {
+  color: var(--as-subtle);
+  flex: 0 0 auto;
   height: 1.125rem;
   width: 1.125rem;
+}
+
+.as-focus-options__menu legend {
+  align-items: center;
+  display: flex;
+  gap: 10px;
 }
 
 .as-focus-controls .as-focus-controls__button {
