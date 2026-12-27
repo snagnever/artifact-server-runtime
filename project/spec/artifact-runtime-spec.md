@@ -302,6 +302,15 @@ A policy with every content host is not sufficient. The page could then open a p
 
 An artifact without a declaration can use the same list for scripts and styles. Its fonts, images, and media can come from each host. The policy does not stop a page that uses WebRTC or DNS prefetch.
 
+### Fonts of the server
+
+Each version origin and preview lease delivers a stylesheet at `/.artifactserver/fonts/fonts.css` and the font files that it names. They are the same for every artifact, need no session, and contain no artifact data. A page thus has fonts without a request to a public host.
+
+- The families are those that the page guides recommend. Their names are the same as in Google Fonts.
+- The build takes the files from the Fontsource packages. It keeps the Latin and the extended Latin letters.
+- `licenses.txt` in the same directory has the license of each family.
+- The path accepts only a file name of this directory. No other file of the application is available there.
+
 ## Public viewer
 
 `/view/:artifactId` on the application origin shows the current version of an artifact with a public link. It needs no account. The artifact links `/artifacts/:artifactId` and `/review/:artifactId` open the viewer if a person without an account can use a part of the declaration, or if a part needs a sign-in. Otherwise the three addresses open the version address, which has no bridge. An artifact without a public link gets the answer for an unknown artifact. The exception is `/artifacts/:artifactId`: without a public link, it opens the current version in Review for a signed-in person who can see the artifact, and it answers `CONTENT_NOT_PUBLIC` to each other person.
@@ -348,5 +357,6 @@ The Cloudflare recovery check reads the documents in pages. `RTM-004` adds the c
 | `RTM-006` | Connect a page in Review to its documents without a credential. |
 | `RTM-007` | Let a person without an account read `public` collections of a public artifact. |
 | `RTM-027` | Let a page load scripts, styles, and fonts from a fixed list of public hosts. |
+| `RTM-028` | Deliver a set of fonts on each content host. |
 
-`RTM-001`, `RTM-002`, `RTM-004`, and `RTM-005` have passing behavior and failure tests on a local installation. `RTM-006`, `RTM-007`, and `RTM-027` have passing browser tests in Chromium on a local installation. `RTM-003` has passing tests on SQLite, a Postgres server, and the local D1 of the Workers runtime. `RTM-002`, `RTM-003`, `RTM-004`, `RTM-005`, `RTM-006`, `RTM-007`, and `RTM-027` have the status `implementing`, because live deployments have no evidence.
+`RTM-001`, `RTM-002`, `RTM-004`, and `RTM-005` have passing behavior and failure tests on a local installation. `RTM-006`, `RTM-007`, `RTM-027`, and `RTM-028` have passing browser tests in Chromium on a local installation. `RTM-003` has passing tests on SQLite, a Postgres server, and the local D1 of the Workers runtime. `RTM-002`, `RTM-003`, `RTM-004`, `RTM-005`, `RTM-006`, `RTM-007`, `RTM-027`, and `RTM-028` have the status `implementing`, because live deployments have no evidence.

@@ -33,6 +33,16 @@ You can use each family of Google Fonts. Put the stylesheet in the `<head>`, and
 - Always write system fonts after the family. A reader without an internet connection sees those.
 - If the design system of the project has its own font, publish that file with the page and use `@font-face`.
 
+## Fonts of the server
+
+The server also delivers eight families itself. Use them if the readers have no internet connection, or if the user does not want a request to Google:
+
+```html
+<link rel="stylesheet" href="/.artifactserver/fonts/fonts.css">
+```
+
+The families are Archivo, Barlow Condensed, Courier Prime, Fraunces, IBM Plex Mono, IBM Plex Sans, Nunito Sans, and Source Serif 4. The names are the same as in Google Fonts, so the other CSS does not change. The files have Latin letters with accents, weights from 400 to 700, and no italic. Courier Prime has only 400 and 700. IBM Plex Mono ends at 600. A test on your own computer does not show these fonts, only the system fonts after them.
+
 ## JavaScript libraries
 
 First decide if you need one. Plain HTML, CSS, and JavaScript are sufficient for most pages: a filter, tabs, a sorted table, a small chart in SVG. A library is good when it does work that is long or difficult to write.
@@ -83,4 +93,4 @@ Rules:
 - **Pyodide.** Its script loads, but Review blocks its WebAssembly files, so Python does not start. Calculate the values before you publish.
 - **Source code that needs a build,** such as JSX or TypeScript. Build the page first and publish the result.
 
-If the page must work without an internet connection, publish the library and the fonts as files of the version.
+If the page must work without an internet connection, publish the library as a file of the version, and use the fonts of the server.

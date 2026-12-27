@@ -533,6 +533,16 @@ Each page in Review can load scripts, styles, and fonts from these public hosts,
 
 The browser of the reader contacts these hosts directly, so a host receives the IP address of the reader and the address of the file. A page can put text in that address. A page with a harmful script can therefore send stored data to a listed host. Allow the data only for a page that you trust. The installation itself needs no internet connection: without one, the page shows its fallback fonts and has no external library.
 
+### Fonts of the server
+
+Each page can use eight font families that the server delivers from its own content host. They need no internet connection and no declaration:
+
+```html
+<link rel="stylesheet" href="/.artifactserver/fonts/fonts.css">
+```
+
+The families are Archivo, Barlow Condensed, Courier Prime, Fraunces, IBM Plex Mono, IBM Plex Sans, Nunito Sans, and Source Serif 4. Each one has the SIL Open Font License 1.1. The license texts are at `/.artifactserver/fonts/licenses.txt`. The built-in browser of Claude Desktop does not load these files from a local server. See [Connect each AI app](./mcp-clients.md).
+
 Review connects the first page that it opens. If the page navigates to another page, or reloads itself, the new page has no connection. Open the artifact again to connect.
 
 Documents do not belong to a version. A new version reads the documents that earlier versions wrote. See the [artifact runtime specification](../project/spec/artifact-runtime-spec.md) for the access levels and the complete contract.
