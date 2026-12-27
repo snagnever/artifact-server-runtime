@@ -109,7 +109,8 @@ test.describe("Files and panels of a page", () => {
 
     await expect(page.getByRole("button", {name: "Share"})).toHaveCount(0);
     await expect(page.getByRole("tab", {name: /Comments/u})).toHaveCount(0);
-    await expect(page.getByRole("button", {exact: true, name: "Close inspector"})).toHaveText("");
+    await page.getByRole("button", {name: "Close inspector"}).click();
+    await page.getByRole("button", {exact: true, name: "Open inspector"}).click();
     await click("Open comments");
     await expect(page.getByRole("tab", {name: /Comments/u})).toHaveAttribute("aria-selected", "true");
     const share = page.getByRole("dialog", {name: "Share artifact"});

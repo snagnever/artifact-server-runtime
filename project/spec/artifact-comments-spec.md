@@ -315,10 +315,11 @@ place. They return when the person scrolls back, reaches the start of the page, 
 selects the button. They stay for two seconds after the button, while the person
 comments, and while a menu of the controls is open. The page reports only the
 direction of its scroll, and a page cannot hide the button.
-Outside focus mode, the button that opens and closes the inspector shows the
-number of open comments of the version, the same number as the **Comments** tab.
-Without an open comment, or while the page hides the **Comments** tab, the button
-shows no number.
+Outside focus mode, while the inspector is closed, the button that opens it shows
+the number of open comments of the version, the same number as the **Comments**
+tab. Without an open comment, or while the page hides the **Comments** tab, the
+button shows no number. The button that closes the inspector shows no number,
+because the tab is next to it.
 Two buttons outside focus mode open it: the close icon of the header, **Back to
 full screen**, and **Full screen** in the corner of the artifact. The state is URL-backed as `view=focus`. The link of an
 artifact opens the current version directly in this

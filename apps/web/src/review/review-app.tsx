@@ -1837,7 +1837,7 @@ function ArtifactReview({
                 <IconButton
                   badge={inspectorBadge}
                   keyShortcuts="]"
-                  label={inspectorButtonLabel("Open inspector", inspectorBadge)}
+                  label={openInspectorLabel(inspectorBadge)}
                   opens="inspector"
                   onClick={() => {
                     if (phoneScreen.matches) setCatalogOpen(false);
@@ -1982,9 +1982,8 @@ function ArtifactReview({
                 <InspectorTabButton active={inspectorTab === "details"} label="Details" onClick={() => setInspectorTab("details")} tab="details" />
               </div>
               <IconButton
-                badge={inspectorBadge}
                 keyShortcuts="]"
-                label={inspectorButtonLabel("Close inspector", inspectorBadge)}
+                label="Close inspector"
                 onClick={() => setInspectorOpen(false)}
                 title="Close inspector (])"
               >
@@ -2134,9 +2133,9 @@ function InspectorTabButton({
   );
 }
 
-function inspectorButtonLabel(action: string, openComments: number): string {
-  if (openComments === 0) return action;
-  return `${action}, ${openComments} open ${openComments === 1 ? "comment" : "comments"}`;
+function openInspectorLabel(openComments: number): string {
+  if (openComments === 0) return "Open inspector";
+  return `Open inspector, ${openComments} open ${openComments === 1 ? "comment" : "comments"}`;
 }
 
 function IconButton({

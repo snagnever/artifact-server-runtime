@@ -2187,7 +2187,7 @@ select:focus-visible {
   padding-inline: 0.2rem;
   pointer-events: none;
   position: absolute;
-  /* The inspector ends at the edge of the window, so a long number grows to the left. */
+  /* A long number grows to the left, away from the next button. */
   right: -0.25rem;
   top: -0.3rem;
 }

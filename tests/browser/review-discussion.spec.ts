@@ -343,7 +343,7 @@ test("CMT-019-F: an earlier reply finishing its save leaves a second edit and it
   }
 });
 
-test("CMT-015-B: the inspector button shows the number of open comments, also while the inspector is closed", async ({browser}) => {
+test("CMT-015-B: the button that opens the inspector shows the number of open comments", async ({browser}) => {
   const fixture = await startBrowserFixture(browser);
   const {page} = fixture;
   try {
@@ -351,20 +351,23 @@ test("CMT-015-B: the inspector button shows the number of open comments, also wh
     await page.setViewportSize({width: 1440, height: 900});
     await page.goto(url);
     const button = (name: string) => page.getByRole("button", {name, exact: true});
-    await expect(page.getByRole("tab", {name: "Comments 2"})).toBeVisible();
-    await expect(button("Close inspector, 2 open comments")).toHaveText("2");
-    await button("Close inspector, 2 open comments").click();
-    await expect(button("Open inspector, 2 open comments")).toHaveText("2");
-    await page.reload();
-    await button("Close inspector, 2 open comments").click();
-    await button("Open inspector, 2 open comments").click();
-
     const resolve = (text: string) => page.getByRole("article").filter({hasText: text})
       .getByRole("button", {name: "Resolve", exact: true}).click();
-    await resolve("Check the tide");
-    await expect(button("Close inspector, 1 open comment")).toHaveText("1");
-    await resolve("Add a date");
+    // The Comments tab has the number while the inspector is open.
+    await expect(page.getByRole("tab", {name: "Comments 2"})).toBeVisible();
     await expect(button("Close inspector")).toHaveText("");
+    await button("Close inspector").click();
+    await expect(button("Open inspector, 2 open comments")).toHaveText("2");
+
+    await button("Open inspector, 2 open comments").click();
+    await resolve("Check the tide");
+    await expect(page.getByRole("tab", {name: "Comments 1"})).toBeVisible();
+    await button("Close inspector").click();
+    await expect(button("Open inspector, 1 open comment")).toHaveText("1");
+
+    await button("Open inspector, 1 open comment").click();
+    await resolve("Add a date");
+    await expect(page.getByRole("tab", {name: "Comments 0"})).toBeVisible();
     await button("Close inspector").click();
     await expect(button("Open inspector")).toHaveText("");
   } finally {
