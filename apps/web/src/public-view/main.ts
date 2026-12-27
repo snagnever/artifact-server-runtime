@@ -80,7 +80,12 @@ function showPage(artifact: PublicArtifact): void {
     });
   });
 
-  frame.src = pageUrl;
+  // The page opens at the name of the address, also when the person changes it.
+  const showNamedView = (): void => {
+    frame.src = `${pageUrl}${window.location.hash}`;
+  };
+  showNamedView();
+  window.addEventListener("hashchange", showNamedView);
   document.title = name;
   document.body.replaceChildren(
     ...reviewUrl === null ? [] : [signInNotice(reviewUrl)],

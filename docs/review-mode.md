@@ -39,6 +39,8 @@ If you view an earlier version, **Share** also shows a link for only that versio
 | Latest release | The current release without Review. This address follows later releases and works while the release is public. |
 | Raw version | The selected version's entry file without Review. For a private version, first open the raw artifact from Review to authorize the browser. |
 
+If the page has views with a name, such as `#costs`, the address of Review shows the name of the open view, and the Review link includes it. You can add a name to a link yourself.
+
 **Manage access** changes who can open the artifact. Even while viewing an older version, the public link serves the current release. Check its version before saving. If the version or the audience changed, review the refreshed details and choose again.
 
 ## Choose a default when publishing
