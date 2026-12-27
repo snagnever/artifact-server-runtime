@@ -42,7 +42,7 @@ const settings = {
   // an operator can only lower this limit.
   fileBytes: {
     field: "ARTIFACT_SERVER_FILE_SIZE_LIMIT_BYTES",
-    maximum: 20 * 1024 * 1024,
+    maximum: 32 * 1024 * 1024,
     minimum: 1,
   },
   files: {

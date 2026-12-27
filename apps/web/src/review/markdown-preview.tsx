@@ -1,12 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type ReactNode,
-} from "react";
+import {useCallback, useEffect, useRef, useState} from "react";
 
 import { api, type ArtifactVersion } from "@/api/client";
 import {formatBytes} from "@/lib/presentation";
@@ -23,6 +15,7 @@ import {
   type ReviewFrameBindings,
 } from "./review-document-frame.tsx";
 import {openExternalLink} from "./review-links.ts";
+import {PreviewSourceViews, SourceText} from "./source-views.tsx";
 
 /** Markdown previews are rendered only up to this many source bytes. */
 const markdownPreviewByteLimit = 1_048_576;
@@ -68,7 +61,6 @@ export function MarkdownPreview({
   // rendered document in place, so the theme is not a render input.
   const isLightRef = useRef(bindings.isLight);
   const manifestPathsRef = useRef(version.manifest.entries.map((candidate) => candidate.path));
-  const ids = useId();
   if (sourceView && !sourceVisited) setSourceVisited(true);
 
   useEffect(() => {
@@ -191,156 +183,17 @@ export function MarkdownPreview({
       title="Source unavailable"
     />
   ) : (
-    <MarkdownSource text={source.text} />
+    <SourceText text={source.text} />
   );
 
   return (
-    <MarkdownViews
-      ids={ids}
+    <PreviewSourceViews
+      label="Markdown views"
       meta={`${entry.path} · ${formatBytes(entry.size)}`}
       onViewChange={onSourceViewChange}
       preview={preview}
       source={sourceVisited ? sourcePanel : null}
       sourceView={sourceView}
     />
-  );
-}
-
-/** Lines per independently laid-out block of the Source view. */
-const sourceChunkLines = 200;
-
-/**
- * The original text, split on line boundaries into blocks the browser lays out
- * only near the viewport. A 1 MiB file opens without a long layout pause, and
- * the concatenated text is byte-for-byte the decoded source.
- */
-function MarkdownSource({text}: {readonly text: string}) {
-  const [chunks] = useState(() => {
-    const blocks: {readonly lines: number; readonly start: number; readonly text: string}[] = [];
-    let start = 0;
-    while (start < text.length) {
-      let end = start;
-      let lines = 0;
-      while (end < text.length && lines < sourceChunkLines) {
-        const newline = text.indexOf("\n", end);
-        end = newline === -1 ? text.length : newline + 1;
-        lines += 1;
-      }
-      blocks.push({lines, start, text: text.slice(start, end)});
-      start = end;
-    }
-    return blocks;
-  });
-  return (
-    <pre className="as-markdown-source">
-      <code>
-        {chunks.map((chunk) => (
-          <span
-            className="as-markdown-source__chunk"
-            key={chunk.start}
-            style={{containIntrinsicBlockSize: `auto calc(${chunk.lines} * 1lh)`}}
-          >
-            {chunk.text}
-          </span>
-        ))}
-      </code>
-    </pre>
-  );
-}
-
-function MarkdownViews({
-  ids,
-  meta,
-  onViewChange,
-  preview,
-  source,
-  sourceView,
-}: {
-  readonly ids: string;
-  readonly meta: string;
-  readonly onViewChange: (sourceView: boolean) => void;
-  readonly preview: ReactNode;
-  readonly source: ReactNode;
-  readonly sourceView: boolean;
-}) {
-  const sourceTabRef = useRef<HTMLButtonElement | null>(null);
-  const previewTabRef = useRef<HTMLButtonElement | null>(null);
-  const previewTabId = `${ids}-preview-tab`;
-  const sourceTabId = `${ids}-source-tab`;
-  const previewPanelId = `${ids}-preview-panel`;
-  const sourcePanelId = `${ids}-source-panel`;
-  const onTabKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
-    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
-    event.preventDefault();
-    const showSource = event.key === "Home" ? false : event.key === "End" ? true : !sourceView;
-    onViewChange(showSource);
-    (showSource ? sourceTabRef : previewTabRef).current?.focus();
-  };
-  return (
-    <div className="as-markdown-preview" data-view={sourceView ? "source" : "preview"}>
-      <div className="as-markdown-preview__toolbar">
-        <div
-          aria-label="Markdown views"
-          className="as-tabs as-markdown-preview__tabs"
-          onKeyDown={onTabKeyDown}
-          role="tablist"
-        >
-          <button
-            aria-controls={previewPanelId}
-            aria-selected={!sourceView}
-            className="as-tab"
-            data-active={!sourceView}
-            id={previewTabId}
-            onClick={() => onViewChange(false)}
-            ref={previewTabRef}
-            role="tab"
-            tabIndex={sourceView ? -1 : 0}
-            type="button"
-          >
-            Preview
-          </button>
-          <button
-            aria-controls={sourcePanelId}
-            aria-selected={sourceView}
-            className="as-tab"
-            data-active={sourceView}
-            id={sourceTabId}
-            onClick={() => onViewChange(true)}
-            ref={sourceTabRef}
-            role="tab"
-            tabIndex={sourceView ? 0 : -1}
-            type="button"
-          >
-            Source
-          </button>
-        </div>
-        <span className="as-markdown-preview__meta" title={meta}>{meta}</span>
-      </div>
-      <div className="as-markdown-preview__panels">
-        <div
-          aria-labelledby={previewTabId}
-          className="as-markdown-preview__panel"
-          data-active={!sourceView}
-          id={previewPanelId}
-          inert={sourceView}
-          role="tabpanel"
-        >
-          {preview}
-        </div>
-        {source === null ? null : (
-          <div
-            aria-labelledby={sourceTabId}
-            className="as-markdown-preview__panel as-markdown-preview__panel--source"
-            data-active={sourceView}
-            id={sourcePanelId}
-            inert={!sourceView}
-            role="tabpanel"
-            tabIndex={sourceView ? 0 : -1}
-          >
-            {source}
-          </div>
-        )}
-      </div>
-    </div>
   );
 }

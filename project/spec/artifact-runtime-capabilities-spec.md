@@ -230,7 +230,7 @@ A file belongs to the artifact, not to a version. It has a random ID, a name, a 
 
 | Limit for one artifact | Default | Cloudflare default |
 | --- | --- | --- |
-| Size of one file | 20 MiB | 20 MiB |
+| Size of one file | 32 MiB | 20 MiB |
 | Files | 5,000 | 5,000 |
 | Total size | 1 GiB | 100 MiB |
 
@@ -242,6 +242,8 @@ A file belongs to the artifact, not to a version. It has a random ID, a name, a 
 - With `read` `public` and a public link, a person without an account can list and open the files.
 - Only images, audio, video, PDF, and plain text open in the browser. The server sends each other type as a download with `application/octet-stream`. Each answer has `nosniff` and a content policy that allows no script.
 - The server refuses an SVG file with a script, an event attribute, `foreignObject`, or an external reference. The error is `FILE_REFUSED`. It does not change a file. The check accepts only well-formed SVG in UTF-8, without entities.
+- A file has the media type that the page or the agent declares. A browser often gives no type for `.tsv` or `.jsonl`, and with Excel on Windows it gives `application/vnd.ms-excel` for `.csv`. For `application/octet-stream`, `application/vnd.ms-excel`, or no type, the server uses the name of a data file: CSV, TSV, JSON, JSON lines, GeoJSON, XML, Markdown, or plain text. The name never gives another type, such as HTML, SVG, or JavaScript. `file_read` applies the same rule to a file from before this rule.
+- The server does not change the bytes and does not decode a text that is not UTF-8. `file_read` returns such a text as `base64`.
 - The database enforces the limits as it does for documents. A file above a limit leaves no record. The server reserves the record and the space before it stores the bytes, and removes both after a failure.
 - Deletion of a file or of the artifact ends each access to it. The blob store keeps the bytes, as it does for a deleted version.
 - Backups include the records and the bytes.
@@ -331,5 +333,6 @@ With `agent: true`, `agent.send({text})` sends a text of up to 2,000 characters 
 | `RTM-019` | Publish a new version from the page after a confirmation. | PR 24 |
 | `RTM-020` | Show who has the page open, and send temporary events. | PR 25 |
 | `RTM-021` | Read files of other artifacts with the access of the person. | PR 26 |
+| `RTM-036` | Give an uploaded data file the text type of its name. | After the plan |
 
 Each pull request adds its MCP tools, its HTTP routes, and its bridge operations together. It also states the tests that do not run on a live deployment.

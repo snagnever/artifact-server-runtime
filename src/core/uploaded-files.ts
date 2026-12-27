@@ -1,3 +1,5 @@
+import {knownMediaTypeForPath, mediaTypeEssence} from "./media-types.js";
+
 /** One file that a page or an agent uploaded to an artifact. */
 export interface UploadedFile {
   /** The visitor ID of the person or the agent who uploaded the file. */
@@ -38,9 +40,38 @@ export function isFileName(name: string): boolean {
     !/[/\\\p{Cc}\u200E\u200F\u202A-\u202E\u2066-\u2069]/u.test(name);
 }
 
+/**
+ * The types that a browser gives to a data file that it does not know. With
+ * Excel on Windows, a CSV file has the type of an Excel file.
+ */
+const unreliableMediaTypes = new Set([unknownFileMediaType, "application/vnd.ms-excel"]);
+
+/** The text types that the name of a file can give. None of them runs code. */
+const dataFileMediaTypes = new Set([
+  "application/geo+json",
+  "application/json",
+  "application/x-ndjson",
+  "application/xml",
+  "text/csv",
+  "text/markdown",
+  "text/plain",
+  "text/tab-separated-values",
+]);
+
+/**
+ * The media type of an uploaded file. The declared type applies, but a data
+ * file without a reliable type gets the type of its name.
+ */
+export function uploadedFileMediaType(declared: string, name: string): string {
+  const mediaType = declaredMediaType(declared);
+  if (!unreliableMediaTypes.has(mediaType)) return mediaType;
+  const named = mediaTypeEssence(knownMediaTypeForPath(name) ?? "");
+  return dataFileMediaTypes.has(named) ? named : mediaType;
+}
+
 /** Keep only `type/subtype` of a media type, in lowercase. */
-export function fileMediaType(declared: string): string {
-  const essence = declared.split(";", 1)[0]?.trim().toLowerCase() ?? "";
+function declaredMediaType(declared: string): string {
+  const essence = mediaTypeEssence(declared);
   return /^[a-z0-9][a-z0-9!#$&^_.+-]{0,62}\/[a-z0-9][a-z0-9!#$&^_.+-]{0,62}$/u
       .test(essence)
     ? essence

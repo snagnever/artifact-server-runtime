@@ -29,7 +29,7 @@ export const maximumRequestBytes = 300 * 1024;
 export const maximumDownloadBytes = 50 * 1024 * 1024;
 
 /** The largest file that a page can store in its artifact. */
-export const maximumUploadBytes = 20 * 1024 * 1024;
+export const maximumUploadBytes = 32 * 1024 * 1024;
 
 /** The longest message that a page can propose for an agent, in characters. */
 export const maximumAgentMessageCharacters = 2_000;

@@ -60,12 +60,12 @@ import type {
 import {svgProblem} from "../core/svg-safety.js";
 import {uploadGrantDigestsEqual} from "../core/upload-grant.js";
 import {
-  fileMediaType,
   isFileName,
   maximumFileNameLength,
   type StoredUploadedFile,
   svgMediaType,
   type UploadedFile,
+  uploadedFileMediaType,
   type UploadedFilePosition,
 } from "../core/uploaded-files.js";
 
@@ -357,7 +357,7 @@ export class UploadedFileService extends Context.Service<
             fileId,
             grantDigest,
             limits,
-            mediaType: fileMediaType(file.mediaType),
+            mediaType: uploadedFileMediaType(file.mediaType, file.name),
             name: file.name,
             principalId: principal.id,
             projectId: artifact.projectId,
@@ -406,7 +406,7 @@ export class UploadedFileService extends Context.Service<
           function*(command: UploadFileCommand) {
             const admitted = yield* admitChange(command);
             const file = yield* readBytes(command.body, limits.fileBytes);
-            const mediaType = fileMediaType(command.mediaType);
+            const mediaType = uploadedFileMediaType(command.mediaType, command.name);
             yield* requireSafeContent(mediaType, file.bytes);
             const {artifactId, fileId} = yield* reserve(admitted, command, {
               mediaType,
@@ -539,7 +539,8 @@ export class UploadedFileService extends Context.Service<
             const part = yield* readFilePart(
               file,
               command,
-              isTextMediaType(file.mediaType),
+              // A file from before this rule can have an unreliable type.
+              isTextMediaType(uploadedFileMediaType(file.mediaType, file.name)),
               (range) => blobs.readRange(file, range),
             );
             return {...part, file};

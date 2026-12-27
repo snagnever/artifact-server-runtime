@@ -594,7 +594,7 @@ describe("Artifact Server lifecycle CLI", () => {
         documentBytes: 262_144,
         installationBytes: 1,
         writesPerMinute: 50,
-        fileBytes: 20_971_520,
+        fileBytes: 33_554_432,
         files: 1_000_000,
         filesBytes: 1,
       };
@@ -605,13 +605,14 @@ describe("Artifact Server lifecycle CLI", () => {
         ARTIFACT_SERVER_DOCUMENT_TOTAL_LIMIT_BYTES: "1",
         ARTIFACT_SERVER_DOCUMENT_WRITES_PER_MINUTE: "50",
         ARTIFACT_SERVER_FILE_COUNT_LIMIT: "1000000",
-        ARTIFACT_SERVER_FILE_SIZE_LIMIT_BYTES: "20971520",
+        ARTIFACT_SERVER_FILE_SIZE_LIMIT_BYTES: "33554432",
         ARTIFACT_SERVER_FILE_TOTAL_LIMIT_BYTES: "1",
       })).toEqual([limits, limits]);
       const refusedValues = [
         ["ARTIFACT_SERVER_DOCUMENT_COUNT_LIMIT", "0"],
         ["ARTIFACT_SERVER_DOCUMENT_COUNT_LIMIT", "10000001"],
         ["ARTIFACT_SERVER_DOCUMENT_SIZE_LIMIT_BYTES", "262145"],
+        ["ARTIFACT_SERVER_FILE_SIZE_LIMIT_BYTES", "33554433"],
         ["ARTIFACT_SERVER_DOCUMENT_TOTAL_LIMIT_BYTES", "1.5"],
         ["ARTIFACT_SERVER_DOCUMENT_TOTAL_LIMIT_BYTES", "100MB"],
         ["ARTIFACT_SERVER_DOCUMENT_INSTALLATION_LIMIT_BYTES", "0"],

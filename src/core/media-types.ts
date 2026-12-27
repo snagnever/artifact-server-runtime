@@ -1,7 +1,8 @@
-import path from "node:path";
-
 /** Source code that a browser shows as text and an agent can read and edit. */
 const sourceTextMediaType = "text/plain; charset=utf-8";
+
+/** One JSON value on each line, as in `.jsonl` and `.ndjson` files. */
+const jsonLinesMediaType = "application/x-ndjson; charset=utf-8";
 
 const mediaTypesByExtension = new Map<string, string>([
   [".aac", "audio/aac"],
@@ -13,6 +14,7 @@ const mediaTypesByExtension = new Map<string, string>([
   [".css", "text/css; charset=utf-8"],
   [".csv", "text/csv; charset=utf-8"],
   [".cts", sourceTextMediaType],
+  [".geojson", "application/geo+json; charset=utf-8"],
   [".gif", "image/gif"],
   [".gz", "application/gzip"],
   [".htm", "text/html; charset=utf-8"],
@@ -22,14 +24,18 @@ const mediaTypesByExtension = new Map<string, string>([
   [".jpg", "image/jpeg"],
   [".js", "text/javascript; charset=utf-8"],
   [".json", "application/json; charset=utf-8"],
+  [".jsonl", jsonLinesMediaType],
   [".jsx", sourceTextMediaType],
+  [".log", sourceTextMediaType],
   [".m4a", "audio/mp4"],
+  [".markdown", "text/markdown; charset=utf-8"],
   [".md", "text/markdown; charset=utf-8"],
   [".mjs", "text/javascript; charset=utf-8"],
   [".mov", "video/quicktime"],
   [".mp3", "audio/mpeg"],
   [".mp4", "video/mp4"],
   [".mts", sourceTextMediaType],
+  [".ndjson", jsonLinesMediaType],
   [".oga", "audio/ogg"],
   [".ogg", "audio/ogg"],
   [".ogv", "video/ogg"],
@@ -43,6 +49,7 @@ const mediaTypesByExtension = new Map<string, string>([
   [".text", "text/plain; charset=utf-8"],
   [".toml", sourceTextMediaType],
   [".ts", sourceTextMediaType],
+  [".tsv", "text/tab-separated-values; charset=utf-8"],
   [".tsx", sourceTextMediaType],
   [".txt", "text/plain; charset=utf-8"],
   [".wasm", "application/wasm"],
@@ -58,8 +65,12 @@ const mediaTypesByExtension = new Map<string, string>([
 const textApplicationMediaTypes = new Set([
   "application/javascript",
   "application/json",
+  "application/jsonl",
+  "application/x-ndjson",
+  "application/x-yaml",
   "application/xhtml+xml",
   "application/xml",
+  "application/yaml",
   "image/svg+xml",
 ]);
 
@@ -70,11 +81,19 @@ export function mediaTypeForPath(filePath: string): string {
 
 /** The media type of a known file extension, or null for any other name. */
 export function knownMediaTypeForPath(filePath: string): string | null {
-  return mediaTypesByExtension.get(path.extname(filePath).toLowerCase()) ?? null;
+  // Browser code also uses this module, so it has no import from Node.js.
+  const extension = /[^/\\](\.[^./\\]+)$/u.exec(filePath)?.[1] ?? "";
+  return mediaTypesByExtension.get(extension.toLowerCase()) ?? null;
 }
 
 /** Whether a file with this media type can be compared and edited as text. */
 export function isTextMediaType(mediaType: string): boolean {
-  const essence = mediaType.split(";", 1)[0]?.trim().toLowerCase() ?? "";
-  return essence.startsWith("text/") || textApplicationMediaTypes.has(essence);
+  const essence = mediaTypeEssence(mediaType);
+  return essence.startsWith("text/") || essence.endsWith("+json") ||
+    textApplicationMediaTypes.has(essence);
+}
+
+/** The lowercase `type/subtype` of a media type, without its parameters. */
+export function mediaTypeEssence(mediaType: string): string {
+  return mediaType.split(";", 1)[0]?.trim().toLowerCase() ?? "";
 }

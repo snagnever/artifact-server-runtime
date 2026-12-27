@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
 
 import {
   api, ApiError,
   type ArtifactVersion,
 } from "@/api/client";
 
+import {dataFileKind} from "./data-file-kind.ts";
 import {connectReviewPage} from "./page-data-connection.ts";
 import {PageConfirmationRequest} from "./page-confirmation.tsx";
 import {MotionNotice} from "./page-device.tsx";
@@ -30,7 +31,6 @@ import type {PageTypedFields} from "./page-typed-fields.ts";
 import type {PageActions} from "./use-page-actions.ts";
 import type {PageReportBinding} from "./use-page-report.ts";
 import type { PageDataSession } from "./use-page-data.ts";
-import type { MarkdownPreview as MarkdownPreviewComponent } from "./markdown-preview.tsx";
 
 /** Render one exact immutable manifest entry in the Artifact Server preview surface. */
 export function ReviewPreview({
@@ -183,6 +183,20 @@ export function ReviewPreview({
           version.version.id,
           entry.path,
         )}
+      />
+    );
+  }
+  const dataKind = dataFileKind(mediaType);
+  if (dataKind !== null) {
+    return (
+      <LazyDataFilePreview
+        actions={commonActions}
+        artifactId={artifactId}
+        entry={entry}
+        key={identity}
+        kind={dataKind}
+        projectId={projectId}
+        version={version}
       />
     );
   }
@@ -518,66 +532,87 @@ function mediaTypeEssence(mediaType: string): string {
   return mediaType.split(";", 1)[0]?.trim().toLowerCase() ?? "";
 }
 
-type MarkdownPreviewProps = ComponentProps<typeof MarkdownPreviewComponent>;
-
-let markdownPreviewModule: Promise<typeof MarkdownPreviewComponent> | undefined;
-let loadedMarkdownPreview: typeof MarkdownPreviewComponent | null = null;
+/** What each preview in its own chunk has for its loading and error states. */
+interface LazyPreviewProps {
+  readonly actions: PreviewActions;
+  readonly entry: PreviewEntry;
+}
 
 /**
- * Markdown views, their renderer, highlighter, and diagram support live in a
- * chunk loaded only when a Markdown entry is shown, so other previews never
- * pay for them. The chunk is loaded by hand rather than through Suspense,
- * whose fallback throttling would hold a ready document back for 300 ms.
+ * Some previews live in a chunk that loads only when such a file is shown, so
+ * other previews never pay for them. The chunk is loaded by hand rather than
+ * through Suspense, whose fallback throttling would hold a ready document back
+ * for 300 ms.
  */
-function LazyMarkdownPreview(props: MarkdownPreviewProps) {
-  const [Preview, setPreview] = useState(() => loadedMarkdownPreview);
-  const [failure, setFailure] = useState<Error | null>(null);
-  const [attempt, setAttempt] = useState(0);
+function lazyPreview<Props extends LazyPreviewProps>(
+  load: () => Promise<ComponentType<Props>>,
+  failureMessage: string,
+): ComponentType<Props> {
+  let pending: Promise<ComponentType<Props>> | undefined;
+  let loaded: ComponentType<Props> | null = null;
 
-  useEffect(() => {
-    if (Preview !== null) return undefined;
-    let current = true;
-    markdownPreviewModule ??= import("./markdown-preview.tsx").then((module) => {
-      loadedMarkdownPreview = module.MarkdownPreview;
-      return module.MarkdownPreview;
-    });
-    void markdownPreviewModule.then(
-      (component) => {
-        if (current) setPreview(() => component);
-        return undefined;
-      },
-      (cause: unknown) => {
-        markdownPreviewModule = undefined;
-        if (current) setFailure(cause instanceof Error ? cause : new Error("Markdown preview could not load."));
-        return undefined;
-      },
-    );
-    return () => {
-      current = false;
-    };
-  }, [Preview, attempt]);
+  return function LazyPreview(props: Props) {
+    const [Preview, setPreview] = useState(() => loaded);
+    const [failure, setFailure] = useState<Error | null>(null);
+    const [attempt, setAttempt] = useState(0);
 
-  if (Preview !== null) return <Preview {...props} />;
-  if (failure !== null) {
+    useEffect(() => {
+      if (Preview !== null) return undefined;
+      let current = true;
+      pending ??= load().then((component) => {
+        loaded = component;
+        return component;
+      });
+      void pending.then(
+        (component) => {
+          if (current) setPreview(() => component);
+          return undefined;
+        },
+        (cause: unknown) => {
+          pending = undefined;
+          if (current) setFailure(cause instanceof Error ? cause : new Error(failureMessage));
+          return undefined;
+        },
+      );
+      return () => {
+        current = false;
+      };
+    }, [Preview, attempt]);
+
+    if (Preview !== null) return <Preview {...props} />;
+    if (failure !== null) {
+      return (
+        <TerminalPreviewState
+          actions={props.actions}
+          description={failure.message}
+          mediaType={props.entry.mediaType}
+          onRetry={() => {
+            setFailure(null);
+            setAttempt((value) => value + 1);
+          }}
+          path={props.entry.path}
+          size={props.entry.size}
+          title="Preview unavailable"
+        />
+      );
+    }
     return (
-      <TerminalPreviewState
-        actions={props.actions}
-        description={failure.message}
-        mediaType={props.entry.mediaType}
-        onRetry={() => {
-          setFailure(null);
-          setAttempt((value) => value + 1);
-        }}
-        path={props.entry.path}
-        size={props.entry.size}
-        title="Preview unavailable"
+      <PreviewState
+        description={`Reading ${props.entry.path} from the selected version.`}
+        title="Loading preview"
       />
     );
-  }
-  return (
-    <PreviewState
-      description={`Reading ${props.entry.path} from the selected version.`}
-      title="Loading preview"
-    />
-  );
+  };
 }
+
+/** Markdown views with their renderer, highlighter, and diagram support. */
+const LazyMarkdownPreview = lazyPreview(
+  async () => (await import("./markdown-preview.tsx")).MarkdownPreview,
+  "Markdown preview could not load.",
+);
+
+/** The table and the text of a data file. */
+const LazyDataFilePreview = lazyPreview(
+  async () => (await import("./data-file-preview.tsx")).DataFilePreview,
+  "The preview of this data file could not load.",
+);

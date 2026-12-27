@@ -1,6 +1,6 @@
 # Image and video previews
 
-**Status:** Accepted and implemented with local HTTP and browser proof; multi-deployment verification remains open (`PRV-001` through `PRV-005`, August 23, 2026)
+**Status:** Accepted and implemented with local HTTP and browser proof; multi-deployment verification remains open (`PRV-001` through `PRV-005`, August 23, 2026); data files (`PRV-007`) have local browser proof (December 27, 2026)
 **Owner:** Artifact Server web application
 **Companion documents:** [Product specification](./artifact-server-product-spec.md), [Local workspace features](./local-workspace-spec.md), [Artifact comments](./artifact-comments-spec.md), [Conformance ledger](./conformance.yml)
 
@@ -10,7 +10,7 @@ The Artifact Server review interface presents an image or video from one exact i
 
 The browser remains the media engine. Artifact Server does not decode, transform, transcode, resize, generate thumbnails, invent posters, or probe uploaded media. The work is a secure delivery path and a useful native presentation, not a media-processing subsystem.
 
-This slice covers images and video only. Audio and PDF previews remain separate follow-on work. Existing HTML preview behavior stays unchanged.
+The first slice covers images and video. `PRV-007` adds data files (section 3.1). Audio and PDF previews remain separate follow-on work. Existing HTML preview behavior stays unchanged.
 
 ## 2. User experience
 
@@ -64,9 +64,28 @@ The normalized media type is the lowercase essence of the manifest entry's `medi
 - `image/*` selects the image presenter.
 - `video/*` selects the video presenter.
 - `text/html` keeps the existing credential-free HTML review frame.
+- `text/markdown` has its own preview, as decision 0036 describes.
+- A data file has the preview in section 3.1.
 - Every other type uses the fallback in section 5.
 
 Artifact Server never sniffs bytes or trusts a filename extension to promote a file into an inline preview. A publisher that labels arbitrary bytes as `image/*` or `video/*` can make the browser attempt a decode, but cannot turn those bytes into an application-origin document.
+
+### 3.1 Data files
+
+Review shows a data file of a version in the browser. The declared media type decides, and the name has no effect.
+
+| Media type | Preview |
+| --- | --- |
+| `text/csv`, `text/tab-separated-values` | A table, and the original text in **Source** |
+| `application/json`, `application/x-ndjson`, `application/jsonl`, and each `+json` type | The original text |
+
+- Review writes each value as text. A value with markup or a link does not become an element.
+- The first record is the header. The delimiter of a CSV file is the comma, semicolon, tab, or vertical bar that the first record has most often outside quotation marks.
+- Review does not parse JSON, because a parser changes long numbers.
+- Review reads the first 1 MiB of a file with one range request on the version-file route. A table shows at most 1,000 rows, 100 columns, and 20,000 values. A text says what is missing, and the download has the complete file.
+- Text that is not UTF-8 or UTF-16 opens as Windows-1252, with a notice. Bytes with a null character are not text and use the fallback in section 5.
+- The code of the preview loads only for a data file. The server converts nothing, and the bytes do not change.
+- Comments apply to the whole file.
 
 ## 4. Authenticated media delivery
 
@@ -166,12 +185,12 @@ Image and video previews are read-only in this slice. Existing whole-file commen
 - A custom image decoder, video player, codec polyfill, or playback analytics.
 - EXIF inspection, color-profile controls, image comparison, or frame comparison.
 - Image-region comments, video-time comments, captions generation, or transcription.
-- Audio, PDF, office-document, archive, Markdown, or source-code preview work.
+- Audio, PDF, office-document, archive, or source-code preview work.
 - Autoplay or background playback.
 
 ## 10. Conformance requirements
 
-All five requirements have local normal and hostile evidence and are `behavior_verified`. They remain short of `verified` until the same contract has passing evidence for every deployment named in the ledger.
+`PRV-001` through `PRV-005` have local normal and hostile evidence and are `behavior_verified`. They remain short of `verified` until the same contract has passing evidence for every deployment named in the ledger.
 
 | ID | Contract |
 | --- | --- |
@@ -180,6 +199,7 @@ All five requirements have local normal and hostile evidence and are `behavior_v
 | `PRV-003` | Authenticated media delivery is same-origin, media-destination-only, correctly typed, range-capable, and cannot become an application-origin document. |
 | `PRV-004` | Manifest file selection is URL-addressable, version-pinned, back/forward aware, and protected from stale preview responses. |
 | `PRV-005` | Unsupported types, codecs, corrupt media, and delivery failures settle into an honest typed fallback without sniffing, conversion, or an infinite loading state. |
+| `PRV-007` | A declared data file opens as a table or as its original text, without markup from its values. |
 
 ## 11. Implementation order
 

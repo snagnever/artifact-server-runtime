@@ -30,6 +30,12 @@ const albumPage = htmlPage("index.html", `
         remove.textContent = "Delete " + file.name;
         remove.addEventListener("click", () => attempt(() => files.delete(file.id)));
         item.append(file.name + " (" + file.size + ")", image, remove);
+        if (file.mediaType === "text/markdown") {
+          const text = document.createElement("pre");
+          fetch(files.url(file.id)).then((answer) => answer.text())
+            .then((content) => { text.textContent = content; });
+          item.append(text);
+        }
         return item;
       }));
     };
@@ -95,14 +101,23 @@ test.describe("Uploaded files of a page", () => {
     await expectShown(preview, "square.svg", 8);
     await select("bad.svg", "image/svg+xml", svg("<script>1</script>"));
     await expect(result).toHaveText("3 file_refused");
-    await select("large.bin", "", Buffer.alloc(20 * 1024 * 1024 + 1));
+    // The bridge of the page and the server have the same limit.
+    const maximumBytes = 32 * 1024 * 1024;
+    await select("large.bin", "", Buffer.alloc(maximumBytes + 1));
     await expect(result).toHaveText("4 too_large");
+    await select("largest.bin", "", Buffer.alloc(maximumBytes));
+    await expect(result).toHaveText("5 done");
     await preview.getByRole("button", {name: "Name with a path"}).click();
-    await expect(result).toHaveText("5 invalid_request");
+    await expect(result).toHaveText("6 invalid_request");
+
+    // A browser often does not know the type of a Markdown file.
+    await select("notes.md", "", Buffer.from("# Notes\n\nSão Paulo\n"));
+    await expect(result).toHaveText("7 done");
 
     await page.reload();
     await expectShown(previewOf(page), "dot.png", 1);
-    await expect(previewOf(page).getByRole("listitem")).toHaveCount(2);
+    await expect(previewOf(page).locator("pre")).toHaveText("# Notes\n\nSão Paulo\n");
+    await expect(previewOf(page).getByRole("listitem")).toHaveCount(4);
 
     const visitor = await browser.newContext();
     try {
@@ -118,6 +133,6 @@ test.describe("Uploaded files of a page", () => {
 
     await previewOf(page).getByRole("button", {name: "Delete dot.png"}).click();
     await expect(previewOf(page).locator("#result")).toHaveText("1 done");
-    await expect(previewOf(page).getByRole("listitem")).toHaveCount(1);
+    await expect(previewOf(page).getByRole("listitem")).toHaveCount(3);
   });
 });
