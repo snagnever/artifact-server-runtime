@@ -2,6 +2,7 @@ import pageRuntime from "virtual:page-runtime";
 
 import { connectionKeyMetaName } from "@/page-runtime/protocol";
 
+import {installBrowserFunctions} from "./browser-functions.ts";
 import {installExternalLinks} from "./external-links.ts";
 import { installFragmentLinks } from "./fragment-links.ts";
 import {installPageFields, readFieldsMessageType} from "./page-fields.ts";
@@ -90,6 +91,10 @@ function withResolvedDocumentResources(
     script.textContent = code;
     parsed.body.append(script);
   }
+  // The code of the page finds these functions from its first line.
+  const functions = parsed.createElement("script");
+  functions.textContent = `(${installBrowserFunctions.toString()})();`;
+  parsed.head.prepend(functions);
   const doctype = doctypeTag.exec(html)?.[0] ?? "";
   return `${doctype}${parsed.documentElement.outerHTML}`;
 }

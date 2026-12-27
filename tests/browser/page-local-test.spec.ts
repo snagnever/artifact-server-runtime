@@ -278,11 +278,14 @@ const limitedPage = (collectorUrl: string) => `
     let submitted = false;
     document.getElementById("form").addEventListener("submit", () => { submitted = true; });
     document.getElementById("submit").click();
+    // The event occurs after all listeners of the click.
+    const submission = new Promise((resolve) => setTimeout(resolve, 50));
     const image = new Image();
     const blocked = new Promise((resolve) => image.addEventListener("error", () => resolve("blocked")));
     image.src = ${JSON.stringify(collectorUrl)} + "/image.png";
     (async () => {
       const votes = window.artifactServer.data.shared("votes");
+      await submission;
       document.getElementById("result").textContent = JSON.stringify({
         confirm: attempt(() => confirm("Sure?")),
         image: await blocked,
@@ -477,14 +480,14 @@ test.describe("The local test of a page", () => {
       const inReview = {
         confirm: false,
         image: "blocked",
-        local: "SecurityError",
+        local: null,
         prompt: null,
-        session: "SecurityError",
-        submitted: false,
+        session: null,
+        submitted: true,
       };
       await expect(result).toHaveText(JSON.stringify({...inReview, votes: "consent_required"}));
       expect(collector.missing).toEqual([]);
-      expect(messages).toContainEqual(expect.stringContaining("localStorage does not work in Review"));
+      expect(messages).toContainEqual(expect.stringContaining("localStorage keeps its values only until the page closes"));
 
       await openLocally(comparedPage("art_prices"), {
         declaration: comparedDeclaration("art_prices"),
