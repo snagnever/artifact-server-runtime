@@ -42,9 +42,9 @@ test("CMT-015-B CMT-015-F CMT-021-B PUB-013-B: touch links leave every viewer ac
         expect(bounds.width).toBeGreaterThanOrEqual(44);
         expect(bounds.height).toBeGreaterThanOrEqual(44);
       }));
-      const row = await bar.boundingBox();
-      expect(row?.height).toBe(52);
-      expect(row?.width).toBeLessThan(200);
+      // One row. The bar moves while it enters, so its box can have a fraction.
+      await expect(bar).toHaveCSS("height", "52px");
+      expect((await bar.boundingBox())?.width).toBeLessThan(200);
     };
     await checkWidth(240);
     await checkWidth(320);
