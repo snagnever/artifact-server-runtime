@@ -24,6 +24,7 @@ interface PublishOptions {
   readonly data: string;
   readonly entry?: string;
   readonly expectedVersion?: string;
+  readonly keepOtherFiles: boolean;
   readonly name?: string;
   readonly public: boolean;
   readonly project?: string;
@@ -92,6 +93,12 @@ export function configurePublishCommand(
         "current version ID required when publishing a new version",
       ),
     )
+    .addOption(
+      new Option(
+        "--keep-other-files",
+        "in a new version, keep the files that <path> does not have, with the same entry file and routing",
+      ).default(false).conflicts(["entry", "routing"]),
+    )
     .action(async (inputPath: string, options: PublishOptions) => {
       let connection = await resolveCliServerConnection(options, "publish");
       const intent = publicationCommand(inputPath, options);
@@ -138,6 +145,10 @@ function publicationCommand(
     );
   }
 
+  if (options.keepOtherFiles && !hasArtifact) {
+    throw new Error("--keep-other-files applies only when publishing a new version.");
+  }
+
   const common: Omit<FilePublicationIntent, "entryPath" | "target"> =
     options.project === undefined
       ? {inputPath, routingMode: options.routing}
@@ -152,13 +163,16 @@ function publicationCommand(
         "--name, --public, --tag, and --review-mode apply only when creating a new artifact.",
       );
     }
+    const versionTarget = {
+      artifactId: options.artifact,
+      expectedCurrentVersionId: options.expectedVersion,
+      kind: "new_version" as const,
+    };
     return withEntryPath({
       ...common,
-      target: {
-        artifactId: options.artifact,
-        expectedCurrentVersionId: options.expectedVersion,
-        kind: "new_version",
-      },
+      target: options.keepOtherFiles
+        ? {...versionTarget, keepOtherFiles: true}
+        : versionTarget,
     }, options.entry);
   }
 

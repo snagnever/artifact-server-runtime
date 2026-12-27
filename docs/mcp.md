@@ -55,7 +55,7 @@ For the staged upload API, an agent uses this sequence:
 3. Upload each file to its returned opaque upload URL.
 4. Call `artifact_commit_upload` with the publication target and idempotency key.
 
-When the agent publishes a new version, it first reads the current version ID. It sends that ID as `expectedCurrentVersionId`.
+When the agent publishes a new version, it first reads the current version ID. It sends that ID as `expectedCurrentVersionId`. The new version has only the files of the upload. With `target.keepOtherFiles: true`, it also keeps each other file, the entry file, and the routing mode of the current version.
 
 For a new artifact, `artifact_commit_upload` accepts `target.reviewMode` as `interact` (the default) or `annotate`. Use `annotate` only when a click must start a comment. A new version keeps the existing artifact default. To change that default later, use `artifact_set_review_mode` with `artifactId`, `reviewMode`, `expectedCurrentVersionId`, an `idempotencyKey`, and an optional `projectId`. See [Review mode](./review-mode.md) for link overrides and the HTTP equivalent.
 

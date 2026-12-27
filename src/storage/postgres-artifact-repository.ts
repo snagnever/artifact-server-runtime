@@ -4430,7 +4430,7 @@ export class PostgresArtifactRepository implements
       if (
         upload.fileCount === 0 ||
         upload.readyCount !== upload.fileCount ||
-        upload.manifestDigest !== manifestDigest
+        upload.manifestDigest !== (source.manifestDigest ?? manifestDigest)
       ) {
         return yield* new UploadIncomplete({
           message: "Every declared upload file must be verified before commit.",

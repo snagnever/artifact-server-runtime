@@ -258,6 +258,7 @@ const commitUploadSchema = z.object({
     z.object({
       artifactId: z.string().min(1).max(200),
       expectedCurrentVersionId: z.string().min(1).max(200),
+      keepOtherFiles: z.boolean().default(false),
       kind: z.literal("new_version"),
     }).strict(),
   ]),

@@ -45,6 +45,17 @@ artifactserver publish ./dist \
 
 The expected version prevents an old client from replacing a newer current pointer.
 
+The new version has only the files of the directory. To replace or add some files and keep the others, add `--keep-other-files`:
+
+```sh
+artifactserver publish ./index.html \
+  --artifact art_example \
+  --expected-version ver_example \
+  --keep-other-files
+```
+
+The entry file and the routing mode stay the same, so the option does not work with `--entry` and `--routing`.
+
 ## Import documents
 
 An artifact with a [runtime declaration](./page-data.md) stores JSON documents. Import a directory of `.json` files into one shared collection:
