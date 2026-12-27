@@ -4,6 +4,7 @@ import {DatabaseSync} from "node:sqlite";
 import {expect, type FrameLocator, type Page, test} from "@playwright/test";
 import {z} from "zod";
 
+import {MutableClock} from "../support/agent-dispatch.js";
 import type {RequestBody} from "../support/restricted-access.js";
 import {startTestServer} from "../support/runtime-harness.js";
 import {
@@ -85,15 +86,28 @@ const act = (preview: FrameLocator, name: string) =>
   preview.getByRole("button", {exact: true, name}).click();
 
 test.describe("Presence and events of a page", () => {
+  let clock: MutableClock;
   let fixture: BrowserFixture;
   let pages: PageDataFixture;
 
   test.beforeEach(async ({browser}) => {
-    fixture = await startBrowserFixture(browser);
+    clock = new MutableClock();
+    fixture = await startBrowserFixture(browser, {clock});
     pages = await PageDataFixture.start(fixture);
   });
 
   test.afterEach(() => stopBrowserFixture(fixture));
+
+  /**
+   * End the presence of each person whose page no longer renews it. An entry
+   * ends after 30 seconds, and an open page renews its entry each 10 seconds.
+   * The wait lets each open page renew, so only the other entries end.
+   */
+  const endOldPresence = async (): Promise<void> => {
+    clock.advance(15_000);
+    await fixture.page.waitForTimeout(11_000);
+    clock.advance(16_000);
+  };
 
   test("RTM-020-B: two browsers on two servers show each other with their states and exchange an event, and a message that the person confirms arrives in the mailbox of an agent", async ({browser}) => {
     const {installation, page} = fixture;
@@ -110,7 +124,7 @@ test.describe("Presence and events of a page", () => {
     await allow(page);
     await expect(ana.locator("#people")).toHaveText("Ana");
 
-    const secondServer = await startTestServer(installation);
+    const secondServer = await startTestServer(installation, {clock});
     const context = await browser.newContext();
     try {
       await pages.signIn("Bruno", "bruno@example.test", context);
@@ -171,7 +185,6 @@ test.describe("Presence and events of a page", () => {
   });
 
   test("RTM-020-F: an undeclared topic, a large state, and an excess of events are refused, and a person who loses the access disappears, also from the database, and receives no event", async ({browser}) => {
-    test.setTimeout(90_000);
     const {installation, page, server} = fixture;
     await pages.signIn("Ana", "ana@example.test");
     const published = await pages.publish([board], declaration);
@@ -207,7 +220,8 @@ test.describe("Presence and events of a page", () => {
       await expect(ana.locator("#result")).toHaveText("1 rate_limited");
       await expect(other.locator("#ended")).toHaveText("Ended: consent_required");
       await expect(other.getByRole("listitem")).toHaveCount(0);
-      await expect(ana.locator("#people")).toHaveText("Ana", {timeout: 40_000});
+      await endOldPresence();
+      await expect(ana.locator("#people")).toHaveText("Ana");
       expect(storedPeople(installation.dataDirectory)).toBe(1);
     } finally {
       await context.close();
@@ -215,7 +229,6 @@ test.describe("Presence and events of a page", () => {
   });
 
   test("RTM-020: a second tab keeps the state of the person, and a hidden tab ends the presence until it is visible again", async ({browser}) => {
-    test.setTimeout(90_000);
     const {context, page, server} = fixture;
     // Chromium without a window never hides a tab, so the test sets the state.
     await page.addInitScript(() => {
@@ -250,7 +263,8 @@ test.describe("Presence and events of a page", () => {
       await allow(otherPage);
       await expect(bruno.locator("#people")).toHaveText("Ana with pen, Bruno");
       await toggle();
-      await expect(bruno.locator("#people")).toHaveText("Bruno", {timeout: 40_000});
+      await endOldPresence();
+      await expect(bruno.locator("#people")).toHaveText("Bruno");
       await toggle();
       await expect(bruno.locator("#people")).toHaveText("Ana with pen, Bruno");
     } finally {
