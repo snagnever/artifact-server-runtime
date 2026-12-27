@@ -6,7 +6,7 @@ export function WebmcpScreen() {
   return (
     <div className="flex flex-col gap-8">
       <PageHeader
-        description="These settings apply to this browser profile. Connections to external clients are managed in MCP."
+        description="These settings apply to this browser profile. To connect an AI app, open Connect your AI."
         title="WebMCP"
       />
 

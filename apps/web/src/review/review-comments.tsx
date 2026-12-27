@@ -9,7 +9,7 @@ import {
   useState,
 } from "react";
 import {Popover} from "@base-ui/react/popover";
-import {Cancel01Icon, FilterIcon, Link01Icon, MoreHorizontalIcon} from "@hugeicons/core-free-icons";
+import {Cancel01Icon, FilterIcon, MoreHorizontalIcon} from "@hugeicons/core-free-icons";
 import {HugeiconsIcon} from "@hugeicons/react";
 
 import {
@@ -247,34 +247,6 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
         {agents === null && agentError === null ? (
           <span className="as-comments__checking" role="status">Checking agents…</span>
         ) : null}
-        {!canDispatch || agents === null || hasDestination || agentError !== null ? null : (
-          <Popover.Root>
-            <Popover.Trigger className="as-comments__connect">
-              <HugeiconsIcon aria-hidden="true" icon={Link01Icon} size={16} strokeWidth={1.6} />
-              Connect agent
-            </Popover.Trigger>
-            <Popover.Portal>
-              <Popover.Positioner align="end" className="as-focus-options" sideOffset={6}>
-                <Popover.Popup aria-label="Connect agent" className="as-agent-setup">
-                  <Popover.Title>Connect an agent</Popover.Title>
-                  <p>Set up an MCP client to receive comments on this version.</p>
-                  <a href="/review/settings/mcp">Open connection settings</a>
-                  {agents.length === 0 ? (
-                    <SendToAgentControl
-                      destination={destination}
-                      feedback={dispatchUndo.feedback}
-                      label={`Send all open (${openThreads.length})…`}
-                      onRefresh={reloadDispatchSurface}
-                      openCount={openThreads.length}
-                      projectId={session.projectId}
-                      resolveBundle={() => Promise.resolve(bundleOfThreads(openThreads))}
-                    />
-                  ) : null}
-                </Popover.Popup>
-              </Popover.Positioner>
-            </Popover.Portal>
-          </Popover.Root>
-        )}
       </div>
       {agents === null || agents.length === 0 ? null : (
         <div className="as-comments__agents">
@@ -573,6 +545,11 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
             );
           })}
         </ol>
+        {canDispatch && agents !== null && agentError === null && !hasDestination && openThreads.length > 0 && view !== "sent" ? (
+          <p className="as-comments__connect">
+            <a href="/review/settings/mcp">Connect your AI</a> to send it these comments.
+          </p>
+        ) : null}
       </div>
       {canComment && editor.active !== null ? (
         <SelectionComposer

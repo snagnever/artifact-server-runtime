@@ -3,7 +3,7 @@ title: Identity provider groups
 description: Let your OIDC provider's groups decide who is a member and who is an administrator, and sync a Keycloak directory before people sign in.
 ---
 
-By default, an administrator admits each person in **Settings → Members** and sets their role there. With a generic OIDC provider, you can let the provider's groups make these decisions instead. Then you manage access in one place: your identity provider.
+By default, an administrator admits each person in **Settings → People** and sets their role there. With a generic OIDC provider, you can let the provider's groups make these decisions instead. Then you manage access in one place: your identity provider.
 
 This feature is off until you name at least one group. It is available on Compose and Kubernetes installations that use a generic OIDC provider.
 
@@ -52,7 +52,7 @@ A token without the groups claim tells Artifact Server nothing about groups. It 
 
 ## Settings while groups decide
 
-**Settings → Members** shows that your identity provider's groups decide membership. These actions are not available, and the API refuses them with `409 IDENTITY_CONFLICT`:
+**Settings → People** shows that your identity provider's groups decide membership. These actions are not available, and the API refuses them with `409 IDENTITY_CONFLICT`:
 
 - Admit a member.
 - Change a member's role.

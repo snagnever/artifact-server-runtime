@@ -305,7 +305,7 @@ Two rules always win over the groups:
 - In local-owner mode, the local administrator never changes.
 
 The groups are the only source of admission, role, and reactivation. In
-**Settings → Members**, the page says so, and the server refuses admitting
+**Settings → People**, the page says so, and the server refuses admitting
 people, changing roles, and reactivating members (`409 IDENTITY_CONFLICT`).
 Renaming and deactivating still work. Deactivation cuts someone off at once,
 but if their groups still admit them, their next sign-in restores them; remove
