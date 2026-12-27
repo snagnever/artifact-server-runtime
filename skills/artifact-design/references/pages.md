@@ -25,7 +25,7 @@ Review shows the page in a frame without an origin. Do not depend on these funct
 - **`localStorage`, `sessionStorage`, `indexedDB`, and cookies.** They cause an error that stops the script. To keep data, use the runtime of the server.
 - **`alert`, `confirm`, and `prompt`.** Use `<dialog>` or a message in the page.
 - **Forms.** A form is not submitted, and its `submit` event does not occur. Put `type="button"` on each button and use its `click` event.
-- **Links to other sites.** A click opens a new tab. If the artifact has a declaration, Review first shows the complete address, and the person confirms it. Always use `target="_blank"`, because the public viewer needs it. A script cannot open a site without a click.
+- **Links to other sites.** A click opens a new tab. If the artifact has a declaration, Review first shows the complete address, and the person confirms it. Always use `target="_blank"`, because the public viewer needs it. A script cannot open a site without a click. `mailto:` works the same way. `tel:` and `sms:` links do not open, so also show the number as text.
 - **`history.pushState`.** Use `#name` links for sections. These links work.
 - **`navigator.clipboard`.** Select the text and call `document.execCommand("copy")` in a click handler.
 - **Camera, microphone, and movement.** Use the `device` capability of the runtime. The location is not available.
@@ -40,7 +40,7 @@ A page can keep votes, answers, tasks, or notes on the server:
 
 1. Call `artifact_capabilities` and read `artifactRuntime.bridge`. It has the complete script interface and its rules.
 2. Load `<script src="/.artifactserver/runtime.js"></script>` before your script.
-3. Publish the page with review mode `interact`.
+3. Publish the page. Keep the default review mode `interact`.
 4. Call `artifact_set_runtime` immediately after the publication.
 
 To show the changes of other people, use `watch`, not a timer.
@@ -79,8 +79,8 @@ Each function can fail or be refused. Show a message in the page for each error,
 
 ## Content
 
-- Put the text of the page in the HTML. A reviewer can then select it for a comment, and an agent can change it with `artifact_edit_text`.
+- Put the text of the page in the HTML. If the page filters or changes a list, a script can write the list from one JSON block. A reviewer can then select it for a comment, and an agent can change it with `artifact_edit_text`.
 - Show all content without an animation or a scroll event that must first occur.
-- Do not put credentials, private addresses, or personal data in the page. Each person with the link can read its source.
+- Do not put credentials, private addresses, or personal data in the page. A public contact that the user gives you for the page is permitted. Each person with the link can read its source.
 - A new version replaces the page at the same artifact link, also in a page that a person uses now. Keep the `id` and the `name` of each field, because Review uses them to keep what the person typed. Do not publish a second artifact for a correction. Each comment stays with the version that it was made on, so read the comments before you publish.
 - The Review link of a publishing tool always opens the current version, so it stays correct after each new version.

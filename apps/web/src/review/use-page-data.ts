@@ -10,10 +10,16 @@ export interface PageDataSession {
   readonly asMember: boolean;
   /** A page waits for the first answer of the person. */
   readonly asking: boolean;
+  /** Close a question that the person opened, and keep the stored answer. */
+  readonly closeQuestion: () => void;
   readonly error: Error | null;
   /** Read the declaration and the answer again. */
   readonly load: () => Promise<ArtifactRuntime>;
   readonly pending: boolean;
+  /** The person opened the question again to change the stored answer. */
+  readonly reopened: boolean;
+  /** Show the question of an answered declaration again. */
+  readonly reopenQuestion: () => void;
   /**
    * Resolve when the person accepted the declaration, or with null if the
    * person refused it. Every page request of one preview shares one question.
@@ -31,11 +37,12 @@ interface PageDataState {
   readonly asking: boolean;
   readonly error: Error | null;
   readonly pending: boolean;
+  readonly reopened: boolean;
   readonly runtime: ArtifactRuntime | null;
 }
 
 const initialState: PageDataState = {
-  asking: false, error: null, pending: false, runtime: null,
+  asking: false, error: null, pending: false, reopened: false, runtime: null,
 };
 
 type Accepted = ArtifactRuntime | null;
@@ -127,12 +134,24 @@ export function usePageData(
       error = cause instanceof Error ? cause : new Error("Your answer was not saved.");
     }
     if (current === generation.current) {
-      setState((previous) => ({...previous, error, pending: false}));
+      setState((previous) => ({
+        ...previous, error, pending: false, reopened: previous.reopened && error !== null,
+      }));
     }
   }, [artifactId, load, projectId, runtime]);
 
+  const closeQuestion = useCallback((): void => {
+    setState((previous) => ({...previous, error: null, reopened: false}));
+  }, []);
+  const reopenQuestion = useCallback((): void => {
+    setState((previous) => ({...previous, error: null, reopened: true}));
+  }, []);
+
   return useMemo(
-    () => ({...state, answer, asMember, load, requireConsent, viewAsMember, withdraw}),
-    [answer, asMember, load, requireConsent, state, withdraw],
+    () => ({
+      ...state, answer, asMember, closeQuestion, load, reopenQuestion, requireConsent,
+      viewAsMember, withdraw,
+    }),
+    [answer, asMember, closeQuestion, load, reopenQuestion, requireConsent, state, withdraw],
   );
 }

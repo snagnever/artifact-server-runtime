@@ -38,6 +38,7 @@ const publishedSchema = z.object({
     tags: z.array(z.string()),
   }).loose(),
   links: z.object({artifact: z.url(), review: z.url(), version: z.url()}).strict(),
+  nextStep: z.string().optional(),
   replayed: z.boolean(),
   version: z.object({
     contentToken: z.string(),

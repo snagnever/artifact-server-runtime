@@ -153,6 +153,7 @@ import {
   versionIdSchema,
   versionRecordSchema,
 } from "./artifact-tool-schemas.js";
+import {withPageCheck} from "./page-check-step.js";
 import {registerArtifactDataTools} from "./artifact-data-tools.js";
 import {
   registerArtifactFileTools,
@@ -1624,11 +1625,11 @@ export function createArtifactMcpServer(
           })
         ),
       );
-      return publishedVersionProjection(
+      return withPageCheck(publishedVersionProjection(
         applicationUrl,
         dependencies.contentDomain,
         published,
-      );
+      ), "publish");
     }, publicationSummary),
   );
 

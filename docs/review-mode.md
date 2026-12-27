@@ -6,7 +6,7 @@ Every artifact has a default `reviewMode`: `annotate` or `interact`. A new artif
 
 ## Review a file
 
-Open a Review link to use the current version of the page. A link with `version` in its address always shows that version. In full screen, open **Comments** to see the discussion. On a phone, **More** also gives you access to files and downloads. Use **Exit full screen** to return to the workspace.
+Open a Review link to use the current version of the page. A link with `version` in its address always shows that version. In full screen, open **Comments** to see the discussion. On a phone, **More** also gives you access to files and downloads. If a page asked for your permission, **More** has **Page permission**, where you can change your answer. Use **Exit full screen** to return to the workspace.
 
 - Select **Comment**. Then select text or a page element. Check the excerpt, add another target if needed and select **Post comment**. A numbered marker opens its thread. Use **Add a comment** in **Comments** for a note about the version as a whole.
 - Use **Cancel** on an unfinished reply to keep a local draft. Select **Resume reply** on that thread to continue. **Discard** removes the draft.

@@ -67,7 +67,9 @@ For a new artifact, `artifact_commit_upload` accepts `target.reviewMode` as `int
 | --- | --- |
 | `pages` | What a page can load, and what Review blocks. |
 | `libraries` | How to use Google Fonts, and which script hosts and JavaScript libraries work. |
-| `design` | Design system of the project, colors, type, layout, themes, accessibility, and words. |
+| `design` | The design language: principles, a work and a reading register, scales, the character of a page, and accessibility. The design system of the project has priority. |
+| `layouts` | The order of the content for nine types of page, the form of each content, the states, and the words. |
+| `kit` | A base style sheet to copy, for text, tables, rows, states, and controls. |
 | `themes` | Six sets of colors and type, for light and dark. |
 | `charts` | Form, title, and colors of a chart. |
 | `diagrams` | When to draw a diagram, and how to make it in SVG. |
