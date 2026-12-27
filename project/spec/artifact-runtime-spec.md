@@ -304,7 +304,7 @@ An artifact without a declaration can use the same list for scripts and styles. 
 
 ## Public viewer
 
-`/view/:artifactId` on the application origin shows the current version of an artifact with a public link. It needs no account. The artifact links `/artifacts/:artifactId` and `/review/:artifactId` open the viewer if a person without an account can use a part of the declaration, or if a part needs a sign-in. Otherwise the three addresses open the version address, which has no bridge. An artifact without a public link gets the answer for an unknown artifact.
+`/view/:artifactId` on the application origin shows the current version of an artifact with a public link. It needs no account. The artifact links `/artifacts/:artifactId` and `/review/:artifactId` open the viewer if a person without an account can use a part of the declaration, or if a part needs a sign-in. Otherwise the three addresses open the version address, which has no bridge. An artifact without a public link gets the answer for an unknown artifact. The exception is `/artifacts/:artifactId`: without a public link, it opens the current version in Review for a signed-in person who can see the artifact, and it answers `CONTENT_NOT_PUBLIC` to each other person.
 
 - The viewer shows the version address in a sandboxed frame. The page keeps the origin of its version. It cannot navigate the viewer.
 - The page script offers a port without a key, because the review frame did not mount the page. The viewer accepts a port only from its own frame and from the origin of the version. Each other port is refused.

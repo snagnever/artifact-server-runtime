@@ -4,6 +4,7 @@ import {DatabaseSync} from "node:sqlite";
 import {afterEach, beforeEach, describe, expect, test} from "vitest";
 import {z} from "zod";
 
+import {insertMemberSession} from "../support/member-session.js";
 import {publishVersion} from "../support/publishing.js";
 import {
   type Actor,
@@ -180,6 +181,48 @@ describe("artifact owners and restricted access", () => {
     expect(await client.listedNames(ben)).not.toContain("Ada's draft");
     expect((await client.read(client.administrator, draft.id)).accessSetting)
       .toBe("restricted");
+  });
+
+  test("VIS-002: the link of an artifact without a public link opens Review only for a signed-in person who can see it", async () => {
+    const [mine, shared] = await Promise.all([
+      client.publish(ada, installation, "Mine", "restricted"),
+      client.publish(ada, installation, "Shared", "account_required"),
+    ]);
+    const cookiesOf = ({memberId}: KeyActor) =>
+      insertMemberSession(installation, z.string().parse(memberId)).header;
+    const open = async (id: string, cookie: string | null) => {
+      const response = await fetch(new URL(`/artifacts/${id}`, server.baseUrl), {
+        headers: cookie === null ? {} : {Cookie: cookie},
+        redirect: "manual",
+      });
+      const location = response.headers.get("location");
+      const target = location === null ? null : new URL(location);
+      return {
+        artifact: target?.searchParams.get("artifact") ?? null,
+        body: await response.text(),
+        path: target?.pathname ?? null,
+        status: response.status,
+      };
+    };
+    const [adaCookies, benCookies] = [cookiesOf(ada), cookiesOf(ben)];
+
+    const opened = await Promise.all([
+      open(mine.artifact.id, adaCookies),
+      open(shared.artifact.id, adaCookies),
+      open(shared.artifact.id, benCookies),
+    ]);
+    expect(opened).toMatchObject([mine, shared, shared].map(({artifact}) =>
+      ({artifact: artifact.id, path: "/review", status: 302})));
+
+    const [refused, ...others] = await Promise.all([
+      open(mine.artifact.id, benCookies),
+      open(mine.artifact.id, null),
+      open(shared.artifact.id, null),
+      open(mine.artifact.id, "artifact_session=unknown"),
+    ]);
+    expect(refused.status).toBe(401);
+    expect(refused.body).not.toContain("Mine");
+    expect(others).toEqual(others.map(() => refused));
   });
 
   test("VIS-002-F: other members and service principals find a restricted artifact on no read path, and every answer matches an unknown artifact", async () => {
