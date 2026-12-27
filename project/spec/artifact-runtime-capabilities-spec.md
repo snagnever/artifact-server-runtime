@@ -105,7 +105,7 @@ A read, a write, or `data_rules` accepts `asRole` with `member` or `public`. Ove
 - A write with `asRole` is real if the lower role allows it.
 - The list, the upload, and the deletion of uploaded files also accept `asRole`, with `member` only. The content host still delivers each file with the access of the person.
 
-A manager can use the page as a member with **View as member** in the Details panel of Review. The page opens again, and it gets the rules and the role of a member. Review shows this state above the page until the manager ends it or opens another artifact. The panels of Review keep the access of the manager.
+A manager can use the page as a member with **View as member** in the Details panel of Review, under **Advanced**. The page opens again, and it gets the rules and the role of a member. Review shows this state above the page until the manager ends it or opens another artifact. The panels of Review keep the access of the manager.
 
 ### Rate limit and installation quota
 

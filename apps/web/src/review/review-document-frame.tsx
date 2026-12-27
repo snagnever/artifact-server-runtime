@@ -437,7 +437,7 @@ export function TerminalPreviewState({
           type="button"
         >
           <HugeiconsIcon aria-hidden="true" icon={ExternalLinkIcon} strokeWidth={1.8} />
-          {actions.opening ? "Opening…" : "Open raw artifact"}
+          {actions.opening ? "Opening…" : "Open without the bar"}
           {actions.entryPath === path ? null : <span>({actions.entryPath})</span>}
         </button>
       </div>

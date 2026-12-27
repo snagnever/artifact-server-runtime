@@ -1,7 +1,7 @@
 import {expect, test} from "@playwright/test";
 
 import {currentReviewLink, publishNew} from "../support/publishing.js";
-import {startBrowserFixture, stopBrowserFixture, type BrowserFixture} from "./browser-fixture.js";
+import {chooseInHeader, startBrowserFixture, stopBrowserFixture, type BrowserFixture} from "./browser-fixture.js";
 import {createReplyOverApi, createThreadOverApi} from "./comment-api.js";
 
 async function publishDiscussion(fixture: BrowserFixture) {
@@ -273,7 +273,7 @@ test("DRF-001-F CMT-016-B: repeated comment refresh failures show stale data and
         code: "TEMPORARILY_UNAVAILABLE", message: `Read failure ${attempts}.`,
       }}});
     });
-    await page.getByRole("button", {name: "Reload", exact: true}).click();
+    await chooseInHeader(page, "Reload comments");
     const problem = page.getByRole("alert");
     await expect(problem).toContainText("Showing previously loaded comments.");
     await expect(problem).toContainText("Read failure 1.");

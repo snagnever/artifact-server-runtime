@@ -2,7 +2,7 @@ import {expect, test, type Page} from "@playwright/test";
 
 import {MutableClock} from "../support/agent-dispatch.js";
 import {currentReviewLink, publishNew, publishVersion} from "../support/publishing.js";
-import {localLogin, startBrowserFixture, stopBrowserFixture} from "./browser-fixture.js";
+import {localLogin, openAdvanced, startBrowserFixture, stopBrowserFixture} from "./browser-fixture.js";
 import {createThreadOverApi} from "./comment-api.js";
 
 const content = '<!doctype html><html lang="en"><h1 id="title">Survey results</h1><input aria-label="Local value"></html>';
@@ -175,6 +175,7 @@ test("DIF-001-B DIF-001-F DIF-004-B: comparison recovers in place, changes direc
       json: {error: {code: "TEMPORARILY_UNAVAILABLE", message: "Comparison interrupted."}},
       status: 503,
     }), {times: 1});
+    await openAdvanced(page.getByRole("tabpanel", {name: "History"}));
     const compare = page.getByRole("button", {exact: true, name: "Compare"});
     await compare.click();
     const panel = page.getByRole("tabpanel", {name: "History"});
@@ -187,7 +188,7 @@ test("DIF-001-B DIF-001-F DIF-004-B: comparison recovers in place, changes direc
     await panel.getByRole("button", {name: /Removed.*before.html/u}).click();
     const preview = page.frameLocator(".as-artifact-frame").frameLocator("iframe");
     await expect(preview.getByText("Survey results")).toBeVisible();
-    await page.getByRole("tab", {name: "Files"}).click();
+    await page.getByRole("tab", {name: "Details"}).click();
     await page.getByRole("tab", {name: "History"}).click();
     await panel.getByRole("button", {name: /Added.*after.html/u}).click();
     await expect(preview.getByText("New survey")).toBeVisible();
@@ -285,6 +286,8 @@ test("CMT-015-B: changes in panel visibility settle in one frame size and preser
     await page.getByRole("heading", {name: /long release/u}).hover();
     await page.getByRole("button", {name: "Share"}).focus();
     await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", {exact: true, name: "More"})).toBeFocused();
+    await page.keyboard.press("Tab");
     await expect(full).toBeFocused();
     await expect(page.getByRole("tooltip", {name: "Back to full screen (F)"})).toBeVisible();
     await page.keyboard.press("Tab");
@@ -334,7 +337,7 @@ test("CMT-001-B DRF-001-B ART-010-B: posting and resolving obey the viewed versi
     await page.keyboard.press("Control+Enter");
     await expect(rail).toHaveAccessibleName(/2 comments across versions/u);
     await expect(page.getByRole("tab", {name: "Comments 2"})).toBeVisible();
-    await page.getByRole("button", {name: "View history for v2"}).click();
+    await page.getByRole("tab", {name: "History 2"}).click();
     await page.getByRole("button", {name: /^Version 1/u}).click();
     await expect(page.getByRole("button", {name: "View history for v1, past version"})).toBeVisible();
     await expect(page.getByRole("tab", {name: "Comments 0"})).toBeVisible();

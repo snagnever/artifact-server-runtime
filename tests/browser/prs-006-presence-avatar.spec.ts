@@ -12,7 +12,7 @@ import {
   removeTestInstallation,
   startTestServer,
 } from "../support/runtime-harness.js";
-import {browserStorage, localLogin, type BrowserFixture} from "./browser-fixture.js";
+import {browserStorage, chooseInHeader, localLogin, type BrowserFixture} from "./browser-fixture.js";
 import {createThreadOverApi} from "./comment-api.js";
 
 const fixtureHtml =
@@ -222,7 +222,7 @@ test.describe("PRS-006 presence avatar", () => {
         path: "index.html",
         versionId: published.version.id,
       });
-      await page.getByRole("button", {name: "Reload"}).click();
+      await chooseInHeader(page, "Reload comments");
       await expect(page.getByText("pres disconnected — pick another"))
         .toBeVisible();
 

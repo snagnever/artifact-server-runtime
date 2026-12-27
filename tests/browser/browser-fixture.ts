@@ -1,4 +1,4 @@
-import {expect, type Browser, type BrowserContext, type Page} from "@playwright/test";
+import {expect, type Browser, type BrowserContext, type Locator, type Page} from "@playwright/test";
 
 import {defaultDocumentLimits, type DocumentLimits} from "../../src/core/artifact-data.js";
 import type {Clock} from "../../src/core/ports.js";
@@ -59,6 +59,29 @@ export async function chooseInMore(page: Page, name: string): Promise<void> {
   await page.getByRole("toolbar", {name: "Artifact viewer controls"})
     .getByRole("button", {name: "More"}).click();
   await page.getByRole("dialog", {name: "Viewer options"}).getByRole("button", {name}).click();
+}
+
+/** Select an item in the More menu of the header, outside the full-screen view. */
+export async function chooseInHeader(page: Page, name: string): Promise<void> {
+  await openHeaderMenu(page);
+  await page.getByRole("dialog", {name: "Viewer options"}).getByRole("button", {name}).click();
+}
+
+/** Open the More menu of the header, outside the full-screen view. */
+export async function openHeaderMenu(page: Page): Promise<void> {
+  await page.locator(".as-preview-header").getByRole("button", {exact: true, name: "More"}).click();
+}
+
+/** Open the Advanced section of a panel or of a popover. */
+export async function openAdvanced(scope: Locator): Promise<void> {
+  const toggle = scope.getByRole("button", {exact: true, name: "Advanced"});
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+}
+
+/** Return to the tab. A visible catalog then reads its list again at once. */
+export async function returnToTab(page: Page): Promise<void> {
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
 }
 
 /** Choose the theme outside the full-screen view. */

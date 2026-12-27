@@ -8,20 +8,20 @@ import {useLayoutEffect, useRef} from "react";
 
 import type {ArtifactDetails} from "@/api/client";
 import {accessSettingLabel, formatTimestamp} from "@/lib/presentation";
+import {AdvancedSection} from "./advanced-section.tsx";
 import {CatalogLibraryFilters} from "./review-library.tsx";
 import type {ArtifactCatalog} from "./use-artifact-catalog.ts";
 
 const catalogDate = new Intl.DateTimeFormat(undefined, {day: "numeric", month: "short"});
 
 export function CatalogBrowser({
-  catalog, details, onSelect, onReveal, selectedArtifactId, versionCount,
+  catalog, details, onSelect, onReveal, selectedArtifactId,
 }: {
   readonly catalog: ArtifactCatalog;
   readonly details: ArtifactDetails | null;
   readonly onSelect: (id: string, version: string) => void;
   readonly onReveal: () => void;
   readonly selectedArtifactId: string | null;
-  readonly versionCount: number;
 }) {
   const {items, query, searchInput, setQuery, constrained, loading, nextCursor, error, scrollTop} = catalog;
   const openOutside = !constrained && details !== null && !items.some(({artifact}) => artifact.id === details.artifact.id);
@@ -98,7 +98,6 @@ export function CatalogBrowser({
                 commentCount={null}
                 onClick={onReveal}
                 selected
-                versionCount={versionCount}
               />
             </>
           ) : null}
@@ -117,7 +116,7 @@ export function CatalogBrowser({
               <InlineState description="Publish an artifact to see it here." title="No artifacts yet" />
             )
           ) : null}
-          {items.map(({artifact, commentCount, description, pinned, versionCount: total}) => (
+          {items.map(({artifact, commentCount, description, pinned}) => (
             <CatalogRow
               artifact={artifact}
               commentCount={commentCount}
@@ -126,7 +125,6 @@ export function CatalogBrowser({
               onClick={() => onSelect(artifact.id, artifact.currentVersionId)}
               pinned={pinned}
               selected={artifact.id === selectedArtifactId}
-              versionCount={total}
             />
           ))}
         </div>
@@ -211,7 +209,7 @@ function ActiveCriteria({catalog}: {readonly catalog: ArtifactCatalog}) {
 }
 
 function CatalogRow({
-  artifact, commentCount, description = null, pinned = false, selected, onClick, versionCount,
+  artifact, commentCount, description = null, pinned = false, selected, onClick,
 }: {
   readonly artifact: ArtifactDetails["artifact"];
   readonly commentCount: number | null;
@@ -219,18 +217,16 @@ function CatalogRow({
   readonly onClick: () => void;
   readonly pinned?: boolean;
   readonly selected: boolean;
-  readonly versionCount: number;
 }) {
   const isPublic = artifact.accessSetting === "public_link";
   const access = accessSettingLabel(artifact.accessSetting);
-  const versionLabel = `${versionCount} version${versionCount === 1 ? "" : "s"}`;
   const discussionLabel = commentCount === null
     ? "Comment total unavailable"
     : `${commentCount} comment${commentCount === 1 ? "" : "s"} across versions`;
   return (
     <button
       aria-current={selected ? "true" : undefined}
-      aria-label={`${artifact.name} · ${access} · ${versionLabel} · ${discussionLabel}${pinned ? " · Pinned by you" : ""}`}
+      aria-label={`${artifact.name} · ${access} · ${discussionLabel}${pinned ? " · Pinned by you" : ""}`}
       className="as-artifact-card"
       data-selected={selected}
       data-result={commentCount === null ? undefined : true}
@@ -250,13 +246,9 @@ function CatalogRow({
         </span>
       </span>
       <span className="as-artifact-card__meta">
-        <span className="as-artifact-card__history">
-          <time dateTime={artifact.createdAt} title={formatTimestamp(artifact.createdAt)}>
-            {catalogDate.format(new Date(artifact.createdAt))}
-          </time>
-          <span aria-hidden="true">·</span>
-          <span>{versionLabel}</span>
-        </span>
+        <time dateTime={artifact.createdAt} title={formatTimestamp(artifact.createdAt)}>
+          {catalogDate.format(new Date(artifact.createdAt))}
+        </time>
         {commentCount === 0 ? null : (
           <span className="as-artifact-card__counts" title={discussionLabel}>
             <HugeiconsIcon aria-hidden="true" icon={Comment01Icon} size={14} strokeWidth={1.8} />
@@ -333,60 +325,62 @@ function CatalogFilters({catalog}: {readonly catalog: ArtifactCatalog}) {
                 </button>
               </div>
             )}
-            <fieldset>
-              <legend>Comments</legend>
-              {([
-                ["all", "All artifacts"],
-                ["with", "With comments"],
-                ["without", "No comments"],
-              ] as const).map(([value, label]) => (
-                <label className="as-catalog-filter-option" data-selected={commentFilter === value} key={value}>
-                  <input
-                    checked={commentFilter === value}
-                    name="catalog-comment-filter"
-                    onChange={() => setCommentFilter(value)}
-                    type="radio"
-                    value={value}
-                  />
-                  <span>{label}</span>
-                  {commentFilter === value ? (
+            <AdvancedSection inUse={commentFilter !== "all" || tagFilters.length > 0}>
+              <fieldset>
+                <legend>Comments</legend>
+                {([
+                  ["all", "All artifacts"],
+                  ["with", "With comments"],
+                  ["without", "No comments"],
+                ] as const).map(([value, label]) => (
+                  <label className="as-catalog-filter-option" data-selected={commentFilter === value} key={value}>
+                    <input
+                      checked={commentFilter === value}
+                      name="catalog-comment-filter"
+                      onChange={() => setCommentFilter(value)}
+                      type="radio"
+                      value={value}
+                    />
+                    <span>{label}</span>
+                    {commentFilter === value ? (
+                      <HugeiconsIcon aria-hidden="true" icon={Tick02Icon} strokeWidth={2} />
+                    ) : null}
+                  </label>
+                ))}
+              </fieldset>
+              <fieldset>
+                <legend>Tags · match any</legend>
+                <button
+                  aria-pressed={tagFilters.length === 0}
+                  className="as-catalog-filter-option"
+                  data-selected={tagFilters.length === 0}
+                  onClick={() => setTagFilters([])}
+                  type="button"
+                >
+                  <span>Any tag</span>
+                  {tagFilters.length === 0 ? (
                     <HugeiconsIcon aria-hidden="true" icon={Tick02Icon} strokeWidth={2} />
                   ) : null}
-                </label>
-              ))}
-            </fieldset>
-            <fieldset>
-              <legend>Tags · match any</legend>
-              <button
-                aria-pressed={tagFilters.length === 0}
-                className="as-catalog-filter-option"
-                data-selected={tagFilters.length === 0}
-                onClick={() => setTagFilters([])}
-                type="button"
-              >
-                <span>Any tag</span>
-                {tagFilters.length === 0 ? (
-                  <HugeiconsIcon aria-hidden="true" icon={Tick02Icon} strokeWidth={2} />
-                ) : null}
-              </button>
-              {tags.length === 0 ? (
-                <p className="as-catalog-filter-popover__empty">No tags in the loaded catalog.</p>
-              ) : tags.map((tag) => (
-                <label className="as-catalog-filter-option" data-selected={tagFilters.includes(tag)} key={tag}>
-                  <input
-                    checked={tagFilters.includes(tag)}
-                    name="catalog-tag-filter"
-                    onChange={() => toggleTag(tag)}
-                    type="checkbox"
-                    value={tag}
-                  />
-                  <span>{tag}</span>
-                  {tagFilters.includes(tag) ? (
-                    <HugeiconsIcon aria-hidden="true" icon={Tick02Icon} strokeWidth={2} />
-                  ) : null}
-                </label>
-              ))}
-            </fieldset>
+                </button>
+                {tags.length === 0 ? (
+                  <p className="as-catalog-filter-popover__empty">No tags in the loaded catalog.</p>
+                ) : tags.map((tag) => (
+                  <label className="as-catalog-filter-option" data-selected={tagFilters.includes(tag)} key={tag}>
+                    <input
+                      checked={tagFilters.includes(tag)}
+                      name="catalog-tag-filter"
+                      onChange={() => toggleTag(tag)}
+                      type="checkbox"
+                      value={tag}
+                    />
+                    <span>{tag}</span>
+                    {tagFilters.includes(tag) ? (
+                      <HugeiconsIcon aria-hidden="true" icon={Tick02Icon} strokeWidth={2} />
+                    ) : null}
+                  </label>
+                ))}
+              </fieldset>
+            </AdvancedSection>
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>

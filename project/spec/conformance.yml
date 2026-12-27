@@ -3084,6 +3084,20 @@ requirements:
     depends_on: [ADM-001]
     evidence: []
 
+  - id: ADM-009
+    kind: behavior
+    behavior: Details, History, and the catalog filter keep their technical items in one Advanced section that is closed at first and whose choice the browser stores, Review shows each control one time in a view, and a visible catalog updates itself.
+    owner: web-application
+    source: {file: single-application-administration-spec.md, anchor: technical-items-and-repeated-controls}
+    acceptance:
+      behavior: {id: ADM-009-B, description: "Open an artifact with one file in a server with one project and observe no project picker, no Files tab, and no version number; open Advanced in Details, reload, and find it open in Details, History, and the catalog filter with each technical item; publish an artifact with a different client and observe it in the open catalog without a change of the selected artifact."}
+      failure: {id: ADM-009-F, description: "Who can open the artifact, the permissions of the page, the notice of a past version, and the deletion stay visible while Advanced is closed; an active comment or tag filter opens Advanced; a failed update of the catalog leaves its list in place without an error; and a browser that refuses storage can still open Advanced."}
+    deployments: *all
+    status: implementing
+    proof_gap: Local Chromium browser tests prove the sections, the header menu, and the catalog update. Durable evidence and team-deployment runs remain unrecorded.
+    depends_on: [ADM-001, ADM-007]
+    evidence: []
+
   - id: DSP-001
     kind: behavior
     behavior: An agent registers itself with one upsert on its connection key within its own principal, listing derives whether it is connected from its claim polling, and a stale agent row is removed without touching dispatch history.

@@ -19,7 +19,7 @@ import {
   type RunningTestServer,
   type TestInstallation,
 } from "../support/runtime-harness.js";
-import {localLogin} from "./browser-fixture.js";
+import {localLogin, openAdvanced} from "./browser-fixture.js";
 
 /** The link answer these tests read, mirroring the HTTP response shaping. */
 const linkedPublicationSchema = z.object({
@@ -207,7 +207,7 @@ test.describe("Linked artifacts", () => {
 
       // The capture is in the artifact's own attributed history.
       await fixture.page.getByRole("tab", {name: "History"}).click();
-      await fixture.page.getByRole("button", {name: "Activity"}).click();
+      await openAdvanced(fixture.page.getByRole("tabpanel", {name: "History"}));
       await expect(
         fixture.page.getByText("Captured linked file", {exact: true}),
       ).toBeVisible();

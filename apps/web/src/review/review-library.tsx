@@ -58,27 +58,24 @@ export function LibraryInspector({artifact, canManage, catalog}: {
   return (
     <InspectorSection
       action={canManage ? <ManageFoldersDialog catalog={catalog} projectId={projectId} /> : null}
-      title="Library"
+      title="Folder"
     >
       <div className="as-library">
-        <label>
-          Folder
-          <select
-            aria-label="Folder"
-            disabled={!canManage || pending || placement === null}
-            onChange={(event) => {
-              const {value} = event.currentTarget;
-              void change(() =>
-                api.setFolder(projectId, id, value === noFolder ? null : value));
-            }}
-            value={placement?.folder?.id ?? noFolder}
-          >
-            <option value={noFolder}>No folder</option>
-            {folders.items.map((folder) => (
-              <option key={folder.id} value={folder.id}>{folder.name}</option>
-            ))}
-          </select>
-        </label>
+        <select
+          aria-label="Folder"
+          disabled={!canManage || pending || placement === null}
+          onChange={(event) => {
+            const {value} = event.currentTarget;
+            void change(() =>
+              api.setFolder(projectId, id, value === noFolder ? null : value));
+          }}
+          value={placement?.folder?.id ?? noFolder}
+        >
+          <option value={noFolder}>No folder</option>
+          {folders.items.map((folder) => (
+            <option key={folder.id} value={folder.id}>{folder.name}</option>
+          ))}
+        </select>
         <button
           aria-pressed={pinned}
           className="as-button"

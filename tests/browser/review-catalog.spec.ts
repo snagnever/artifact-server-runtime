@@ -1,7 +1,13 @@
 import {expect, test} from "@playwright/test";
 
 import {currentReviewLink, exactReviewLink, publishNew} from "../support/publishing.js";
-import {startBrowserFixture, stopBrowserFixture, type BrowserFixture} from "./browser-fixture.js";
+import {
+  openAdvanced,
+  returnToTab,
+  startBrowserFixture,
+  stopBrowserFixture,
+  type BrowserFixture,
+} from "./browser-fixture.js";
 import {createThreadOverApi} from "./comment-api.js";
 import {htmlFile, publishFiles} from "./review-files-fixture.js";
 
@@ -41,7 +47,7 @@ test("ART-009-B ART-011-B ART-011-F CMT-016-B: filtering, paging and retry keep 
     const more = rail.getByRole("button", {name: "Load more"});
     const count = rail.locator(".as-catalog-pagination").getByRole("status");
     const list = rail.locator(".as-catalog__list");
-    const selectedRow = rail.getByRole("button", {name: /Field guide.*2 versions/u});
+    const selectedRow = rail.getByRole("button", {name: /Field guide/u});
     const preview = page.frameLocator(".as-artifact-frame").frameLocator("iframe").getByRole("heading", {name: "Historical map"});
     await expect(preview).toBeVisible();
     const exact = page.url();
@@ -49,12 +55,11 @@ test("ART-009-B ART-011-B ART-011-F CMT-016-B: filtering, paging and retry keep 
     await expect(more).toHaveCount(0);
     await expect(selectedRow).toHaveAccessibleName(/1 comment across versions/u);
 
-    const refresh = rail.getByRole("button", {name: /Refresh artifacts/u});
+    // A complete list stays complete after a new artifact.
     await addToCatalog(fixture, 25, 1);
-    await refresh.click();
-    await expect(count).toContainText("25 loaded");
+    await returnToTab(page);
+    await expect(count).toContainText("26 artifacts");
     await expect(selectedRow).toHaveAttribute("aria-current", "true");
-    await expect(page.getByText("Outside list", {exact: true})).toBeVisible();
     const search = rail.getByRole("searchbox");
     await search.fill("unfindable tag");
     await expect(rail.getByText("No matching artifacts")).toBeVisible();
@@ -62,16 +67,17 @@ test("ART-009-B ART-011-B ART-011-F CMT-016-B: filtering, paging and retry keep 
     await expect(selectedRow).toHaveCount(0);
     await expect(page).toHaveURL(exact);
     await expect(preview).toBeVisible();
-    await page.getByRole("button", {name: "Filtered out · Clear"}).click();
-    await expect(page.getByText("Outside list", {exact: true})).toBeVisible();
+    await rail.getByRole("button", {name: "Clear search and filters"}).click();
+    await expect(count).toContainText("25 loaded");
+    await expect(rail.getByText("Open outside loaded results")).toBeVisible();
     await more.click();
     await expect(count).toContainText("26 artifacts");
     await expect(selectedRow).toHaveAccessibleName(/1 comment across versions/u);
     await expect(selectedRow).toBeFocused();
-    await expect(page.getByText("26 / 26", {exact: true})).toBeVisible();
 
     const filters = rail.getByRole("button", {name: /Filter artifacts/u});
     await filters.click();
+    await openAdvanced(page.getByRole("dialog", {name: "Filter artifacts"}));
     await page.getByRole("checkbox", {name: "tide"}).check();
     await page.getByRole("checkbox", {name: "wind"}).check();
     await page.getByRole("radio", {name: "With comments"}).check();
@@ -84,8 +90,10 @@ test("ART-009-B ART-011-B ART-011-F CMT-016-B: filtering, paging and retry keep 
     await expect(selectedRow).toHaveAttribute("aria-current", "true");
     await expect(rail.getByRole("button", {name: "Remove Most comments"})).toBeVisible();
     await rail.getByRole("button", {name: "Remove With comments"}).click();
+    await expect(count).toContainText("25 loaded");
     await addToCatalog(fixture, 26, 25);
-    await refresh.click();
+    await returnToTab(page);
+    await expect(rail.getByRole("button", {name: /Sample 50/u})).toBeVisible();
     await expect(count).toContainText("25 loaded");
     await expect(list.locator("[data-result]")).toHaveCount(25);
     await list.evaluate((element) => { element.scrollTop = 480; });
@@ -140,7 +148,7 @@ test("CMT-016-F ADM-006-F: opening, settings and catalog failures offer their ow
     await expect(rail.getByRole("alert")).toContainText("Catalog connection lost.");
     await expect(rail.getByText("No matching artifacts")).toHaveCount(0);
     await rail.getByRole("button", {name: "Retry"}).click();
-    await expect(rail.getByRole("button", {name: /Other.*1 version/u})).toBeVisible();
+    await expect(rail.getByRole("button", {name: /Other/u})).toBeVisible();
     await expect(page).toHaveURL(exact);
     await expect(preview.getByRole("heading", {name: "First target"})).toBeVisible();
     await page.route(`**/api/v1/artifacts/${guide.artifact.id}?*`, (route) => route.fulfill({
@@ -165,7 +173,7 @@ test("CMT-016-F ADM-006-F: opening, settings and catalog failures offer their ow
     await expect(rail.getByRole("searchbox")).toBeFocused();
     await expect(page.locator(".as-artifact-frame")).toHaveCount(0);
     expect(new URL(page.url()).searchParams.get("version")).toBe("ver_missing");
-    await rail.getByRole("button", {name: /Other.*1 version/u}).click();
+    await rail.getByRole("button", {name: /Other/u}).click();
     await expect(preview.getByRole("heading", {name: "Unrelated preview"})).toBeVisible();
   } finally {
     await stopBrowserFixture(fixture);

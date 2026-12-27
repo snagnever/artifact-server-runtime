@@ -1,15 +1,17 @@
-import {useCallback, useDeferredValue, useEffect, useRef, useState, type Dispatch, type SetStateAction} from "react";
+import {useCallback, useDeferredValue, useEffect, useEffectEvent, useRef, useState, type Dispatch, type SetStateAction} from "react";
 
 import type {ArtifactPlacement} from "@/api/library";
 import {api, type ArtifactDetails, type ArtifactPage} from "@/api/client";
+import {useCommentPoll} from "@/components/comments/comment-poll";
 
 import {useProjectFolders} from "./use-project-folders.ts";
 
-type ArtifactListLoadResult = "failed" | "loaded" | "skipped";
 type CatalogCommentFilter = "all" | "with" | "without";
-type CatalogRefreshState = "complete" | "idle" | "loading";
 type CatalogSort = "comments" | "newest";
-const catalogRefreshConfirmationMilliseconds = 1_600;
+type CatalogItems = ArtifactPage["artifacts"];
+
+/** How long a visible catalog waits before it reads its list again. */
+const catalogPollIntervalMilliseconds = 15_000;
 
 interface CatalogFailure {
   readonly error: Error;
@@ -22,8 +24,9 @@ export function useArtifactCatalog(
   projectId: string,
   details: ArtifactDetails | null,
   setSelectedArtifactId: Dispatch<SetStateAction<string | null>>,
+  visible: boolean,
 ) {
-  const [items, setItems] = useState<ArtifactPage["artifacts"]>([]);
+  const [items, setItems] = useState<CatalogItems>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const searchQuery = useDeferredValue(query.trim());
@@ -36,12 +39,10 @@ export function useArtifactCatalog(
   const folders = useProjectFolders(projectId);
   const [listLoading, setListLoading] = useState(true);
   const [listError, setListError] = useState<CatalogFailure | null>(null);
-  const [catalogRefreshState, setCatalogRefreshState] = useState<CatalogRefreshState>(
-    "idle",
-  );
-
-  const catalogRefreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const catalogRequestGenerationRef = useRef(0);
+  // A change that this browser made is newer than a list that was on its way.
+  const editGenerationRef = useRef(0);
+  const refreshingRef = useRef(false);
   const scrollTop = useRef(0);
   const searchInput = useRef<HTMLInputElement>(null);
   const constrained = searchQuery !== "" || catalogCommentFilter !== "all" || catalogTagFilters.length > 0 ||
@@ -53,37 +54,43 @@ export function useArtifactCatalog(
     ].toSorted());
   }, [details]);
 
-  const incrementCommentTotal = useCallback((artifactId: string) => {
-    setItems((current) => current.map((item) => item.artifact.id === artifactId
-      ? {...item, commentCount: item.commentCount + 1}
-      : item));
+  const editItems = useCallback((edit: (current: CatalogItems) => CatalogItems): void => {
+    editGenerationRef.current += 1;
+    setItems(edit);
+  }, []);
+  const learnTags = useCallback((listed: CatalogItems): void => {
+    setCatalogKnownTags((current) => {
+      const next = new Set([...current, ...listed.flatMap(({artifact}) => artifact.tags)]);
+      return next.size === current.length ? current : [...next].toSorted();
+    });
   }, []);
 
-  const loadArtifacts = useCallback(async (
-    cursor: string | null,
-  ): Promise<ArtifactListLoadResult> => {
+  const incrementCommentTotal = useCallback((artifactId: string) => {
+    editItems((current) => current.map((item) => item.artifact.id === artifactId
+      ? {...item, commentCount: item.commentCount + 1}
+      : item));
+  }, [editItems]);
+
+  const readPage = useCallback((cursor: string | null): Promise<ArtifactPage> =>
+    api.artifacts(projectId, cursor, catalogTagFilters, searchQuery, {
+      comments: catalogCommentFilter,
+      folderId: catalogFolder,
+      pinned: pinnedOnly,
+      sort: catalogSort,
+    }), [catalogCommentFilter, catalogFolder, catalogSort, catalogTagFilters, pinnedOnly, projectId, searchQuery]);
+
+  const loadArtifacts = useCallback(async (cursor: string | null): Promise<void> => {
     if (projectId === "") {
       setListLoading(false);
-      return "skipped";
+      return;
     }
     const requestGeneration = ++catalogRequestGenerationRef.current;
     setListLoading(true);
     setListError(null);
     try {
-      const page = await api.artifacts(projectId, cursor, catalogTagFilters, searchQuery, {
-        comments: catalogCommentFilter,
-        folderId: catalogFolder,
-        pinned: pinnedOnly,
-        sort: catalogSort,
-      });
-      if (requestGeneration !== catalogRequestGenerationRef.current) return "skipped";
-      setCatalogKnownTags((current) => {
-        const next = new Set(current);
-        for (const {artifact} of page.artifacts) {
-          for (const tag of artifact.tags) next.add(tag);
-        }
-        return [...next].toSorted();
-      });
+      const page = await readPage(cursor);
+      if (requestGeneration !== catalogRequestGenerationRef.current) return;
+      learnTags(page.artifacts);
       setItems((current) => {
         if (cursor === null) return page.artifacts;
         // Sort keys (notably comment totals) can move between page requests.
@@ -97,7 +104,6 @@ export function useArtifactCatalog(
           return current ?? page.artifacts[0]?.artifact.id ?? null;
         });
       }
-      return "loaded";
     } catch (caught) {
       if (requestGeneration === catalogRequestGenerationRef.current) {
         setListError({
@@ -105,48 +111,72 @@ export function useArtifactCatalog(
           error: caught instanceof Error ? caught : new Error("Artifact list failed."),
         });
       }
-      return "failed";
     } finally {
       if (requestGeneration === catalogRequestGenerationRef.current) {
         setListLoading(false);
       }
     }
-  }, [catalogCommentFilter, catalogFolder, pinnedOnly, catalogSort, catalogTagFilters, projectId, searchQuery, setSelectedArtifactId]);
-
-  const refreshArtifacts = useCallback(async (): Promise<void> => {
-    if (listLoading) return;
-    if (catalogRefreshTimerRef.current !== null) {
-      clearTimeout(catalogRefreshTimerRef.current);
-      catalogRefreshTimerRef.current = null;
-    }
-    setCatalogRefreshState("loading");
-    const result = await loadArtifacts(null);
-    if (result === "skipped") return;
-    if (result !== "loaded") {
-      setCatalogRefreshState("idle");
-      return;
-    }
-    setCatalogRefreshState("complete");
-    catalogRefreshTimerRef.current = setTimeout(() => {
-      catalogRefreshTimerRef.current = null;
-      setCatalogRefreshState("idle");
-    }, catalogRefreshConfirmationMilliseconds);
-  }, [listLoading, loadArtifacts]);
+  }, [learnTags, projectId, readPage, setSelectedArtifactId]);
 
   useEffect(() => {
-    setCatalogRefreshState("idle");
     setItems([]);
     setNextCursor(null);
     scrollTop.current = 0;
     void loadArtifacts(null);
     return () => {
       catalogRequestGenerationRef.current += 1;
-      if (catalogRefreshTimerRef.current !== null) {
-        clearTimeout(catalogRefreshTimerRef.current);
-        catalogRefreshTimerRef.current = null;
-      }
     };
   }, [loadArtifacts]);
+
+  /**
+   * Read the loaded pages again without a loading state. Agents, the CLI and
+   * other people publish while the catalog is open. A list that is older than
+   * a load or a change of this browser is dropped, and the next poll reads it.
+   */
+  const refreshQuietly = async (): Promise<void> => {
+    if (projectId === "" || listLoading || refreshingRef.current) return;
+    const requestGeneration = catalogRequestGenerationRef.current;
+    const editGeneration = editGenerationRef.current;
+    const fresh = new Map<string, CatalogItems[number]>();
+    // A new artifact must not push the last row out of a complete list.
+    const rowsToRead = nextCursor === null ? items.length + 1 : items.length;
+    const readFrom = async (cursor: string | null): Promise<string | null> => {
+      const page = await readPage(cursor);
+      for (const item of page.artifacts) fresh.set(item.artifact.id, item);
+      return page.nextCursor !== null && fresh.size < rowsToRead
+        ? readFrom(page.nextCursor)
+        : page.nextCursor;
+    };
+    let cursor: string | null;
+    refreshingRef.current = true;
+    try {
+      cursor = await readFrom(null);
+    } catch {
+      // The list on screen stays readable, and the next poll tries again.
+      return;
+    } finally {
+      refreshingRef.current = false;
+    }
+    if (
+      requestGeneration !== catalogRequestGenerationRef.current
+      || editGeneration !== editGenerationRef.current
+    ) return;
+    const listed = [...fresh.values()];
+    learnTags(listed);
+    // A failed page keeps its Retry button. Only a failed list is complete now.
+    setListError((current) => current?.cursor === null ? null : current);
+    setNextCursor(cursor);
+    setItems((current) => JSON.stringify(current) === JSON.stringify(listed) ? current : listed);
+    if (items.length === 0) {
+      setSelectedArtifactId((current) => current ?? listed[0]?.artifact.id ?? null);
+    }
+  };
+  useCommentPoll(refreshQuietly, visible, catalogPollIntervalMilliseconds);
+  // A catalog that opens again shows what changed while it was closed.
+  const refreshOnOpen = useEffectEvent(refreshQuietly);
+  useEffect(() => {
+    if (visible) void refreshOnOpen();
+  }, [visible]);
 
   const clearFilters = useCallback((): void => {
     setCatalogCommentFilter("all");
@@ -164,20 +194,20 @@ export function useArtifactCatalog(
     setCatalogSort("newest");
   }, [clearSearchAndFilters]);
   const replaceArtifact = (artifact: ArtifactDetails["artifact"]): void => {
-    setItems((current) => current.map((item) => item.artifact.id === artifact.id
+    editItems((current) => current.map((item) => item.artifact.id === artifact.id
       ? {...item, artifact}
       : item));
   };
   /** Show a new folder or pin, and drop the row if it left a filter. */
   const placementChanged = ({artifactId, folder, pinned}: ArtifactPlacement): void => {
-    setItems((current) => current.map((item) => item.artifact.id === artifactId
+    editItems((current) => current.map((item) => item.artifact.id === artifactId
       ? {...item, folderId: folder?.id ?? null, pinned}
       : item));
     void folders.reload();
     if (catalogFolder !== null || pinnedOnly) void loadArtifacts(null);
   };
   const removeArtifact = (id: string): void => {
-    setItems((current) => current.filter(({artifact}) => artifact.id !== id));
+    editItems((current) => current.filter(({artifact}) => artifact.id !== id));
     void loadArtifacts(null);
   };
   return {
@@ -198,8 +228,6 @@ export function useArtifactCatalog(
     pinnedOnly,
     placementChanged,
     query,
-    refresh: refreshArtifacts,
-    refreshState: catalogRefreshState,
     removeArtifact,
     replaceArtifact,
     retry: () => listError === null || listLoading ? undefined : loadArtifacts(listError.cursor),

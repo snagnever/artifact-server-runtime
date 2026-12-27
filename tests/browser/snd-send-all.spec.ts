@@ -15,6 +15,7 @@ import {
   startTestServer,
 } from "../support/runtime-harness.js";
 import {
+  chooseInHeader,
   chooseInMore,
   localLogin,
   startBrowserFixture,
@@ -183,7 +184,7 @@ test.describe("Review send-all", () => {
       await Promise.all(claimed.threadIds.map((threadId) =>
         owner.setThreadState(published, threadId, "resolved")
       ));
-      await page.getByRole("button", {name: "Reload"}).click();
+      await chooseInHeader(page, "Reload comments");
       await expect(page.getByText("Addressed", {exact: true})).toHaveCount(
         claimed.threadIds.length,
       );
@@ -265,7 +266,7 @@ test.describe("Review send-all", () => {
         path: "index.html",
         versionId: published.version.id,
       });
-      await page.getByRole("button", {name: "Reload"}).click();
+      await chooseInHeader(page, "Reload comments");
       await expect(page.getByRole("button", {
         name: "Send all open (1) to mailbox",
       })).toBeVisible();
@@ -314,7 +315,7 @@ test.describe("Review send-all", () => {
         path: "index.html",
         versionId: published.version.id,
       });
-      await page.getByRole("button", {name: "Reload"}).click();
+      await chooseInHeader(page, "Reload comments");
       await expect(page.getByRole("button", {
         name: "Send all open (1) to replacement",
       })).toBeEnabled();
@@ -465,7 +466,7 @@ test("SND-001-B DSP-006-B: comment filters track held, canceled, failed and deli
     await expect(filter).toHaveValue("sent");
     await expect(card.getByText("Queued", {exact: true})).toBeVisible();
     const pending = await claim();
-    await page.getByRole("button", {name: "Reload"}).click();
+    await chooseInHeader(page, "Reload comments");
     await expect(card.getByText("Claimed", {exact: true})).toBeVisible();
     await expect(card.getByText("studio", {exact: true})).toBeVisible();
     await expect(card.locator("time").last()).toHaveAttribute("datetime", pending.updatedAt);
@@ -497,7 +498,7 @@ test("SND-001-B DSP-006-B: comment filters track held, canceled, failed and deli
     await expect(card.getByText("Delivered", {exact: true})).toBeVisible();
     await expect(cancel).toHaveCount(0);
     await owner.setThreadState(body, item.id, "resolved");
-    await page.getByRole("button", {name: "Reload"}).click();
+    await chooseInHeader(page, "Reload comments");
     await expect(card.getByText("Addressed", {exact: true})).toBeVisible();
     await expect(cancel).toHaveCount(0);
     expect(new URL(page.url()).searchParams.get("version")).toBe(body.version.id);

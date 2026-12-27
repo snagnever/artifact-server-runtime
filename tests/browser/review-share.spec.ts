@@ -1,7 +1,7 @@
 import {expect, test} from "@playwright/test";
 
 import {currentReviewLink, exactReviewLink, publishNew, publishVersion} from "../support/publishing.js";
-import {localLogin, startBrowserFixture, stopBrowserFixture} from "./browser-fixture.js";
+import {chooseInHeader, localLogin, startBrowserFixture, stopBrowserFixture} from "./browser-fixture.js";
 import {createThreadOverApi} from "./comment-api.js";
 import {htmlFile, publishFiles} from "./review-files-fixture.js";
 
@@ -40,16 +40,15 @@ test("CMT-017-B CMT-017-F PRV-006-B AUTH-036-B: recipients open the shared file,
     const current = new URL(first.links.artifact);
     current.searchParams.set("mode", "annotate");
     await copied("Copy link", current.href);
-    const review = await share.getByRole("textbox", {name: "link to version 1"}).inputValue();
-    expect(Object.fromEntries(new URL(review).searchParams)).toEqual({
-      ...Object.fromEntries(new URL(exactReviewLink(first)).searchParams), mode: "annotate", path: nestedPath,
-    });
-    await copied("Copy link to version 1", review);
     const raw = await copied("Copy raw link", first.links.version);
     await share.getByRole("button", {name: "Review with an agent"}).click();
     const prompt = await share.getByRole("textbox", {name: "Review prompt"}).inputValue();
     expect(prompt).toContain(nestedPath);
-    expect(prompt).toContain(review);
+    const review = /https?:\/\/\S+\/review\?\S+/u.exec(prompt)?.[0];
+    if (review === undefined) throw new Error("The prompt has no address of the version.");
+    expect(Object.fromEntries(new URL(review).searchParams)).toEqual({
+      ...Object.fromEntries(new URL(exactReviewLink(first)).searchParams), mode: "annotate", path: nestedPath,
+    });
     expect(prompt).toContain("Raw version access: authorized session required");
     expect(prompt).toContain("Latest release: v2, public link");
     expect(prompt).not.toContain(fixture.installation.apiToken);
@@ -85,7 +84,7 @@ test("CMT-017-B CMT-017-F PRV-006-B AUTH-036-B: recipients open the shared file,
     await expect(recipient.locator("body")).not.toContainText("Original entry");
     const [opened] = await Promise.all([
       context.waitForEvent("page"),
-      page.getByRole("button", {name: "Open raw artifact"}).click(),
+      chooseInHeader(page, "Open without the bar"),
     ]);
     await expect(opened.getByRole("heading")).toHaveText("Original entry");
     await recipient.goto(raw);
