@@ -20,7 +20,8 @@ test("ADM-011-B: Settings opens the steps for one AI app, and Help has the short
     await expect(page.getByRole("heading", {level: 1, name: "Connect your AI"})).toBeVisible();
     const navigation = page.getByRole("navigation", {name: "Settings"});
     await expect(navigation.getByRole("link")).toHaveText([
-      "Connect your AI", "People", "Shared links", "Projects", "Help", "API keys", "WebMCP",
+      "Connect your AI", "People", "Shared links", "Statistics", "Projects",
+      "Help", "API keys", "WebMCP",
     ]);
     await expect(navigation.getByRole("link", {name: "Connect your AI"}))
       .toHaveAttribute("aria-current", "page");
