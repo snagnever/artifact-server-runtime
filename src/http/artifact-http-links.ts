@@ -1,4 +1,8 @@
-/** Build the stable browser URL for an artifact's current version. */
+/**
+ * Build the one address of an artifact, which a person shares. It opens the
+ * current version: in Review for a signed-in person who can see the artifact,
+ * and as a page without an account when the artifact has a public link.
+ */
 export function artifactBrowserUrl(
   applicationUrl: URL,
   artifactId: string,
@@ -23,7 +27,7 @@ export function artifactReviewUrl(
   return reviewUrl.toString();
 }
 
-/** Build the authenticated review URL that a person shares. It follows the current version. */
+/** Build the authenticated review URL that follows the current version. */
 export function artifactCurrentReviewUrl(
   applicationUrl: URL,
   projectId: string,
@@ -35,6 +39,13 @@ export function artifactCurrentReviewUrl(
     project: projectId,
     view: "focus",
   }).toString();
+  return reviewUrl.toString();
+}
+
+/** Build the review URL that asks a person to sign in and then opens the artifact. */
+export function artifactEntryUrl(applicationUrl: URL, artifactId: string): string {
+  const reviewUrl = new URL("/review", applicationUrl);
+  reviewUrl.search = new URLSearchParams({artifact: artifactId, view: "focus"}).toString();
   return reviewUrl.toString();
 }
 

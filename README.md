@@ -90,7 +90,7 @@ Then ask:
 /artifact-server upload that HTML design doc
 ```
 
-The agent returns the full-screen review link first. [Read the MCP guide](./docs/mcp.md) for source checkouts, remote servers, permissions, and supported operations.
+The agent returns one link, which always opens the current version. [Read the MCP guide](./docs/mcp.md) for source checkouts, remote servers, permissions, and supported operations.
 
 Live session delivery is available from source for Pi and Claude Code Channels. Claude Channels require its research-preview development flag and, on managed plans, the organization policy. The OpenCode adapter is not release-qualified; live-host verification and contributions are welcome.
 
@@ -150,7 +150,7 @@ Open the printed URL. You can also download the portable Node.js package from th
 
 Most artifacts are published by an agent through the [Artifact Server Skill](./skills/artifact-server/SKILL.md) or [MCP](./docs/mcp.md). For direct access, use the `artifactserver` CLI to publish files and directories, connect to remote servers, and create new versions. [Read the CLI guide](./docs/cli.md).
 
-HTML artifacts open in Interact mode, so people can use them immediately. Select **Comment** to comment on a part of the page. To start with comments, set `--review-mode annotate` when you create an artifact, or share a Review link with `mode=annotate`. [Read about Review mode](./docs/review-mode.md).
+HTML artifacts open in Interact mode, so people can use them immediately. Select **Comment** to comment on a part of the page. To start with comments, set `--review-mode annotate` when you create an artifact, or select **Open ready to comment** in **Share** > **Advanced**. [Read about Review mode](./docs/review-mode.md).
 
 ## Security model
 

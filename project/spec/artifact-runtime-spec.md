@@ -313,7 +313,9 @@ Each version origin and preview lease delivers a stylesheet at `/.artifactserver
 
 ## Public viewer
 
-`/view/:artifactId` on the application origin shows the current version of an artifact with a public link. It needs no account. The artifact links `/artifacts/:artifactId` and `/review/:artifactId` open the viewer if a person without an account can use a part of the declaration, or if a part needs a sign-in. Otherwise the three addresses open the version address, which has no bridge. An artifact without a public link gets the answer for an unknown artifact. The exception is `/artifacts/:artifactId`: without a public link, it opens the current version in Review for a signed-in person who can see the artifact, and it answers `CONTENT_NOT_PUBLIC` to each other person.
+`/view/:artifactId` on the application origin shows the current version of an artifact with a public link. It needs no account. For a person without a session, the links `/artifacts/:artifactId` and `/review/:artifactId` open the viewer if a person without an account can use a part of the declaration, or if a part needs a sign-in. Otherwise the two links open the version address, which has no bridge. An artifact without a public link gets the answer for an unknown artifact.
+
+`/artifacts/:artifactId` is the one address of an artifact (`AUTH-045`). A signed-in person who can see the artifact goes to the current version in Review, also when the artifact has a public link. A browser that can show neither Review nor a public page goes to Review for the sign-in. The redirect is the same for a private artifact and for an unknown one. A program that does not accept `text/html` gets `CONTENT_NOT_PUBLIC` or `ARTIFACT_NOT_FOUND`. The parameters `mode` and `path` select the Review mode and the file. The server ignores an invalid value.
 
 - The viewer shows the version address in a sandboxed frame. The page keeps the origin of its version. It cannot navigate the viewer.
 - The page script offers a port without a key, because the review frame did not mount the page. The viewer accepts a port only from its own frame and from the origin of the version. Each other port is refused.
@@ -321,7 +323,7 @@ Each version origin and preview lease delivers a stylesheet at `/.artifactserver
 - `list`, `query`, and `get` work for `public` collections. `whoami` returns `{visitorId: null, manager: false}`. Each other operation, and each other declared collection, fails with `access_denied`.
 - The viewer sends no cookie. A signed-in person is anonymous there, so the viewer needs no consent.
 - A part needs a sign-in if the viewer refuses it: a personal area, a collection that members or authors can write, a collection without `read` `public`, or a capability that works only in Review. The viewer then shows a link to the current version in Review.
-- `/artifacts/:artifactId` and `/review/:artifactId` open Review, not the viewer, if the browser has a valid session, a part needs a sign-in, and no collection is `public`. The viewer would have no document for the page. `/view/:artifactId` always opens the viewer.
+- `/review/:artifactId` opens Review, not the viewer, if the browser has a valid session, a part needs a sign-in, and no collection is `public`. The viewer would have no document for the page. `/view/:artifactId` always opens the viewer.
 - The viewer keeps no copy after the artifact stops being public. An open page then gets `unavailable` for each request.
 
 The frame has no content policy of its own, because each document that the page can read there is public. The policy of the viewer limits its frame to the version address, so a link to another site must open a new tab.

@@ -1,7 +1,7 @@
 import {expect, test, type Page} from "@playwright/test";
 
 import {MutableClock} from "../support/agent-dispatch.js";
-import {publishNew, publishVersion} from "../support/publishing.js";
+import {currentReviewLink, publishNew, publishVersion} from "../support/publishing.js";
 import {localLogin, startBrowserFixture, stopBrowserFixture} from "./browser-fixture.js";
 import {createThreadOverApi} from "./comment-api.js";
 
@@ -13,7 +13,7 @@ function openInWorkspace(page: Page, link: string) {
   return page.goto(url.href);
 }
 
-test("CMT-015-B CMT-015-F CMT-021-B PUB-013-B: touch links leave every viewer action reachable, including Exit after hiding controls", async ({browser}) => {
+test("CMT-015-B CMT-015-F CMT-021-B PUB-013-B: touch links leave every viewer action reachable, including the way back after hiding the bar", async ({browser}) => {
   const fixture = await startBrowserFixture(browser, {hasTouch: true});
   const {page} = fixture;
   try {
@@ -29,7 +29,7 @@ test("CMT-015-B CMT-015-F CMT-021-B PUB-013-B: touch links leave every viewer ac
     const checkWidth = async (width: number): Promise<void> => {
       await page.setViewportSize({height: 844, width});
       const targets = bar.getByRole("button");
-      await expect(targets).toHaveCount(5);
+      await expect(targets).toHaveCount(4);
       await Promise.all((await targets.all()).map(async (target) => {
         await expect(target).toBeInViewport({ratio: 1});
         // Read the browser's own dimensions. Subtracting rounded screen
@@ -75,16 +75,16 @@ test("CMT-015-B CMT-015-F CMT-021-B PUB-013-B: touch links leave every viewer ac
       page.getByRole("link", {name: "Download file"}).tap(),
     ]);
     expect(download.suggestedFilename()).toContain("index.html");
-    await page.getByRole("button", {name: "Hide viewer controls"}).tap();
+    await page.getByRole("button", {name: "Hide this bar"}).tap();
     await expect(bar).toBeHidden();
-    const exit = page.getByRole("button", {name: "Exit full screen"});
-    await expect(exit).toBeInViewport({ratio: 1});
-    await page.getByRole("button", {name: "Show viewer controls"}).tap();
+    const show = page.getByRole("button", {name: "Show viewer controls"});
+    await expect(show).toBeInViewport({ratio: 1});
+    await show.tap();
     await expect(bar).toBeVisible();
     await bar.getByRole("button", {name: "More"}).tap();
-    await page.getByRole("button", {name: "Hide viewer controls"}).tap();
-    await exit.tap();
+    await page.getByRole("button", {name: "All artifacts"}).tap();
     await expect(page).not.toHaveURL(/view=focus/u);
+    await expect(page.getByRole("complementary", {name: "Artifact catalog"})).toBeVisible();
     await expect(page).toHaveURL(new RegExp(body.artifact.id, "u"));
   } finally {
     await stopBrowserFixture(fixture);
@@ -122,7 +122,7 @@ test("CMT-001-B CMT-003-F: whole-version and file notes stay distinct from a los
       path: "index.html",
     });
     await localLogin(fixture);
-    await openInWorkspace(page, body.links.review);
+    await openInWorkspace(page, currentReviewLink(body));
     await page.reload();
     await page.getByRole("tab", {name: "Comments"}).click();
     const cards = page.getByRole("article");
@@ -165,7 +165,7 @@ test("DIF-001-B DIF-001-F DIF-004-B: comparison recovers in place, changes direc
       path: "after.html",
     });
     await localLogin(fixture);
-    await openInWorkspace(page, second.body.links.review);
+    await openInWorkspace(page, currentReviewLink(second.body));
     await page.getByRole("tab", {name: "History"}).click();
     const endpoint = "**/api/v1/artifacts/*/comparisons?*";
     await page.route(endpoint, (route) => route.fulfill({
@@ -230,7 +230,7 @@ test("CMT-015-B: changes in panel visibility settle in one frame size and preser
       name: "A long release name ".repeat(5).trim(),
     });
     await localLogin(fixture);
-    await openInWorkspace(page, body.links.review);
+    await openInWorkspace(page, currentReviewLink(body));
     const frame = page.locator(".as-artifact-frame");
     const input = frame.contentFrame().frameLocator("iframe").getByRole("textbox", {name: "Local value"});
     await input.fill("Preserve my edit");
@@ -307,7 +307,7 @@ test("CMT-001-B DRF-001-B ART-010-B: posting and resolving obey the viewed versi
       versionId: second.version.id,
     });
     await localLogin(fixture);
-    await openInWorkspace(page, second.links.review);
+    await openInWorkspace(page, currentReviewLink(second));
     const rail = page.getByRole("button", {name: /Survey history.*across versions/u});
     await expect(rail).toHaveAccessibleName(/1 comment across versions/u);
     await page.keyboard.press("c");
@@ -369,7 +369,7 @@ test("DRF-001-B CMT-015-F: a tablet keeps a docked editor open on rotation and r
     const skip = page.getByRole("link", {name: "Skip to artifact preview"});
     const open = page.getByRole("button", {name: "Open inspector"});
     await page.setViewportSize(landscape);
-    await openInWorkspace(page, body.links.review);
+    await openInWorkspace(page, currentReviewLink(body));
     await page.getByRole("button", {name: "Add a comment"}).tap();
     const editor = page.getByRole("textbox", {name: "Add a comment"});
     await editor.fill("Add dates to the title");
@@ -416,7 +416,7 @@ test("CMT-015-B CMT-015-F: resetting a panel follows the responsive default with
     const {body} = await publishNew(fixture.server, fixture.installation, {
       accessSetting: "account_required", content, idempotencyKey: "workspace-panel-width-reset",
     });
-    await openInWorkspace(page, body.links.review);
+    await openInWorkspace(page, currentReviewLink(body));
     const catalog = page.getByRole("separator", {name: "Artifact catalog width"});
     const inspector = page.getByRole("separator", {name: "Artifact inspector width"});
     const frame = page.locator(".as-artifact-frame");

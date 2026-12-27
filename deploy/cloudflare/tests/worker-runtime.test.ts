@@ -100,8 +100,8 @@ describe("Cloudflare Worker runtime", () => {
         name: "D1 grant",
       },
       uploadId: plan.uploadId,
-    }, z.object({links: z.object({review: z.url()}).loose()}).loose());
-    expect(new URL(committed.links.review).pathname).toBe("/review");
+    }, z.object({artifact: z.object({id: z.string()}).loose(), links: z.object({artifact: z.url()}).loose()}).loose());
+    expect(new URL(committed.links.artifact).pathname).toBe(`/artifacts/${committed.artifact.id}`);
     expect((await putWithGrant()).status).toBe(409);
   }, 60_000);
 

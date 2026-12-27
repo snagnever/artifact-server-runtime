@@ -21,7 +21,7 @@ const callResultSchema = z.object({
 });
 const publishedSchema = z.object({
   artifact: z.object({currentVersionId: z.string(), id: z.string()}),
-  links: z.object({review: z.url()}),
+  links: z.object({artifact: z.url()}),
 });
 const declaredSchema = z.object({artifactId: z.string()});
 const writtenSchema = z.object({revision: z.number()});
@@ -120,7 +120,7 @@ describe("MCP results for a client that reads only text", () => {
     });
     expect(repeated.content).toHaveLength(2);
     expect(repeated.content[0]?.text).toContain(
-      `Review and comment: ${published.links.review}`,
+      `Link: ${published.links.artifact}`,
     );
   });
 

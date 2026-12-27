@@ -13,7 +13,6 @@ import {
   ArrowDown01Icon,
   ArrowLeft01Icon,
   ArrowRight01Icon,
-  ArrowShrinkIcon,
   BookOpen01Icon,
   Cancel01Icon,
   Comment01Icon,
@@ -51,6 +50,7 @@ import {
   type ArtifactDetails,
   type ArtifactVersion,
   type Project,
+  type ReviewMode,
   type Session,
 } from "@/api/client";
 import {accessSettingLabel} from "@/lib/presentation";
@@ -92,6 +92,7 @@ import {useHiddenPanelButtons, usePageActions} from "./use-page-actions.ts";
 import {usePageData} from "./use-page-data.ts";
 import {phoneScreen, useReviewPanels} from "./use-review-panels.ts";
 import {useReviewResizablePanel} from "./use-review-resizable-panel.ts";
+import {resolveArtifactEntry} from "./artifact-entry.ts";
 import {VersionNotice} from "./version-notice.tsx";
 import {useWebmcp, type WebmcpBindings} from "./webmcp.tsx";
 
@@ -281,7 +282,10 @@ export function ReviewApp() {
     );
   }
 
-  const requested = readReviewLocation().projectId;
+  const {artifactId: linkedArtifactId, mode, path, projectId: requested} = readReviewLocation();
+  if (linkedArtifactId !== null && requested === null) {
+    return <ArtifactLinkGate artifactId={linkedArtifactId} mode={mode} path={path} />;
+  }
   if (requested !== null && !projects.some((project) => project.id === requested)) {
     return (
       <ReviewGate
@@ -299,6 +303,47 @@ export function ReviewApp() {
       projects={projects}
       session={session}
       theme={theme}
+    />
+  );
+}
+
+/** Continue an artifact link after the person got a session. */
+function ArtifactLinkGate({artifactId, mode, path}: {
+  readonly artifactId: string;
+  readonly mode: ReviewMode | null;
+  readonly path: string | null;
+}) {
+  const [state, setState] = useState<"failed" | "opening" | "unavailable">("opening");
+  useEffect(() => {
+    let current = true;
+    void (async () => {
+      try {
+        const address = await resolveArtifactEntry({artifactId, mode, path});
+        if (!current) return;
+        if (address === null) setState("unavailable");
+        else window.location.replace(address);
+      } catch {
+        if (current) setState("failed");
+      }
+    })();
+    return () => {
+      current = false;
+    };
+  }, [artifactId, mode, path]);
+  if (state === "opening") {
+    return <ReviewGate description="Finding the current version." title="Opening the artifact" />;
+  }
+  return (
+    <ReviewGate
+      action={state === "failed" ? (
+        <button className="as-button as-button--primary" onClick={() => window.location.reload()} type="button">
+          Try again
+        </button>
+      ) : <a className="as-button as-button--primary" href="/review">View artifacts</a>}
+      description={state === "failed"
+        ? "The server did not answer. Check your connection."
+        : "This artifact does not exist, or you do not have access to it. Ask the person who sent you the link."}
+      title="Artifact unavailable"
     />
   );
 }
@@ -809,19 +854,31 @@ function ArtifactReview({
   const canToggleMode = (previewKind === "html" || previewKind === "markdown") && canComment;
   const download = reviewDownload(selectedVersion);
   const selectArtifact = useCallback((artifactId: string, versionId?: string): void => {
-    if (phoneScreen.matches) {
-      if (catalogOpen && !focusMode) {
-        window.history.replaceState("review-catalog", "");
-        window.history.pushState(null, "");
-      }
-      setCatalogOpen(false);
-      previewPanelRef.current?.focus({preventScroll: true});
-    }
     setDetailError(null);
     setSelectedArtifactId(artifactId);
     setSelectedVersionId(versionId ?? null);
     setSelectedPath(null);
-  }, [catalogOpen, focusMode, previewPanelRef, setCatalogOpen]);
+  }, []);
+  /** Show an artifact of the catalog without the panels. Back returns to the catalog. */
+  const openArtifact = useCallback((artifactId: string, versionId?: string): void => {
+    if (phoneScreen.matches) {
+      window.history.replaceState("review-catalog", "");
+      setCatalogOpen(false);
+    }
+    window.history.pushState(null, "", reviewHref({
+      artifactId,
+      mode: modeOverride,
+      path: null,
+      projectId,
+      versionId: null,
+      view: "focus",
+    }));
+    selectArtifact(artifactId, versionId);
+    setFocusCommentsOpen(false);
+    setFocusControlsCollapsed(false);
+    setFocusMode(true);
+    previewPanelRef.current?.focus({preventScroll: true});
+  }, [modeOverride, previewPanelRef, projectId, selectArtifact, setCatalogOpen]);
   const selectProject = (nextProjectId: string): void => {
     if (nextProjectId !== projectId) {
       changeCatalogProject();
@@ -1531,7 +1588,7 @@ function ArtifactReview({
               if (phoneScreen.matches) setCatalogOpen(false);
               previewPanelRef.current?.focus({preventScroll: true});
             }}
-            onSelect={selectArtifact}
+            onSelect={openArtifact}
             selectedArtifactId={selectedArtifactId}
             versionCount={versions.length}
           />
@@ -1623,43 +1680,31 @@ function ArtifactReview({
                   inert={focusControlsCollapsed}
                   role="toolbar"
                 >
-                  {addComment("as-button as-focus-controls__button as-focus-controls__mode")}
+                  <div className="as-focus-controls__comment">
+                    {addComment("as-button as-focus-controls__button as-focus-controls__mode")}
+                    {commentsHidden && !focusCommentsOpen ? null : <button
+                      aria-controls="review-focus-comments"
+                      aria-label={`Comments ${openCommentCount} open`}
+                      aria-expanded={focusCommentsOpen}
+                      aria-keyshortcuts={shortcuts.enabled ? "]" : undefined}
+                      className="as-button as-focus-controls__button as-focus-controls__comments"
+                      data-active={focusCommentsOpen}
+                      onClick={focusCommentsOpen ? closeFocusComments : openFocusComments}
+                      ref={focusCommentsButtonRef}
+                      title={shortcuts.enabled ? "Show comments (])" : "Show comments"}
+                      type="button"
+                    >
+                      {canToggleMode ? null : "Comments"}
+                      <span className="as-focus-controls__count">{openCommentCount > 99 ? "99+" : openCommentCount}</span>
+                    </button>}
+                  </div>
                   {showButtons}
-                  {commentsHidden && !focusCommentsOpen ? null : <button
-                    aria-controls="review-focus-comments"
-                    aria-label={`Comments ${openCommentCount} open`}
-                    aria-expanded={focusCommentsOpen}
-                    aria-keyshortcuts={shortcuts.enabled ? "]" : undefined}
-                    className="as-button as-focus-controls__button as-focus-controls__comments"
-                    data-active={focusCommentsOpen}
-                    onClick={focusCommentsOpen ? closeFocusComments : openFocusComments}
-                    ref={focusCommentsButtonRef}
-                    title={shortcuts.enabled ? "Toggle comments (])" : "Toggle comments"}
-                    type="button"
-                  >
-                    <HugeiconsIcon aria-hidden="true" icon={Comment01Icon} strokeWidth={1.8} />
-                    Comments
-                    <span className="as-focus-controls__count">{openCommentCount > 99 ? "99+" : openCommentCount}</span>
-                  </button>}
                   <ReviewShareControl
                     {...share}
                     key={`focus-share-${selectedVersionId}-${selectedPath}`}
                     request={shareRequest}
                     triggerClassName="as-button as-focus-controls__button as-focus-controls__share"
                   />
-                  <ReviewDownloadControl
-                    className="as-button as-focus-controls__button as-focus-controls__wide"
-                    download={download}
-                  />
-                  {applicationWindow.install === null ? null : (
-                    <button
-                      className="as-button as-focus-controls__button"
-                      onClick={applicationWindow.install}
-                      type="button"
-                    >
-                      Install as an app
-                    </button>
-                  )}
                   <Popover.Root open={focusOptionsOpen} onOpenChange={setFocusOptionsOpen}>
                     <Popover.Trigger
                       aria-label="More"
@@ -1671,6 +1716,18 @@ function ArtifactReview({
                     <Popover.Portal>
                       <Popover.Positioner align="end" className="as-focus-options" side="top" sideOffset={10}>
                         <Popover.Popup aria-label="Viewer options" className="as-focus-options__menu">
+                          {applicationWindow.install === null ? null : (
+                            <button
+                              onClick={() => {
+                                setFocusOptionsOpen(false);
+                                applicationWindow.install?.();
+                              }}
+                              type="button"
+                            >
+                              Install as an app
+                            </button>
+                          )}
+                          <ReviewDownloadControl className="as-focus-options__download" download={download} />
                           {inApplication ? null : <button
                             disabled={selectedVersion === null}
                             onClick={() => {
@@ -1681,7 +1738,6 @@ function ArtifactReview({
                           >
                             View files
                           </button>}
-                          <ReviewDownloadControl className="as-focus-options__download" download={download} />
                           {previewKind === "html" && pageAnswered ? (
                             <button
                               onClick={() => {
@@ -1716,43 +1772,25 @@ function ArtifactReview({
                           >
                             Version history
                           </button>}
-                          <button onClick={hideFocusControls} type="button">Hide viewer controls</button>
+                          {inApplication ? null : (
+                            <button
+                              aria-keyshortcuts={shortcuts.enabled ? "F" : undefined}
+                              onClick={() => {
+                                setFocusOptionsOpen(false);
+                                exitFocusMode();
+                                setCatalogOpen(true);
+                              }}
+                              type="button"
+                            >
+                              All artifacts
+                            </button>
+                          )}
+                          <button onClick={hideFocusControls} type="button">Hide this bar</button>
                         </Popover.Popup>
                       </Popover.Positioner>
                     </Popover.Portal>
                   </Popover.Root>
-                  {inApplication ? null : <button
-                    aria-keyshortcuts={shortcuts.enabled ? "F" : undefined}
-                    aria-label="Exit full screen"
-                    className="as-button as-focus-controls__button as-focus-controls__exit"
-                    onClick={exitFocusMode}
-                    title={shortcuts.enabled ? "Exit full screen (F)" : "Exit full screen"}
-                    type="button"
-                  >
-                    <HugeiconsIcon aria-hidden="true" icon={ArrowShrinkIcon} strokeWidth={1.8} />
-                  </button>}
-                  <button
-                    aria-label="Hide viewer controls"
-                    className="as-icon-button as-focus-controls__collapse"
-                    onClick={hideFocusControls}
-                    title="Hide viewer controls"
-                    type="button"
-                  >
-                    <HugeiconsIcon aria-hidden="true" icon={ArrowDown01Icon} strokeWidth={1.8} />
-                  </button>
                 </div>
-                {focusControlsCollapsed && !inApplication ? (
-                  <button
-                    aria-keyshortcuts={shortcuts.enabled ? "F" : undefined}
-                    aria-label="Exit full screen"
-                    className="as-icon-button as-focus-controls__exit-edge"
-                    onClick={exitFocusMode}
-                    title={shortcuts.enabled ? "Exit full screen (F)" : "Exit full screen"}
-                    type="button"
-                  >
-                    <HugeiconsIcon aria-hidden="true" icon={ArrowShrinkIcon} strokeWidth={1.8} />
-                  </button>
-                ) : null}
                 <button
                   aria-hidden={!focusControlsCollapsed}
                   aria-keyshortcuts="Meta+\\ Control+\\"

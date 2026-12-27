@@ -303,12 +303,14 @@ version and exposes back, comments, version navigation, linked-source state,
 sharing, and focus controls. The artifact is the only open surface by default.
 Comments and version navigation open deliberately, dock beside the artifact on
 wide screens, and overlay it on narrow screens. Focus mode removes both the bar
-and side surfaces while keeping an explicit visible control that restores them.
-The state is URL-backed as `view=focus`. A publication review link names the
-project and the artifact and opens the current version directly in this mode, so
-refresh, browser history, team sign-in, and shared review handoffs preserve the
-same artifact and commenting surface. A link that also names a version preserves
-that version.
+and side surfaces and shows three controls: **Comment** with the number of open
+comments, **Share**, and **More**. The **More** menu has the way back to the
+catalog, **All artifacts**. A person can hide the controls. One visible button
+then shows them again. The state is URL-backed as `view=focus`. The link of an
+artifact and a selection in the catalog open the current version directly in this
+mode, so refresh, browser history, team sign-in, and shared review handoffs
+preserve the same artifact and commenting surface. A link that also names a
+version preserves that version.
 The first shell slice adds no product-specific keyboard shortcuts; normal
 browser focus and button semantics remain intact.
 
@@ -372,14 +374,20 @@ as a substitute.
 ### Exact-version sharing
 
 Share receives the resolved selected version, not only the artifact's current
-state. Its primary action, **Copy link**, copies the Review URL without a version
-and with `view=focus`, and says which version is current. The browser adds a
-selected manifest path when the current version has that file and it is not the
-entry path. When the selected version is not the current one, Share also shows
-the exact Review URL under **Version N only**, with the selected path. **History**
-has a copy action for the exact Review URL of each version. The stable moving
-artifact link is labeled **Latest**, and the immutable content-origin link is
-labeled **Raw**. Agent prompts lead with the exact Review URL. Share remains unavailable until the selected version resolves.
+state. It starts with **Who can open it** and one action, **Copy link**. The link
+is the address of the artifact, `/artifacts/:artifactId` (`AUTH-045`), so it
+always opens the current version. If the person views another version, Share says
+so. The browser adds a selected manifest path when the current version has that
+file and it is not the entry path. A new selection in **Who can open it** changes
+nothing until the person selects **Save and copy link**, and the change names the
+version and the setting that the person saw.
+
+**Advanced** is closed at the start. It has the exact Review URL under **Link to
+version N only**, with the selected path, the immutable content-origin link under
+**Page without the bar**, the option **Open ready to comment**, the link to the
+application window, and the prompt for an agent. **History** has a copy action for
+the exact Review URL of each version. Agent prompts lead with the exact Review URL.
+Share remains unavailable until the selected version resolves.
 
 ### Complete version downloads
 

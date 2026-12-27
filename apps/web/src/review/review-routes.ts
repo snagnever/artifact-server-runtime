@@ -1,6 +1,6 @@
 import {z} from "zod";
 
-import type {Project, ReviewMode} from "@/api/client";
+import type {ArtifactVersion, Project, ReviewMode} from "@/api/client";
 
 /** One canonical settings destination inside the Artifact Server application. */
 export type SettingsRoute =
@@ -111,28 +111,27 @@ interface SharedLinkOptions {
   readonly path: string | null;
 }
 
-/** The address that a person shares. It shows the current version, also after a later publication. */
-export function currentReviewLink(reviewLink: string, options: SharedLinkOptions): string {
-  const address = sharedLink(reviewLink, options);
-  address.searchParams.delete("version");
+/** The one address of an artifact with the options of the person who shares it. */
+export function artifactLink(link: string, {mode, path}: SharedLinkOptions): string {
+  const address = new URL(link);
+  if (mode !== null) address.searchParams.set("mode", mode);
+  if (path !== null) address.searchParams.set("path", path);
   return address.toString();
 }
 
 /** The address of one version, which never shows another one. */
-export function exactReviewLink(reviewLink: string, versionId: string, options: SharedLinkOptions): string {
-  const address = sharedLink(reviewLink, options);
-  address.searchParams.set("version", versionId);
-  return address.toString();
-}
-
-function sharedLink(reviewLink: string, {mode, path}: SharedLinkOptions): URL {
-  const address = new URL(reviewLink);
-  address.searchParams.set("view", "focus");
-  if (path === null) address.searchParams.delete("path");
-  else address.searchParams.set("path", path);
-  if (mode === null) address.searchParams.delete("mode");
-  else address.searchParams.set("mode", mode);
-  return address;
+export function exactReviewLink(
+  {version}: Pick<ArtifactVersion, "version">,
+  {mode, path}: SharedLinkOptions,
+): string {
+  return new URL(reviewHref({
+    artifactId: version.artifactId,
+    mode,
+    path,
+    projectId: version.projectId,
+    versionId: version.id,
+    view: "focus",
+  }), window.location.origin).toString();
 }
 
 /** Read the artifact of an installed window, or null for each other address. */

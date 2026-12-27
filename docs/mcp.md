@@ -244,24 +244,23 @@ Every successful publication returns structured data and a short text summary.
 ```json
 {
   "links": {
-    "review": "https://artifacts.example.com/review?...&view=focus",
+    "review": "https://artifacts.example.com/artifacts/art_example",
     "artifact": "https://artifacts.example.com/artifacts/art_example",
     "version": "https://ver-example.content.example.com/"
   }
 }
 ```
 
-The server sends the agent short instructions of at most 2,000 characters. The description of each tool has the rules for that tool. The instructions tell the agent to share `links.review` first. This link opens the current version full screen with comments.
+The server sends the agent short instructions of at most 2,000 characters. The description of each tool has the rules for that tool. The instructions tell the agent to give the user one link: `links.artifact`. This link always opens the current version. A signed-in person who can see the artifact gets the page with comments. Another person gets the page of an artifact with a public link, or a sign-in.
 
-`links.artifact` follows the current version. It opens Review for a signed-in person if the artifact has no public link. `links.version` opens the immutable raw artifact without the Artifact Server interface.
+`links.review` has the same address. `links.version` opens the immutable raw artifact without the Artifact Server interface.
 
 The agent must not place bootstrap URLs, access tokens, or credentials in chat.
 
-Read operations use the same link roles. `artifact_get.current.links.review`
-opens the current version in full-screen Review, also after a later publication.
-`artifact_open.reviewUrl` does the same without `versionId`. With `versionId`, it
-opens only that exact version, while `artifact_open.browserUrl`
-opens its raw immutable content. Agents should hand people the Review URL.
+Read operations use the same link roles. `artifact_get.links.artifact` is the link
+of the artifact, and so is `artifact_open.reviewUrl` without `versionId`. With
+`versionId`, `artifact_open.reviewUrl` opens only that exact version.
+`artifact_open.browserUrl` opens the raw immutable content.
 
 ## Tool groups
 
@@ -300,6 +299,6 @@ In clients that expose installed skills as slash commands, publish finished work
 /artifact-server upload that HTML design doc
 ```
 
-The agent returns the full-screen review link first so the recipient can use the current version and comment on it.
+The agent returns one link, so the recipient can use the current version and comment on it.
 
 Read the [MCP product baseline](../project/spec/artifact-server-mcp-baseline.md) for the protocol and authorization contracts.

@@ -78,7 +78,6 @@ export function AgentReview({
         action="Copy review prompt"
         format="prompt"
         label="Review prompt"
-        primary
         value={buildAgentReviewPrompt(details, selectedVersion, reviewLink, path)}
       />
       <section>
@@ -134,7 +133,7 @@ Raw version access: ${publicVersion ? "public while current" : "authorized sessi
 Latest release: v${details.current.version.number}, ${access}
 Review and comment: ${reviewLink}
 Raw exact version: ${selectedVersion.links.version}
-Moving latest link (works only while public): ${details.links.artifact}
+Link to the current version: ${details.links.artifact}
 
 Preferred path — Artifact Server MCP:
 1. Call artifact_get with projectId "${details.artifact.projectId}" and artifactId "${details.artifact.id}".

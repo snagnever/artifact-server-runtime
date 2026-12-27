@@ -78,14 +78,17 @@ test.describe("An artifact as an application of the browser", () => {
     const address = `/app/${published.artifact.id}`;
     expect(manifest).toMatchObject({id: address, name: published.artifact.name, scope: address});
     expect(await installabilityErrors(tab)).toEqual([]);
+    await tab.getByRole("button", {name: "More"}).click();
     await expect(tab.getByRole("button", {name: "Install as an app"})).toBeVisible();
-    await expect(tab.getByRole("button", {name: "Exit full screen"})).toHaveCount(0);
+    await expect(tab.getByRole("button", {name: "All artifacts"})).toHaveCount(0);
+    await tab.keyboard.press("Escape");
     await expect(tab).toHaveURL(new RegExp(`${address}\\?project=`, "u"));
   }
 
   /** Install the artifact, and open its window as the operating system does. */
   async function installAndOpen(tab: Page, published: PublishResponse, heading: string) {
     await openWindow(tab, fixture, published);
+    await tab.getByRole("button", {name: "More"}).click();
     await expect(tab.getByRole("button", {name: "Install as an app"})).toBeVisible();
     const devtools = await installed.newCDPSession(tab);
     const manifestId = new URL(

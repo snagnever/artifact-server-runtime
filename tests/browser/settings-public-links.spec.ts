@@ -48,7 +48,7 @@ test("ADM-005-B ADM-006-F: two releases with the same name stay distinct across 
     await expect(next).toBeEnabled();
     const row = page.getByRole("row").filter({hasText: "Tidal survey"});
     const review = row.getByRole("link", {name: /Review Tidal survey/u});
-    const raw = row.getByRole("link", {name: "Open raw"});
+    const raw = row.getByRole("link", {name: "Open link"});
     await expect(row).toContainText("Default");
     await expect(raw).toHaveAttribute("href", later.body.links.artifact);
     await expect(review).toHaveAttribute("href", `/review?project=prj_default&artifact=${later.body.artifact.id}&version=${later.body.version.id}&view=focus`);
@@ -197,9 +197,10 @@ test("ADM-005-F: opening the listed version and opening the public address follo
     });
     const [raw] = await Promise.all([
       page.waitForEvent("popup"),
-      row.getByRole("link", {name: "Open raw"}).click(),
+      row.getByRole("link", {name: "Open link"}).click(),
     ]);
-    await expect(raw.getByRole("heading", {name: "Updated dune survey"})).toBeVisible();
+    await expect(raw.frameLocator(".as-artifact-frame").frameLocator("iframe")
+      .getByRole("heading", {name: "Updated dune survey"})).toBeVisible();
     await raw.close();
     await row.getByRole("link", {name: "Review Dune survey"}).click();
     await expect(page).toHaveURL(new RegExp(original.body.version.id, "u"));
