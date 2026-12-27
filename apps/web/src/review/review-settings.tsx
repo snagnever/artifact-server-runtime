@@ -10,7 +10,8 @@ import {ArtifactMark} from "./artifact-mark.tsx";
 import {forgetReview, parseSettingsRoute, reviewDestination, type SettingsRoute} from "./review-routes.ts";
 import {ThemeMenu} from "./review-theme-choice.tsx";
 import {ApiKeysScreen} from "./settings-api-keys.tsx";
-import {McpScreen} from "./settings-mcp.tsx";
+import {ConnectScreen} from "./settings-connect.tsx";
+import {HelpScreen} from "./settings-help.tsx";
 import {MembersScreen} from "./settings-members.tsx";
 import {SettingsProject, SettingsProjects} from "./settings-projects.tsx";
 import {PublicLinksScreen} from "./settings-public-links.tsx";
@@ -82,9 +83,7 @@ export function ReviewSettings({
             Back to review
           </ButtonLink>
           {context === null ? null : (
-            <span className="as-settings__context" id="review-context" title={context}>
-              <bdi>{context}</bdi>
-            </span>
+            <span className="as-visually-hidden" id="review-context">{context}</span>
           )}
           <div className="as-settings__header-actions">
             <ThemeMenu />
@@ -139,7 +138,7 @@ function SettingsContent({
     return (
       <StatePanel
         action={(
-          <ButtonLink href="/review/settings/projects" variant="outline">
+          <ButtonLink href="/review/settings" variant="outline">
             View settings
           </ButtonLink>
         )}
@@ -170,7 +169,8 @@ function SettingsContent({
       />
     );
   }
-  if (route.kind === "mcp") return <McpScreen administrator={administrator} />;
+  if (route.kind === "mcp") return <ConnectScreen administrator={administrator} />;
+  if (route.kind === "help") return <HelpScreen />;
   if (route.kind === "webmcp") return <WebmcpScreen />;
   if (route.kind === "apiKeys" && ownApiKeys) {
     return <ApiKeysScreen administrator={false} />;
@@ -203,34 +203,30 @@ function settingsGroups({
   readonly canManageProjects: boolean;
   readonly ownApiKeys: boolean;
 }): readonly SettingsGroup[] {
-  const groups: SettingsGroup[] = [];
-  if (canManageProjects) {
-    groups.push({
-      title: "Workspace",
-      links: [{label: "Projects", href: "/review/settings/projects", route: "projects"}],
-    });
-  }
   const keys = {label: "API keys", href: "/review/settings/api-keys", route: "apiKeys"} as const;
-  if (administrator) {
-    groups.push({
-      title: "Installation",
+  return [
+    {
+      title: "Settings",
       links: [
-        {label: "Members", href: "/review/settings/members", route: "members"},
-        keys,
-        {label: "Public links", href: "/review/settings/public-links", route: "publicLinks"},
+        {label: "Connect your AI", href: "/review/settings/mcp", route: "mcp"},
+        ...(administrator ? [
+          {label: "People", href: "/review/settings/members", route: "members"},
+          {label: "Shared links", href: "/review/settings/public-links", route: "publicLinks"},
+        ] as const : []),
+        ...(canManageProjects
+          ? [{label: "Projects", href: "/review/settings/projects", route: "projects"}] as const
+          : []),
+        {label: "Help", href: "/review/settings/help", route: "help"},
       ],
-    });
-  } else if (ownApiKeys) {
-    groups.push({title: "Personal", links: [keys]});
-  }
-  groups.push({
-    title: "Connections",
-    links: [
-      {label: "MCP", href: "/review/settings/mcp", route: "mcp"},
-      {label: "WebMCP", href: "/review/settings/webmcp", route: "webmcp"},
-    ],
-  });
-  return groups;
+    },
+    {
+      title: "Advanced",
+      links: [
+        ...(administrator || ownApiKeys ? [keys] : []),
+        {label: "WebMCP", href: "/review/settings/webmcp", route: "webmcp"},
+      ],
+    },
+  ];
 }
 
 function SettingsNavigation({groups, route}: {

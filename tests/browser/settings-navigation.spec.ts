@@ -12,7 +12,7 @@ import {
   startTestServer,
 } from "../support/runtime-harness.js";
 import {startStubOidcProvider} from "../support/stub-oidc-provider.js";
-import {startBrowserFixture, stopBrowserFixture} from "./browser-fixture.js";
+import {openAdvanced, startBrowserFixture, stopBrowserFixture} from "./browser-fixture.js";
 import {htmlFile, publishFiles} from "./review-files-fixture.js";
 
 test("ADM-006-B: navigating narrow Settings preserves the exact project, earlier version, mode and nested file", async ({browser}) => {
@@ -52,6 +52,8 @@ test("ADM-006-B: navigating narrow Settings preserves the exact project, earlier
     await select("public-links");
     await select("api-keys");
     await select("mcp");
+    await select("help");
+    await select("mcp");
     await select("webmcp");
     await page.goBack();
     await expect(picker).toHaveValue("/review/settings/mcp");
@@ -79,8 +81,8 @@ test("ADM-006-F: invalid returns, missing routes and a failed sign out leave a w
     await expect(page.getByRole("heading", {name: "Project not found"})).toBeVisible();
     await page.getByRole("link", {name: "View projects"}).press("Enter");
     await expect(page.getByRole("heading", {name: "Projects", exact: true})).toBeVisible();
-    await page.getByRole("link", {name: "MCP", exact: true}).press("Enter");
-    await expect(page.getByRole("link", {name: "MCP", exact: true})).toHaveAttribute("aria-current", "page");
+    await page.getByRole("link", {name: "Connect your AI", exact: true}).press("Enter");
+    await expect(page.getByRole("link", {name: "Connect your AI", exact: true})).toHaveAttribute("aria-current", "page");
     const project = await publishFiles(fixture, [htmlFile("index.html", "Bay")]);
     await page.goto(project.links.review);
     await expect(page.frameLocator(".as-artifact-frame").frameLocator("iframe")
@@ -161,12 +163,12 @@ test("ADM-006-F: a team member cannot inherit an administrator’s navigation or
     await expect(page.getByRole("heading", {name: "Administrator permission required"})).toBeVisible();
     await expect(back).toHaveAttribute("href", "/review");
     const nav = page.getByRole("navigation", {name: "Settings"});
-    await expect(nav.getByRole("link", {name: "Members"})).toHaveCount(0);
-    await expect(nav.getByRole("link", {name: "Public links"})).toHaveCount(0);
+    await expect(nav.getByRole("link", {name: "People"})).toHaveCount(0);
+    await expect(nav.getByRole("link", {name: "Shared links"})).toHaveCount(0);
     await expect(nav.getByRole("link", {name: "API keys"})).toBeVisible();
     await page.setViewportSize({width: 320, height: 640});
     const picker = nav.getByRole("combobox");
-    await expect(picker.locator("option")).toHaveText(["Choose a section", "Projects", "API keys", "MCP", "WebMCP"]);
+    await expect(picker.locator("option")).toHaveText(["Choose a section", "Connect your AI", "Projects", "Help", "API keys", "WebMCP"]);
     await page.goto(`${server.baseUrl}/review/settings/public-links`);
     await expect(page.getByRole("heading", {name: "Administrator permission required"})).toBeVisible();
     await logout.click();
@@ -222,6 +224,7 @@ test("ADM-006-B ADM-006-F: narrow connection instructions stay readable and copy
     await page.setViewportSize({width: 320, height: 640});
     await context.grantPermissions([], {origin: server.baseUrl});
     await page.goto(`${server.baseUrl}/review/settings/mcp`);
+    await openAdvanced(page.getByRole("main"));
     const install = "npx skills add plannotator/artifact-server";
     const address = `${server.baseUrl}/mcp`;
     const values = ["artifactserver connect", address, "artifactserver doctor", install];

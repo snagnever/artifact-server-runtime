@@ -7,6 +7,7 @@ export type SettingsRoute =
   | {readonly kind: "projects"}
   | {readonly kind: "project"; readonly projectId: string}
   | {readonly kind: "mcp"}
+  | {readonly kind: "help"}
   | {readonly kind: "webmcp"}
   | {readonly kind: "members"}
   | {readonly kind: "apiKeys"}
@@ -22,7 +23,7 @@ export function isSettingsPath(pathname: string): boolean {
 /** Parse one refresh-safe settings URL without guessing a missing identity. */
 export function parseSettingsRoute(pathname: string): SettingsRoute {
   if (pathname === "/review/settings" || pathname === "/review/settings/") {
-    return {kind: "projects"};
+    return {kind: "mcp"};
   }
   const segments = pathname.split("/").filter((segment) => segment !== "");
   if (segments[0] !== "review" || segments[1] !== "settings") {
@@ -34,6 +35,8 @@ export function parseSettingsRoute(pathname: string): SettingsRoute {
         return {kind: "projects"};
       case "mcp":
         return {kind: "mcp"};
+      case "help":
+        return {kind: "help"};
       case "webmcp":
         return {kind: "webmcp"};
       case "members":

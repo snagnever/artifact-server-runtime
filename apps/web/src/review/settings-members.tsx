@@ -79,7 +79,7 @@ export function MembersScreen({viewerId}: {viewerId: string}) {
         description={groupsDecide
           ? "Your identity provider's groups decide who is a member and each member's role. Group changes apply at the next sign-in."
           : "Membership applies to every project on this installation."}
-        title="Members"
+        title="People"
       />
       {error !== null ? <ErrorPanel error={error} onRetry={() => void load()} /> : null}
       {error === null && roster === null ? <p role="status">Loading members…</p> : null}
