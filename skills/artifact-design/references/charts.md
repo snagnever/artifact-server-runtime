@@ -47,6 +47,29 @@ These sets pass `palette_check` on the backgrounds that they name. Use the first
 
 If you use other colors, or another background, call `palette_check` with the background, the colors, and the kind. It calculates the contrast and the difference between the colors for typical vision and for three types of color vision deficiency. Correct each problem that it returns. If the colors of the user do not pass, keep them, also separate the series with a direct label, a marker shape, or a dashed line, and tell the user. In the dark theme, use lighter values of the same colors. Check the light set and the dark set separately.
 
+## Bars in HTML
+
+Bars with the value beside them do not need a chart library. `--quiet` is the gray for the bars that are only context.
+
+```html
+<div class="bars" role="img" aria-label="The last tour took 21 of 25 people">
+  <span>May</span><i style="--value: 32"></i><b>32</b>
+  <span>June</span><i class="main" style="--value: 21"></i><b>21</b>
+</div>
+<style>
+  .bars { --most: 40; --limit: 25; display: grid; gap: 8px 12px; align-items: center;
+    grid-template-columns: max-content minmax(0, 1fr) max-content; }
+  .bars i { height: 18px; background:
+    linear-gradient(var(--text), var(--text)) calc(100% * var(--limit) / var(--most)) 0 / 2px 100% no-repeat,
+    linear-gradient(var(--fill-bar, var(--quiet)), var(--fill-bar, var(--quiet))) 0 0 / calc(100% * var(--value) / var(--most)) 100% no-repeat; }
+  .bars .main { --fill-bar: var(--accent); }
+  :root { --quiet: #8b98a3; }
+  @media (prefers-color-scheme: dark) { :root { --quiet: #667480; } }
+</style>
+```
+
+Write the name and the value of the limit in the caption or above its line. Remove the first gradient if there is no limit.
+
 ## Build it
 
 - Draw a small chart as SVG or as HTML bars in the page. For a large or interactive chart, use a library from the guide `libraries`.

@@ -172,12 +172,32 @@ A client puts the instructions of the server in the context of each conversation
 
 `artifact_guide` returns a guide for an agent that writes an HTML page. Its input is an optional `topic`. Without a topic, the result is the list of topics with the reason to read each one.
 
-- The topics are `pages` (what a page can load and what Review blocks), `design`, `themes`, `charts`, `diagrams`, and `check` (how to look at the published page).
+- The topics are `pages` (what a page can load and what Review blocks), `libraries` (web fonts and JavaScript libraries), `design` (the design language), `layouts` (the order and the form of the content), `kit` (a base style sheet), `themes`, `charts`, `diagrams`, and `check` (how to look at the published page).
 - The source of the texts is the skill in `skills/artifact-design/`. `pnpm build:guides` writes them into `src/mcp/artifact-guide-content.ts`, because the Cloudflare Worker has no file system. A test fails if the two differ.
 - One guide has at most 8 KiB. The result is the text of the guide, without structured content, so a client does not get it twice.
 - A guide describes this server. It does not tell an agent to use a function that Review blocks. A browser test checks each blocked function that the guide `pages` names. The guide `libraries` names the permitted hosts, and a test compares its list with the policy of the server.
 - The guides are in English and tell the agent to write the page in the language of the user.
 - `skills/artifact-design/NOTICE.md` names the source, the license, and the changes of adapted text.
+
+### Check of the published page
+
+An agent sees the topic `check` only if it opens it. For this reason, the publication result asks for the check.
+
+- The results of `artifact_publish_text`, `artifact_edit_text`, and `artifact_commit_upload` have `nextStep` when the entry file of the version is an HTML page. Other tools and other files have no `nextStep`.
+- After a publication, `nextStep` asks for one look at the page in a browser before the link goes to the user. After an edit, it asks for a look only at a change of appearance or behavior.
+- An agent without a browser does the source check and tells the user that it did not see the page.
+- The server cannot confirm that the agent did the check.
+
+### Design language
+
+The guides separate the fixed part of a page from its character.
+
+- The fixed part has the principles, the scales, the layouts, and the behavior of controls and states. The guide `kit` has it as one style sheet that an agent copies into the page. The server does not add the style sheet to a page.
+- A page has one of two registers: work, which is dense and full of controls, or reading.
+- The character has the ground, the accent, the voice, the edge, and the line. The agent takes it from the subject, so two pages do not look the same.
+- The style sheet is in the cascade layer `kit`. A rule of the page wins without `!important`.
+- The design system of the project has priority over the design language.
+- The style sheet loads no resource. Its state colors have a contrast of 4.5:1 on each theme.
 
 ### Skill over MCP
 
@@ -218,5 +238,7 @@ The colors in the guides `themes` and `charts` must pass this check. A test read
 | `AGT-010` | Guide the agent that writes a page. | PR 35 |
 | `AGT-011` | Check the colors of a page. | PR 36 |
 | `AGT-012` | Publish the page guides as a skill over MCP. | PR 37 |
+| `AGT-013` | Give an agent a design language and a base style sheet. | After the plan |
+| `AGT-014` | Ask an agent to look at the page before it gives the link. | After the plan |
 
 `artifact_capabilities` lists a tool only after its pull request adds it. An agent then does not plan with a tool that the server does not have.
