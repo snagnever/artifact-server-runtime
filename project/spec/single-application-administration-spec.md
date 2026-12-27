@@ -119,6 +119,27 @@ no loading state, and a failed read leaves the list in place.
 
 [Decision 0048](decisions/0048-technical-items-in-advanced.md) records the reasons.
 
+### Plain words
+
+Review uses words that a person knows without a guide to Artifact Server:
+
+- The question of a page has one line, with an icon, for each permission. A line
+  says what the page can do, who else can read it, and what the person confirms
+  each time. **See details** shows the complete rules: each collection by its
+  name, who can read it, and who can change it. The email address keeps its own
+  answer in the question.
+- **Page permission** in **Details** shows the answer of the person. **See and
+  change** shows the complete rules and changes the answer.
+- **Use this version** in **History** makes a version the current one. The
+  confirmation says which version each person will see.
+- The account of the local API token has the name **Local agent**. Its ID stays in
+  the details of each activity.
+- The options (⋯) of a comment send that comment to an agent. The button above the
+  list sends all open comments. The comment filter has **Sent** only after a send,
+  or when the sent comments could not be read.
+
+[Decision 0049](decisions/0049-short-permission-question.md) records the reasons.
+
 ### Browser tab title
 
 Review names its browser tab after what it shows, so a reviewer with several

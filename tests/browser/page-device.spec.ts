@@ -117,8 +117,10 @@ test.describe("The device in Review", () => {
     const trackStates = await recordStreams(fixture.page);
     await fixture.page.reload();
     await click("Photo");
-    await expect(fixture.page.getByRole("region", {name: "Data request"}))
-      .toContainText("You take each photo in Review");
+    const request = fixture.page.getByRole("region", {name: "Data request"});
+    await expect(request).toContainText("Ask you to take a photo with the camera. The page gets only the photos you accept.");
+    await request.getByRole("button", {name: "See details"}).click();
+    await expect(request).toContainText("You take each photo in Review");
     await allow();
     await expect(confirmation).toContainText("only after you accept it");
     expect(await trackStates()).toEqual([]);

@@ -83,7 +83,7 @@ export function ReviewPreview({
   if (version === null) {
     return (
       <PreviewState
-        description="Reading the selected immutable version."
+        description="Loading this version."
         title="Loading preview"
       />
     );

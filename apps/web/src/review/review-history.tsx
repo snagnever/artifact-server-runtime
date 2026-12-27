@@ -5,6 +5,7 @@ import {useCallback, useEffect, useState} from "react";
 
 import {api, type ArtifactAction, type Session, type Version} from "@/api/client";
 import {actionLabel, formatTimestamp} from "@/lib/presentation";
+import {localAgentId, localAgentName} from "./artifact-ownership.ts";
 import {CopyButton} from "./copy-field.tsx";
 import {InspectorSection} from "./inspector-section.tsx";
 import type {ReviewCommentSession} from "./use-review-comments.ts";
@@ -99,7 +100,7 @@ export function ActivityInspector({
   for (const replies of comments.repliesByThread.values()) {
     for (const reply of replies) names.set(reply.author.principalId, reply.author.displayName);
   }
-  names.set("local-api-token", "Local API token");
+  names.set(localAgentId, localAgentName);
   names.set(principal.id, "You");
   const [actions, setActions] = useState<readonly ArtifactAction[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -132,7 +133,7 @@ export function ActivityInspector({
             const number = byId.get(action.versionId);
             const id = action.principalId;
             const name = names.get(id);
-            const actor = id === principal.id || id === "local-api-token"
+            const actor = id === principal.id || id === localAgentId
               ? name : `${name ?? "Account"} · …${id.slice(-8)}`;
             return (
               <li key={action.id}>
@@ -204,16 +205,15 @@ function MakeCurrentControl({
       open={from !== null}
     >
       <Dialog.Trigger className="as-version-list__make-current">
-        Make current
+        Use this version
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Backdrop className="as-confirm-dialog__backdrop" />
         <Dialog.Popup className="as-confirm-dialog">
-          <Dialog.Title>Make Version {version.number} current?</Dialog.Title>
+          <Dialog.Title>Use Version {version.number} as the current version?</Dialog.Title>
           <Dialog.Description>
-            The current release will move from Version {from?.number ?? current.number} to Version {version.number}.
-            If the release is public, its Latest link will show Version {version.number}.
-            Exact links and discussions stay on their original versions. No saved version is changed or duplicated.
+            Each person who opens the artifact, also with a public link, will see Version {version.number} and not Version {from?.number ?? current.number}.
+            Nothing is deleted. Each version stays in History with its comments.
           </Dialog.Description>
           <div className="as-confirm-dialog__actions">
             <Dialog.Close className="as-button" disabled={pending}>Cancel</Dialog.Close>
@@ -223,7 +223,7 @@ function MakeCurrentControl({
               onClick={() => void confirm()}
               type="button"
             >
-              {pending ? "Making current…" : "Make current"}
+              {pending ? "Changing…" : "Use this version"}
             </button>
           </div>
         </Dialog.Popup>

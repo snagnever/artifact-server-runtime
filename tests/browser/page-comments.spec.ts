@@ -88,6 +88,7 @@ test.describe("Comments of a page", () => {
 
     await click("Propose");
     const request = page.getByRole("region", {name: "Data request"});
+    await request.getByRole("button", {name: "See details"}).click();
     await expect(request).toContainText("The page can propose a comment.");
     await request.getByRole("button", {exact: true, name: "Allow"}).click();
     await expect(confirmation).toContainText("On this part of the page");

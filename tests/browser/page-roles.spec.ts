@@ -121,6 +121,7 @@ test.describe("Nested collections and roles in Review", () => {
     const openInspector = page.getByRole("button", {name: "Open inspector"});
     if (await openInspector.isVisible()) await openInspector.click();
     await page.getByRole("tab", {name: "Details"}).click();
+    await page.getByRole("button", {name: "See and change"}).click();
     await expect(page.getByText("boards/{board}/cards")).toBeVisible();
     await openAdvanced(page.getByRole("tabpanel", {name: "Details"}));
     await expect(page.getByRole("button", {name: "View as member"})).toHaveCount(0);

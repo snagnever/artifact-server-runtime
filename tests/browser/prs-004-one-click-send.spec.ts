@@ -11,6 +11,7 @@ import {publishNew} from "../support/publishing.js";
 import {
   browserStorage,
   localLogin,
+  sendComment,
   startBrowserFixture,
   stopBrowserFixture,
   type BrowserFixture,
@@ -133,9 +134,11 @@ test.describe("PRS-004 one-click send and undo", () => {
 
       // A single card is the secondary path. A send the agent already
       // delivered refuses the undo, and says so.
-      await cards.filter({hasText: bodies.second})
-        .getByRole("button", {name: "Send to solo"}).click();
+      await sendComment(cards.filter({hasText: bodies.second}), "solo");
       await expect(page.getByText("Sent 1 thread to solo")).toBeVisible();
+      // Undo is available only after Review reads the queued send. If the agent
+      // reports the delivery before that read, Review removes Undo.
+      await expect(page.getByRole("button", {name: "Undo"})).toBeEnabled();
       const claimed = await agent.client.claim(agent.agentId, 2);
       expect(claimed.status).toBe(200);
       const delivered =
@@ -157,7 +160,7 @@ test.describe("PRS-004 one-click send and undo", () => {
         name: "Choose agent or send with a note",
       }).first().click();
       await page.getByRole("button", {name: "Send with a note…"}).click();
-      const noteDialog = page.getByRole("dialog");
+      const noteDialog = page.getByRole("dialog", {name: "Send with a note"});
       await expect(noteDialog.getByRole("heading", {name: "Send with a note"}))
         .toBeVisible();
       await expect(noteDialog.getByText("/work/solo")).toBeVisible();
@@ -166,6 +169,18 @@ test.describe("PRS-004 one-click send and undo", () => {
       await expect(noteDialog.getByLabel("Note for the agent")).toBeVisible();
       await noteDialog.getByRole("button", {name: "Cancel"}).click();
       await expect(noteDialog).toHaveCount(0);
+
+      // The options of one comment have the same note dialog.
+      await cards.getByRole("button", {name: "Comment options"}).click();
+      await page.getByRole("dialog", {name: "Comment options"}).getByRole("button", {
+        name: "Choose agent or send with a note",
+      }).click();
+      await page.getByRole("button", {name: "Send with a note…"}).click();
+      await noteDialog.getByLabel("Note for the agent").fill("Only this one.");
+      await expect(noteDialog.getByRole("button", {name: "Send 1 annotation"})).toBeEnabled();
+      await noteDialog.getByRole("button", {name: "Cancel"}).click();
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
 
       // A second connected agent appears in the inline destination menu.
       await connectFakeAgent(fixture, {

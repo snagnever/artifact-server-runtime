@@ -3098,6 +3098,20 @@ requirements:
     depends_on: [ADM-001, ADM-007]
     evidence: []
 
+  - id: ADM-010
+    kind: behavior
+    behavior: The question of a page has one line for each permission and its details have the complete rules, Details shows the answer and changes it, and Review names an agent of the local API token, a version change, and the sent comments in words that need no guide.
+    owner: web-application
+    source: {file: single-application-administration-spec.md, anchor: plain-words}
+    acceptance:
+      behavior: {id: ADM-010-B, description: "Open a page that asks for the name, the camera, speech, files, new versions, two collections, and a personal area; observe one line for each permission and one line for the collections that names the widest group of readers, and a separate answer for the email address; open the details and observe each collection with its rules; allow it, and change the answer in Details."}
+      failure: {id: ADM-010-F, description: "An artifact that an agent published with the local API token shows a name and not the ID of the account in the activity, and the comment filter has no Sent choice before the first send."}
+    deployments: *all
+    status: implementing
+    proof_gap: Local Chromium browser tests prove the question, its details, the answer in Details, and the names. Durable evidence and team-deployment runs remain unrecorded.
+    depends_on: [ADM-009, RTM-004]
+    evidence: []
+
   - id: DSP-001
     kind: behavior
     behavior: An agent registers itself with one upsert on its connection key within its own principal, listing derives whether it is connected from its claim polling, and a stale agent row is removed without touching dispatch history.
