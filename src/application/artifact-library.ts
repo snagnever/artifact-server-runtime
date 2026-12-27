@@ -11,6 +11,8 @@ import {
   maximumProjectFolders,
 } from "../core/artifact-library.js";
 import type {ArtifactTemplateRepository} from "../core/artifact-template.js";
+import type {DesignSystemRepository} from "../core/design-system.js";
+import type {PageReportRepository} from "../core/page-report.js";
 import {
   type ArtifactNotFound,
   type ArtifactRepositoryFailure,
@@ -58,7 +60,7 @@ export interface LibraryArtifactCommand extends LibraryCommand {
 export type ArtifactLibraryStorage = {
   readonly [Operation in Exclude<
     keyof ArtifactLibraryRepository,
-    keyof ArtifactTemplateRepository
+    keyof (ArtifactTemplateRepository & DesignSystemRepository & PageReportRepository)
   >]: (
     ...input: Parameters<ArtifactLibraryRepository[Operation]>
   ) => Effect.Effect<

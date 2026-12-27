@@ -92,13 +92,13 @@ test.describe("The theme of Review and of its page", () => {
     const published = await pages.publish(themedFiles, null);
     const document = await pages.open(published);
     await expectTheme(document, "light");
-    expect(await reviewIsDark()).toBe(false);
+    await expect.poll(reviewIsDark).toBe(false);
 
     // The page stays open: it keeps the typed text and gets one event.
     await document.getByLabel("Name").fill("Ana");
     await chooseTheme(page, "Dark");
     await expectTheme(document, "dark");
-    expect(await reviewIsDark()).toBe(true);
+    await expect.poll(reviewIsDark).toBe(true);
     await expect(document.getByLabel("Name")).toHaveValue("Ana");
     expect(await document.locator("html").evaluate("window.answers"))
       .toEqual([true, "light false"]);
@@ -113,14 +113,14 @@ test.describe("The theme of Review and of its page", () => {
     await expectTheme(document, "dark");
     await chooseInFullScreen(page, "Light");
     await expectTheme(document, "light");
-    expect(await reviewIsDark()).toBe(false);
+    await expect.poll(reviewIsDark).toBe(false);
 
     await chooseInFullScreen(page, "Auto");
     await expectTheme(document, "dark");
-    expect(await reviewIsDark()).toBe(true);
+    await expect.poll(reviewIsDark).toBe(true);
     await page.emulateMedia({colorScheme: "light"});
     await expectTheme(document, "light");
-    expect(await reviewIsDark()).toBe(false);
+    await expect.poll(reviewIsDark).toBe(false);
   });
 
   test("RTM-035-F: a page with one theme does not change, and the value of an earlier version is not a choice of dark", async () => {
@@ -145,7 +145,7 @@ test.describe("The theme of Review and of its page", () => {
       // eslint-disable-next-line no-await-in-loop
       await expect(document.locator("p")).toHaveText("Only light");
       // eslint-disable-next-line no-await-in-loop
-      expect(await reviewIsDark()).toBe(dark);
+      await expect.poll(reviewIsDark).toBe(dark);
     }
   });
 });

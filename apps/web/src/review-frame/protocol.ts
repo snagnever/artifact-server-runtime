@@ -94,6 +94,18 @@ export type ReviewSelection = z.infer<typeof selectionSchema>;
 /** The `#name` of an address with its first character, or an empty text. */
 export const fragmentSchema = z.string().max(2_000).regex(/^(?:#\S*)?$/u);
 
+/** One error that the browser reported for a page. */
+const pageErrorSchema = z.object({
+  kind: z.enum(["blocked", "resource", "script"]),
+  /** The line in the file, or null if it is not known. */
+  line: z.number().int().positive().nullable(),
+  message: z.string().max(2_000),
+  /** A file of the version or another address. Null for the page itself. */
+  source: z.string().max(2_000).nullable(),
+}).strict();
+
+export type PageError = z.infer<typeof pageErrorSchema>;
+
 /** One control of a page that the person changed. */
 const typedFieldSchema = z.object({
   /** Whether a check box or a radio button is selected. */
@@ -252,6 +264,11 @@ export const frameMessageSchema = z.discriminatedUnion("type", [
   z.object({
     fragment: fragmentSchema,
     type: z.literal("as-review-fragment"),
+    v: versionSchema,
+  }).strict(),
+  z.object({
+    error: pageErrorSchema,
+    type: z.literal("as-review-page-error"),
     v: versionSchema,
   }).strict(),
 ]);

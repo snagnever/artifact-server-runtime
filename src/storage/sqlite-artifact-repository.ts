@@ -170,6 +170,12 @@ import {templateCommitStatements} from "./artifact-template-statements.js";
 import type {WatchedComment} from "./comment-watch-row.js";
 import {commentWatchTableStatements} from "./comment-watch-schema.js";
 import {
+  pageDescriptionStatement,
+  pageSearchDescriptionStatement,
+} from "./page-description-schema.js";
+import {designSystemTableStatements} from "./design-system-schema.js";
+import {pageReportTableStatements} from "./page-report-schema.js";
+import {
   createSqliteCommentWatchRepository,
   watchedCommentStatements,
 } from "./comment-watch-statements.js";
@@ -337,6 +343,7 @@ const artifactRowSchema = z.object({
 });
 const artifactListRowSchema = artifactRowSchema.extend({
   commentCount: z.number().int().nonnegative(),
+  description: z.string().nullable(),
   folderId: z.string().nullable(),
   pinned: z.literal([0, 1]).transform((value) => value === 1),
   versionCount: z.number().int().positive(),
@@ -1457,6 +1464,7 @@ export class SqliteArtifactRepository implements
       command.manifest,
       command.principalId,
       command.source,
+      command.description ?? null,
     );
     this.#database
       .prepare("UPDATE artifacts SET current_version_id = ? WHERE id = ?")
@@ -1551,6 +1559,7 @@ export class SqliteArtifactRepository implements
       command.manifest,
       command.principalId,
       command.source,
+      command.description ?? null,
     );
     const update = this.#database
       .prepare(
@@ -2086,6 +2095,12 @@ export class SqliteArtifactRepository implements
           .prepare("DELETE FROM artifact_templates WHERE artifact_id = ?")
           .run(command.artifactId);
         this.#database
+          .prepare("DELETE FROM artifact_page_reports WHERE artifact_id = ?")
+          .run(command.artifactId);
+        this.#database
+          .prepare("DELETE FROM project_design_systems WHERE artifact_id = ?")
+          .run(command.artifactId);
+        this.#database
           .prepare("DELETE FROM comment_watches WHERE artifact_id = ?")
           .run(command.artifactId);
         this.#database
@@ -2267,6 +2282,10 @@ export class SqliteArtifactRepository implements
                   AND comment_threads.artifact_id = artifacts.id
               ) AS commentCount,
               (
+                SELECT description FROM versions
+                WHERE versions.id = artifacts.current_version_id
+              ) AS description,
+              (
                 SELECT folder_id FROM artifact_folder_items
                 WHERE artifact_folder_items.artifact_id = artifacts.id
               ) AS folderId,
@@ -2287,6 +2306,11 @@ export class SqliteArtifactRepository implements
               AND (
                 ? IS NULL
                 OR instr(search_name, ?) > 0
+                OR EXISTS (
+                  SELECT 1 FROM versions searched_version
+                  WHERE searched_version.id = artifacts.current_version_id
+                    AND instr(searched_version.search_description, ?) > 0
+                )
                 OR EXISTS (
                   SELECT 1 FROM artifact_tags searched_tags
                   WHERE searched_tags.artifact_id = artifacts.id
@@ -2313,6 +2337,7 @@ export class SqliteArtifactRepository implements
           command.readerPrincipalId,
           command.projectId,
           ...restrictedScopeParameters(command.restrictedScope),
+          command.search ?? null,
           command.search ?? null,
           command.search ?? null,
           command.search ?? null,
@@ -3488,14 +3513,15 @@ export class SqliteArtifactRepository implements
     manifest: CommitNewArtifact["manifest"],
     publisherPrincipalId: string,
     source: PublicationSource,
+    description: string | null,
   ): void {
     this.#database
       .prepare(
         `INSERT INTO versions (
           id, project_id, artifact_id, number, manifest_digest, entry_path,
           routing_mode, content_token, publisher_principal_id,
-          published_by_page, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          published_by_page, created_at, description, search_description
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         versionId,
@@ -3509,6 +3535,8 @@ export class SqliteArtifactRepository implements
         publisherPrincipalId,
         source.kind === "page" ? 1 : 0,
         createdAt,
+        description,
+        description === null ? null : normalizeArtifactSearchText(description),
       );
 
     const insertEntry = this.#database.prepare(
@@ -5458,8 +5486,11 @@ export class SqliteArtifactRepository implements
     this.#addArtifactDocumentTablesIfMissing();
     this.#database.exec(artifactLibraryTableStatements.join(";\n"));
     this.#addPublishedByPageIfMissing();
+    this.#addPageDescriptionIfMissing();
     this.#database.exec(artifactTemplateTableStatements.join(";\n"));
     this.#database.exec(commentWatchTableStatements.join(";\n"));
+    this.#database.exec(pageReportTableStatements.join(";\n"));
+    this.#database.exec(designSystemTableStatements.join(";\n"));
     this.#database.exec(`
       CREATE INDEX IF NOT EXISTS projects_active_created
         ON projects (archived_at, created_at, id);
@@ -6174,6 +6205,14 @@ export class SqliteArtifactRepository implements
     this.#database.exec(
       "ALTER TABLE versions ADD COLUMN publisher_principal_id TEXT NOT NULL DEFAULT 'local-api-token'",
     );
+  }
+
+  #addPageDescriptionIfMissing(): void {
+    if (this.#tableColumns("versions").includes("search_description")) return;
+    this.#transaction(() => {
+      this.#database.exec(pageDescriptionStatement);
+      this.#database.exec(pageSearchDescriptionStatement);
+    });
   }
 
   #addPublishedByPageIfMissing(): void {

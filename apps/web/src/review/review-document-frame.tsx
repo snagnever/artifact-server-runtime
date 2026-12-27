@@ -16,6 +16,7 @@ import {refusePort} from "@/page-runtime/protocol";
 
 import type {PageTypedFields} from "./page-typed-fields.ts";
 import type {ThemeChoice} from "./review-theme.ts";
+import type {PageReportBinding} from "./use-page-report.ts";
 
 /*
  * The pieces every Review document surface shares: the isolated review frame
@@ -115,6 +116,7 @@ export function ReviewDocumentFrame({
   linkRelay = false,
   onOpenLink,
   pageData = null,
+  pageReport = null,
   previewDocument,
   suspended = false,
   title,
@@ -125,6 +127,7 @@ export function ReviewDocumentFrame({
   readonly linkRelay?: boolean;
   readonly onOpenLink?: (link: ReviewLink) => void;
   readonly pageData?: PageDataBinding | null;
+  readonly pageReport?: PageReportBinding | null;
   readonly previewDocument: PreviewDocument | null;
   readonly suspended?: boolean;
   readonly title: string;
@@ -196,6 +199,10 @@ export function ReviewDocumentFrame({
         fragment?.onChange(message.fragment);
         return;
       }
+      if (message.type === "as-review-page-error") {
+        if (entryPath !== null) pageReport?.onError(entryPath, message.error);
+        return;
+      }
       if (message.type === "as-review-open-link") {
         if (linkRelay && !suspended) onOpenLink?.(message.link);
         return;
@@ -227,6 +234,7 @@ export function ReviewDocumentFrame({
     onSelectionChange,
     onUnanchoredChange,
     pageData,
+    pageReport,
     postToFrame,
     readOnly,
     suspended,
@@ -236,6 +244,7 @@ export function ReviewDocumentFrame({
     if (!frameReady || previewDocument === null || initialisedRef.current) return;
     initialisedRef.current = true;
     pageFragmentRef.current = fragment?.value ?? "";
+    pageReport?.onOpen(previewDocument.entryPath);
     postToFrame({
       annotateModeActive: active,
       annotations: [...annotations],
@@ -259,7 +268,7 @@ export function ReviewDocumentFrame({
     if (selectedThreadId !== null) {
       postToFrame({threadId: selectedThreadId, type: "as-review-focus", v: reviewProtocolVersion});
     }
-  }, [active, annotations, fragment, frameReady, isLight, linkRelay, pageData, pageTheme, postToFrame, previewDocument, readOnly, selectedThreadId, typedFields]);
+  }, [active, annotations, fragment, frameReady, isLight, linkRelay, pageData, pageReport, pageTheme, postToFrame, previewDocument, readOnly, selectedThreadId, typedFields]);
 
   // The person can change the name in the address of Review.
   const wantedFragment = fragment?.value ?? null;

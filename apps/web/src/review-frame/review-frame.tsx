@@ -11,6 +11,7 @@ import { refusePort } from "@/page-runtime/protocol";
 
 import { withBaseHref } from "./base-href.ts";
 import {fragmentMessageType, setFragmentPrefix} from "./page-fragment.ts";
+import {lineInFile, pageErrorMessageType} from "./page-errors.ts";
 import { readFieldsMessageType } from "./page-fields.ts";
 import {setThemePrefix} from "./page-theme.ts";
 import {
@@ -21,6 +22,7 @@ import {
   reviewLinkSchema,
   reviewProtocolVersion,
   type FrameMessage,
+  type PageError,
   type ReviewAnnotation,
   type ReviewInit,
   type ReviewTheme,
@@ -56,6 +58,43 @@ const pageFragmentSchema = z.object({
   fragment: fragmentSchema,
   type: z.literal(fragmentMessageType),
 }).strict();
+
+/** An error that a page reports from its opaque sandbox. */
+const pageErrorMessageSchema = z.object({
+  kind: z.enum(["blocked", "resource", "script"]),
+  line: z.number().int().nonnegative(),
+  message: z.string().max(2_000),
+  source: z.string().max(2_000),
+  type: z.literal(pageErrorMessageType),
+}).strict();
+
+/** What an error needs from the document that the host sent. */
+interface PageFile {
+  readonly baseHref: string | null;
+  readonly html: string;
+}
+
+/**
+ * Give an error the words of the version: a file has its path in the folder of
+ * the page, because the address of the content host is temporary and private.
+ */
+function pageErrorFrom(
+  {kind, line, message, source}: z.infer<typeof pageErrorMessageSchema>,
+  {baseHref, html}: PageFile,
+): PageError {
+  const withPaths = (text: string): string =>
+    baseHref === null
+      ? text
+      : text.replaceAll(baseHref, "").replaceAll(new URL(baseHref).origin, "");
+  const inPage = source === "" || source.startsWith("about:srcdoc");
+  const rendered = document.querySelector("iframe")?.srcdoc ?? "";
+  return {
+    kind,
+    line: inPage ? lineInFile(rendered, html, line) : line === 0 ? null : line,
+    message: withPaths(message),
+    source: inPage ? null : withPaths(source),
+  };
+}
 
 /** Project one host thread into the record the viewer paints and numbers. */
 function toAnnotation(review: ReviewAnnotation): Annotation {
@@ -121,6 +160,7 @@ export function ReviewFrame(): React.ReactNode {
   const selectedRef = useRef<string | null>(null);
   const paintedIdsRef = useRef<ReadonlySet<string>>(new Set<string>());
   const connectionKeyRef = useRef<string | null>(null);
+  const pageFileRef = useRef<PageFile>({baseHref: null, html: ""});
 
   const send = useCallback((
     message: FrameMessage,
@@ -144,6 +184,7 @@ export function ReviewFrame(): React.ReactNode {
         paintedIdsRef.current = new Set(
           message.annotations.filter((item) => item.anchor !== null).map((item) => item.threadId),
         );
+        pageFileRef.current = {baseHref: message.baseHref, html: message.html};
         connectionKeyRef.current = message.connectsData === true
           ? crypto.randomUUID()
           : null;
@@ -231,6 +272,15 @@ export function ReviewFrame(): React.ReactNode {
   useEffect(() => {
     const onMessage = (event: MessageEvent<unknown>): void => {
       if (!cameFromViewer(event)) return;
+      const failed = pageErrorMessageSchema.safeParse(event.data);
+      if (failed.success) {
+        send({
+          error: pageErrorFrom(failed.data, pageFileRef.current),
+          type: "as-review-page-error",
+          v: reviewProtocolVersion,
+        });
+        return;
+      }
       const parsed = pageFragmentSchema.safeParse(event.data);
       if (!parsed.success) return;
       send({fragment: parsed.data.fragment, type: "as-review-fragment", v: reviewProtocolVersion});

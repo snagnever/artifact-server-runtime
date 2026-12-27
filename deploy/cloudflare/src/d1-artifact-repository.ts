@@ -333,8 +333,12 @@ const artifactRowSchema = z.object({
   name: z.string(),
   projectId: z.string(),
 });
+const searchDescription = (description: string | null): string | null =>
+  description === null ? null : normalizeArtifactSearchText(description);
+
 const artifactListRowSchema = artifactRowSchema.extend({
   commentCount: z.coerce.number().int().nonnegative(),
+  description: z.string().nullable(),
   folderId: z.string().nullable(),
   pinned: z.literal([0, 1]).transform((value) => value === 1),
   versionCount: z.coerce.number().int().positive(),
@@ -1117,8 +1121,8 @@ export function createD1ArtifactRepository(
       INSERT INTO versions (
         id, project_id, artifact_id, number, manifest_digest, entry_path,
         routing_mode, content_token, publisher_principal_id,
-        published_by_page, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        published_by_page, created_at, description, search_description
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).bind(
       command.versionId,
       command.projectId,
@@ -1131,6 +1135,8 @@ export function createD1ArtifactRepository(
       command.principalId,
       command.source.kind === "page" ? 1 : 0,
       command.createdAt,
+      command.description ?? null,
+      searchDescription(command.description ?? null),
     ),
     ...insertRowsStatements(
       "manifest_entries",
@@ -2656,6 +2662,10 @@ export function createD1ArtifactRepository(
                 AND comment_threads.artifact_id = artifacts.id
             ) AS commentCount,
             (
+              SELECT description FROM versions
+              WHERE versions.id = artifacts.current_version_id
+            ) AS description,
+            (
               SELECT folder_id FROM artifact_folder_items
               WHERE artifact_folder_items.artifact_id = artifacts.id
             ) AS folderId,
@@ -2674,6 +2684,11 @@ export function createD1ArtifactRepository(
             AND (restricted = 0 OR ? = 1 OR owner_principal_id = ?)
             AND (? IS NULL
               OR instr(search_name, ?) > 0
+              OR EXISTS (
+                SELECT 1 FROM versions searched_version
+                WHERE searched_version.id = artifacts.current_version_id
+                  AND instr(searched_version.search_description, ?) > 0
+              )
               OR EXISTS (
                 SELECT 1 FROM artifact_tags searched_tags
                 WHERE searched_tags.artifact_id = artifacts.id
@@ -2694,6 +2709,7 @@ export function createD1ArtifactRepository(
         command.readerPrincipalId,
         command.projectId,
         ...restrictedScopeParameters(command.restrictedScope),
+        command.search ?? null,
         command.search ?? null,
         command.search ?? null,
         command.search ?? null,
@@ -3203,6 +3219,10 @@ export function createD1ArtifactRepository(
           database.prepare("DELETE FROM artifact_files WHERE artifact_id = ?")
             .bind(command.artifactId),
           database.prepare("DELETE FROM artifact_templates WHERE artifact_id = ?")
+            .bind(command.artifactId),
+          database.prepare("DELETE FROM artifact_page_reports WHERE artifact_id = ?")
+            .bind(command.artifactId),
+          database.prepare("DELETE FROM project_design_systems WHERE artifact_id = ?")
             .bind(command.artifactId),
           database.prepare("DELETE FROM comment_watches WHERE artifact_id = ?")
             .bind(command.artifactId),

@@ -43,12 +43,16 @@ import {
 import type {ArtifactDataService} from "../application/artifact-data.js";
 import type {CommentWatchService} from "../application/comment-watch.js";
 import type {ArtifactTemplateService} from "../application/artifact-template.js";
+import type {DesignSystemService} from "../application/design-systems.js";
+import type {PageReportService} from "../application/page-reports.js";
 import type {ArtifactLibraryService} from "../application/artifact-library.js";
 import type {ArtifactLibraryRepository} from "../core/artifact-library.js";
 import {createArtifactLibraryLayer} from "./create-artifact-library-layer.js";
 import {createCommentWatchLayer} from "./create-comment-watch-layer.js";
 import {createPageQuestionLayer} from "./create-page-question-layer.js";
 import {createArtifactTemplateLayer} from "./create-artifact-template-layer.js";
+import {createDesignSystemLayer} from "./create-design-system-layer.js";
+import {createPageReportLayer} from "./create-page-report-layer.js";
 import {createArtifactDataLayer} from "./create-artifact-data-layer.js";
 import {createPageCapabilityLayer} from "./create-page-capability-layer.js";
 import type {ArtifactCapabilityService} from "../application/artifact-capability.js";
@@ -283,6 +287,8 @@ export function createApplicationLayer(
   | PageMessageService
   | PagePublicationService
   | PageQuestionService
+  | DesignSystemService
+  | PageReportService
   | ProjectFileService
   | ArtifactVisibilityService
   | AuthorizationService
@@ -302,6 +308,13 @@ export function createApplicationLayer(
   const clock = {
     now: Effect.sync(() => DateTime.makeUnsafe(adapters.clock.now())),
   };
+  const readStoredRange = (
+    entry: Pick<ManifestEntry, "sha256" | "size">,
+    range: BlobByteRange,
+  ) => Effect.tryPromise({
+    try: () => readBlobRange(adapters.blobs, entry, range),
+    catch: (cause) => new BlobStorageFailure({cause, operation: "open"}),
+  });
   const publishDependencies: PublishArtifactDependencies = {
     blobs: {
       put: (write) =>
@@ -316,6 +329,7 @@ export function createApplicationLayer(
     },
     clock,
     ids: adapters.ids,
+    readRange: readStoredRange,
     repository: {
       assertPublicationSourceReady: (source, manifestDigest, commitTime) =>
         Effect.tryPromise({
@@ -1237,13 +1251,6 @@ export function createApplicationLayer(
   }).pipe(
     Layer.provideMerge(Layer.mergeAll(policyLayer, projectLayer)),
   );
-  const readStoredRange = (
-    entry: Pick<ManifestEntry, "sha256" | "size">,
-    range: BlobByteRange,
-  ) => Effect.tryPromise({
-    try: () => readBlobRange(adapters.blobs, entry, range),
-    catch: (cause) => new BlobStorageFailure({cause, operation: "open"}),
-  });
   const capabilityLayer = createPageCapabilityLayer({
     documents: adapters.documents,
     files: adapters.files,
@@ -1380,6 +1387,14 @@ export function createApplicationLayer(
   const pageQuestionLayer = createPageQuestionLayer(adapters).pipe(
     Layer.provideMerge(Layer.mergeAll(capabilityLayer, dispatchLayer)),
   );
+  const designSystemLayer = createDesignSystemLayer({
+    clock: adapters.clock,
+    designSystems: adapters.library,
+  }).pipe(Layer.provideMerge(Layer.mergeAll(policyLayer, projectLayer)));
+  const pageReportLayer = createPageReportLayer({
+    clock: adapters.clock,
+    reports: adapters.library,
+  }).pipe(Layer.provideMerge(Layer.mergeAll(policyLayer, projectLayer)));
   const projectFileLayer = ProjectFileService.layer({
     readRange: readStoredRange,
   }).pipe(Layer.provideMerge(capabilityLayer));
@@ -1406,6 +1421,8 @@ export function createApplicationLayer(
     pageMessageLayer,
     pagePublicationLayer,
     pageQuestionLayer,
+    designSystemLayer,
+    pageReportLayer,
     projectFileLayer,
     projectGitHistoryLayer,
     projectLayer,

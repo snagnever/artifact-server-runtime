@@ -20,6 +20,7 @@ To review the page:
 - In **Files**, choose the file you want to preview. You can download that file or download the version as a ZIP when it contains several files.
 - In **History**, select **Versions** to compare two versions, or to copy the link of one version. Select **Activity** to see what happened. Opening an older version leaves the current release alone. **Make current** requires confirmation.
 - Drag a panel divider to change its width. Shift-click it to restore the default. With the divider focused, use the left and right arrows to resize it or **Shift+Enter** to reset it. A plain click or **Enter** closes the panel.
+- In **Details**, the owner of the artifact and administrators see the errors of the open page: scripts that failed, files that did not load, and addresses that Review blocks. To open **Details** from the page, select **More**, then **All artifacts**. Your agent can read the errors of the current version with `artifact_get`, so you can ask it to correct the page without a copy of the message.
 
 Open **Keyboard shortcuts** in the catalog footer to see the available keys or turn off single-key shortcuts. When those shortcuts are enabled, **?** opens the same list.
 

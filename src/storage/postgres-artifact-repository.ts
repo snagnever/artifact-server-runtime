@@ -277,6 +277,7 @@ const artifactRowSchema = z.object({
 });
 const artifactListRowSchema = artifactRowSchema.extend({
   commentCount: z.coerce.number().int().nonnegative(),
+  description: z.string().nullable(),
   folderId: z.string().nullable(),
   pinned: z.boolean(),
   versionCount: z.coerce.number().int().positive(),
@@ -1369,6 +1370,7 @@ export class PostgresArtifactRepository implements
           command.manifest,
           command.principalId,
           command.source,
+          command.description ?? null,
         );
         yield* sql`UPDATE artifacts SET current_version_id = ${command.versionId}
           WHERE installation_id = ${installationId}
@@ -1480,6 +1482,7 @@ export class PostgresArtifactRepository implements
           command.manifest,
           command.principalId,
           command.source,
+          command.description ?? null,
         );
         const updated = yield* sql`UPDATE artifacts
           SET current_version_id = ${command.versionId}
@@ -1832,6 +1835,12 @@ export class PostgresArtifactRepository implements
         yield* sql`DELETE FROM artifact_templates
           WHERE installation_id = ${installationId}
             AND artifact_id = ${command.artifactId}`;
+        yield* sql`DELETE FROM artifact_page_reports
+          WHERE installation_id = ${installationId}
+            AND artifact_id = ${command.artifactId}`;
+        yield* sql`DELETE FROM project_design_systems
+          WHERE installation_id = ${installationId}
+            AND artifact_id = ${command.artifactId}`;
         yield* sql`DELETE FROM comment_watches
           WHERE installation_id = ${installationId}
             AND artifact_id = ${command.artifactId}`;
@@ -2054,6 +2063,11 @@ export class PostgresArtifactRepository implements
                 AND comment_threads.artifact_id = artifacts.id
             ) AS "commentCount",
             (
+              SELECT description FROM versions
+              WHERE versions.installation_id = artifacts.installation_id
+                AND versions.id = artifacts.current_version_id
+            ) AS description,
+            (
               SELECT folder_id FROM artifact_folder_items
               WHERE artifact_folder_items.installation_id = artifacts.installation_id
                 AND artifact_folder_items.artifact_id = artifacts.id
@@ -2077,6 +2091,12 @@ export class PostgresArtifactRepository implements
               OR owner_principal_id = ${restrictedOwnerPlaceholder}::text)
             AND ($3::text IS NULL
               OR strpos(search_name, $3) > 0
+              OR EXISTS (
+                SELECT 1 FROM versions searched_version
+                WHERE searched_version.installation_id = artifacts.installation_id
+                  AND searched_version.id = artifacts.current_version_id
+                  AND strpos(searched_version.search_description, $3) > 0
+              )
               OR EXISTS (
                 SELECT 1 FROM artifact_tags searched_tags
                 WHERE searched_tags.installation_id = artifacts.installation_id
@@ -4267,6 +4287,7 @@ export class PostgresArtifactRepository implements
     manifest: CommitNewArtifact["manifest"],
     publisherPrincipalId: string,
     source: PublicationSource,
+    description: string | null,
   ): Effect.Effect<void, unknown, SqlClient> {
     const installationId = this.#installationId;
     return Effect.gen({self: this}, function*() {
@@ -4274,12 +4295,13 @@ export class PostgresArtifactRepository implements
       yield* sql`INSERT INTO versions (
         installation_id, project_id, id, artifact_id, number, manifest_digest, entry_path,
         routing_mode, content_token, publisher_principal_id,
-        published_by_page, created_at
+        published_by_page, created_at, description, search_description
       ) VALUES (
         ${installationId}, ${projectId}, ${versionId}, ${artifactId}, ${number},
         ${manifest.digest}, ${manifest.entryPath}, ${manifest.routingMode},
         ${contentToken}, ${publisherPrincipalId}, ${source.kind === "page"},
-        ${createdAt}
+        ${createdAt}, ${description},
+        ${description === null ? null : normalizeArtifactSearchText(description)}
       )`;
       for (const entry of manifest.entries) {
         yield* sql`INSERT INTO manifest_entries (

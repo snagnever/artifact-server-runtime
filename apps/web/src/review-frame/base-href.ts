@@ -5,6 +5,7 @@ import { connectionKeyMetaName } from "@/page-runtime/protocol";
 import {installBrowserFunctions} from "./browser-functions.ts";
 import {installExternalLinks} from "./external-links.ts";
 import { installFragmentLinks } from "./fragment-links.ts";
+import {installPageErrors, pageErrorMessageType} from "./page-errors.ts";
 import {installPageFields, readFieldsMessageType} from "./page-fields.ts";
 import {fragmentMessageType, installPageFragment, setFragmentPrefix} from "./page-fragment.ts";
 import {installPageTheme, type PageTheme, setThemePrefix} from "./page-theme.ts";
@@ -91,6 +92,7 @@ function withResolvedDocumentResources(
     if (link.href.startsWith(`${new URL(baseHref).origin}/`)) link.crossOrigin = "anonymous";
   }
   embedPageRuntime(parsed, baseHref);
+  showScriptErrors(parsed, baseHref);
   for (const code of [
     `(${installFragmentLinks.toString()})();`,
     `(${installExternalLinks.toString()})();`,
@@ -102,7 +104,8 @@ function withResolvedDocumentResources(
   }
   // The code of the page finds these functions from its first line.
   const functions = parsed.createElement("script");
-  functions.textContent = `(${installBrowserFunctions.toString()})();
+  functions.textContent = `(${installPageErrors.toString()})(${scriptValue(pageErrorMessageType)});
+(${installBrowserFunctions.toString()})();
 (${installPageFragment.toString()})(${
     [fragment, setFragmentPrefix, fragmentMessageType].map(scriptValue).join(", ")
   });
@@ -134,5 +137,19 @@ function embedPageRuntime(parsed: Document, baseHref: string): void {
     if (script.getAttribute("src") !== address) continue;
     script.removeAttribute("src");
     script.textContent = pageRuntime;
+  }
+}
+
+/**
+ * The browser hides the text of an error in a script of another origin, unless
+ * the page loads the script with CORS. The content host permits this for the
+ * files of the version.
+ */
+function showScriptErrors(parsed: Document, baseHref: string): void {
+  const {origin} = new URL(baseHref);
+  for (const script of parsed.querySelectorAll<HTMLScriptElement>("script[src]:not([crossorigin])")) {
+    if (URL.canParse(script.src) && new URL(script.src).origin === origin) {
+      script.crossOrigin = "anonymous";
+    }
   }
 }
