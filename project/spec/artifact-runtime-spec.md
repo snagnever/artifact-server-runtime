@@ -152,7 +152,7 @@ Every document route checks consent for a browser session. API keys and MCP cred
 
 An artifact without a declaration has nothing to accept, so its routes need no consent. The person can still read and delete the personal documents that remain. Review does not connect a page of an artifact without a declaration.
 
-If the person refuses, the page stays open and each data request fails with `consent_required`. The person can change the answer in Review.
+If the person refuses, the page stays open and each data request fails with `consent_required`. The person can change the answer in Review, in the Details panel or, in full screen, with **Page permission** in the **More** menu. That menu item shows the question again with the stored answer, and the person can close it without a change.
 
 ## HTTP routes
 
