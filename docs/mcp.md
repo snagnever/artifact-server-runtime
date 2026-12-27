@@ -66,6 +66,7 @@ For a new artifact, `artifact_commit_upload` accepts `target.reviewMode` as `ann
 | Topic | Content |
 | --- | --- |
 | `pages` | What a page can load, and what Review blocks. |
+| `libraries` | How to use Google Fonts, and which script hosts and JavaScript libraries work. |
 | `design` | Design system of the project, colors, type, layout, themes, accessibility, and words. |
 | `themes` | Six sets of colors and type, for light and dark. |
 | `charts` | Form, title, and colors of a chart. |

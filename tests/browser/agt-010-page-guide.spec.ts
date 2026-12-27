@@ -26,7 +26,7 @@ const attempt = (name, operation) => {
 document.addEventListener("securitypolicyviolation", ({violatedDirective, blockedURI}) =>
   report("blocked", violatedDirective + " " + new URL(blockedURI).host));
 document.head.append(Object.assign(document.createElement("link"),
-  {href: "https://fonts.googleapis.com/css2?family=Inter", rel: "stylesheet"}));
+  {href: "https://example.com/site.css", rel: "stylesheet"}));
 attempt("localStorage", () => localStorage.setItem("a", "b"));
 attempt("sessionStorage", () => sessionStorage.setItem("a", "b"));
 attempt("cookie", () => { document.cookie = "a=b"; });
@@ -44,7 +44,7 @@ addEventListener("load", () => {
   canvas.getContext("2d").drawImage(document.querySelector("img"), 0, 0);
   attempt("canvas export", () => canvas.toDataURL());
 });
-</script><script src="https://cdn.jsdelivr.net/npm/a.js"></script></body>`;
+</script><script src="https://cdn.jsdelivr.net/gh/someone/a.js"></script></body>`;
 
 const textFile = (path: string, mediaType: string, content: string) =>
   ({bytes: new TextEncoder().encode(content), mediaType, path});
@@ -81,7 +81,7 @@ test.describe("The page guide", () => {
       "own file: works",
       "other host: TypeError",
       "canvas export: SecurityError",
-      "blocked: style-src-elem fonts.googleapis.com",
+      "blocked: style-src-elem example.com",
       "blocked: script-src-elem cdn.jsdelivr.net",
     ].map((line) => expect(results).toContainText(line)));
     await expect(preview.getByRole("heading", {name: "Limits"})).toHaveCSS("color", "rgb(1, 2, 3)");

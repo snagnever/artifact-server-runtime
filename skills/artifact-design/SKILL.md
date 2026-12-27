@@ -14,6 +14,7 @@ Read only the guides that you need:
 | Guide | Read it |
 | --- | --- |
 | [pages](references/pages.md) | Before you write any page. It says what a page can load and what Review blocks. |
+| [libraries](references/libraries.md) | Before you use a web font or a JavaScript library. It says how to use Google Fonts, and which hosts and libraries work. |
 | [design](references/design.md) | Before you choose colors, type, and layout, or restyle a page. |
 | [themes](references/themes.md) | If the user has no design system and you want a ready set of colors and type. |
 | [charts](references/charts.md) | Before you draw a chart or a dashboard. |
