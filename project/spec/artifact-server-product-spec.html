@@ -3310,7 +3310,9 @@ artifact_diff
 artifact_restore_version
 artifact_delete</code></pre>
                 <p>
-                  Each tool has a strict input and output schema. Publishing returns the artifact,
+                  Each tool has a strict input schema, and the server checks each result against an exact
+                  output schema. The advertised output schema permits new fields, so an older client can
+                  use a newer server. Publishing returns the artifact,
                   immutable version, canonical manifest digest, and browser links. Management tools
                   return the exact artifact or deletion state they changed. Git is not part of the MCP result contract.
                 </p>
