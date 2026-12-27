@@ -19,6 +19,8 @@ const publicArtifactSchema = z.object({
   capabilities: z.array(z.string()),
   id: z.string(),
   name: z.string(),
+  /** Whether Review gives this person the owner's session without a sign-in. */
+  opensAsOwner: z.boolean(),
   pageUrl: z.url(),
   /** The address in Review if a part of the page needs a sign-in. */
   reviewUrl: z.url().nullable(),

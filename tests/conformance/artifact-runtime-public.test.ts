@@ -195,6 +195,32 @@ describe("documents of a public artifact without an account", () => {
       "x-robots-tag": "noindex, nofollow",
     });
     expect(await (await readPublicly(artifact.id)).json())
-      .toEqual({capabilities: [], id: artifact.id, name: "News", pageUrl: versionUrl, reviewUrl: null});
+      .toEqual({
+        capabilities: [],
+        id: artifact.id,
+        name: "News",
+        opensAsOwner: true,
+        pageUrl: versionUrl,
+        reviewUrl: null,
+      });
+  });
+
+  test("RTM-007: the answer names the owner only for a direct request to a local server", async () => {
+    const opensAsOwner = async (headers: Record<string, string>): Promise<boolean> => {
+      const response = await fetch(
+        `${server.baseUrl}/api/v1/public/artifacts/${artifact.id}`,
+        {headers},
+      );
+      expect(response.status).toBe(200);
+      return z.object({opensAsOwner: z.boolean()}).parse(await response.json()).opensAsOwner;
+    };
+    expect(await opensAsOwner({})).toBe(true);
+    expect(await Promise.all([
+      {Forwarded: "for=203.0.113.9"},
+      {"X-Forwarded-For": "203.0.113.9"},
+      {"X-Forwarded-Host": "artifacts.example.test"},
+      {"X-Forwarded-Proto": "https"},
+      {"X-Real-IP": "203.0.113.9"},
+    ].map(opensAsOwner))).toEqual([false, false, false, false, false]);
   });
 });

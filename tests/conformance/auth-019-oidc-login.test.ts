@@ -19,6 +19,7 @@ import {
   type RunningTestServer,
   type TestInstallation,
 } from "../support/runtime-harness.js";
+import {publishNew} from "../support/publishing.js";
 import {
   startStubOidcLogin,
   startStubOidcProvider,
@@ -158,6 +159,17 @@ describe("generic OIDC browser login", () => {
     expect(secondAttempt?.nonce).not.toBe(firstAttempt?.nonce);
     expect(rowCount(installation, "installation_members")).toBe(1);
     expect(rowCount(installation, "external_identities")).toBe(1);
+  });
+
+  test("RTM-007: a public artifact on a server with a sign-in never names the owner", async () => {
+    server = await startOidcServer(installation, provider, clientSecret);
+    const {body: {artifact}} = await publishNew(server, installation, {
+      accessSetting: "public_link",
+      content: "<!doctype html><h1>News</h1>",
+      idempotencyKey: "public-artifact-on-a-team-server",
+    });
+    const shown = await fetch(`${server.baseUrl}/api/v1/public/artifacts/${artifact.id}`);
+    expect(await shown.json()).toMatchObject({id: artifact.id, opensAsOwner: false});
   });
 
   test("AUTH-019-F: unadmitted, disavowed, and email-less OIDC identities are refused without members or sessions", async () => {
