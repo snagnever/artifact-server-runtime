@@ -342,6 +342,57 @@ test.describe("Page data in Review", () => {
     await expect(vote).toHaveText("Your vote: pizza");
   });
 
+  test("RTM-006: the person can change the answer in full screen", async () => {
+    const {page} = fixture;
+    await pages.signIn("Ada Voter", "ada@example.test");
+    const published = await pages.publish([poll]);
+    const preview = await pages.open(published);
+    const url = new URL(page.url());
+    url.searchParams.set("view", "focus");
+    await page.goto(url.href);
+    const vote = preview.locator("#vote");
+    const request = page.getByRole("region", {name: "Data request"});
+    const more = page.getByRole("button", {name: "More"});
+    const permission = page.getByRole("button", {name: "Page permission"});
+
+    await expect(request).toBeVisible();
+    await more.click();
+    await expect(page.getByRole("button", {name: "Hide viewer controls"}).first()).toBeVisible();
+    await expect(permission).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await request.getByRole("button", {name: "Don’t allow"}).click();
+    await expect(vote).toHaveText("Error: consent_required");
+    await expect(request).toHaveCount(0);
+
+    // Closing the question keeps the answer and returns the focus.
+    await more.click();
+    await permission.click();
+    await expect(request).toContainText("You did not allow this page to use the data.");
+    await expect(request.getByRole("heading")).toBeFocused();
+    await request.getByRole("button", {name: "Close"}).click();
+    await expect(request).toHaveCount(0);
+    await expect(more).toBeFocused();
+    await preview.getByRole("button", {name: "Vote for pizza"}).click();
+    await expect(vote).toHaveText("Error: consent_required");
+
+    await more.click();
+    await permission.click();
+    await request.getByRole("button", {exact: true, name: "Allow"}).click();
+    await expect(request).toHaveCount(0);
+    await preview.getByRole("button", {name: "Vote for pizza"}).click();
+    await expect(vote).toHaveText("Your vote: pizza");
+    expect(new URL(page.url()).searchParams.get("view")).toBe("focus");
+
+    // The person can also take the permission back.
+    await more.click();
+    await permission.click();
+    await expect(request).toContainText("You allowed this page to use the data.");
+    await request.getByRole("button", {name: "Don’t allow"}).click();
+    await expect(request).toHaveCount(0);
+    await preview.getByRole("button", {name: "Vote for pizza"}).click();
+    await expect(vote).toHaveText("Error: consent_required");
+  });
+
   test("RTM-006: a page that the preview navigates to, and a page of an artifact without a declaration, have no connection", async () => {
     const {page} = fixture;
     await pages.signIn("Ada Voter", "ada@example.test");
