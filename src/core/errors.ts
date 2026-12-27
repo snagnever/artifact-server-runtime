@@ -662,6 +662,8 @@ export class ArtifactRepositoryFailure extends Schema.TaggedError<ArtifactReposi
       "setArtifactTemplate",
       "findPageReport",
       "savePageReport",
+      "listDesignSystems",
+      "setDesignSystem",
       "listArtifacts",
       "listCommentReplies",
       "listCommentThreads",

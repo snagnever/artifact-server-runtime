@@ -1,4 +1,5 @@
 import type {ArtifactTemplateRepository} from "./artifact-template.js";
+import type {DesignSystemRepository} from "./design-system.js";
 import type {PageReportRepository} from "./page-report.js";
 import type {RestrictedArtifactScope} from "./ports.js";
 
@@ -87,8 +88,10 @@ export type FolderNameOutcome =
   | {readonly kind: "limit_reached"}
   | {readonly kind: "not_found"};
 
-/** Persistent capabilities required by the library, templates, and page reports. */
-export interface ArtifactLibraryRepository extends ArtifactTemplateRepository, PageReportRepository {
+/** Persistent capabilities required by the library, templates, page reports, and design systems. */
+export interface ArtifactLibraryRepository
+  extends ArtifactTemplateRepository, DesignSystemRepository, PageReportRepository
+{
   createFolder(command: CreateFolder): Promise<FolderNameOutcome>;
   /** False if the project has no such folder. */
   deleteFolder(command: DeleteFolder): Promise<boolean>;

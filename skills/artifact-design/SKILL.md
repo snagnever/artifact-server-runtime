@@ -7,7 +7,8 @@ description: Design language and practical rules for a web page on Artifact Serv
 
 These guides help you write a page that works in Artifact Server and looks made
 for its subject. The MCP tool `artifact_guide` returns the same texts. If you
-have both, read them one time only.
+have both, read them one time only. If you have the tool, call it once without a
+topic: it also names the design systems that projects have on the server.
 
 Read only the guides that you need:
 
