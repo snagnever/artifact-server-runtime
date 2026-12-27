@@ -80,10 +80,14 @@ jobs:
         run: pnpm test:gcp-pulumi
 
   unit:
-    name: PR / Unit and conformance behavior
+    name: PR / Unit and conformance behavior (${{ matrix.shard }}/2)
     if: inputs.tier != 'release' && (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.tier == 'pr'))
     runs-on: ubuntu-latest
     timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -105,17 +109,17 @@ jobs:
       - name: Run root behavior and conformance tests
         env:
           NODE_OPTIONS: --max-old-space-size=4096
-        run: pnpm test
+        run: pnpm test --shard=${{ matrix.shard }}/2
 
   browser:
-    name: PR / Browser behavior (${{ matrix.shard }}/3)
+    name: PR / Browser behavior (${{ matrix.shard }}/5)
     if: inputs.tier != 'release' && (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.tier == 'pr'))
     runs-on: ubuntu-latest
     timeout-minutes: 12
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5]
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -137,7 +141,7 @@ jobs:
       - name: Build application
         run: pnpm build
       - name: Run browser tests
-        run: pnpm exec playwright test --shard=${{ matrix.shard }}/3 --workers=2
+        run: pnpm exec playwright test --shard=${{ matrix.shard }}/5
       - name: Upload browser diagnostics
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -249,9 +253,15 @@ jobs:
       - name: Verify CI full-gate definition
         run: pnpm check:ci
 
-      # full-gate-command: pnpm check
-      - name: Check correctness and static contracts
-        run: pnpm check
+      # full-gate-command: pnpm check:static
+      - name: Check static contracts
+        run: pnpm check:static
+      # full-gate-command: pnpm test:coverage
+      - name: Test correctness and report coverage
+        run: pnpm test:coverage
+      # full-gate-command: pnpm check:contracts
+      - name: Check conformance and Cloudflare
+        run: pnpm check:contracts
       # full-gate-command: pnpm test:web
       - name: Test browser behavior
         run: pnpm test:web
@@ -267,9 +277,6 @@ jobs:
       # full-gate-command: pnpm test:external-storage-runtime
       - name: Test external-storage runtime
         run: pnpm test:external-storage-runtime
-      # full-gate-command: pnpm test:coverage
-      - name: Report coverage
-        run: pnpm test:coverage
       # full-gate-command: pnpm test:local-package
       - name: Test local package
         run: pnpm test:local-package

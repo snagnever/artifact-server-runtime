@@ -14,5 +14,5 @@ export default defineConfig({
     headless: true,
     trace: "retain-on-failure",
   },
-  workers: 1,
+  workers: 2,
 });
