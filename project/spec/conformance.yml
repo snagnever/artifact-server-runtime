@@ -5913,16 +5913,16 @@ requirements:
     depends_on: [RTM-006, AGT-010]
     evidence: []
 
-  - id: RTM-028
+  - id: RTM-034
     kind: behavior
     behavior: Each page can use a set of fonts that the server delivers on the content host of the page.
     owner: artifact-runtime
     source: {file: artifact-runtime-spec.md, anchor: conformance}
     acceptance:
-      behavior: {id: RTM-028-B, description: "A page with a declaration in Review and a public page load each family of the set, with extended Latin letters, and send no request to another host."}
-      failure: {id: RTM-028-F, description: "An unknown name and a path to another file of the application return no file, and the license of each family is available with the fonts."}
+      behavior: {id: RTM-034-B, description: "A page with a declaration in Review and a public page load each family of the set, with extended Latin letters, and send no request to another host."}
+      failure: {id: RTM-034-F, description: "An unknown name and a path to another file of the application return no file, and the license of each family is available with the fonts."}
     deployments: *all
     status: implementing
-    proof_gap: RTM-028-B and RTM-028-F pass in Chromium on a local installation. The built-in browser of Claude Desktop cancels the requests of a page to a local server, so the fonts do not appear there. Other browsers and live deployments have no evidence.
+    proof_gap: RTM-034-B and RTM-034-F pass in Chromium on a local installation. The built-in browser of Claude Desktop cancels the requests of a page to a local server, so the fonts do not appear there. Other browsers and live deployments have no evidence.
     depends_on: [RTM-006, RTM-007]
     evidence: []

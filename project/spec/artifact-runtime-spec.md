@@ -357,6 +357,6 @@ The Cloudflare recovery check reads the documents in pages. `RTM-004` adds the c
 | `RTM-006` | Connect a page in Review to its documents without a credential. |
 | `RTM-007` | Let a person without an account read `public` collections of a public artifact. |
 | `RTM-027` | Let a page load scripts, styles, and fonts from a fixed list of public hosts. |
-| `RTM-028` | Deliver a set of fonts on each content host. |
+| `RTM-034` | Deliver a set of fonts on each content host. |
 
-`RTM-001`, `RTM-002`, `RTM-004`, and `RTM-005` have passing behavior and failure tests on a local installation. `RTM-006`, `RTM-007`, `RTM-027`, and `RTM-028` have passing browser tests in Chromium on a local installation. `RTM-003` has passing tests on SQLite, a Postgres server, and the local D1 of the Workers runtime. `RTM-002`, `RTM-003`, `RTM-004`, `RTM-005`, `RTM-006`, `RTM-007`, `RTM-027`, and `RTM-028` have the status `implementing`, because live deployments have no evidence.
+`RTM-001`, `RTM-002`, `RTM-004`, and `RTM-005` have passing behavior and failure tests on a local installation. `RTM-006`, `RTM-007`, `RTM-027`, and `RTM-034` have passing browser tests in Chromium on a local installation. `RTM-003` has passing tests on SQLite, a Postgres server, and the local D1 of the Workers runtime. `RTM-002`, `RTM-003`, `RTM-004`, `RTM-005`, `RTM-006`, `RTM-007`, `RTM-027`, and `RTM-034` have the status `implementing`, because live deployments have no evidence.

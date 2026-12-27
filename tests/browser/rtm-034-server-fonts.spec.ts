@@ -45,7 +45,7 @@ test.describe("The fonts of the server", () => {
 
   test.afterEach(() => stopBrowserFixture(fixture));
 
-  test("RTM-028-B: a page with data and a public page show each family without another host", async () => {
+  test("RTM-034-B: a page with data and a public page show each family without another host", async () => {
     const outside: string[] = [];
     fixture.context.on("request", (request) => {
       const {hostname, protocol} = new URL(request.url());
@@ -62,7 +62,7 @@ test.describe("The fonts of the server", () => {
     expect(outside).toEqual([]);
   });
 
-  test("RTM-028-F: the address gives no other file of the application, and the licenses stay with the fonts", async () => {
+  test("RTM-034-F: the address gives no other file of the application, and the licenses stay with the fonts", async () => {
     const published = await pages.publish([fontPage], null, "public_link");
     const read = (name: string) =>
       fetchLoopbackContent(new URL(`/.artifactserver/fonts/${name}`, published.links.version).href);
