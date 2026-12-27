@@ -4,7 +4,7 @@ import {z} from "zod";
 
 import {ApiClient, issueApiKey, signInAdministrator} from "../support/agent-dispatch.js";
 import {publishNew} from "../support/publishing.js";
-import {localLogin, startBrowserFixture, stopBrowserFixture} from "./browser-fixture.js";
+import {localLogin, openAdvanced, startBrowserFixture, stopBrowserFixture} from "./browser-fixture.js";
 import {createThreadOverApi, listThreadsOverApi} from "./comment-api.js";
 import {
   callTool,
@@ -241,7 +241,8 @@ test.describe("WMC-001 WebMCP review tools", () => {
         expect(await registeredToolNames(page)).toEqual([]);
 
         await page.goto(`${fixture.server.baseUrl}/review/settings/mcp`);
-        await expect(page.getByRole("heading", {name: "Connect agents with MCP"})).toBeVisible();
+        await expect(page.getByRole("heading", {name: "Connect your AI"})).toBeVisible();
+        await openAdvanced(page.getByRole("main"));
         await expect(page.getByText(`${fixture.server.baseUrl}/mcp`, {exact: true})).toBeVisible();
         await expect(page.getByText("artifactserver connect", {exact: true})).toBeVisible();
         await expect(page.getByRole("checkbox", {name: /Browser agent tools/})).toHaveCount(0);

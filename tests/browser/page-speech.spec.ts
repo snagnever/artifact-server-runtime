@@ -1,6 +1,6 @@
 import {readFile} from "node:fs/promises";
 
-import {expect, type Page, type Request, test} from "@playwright/test";
+import {expect, type Request, test} from "@playwright/test";
 
 import {
   startBrowserFixture,
@@ -12,12 +12,13 @@ import {htmlPage, PageDataFixture} from "./page-data-fixture.js";
 const spokenText = "Good morning.";
 
 /** The example of the guide, with a field that takes text from speech or from the keyboard. */
-async function speechPage() {
+async function speechPage(script = "") {
   const guide = await readFile(new URL("../../docs/page-data.md", import.meta.url), "utf8");
   const example = /### Read text aloud.*?```html\n(.*?)```/s.exec(guide)?.[1];
   if (example === undefined) throw new Error("The guide has no example that reads text aloud.");
   return htmlPage("index.html", `
-    <head><title>Speech</title><script src="/.artifactserver/runtime.js"></script></head>
+    <head><title>Speech</title><script src="/.artifactserver/runtime.js"></script>
+    <script>${script}</script></head>
     ${example}
     <label>Note <input id="note"></label><button id="listen" type="button">Listen</button>
     <p id="state"></p>
@@ -34,56 +35,55 @@ async function speechPage() {
 const declaration = {capabilities: {device: {use: ["speech"]}}, version: 2};
 
 /**
- * Give each frame a speech output and a speech recognition that this test
+ * Give a frame a speech output and a speech recognition that this test
  * controls. The browser of a test machine has no voice and no recognition.
  */
-async function addTestSpeech(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    class Recognition extends EventTarget {
-      abort() { /* The question closed. */ }
-      start() {
-        this.dispatchEvent(Object.assign(new Event("result"), {
-          results: [[{transcript: "A heard sentence"}]],
-        }));
-      }
-      stop() {
-        this.dispatchEvent(new Event("end"));
-      }
+function installTestSpeech(): void {
+  if ("addVoices" in window.speechSynthesis) return;
+  class Recognition extends EventTarget {
+    abort() { /* The question closed. */ }
+    start() {
+      this.dispatchEvent(Object.assign(new Event("result"), {
+        results: [[{transcript: "A heard sentence"}]],
+      }));
     }
-    const calls: string[] = [];
-    const voices: object[] = [];
-    let current: EventTarget | null = null;
-    const speech = Object.assign(new EventTarget(), {
-      addVoices: () => {
-        voices.push(
-          {lang: "pt-BR", localService: true, name: "Other language"},
-          {lang: "en-US", localService: false, name: "Remote"},
-          {lang: "en-GB", localService: true, name: "Local"},
-        );
-        speech.dispatchEvent(new Event("voiceschanged"));
-      },
-      calls,
-      cancel: () => {
-        calls.push("cancel");
-        current?.dispatchEvent(new Event("error"));
-        current = null;
-      },
-      getVoices: () => voices,
-      speak: (part: SpeechSynthesisUtterance) => {
-        current = part;
-        calls.push(`${part.voice?.name}: ${part.text}`);
-        part.dispatchEvent(new Event("start"));
-      },
-    });
-    class Part extends EventTarget {
-      constructor(text: string) {
-        super();
-        Object.assign(this, {lang: "", text, voice: null});
-      }
+    stop() {
+      this.dispatchEvent(new Event("end"));
     }
-    Object.assign(window, {SpeechRecognition: Recognition, SpeechSynthesisUtterance: Part});
-    Object.defineProperty(window, "speechSynthesis", {value: speech});
+  }
+  const calls: string[] = [];
+  const voices: object[] = [];
+  let current: EventTarget | null = null;
+  const speech = Object.assign(new EventTarget(), {
+    addVoices: () => {
+      voices.push(
+        {lang: "pt-BR", localService: true, name: "Other language"},
+        {lang: "en-US", localService: false, name: "Remote"},
+        {lang: "en-GB", localService: true, name: "Local"},
+      );
+      speech.dispatchEvent(new Event("voiceschanged"));
+    },
+    calls,
+    cancel: () => {
+      calls.push("cancel");
+      current?.dispatchEvent(new Event("error"));
+      current = null;
+    },
+    getVoices: () => voices,
+    speak: (part: SpeechSynthesisUtterance) => {
+      current = part;
+      calls.push(`${part.voice?.name}: ${part.text}`);
+      part.dispatchEvent(new Event("start"));
+    },
   });
+  class Part extends EventTarget {
+    constructor(text: string) {
+      super();
+      Object.assign(this, {lang: "", text, voice: null});
+    }
+  }
+  Object.assign(window, {SpeechRecognition: Recognition, SpeechSynthesisUtterance: Part});
+  Object.defineProperty(window, "speechSynthesis", {value: speech});
 }
 
 test.describe("Speech in Review", () => {
@@ -99,9 +99,9 @@ test.describe("Speech in Review", () => {
 
   test.afterEach(() => stopBrowserFixture(fixture));
 
-  const open = async () => {
+  const open = async (script?: string) => {
     const {page} = fixture;
-    const preview = await pages.open(await pages.publish([await speechPage()], declaration));
+    const preview = await pages.open(await pages.publish([await speechPage(script)], declaration));
     page.on("request", (request) => requests.push(request));
     await expect(preview.getByRole("button", {exact: true, name: "Listen"})).toBeVisible();
     return {
@@ -124,9 +124,10 @@ test.describe("Speech in Review", () => {
 
   test("RTM-024-B: a page starts and stops the speech output of the browser and shows the text of a recognized sentence", async () => {
     const {page} = fixture;
-    await addTestSpeech(page);
+    await page.addInitScript(installTestSpeech);
     const other = await pages.publish([htmlPage("index.html", "<h1>Other</h1>")], null);
-    const {listen, note, preview, read, state, stop} = await open();
+    // In a nested frame, an init script can run after the scripts of the page.
+    const {listen, note, preview, read, state, stop} = await open(`(${installTestSpeech.toString()})()`);
     await expect(read).toBeHidden();
     await preview.locator("body").evaluate("speechSynthesis.addVoices()");
     await read.click();

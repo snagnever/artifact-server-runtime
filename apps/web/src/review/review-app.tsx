@@ -11,7 +11,6 @@ import {
 } from "react";
 import {
   ArrowDown01Icon,
-  BookOpen01Icon,
   Cancel01Icon,
   Comment01Icon,
   ComputerAddIcon,
@@ -20,10 +19,7 @@ import {
   ExternalLinkIcon,
   File01Icon,
   FullScreenIcon,
-  GithubIcon,
   Globe02Icon,
-  Home01Icon,
-  KeyboardIcon,
   LayoutLeftIcon,
   Link01Icon,
   PanelRightIcon,
@@ -35,7 +31,6 @@ import {
   ViewOffSlashIcon,
 } from "@hugeicons/core-free-icons";
 import {HugeiconsIcon} from "@hugeicons/react";
-import {Dialog} from "@base-ui/react/dialog";
 
 import {setDraftPrincipal} from "@/components/comments/comment-drafts";
 import {useCommentPoll} from "@/components/comments/comment-poll";
@@ -55,7 +50,6 @@ import {fragmentSchema} from "@/review-frame/protocol";
 import {AdvancedSection} from "./advanced-section.tsx";
 import {CatalogBrowser, InlineState} from "./review-catalog.tsx";
 import {useArtifactCatalog} from "./use-artifact-catalog.ts";
-import artifactServerAnimationUrl from "./assets/artifact-server.svg";
 import {ArtifactMark} from "./artifact-mark.tsx";
 import {mayChangeRestriction} from "./artifact-ownership.ts";
 import {useReviewComments} from "./use-review-comments.ts";
@@ -86,7 +80,6 @@ import {ReviewMoreItem, ReviewMoreMenu} from "./review-more-menu.tsx";
 import {ReviewShareControl, type ShareRequest} from "./review-share.tsx";
 import type {PageSelection} from "./review-document-frame.tsx";
 import type {PagePanel} from "@/page-runtime/protocol";
-import {AgentLogos} from "./review-share-agent.tsx";
 import {anchorOfTarget, proposedAnchor} from "./page-comments.ts";
 import {useSelectionEditor} from "./review-selection.tsx";
 import {ReviewKeyboardShortcuts, SingleKeyShortcuts, useReviewShortcuts} from "./review-shortcuts.tsx";
@@ -482,7 +475,6 @@ function ArtifactReview({
       setHtmlAnnotateModeActive(details.artifact.reviewMode === "annotate");
     }
   }, [details, modeOverride, projectId, reviewModeContext, selectedArtifactId]);
-  const [homeOpen, setHomeOpen] = useState(false);
   const openedForSelection = useRef(false);
   const focusCommentsButtonRef = useRef<HTMLButtonElement>(null);
   const focusOptionsButtonRef = useRef<HTMLButtonElement>(null);
@@ -1473,6 +1465,8 @@ function ArtifactReview({
     window.addEventListener("keydown", revealFocusControls);
     return () => window.removeEventListener("keydown", revealFocusControls);
   }, [focusMode, showBarAgain]);
+  const projectHref = `/review?${new URLSearchParams({project: projectId}).toString()}`;
+  /** Show the list with no open artifact, without a reload of the application. */
   const returnHome = (event: ReactMouseEvent<HTMLAnchorElement>): void => {
     if (
       event.button !== 0
@@ -1484,7 +1478,11 @@ function ArtifactReview({
       return;
     }
     event.preventDefault();
-    setHomeOpen(true);
+    if (selectedArtifactId !== null) window.history.pushState(null, "", projectHref);
+    setSelectedArtifactId(null);
+    setSelectedVersionId(null);
+    setSelectedPath(null);
+    setDetailError(null);
   };
 
   const workspace = (
@@ -1510,96 +1508,6 @@ function ArtifactReview({
         <a className="as-skip-link" href="#review-preview">Skip to artifact preview</a>
       )}
 
-      <Dialog.Root onOpenChange={setHomeOpen} open={homeOpen}>
-        <Dialog.Portal>
-          <Dialog.Backdrop className="as-home-overlay__backdrop" />
-          <Dialog.Popup className="as-home-overlay">
-            <Dialog.Title className="as-visually-hidden">Artifact Server home</Dialog.Title>
-            <Dialog.Close
-              aria-label="Close Artifact Server home"
-              className="as-icon-button as-home-overlay__close"
-              title="Close Artifact Server home"
-            >
-              <HugeiconsIcon aria-hidden="true" icon={Cancel01Icon} strokeWidth={1.8} />
-            </Dialog.Close>
-            <div className="as-home-overlay__content">
-              <img
-                alt=""
-                aria-hidden="true"
-                className="as-home-overlay__animation"
-                src={artifactServerAnimationUrl}
-              />
-              <nav aria-label="Artifact Server resources" className="as-home-resources">
-                <a
-                  className="as-home-resources__link"
-                  href="https://github.com/plannotator/artifact-server"
-                  rel="noreferrer"
-                  target="_blank"
-                >
-                  <span className="as-home-resources__icon">
-                    <HugeiconsIcon aria-hidden="true" icon={GithubIcon} strokeWidth={1.8} />
-                  </span>
-                  <span className="as-home-resources__identity">
-                    <strong>GitHub</strong>
-                    <span>Source and releases</span>
-                  </span>
-                  <HugeiconsIcon aria-hidden="true" icon={ExternalLinkIcon} strokeWidth={1.8} />
-                </a>
-                <a
-                  className="as-home-resources__link"
-                  href="https://artifactserver.com/"
-                  rel="noreferrer"
-                  target="_blank"
-                >
-                  <span className="as-home-resources__icon">
-                    <HugeiconsIcon aria-hidden="true" icon={Home01Icon} strokeWidth={1.8} />
-                  </span>
-                  <span className="as-home-resources__identity">
-                    <strong>Homepage</strong>
-                    <span>Product overview</span>
-                  </span>
-                  <HugeiconsIcon aria-hidden="true" icon={ExternalLinkIcon} strokeWidth={1.8} />
-                </a>
-                <a
-                  className="as-home-resources__link"
-                  href="https://artifactserver.com/docs/"
-                  rel="noreferrer"
-                  target="_blank"
-                >
-                  <span className="as-home-resources__icon">
-                    <HugeiconsIcon aria-hidden="true" icon={BookOpen01Icon} strokeWidth={1.8} />
-                  </span>
-                  <span className="as-home-resources__identity">
-                    <strong>Docs</strong>
-                    <span>Install and deploy</span>
-                  </span>
-                  <HugeiconsIcon aria-hidden="true" icon={ExternalLinkIcon} strokeWidth={1.8} />
-                </a>
-                {/* TODO(open-source-launch): publish the dedicated agent-connection guide at this canonical route. */}
-                <a
-                  className="as-home-resources__link"
-                  href="https://artifactserver.com/docs/connect-agents/"
-                  rel="noreferrer"
-                  target="_blank"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="as-home-resources__icon as-home-resources__icon--agents"
-                  >
-                    <AgentLogos />
-                  </span>
-                  <span className="as-home-resources__identity">
-                    <strong>Connect agents</strong>
-                    <span>MCP and client setup</span>
-                  </span>
-                  <HugeiconsIcon aria-hidden="true" icon={ExternalLinkIcon} strokeWidth={1.8} />
-                </a>
-              </nav>
-            </div>
-          </Dialog.Popup>
-        </Dialog.Portal>
-      </Dialog.Root>
-
       {!focusMode && catalogOpen ? (
         <ReviewSidePanel
           inert={covered && overlay === "inspector"}
@@ -1613,9 +1521,9 @@ function ArtifactReview({
               <a
                 aria-label="Artifact Server"
                 className="as-catalog__brand"
-                href="/review"
+                href={projectHref}
                 onClick={returnHome}
-                title="Artifact Server"
+                title="All artifacts"
               >
                 <ArtifactMark className="as-catalog__brand-mark" />
               </a>
@@ -1657,22 +1565,10 @@ function ArtifactReview({
           <footer className="as-app-footer as-catalog__footer">
             <div className="as-catalog__footer-actions">
               <ThemeMenu />
-              <button
-                aria-keyshortcuts={shortcuts.enabled ? "?" : undefined}
-                aria-label="Keyboard shortcuts"
-                className="as-keyboard-shortcuts__trigger"
-                onClick={(event) => shortcuts.show(event.currentTarget)}
-                title="Keyboard shortcuts"
-                type="button"
-              >
-                <HugeiconsIcon aria-hidden="true" icon={KeyboardIcon} strokeWidth={1.8} />
-              </button>
               <a
                 aria-label="Open settings"
                 className="as-icon-button"
-                href={selectedProject === null
-                  ? "/review/settings/projects"
-                  : `/review/settings/projects/${encodeURIComponent(selectedProject.id)}`}
+                href="/review/settings"
                 title="Open settings"
               >
                 <HugeiconsIcon icon={Settings02Icon} strokeWidth={1.8} />

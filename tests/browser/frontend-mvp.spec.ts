@@ -79,22 +79,10 @@ test.describe("Artifact Server frontend MVP", () => {
       await expect(catalogFooter).toHaveCount(1);
       await expect(fixture.page.getByRole("button", {name: /Refresh/u})).toHaveCount(0);
       await expect(catalogFooter.getByRole("button", {name: "Load more"})).toHaveCount(0);
-      const shortcutTrigger = catalogFooter.getByRole("button", {
-        name: "Keyboard shortcuts",
-      });
-      await expect(shortcutTrigger).toBeVisible();
-      await expect(shortcutTrigger).toHaveAttribute("title", "Keyboard shortcuts");
-      const catalogFooterBox = await catalogFooter.boundingBox();
-      const shortcutTriggerBox = await shortcutTrigger.boundingBox();
-      expect(catalogFooterBox).not.toBeNull();
-      expect(shortcutTriggerBox).not.toBeNull();
-      if (catalogFooterBox === null || shortcutTriggerBox === null) {
-        throw new Error("Keyboard shortcut footer geometry was unavailable.");
-      }
-      expect(shortcutTriggerBox.x).toBeGreaterThan(
-        catalogFooterBox.x + catalogFooterBox.width / 2,
-      );
-      await shortcutTrigger.click();
+      // The keys are in Help of Settings. The ? key also shows them.
+      await expect(catalogFooter.getByRole("button", {name: "Keyboard shortcuts"})).toHaveCount(0);
+      await fixture.page.locator(".as-preview-panel").focus();
+      await fixture.page.keyboard.press("Shift+?");
       const shortcutMap = fixture.page.locator(".as-keyboard-shortcuts[data-open]");
       await expect(shortcutMap).toBeVisible();
       await expect(shortcutMap).toContainText("Previous artifact");
@@ -627,61 +615,25 @@ test.describe("Artifact Server frontend MVP", () => {
       await expect(preview.getByRole("heading", {name: "Review preview content"}))
         .toBeVisible();
 
+      // The mark closes the artifact without a reload, and Back opens it again.
       const documentIdentity = crypto.randomUUID();
       const review = fixture.page.locator(".as-app");
       await review.evaluate((node, identity) => {
         if (node instanceof HTMLElement) node.dataset["documentIdentity"] = identity;
       }, documentIdentity);
-      const reviewHomeLink = fixture.page.getByRole("link", {name: "Artifact Server"});
-      await reviewHomeLink.click();
-      const homeOverlay = fixture.page.getByRole("dialog", {name: "Artifact Server home"});
-      await expect(homeOverlay).toBeVisible();
-      const homeAnimation = homeOverlay.locator(".as-home-overlay__animation");
-      await expect(homeAnimation).toBeVisible();
-      const transitionColors = await homeOverlay.evaluate((node) => ({
-        body: getComputedStyle(document.body).backgroundColor,
-        transition: getComputedStyle(node).backgroundColor,
-      }));
-      expect(transitionColors.transition).toBe(transitionColors.body);
-      const homeAnimationGeometry = await homeAnimation.evaluate((node) => ({
-        height: node.getBoundingClientRect().height,
-        naturalWidth: node instanceof HTMLImageElement ? node.naturalWidth : 0,
-        width: node.getBoundingClientRect().width,
-      }));
-      expect(homeAnimationGeometry.width).toBeLessThanOrEqual(672);
-      expect(homeAnimationGeometry.height).toBeGreaterThan(0);
-      expect(homeAnimationGeometry.naturalWidth).toBeGreaterThan(0);
-      await expect(homeOverlay.getByRole("link", {name: /^GitHub Source and releases$/u}))
-        .toHaveAttribute("href", "https://github.com/plannotator/artifact-server");
-      await expect(homeOverlay.getByRole("link", {name: /Homepage/u}))
-        .toHaveAttribute("href", "https://artifactserver.com/");
-      await expect(homeOverlay.getByRole("link", {name: /Docs/u}))
-        .toHaveAttribute("href", "https://artifactserver.com/docs/");
-      await expect(homeOverlay.getByRole("link", {name: /Connect agents/u}))
-        .toHaveAttribute("href", "https://artifactserver.com/docs/connect-agents/");
-      await fixture.page.waitForTimeout(1_200);
-      await expect(homeOverlay).toBeVisible();
-      await fixture.page.keyboard.press("Escape");
-      await expect(homeOverlay).toHaveCount(0);
-      await expect(reviewHomeLink).toBeFocused();
-
-      await reviewHomeLink.click();
-      await fixture.page.getByRole("button", {name: "Close Artifact Server home"}).click();
-      await expect(homeOverlay).toHaveCount(0);
-      expect(new URL(fixture.page.url()).pathname).toBe("/review");
-      expect(new URL(fixture.page.url()).searchParams.get("artifact")).not.toBeNull();
-      // The address of the current version names no version, so it follows a later one.
-      expect(new URL(fixture.page.url()).searchParams.get("version")).toBeNull();
-      expect(await review.evaluate((node) =>
-        node instanceof HTMLElement ? node.dataset["documentIdentity"] : undefined
-      )).toBe(documentIdentity);
-      await expect(fixture.page.getByRole("link", {name: "Artifact Server"}))
-        .toBeVisible();
+      await fixture.page.getByRole("link", {name: "Artifact Server"}).click();
+      await expect(fixture.page.getByRole("heading", {name: "Select an artifact"})).toBeVisible();
+      await expect(fixture.page.getByRole("button", {name: /Review fixture/u})).toBeVisible();
+      await expect(fixture.page).toHaveURL(`${fixture.server.baseUrl}/review?project=prj_default`);
+      await fixture.page.goBack();
       await expect(
         fixture.page.getByRole("heading", {exact: true, name: "Review fixture"}),
       ).toBeVisible();
       await expect(preview.getByRole("heading", {name: "Review preview content"}))
         .toBeVisible();
+      expect(await review.evaluate((node) =>
+        node instanceof HTMLElement ? node.dataset["documentIdentity"] : undefined
+      )).toBe(documentIdentity);
 
       await fixture.page.emulateMedia({reducedMotion: "reduce"});
       await fixture.page.goto(`${fixture.server.baseUrl}/review?project=prj_default`);
@@ -708,13 +660,6 @@ test.describe("Artifact Server frontend MVP", () => {
       await expect(fixture.page.locator(".as-focus-controls-dock"))
         .toHaveAttribute("data-collapsed", "false");
       await chooseInMore(fixture.page, "All artifacts");
-      await fixture.page.getByRole("link", {name: "Artifact Server"}).click();
-      const reducedHomeOverlay = fixture.page.getByRole("dialog", {name: "Artifact Server home"});
-      await expect(reducedHomeOverlay).toBeVisible();
-      await expect(reducedHomeOverlay.locator(".as-home-overlay__animation"))
-        .toHaveCSS("animation-name", "none");
-      await fixture.page.keyboard.press("Escape");
-      await expect(reducedHomeOverlay).toHaveCount(0);
       expect(new URL(fixture.page.url()).pathname).toBe("/review");
 
     } finally {
@@ -753,8 +698,9 @@ test.describe("Artifact Server frontend MVP", () => {
 
       await fixture.page.getByRole("link", {name: "Open settings"}).click();
       await expect(fixture.page).toHaveURL(
-        new RegExp(`/review/settings/projects/${project.id}$`, "u"),
+        `${fixture.server.baseUrl}/review/settings`,
       );
+      await expect(fixture.page.getByRole("heading", {name: "Connect your AI"})).toBeVisible();
       const backToReview = fixture.page.getByRole("link", {name: "Back to review"});
       await expect(backToReview).toHaveAttribute("href", canonicalReviewUrl);
       await expect(fixture.page.getByRole("link", {name: "Artifact Server"}))
@@ -1535,7 +1481,7 @@ test.describe("Artifact Server frontend MVP", () => {
 
       await localLogin(fixture);
       await fixture.page.goto(`${fixture.server.baseUrl}/review/settings/public-links`);
-      await expect(fixture.page.getByRole("heading", {name: "Public links"})).toBeVisible();
+      await expect(fixture.page.getByRole("heading", {name: "Shared links"})).toBeVisible();
       const firstRow = fixture.page.getByRole("row").filter({hasText: "First public link"});
       await expect(firstRow.getByText("Default", {exact: true})).toBeVisible();
       const crossProjectRow = fixture.page.getByRole("row").filter({

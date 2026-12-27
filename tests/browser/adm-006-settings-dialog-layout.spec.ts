@@ -101,7 +101,7 @@ test.describe("Settings dialog layout", () => {
       }
       await localLogin(fixture, false);
       await page.goto(`${fixture.server.baseUrl}/review/settings/public-links`);
-      await expect(page.getByRole("heading", {exact: true, level: 1, name: "Public links"})).toBeVisible();
+      await expect(page.getByRole("heading", {exact: true, level: 1, name: "Shared links"})).toBeVisible();
       await page.getByRole("checkbox", {name: "Select First public link"}).click();
       await page.getByRole("checkbox", {name: "Select Second public link"}).click();
       await page.getByRole("button", {name: "Make 2 private"}).click();

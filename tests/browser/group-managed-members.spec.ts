@@ -29,7 +29,7 @@ test.describe("members managed by identity provider groups", () => {
       insertMember(installation, "hedy", "inactive");
 
       await page.goto(`${server.baseUrl}/review/settings/members`);
-      await expect(page.getByRole("heading", {exact: true, name: "Members"}))
+      await expect(page.getByRole("heading", {exact: true, name: "People"}))
         .toBeVisible();
       await expect(page.getByText(
         "Your identity provider's groups decide who is a member and each member's role.",
