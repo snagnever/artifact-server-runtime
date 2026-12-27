@@ -145,7 +145,7 @@ A test can use `window.artifactServerTest` in the console or in a script:
 - `configure({answers, failures})` changes these settings while the page is open.
 - `documents()` returns each document of the test. `reset()` makes the next reload start again with `test.json`.
 
-The access levels, the revisions, the queries, and the error codes are those of the server. The test also blocks what Review blocks: hosts that are not on the [list of public hosts](#public-hosts-for-code-and-fonts), `localStorage`, dialogs, and forms. These parts are different from the server:
+The access levels, the revisions, the queries, and the error codes are those of the server. The test also has the limits of Review for hosts that are not on the [list of public hosts](#public-hosts-for-code-and-fonts), `localStorage`, dialogs, and forms. These parts are different from the server:
 
 - The documents and the questions to the agent stay until the tab closes. Uploaded files do not stay after a reload.
 - No agent receives the message of `agent.send`. The call returns `{sent: true}`. Set `failures` to `{"agent.send": "unavailable"}` to see the state without a connected agent.
@@ -515,7 +515,7 @@ A failed promise has an error with one of these codes in `code`:
 
 ## Limits of a page with data
 
-These limits apply in Review. A page cannot submit a `<form>`, and the `submit` event does not occur. Use a button with `type="button"` and its `click` event. `alert`, `confirm`, `prompt`, and `localStorage` do not work there either. A download link of the page does not work, so use [`downloads.save`](#files-to-save).
+These limits apply in Review. A `<form>` checks its fields and its `submit` event occurs, but the form sends nothing to an address. `localStorage` and `sessionStorage` keep values only until the page closes. `navigator.clipboard.writeText` works after a click. `alert`, `confirm`, and `prompt` do not work there. A download link of the page does not work, so use [`downloads.save`](#files-to-save).
 
 A page of an artifact with a declaration can load images and media only from the files of its own version, its [uploaded files](#files-in-the-artifact), `data:`, and `blob:`. It cannot embed a page of another artifact, and `fetch` reads only its own content host. Publish each image with the artifact.
 

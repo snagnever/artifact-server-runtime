@@ -22,12 +22,13 @@ The user sees no message when a resource is blocked. The page only looks wrong.
 
 Review shows the page in a frame without an origin. Do not depend on these functions:
 
-- **`localStorage`, `sessionStorage`, `indexedDB`, and cookies.** They cause an error that stops the script. To keep data, use the runtime of the server.
+- **`localStorage` and `sessionStorage`.** They keep values only until the page closes, so never tell the person that something is saved. To keep data, use the runtime of the server.
+- **`indexedDB` and cookies.** They cause an error that stops the script.
 - **`alert`, `confirm`, and `prompt`.** Use `<dialog>` or a message in the page.
-- **Forms.** A form is not submitted, and its `submit` event does not occur. Put `type="button"` on each button and use its `click` event.
+- **Sending a form to an address.** The fields are checked and the `submit` event occurs, but the form sends nothing, and `form.submit()` does nothing. Do the work in the `submit` event, and call `preventDefault()`.
 - **Links to other sites.** A click opens a new tab. If the artifact has a declaration, Review first shows the complete address, and the person confirms it. Always use `target="_blank"`, because the public viewer needs it. A script cannot open a site without a click. `mailto:` works the same way. `tel:` and `sms:` links do not open, so also show the number as text.
 - **`history.pushState`.** Use `#name` links for sections. These links work.
-- **`navigator.clipboard`.** Select the text and call `document.execCommand("copy")` in a click handler.
+- **Reading the clipboard.** `navigator.clipboard.writeText` works in a click handler. Reading does not.
 - **Camera, microphone, and movement.** Use the `device` capability of the runtime. The location is not available.
 - **Reading a canvas after you draw an image file on it.** Use a `data:` image if the page must export the canvas.
 - **Downloads.** Use the `downloads` capability of the runtime.

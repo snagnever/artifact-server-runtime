@@ -1,3 +1,5 @@
+import {installBrowserFunctions} from "../review-frame/browser-functions.ts";
+
 /*
  * What a page cannot do in Review. The page of a test opens at a normal
  * address, where these functions work, so a mistake would appear only after the
@@ -33,14 +35,36 @@ export function applyContentPolicy(): void {
 
 /** Remove the functions that do not work in the frame of Review. */
 export function applyReviewLimits(): void {
-  for (const name of ["localStorage", "sessionStorage", "indexedDB"] as const) {
+  // This listener runs before those of the replacements, so a form acts here as
+  // in Review, where the browser does not submit it.
+  window.addEventListener("submit", (event) => {
+    if (!event.isTrusted) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, {capture: true});
+  installBrowserFunctions();
+  for (const name of ["localStorage", "sessionStorage"] as const) {
+    const storage = window[name];
+    let reported = false;
     Object.defineProperty(window, name, {
       configurable: true,
       get: () => {
-        throw blocked(name, "Use the runtime of the server to keep data.");
+        if (!reported) {
+          console.warn(
+            `Page test: ${name} keeps its values only until the page closes. Use the runtime of the server to keep data.`,
+          );
+        }
+        reported = true;
+        return storage;
       },
     });
   }
+  Object.defineProperty(window, "indexedDB", {
+    configurable: true,
+    get: () => {
+      throw blocked("indexedDB", "Use the runtime of the server to keep data.");
+    },
+  });
   Object.defineProperty(document, "cookie", {
     configurable: true,
     get: () => {
@@ -59,12 +83,6 @@ export function applyReviewLimits(): void {
     reportDialog("prompt");
     return null;
   };
-  // The first listener of the window runs before each listener of the page.
-  window.addEventListener("submit", (event) => {
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    reportForm();
-  }, {capture: true});
   HTMLFormElement.prototype.submit = reportForm;
 }
 
@@ -75,7 +93,7 @@ function blocked(name: string, advice: string): DOMException {
 
 function reportForm(): void {
   console.error(
-    "Page test: a form is not submitted in Review, and its submit event does not occur. Use the click event of a button with type=button.",
+    "Page test: a form does not send its data in Review, and form.submit() does nothing. Use the submit event.",
   );
 }
 

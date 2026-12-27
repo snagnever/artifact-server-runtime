@@ -1,12 +1,12 @@
 # Page behavior in Review
 
-**Status:** The new version of an open page (`RTM-028`) is implemented.
+**Status:** The new version of an open page (`RTM-028`) and the functions of the browser (`RTM-029`) are implemented.
 **Owner:** Artifact runtime
 **Companion documents:** [Artifact Review mode](./artifact-review-mode-spec.md), [Artifact runtime data](./artifact-runtime-spec.md), [Runtime services](./artifact-runtime-services-spec.md), [Conformance ledger](./conformance.yml)
 
 ## Outcome
 
-A person keeps a page open while an agent changes it. The page in Review changes to the new version, and the person does not lose the typed values or the comments.
+A person keeps a page open while an agent changes it. The page in Review changes to the new version, and the person does not lose the typed values or the comments. A page that uses the usual functions of a browser works, although the sandbox of Review blocks them.
 
 ## A new version of an open page
 
@@ -40,8 +40,23 @@ Before Review opens the new version, it asks the page for the controls that the 
 
 The page starts again. It loses the state that is only in its scripts. A page that needs this state after a new version keeps it in documents.
 
+## Functions of the browser
+
+Agents write `localStorage`, a form with a `submit` event, and `navigator.clipboard.writeText` by habit. The sandbox of Review blocks the three, and the first use usually stops the script. Review puts a script before the code of each HTML page that replaces them. The sandbox stays `allow-scripts`.
+
+| Function | In Review |
+| --- | --- |
+| `localStorage`, `sessionStorage` | The complete interface, also with names as properties. Each value stays until the document closes. The limit is 5,000,000 characters for each of the two. No `storage` event occurs. |
+| A submit button, the Enter key, `requestSubmit()` | The browser checks the fields, and the `submit` event occurs with its `submitter`. A form with `method="dialog"` closes its dialog. The form never sends its data to an address, and the console states this. |
+| `form.submit()` | Does nothing, as before. |
+| `navigator.clipboard.writeText()`, `write()` with text | Copy with the copy command of the document. This needs a recent action of the person. |
+| `navigator.clipboard.read()`, `readText()` | Refused with `NotAllowedError`. |
+
+`indexedDB`, cookies, `alert`, `confirm`, `prompt`, and `history.pushState` stay blocked. The replacements do not make data permanent, so the guides send an agent to the documents of the server. The public viewer and the plain address of a public page have the functions of the browser itself. A click handler that calls `preventDefault()` stops the `submit` event, as in a browser. The event occurs after all listeners of the click, and not during the call of `button.click()`.
+
 ## Conformance
 
 | ID | Contract |
 | --- | --- |
 | `RTM-028` | Show a new version of an open page, and keep the typed values and the comments. |
+| `RTM-029` | Give a page browser storage, the `submit` event, and the copy function without more permissions. |

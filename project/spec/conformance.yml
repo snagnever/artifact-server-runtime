@@ -5926,6 +5926,20 @@ requirements:
     depends_on: [PRV-006, CMT-013]
     evidence: []
 
+  - id: RTM-029
+    kind: behavior
+    behavior: A page in Review can use browser storage, the submit event of a form, and the copy function of the clipboard, and the sandbox gets no more permissions.
+    owner: artifact-runtime
+    source: {file: artifact-page-behavior-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: RTM-029-B, description: "A page reads and writes localStorage in its first script, receives checked submit events from a button, the Enter key, and requestSubmit, and copies text, also in a dialog."}
+      failure: {id: RTM-029-F, description: "A form without a handler sends no request, a value over the limit is refused, the storage is empty after a reload, and the sandbox permits scripts only."}
+    deployments: *all
+    status: implementing
+    proof_gap: RTM-029-B and RTM-029-F pass in Chromium against a local server. Other browsers and live deployments have no evidence.
+    depends_on: [PRV-006, RTM-026]
+    evidence: []
+
   - id: RTM-034
     kind: behavior
     behavior: Each page can use a set of fonts that the server delivers on the content host of the page.

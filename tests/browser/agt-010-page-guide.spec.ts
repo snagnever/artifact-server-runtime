@@ -37,7 +37,7 @@ fetch("https://example.com/").catch(({name}) => report("other host", name));
 document.querySelector("form").addEventListener("submit", () => report("submit", "occurred"));
 document.querySelector("#copy").addEventListener("click", () => {
   report("execCommand", document.execCommand("copy"));
-  navigator.clipboard.writeText("a").catch(({name}) => report("clipboard", name));
+  navigator.clipboard.writeText("a").then(() => report("clipboard", "works"), ({name}) => report("clipboard", name));
 });
 addEventListener("load", () => {
   const canvas = document.createElement("canvas");
@@ -73,8 +73,8 @@ test.describe("The page guide", () => {
     const results = preview.locator("#results");
 
     await Promise.all([
-      "localStorage: SecurityError",
-      "sessionStorage: SecurityError",
+      "localStorage: works",
+      "sessionStorage: works",
       "cookie: SecurityError",
       "pushState: SecurityError",
       "confirm: false",
@@ -88,7 +88,7 @@ test.describe("The page guide", () => {
 
     await preview.getByRole("button", {name: "Copy"}).click();
     await expect(results).toContainText("execCommand: true");
-    await expect(results).toContainText("clipboard: NotAllowedError");
+    await expect(results).toContainText("clipboard: works");
     await preview.getByRole("button", {name: "Send"}).click();
     await page.context().route("https://example.com/", (route) => route.fulfill({body: "Other site"}));
     const otherSite = page.context().waitForEvent("page");
@@ -96,7 +96,7 @@ test.describe("The page guide", () => {
     await (await otherSite).waitForURL("https://example.com/");
     await preview.getByRole("link", {name: "End"}).click();
     await expect(preview.getByRole("heading", {name: "The end"})).toBeInViewport();
-    await expect(results).not.toContainText("submit");
+    await expect(results).toContainText("submit: occurred");
     expect(page.context().pages()).toHaveLength(2);
   });
 });
