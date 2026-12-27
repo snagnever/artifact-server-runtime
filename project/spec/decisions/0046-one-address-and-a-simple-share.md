@@ -20,7 +20,9 @@ the [runtime spec](../artifact-runtime-spec.md#public-viewer).
    other option is in **Advanced**.
 4. The full-screen view has three controls: **Comment** with the number of open
    comments, **Share**, and a **More** menu.
-5. An artifact that a person opens from the catalog opens in the full-screen view.
+5. An artifact that a person opens from the catalog opens in the center, and the
+   panels stay around it. On a phone it opens in the full-screen view. (Changed on
+   December 27, 2026.)
 
 ## Why
 
@@ -76,3 +78,11 @@ the page, so it leaves while the person reads forward, and one button stays. The
 stays in the **More** menu. The number of comments stays visible when it is zero,
 because it also opens the resolved comments. One button with a menu for everything was
 the other option, but a comment then needs two taps.
+
+### The catalog keeps the panels around the artifact
+
+Changed on December 27, 2026. At first the catalog opened each artifact in the
+full-screen view. A person who looks through several artifacts then lost the catalog
+after each selection. The link of an artifact still opens the full-screen view, because
+that person came for one page. On a phone the catalog covers the page, so no panel can
+stay next to the artifact.

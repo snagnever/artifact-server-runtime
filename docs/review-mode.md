@@ -6,7 +6,7 @@ Every artifact has a default `reviewMode`: `annotate` or `interact`. A new artif
 
 ## Review a file
 
-Open the link of an artifact, or select the artifact in the catalog. You see the current version of the page and a bar with three controls. A link with `version` in its address always shows that version.
+Open the link of an artifact. You see the current version of the page in full screen, and a bar with three controls. If you select an artifact in the catalog, it opens in the center and the panels stay around it. On a phone the catalog covers the page, so the artifact opens in full screen. A link with `version` in its address always shows that version.
 
 - **Comment** starts a comment on a part of the page. The number next to it opens the discussion.
 - **Share** changes who can open the artifact and copies its link.

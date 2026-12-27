@@ -902,21 +902,28 @@ function ArtifactReview({
     setSelectedVersionId(versionId ?? null);
     setSelectedPath(null);
   }, []);
-  /** Show an artifact of the catalog without the panels. Back returns to the catalog. */
+  /**
+   * Show an artifact of the catalog. The panels stay around it, but the catalog
+   * of a phone covers the page, so there the artifact opens in full screen.
+   */
   const openArtifact = useCallback((artifactId: string, versionId?: string): void => {
-    if (phoneScreen.matches) {
-      window.history.replaceState("review-catalog", "");
-      setCatalogOpen(false);
-    }
-    window.history.pushState(null, "", reviewHref({
+    const fullScreen = phoneScreen.matches;
+    const href = reviewHref({
       artifactId,
       mode: modeOverride,
       path: null,
       projectId,
       versionId: null,
-      view: "focus",
-    }));
+      view: fullScreen ? "focus" : null,
+    });
+    if (fullScreen) window.history.replaceState("review-catalog", "");
+    // A second click on the open artifact must not add a step to Back.
+    if (new URL(href, window.location.origin).href !== documentAddress()) {
+      window.history.pushState(null, "", href);
+    }
     selectArtifact(artifactId, versionId);
+    if (!fullScreen) return;
+    setCatalogOpen(false);
     setFocusCommentsOpen(false);
     setFocusControlsCollapsed(false);
     setFocusMode(true);

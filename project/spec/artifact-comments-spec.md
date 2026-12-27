@@ -317,10 +317,14 @@ comments, and while a menu of the controls is open. The page reports only the
 direction of its scroll, and a page cannot hide the button.
 Outside focus mode, two buttons open it: the close icon of the header, **Back to
 full screen**, and **Full screen** in the corner of the artifact. The state is URL-backed as `view=focus`. The link of an
-artifact and a selection in the catalog open the current version directly in this
+artifact opens the current version directly in this
 mode, so refresh, browser history, team sign-in, and shared review handoffs
 preserve the same artifact and commenting surface. A link that also names a
 version preserves that version.
+A selection in the catalog opens the current version in the center. The catalog,
+the header, and the inspector stay in their state. On a phone the catalog covers
+the page, so a selection there opens focus mode. In both cases Back returns to
+the view before the selection.
 The first shell slice adds no product-specific keyboard shortcuts; normal
 browser focus and button semantics remain intact.
 
