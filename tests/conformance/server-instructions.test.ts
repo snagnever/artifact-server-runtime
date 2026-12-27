@@ -89,7 +89,7 @@ describe("MCP server instructions", () => {
       expect(text.length).toBeLessThanOrEqual(maximumInstructionsLength);
       const start = text.slice(0, instructionsSummaryLength);
       expect(start).toContain("Use this server when the user wants to publish");
-      expect(start).toContain("links.review first: it opens the exact version full screen, with comments.\n");
+      expect(start).toContain("links.review first: it opens the page ready for use, with comments, and always shows the current version.\n");
     }
   });
 

@@ -58,7 +58,6 @@ describe("local publishing runtime", () => {
     expect(Object.fromEntries(firstReview.searchParams)).toEqual({
       artifact: first.body.artifact.id,
       project: first.body.artifact.projectId,
-      version: first.body.version.id,
       view: "focus",
     });
     expect(first.body.links.review).not.toContain("__artifact_bootstrap=");
@@ -77,9 +76,8 @@ describe("local publishing runtime", () => {
     expect(second.body.artifact.id).toBe(first.body.artifact.id);
     expect(second.body.version.id).not.toBe(first.body.version.id);
     expect(second.body.version.number).toBe(2);
-    expect(second.body.links.review).not.toBe(first.body.links.review);
-    expect(new URL(second.body.links.review).searchParams.get("version"))
-      .toBe(second.body.version.id);
+    // The link that people receive always opens the current version.
+    expect(second.body.links.review).toBe(first.body.links.review);
     expect(new URL(second.body.links.version).origin).not.toBe(
       new URL(first.body.links.version).origin,
     );

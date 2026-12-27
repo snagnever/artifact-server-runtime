@@ -4,7 +4,7 @@ import {selectableRoles} from "../core/artifact-data.js";
 import {accessSettings, type PublishedVersion} from "../core/model.js";
 import {
   artifactBrowserUrl,
-  artifactReviewUrl,
+  artifactCurrentReviewUrl,
   versionBrowserUrl,
 } from "../http/artifact-http-links.js";
 
@@ -76,11 +76,10 @@ export function publishedVersionProjection(
     artifact: published.artifact,
     links: {
       artifact: artifactBrowserUrl(applicationUrl, published.artifact.id),
-      review: artifactReviewUrl(
+      review: artifactCurrentReviewUrl(
         applicationUrl,
         published.version.projectId,
         published.artifact.id,
-        published.version.id,
       ),
       version: versionBrowserUrl(
         applicationUrl,

@@ -1824,7 +1824,7 @@
             </p>
             <p>
               Every successful publication returns three links with separate jobs. The primary
-              <code>review</code> link opens the exact saved version in the authenticated,
+              <code>review</code> link opens the current version in the authenticated,
               full-screen Review with comments available. <code>artifact</code> follows the
               current version, while <code>version</code> opens immutable raw content. HTTP, CLI,
               and MCP use the same names; MCP tells agents to share the review link first. A review
@@ -3123,8 +3123,9 @@ v12-7f3a.content.example.net</code></pre>
                   its secret manager.
                 </p>
                 <p>
-                  The MCP <code>artifact_get</code> tool returns the exact full-screen Review address
-                  for the current version. <code>artifact_open</code> returns that Review address and
+                  The MCP <code>artifact_get</code> tool returns the full-screen Review address
+                  that follows the current version. <code>artifact_open</code> returns that Review
+                  address, or the address of one version when the call names it, and
                   the raw immutable content address for the chosen artifact and version. Agents use
                   the Review address for human handoff and never label the raw content address as
                   Review. A local helper may ask the operating system to open an address directly.
@@ -3134,7 +3135,7 @@ v12-7f3a.content.example.net</code></pre>
                 </p>
                 <p>
                   A successful publish instead returns a durable <code>links.review</code> address
-                  for the exact version. MCP instructions and the publish tool's text result tell
+                  that always opens the current version. MCP instructions and the publish tool's text result tell
                   the agent to give that full-screen commenting link to the user first, then mention
                   the immutable raw <code>links.version</code> address when it is useful. The
                   credential-free review address uses normal team authentication.

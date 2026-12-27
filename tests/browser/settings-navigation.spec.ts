@@ -1,5 +1,6 @@
 import {expect, test} from "@playwright/test";
 
+import {exactReviewLink} from "../support/publishing.js";
 import {Redacted} from "effect";
 
 import {browserLoginKinds, privateTeamBrowserAccess} from "../../src/core/browser-access.js";
@@ -22,7 +23,7 @@ test("ADM-006-B: navigating narrow Settings preserves the exact project, earlier
     const first = await publishFiles(fixture, [htmlFile("index.html", "Survey"), htmlFile(path, "Low tide")]);
     await publishFiles(fixture, [htmlFile("index.html", "Later survey")], {previous: first});
     await page.setViewportSize({width: 320, height: 640});
-    const link = new URL(first.links.review);
+    const link = new URL(exactReviewLink(first));
     link.searchParams.delete("view");
     link.searchParams.set("path", path);
     link.searchParams.set("mode", "interact");

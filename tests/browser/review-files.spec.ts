@@ -1,5 +1,6 @@
 import {readFile} from "node:fs/promises";
 import {expect, test, type Download} from "@playwright/test";
+import {exactReviewLink} from "../support/publishing.js";
 import {unzipSync} from "fflate";
 
 import {
@@ -137,7 +138,7 @@ test("PRV-004-F PRV-005-B PRV-005-F: a missing file opens Files and failed HTML 
   try {
     const release = await publishFiles(fixture, [htmlFile("index.html", "Survey"), map]);
     await page.setViewportSize({width: 320, height: 640});
-    const url = new URL(release.links.review);
+    const url = new URL(exactReviewLink(release));
     url.searchParams.set("path", "old/now-missing.png");
     await page.goto(url.href);
     const failure = page.getByRole("alert");

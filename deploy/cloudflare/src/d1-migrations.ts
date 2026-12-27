@@ -24,6 +24,7 @@ import {pagePresenceTableStatements} from "../../../src/storage/page-presence-sc
 import {agentPrincipalKindStatement, pageQuestionTableStatements} from
   "../../../src/storage/page-question-statements.js";
 import {publishedByPageStatement} from "../../../src/storage/page-publication-schema.js";
+import {openUnchosenArtifactsInInteractStatement} from "../../../src/storage/review-mode-default.js";
 import {
   uploadedFileCounterStatements,
   uploadedFileTableStatements,
@@ -34,7 +35,7 @@ import {commentWatchTableStatements} from
   "../../../src/storage/comment-watch-schema.js";
 
 /** D1 schema revision required by the Cloudflare runtime. */
-export const requiredD1SchemaVersion = 28;
+export const requiredD1SchemaVersion = 29;
 
 /** SQL literal list of every action kind the ledger accepts. */
 const actionKindList = [
@@ -692,6 +693,7 @@ export async function migrateD1(
     await addPublishedByPageIfMissing(database);
     await addAgentDispatchContentIfMissing(database);
     await addAgentPrincipalKindIfMissing(database);
+    await database.prepare(openUnchosenArtifactsInInteractStatement).run();
   }
   await database.batch([
     database.prepare(`

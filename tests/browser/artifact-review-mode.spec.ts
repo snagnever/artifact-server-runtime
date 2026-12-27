@@ -21,11 +21,12 @@ test.describe("Artifact review mode", () => {
     {defaultMode: "interact", linkMode: "annotate", expected: "annotate"},
     {defaultMode: "interact", linkMode: null, expected: "interact"},
     {defaultMode: "interact", linkMode: "ANNOTATE", expected: "interact"},
-    {defaultMode: undefined, linkMode: "invalid", expected: "annotate"},
-    {defaultMode: undefined, linkMode: null, expected: "annotate"},
+    {defaultMode: undefined, linkMode: "invalid", expected: "interact"},
+    {defaultMode: undefined, linkMode: null, expected: "interact"},
+    {defaultMode: "annotate", linkMode: null, expected: "annotate"},
   ] as const) {
     const primary = scenario.defaultMode === "annotate" && scenario.linkMode === "interact";
-    test(`${primary ? "PRV-006-B: " : ""}artifact review mode: ${scenario.defaultMode ?? "legacy"} default with ${scenario.linkMode ?? "no"} override starts ${scenario.expected}`, async ({browser}) => {
+    test(`${primary ? "PRV-006-B: " : ""}artifact review mode: ${scenario.defaultMode ?? "omitted"} default with ${scenario.linkMode ?? "no"} override starts ${scenario.expected}`, async ({browser}) => {
       const fixture = await startBrowserFixture(browser);
       try {
         const input: PublishNewInput = {
@@ -45,9 +46,8 @@ test.describe("Artifact review mode", () => {
         await fixture.page.goto(url.href);
         const review = fixture.page.frameLocator(".as-artifact-frame");
         const preview = review.frameLocator("iframe");
-        await expect(fixture.page.getByRole("button", {
-          name: scenario.expected === "interact" ? /^Interact mode/u : /^Annotate mode/u,
-        })).toHaveAttribute("aria-pressed", "true");
+        await expect(fixture.page.getByRole("button", {name: "Add comment"}))
+          .toHaveAttribute("aria-pressed", String(scenario.expected === "annotate"));
         await preview.getByRole("button", {name: "Run action"}).click();
         if (scenario.expected === "interact") {
           await expect(preview.locator("#count")).toHaveText("clicked");
@@ -73,21 +73,22 @@ test.describe("Artifact review mode", () => {
         accessSetting: "account_required",
         content: interactiveArtifact,
         idempotencyKey: "review-mode-navigation",
+        reviewMode: "annotate",
       });
       await localLogin(fixture);
       const url = normalReviewUrl(published.body.links.review);
       url.searchParams.set("mode", "interact");
       await fixture.page.goto(url.href);
-      await expect(fixture.page.getByRole("button", {name: /^Interact mode/u})).toHaveAttribute("aria-pressed", "true");
+      await expect(fixture.page.getByRole("button", {name: "Add comment"})).toHaveAttribute("aria-pressed", "false");
       await fixture.page.getByRole("button", {name: "Full screen", exact: true}).click();
       await expect(fixture.page).toHaveURL(/mode=interact/u);
       await expect.poll(() => fixture.page.evaluate(() => sessionStorage.getItem("artifact-review-return-url")))
         .toContain("mode=interact");
       await fixture.page.getByRole("button", {name: "Exit full screen", exact: true}).click();
       await fixture.page.goBack();
-      await expect(fixture.page.getByRole("button", {name: "Interact mode", exact: true})).toBeVisible();
+      await expect(fixture.page.getByRole("button", {name: "Add comment"})).toHaveAttribute("aria-pressed", "false");
       await fixture.page.goForward();
-      await expect(fixture.page.getByRole("button", {name: /^Interact mode/u})).toHaveAttribute("aria-pressed", "true");
+      await expect(fixture.page.getByRole("button", {name: "Add comment"})).toHaveAttribute("aria-pressed", "false");
       await expect(fixture.page).toHaveURL(/mode=interact/u);
     } finally {
       await stopBrowserFixture(fixture);
@@ -101,6 +102,7 @@ test.describe("Artifact review mode", () => {
         accessSetting: "account_required",
         content: interactiveArtifact,
         idempotencyKey: "review-mode-refresh-first",
+        reviewMode: "annotate",
       });
       await publishVersion(fixture.server, fixture.installation, {
         artifactId: first.body.artifact.id,
@@ -112,12 +114,12 @@ test.describe("Artifact review mode", () => {
       const invalid = normalReviewUrl(first.body.links.review);
       invalid.searchParams.set("mode", "invalid");
       await fixture.page.goto(invalid.href);
-      await expect(fixture.page.getByRole("button", {name: /^Annotate mode/u})).toHaveAttribute("aria-pressed", "true");
+      await expect(fixture.page.getByRole("button", {name: "Add comment"})).toHaveAttribute("aria-pressed", "true");
       await expect.poll(() => new URL(fixture.page.url()).searchParams.has("mode")).toBe(false);
       const preview = fixture.page.frameLocator(".as-artifact-frame").locator("iframe");
       await expect(preview).toHaveAttribute("sandbox", "allow-scripts");
       await fixture.page.keyboard.press("Escape");
-      await expect(fixture.page.getByRole("button", {name: /^Interact mode/u})).toHaveAttribute("aria-pressed", "true");
+      await expect(fixture.page.getByRole("button", {name: "Add comment"})).toHaveAttribute("aria-pressed", "false");
       await expect(preview).toHaveAttribute("sandbox", "allow-scripts");
       await fixture.page.getByRole("tab", {name: /History/u}).click();
       const firstRow = fixture.page.locator(".as-version-list li").filter({hasText: "Version 1"});
@@ -125,11 +127,11 @@ test.describe("Artifact review mode", () => {
       await fixture.page.getByRole("dialog", {name: "Make Version 1 current?"})
         .getByRole("button", {name: "Make current"}).click();
       await expect(firstRow.getByText("current", {exact: true})).toBeVisible();
-      await expect(fixture.page.getByRole("button", {name: /^Interact mode/u})).toHaveAttribute("aria-pressed", "true");
-      await fixture.page.getByRole("button", {name: "Annotate mode"}).click();
+      await expect(fixture.page.getByRole("button", {name: "Add comment"})).toHaveAttribute("aria-pressed", "false");
+      await fixture.page.getByRole("button", {name: "Add comment"}).click();
       await fixture.page.locator(".as-version-list li").filter({hasText: "Version 2"})
         .getByRole("button", {name: /Version 2/u}).first().click();
-      await expect(fixture.page.getByRole("button", {name: /^Annotate mode/u})).toHaveAttribute("aria-pressed", "true");
+      await expect(fixture.page.getByRole("button", {name: "Add comment"})).toHaveAttribute("aria-pressed", "true");
     } finally {
       await stopBrowserFixture(fixture);
     }
@@ -142,20 +144,21 @@ test.describe("Artifact review mode", () => {
         accessSetting: "account_required",
         content: interactiveArtifact,
         idempotencyKey: "review-mode-history-toggle",
+        reviewMode: "annotate",
       });
       await localLogin(fixture);
       const url = normalReviewUrl(published.body.links.review);
       url.searchParams.set("mode", "interact");
       await fixture.page.goto(url.href);
       await fixture.page.getByRole("button", {name: "Full screen", exact: true}).click();
-      await expect(fixture.page.getByRole("button", {name: "Interact mode", exact: true})).toHaveAttribute("aria-pressed", "true");
-      const annotate = fixture.page.getByRole("button", {name: "Annotate mode", exact: true});
+      await expect(fixture.page.getByRole("button", {name: "Add comment"})).toHaveAttribute("aria-pressed", "false");
+      const annotate = fixture.page.getByRole("button", {name: "Add comment"});
       await annotate.click();
       await expect(annotate).toHaveAttribute("aria-pressed", "true");
       await fixture.page.goBack();
-      await expect(fixture.page.getByRole("button", {name: /^Interact mode/u})).toHaveAttribute("aria-pressed", "true");
+      await expect(fixture.page.getByRole("button", {name: "Add comment"})).toHaveAttribute("aria-pressed", "false");
       await fixture.page.goForward();
-      await expect(fixture.page.getByRole("button", {name: "Interact mode", exact: true})).toHaveAttribute("aria-pressed", "true");
+      await expect(fixture.page.getByRole("button", {name: "Add comment"})).toHaveAttribute("aria-pressed", "false");
     } finally {
       await stopBrowserFixture(fixture);
     }
@@ -173,7 +176,7 @@ test.describe("Artifact review mode", () => {
       await localLogin(fixture);
       const url = normalReviewUrl(published.body.links.review);
       await fixture.page.goto(url.href);
-      await expect(fixture.page.getByRole("button", {name: /^Interact mode/u})).toHaveAttribute("aria-pressed", "true");
+      await expect(fixture.page.getByRole("button", {name: "Add comment"})).toHaveAttribute("aria-pressed", "false");
       const annotate = new URL(url);
       annotate.searchParams.set("mode", "annotate");
       const interact = new URL(url);
@@ -182,9 +185,9 @@ test.describe("Artifact review mode", () => {
         for (const location of locations) window.history.pushState(null, "", location);
       }, [annotate.href, interact.href]);
       await fixture.page.goBack();
-      await expect(fixture.page.getByRole("button", {name: /^Annotate mode/u})).toHaveAttribute("aria-pressed", "true");
+      await expect(fixture.page.getByRole("button", {name: "Add comment"})).toHaveAttribute("aria-pressed", "true");
       await fixture.page.goBack();
-      await expect(fixture.page.getByRole("button", {name: /^Interact mode/u})).toHaveAttribute("aria-pressed", "true");
+      await expect(fixture.page.getByRole("button", {name: "Add comment"})).toHaveAttribute("aria-pressed", "false");
       await expect.poll(() => new URL(fixture.page.url()).searchParams.has("mode")).toBe(false);
     } finally {
       await stopBrowserFixture(fixture);
@@ -198,6 +201,7 @@ test.describe("Artifact review mode", () => {
         accessSetting: "account_required",
         content: interactiveArtifact,
         idempotencyKey: "review-mode-artifact-first",
+        reviewMode: "annotate",
         name: "Annotate fixture",
       });
       await publishNew(fixture.server, fixture.installation, {
@@ -209,12 +213,12 @@ test.describe("Artifact review mode", () => {
       });
       await localLogin(fixture);
       await fixture.page.goto(normalReviewUrl(first.body.links.review).href);
-      await expect(fixture.page.getByRole("button", {name: /^Annotate mode/u})).toHaveAttribute("aria-pressed", "true");
+      await expect(fixture.page.getByRole("button", {name: "Add comment"})).toHaveAttribute("aria-pressed", "true");
       await fixture.page.getByRole("button", {name: /Interact fixture/u}).click();
-      await expect(fixture.page.getByRole("button", {name: /^Interact mode/u})).toHaveAttribute("aria-pressed", "true");
-      await fixture.page.getByRole("button", {name: "Annotate mode"}).click();
+      await expect(fixture.page.getByRole("button", {name: "Add comment"})).toHaveAttribute("aria-pressed", "false");
+      await fixture.page.getByRole("button", {name: "Add comment"}).click();
       await fixture.page.getByRole("button", {name: /Annotate fixture/u}).click();
-      await expect(fixture.page.getByRole("button", {name: /^Annotate mode/u})).toHaveAttribute("aria-pressed", "true");
+      await expect(fixture.page.getByRole("button", {name: "Add comment"})).toHaveAttribute("aria-pressed", "true");
     } finally {
       await stopBrowserFixture(fixture);
     }
@@ -229,6 +233,7 @@ test.describe("Artifact review mode", () => {
         accessSetting: "account_required",
         content: interactiveArtifact,
         idempotencyKey: "review-mode-delayed-details",
+        reviewMode: "annotate",
       });
       await localLogin(fixture);
       // The sign-in page of Review selects the artifact too. Its request must not
@@ -239,11 +244,13 @@ test.describe("Artifact review mode", () => {
         await release.promise;
         await route.continue();
       });
-      await fixture.page.goto(normalReviewUrl(published.body.links.review).href);
+      const url = normalReviewUrl(published.body.links.review);
+      url.searchParams.set("mode", "annotate");
+      await fixture.page.goto(url.href);
       await requested.promise;
       await fixture.page.keyboard.press("Escape");
       release.resolve();
-      await expect(fixture.page.getByRole("button", {name: /^Interact mode/u})).toHaveAttribute("aria-pressed", "true");
+      await expect(fixture.page.getByRole("button", {name: "Add comment"})).toHaveAttribute("aria-pressed", "false");
       await fixture.page.frameLocator(".as-artifact-frame").frameLocator("iframe")
         .getByRole("button", {name: "Run action"}).click();
       await expect(fixture.page.frameLocator(".as-artifact-frame").frameLocator("iframe").locator("#count"))

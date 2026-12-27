@@ -105,6 +105,36 @@ export function reviewHref(location: ReviewLocation): string {
   return search.size === 0 ? "/review" : `/review?${search}`;
 }
 
+interface SharedLinkOptions {
+  readonly mode: ReviewMode | null;
+  /** A file other than the entry file, or null. */
+  readonly path: string | null;
+}
+
+/** The address that a person shares. It shows the current version, also after a later publication. */
+export function currentReviewLink(reviewLink: string, options: SharedLinkOptions): string {
+  const address = sharedLink(reviewLink, options);
+  address.searchParams.delete("version");
+  return address.toString();
+}
+
+/** The address of one version, which never shows another one. */
+export function exactReviewLink(reviewLink: string, versionId: string, options: SharedLinkOptions): string {
+  const address = sharedLink(reviewLink, options);
+  address.searchParams.set("version", versionId);
+  return address.toString();
+}
+
+function sharedLink(reviewLink: string, {mode, path}: SharedLinkOptions): URL {
+  const address = new URL(reviewLink);
+  address.searchParams.set("view", "focus");
+  if (path === null) address.searchParams.delete("path");
+  else address.searchParams.set("path", path);
+  if (mode === null) address.searchParams.delete("mode");
+  else address.searchParams.set("mode", mode);
+  return address;
+}
+
 /** Read the artifact of an installed window, or null for each other address. */
 export function readApplicationArtifactId(pathname = window.location.pathname): string | null {
   const [, area, artifactId, ...rest] = pathname.split("/");

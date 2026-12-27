@@ -213,6 +213,7 @@ const replyCreationSchema = z.object({
 }).strict();
 
 const commentPageSchema = z.object({
+  currentVersionId: z.string(),
   items: z.array(commentThreadSchema),
   nextCursor: z.string().nullable(),
 }).strict();
@@ -372,7 +373,7 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
         const sql = yield* SqlClient;
         yield* sql.withTransaction(Effect.gen(function*() {
           // Migrations 14 (artifact owners), 15 (artifact runtime), 16
-          // (artifact documents), 20 (document batches), 21 (library), 22 (document write counts), 23 (uploaded files), 24 (collection revisions), 25 (page publications), 26 (artifact templates), 27 (page presence), 28 (comment watches), 29 (content of dispatches), and 30 (page questions) follow review mode, so roll them back first.
+          // (artifact documents), 20 (document batches), 21 (library), 22 (document write counts), 23 (uploaded files), 24 (collection revisions), 25 (page publications), 26 (artifact templates), 27 (page presence), 28 (comment watches), 29 (content of dispatches), 30 (page questions), and 31 (Interact as the default, which changes only rows) follow review mode, so roll them back first.
           yield* sql.unsafe("ALTER TABLE registered_agents DROP COLUMN principal_kind");
           yield* sql.unsafe("ALTER TABLE agent_dispatches DROP COLUMN kind, DROP COLUMN content_json");
           yield* sql.unsafe("ALTER TABLE versions DROP COLUMN published_by_page");

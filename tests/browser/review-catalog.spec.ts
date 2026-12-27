@@ -1,6 +1,6 @@
 import {expect, test} from "@playwright/test";
 
-import {publishNew} from "../support/publishing.js";
+import {exactReviewLink, publishNew} from "../support/publishing.js";
 import {startBrowserFixture, stopBrowserFixture, type BrowserFixture} from "./browser-fixture.js";
 import {createThreadOverApi} from "./comment-api.js";
 import {htmlFile, publishFiles} from "./review-files-fixture.js";
@@ -33,7 +33,7 @@ test("ART-009-B ART-011-B ART-011-F CMT-016-B: filtering, paging and retry keep 
     });
     await publishFiles(fixture, [htmlFile("index.html", "Newer version")], {previous: selected});
     await addToCatalog(fixture, 1, 24);
-    const url = new URL(selected.links.review);
+    const url = new URL(exactReviewLink(selected));
     url.searchParams.delete("view");
     url.searchParams.set("path", "notes/map.html");
     await page.goto(url.href);

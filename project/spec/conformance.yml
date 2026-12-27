@@ -412,22 +412,17 @@ requirements:
 
   - id: ART-012
     kind: behavior
-    behavior: Each artifact has an Annotate or Interact default Review mode, initialized to Annotate for legacy artifacts and mutable without changing any immutable version or file bytes.
+    behavior: Each artifact has an Annotate or Interact default Review mode, Interact when no person selected one, and mutable without changing any immutable version or file bytes.
     owner: artifact-core
     source: {file: artifact-review-mode-spec.md, anchor: conformance}
     acceptance:
       behavior: {id: ART-012-B, description: "Create artifacts with default and explicit Review modes, preserve the stored choice through reads and versions, change it through management with normal action attribution, and replay an exact retry without duplicating the action."}
       failure: {id: ART-012-F, description: "Reject invalid modes, unauthorized changes, stale expected current-version IDs, and conflicting idempotency retries without changing metadata, version identity, current pointer, bytes, or action history."}
     deployments: *all
-    status: behavior_verified
-    proof_gap: Local publication, management, persistence, and upgrade tests pass; equivalent live deployment evidence remains unrecorded.
+    status: implementing
+    proof_gap: The local tests pass with Interact as the default, and the storage tests cover the upgrade. No evidence for the new default is recorded, and live deployments have none.
     depends_on: [ART-001, ART-004, AUTH-008, PUB-006, PUB-008, AUD-001]
-    evidence:
-      - deployment: local
-        tests: [ART-012-B, ART-012-F]
-        result: pass
-        run: project/evidence/artifact-review-mode.json
-        recorded_at: "2026-12-14T01:01:02.978Z"
+    evidence: []
 
   - id: MAN-001
     kind: behavior
@@ -748,27 +743,17 @@ requirements:
 
   - id: PUB-013
     kind: behavior
-    behavior: Every successful publication returns a durable exact-version review link, a stable current-version artifact link, and an immutable raw version link; MCP identifies the authenticated full-screen review link as the primary user handoff.
+    behavior: Every successful publication returns a durable review link that opens the current version, a stable current-version artifact link, and an immutable raw version link; MCP identifies the authenticated full-screen review link as the primary user handoff.
     owner: publishing
     source: {file: artifact-server-product-spec.html, anchor: experience}
     acceptance:
-      behavior: {id: PUB-013-B, description: "Publish through HTTP, CLI, and MCP, receive the same three link roles, open the review URL directly in the exact version's full-screen Review, and observe MCP text and instructions leading with that review URL."}
-      failure: {id: PUB-013-F, description: "A review URL cannot follow the moving current pointer, omit focus view, contain a bootstrap token or credential, replace the immutable raw URL, or leave an agent to infer which link to share first."}
+      behavior: {id: PUB-013-B, description: "Publish through HTTP, CLI, and MCP, receive the same three link roles, open the review URL directly in the full-screen Review of the current version, see the later version at the same URL after a new publication, and observe MCP text and instructions leading with that review URL."}
+      failure: {id: PUB-013-F, description: "A review URL cannot name a version that a later publication makes old, omit focus view, contain a bootstrap token or credential, replace the immutable raw URL, or leave an agent to infer which link to share first."}
     deployments: *all
-    status: behavior_verified
-    proof_gap: Local HTTP, CLI, MCP, and browser checks pass. Equivalent publication and handoff evidence has not yet been recorded for every team deployment.
+    status: implementing
+    proof_gap: The local HTTP, CLI, MCP, and browser tests pass with the link that follows the current version. No evidence for this contract is recorded, and live deployments have none.
     depends_on: [PUB-002, VER-001, MCP-003]
-    evidence:
-      - deployment: local
-        tests: [PUB-013-B, PUB-013-F]
-        result: pass
-        run: project/evidence/local-foundation.json
-        recorded_at: "2026-08-25T17:51:55.551Z"
-      - deployment: local
-        tests: [PUB-013-B, PUB-013-F]
-        result: pass
-        run: project/evidence/browser.json
-        recorded_at: "2026-08-25T17:52:50.473Z"
+    evidence: []
 
   - id: PUB-014
     kind: behavior
@@ -2325,21 +2310,17 @@ requirements:
 
   - id: MCP-015
     kind: behavior
-    behavior: artifact_get returns the current exact full-screen Review address, and artifact_open returns the selected exact full-screen Review address beside the raw immutable content address; agents prefer Review for human handoff and never label raw content as Review. Only a local helper opens an address on the local computer, while remote servers return addresses.
+    behavior: artifact_get returns the full-screen Review address that follows the current version, and artifact_open returns that address, or the exact Review address of a requested version, beside the raw immutable content address; agents prefer Review for human handoff and never label raw content as Review. Only a local helper opens an address on the local computer, while remote servers return addresses.
     owner: mcp
     source: {file: artifact-server-product-spec.html, anchor: mcp}
     acceptance:
-      behavior: {id: MCP-015-B, description: "Read and open local and remote artifacts and confirm that the correct client computer receives an exact full-screen Review address and a separately named raw content address for the authoritative current or selected version."}
+      behavior: {id: MCP-015-B, description: "Read and open local and remote artifacts and confirm that the correct client computer receives a full-screen Review address, exact when the call names a version, and a separately named raw content address for the authoritative current or selected version."}
       failure: {id: MCP-015-F, description: "Review addresses contain no bootstrap credential, raw content addresses are never described as Review, and a remote server never attempts to start a browser on the server machine or opens an artifact from a guessed server."}
     deployments: *all
-    status: behavior_verified
+    status: implementing
+    proof_gap: The local MCP tests pass with the link that follows the current version. No evidence for this contract is recorded, and live deployments have none.
     depends_on: [MCP-006, SKL-004]
-    evidence:
-      - deployment: local
-        tests: [MCP-015-B, MCP-015-F]
-        result: pass
-        run: project/evidence/local-foundation.json
-        recorded_at: "2026-08-30T17:56:35.366Z"
+    evidence: []
 
   - id: MCP-016
     kind: release_gate
@@ -2801,22 +2782,17 @@ requirements:
 
   - id: CMT-017
     kind: behavior
-    behavior: Review sharing leads with the exact selected full-screen Review URL, including the selected immutable version and valid selected file path, while the moving latest link and immutable raw link remain explicitly secondary.
+    behavior: Review sharing leads with the full-screen Review URL that follows the current version, and offers the exact URL of an earlier selected version and of each version in History, while the latest link and immutable raw link remain explicitly secondary.
     owner: artifact-comments
     source: {file: artifact-comments-spec.md, anchor: exact-version-sharing}
     acceptance:
-      behavior: {id: CMT-017-B, description: "Share a current version, a historical version, and a selected nested file; the primary copied link and agent prompt preserve the exact version, focus view, and valid file path, while Latest and Raw are labeled secondary links."}
-      failure: {id: CMT-017-F, description: "Sharing cannot silently substitute the current version, omit a selected valid path, label a moving link as exact, expose a bootstrap credential, or enable Share while the selected version is unresolved."}
+      behavior: {id: CMT-017-B, description: "Share a current version, a historical version, and a selected nested file; the primary copied link has no version and keeps focus view and a file path that the current version has, the exact link and agent prompt preserve the exact version and path, and Latest and Raw are labeled secondary links."}
+      failure: {id: CMT-017-F, description: "Sharing cannot omit which version the primary link opens, label a moving link as exact, give a path that the opened version does not have, expose a bootstrap credential, or enable Share while the selected version is unresolved."}
     deployments: *all
-    status: behavior_verified
-    proof_gap: Local browser evidence proves exact-version-first sharing for current, historical, and nested-file selections. Equivalent evidence is not yet recorded for every team deployment.
+    status: implementing
+    proof_gap: The local browser tests pass with the link that follows the current version. No evidence for this contract is recorded, and live deployments have none.
     depends_on: [CMT-016, PUB-013, VER-001]
-    evidence:
-      - deployment: local
-        tests: [CMT-017-B, CMT-017-F]
-        result: pass
-        run: project/evidence/browser.json
-        recorded_at: "2026-08-25T17:52:50.473Z"
+    evidence: []
 
   - id: CMT-018
     kind: security
@@ -5288,17 +5264,12 @@ requirements:
     source: {file: artifact-review-mode-spec.md, anchor: conformance}
     acceptance:
       behavior: {id: PRV-006-B, description: "Open an HTML artifact with its stored default and both valid link overrides, interact with the actual frame, and preserve overrides through artifact, version, file, focus, and back/forward navigation."}
-      failure: {id: PRV-006-F, description: "Ignore an invalid link mode, preserve a manual toggle or Escape choice during data refresh and version loading, and keep Annotate as the legacy fallback without changing sandboxing or access."}
+      failure: {id: PRV-006-F, description: "Ignore an invalid link mode, preserve a manual toggle or Escape choice during data refresh and version loading, and keep Interact as the fallback without changing sandboxing or access."}
     deployments: *all
-    status: behavior_verified
-    proof_gap: Local browser precedence, frame interaction, navigation, history, and manual-choice tests pass; equivalent live deployment evidence remains unrecorded.
+    status: implementing
+    proof_gap: The local browser tests pass with Interact as the default. No evidence for the new default is recorded, and live deployments have none.
     depends_on: [ART-012, PRV-004, CMT-013]
-    evidence:
-      - deployment: local
-        tests: [PRV-006-B, PRV-006-F]
-        result: pass
-        run: project/evidence/artifact-review-mode-browser.json
-        recorded_at: "2026-12-14T01:00:56.319Z"
+    evidence: []
 
   - id: MDV-001
     kind: behavior

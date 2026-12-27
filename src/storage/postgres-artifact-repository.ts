@@ -24,6 +24,7 @@ import {
 } from "../core/errors.js";
 import {
   accessSettings,
+  defaultReviewMode,
   reviewModes,
   agentBeaconStates,
   agentDispatchStates,
@@ -1353,7 +1354,7 @@ export class PostgresArtifactRepository implements
         ) VALUES (
           ${installationId}, ${command.projectId}, ${command.artifactId}, ${command.name},
           ${normalizeArtifactSearchText(command.name)}, ${stored.accessSetting},
-          ${stored.restricted}, ${command.reviewMode ?? reviewModes.annotate},
+          ${stored.restricted}, ${command.reviewMode ?? defaultReviewMode},
           ${command.principalId}, NULL,
           ${command.createdAt}, NULL
         )`;

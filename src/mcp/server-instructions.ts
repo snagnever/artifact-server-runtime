@@ -12,7 +12,7 @@ export const instructionsSummaryLength = 512;
 
 const summary = [
   "Artifact Server stores web pages, documents, and other actual files as artifacts. Each artifact has a link, saved versions, and comments. Use this server when the user wants to publish, share, change, or find a page or a file, to answer review comments, or to give a page shared data. Do not publish code or files that the user did not ask to share.",
-  "After you publish, give the user links.review first: it opens the exact version full screen, with comments.",
+  "After you publish, give the user links.review first: it opens the page ready for use, with comments, and always shows the current version.",
 ];
 
 const workflow = [

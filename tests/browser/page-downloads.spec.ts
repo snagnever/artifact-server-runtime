@@ -113,7 +113,7 @@ test.describe("Files and panels of a page", () => {
       await expect(share).toHaveCount(0);
     };
     await click("Open share");
-    await expect(share.getByRole("heading", {name: "Review version 1"})).toBeVisible();
+    await expect(share.getByRole("heading", {name: "Link to this page"})).toBeVisible();
     await expect(share.getByRole("button", {name: "Manage access"})).toHaveCount(0);
     await closeShare();
     await click("Open people");

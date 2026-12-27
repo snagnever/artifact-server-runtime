@@ -305,9 +305,10 @@ Comments and version navigation open deliberately, dock beside the artifact on
 wide screens, and overlay it on narrow screens. Focus mode removes both the bar
 and side surfaces while keeping an explicit visible control that restores them.
 The state is URL-backed as `view=focus`. A publication review link names the
-project, artifact, and exact version and opens directly in this mode, so refresh,
-browser history, team sign-in, and shared review handoffs preserve the same saved
-version and commenting surface.
+project and the artifact and opens the current version directly in this mode, so
+refresh, browser history, team sign-in, and shared review handoffs preserve the
+same artifact and commenting surface. A link that also names a version preserves
+that version.
 The first shell slice adds no product-specific keyboard shortcuts; normal
 browser focus and button semantics remain intact.
 
@@ -371,11 +372,14 @@ as a substitute.
 ### Exact-version sharing
 
 Share receives the resolved selected version, not only the artifact's current
-state. Its primary action copies the server-issued exact Review URL with
-`view=focus`; the browser adds a selected manifest path when it is not the entry
-path. The stable moving artifact link is labeled **Latest**, and the immutable
-content-origin link is labeled **Raw**. Agent prompts lead with the same exact
-Review URL. Share remains unavailable until the selected version resolves.
+state. Its primary action, **Copy link**, copies the Review URL without a version
+and with `view=focus`, and says which version is current. The browser adds a
+selected manifest path when the current version has that file and it is not the
+entry path. When the selected version is not the current one, Share also shows
+the exact Review URL under **Version N only**, with the selected path. **History**
+has a copy action for the exact Review URL of each version. The stable moving
+artifact link is labeled **Latest**, and the immutable content-origin link is
+labeled **Raw**. Agent prompts lead with the exact Review URL. Share remains unavailable until the selected version resolves.
 
 ### Complete version downloads
 

@@ -65,7 +65,7 @@ export function DetailsInspector({
         />
         <InspectorRow label="Created" value={formatTimestamp(details.artifact.createdAt)} />
         <InspectorRow label="Release access" value={<AccessPill access={details.artifact.accessSetting} />} />
-        <InspectorRow label="Default mode" value={details.artifact.reviewMode === "interact" ? "Interact" : "Annotate"} />
+        <InspectorRow label="Default mode" value={details.artifact.reviewMode === "annotate" ? "Annotate" : "Interact"} />
       </InspectorSection>
       <TagsInspector
         artifact={details.artifact}

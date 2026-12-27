@@ -31,6 +31,7 @@ import type {
 import {normalizeArtifactSearchText} from "../application/artifact-tags.js";
 import {
   accessSettings,
+  defaultReviewMode,
   reviewModes,
   agentBeaconStates,
   agentDispatchStates,
@@ -164,6 +165,7 @@ import {
 import type {SqliteBatch} from "./sqlite-statement.js";
 import {actionByPageSql, publishedByPageStatement} from "./page-publication-schema.js";
 import {artifactTemplateTableStatements} from "./artifact-template-schema.js";
+import {openUnchosenArtifactsInInteractStatement} from "./review-mode-default.js";
 import {templateCommitStatements} from "./artifact-template-statements.js";
 import type {WatchedComment} from "./comment-watch-row.js";
 import {commentWatchTableStatements} from "./comment-watch-schema.js";
@@ -1434,7 +1436,7 @@ export class SqliteArtifactRepository implements
         normalizeArtifactSearchText(command.name),
         storedAccessSetting(command.accessSetting).accessSetting,
         storedAccessSetting(command.accessSetting).restricted ? 1 : 0,
-        command.reviewMode ?? reviewModes.annotate,
+        command.reviewMode ?? defaultReviewMode,
         command.principalId,
         command.createdAt,
         binding === null ? null : binding.path,
@@ -5437,6 +5439,9 @@ export class SqliteArtifactRepository implements
     this.#addTagIdempotencyOperationIfMissing();
     this.#addProjectScopeIfMissing(installationId);
     this.#addArtifactReviewModeIfMissing();
+    if (previousSchemaVersion < 32) {
+      this.#database.exec(openUnchosenArtifactsInInteractStatement);
+    }
     if (previousSchemaVersion < 12) {
       this.#addArtifactSearchNameIfMissing();
     }

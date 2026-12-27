@@ -18,6 +18,9 @@ export const reviewModes = {
 
 export type ReviewMode = (typeof reviewModes)[keyof typeof reviewModes];
 
+/** A new artifact opens ready for use, unless its author selects Annotate. */
+export const defaultReviewMode: ReviewMode = reviewModes.interact;
+
 /** Artifact mutation kinds persisted in the standalone action history. */
 export const artifactActionKinds = {
   capture: "capture",

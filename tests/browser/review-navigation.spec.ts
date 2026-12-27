@@ -76,14 +76,13 @@ test("CMT-015-B CMT-015-F: shortcut preferences persist, fields keep their keys 
     await expect(comment).toHaveValue(keys);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("button", {name: "Resume draft"})).toBeFocused();
-    await page.getByRole("button", {name: "Interact mode"}).click();
     const notes = documentIn(page).getByRole("textbox", {name: "Field notes"});
     await notes.focus();
     await page.keyboard.type(keys);
     await expect(notes).toHaveValue(keys);
     await expect(page).toHaveURL(url);
     await expect(help).toHaveCount(0);
-    await expect(page.getByRole("button", {name: "Interact mode"})).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", {name: "Add comment"})).toHaveAttribute("aria-pressed", "false");
   } finally {
     await stopBrowserFixture(fixture);
   }
@@ -138,9 +137,9 @@ test("CMT-015-B CMT-015-F: touch and keyboard reach every tablet control, dismis
     await page.setViewportSize({width: 768, height: 900});
     await page.goto(regular(guide.links.review));
     const doc = documentIn(page);
-    const interact = page.getByRole("button", {name: "Interact mode"});
+    const comment = page.getByRole("button", {name: "Add comment"});
     const inspector = page.getByRole("button", {name: "Open inspector"});
-    await interact.tap();
+    await expect(comment).toHaveAttribute("aria-pressed", "false");
     await doc.getByText("Weather").tap();
     await expect(doc.getByText("Cloudy at noon")).toBeVisible();
     await doc.getByRole("button", {name: "Mark site"}).tap();
@@ -149,8 +148,7 @@ test("CMT-015-B CMT-015-F: touch and keyboard reach every tablet control, dismis
     await field.fill("Unsubmitted page state");
     const checkLayout = async (width: number): Promise<void> => {
       await page.setViewportSize({width, height: 880});
-      await expect(interact).toBeInViewport({ratio: 1});
-      await expect(page.getByRole("button", {name: "Annotate mode"})).toBeInViewport({ratio: 1});
+      await expect(comment).toBeInViewport({ratio: 1});
       await expect(page.getByRole("button", {name: "Share", exact: true})).toBeInViewport({ratio: 1});
       const title = page.getByRole("heading", {name: /North shore survey/u});
       expect((await title.boundingBox())?.width).toBeGreaterThan(70);
@@ -160,13 +158,13 @@ test("CMT-015-B CMT-015-F: touch and keyboard reach every tablet control, dismis
       await expect(close).toBeInViewport({ratio: 1});
       await expect(page.getByRole("tab", {name: /Comments/u})).toBeFocused();
       // An inert pane remains visible. Attempt to focus it behind the drawer.
-      await interact.focus();
+      await comment.focus();
       await expect(page.getByRole("tab", {name: /Comments/u})).toBeFocused();
       await page.keyboard.press("Escape");
       await expect(inspector).toBeFocused();
       await expect(field).toHaveValue("Unsubmitted page state");
       await expect(doc.getByRole("button", {name: "Marked"})).toBeVisible();
-      await expect(interact).toHaveAttribute("aria-pressed", "true");
+      await expect(comment).toHaveAttribute("aria-pressed", "false");
     };
     await checkLayout(768);
     await checkLayout(820);
@@ -182,7 +180,7 @@ test("CMT-015-B CMT-015-F: touch and keyboard reach every tablet control, dismis
     await page.keyboard.press("Escape");
     await expect(open).toBeFocused();
     await expect(field).toHaveValue("Unsubmitted page state");
-    await page.getByRole("button", {name: "Annotate mode"}).tap();
+    await page.getByRole("button", {name: "Add comment"}).tap();
     await doc.getByRole("heading", {name: "North shore"}).tap();
     const editor = page.getByRole("textbox", {name: "Comment on selection"});
     await editor.fill("Move this label");
@@ -193,7 +191,7 @@ test("CMT-015-B CMT-015-F: touch and keyboard reach every tablet control, dismis
     await expect(page.getByRole("button", {name: "Close inspector"})).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(inspector).toBeVisible();
-    await expect(page.getByRole("button", {name: "Annotate mode"})).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", {name: "Add comment"})).toHaveAttribute("aria-pressed", "true");
   } finally {
     await stopBrowserFixture(fixture);
   }
@@ -214,7 +212,7 @@ test("DRF-001-B CMT-015-F: Back closes a phone discussion without losing the rep
     await page.setViewportSize({width: 390, height: 844});
     await page.goto(guide.links.review);
     const doc = documentIn(page);
-    await page.getByRole("button", {name: "Annotate mode"}).tap();
+    await page.getByRole("button", {name: "Add comment"}).tap();
     await doc.locator("#dock").scrollIntoViewIfNeeded();
     const marker = doc.locator("button[data-plannotator-marker]");
     await expect(marker).toBeInViewport();
@@ -246,7 +244,7 @@ test("DRF-001-B CMT-015-F: Back closes a phone discussion without losing the rep
     await page.goBack();
     await expect(sheet).toBeHidden();
     await expect(page).toHaveURL(exact);
-    await expect(page.getByRole("button", {name: "Interact mode"})).toBeVisible();
+    await expect(page.getByRole("button", {name: "Add comment"})).toHaveAttribute("aria-pressed", "true");
     await expect.poll(offset).toBe(before);
     await page.getByRole("button", {name: /Comments 1 open/u}).tap();
     await expect(reply).toHaveValue("Keep the dock visible");
@@ -296,7 +294,6 @@ test("CMT-015-B: viewer controls stay readable over black, white and patterned p
         const bounds = await tools.boundingBox();
         return bounds === null ? -1 : Math.round(bounds.x + bounds.width / 2);
       }).toBe(width / 2);
-      await tools.getByRole("button", {name: "Interact mode"}).click();
       await tools.getByRole("button", {name: "Hide viewer controls"}).click();
       await expect(tools).toBeHidden();
       await expect(exit).toBeInViewport({ratio: 1});

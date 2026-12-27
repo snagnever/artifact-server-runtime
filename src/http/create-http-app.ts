@@ -109,6 +109,7 @@ import {
   type Principal,
 } from "../core/identity.js";
 import {
+  defaultReviewMode,
   accessSettings,
   agentBeaconStates,
   type AgentDispatchPage,
@@ -250,7 +251,7 @@ const commitUploadSchema = z.object({
       accessSetting: accessSettingSchema.default(accessSettings.accountRequired),
       kind: z.literal("new_artifact"),
       name: z.string().min(1).max(200),
-      reviewMode: z.enum(["annotate", "interact"]).default("annotate"),
+      reviewMode: z.enum(["annotate", "interact"]).default(defaultReviewMode),
       tags: artifactTagsSchema,
     }).strict(),
     z.object({
@@ -3813,11 +3814,10 @@ function publishResponse(
   published: PublishedVersion,
 ): PublishResponse {
   const artifactUrl = artifactBrowserUrl(requestUrl, published.artifact.id);
-  const reviewUrl = artifactReviewUrl(
+  const reviewUrl = artifactCurrentReviewUrl(
     requestUrl,
     published.artifact.projectId,
     published.artifact.id,
-    published.version.id,
   );
   const versionUrl = versionBrowserUrl(
     requestUrl,
@@ -3900,9 +3900,20 @@ function artifactDetailsResponse(
   contentDomain: string,
   details: ArtifactDetails,
 ) {
+  const current = artifactVersionResponse(requestUrl, contentDomain, details.current);
   return {
     artifact: details.artifact,
-    current: artifactVersionResponse(requestUrl, contentDomain, details.current),
+    current: {
+      ...current,
+      links: {
+        ...current.links,
+        review: artifactCurrentReviewUrl(
+          requestUrl,
+          details.artifact.projectId,
+          details.artifact.id,
+        ),
+      },
+    },
     links: {
       artifact: artifactBrowserUrl(requestUrl, details.artifact.id),
       management: new URL(

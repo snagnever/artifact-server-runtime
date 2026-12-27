@@ -80,7 +80,6 @@ test.describe("Native Markdown review", () => {
       await fixture.page.getByRole("tab", {name: "Preview", exact: true}).click();
       await expect(document.getByRole("heading", {name: "Native document"})).toBeVisible();
       await expect.poll(() => document.locator("html").evaluate((node) => getComputedStyle(node).colorScheme)).toBe("light");
-      await fixture.page.getByRole("button", {name: "Interact mode"}).click();
       await document.getByRole("link", {name: "Jump to title"}).click();
       await expect(document.getByRole("heading", {name: "Native document"})).toBeVisible();
       await expect.poll(() => document.locator("html").evaluate(() => window.location.hash)).toBe("#native-document");
@@ -230,7 +229,7 @@ test.describe("Native Markdown review", () => {
       const staged = await createStagedUpload(fixture.server, fixture.installation, "docs/readme.md", files);
       for (const response of await uploadEveryStagedFile(fixture.installation, staged.body, files)) expect(response.ok).toBe(true);
       const publication = (await commitStagedUpload(fixture.installation, staged.body, "markdown-preview-bundle", {
-        accessSetting: "account_required", kind: "new_artifact", name: "Markdown bundle",
+        accessSetting: "account_required", kind: "new_artifact", name: "Markdown bundle", reviewMode: "annotate",
       })).body;
       const next = (await publishVersion(fixture.server, fixture.installation, {
         artifactId: publication.artifact.id, content: "# New document\n\nNo previous feedback.\n",
@@ -274,7 +273,7 @@ test.describe("Native Markdown review", () => {
 
       // In Interact mode, a web link opens a new tab from Review and a link to
       // another file in this version selects that file.
-      await fixture.page.getByRole("button", {name: "Interact mode"}).click();
+      await fixture.page.getByRole("button", {name: "Add comment"}).click();
       const popup = fixture.page.waitForEvent("popup");
       await document.getByRole("link", {name: "Project site"}).click();
       const opened = await popup;
@@ -300,7 +299,7 @@ test.describe("Native Markdown review", () => {
       expect(bounds).not.toBeNull();
       expect((bounds?.x ?? -1) + (bounds?.width ?? 0)).toBeLessThanOrEqual(375);
       await sourceTab.click();
-      await expect(fixture.page.getByRole("button", {name: /Annotate mode|Interact mode/u})).toBeDisabled();
+      await expect(fixture.page.getByRole("button", {name: "Add comment"})).toBeDisabled();
     } finally { await stopBrowserFixture(fixture); }
   });
 

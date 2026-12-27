@@ -8,7 +8,7 @@ import {
   MutableClock,
   signInAdministrator,
 } from "../support/agent-dispatch.js";
-import {publishNew} from "../support/publishing.js";
+import {exactReviewLink, publishNew} from "../support/publishing.js";
 import {
   createTestInstallation,
   removeTestInstallation,
@@ -420,7 +420,7 @@ test("SND-001-B DSP-006-B: comment filters track held, canceled, failed and deli
       expect(response.status).toBe(200);
       return dispatchEnvelopeSchema.parse(await response.json()).dispatch;
     };
-    const url = new URL(body.links.review);
+    const url = new URL(exactReviewLink(body));
     url.searchParams.delete("view");
     await page.clock.install();
     await page.goto(url.href);
