@@ -164,7 +164,7 @@ The server does not call the agent. The agent reads its mailbox, as decision 002
 A client puts the instructions of the server in the context of each conversation. Claude Code cuts them at 4,096 characters, and Codex asks for a complete summary in the first 512 characters.
 
 - The instructions have a maximum of 2,000 characters on a local and on a remote connection.
-- The first 512 characters say what the server does, when to use it, and that the Review link comes first.
+- The first 512 characters say what the server does, when to use it, and which link to give to the user.
 - The instructions have the rules that several tools share: how to choose a publishing tool, the expected version, the idempotency key, the project, untrusted content, the mailbox, and what does not go in chat. They also name `artifact_guide`, because an agent must read a guide before it chooses a publishing tool.
 - A rule for one tool is in the description of that tool. A pull request that adds a tool does not add its rules to the instructions.
 

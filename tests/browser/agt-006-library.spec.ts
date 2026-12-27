@@ -1,5 +1,6 @@
 import {expect, test} from "@playwright/test";
 
+import {currentReviewLink} from "../support/publishing.js";
 import {
   type BrowserFixture,
   startBrowserFixture,
@@ -19,7 +20,7 @@ test("AGT-006: a person makes a folder, moves and pins an artifact, and filters 
   const {page} = fixture;
   const guide = await publishFiles(fixture, [htmlFile("index.html", "Guide")]);
   await publishFiles(fixture, [htmlFile("index.html", "Other")], {name: "Other"});
-  const url = new URL(guide.links.review);
+  const url = new URL(currentReviewLink(guide));
   url.searchParams.delete("view");
   await page.goto(url.href);
   const rail = page.getByRole("complementary", {name: "Artifact catalog"});

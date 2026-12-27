@@ -1,7 +1,7 @@
 import {expect, test} from "@playwright/test";
 
 import {ApiClient, issueApiKey, signInAdministrator} from "../support/agent-dispatch.js";
-import {exactReviewLink, publishNew} from "../support/publishing.js";
+import {currentReviewLink, exactReviewLink, publishNew} from "../support/publishing.js";
 import {startBrowserFixture, stopBrowserFixture} from "./browser-fixture.js";
 import {createThreadOverApi} from "./comment-api.js";
 import {htmlFile, publishFiles} from "./review-files-fixture.js";
@@ -201,7 +201,7 @@ test("ADM-007-B: the activity list separates same-name service accounts from the
     };
     await write(1);
     await write(2);
-    await page.goto(workspace(body.links.review));
+    await page.goto(workspace(currentReviewLink(body)));
     const comment = page.getByRole("article").filter({hasText: "Observation 1"});
     await comment.getByRole("button", {name: "Resolve", exact: true}).click();
     await expect(comment).toHaveCount(0);

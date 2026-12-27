@@ -17,7 +17,7 @@ The owner is the person who published the first version of the artifact. Artifac
 
 Use one of these methods:
 
-- In Review, select **Share**, then **Manage access**, then **Only me**. Check the version shown and save the change.
+- In Review, select **Share**, then **Only me** under **Who can open it**, then **Save**.
 - With MCP, call `artifact_set_visibility` with `accessSetting: "restricted"`.
 - With the HTTP API, send `PATCH /api/v1/artifacts/<id>/access` with `{"accessSetting": "restricted", "expectedCurrentVersionId": "<version>"}`.
 

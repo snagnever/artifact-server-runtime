@@ -6,7 +6,7 @@
 
 ## Outcome
 
-An HTML artifact opens ready for use. A reader selects **Comment** to comment on a part of the page, and Escape returns to use. An author can make an artifact open in Annotate instead, and a person can override the initial mode in a shared Review link.
+An HTML artifact opens ready for use. A reader selects **Comment** to comment on a part of the page, and Escape returns to use. An author can make an artifact open in Annotate instead, and a person can override the initial mode in a shared link.
 
 ## Artifact metadata
 

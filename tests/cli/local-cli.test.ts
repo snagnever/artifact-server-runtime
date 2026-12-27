@@ -206,12 +206,8 @@ describe("local Artifact Server CLI", () => {
         name: "report.pdf",
         tags: [],
       });
-      expect(Object.fromEntries(new URL(reportPublication.links.review).searchParams))
-        .toEqual({
-          artifact: reportPublication.artifact.id,
-          project: reportPublication.artifact.projectId,
-          view: "focus",
-        });
+      expect(new URL(reportPublication.links.review).pathname)
+        .toBe(`/artifacts/${reportPublication.artifact.id}`);
       expect(openedReport.headers.get("content-type")).toBe("application/pdf");
       expect(Buffer.from(await openedReport.arrayBuffer())).toEqual(reportBytes);
 

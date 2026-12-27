@@ -6,8 +6,9 @@ interface CopyFieldProps {
   readonly label: string;
   readonly value: string;
   readonly action?: string;
+  /** The browser already refused the clipboard, so select the value at once. */
+  readonly denied?: boolean;
   readonly format?: "line" | "prompt" | "code";
-  readonly primary?: boolean;
 }
 
 /** Copy a value that the page does not show, such as the link of one row in a list. */
@@ -44,13 +45,23 @@ export function CopyButton({label, value}: {readonly label: string; readonly val
   );
 }
 
+function selectValue(container: HTMLElement | null): void {
+  const field = container?.querySelector("input, textarea, code");
+  if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) {
+    field.focus();
+    field.select();
+  } else if (field instanceof HTMLElement) {
+    window.getSelection()?.selectAllChildren(field);
+  }
+}
+
 /** Keep the original value available for native copy, including on denial. */
 export function CopyField(props: CopyFieldProps) {
   return <CopyValue key={props.value} {...props} />;
 }
 
-function CopyValue({label, value, action, format = "line", primary = false}: CopyFieldProps) {
-  const [state, setState] = useState<"ready" | "copying" | "copied" | "blocked">("ready");
+function CopyValue({label, value, action, denied = false, format = "line"}: CopyFieldProps) {
+  const [state, setState] = useState<"ready" | "copying" | "copied" | "blocked">(denied ? "blocked" : "ready");
   const id = useId();
   const container = useRef<HTMLDivElement>(null);
 
@@ -60,6 +71,10 @@ function CopyValue({label, value, action, format = "line", primary = false}: Cop
     return () => clearTimeout(timer);
   }, [state]);
 
+  useEffect(() => {
+    if (denied) selectValue(container.current);
+  }, [denied]);
+
   const copy = async (): Promise<void> => {
     if (state === "copying") return;
     setState("copying");
@@ -68,13 +83,7 @@ function CopyValue({label, value, action, format = "line", primary = false}: Cop
       setState("copied");
     } catch {
       setState("blocked");
-      const field = container.current?.querySelector("input, textarea, code");
-      if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) {
-        field.focus();
-        field.select();
-      } else if (field instanceof HTMLElement) {
-        window.getSelection()?.selectAllChildren(field);
-      }
+      selectValue(container.current);
     }
   };
 
@@ -90,8 +99,7 @@ function CopyValue({label, value, action, format = "line", primary = false}: Cop
   const button = action ?? `${verb} ${label}`;
   const success = format === "prompt" ? "Prompt copied" : "Copied";
   const text = format === "code" ? "Copy" : action;
-  const buttonClass = primary ? "as-button as-button--primary"
-    : format === "code" ? "as-button as-button--secondary" : "as-icon-button";
+  const buttonClass = format === "code" ? "as-button as-button--secondary" : "as-icon-button";
   return (
     <div className="as-copy" data-format={format} ref={container}>
       {format === "code" ? (

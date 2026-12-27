@@ -6,7 +6,7 @@ import {
   MutableClock,
   signInAdministrator,
 } from "../support/agent-dispatch.js";
-import {publishNew} from "../support/publishing.js";
+import {currentReviewLink, publishNew} from "../support/publishing.js";
 import {
   createTestInstallation,
   removeTestInstallation,
@@ -290,7 +290,7 @@ test("PRS-006-B PRS-006-F: a touch or keyboard user can inspect presence and clo
       idempotencyKey: "presence-tap-keyboard",
     });
     await connectFakeAgent(fixture, {connectionKey: "touch-presence-coast", name: "coast"});
-    const url = new URL(body.links.review);
+    const url = new URL(currentReviewLink(body));
     url.searchParams.delete("view");
     await page.setViewportSize({width: 320, height: 680});
     await page.emulateMedia({forcedColors: "active", reducedMotion: "reduce"});

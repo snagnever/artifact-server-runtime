@@ -1,6 +1,7 @@
 import {expect, test} from "@playwright/test";
 import {z} from "zod";
 
+import {currentReviewLink} from "../support/publishing.js";
 import {
   type BrowserFixture,
   startBrowserFixture,
@@ -73,7 +74,7 @@ test("AGT-007: a page from a template works in Review and starts without the doc
     templateArtifactId: template.artifact.id,
   });
   const created = publishedSchema.parse(answer.structured);
-  const url = new URL(created.links.review);
+  const url = new URL(currentReviewLink(created));
   url.searchParams.delete("view");
   await page.goto(url.href);
   const copy = page.frameLocator(".as-artifact-frame").frameLocator("iframe");

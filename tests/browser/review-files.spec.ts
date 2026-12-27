@@ -1,6 +1,6 @@
 import {readFile} from "node:fs/promises";
 import {expect, test, type Download} from "@playwright/test";
-import {exactReviewLink} from "../support/publishing.js";
+import {currentReviewLink, exactReviewLink} from "../support/publishing.js";
 import {unzipSync} from "fflate";
 
 import {
@@ -33,7 +33,7 @@ test("CMT-021-B CMT-021-F PRV-001-B: the selected file and complete archive reta
     ];
     const release = await publishFiles(fixture, files);
     await localLogin(fixture);
-    const url = new URL(release.links.review);
+    const url = new URL(currentReviewLink(release));
     url.searchParams.delete("view");
     await page.goto(url.href);
     await page.getByRole("button", {name: "View files · index.html"}).click();
@@ -88,7 +88,7 @@ test("PRV-004-B PRV-004-F: keyboard file search distinguishes 500 nested paths a
       htmlFile("index.html", "Home"), htmlFile("birds/index.html", "Bird key"),
       ...Array.from({length: 498}, (_, i) => htmlFile(`areas/${i}/map.html`, `Zone ${i}`)),
     ]);
-    const url = new URL(release.links.review);
+    const url = new URL(currentReviewLink(release));
     url.searchParams.delete("view");
     await page.goto(url.href);
     await page.getByRole("tab", {name: "Files"}).click();

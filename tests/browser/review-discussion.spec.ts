@@ -1,6 +1,6 @@
 import {expect, test} from "@playwright/test";
 
-import {publishNew} from "../support/publishing.js";
+import {currentReviewLink, publishNew} from "../support/publishing.js";
 import {startBrowserFixture, stopBrowserFixture, type BrowserFixture} from "./browser-fixture.js";
 import {createReplyOverApi, createThreadOverApi} from "./comment-api.js";
 
@@ -21,7 +21,7 @@ async function publishDiscussion(fixture: BrowserFixture) {
   const second = await createThreadOverApi(fixture, {
     ...subject, body: "Add a date", idempotencyKey: "discussion-guide-date",
   });
-  const url = new URL(body.links.review);
+  const url = new URL(currentReviewLink(body));
   url.searchParams.delete("view");
   return {first, second, url: url.href, ...subject};
 }

@@ -4,7 +4,6 @@ import {selectableRoles} from "../core/artifact-data.js";
 import {accessSettings, type PublishedVersion} from "../core/model.js";
 import {
   artifactBrowserUrl,
-  artifactCurrentReviewUrl,
   versionBrowserUrl,
 } from "../http/artifact-http-links.js";
 
@@ -63,7 +62,11 @@ export const artifactStateSchema = z.object({
   version: versionRecordSchema,
 }).strict();
 export const publishedVersionSchema = artifactStateSchema.extend({
-  links: z.object({artifact: z.url(), review: z.url(), version: z.url()}).strict(),
+  links: z.object({
+    artifact: z.url().describe("The link to give to the user. With ?mode=annotate, it opens ready to comment for a signed-in person."),
+    review: z.url().describe("The same address as artifact."),
+    version: z.url().describe("The raw content of this version, for your own check."),
+  }).strict(),
   nextStep: z.string().optional().describe("What to do before you give the link to the user."),
 }).strict();
 
@@ -77,11 +80,7 @@ export function publishedVersionProjection(
     artifact: published.artifact,
     links: {
       artifact: artifactBrowserUrl(applicationUrl, published.artifact.id),
-      review: artifactCurrentReviewUrl(
-        applicationUrl,
-        published.version.projectId,
-        published.artifact.id,
-      ),
+      review: artifactBrowserUrl(applicationUrl, published.artifact.id),
       version: versionBrowserUrl(
         applicationUrl,
         contentDomain,
@@ -93,16 +92,15 @@ export function publishedVersionProjection(
   };
 }
 
-/** The links that a person needs after a publication. */
+/** The one link that a person needs after a publication. */
 export function publicationSummary(published: {
   readonly artifact: {readonly name: string};
-  readonly links: {readonly review: string; readonly version: string};
+  readonly links: {readonly artifact: string};
   readonly nextStep?: string;
 }): string {
   return [
     `Published ${JSON.stringify(published.artifact.name)}.`,
-    `Review and comment: ${published.links.review}`,
-    `Raw artifact: ${published.links.version}`,
+    `Link: ${published.links.artifact}`,
     ...(published.nextStep === undefined ? [] : [`Next step: ${published.nextStep}`]),
   ].join("\n");
 }

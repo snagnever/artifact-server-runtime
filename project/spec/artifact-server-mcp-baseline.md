@@ -140,9 +140,10 @@ The primary implementation uses the released MCP `2026-07-28` protocol and the o
 The server instructions have a maximum of 2,000 characters (`AGT-009`). The first 512 characters say what the server does, when to use it, and which link to give to the user. The rest has only the rules that several tools share. A rule for one tool is in the description of that tool. See [Server instructions](./agent-tools-spec.md#server-instructions).
 
 After a successful publication, the server instructs the agent to give the user
-`links.review` first. That durable URL opens the current version in the
-authenticated full-screen Review with comments available. The agent mentions
-`links.version` second when a raw content URL is useful and never puts a
+one link, `links.artifact`. That durable URL opens the current version, in
+full-screen Review with comments for a signed-in person who can see the artifact
+(`AUTH-045`). `links.review` has the same address. The agent gives
+`links.version` only if the user asks for the raw content, and never puts a
 credential-bearing content bootstrap URL in chat. HTTP, CLI, and MCP publication
 results use the same `review`, `artifact`, and `version` link names.
 
@@ -322,10 +323,10 @@ Start with a small, explicit tool surface:
 | `artifact_guide` | Return one short guide for the author of a page, or the list of guides. |
 | `palette_check` | Calculate the contrast and the difference of up to 12 colors on one background. |
 | `artifact_list` | Find artifacts the current principal may access, by name, tag, folder, or pin. |
-| `artifact_get` | Read artifact metadata, the current immutable version, its complete manifest, the full-screen Review link that follows the current version, its runtime declaration, and its use of the document quota. |
-| `artifact_open` | Return the full-screen Review link and raw content link for the selected artifact. The Review link follows the current version, or names the exact version when the call has one. The client opens them on the user's computer and prefers Review for human handoff. |
+| `artifact_get` | Read artifact metadata, the current immutable version, its complete manifest, the link of the artifact, its runtime declaration, and its use of the document quota. |
+| `artifact_open` | Return the link of the artifact, or the exact Review link when the call names a version, and the raw content link. The client opens them on the user's computer and prefers Review for human handoff. |
 | `artifact_create_upload` | Create an expiring upload handle, a direct-upload plan, and an upload grant for its file uploads. |
-| `artifact_commit_upload` | Verify the manifest and publish an immutable version. Return the review URL of the current version as the primary human handoff, plus stable and raw links. |
+| `artifact_commit_upload` | Verify the manifest and publish an immutable version. Return the link of the artifact for the user, plus the raw link. |
 | `artifact_publish_text` | Publish 1 to 50 text files with a total of at most 1 MiB as a new artifact or a new version, with the same result as `artifact_commit_upload`. |
 | `artifact_edit_text` | Change exact passages of one text file of the current version and publish the result as a new version. |
 | `artifact_read_file` | Read one file of one version in bounded parts, as text or as base64. |

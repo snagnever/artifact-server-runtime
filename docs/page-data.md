@@ -482,11 +482,11 @@ A person without an account can read a collection with `read` `public`:
 
 1. Declare the collection, for example `"news": {"read": "public", "write": "manager"}`.
 2. Give the artifact a public link.
-3. Share the artifact link, `/artifacts/:artifactId`. It opens the public viewer at `/view/:artifactId`.
+3. Share the artifact link, `/artifacts/:artifactId`. For a person without an account, it opens the public viewer at `/view/:artifactId`. A signed-in person gets the page in Review.
 
 In the viewer, a page can call `list`, `query`, `get`, and `watch` for `public` collections, and `files.list` and `files.url` if `files` has `read` `public`. `query` fails with `too_large` if the collection has more than about 4,000 documents or 4 MiB. `whoami` returns `{visitorId: null, manager: false}`, also for a signed-in person. Each other operation fails with `access_denied`, so show the controls that write only if `visitorId` is not `null`. Open links to other sites in a new tab with `target="_blank"`.
 
-If a part of the page needs a sign-in, the viewer shows the link **Open in Review**. Examples are a collection with `read` `member` and a collection that members can write. If no collection is `public`, the artifact link opens Review for a person who is signed in.
+If a part of the page needs a sign-in, the viewer shows the link **Open in Review**. Examples are a collection with `read` `member` and a collection that members can write. The artifact link always opens Review for a person who is signed in and can see the artifact.
 
 Everyone who has the link can read each document of a `public` collection. If you remove the public link, the viewer and its data stop.
 
@@ -498,7 +498,7 @@ A failed promise has an error with one of these codes in `code`:
 
 | Code | Cause |
 | --- | --- |
-| `consent_required` | The person did not allow the data. The person can change the answer in **Details**. In full screen, the person opens **More** and selects **Page permission**. |
+| `consent_required` | The person did not allow the data. The person can change the answer in **Details**. In the full-screen view, the person opens **More** and selects **Page permission**. |
 | `declined` | The person refused the confirmation, or refused the last 3 confirmations. |
 | `unavailable` | The page is not in Review or in the public viewer, the artifact has no declaration, the preview in Review opened another page, or the artifact is not available any more. |
 | `not_declared` | The declaration does not name the collection, the personal area, the capability, or the topic. |

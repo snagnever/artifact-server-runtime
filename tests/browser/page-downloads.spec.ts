@@ -113,12 +113,13 @@ test.describe("Files and panels of a page", () => {
       await expect(share).toHaveCount(0);
     };
     await click("Open share");
-    await expect(share.getByRole("heading", {name: "Link to this page"})).toBeVisible();
-    await expect(share.getByRole("button", {name: "Manage access"})).toHaveCount(0);
+    await expect(share.getByRole("button", {name: "Copy link"})).toBeVisible();
+    await expect(share.getByRole("combobox", {name: "Who can open it"})).toHaveCount(0);
     await closeShare();
     await click("Open people");
-    await expect(share.getByRole("heading", {name: "Artifact access"})).toBeVisible();
-    await closeShare();
+    await expect(share.getByRole("combobox", {name: "Who can open it"})).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(share).toHaveCount(0);
     await click("Open settings");
     await expect(result).toHaveText('6 "Error: invalid_request"');
 
@@ -126,7 +127,7 @@ test.describe("Files and panels of a page", () => {
     await page.getByRole("button", {name: "Full screen"}).click();
     const controls = page.getByRole("toolbar", {name: "Artifact viewer controls"});
     await expect(controls.getByRole("button", {name: /Comments/u})).toHaveCount(0);
-    await expect(controls.getByRole("button", {name: "Exit full screen"})).toBeVisible();
+    await expect(controls.getByRole("button", {name: "More"})).toBeVisible();
     await click("Open share");
     await expect(share).toBeVisible();
     await closeShare();

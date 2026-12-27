@@ -22,7 +22,7 @@ file, follow the server.
 4. Store initial documents with `data_batch`, if the page needs them. If they are
    JSON files on this machine, use `artifactserver data import <directory>
    --artifact <id> --collection <name>`.
-5. Give the user the review link. People vote, write, and read there after they
+5. Give the user the link, `links.artifact`. People vote, write, and read there after they
    allow the data.
 
 A new version keeps the declaration and the documents.

@@ -193,6 +193,7 @@ import {renderPageMessage} from "../mcp/page-message-text.js";
 import {
   artifactBrowserUrl,
   artifactCurrentReviewUrl,
+  artifactEntryUrl,
   artifactReviewUrl,
   contentBootstrapBrowserUrl,
   previewLeaseBrowserUrl,
@@ -3178,39 +3179,8 @@ export function createHttpApp(
     }, 201);
   });
 
-  app.get("/artifacts/:artifactId", async (context) => {
-    const artifactId = context.req.param("artifactId");
-    const principal = await findSessionPrincipal(context, dependencies);
-    const found = await runHttpApplicationEffect(
-      context,
-      dependencies,
-      ContentAccessService.use((contentAccess) =>
-        contentAccess.resolvePublicArtifact(artifactId).pipe(
-          Effect.map((current) => ({current, kind: "public"}) as const),
-          // Without a public link, only a signed-in person can open the
-          // artifact. A person who cannot see it gets the same answer as one
-          // without a session.
-          Effect.catchTag("ContentSessionRequired", (refused) =>
-            principal === null
-              ? Effect.fail(refused)
-              : contentAccess.resolveMemberArtifact({artifactId, principal}).pipe(
-                Effect.map((current) => ({current, kind: "member"}) as const),
-                Effect.catchTags({
-                  ArtifactNotFound: () => Effect.fail(refused),
-                  AuthorizationDenied: () => Effect.fail(refused),
-                  ProjectNotFound: () => Effect.fail(refused),
-                }),
-              )),
-        )
-      ),
-    );
-    return found.kind === "public"
-      ? redirectArtifactLink(context, dependencies, found.current)
-      : redirectWithoutStorage(
-        context,
-        currentReviewUrl(context, dependencies, found.current),
-      );
-  });
+  app.get("/artifacts/:artifactId", (context) =>
+    openArtifactLink(context, dependencies, context.req.param("artifactId")));
 
   app.notFound((context) =>
     context.json(
@@ -3346,6 +3316,78 @@ async function redirectArtifactLink(
   return redirectToPublicArtifact(context, dependencies, current);
 }
 
+/**
+ * Open the one address of an artifact. A signed-in person who can see it goes
+ * to Review. Each other person gets the page of a public artifact. If there is
+ * no page to show, a browser goes to Review, where the person can sign in, and
+ * each other client gets the error.
+ */
+async function openArtifactLink(
+  context: Context,
+  dependencies: HttpAppDependencies,
+  artifactId: string,
+): Promise<Response> {
+  const principal = await findSessionPrincipal(context, dependencies);
+  const target = artifactLinkTargetSchema.parse(context.req.query());
+  const inBrowser = opensPageInBrowser(context);
+  const found = await runHttpApplicationEffect(
+    context,
+    dependencies,
+    ContentAccessService.use((contentAccess) => {
+      const asVisitor = contentAccess.resolvePublicArtifact(artifactId).pipe(
+        Effect.map((current) => ({current, kind: "public"}) as const),
+        // The two answers are equal, so a browser without a session cannot
+        // find out whether the artifact exists.
+        Effect.catchTags({
+          ArtifactNotFound: (refused) => inBrowser
+            ? Effect.succeed({kind: "unavailable"} as const)
+            : Effect.fail(refused),
+          ContentSessionRequired: (refused) => inBrowser
+            ? Effect.succeed({kind: "unavailable"} as const)
+            : Effect.fail(refused),
+        }),
+      );
+      if (principal === null) return asVisitor;
+      return contentAccess.resolveMemberArtifact({artifactId, principal}).pipe(
+        Effect.map((current) => ({current, kind: "member"}) as const),
+        Effect.catchTags({
+          ArtifactNotFound: () => asVisitor,
+          AuthorizationDenied: () => asVisitor,
+          ProjectNotFound: () => asVisitor,
+        }),
+      );
+    }),
+  );
+  if (found.kind === "public") {
+    return redirectToPublicArtifact(context, dependencies, found.current, target.path);
+  }
+  const review = found.kind === "member"
+    ? currentReviewUrl(context, dependencies, found.current)
+    : artifactEntryUrl(responseApplicationUrl(context, dependencies), artifactId);
+  return redirectWithoutStorage(context, withLinkTarget(review, target));
+}
+
+/** The part of an artifact that its address opens. Review ignores each invalid value. */
+const artifactLinkTargetSchema = z.object({
+  mode: z.enum(["annotate", "interact"]).optional().catch(undefined),
+  path: z.string().min(1).optional().catch(undefined),
+});
+
+function withLinkTarget(
+  address: string,
+  {mode, path}: z.infer<typeof artifactLinkTargetSchema>,
+): string {
+  const url = new URL(address);
+  if (mode !== undefined) url.searchParams.set("mode", mode);
+  if (path !== undefined) url.searchParams.set("path", path);
+  return url.toString();
+}
+
+/** Whether a person opens this address in a browser. A script asks for another type. */
+function opensPageInBrowser(context: Context): boolean {
+  return context.req.header("accept")?.includes("text/html") ?? false;
+}
+
 /** The person of a valid session in the browser of this request, or null. */
 async function findSessionPrincipal(
   context: Context,
@@ -3406,10 +3448,11 @@ function redirectToPublicArtifact(
   context: Context,
   dependencies: HttpAppDependencies,
   current: PublicArtifact,
+  path?: string,
 ): Response {
   return redirectWithoutStorage(
     context,
-    publicArtifactUrl(context, dependencies, current),
+    publicArtifactUrl(context, dependencies, current, path),
   );
 }
 
@@ -3437,15 +3480,20 @@ function publicArtifactUrl(
   context: Context,
   dependencies: HttpAppDependencies,
   current: PublicArtifact,
+  path?: string,
 ): string {
   const applicationUrl = responseApplicationUrl(context, dependencies);
   const {artifact, version} = current;
-  return usesPublicViewer(current)
-    ? new URL(`/view/${artifact.id}`, applicationUrl).toString()
-    : versionBrowserUrl(
+  if (usesPublicViewer(current)) {
+    return new URL(`/view/${artifact.id}`, applicationUrl).toString();
+  }
+  return path === undefined
+    ? versionBrowserUrl(applicationUrl, dependencies.contentDomain, version.contentToken)
+    : versionFileBrowserUrl(
       applicationUrl,
       dependencies.contentDomain,
       version.contentToken,
+      path,
     );
 }
 
@@ -3818,11 +3866,6 @@ function publishResponse(
   published: PublishedVersion,
 ): PublishResponse {
   const artifactUrl = artifactBrowserUrl(requestUrl, published.artifact.id);
-  const reviewUrl = artifactCurrentReviewUrl(
-    requestUrl,
-    published.artifact.projectId,
-    published.artifact.id,
-  );
   const versionUrl = versionBrowserUrl(
     requestUrl,
     contentDomain,
@@ -3832,7 +3875,7 @@ function publishResponse(
     artifact: published.artifact,
     links: {
       artifact: artifactUrl,
-      review: reviewUrl,
+      review: artifactUrl,
       version: versionUrl,
     },
     replayed: published.replayed,
@@ -3911,11 +3954,7 @@ function artifactDetailsResponse(
       ...current,
       links: {
         ...current.links,
-        review: artifactCurrentReviewUrl(
-          requestUrl,
-          details.artifact.projectId,
-          details.artifact.id,
-        ),
+        review: artifactBrowserUrl(requestUrl, details.artifact.id),
       },
     },
     links: {

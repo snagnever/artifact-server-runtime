@@ -22,7 +22,7 @@ In clients that expose installed skills as slash commands:
 /artifact-server upload that HTML design doc
 ```
 
-The skill uses the CLI when the file is on your machine. It uses MCP when the content already exists in the agent or server. The skill returns the full-screen review link first.
+The skill uses the CLI when the file is on your machine. It uses MCP when the content already exists in the agent or server. The skill returns one link, which always opens the current version.
 
 ## Publish manually
 
@@ -45,7 +45,7 @@ HTML artifacts open in Review in Interact mode, so people can use the page right
 
 To change it later, use `artifact_set_review_mode` or `PATCH /api/v1/artifacts/<artifact-id>/review-mode`. Neither creates a version or changes stored files.
 
-To override the default for one visit, select **Share**, choose **Interact** or **Annotate** under **Open in**, then select **Copy link**. The link always opens the current version. **History** has a link for each saved version. You can also add `mode=interact` or `mode=annotate` to a Review URL. Reviewers can still switch modes. The mode changes where clicks go. Access, the preview sandbox and raw links stay the same.
+To override the default for one visit, select **Share**, open **Advanced**, select or clear **Open ready to comment**, then select **Copy link**. The link always opens the current version. **History** has a link for each saved version. You can also add `mode=interact` or `mode=annotate` to the link. Reviewers can still switch modes. The mode changes where clicks go. Access, the preview sandbox and raw links stay the same.
 
 ## Files already in an agent session
 

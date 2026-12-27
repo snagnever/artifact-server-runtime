@@ -84,4 +84,4 @@ Each function can fail or be refused. Show a message in the page for each error,
 - Show all content without an animation or a scroll event that must first occur.
 - Do not put credentials, private addresses, or personal data in the page. A public contact that the user gives you for the page is permitted. Each person with the link can read its source.
 - A new version replaces the page at the same artifact link, also in a page that a person uses now. Keep the `id` and the `name` of each field, because Review uses them to keep what the person typed. Do not publish a second artifact for a correction. Each comment stays with the version that it was made on, so read the comments before you publish.
-- The Review link of a publishing tool always opens the current version, so it stays correct after each new version.
+- The link of a page, `links.artifact`, always opens the current version, so it stays correct after each new version.
