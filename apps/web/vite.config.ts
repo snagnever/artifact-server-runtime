@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin, type ProxyOptions } from "vite";
 
 import {diagramSandboxPlugin} from "./diagram-sandbox-plugin.ts";
+import {pageFontsPlugin} from "./page-fonts-plugin.ts";
 import {pageRuntimePlugin} from "./page-runtime-plugin.ts";
 
 export default defineConfig({
@@ -30,7 +31,7 @@ export default defineConfig({
       },
     },
   },
-  plugins: [react(), tailwindcss(), documentRoutes(), diagramSandboxPlugin(), pageRuntimePlugin()],
+  plugins: [react(), tailwindcss(), documentRoutes(), diagramSandboxPlugin(), pageRuntimePlugin(), pageFontsPlugin()],
   resolve: {
     alias: {
       "@": new URL("./src", import.meta.url).pathname,

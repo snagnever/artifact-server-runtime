@@ -86,6 +86,8 @@ function assetMediaType(relativePath: string): string {
       return "image/png";
     case ".svg":
       return "image/svg+xml";
+    case ".txt":
+      return "text/plain; charset=utf-8";
     case ".webp":
       return "image/webp";
     case ".woff2":
