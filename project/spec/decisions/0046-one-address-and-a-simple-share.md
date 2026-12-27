@@ -67,3 +67,12 @@ button that shows it again stays visible.
 Added on December 27, 2026. The bar also has one icon for the theme, which stays in
 the **More** menu. An icon that hides the bar was tried and removed. In Review with its
 panels, a close icon goes back to the full-screen view.
+
+### On a narrow screen the bar is compact and leaves during a scroll
+
+Added on December 27, 2026. The bar had the full width of a phone and two lines on a
+screen of less than 298 px. It now shows only icons in one row of 188 px. The row is on
+the page, so it leaves while the person reads forward, and one button stays. The theme
+stays in the **More** menu. The number of comments stays visible when it is zero,
+because it also opens the resolved comments. One button with a menu for everything was
+the other option, but a comment then needs two taps.

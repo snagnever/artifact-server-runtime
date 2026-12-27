@@ -4390,15 +4390,26 @@ select:focus-visible {
   }
 }
 
-/* Keep the published page clear of controls on narrow screens. The comments
-   sheet shares the first grid row with the page and never covers the dock. */
+/* On narrow screens a compact bar covers a small part of the page, and leaves
+   while the person scrolls forward. With the comments open, the bar is below
+   the comments sheet, which never covers it. */
 @media (max-width: 68rem) {
   .as-app[data-focus-mode="true"] .as-preview-panel {
     grid-template-rows: minmax(0, 1fr) auto;
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /* The page keeps its size when the comments open. */
+  .as-app[data-focus-mode="true"] .as-preview-panel__body {
+    grid-row: 1 / -1;
+  }
+
   .as-preview-panel .as-focus-controls-dock[data-collapsed="false"] {
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    transition: none;
+  }
+
+  .as-preview-panel .as-focus-controls-dock[data-collapsed="false"][data-comments-open="true"] {
     bottom: auto;
     left: auto;
     width: 100%;
@@ -4410,22 +4421,23 @@ select:focus-visible {
     right: auto;
     top: auto;
     transform: none;
-    transition: none;
   }
 
   .as-focus-controls-dock .as-focus-controls {
+    border-radius: 16px;
+    gap: 2px;
+    padding: 4px;
+  }
+
+  .as-focus-controls-dock[data-comments-open="true"] .as-focus-controls {
     border-radius: 0;
     box-shadow: none;
-    flex-wrap: wrap;
-    gap: 4px;
-    justify-content: space-evenly;
-    margin-inline: auto;
-    max-width: 34rem;
+    justify-content: center;
     padding: 0;
   }
 
   .as-focus-controls .as-button {
-    border-radius: 8px;
+    border-radius: 12px;
     gap: 4px;
     min-height: 44px;
     min-width: 44px;
@@ -4433,8 +4445,18 @@ select:focus-visible {
   }
 
   .as-focus-controls .as-button svg {
-    height: 1.125rem;
-    width: 1.125rem;
+    height: 1.25rem;
+    width: 1.25rem;
+  }
+
+  /* The buttons keep their accessible names. The menu has the theme. */
+  .as-focus-controls .as-button__label,
+  .as-focus-controls .as-focus-controls__theme {
+    display: none;
+  }
+
+  .as-focus-controls__restore svg {
+    rotate: 180deg;
   }
 
   .as-preview-panel .as-focus-controls-dock[data-collapsed="true"] {
@@ -4472,6 +4494,7 @@ select:focus-visible {
   }
 
   .as-app[data-focus-mode="true"]:has(.as-focus-comments[data-open="true"] .as-selection) .as-preview-panel__body {
+    grid-row: 1;
     margin-bottom: var(--selection-height);
   }
 
@@ -4568,7 +4591,7 @@ select:focus-visible {
 
 @media (min-width: 35rem) and (max-width: 68rem) and (max-height: 23rem) {
   /* Leave two lines for writing and keep each toolbar action at 44px. */
-  .as-preview-panel .as-focus-controls-dock[data-collapsed="false"] {
+  .as-preview-panel .as-focus-controls-dock[data-collapsed="false"][data-comments-open="true"] {
     padding-block: 4px calc(4px + env(safe-area-inset-bottom));
   }
 
@@ -4649,17 +4672,17 @@ select:focus-visible {
   }
 }
 
-@container preview-panel (max-width: 26rem) {
-  .as-focus-controls__mode svg {
-    display: none;
+@media (max-width: 68rem) and (prefers-reduced-motion: no-preference) {
+  .as-focus-controls-dock[data-instant="false"][data-collapsed="false"][data-comments-open="false"] .as-focus-controls,
+  .as-focus-controls-dock[data-instant="false"][data-collapsed="true"] .as-focus-controls__restore {
+    animation: as-bar-enter 200ms cubic-bezier(.23, 1, .32, 1);
   }
 }
 
-@container preview-panel (max-width: 19rem) {
-  .as-focus-controls .as-focus-controls__mode,
-  .as-focus-controls .as-focus-controls__comments {
-    flex: 1 1 45%;
-    white-space: normal;
+@keyframes as-bar-enter {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
   }
 }
 

@@ -1,3 +1,5 @@
+import {pageScrollScript} from "@/review-frame/page-scroll";
+
 /**
  * Trusted presentation for the generated document. Colors come from the
  * viewer's host-theme tokens (`--background`, `--foreground`, ...), which the
@@ -115,7 +117,8 @@ th { font-weight: 650; background: var(--md-subtle); }
 }
 
 /**
- * The document's only script. The sandbox cannot open tabs or navigate away
+ * The script of the document. It also reports the scroll of the document, as
+ * the script of an HTML page does. The sandbox cannot open tabs or navigate away
  * usefully, so a plain click on an external or bundled-file link is handed to
  * the review frame, which validates it and asks Review to act. Clicks that the
  * annotation layer already claimed (Annotate mode) are left alone.
@@ -131,5 +134,6 @@ export function markdownDocumentScript(): string {
     const target = kind === "path" ? link.getAttribute("data-review-path") : link.href;
     parent.postMessage({kind, target, type: "as-document-link"}, "*");
   });
-})();`;
+})();
+${pageScrollScript()}`;
 }

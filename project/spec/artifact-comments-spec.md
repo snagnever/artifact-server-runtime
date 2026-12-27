@@ -308,6 +308,13 @@ comments, **Share**, and **More**. The **More** menu has the way back to the
 catalog, **All artifacts**. One icon repeats the choice of the theme from that
 menu. A person can hide the controls in the menu. One visible button then shows
 them again.
+On a screen of 68 rem or less the controls show only their icons, in one row that
+covers a small part of the page, and the theme is only in the menu. The controls
+leave while the person scrolls the page forward, and the same button takes their
+place. They return when the person scrolls back, reaches the start of the page, or
+selects the button. They stay for two seconds after the button, while the person
+comments, and while a menu of the controls is open. The page reports only the
+direction of its scroll, and a page cannot hide the button.
 Outside focus mode, two buttons open it: the close icon of the header, **Back to
 full screen**, and **Full screen** in the corner of the artifact. The state is URL-backed as `view=focus`. The link of an
 artifact and a selection in the catalog open the current version directly in this

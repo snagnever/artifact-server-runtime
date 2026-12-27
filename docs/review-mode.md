@@ -13,6 +13,7 @@ Open the link of an artifact, or select the artifact in the catalog. You see the
 - The half circle, sun, or moon changes the theme: **Auto**, **Light**, or **Dark**.
 - **More** has the download, the files, the version history, and **All artifacts**, which opens the catalog. If a page asked for your permission, **More** also has **Page permission**, where you can change your answer. **Hide this bar** leaves only a small button that shows the bar again.
 - Keep the pointer on a control for one second to read what it does.
+- On a narrow screen the bar shows only icons, and the theme is only in **More**. The bar leaves while you scroll forward, and a small button stays in the corner. Scroll back or select the button to show the bar again. The bar stays while you comment or have a menu open.
 - **Theme** in **More** has **Light**, **Dark**, and **Auto**, which follows your device. The choice applies to Review and to the page, and stays in your browser. The catalog and Settings have the same choice. A page that its author made with only one theme does not change.
 
 In Review with its panels, the × in the header (**Back to full screen**) and the **Full screen** button in the corner of the page both open the page without the panels.

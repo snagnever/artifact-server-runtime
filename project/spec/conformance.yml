@@ -2778,7 +2778,7 @@ requirements:
     source: {file: artifact-comments-spec.md, anchor: conformance-requirements-to-add}
     acceptance:
       behavior: {id: CMT-015-B, description: "Open one review route and observe no management shell, the exact artifact and version in one compact bar, the artifact receiving the remaining viewport, comments and version navigation opening only when requested, a share action, and the way back to the catalog in the menu of the focus-mode bar."}
-      failure: {id: CMT-015-F, description: "At a narrow viewport, opening comments or version navigation overlays the artifact instead of shrinking it, closing the surface restores the artifact, and focus mode always shows its bar or the button that restores the bar."}
+      failure: {id: CMT-015-F, description: "At a narrow viewport, opening comments or version navigation overlays the artifact instead of shrinking it, closing the surface restores the artifact, and focus mode always shows its bar or the button that restores the bar, also while a person scrolls the page."}
     deployments: *all
     status: implementing
     proof_gap: The local browser tests pass with the three controls of focus mode. No evidence for this contract is recorded, and live deployments have none.

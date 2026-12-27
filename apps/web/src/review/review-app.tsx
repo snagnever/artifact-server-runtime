@@ -56,6 +56,7 @@ import {
   type Session,
 } from "@/api/client";
 import {accessSettingLabel} from "@/lib/presentation";
+import {scrollReader} from "@/review-frame/page-scroll";
 import {fragmentSchema} from "@/review-frame/protocol";
 import {CatalogBrowser, InlineState} from "./review-catalog.tsx";
 import {useArtifactCatalog} from "./use-artifact-catalog.ts";
@@ -96,6 +97,7 @@ import {isInstalledWindow, useApplicationWindow} from "./use-application-window.
 import {useHiddenPanelButtons, usePageActions} from "./use-page-actions.ts";
 import {usePageReport} from "./use-page-report.ts";
 import {usePageData} from "./use-page-data.ts";
+import {useBarOnScroll} from "./use-bar-on-scroll.ts";
 import {phoneScreen, useReviewPanels} from "./use-review-panels.ts";
 import {useReviewResizablePanel} from "./use-review-resizable-panel.ts";
 import {resolveArtifactEntry} from "./artifact-entry.ts";
@@ -488,6 +490,7 @@ function ArtifactReview({
   const focusCommentsButtonRef = useRef<HTMLButtonElement>(null);
   const focusOptionsButtonRef = useRef<HTMLButtonElement>(null);
   const focusControlsRestoreRef = useRef<HTMLButtonElement>(null);
+  const focusBarRef = useRef<HTMLDivElement>(null);
   const activePath = selectedPath ?? selectedVersion?.manifest.entryPath ?? null;
   const editor = useSelectionEditor(
     session.principal.id, selectedArtifactId, selectedVersionId, activePath,
@@ -882,6 +885,16 @@ function ArtifactReview({
   // Markdown Source shows the original text, which has no annotation surface.
   const annotationPaused = previewKind === "markdown" && markdownSourceView;
   const canToggleMode = (previewKind === "html" || previewKind === "markdown") && canComment;
+  // An HTML page and a Markdown page report their scroll. Review reads the rest.
+  const [readScroll] = useState(scrollReader);
+  const scrollBar = useBarOnScroll({
+    bar: focusBarRef,
+    inUse: focusCommentsOpen || focusOptionsOpen
+      || (canToggleMode && htmlAnnotateModeActive && !annotationPaused),
+    pageKey: `${pageKey} ${selectedVersionId}`,
+  });
+  const barHidden = focusControlsCollapsed || scrollBar.away;
+  const showBarAgain = scrollBar.show;
   const download = reviewDownload(selectedVersion);
   const selectArtifact = useCallback((artifactId: string, versionId?: string): void => {
     setDetailError(null);
@@ -1327,9 +1340,9 @@ function ArtifactReview({
     } else {
       setFocusCommentsOpen(false);
     }
-    const trigger = focusControlsCollapsed ? focusControlsRestoreRef : focusCommentsButtonRef;
+    const trigger = barHidden ? focusControlsRestoreRef : focusCommentsButtonRef;
     trigger.current?.focus({preventScroll: true});
-  }, [focusControlsCollapsed]);
+  }, [barHidden]);
   const shortcuts = useReviewShortcuts((command) => {
     switch (command) {
       case "close":
@@ -1419,6 +1432,7 @@ function ArtifactReview({
     }
   };
   const showFocusControls = (): void => {
+    showBarAgain();
     setFocusControlsCollapsed(false);
     window.requestAnimationFrame(() => focusCommentsButtonRef.current?.focus({preventScroll: true}));
   };
@@ -1441,6 +1455,7 @@ function ArtifactReview({
       event.preventDefault();
       setFocusControlsInstant(true);
       setFocusControlsCollapsed(false);
+      showBarAgain();
       window.requestAnimationFrame(() => {
         focusCommentsButtonRef.current?.focus({preventScroll: true});
         window.requestAnimationFrame(() => setFocusControlsInstant(false));
@@ -1448,7 +1463,7 @@ function ArtifactReview({
     };
     window.addEventListener("keydown", revealFocusControls);
     return () => window.removeEventListener("keydown", revealFocusControls);
-  }, [focusMode]);
+  }, [focusMode, showBarAgain]);
   const returnHome = (event: ReactMouseEvent<HTMLAnchorElement>): void => {
     if (
       event.button !== 0
@@ -1698,15 +1713,16 @@ function ArtifactReview({
             <>
               <div
                 className="as-focus-controls-dock"
-                data-collapsed={focusControlsCollapsed}
+                data-collapsed={barHidden}
                 data-comments-open={focusCommentsOpen}
                 data-instant={focusControlsInstant}
               >
                 <div
-                  aria-hidden={focusControlsCollapsed}
+                  aria-hidden={barHidden}
                   aria-label="Artifact viewer controls"
                   className="as-focus-controls"
-                  inert={focusControlsCollapsed}
+                  inert={barHidden}
+                  ref={focusBarRef}
                   role="toolbar"
                 >
                   <div className="as-focus-controls__comment">
@@ -1737,7 +1753,7 @@ function ArtifactReview({
                     request={shareRequest}
                     triggerClassName="as-button as-focus-controls__button as-focus-controls__share"
                   />
-                  <ThemeToggle className="as-button as-focus-controls__icon" />
+                  <ThemeToggle className="as-button as-focus-controls__icon as-focus-controls__theme" />
                   <Popover.Root open={focusOptionsOpen} onOpenChange={setFocusOptionsOpen}>
                     <ReviewHint hint="More options">
                       <Popover.Trigger
@@ -1838,13 +1854,13 @@ function ArtifactReview({
                 </div>
                 <ReviewHint hint={"Show viewer controls (Command/Control + \\)"}>
                   <button
-                    aria-hidden={!focusControlsCollapsed}
+                    aria-hidden={!barHidden}
                     aria-keyshortcuts="Meta+\\ Control+\\"
                     aria-label="Show viewer controls"
                     className="as-focus-controls__restore"
                     onClick={showFocusControls}
                     ref={focusControlsRestoreRef}
-                    tabIndex={focusControlsCollapsed ? 0 : -1}
+                    tabIndex={barHidden ? 0 : -1}
                     type="button"
                   >
                     <HugeiconsIcon aria-hidden="true" icon={ArrowDown01Icon} strokeWidth={1.8} />
@@ -1975,6 +1991,10 @@ function ArtifactReview({
           <div
             className="as-preview-panel__body"
             data-preview-kind={previewKind}
+            onScrollCapture={(event) => {
+              const direction = readScroll(event.target);
+              if (direction !== null) scrollBar.onPageScroll(direction);
+            }}
             inert={phone && focusMode && focusCommentsOpen && editor.active === null}
           >
             {detailError === null || selectedVersion === null ? null : (
@@ -2029,6 +2049,7 @@ function ArtifactReview({
                 isLight={!theme.dark}
                 pageTheme={theme.choice}
                 onOpenRawArtifact={() => void openRawArtifact()}
+                onPageScroll={scrollBar.onPageScroll}
                 markdownSourceView={markdownSourceView}
                 onMarkdownSourceViewChange={setMarkdownSourceView}
                 onSelectPath={selectManifestPath}
