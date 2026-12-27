@@ -1223,6 +1223,28 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
       offset: 3,
       path: "copied.css",
     })).toMatchObject({content: "color", nextOffset: 8, size: 13});
+
+    // AGT-015: an upload with one file keeps the copied file of the target.
+    const kept = await publishVersion(first.baseUrl, identity.apiToken, {
+      artifactId: target.artifact.id,
+      content: "<h1>Kept</h1>",
+      expectedCurrentVersionId: copies[0]?.version.id ?? "",
+      idempotencyKey: "postgres-kept-files-01",
+      keepOtherFiles: true,
+    });
+    expect(kept.response.status).toBe(201);
+    expect(await call(second.baseUrl, "artifact_get", {artifactId: target.artifact.id}))
+      .toMatchObject({
+        current: {
+          manifest: {
+            entries: [
+              {path: "copied.css", sha256: textDigest("h1{color:red}")},
+              {path: "index.html", sha256: textDigest("<h1>Kept</h1>")},
+            ],
+          },
+          version: {number: 3},
+        },
+      });
   });
 
   test("external-storage foundation: a scoped identity adapter rejects a caller-selected installation", async () => {
@@ -3554,6 +3576,7 @@ async function publishVersion(
     readonly content: string;
     readonly expectedCurrentVersionId: string;
     readonly idempotencyKey: string;
+    readonly keepOtherFiles?: boolean;
     readonly projectId?: string;
   },
 ) {
@@ -3567,6 +3590,7 @@ async function publishVersion(
       body: JSON.stringify({target: {
         artifactId: input.artifactId,
         expectedCurrentVersionId: input.expectedCurrentVersionId,
+        keepOtherFiles: input.keepOtherFiles,
         kind: "new_version",
       }}),
       headers: mutationHeaders(token, input.idempotencyKey),

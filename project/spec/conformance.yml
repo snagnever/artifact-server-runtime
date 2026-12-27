@@ -5670,6 +5670,20 @@ requirements:
     depends_on: [AGT-001, AGT-002, AGT-010]
     evidence: []
 
+  - id: AGT-015
+    kind: behavior
+    behavior: A new version from an upload can keep the files that the upload does not name, and an agent can read and edit published source code as text.
+    owner: publishing
+    source: {file: agent-tools-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: AGT-015-B, description: "A page published from disk with the option keeps the script, the entry file, and the routing mode of the version before it, an exact retry returns the same version, and an agent reads and edits the script as text."}
+      failure: {id: AGT-015-F, description: "Without the option, the new version has only the files of the upload; a stale expected version, a directory without an entry file, and an incomplete upload create no version."}
+    deployments: *all
+    status: implementing
+    proof_gap: AGT-015-B and AGT-015-F pass on a local installation with SQLite. A version with kept files also passes on Postgres with two processes and on the local D1. Live deployments have no evidence.
+    depends_on: [AGT-001, AGT-002, AGT-003]
+    evidence: []
+
   - id: RTM-008
     kind: behavior
     behavior: A query filters, sorts, and pages the documents of one collection with the same result on SQLite, Postgres, and D1.

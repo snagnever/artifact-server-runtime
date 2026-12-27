@@ -298,11 +298,15 @@ describe("file publication client", () => {
       mediaTypeForPath("index.HTML"),
       mediaTypeForPath("document.pdf"),
       mediaTypeForPath("movie.mp4"),
+      mediaTypeForPath("generator/build.py"),
+      mediaTypeForPath("generator/build.ts"),
       mediaTypeForPath("unknown.custom"),
     ]).toEqual([
       "text/html; charset=utf-8",
       "application/pdf",
       "video/mp4",
+      "text/plain; charset=utf-8",
+      "text/plain; charset=utf-8",
       "application/octet-stream",
     ]);
   });

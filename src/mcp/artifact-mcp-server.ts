@@ -1632,6 +1632,9 @@ export function createArtifactMcpServer(
           z.object({
             artifactId: artifactIdSchema,
             expectedCurrentVersionId: expectedVersionSchema,
+            keepOtherFiles: z.boolean().default(false).describe(
+              "By default, the new version has only the files of the upload. Use true to replace or add some files: each other file, the entry file, and the routing mode stay the same.",
+            ),
             kind: z.literal("new_version"),
           }).strict(),
         ]),

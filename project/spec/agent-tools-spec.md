@@ -40,6 +40,17 @@ The server does not write file text, search text, or comment text to a log, a tr
 
 The server calculates the size and the SHA-256 fingerprint of each file. It stores the new bytes in the blob store and then commits the version through the same service as an upload. No staged upload exists for the version. A version from text and a version from an upload with the same files have the same manifest digest.
 
+## Keep files in an upload
+
+A new version from an upload has exactly the files of the upload. The target `new_version` of `artifact_commit_upload`, and of the HTTP commit, accepts `keepOtherFiles`. Its default is `false`, because a published directory is a complete result.
+
+- With `keepOtherFiles: true`, the new version keeps each file of `expectedCurrentVersionId` that the upload does not name. It also keeps the entry file and the routing mode of that version. The values of the upload plan have no effect.
+- The server does not copy bytes. It uses the stored files again.
+- An exact retry returns the original result, also after a later version.
+- `artifactserver publish --keep-other-files` sends the option. The command then accepts a directory without `index.html`, and refuses `--entry` and `--routing`.
+
+The CLI gives source code, such as `.py`, `.ts`, `.sh`, `.sql`, `.toml`, and `.yaml`, the media type `text/plain; charset=utf-8`. An agent can then read and edit it as text, and a browser shows it. The CLI gave `application/octet-stream` before this rule. A saved version keeps its media types, so publish such a file again to edit it.
+
 ## Edit text
 
 `artifact_edit_text` changes one text file of the current version. It accepts `artifactId`, `projectId`, `expectedCurrentVersionId`, `path`, `edits`, and `idempotencyKey`.
@@ -240,5 +251,6 @@ The colors in the guides `themes` and `charts` must pass this check. A test read
 | `AGT-012` | Publish the page guides as a skill over MCP. | PR 37 |
 | `AGT-013` | Give an agent a design language and a base style sheet. | After the plan |
 | `AGT-014` | Ask an agent to look at the page before it gives the link. | After the plan |
+| `AGT-015` | Keep the other files of a page in an upload, and publish source code as text. | After the plan |
 
 `artifact_capabilities` lists a tool only after its pull request adds it. An agent then does not plan with a tool that the server does not have.
