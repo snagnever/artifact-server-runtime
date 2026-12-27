@@ -12,7 +12,7 @@ const topics = artifactGuides.map(({topic}) => topic);
 const topicList = [
   "Read only the topics that you need:",
   ...artifactGuides.map(({readWhen, topic}) => `- ${topic}: ${readWhen}`),
-  "Order of priority: the request of the user, the design system of their project, then your own choices with these guides. Write the page in the language of the user.",
+  "Order of priority: the request of the user, the design system of their project, then the design language of these guides. Write the page in the language of the user.",
 ].join("\n");
 
 /** The complete text of one guide. */
@@ -28,7 +28,7 @@ export function registerArtifactGuideTool(context: ToolGroupContext): void {
     {
       title: "Read a page guide",
       description:
-        "Read a short guide before you write or restyle an HTML page. The topic pages says what a page can load and what Review blocks: localStorage, form submission, and requests to other sites do not work there. The topic libraries says how to use Google Fonts, and which script hosts and JavaScript libraries work. The topic design helps with colors, type, layout, and light and dark mode. The topic themes has six ready sets of colors, charts helps with the form and the colors of a chart, and diagrams helps with a drawing in SVG. The topic check says how to look at the page before you give its link. Without a topic, the result is the list of topics. The guides are for you; write the page in the language of the user.",
+        "Read a short guide before you write or restyle an HTML page. The topic pages says what a page can load and what Review blocks: localStorage, form submission, and requests to other sites do not work there. The topic libraries says how to use Google Fonts, and which script hosts and JavaScript libraries work. The topic design is the design language: principles, scales, and how to give a page a character from its subject. The topic layouts has the order of the content for each type of page, and the topic kit has a base style sheet to copy. For a new page, read pages, design, layouts, and kit, unless the project has its own design system, and then check: look at the page in a browser and correct it until it has no defects. The topic themes has six ready sets of colors and type, charts helps with the form and the colors of a chart, and diagrams helps with a drawing in SVG. Without a topic, the result is the list of topics. The guides are for you; write the page in the language of the user.",
       inputSchema: z.object({
         topic: z.enum(topics).optional()
           .describe("The guide to read. Leave it out for the list of topics."),
