@@ -1,6 +1,6 @@
 # Check: look at the page before you give the link
 
-Correct HTML can still look wrong. Look at the published version, because Review blocks some things that work on your computer.
+Correct HTML can still look wrong. The first version almost always has defects, so plan to look, correct, and look again. Look at the published version, because Review blocks some things that work on your computer.
 
 Test a page with data or capabilities before the publication. `artifactRuntime.bridge.test` in `artifact_capabilities` has a script that simulates the person, the documents, and the answers in your browser, and that blocks what Review blocks. With it, check the first visit, a refusal, a failure, and the change of another person.
 
@@ -8,10 +8,11 @@ Test a page with data or capabilities before the publication. `artifactRuntime.b
 
 1. Publish the page and open the Review link. If Review asks you to sign in, use `artifact_open` and open its `browserUrl`. The address works one time: keep the same browser context, or call `artifact_open` again. It opens the raw page, which does not have the limits of Review and has no stored data. Do not give this address to the user. `links.version` also needs a sign-in.
 2. Wait until the page is ready: wait for an element or a text of the page, not for a fixed time.
-3. Capture an image at these three settings, and look at each image:
+3. Capture an image at these settings, and look at each image:
    - 1280 px wide, light theme
    - 1280 px wide, dark theme
    - 400 px wide, one of the themes
+   - 1000 px wide, if the page has a panel beside a list
 4. Read the browser console. A blocked script, font, or image appears there. One 401 message of Review itself is normal without a session.
 5. Use each control one time: buttons, filters, tabs, and links to sections. Use the Tab key to reach them.
 6. For a page with data, check the first visit, the state without documents, and a stored change after you open the page again. If you cannot sign in to Review, use the local test for this step. The owner sees the page as a member does after **Details** > **View as member** in Review.
@@ -27,6 +28,10 @@ Look for these problems in the images:
 - an empty area where an image or a chart must be
 - labels of a chart or a diagram that touch each other
 - one part that is much heavier than the others without a reason
+- a first screen that does not give the answer or the main action
+- two elements that compete to be the loudest, or no loudest element
+- the same space between groups as inside a group
+- a page that could belong to a different subject if you change the words
 
 With Playwright, set the theme with `page.emulateMedia({colorScheme: "dark"})` and the width with `page.setViewportSize({width: 400, height: 800})`. In a script that finds elements, first look at the image or read the page, and then choose the selectors.
 
@@ -35,7 +40,7 @@ With Playwright, set the theme with `page.emulateMedia({colorScheme: "dark"})` a
 You cannot see the page, so check the source and say this to the user:
 
 1. Read the published file with `artifact_read_file`. Do not check your memory of it.
-2. Find each `src`, `href`, `url(`, `@import`, and `fetch(`. Each one must point to a file of the same version, or to a `data:` address.
+2. Find each `src`, `href`, `url(`, `@import`, and `fetch(`. Each one must point to a file of the same version, to a `data:` address, or, for a script, a style, or a font, to a host of the guide `libraries`.
 3. Check that no script uses `localStorage`, `alert`, `confirm`, `prompt`, or a form submission.
 4. Check that each color comes from a variable, and that the dark theme sets each variable.
 5. Check that each fixed width is smaller than 400 px or is in a container that scrolls.

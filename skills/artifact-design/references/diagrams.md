@@ -11,7 +11,7 @@ Write one sentence that the diagram must prove, such as "A failed payment return
 - Show what happens, not only the names of the parts. Boxes with names and lines without labels say very little.
 - Give each arrow a label with a verb or with the thing that moves: "sends order", "retries after 5 s".
 - Show the important exception: what happens after an error.
-- Use at most about nine boxes. Divide a larger system into an overview and details.
+- Use at most about nine boxes. Divide a larger system into an overview and details. If the reader must see all items, put them in rows by level, draw the lines between the levels, and make only the lines of the selected item strong.
 - Choose one direction, from left to right or from top to bottom. The usual path is straight, and the exceptions leave it.
 - Use one shape for one type of thing. Use the accent for one path or one part, and neutral colors for the others.
 - Use the names that the text and the code use.

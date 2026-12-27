@@ -22,6 +22,7 @@ import {
   retryKeySchema,
   tagSchema,
 } from "./artifact-tool-schemas.js";
+import {withPageCheck} from "./page-check-step.js";
 import type {ToolGroupContext} from "./tool-group.js";
 import {idempotentWriteAnnotations, toolResult} from "./tool-results.js";
 
@@ -95,7 +96,7 @@ export function registerArtifactTextTools(context: ToolGroupContext): void {
     },
     (input) => toolResult(async () => {
       const target = textPublicationTarget(input);
-      return publishedVersionProjection(
+      return withPageCheck(publishedVersionProjection(
         applicationUrl,
         contentDomain,
         await context.run(ArtifactTextService.use((texts) =>
@@ -110,7 +111,7 @@ export function registerArtifactTextTools(context: ToolGroupContext): void {
             target,
           })
         )),
-      );
+      ), "publish");
     }, publicationSummary),
   );
 
@@ -135,13 +136,13 @@ export function registerArtifactTextTools(context: ToolGroupContext): void {
       annotations: idempotentWriteAnnotations,
     },
     (input) => toolResult(async () =>
-      publishedVersionProjection(
+      withPageCheck(publishedVersionProjection(
         applicationUrl,
         contentDomain,
         await context.run(ArtifactTextService.use((texts) =>
           texts.editText({...input, principal})
         )),
-      ), publicationSummary),
+      ), "edit"), publicationSummary),
   );
 }
 

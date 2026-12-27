@@ -1,12 +1,12 @@
-# Themes: six ready sets of colors and type
+# Themes: six ready characters
 
-Use a theme when the user has no design system and the subject does not suggest its own colors. Take the theme that fits the readers, not the first one. You can change a value, but then check it again with `palette_check`.
+A theme answers the choices of the guide `design`: ground, accent, voice, and edge. Use a theme when the user has no design system and the subject does not suggest its own character. Take the theme that fits the readers, not the first one. You can change a value, but then check it again with `palette_check`.
 
 Each row has the values of the variables. `text`, `muted`, and `accent` have a contrast of at least 4.5:1 with `background` and with `surface`.
 
 ## Harbor
 
-Cool and plain. For reports, operations, and technical documents. Type: `system-ui` for all text; weight and size make the levels.
+Cool and plain. For reports, operations, and technical documents. Voice: Editorial for a report, Neutral for operations. Edge: 4 px.
 
 | Mode | background | surface | text | muted | accent | border |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -15,7 +15,7 @@ Cool and plain. For reports, operations, and technical documents. Type: `system-
 
 ## Orchard
 
-Fresh and calm. For a neighborhood, food, nature, and education. Type: `ui-rounded, system-ui` for headlines, `system-ui` for text.
+Fresh and calm. For a neighborhood, food, nature, and education. Voice: Warm. Edge: 10 px.
 
 | Mode | background | surface | text | muted | accent | border |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -24,7 +24,7 @@ Fresh and calm. For a neighborhood, food, nature, and education. Type: `ui-round
 
 ## Press
 
-Black on white with one red. For long texts, news, and opinions. Type: `ui-serif, Georgia, serif` for text and headlines, `system-ui` for tables and labels.
+Black on white with one red. For long texts, news, and opinions. Voice: Bookish, also for the text; `system-ui` for tables and labels. Edge: 0.
 
 | Mode | background | surface | text | muted | accent | border |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -33,7 +33,7 @@ Black on white with one red. For long texts, news, and opinions. Type: `ui-serif
 
 ## Plum
 
-Quiet with a strong accent. For culture, events, and invitations. Type: `ui-serif, Georgia, serif` for headlines, `system-ui` for text.
+Quiet with a strong accent. For culture, events, and invitations. Voice: Bookish. Edge: 0.
 
 | Mode | background | surface | text | muted | accent | border |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -42,7 +42,7 @@ Quiet with a strong accent. For culture, events, and invitations. Type: `ui-seri
 
 ## Signal
 
-Direct, with yellow blocks. For public notices, instructions, and safety. Type: `system-ui` in heavy weights, large sizes. Use `#ffcc33` as the background of one important block, with the text `#1d1a10` in both modes.
+Direct, with yellow blocks. For public notices, instructions, and safety. Voice: Signage, in large sizes. Edge: 0. Use `#ffcc33` as the background of one important block, with the text `#1d1a10` in both modes.
 
 | Mode | background | surface | text | muted | accent | border |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -51,7 +51,7 @@ Direct, with yellow blocks. For public notices, instructions, and safety. Type: 
 
 ## Lagoon
 
-Clean and light. For a product, health, and travel. Type: `system-ui` for all text, with `ui-monospace` for codes and measurements.
+Clean and light. For a product, health, and travel. Voice: Neutral, with `ui-monospace` for codes and measurements. Edge: 10 px.
 
 | Mode | background | surface | text | muted | accent | border |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -74,6 +74,6 @@ Clean and light. For a product, health, and travel. Type: `system-ui` for all te
 }
 ```
 
-On a button with the color `accent`, write the text in `background`. For the colors of a chart, read the guide `charts`. A theme gives no layout and no idea: make them for the subject, as the guide `design` says.
+On a button with the color `accent`, write the text in `background`. For the colors of a chart, read the guide `charts`. The state colors of the guide `kit` are readable on all six themes. A theme gives no signature: make it for the subject, as the guide `design` says.
 
 Source: the format of a named theme with colors, type, and use comes from theme-factory in github.com/anthropics/skills, Apache License 2.0. The themes are new.

@@ -64,6 +64,7 @@ export const artifactStateSchema = z.object({
 }).strict();
 export const publishedVersionSchema = artifactStateSchema.extend({
   links: z.object({artifact: z.url(), review: z.url(), version: z.url()}).strict(),
+  nextStep: z.string().optional().describe("What to do before you give the link to the user."),
 }).strict();
 
 /** The result of each tool that publishes a version. */
@@ -97,10 +98,12 @@ export function publishedVersionProjection(
 export function publicationSummary(published: {
   readonly artifact: {readonly name: string};
   readonly links: {readonly review: string; readonly version: string};
+  readonly nextStep?: string;
 }): string {
   return [
     `Published ${JSON.stringify(published.artifact.name)}.`,
     `Review and comment: ${published.links.review}`,
     `Raw artifact: ${published.links.version}`,
+    ...(published.nextStep === undefined ? [] : [`Next step: ${published.nextStep}`]),
   ].join("\n");
 }
