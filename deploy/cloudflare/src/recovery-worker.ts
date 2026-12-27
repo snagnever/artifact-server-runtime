@@ -15,6 +15,7 @@ import {
   checkIntegrityCatalog,
 } from "../../../src/lifecycle/integrity-check.js";
 import {createR2ObjectStorageAdapters} from "./r2-object-storage.js";
+import {generatorFileQuery} from "../../../src/storage/generator-schema.js";
 import {requiredD1SchemaVersion} from "./d1-migrations.js";
 import {readStateDigest} from "./recovery-state.js";
 
@@ -167,7 +168,15 @@ async function inspectInstallation(environment: RecoveryEnvironment) {
 async function readIntegrityCatalog(
   database: D1Database,
 ): Promise<IntegrityCatalog> {
-  const [artifacts, versions, entries, files, projects, projectReferences] =
+  const [
+    artifacts,
+    versions,
+    entries,
+    files,
+    generatorFiles,
+    projects,
+    projectReferences,
+  ] =
     await Promise.all([
       database.prepare(`
         SELECT id, project_id AS projectId,
@@ -190,6 +199,7 @@ async function readIntegrityCatalog(
         FROM artifact_files WHERE upload_expires_at IS NULL
         ORDER BY artifact_id, file_id
       `).all<UploadedFileRow>(),
+      database.prepare(generatorFileQuery).all<UploadedFileRow>(),
       database.prepare("SELECT id FROM projects ORDER BY id").all<ProjectRow>(),
       database.prepare(`
         SELECT 'action' AS kind, id, project_id AS projectId,
@@ -213,7 +223,7 @@ async function readIntegrityCatalog(
   return {
     artifacts: artifacts.results,
     entries: entries.results,
-    files: files.results,
+    files: [...files.results, ...generatorFiles.results],
     projects: projects.results,
     projectReferences: projectReferences.results,
     versions: versions.results,

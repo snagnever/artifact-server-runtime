@@ -1,9 +1,9 @@
-# 0048: The question of a page is short, and its details are one step away
+# 0049: The question of a page is short, and its details are one step away
 
 **Status:** Accepted
 **Date:** December 27, 2026
 
-Adds ADM-010. Extends [decision 0047](./0047-technical-items-in-advanced.md). The
+Adds ADM-010. Extends [decision 0048](./0048-technical-items-in-advanced.md). The
 contract is in the
 [administration spec](../single-application-administration-spec.md#plain-words).
 

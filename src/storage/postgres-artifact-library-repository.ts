@@ -21,6 +21,7 @@ import type {
 } from "../core/artifact-template.js";
 import {type ArtifactActionKind, artifactActionKinds} from "../core/model.js";
 import type {DesignSystem, SetDesignSystem} from "../core/design-system.js";
+import type {SavedGenerator, SaveGenerator} from "../core/generator.js";
 import type {PageReport, SavePageReport} from "../core/page-report.js";
 import type {RestrictedArtifactScope} from "../core/ports.js";
 import {
@@ -37,13 +38,14 @@ import {
 import {designSystemRowSchema} from "./design-system-statements.js";
 import {pageReportFrom} from "./page-report-statements.js";
 import type {PostgresDatabase} from "./postgres-database.js";
+import {generatorFrom, generatorValues} from "./generator-statements.js";
 import {restrictedScopeParameters} from "./restricted-access-storage.js";
 
 type FolderAction = "create" | "delete" | "rename";
 
 /**
- * Stores folders, pins, templates, page reports, and design systems in one trusted installation of a shared Postgres
- * database.
+ * Stores folders, pins, templates, page reports, design systems, and generators in one
+ * trusted installation of a shared Postgres database.
  *
  * The changes to the folders of one project run one after another, and so do
  * the changes to the pins of one person. The limits then also hold for several
@@ -348,6 +350,77 @@ export class PostgresArtifactLibraryRepository
         versionId,
         JSON.stringify(errors),
         openedAt,
+      ],
+    );
+    return saved.length === 1;
+  }
+
+  async deleteGenerators(projectId: string, artifactId: string): Promise<number> {
+    const deleted = await this.#query(
+      `DELETE FROM artifact_generators AS generator
+       USING artifacts AS artifact
+       WHERE generator.installation_id = $1 AND generator.artifact_id = $2
+         AND artifact.installation_id = generator.installation_id
+         AND artifact.id = generator.artifact_id
+         AND artifact.project_id = $3 AND artifact.deleted_at IS NULL
+       RETURNING generator.version_id`,
+      [this.#installationId, artifactId, projectId],
+    );
+    return deleted.length;
+  }
+
+  async findGenerator(
+    artifactId: string,
+    versionId: string,
+  ): Promise<SavedGenerator | null> {
+    return generatorFrom(await this.#query(
+      `SELECT generator.command, generator.entry_path AS "entryPath",
+         generator.files_json AS "filesJson", generator.saved_at AS "savedAt",
+         generator.warnings_json AS "warningsJson",
+         saved.id AS "versionId", saved.number AS "versionNumber"
+       FROM versions AS requested
+       JOIN versions AS saved
+         ON saved.installation_id = requested.installation_id
+         AND saved.artifact_id = requested.artifact_id
+         AND saved.number <= requested.number
+       JOIN artifact_generators AS generator
+         ON generator.installation_id = saved.installation_id
+         AND generator.artifact_id = saved.artifact_id
+         AND generator.version_id = saved.id
+       WHERE requested.installation_id = $1 AND requested.artifact_id = $2
+         AND requested.id = $3
+       ORDER BY saved.number DESC
+       LIMIT 1`,
+      [this.#installationId, artifactId, versionId],
+    ));
+  }
+
+  async saveGenerator(command: SaveGenerator): Promise<boolean> {
+    const saved = await this.#query(
+      `INSERT INTO artifact_generators (
+         installation_id, artifact_id, version_id, entry_path, command,
+         files_json, warnings_json, saved_at
+       )
+       SELECT artifact.installation_id, artifact.id, artifact.current_version_id,
+         $5::text, $6::text, $7::text, $8::text, $9::text
+       FROM artifacts AS artifact
+       WHERE artifact.installation_id = $1 AND artifact.project_id = $2
+         AND artifact.id = $3 AND artifact.current_version_id = $4
+         AND artifact.deleted_at IS NULL
+       FOR SHARE
+       ON CONFLICT (installation_id, artifact_id, version_id) DO UPDATE SET
+         entry_path = excluded.entry_path,
+         command = excluded.command,
+         files_json = excluded.files_json,
+         warnings_json = excluded.warnings_json,
+         saved_at = excluded.saved_at
+       RETURNING artifact_id`,
+      [
+        this.#installationId,
+        command.projectId,
+        command.artifactId,
+        command.versionId,
+        ...generatorValues(command),
       ],
     );
     return saved.length === 1;

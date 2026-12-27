@@ -3224,6 +3224,8 @@ export function createD1ArtifactRepository(
             .bind(command.artifactId),
           database.prepare("DELETE FROM project_design_systems WHERE artifact_id = ?")
             .bind(command.artifactId),
+          database.prepare("DELETE FROM artifact_generators WHERE artifact_id = ?")
+            .bind(command.artifactId),
           database.prepare("DELETE FROM comment_watches WHERE artifact_id = ?")
             .bind(command.artifactId),
           database.prepare("DELETE FROM artifact_origins WHERE artifact_id = ?")

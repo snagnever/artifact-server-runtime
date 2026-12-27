@@ -121,6 +121,25 @@ Use the upload plan for a file that already exists on disk, for a binary file, a
 
 `artifact_copy_files` uses the stored bytes again, so it also works for images and large files. The target keeps its other files. A target path that exists fails with `FILE_ALREADY_EXISTS`, unless the call has `replace: true`. The caller needs `artifact:read` for the source and `artifact:publish:any` for the target.
 
+### Keep the script that creates a page
+
+Save the script of a page with its data and images, so that another agent can create the page again:
+
+| Tool | Use |
+| --- | --- |
+| `artifact_generator_save` | Save up to 50 files for the current version, with the command that starts the script. |
+| `artifact_generator_get` | Read the list of the files, who saved each one, and its SHA-256 fingerprint. |
+| `artifact_generator_read_file` | Read one file in parts. |
+| `artifact_generator_delete` | Delete the files for all versions. |
+
+The files are private. Only a person or a key that can publish a version of the artifact reads them. A public link and a download of the page never contain them. A later version keeps them, and `savedForThisVersion` is then `false`.
+
+Send small text in `files`. For an image, call `artifact_create_upload`, upload the bytes, and send the `uploadId` to `artifact_generator_save`. The limits are 1 MiB for a text file, 5 MiB for an image, and 10 MiB in total.
+
+The server refuses known forms of passwords and keys, hidden files such as `.env`, and other file types. It returns a warning for a private path such as `/Users/ana` and for a possible credential. These checks do not find each secret, and they do not prove that a script is safe. The server never runs the files. Read a script before you run it, and be careful with a script of another person.
+
+A key needs `artifact:read` and `artifact:publish:any`. On disk, use [`artifactserver generator`](./cli.md#keep-the-script-that-creates-a-page).
+
 ### Find and organize artifacts
 
 `artifact_list` accepts these filters. All filters apply together, before pagination:
@@ -293,6 +312,7 @@ of the artifact, and so is `artifact_open.reviewUrl` without `versionId`. With
 | Comment notices | `artifact_watch`, `artifact_unwatch`; `dispatch_inbox` returns the notices |
 | Artifacts | `artifact_list`, `artifact_get`, `artifact_open`, `artifact_version_list`, `artifact_diff` |
 | Publication | `artifact_create_upload`, `artifact_commit_upload`, `artifact_publish_text`, `artifact_edit_text`, `artifact_copy_files` |
+| Generator of a page | `artifact_generator_save`, `artifact_generator_get`, `artifact_generator_read_file`, `artifact_generator_delete` |
 | Management | `artifact_set_visibility`, `artifact_set_tags`, `artifact_set_folder`, `artifact_set_pinned`, `artifact_set_review_mode`, `artifact_set_runtime`, `artifact_restore_version`, `artifact_delete` |
 | Documents | `data_list`, `data_get`, `data_query`, `data_write`, `data_batch`, `data_replace_text`, `data_delete`, `data_rules`, `data_usage`, `data_whoami`, `data_profiles` |
 | Uploaded files | `file_upload`, `file_list`, `file_read`, `file_copy`, `file_delete` |

@@ -22,6 +22,7 @@ import type {PageMessageService} from "./page-messages.js";
 import type {PagePublicationService} from "./page-publication.js";
 import type {PageQuestionService} from "./page-questions.js";
 import type {DesignSystemService} from "./design-systems.js";
+import type {GeneratorService} from "./generators.js";
 import type {PageReportService} from "./page-reports.js";
 import type {ProjectFileService} from "./project-files.js";
 import type {ArtifactRuntimeService} from "./artifact-runtime.js";
@@ -51,6 +52,7 @@ export type ApplicationServices =
   | PagePublicationService
   | PageQuestionService
   | DesignSystemService
+  | GeneratorService
   | PageReportService
   | ProjectFileService
   | PagePresenceService
