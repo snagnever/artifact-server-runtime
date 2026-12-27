@@ -150,10 +150,13 @@ interface ArtifactVisibilityOperations {
     projectId: string,
     artifactId: string,
   ) => Effect.Effect<VisibleArtifact, GateFailure>;
-  /** Read the current version of one artifact the principal may see. */
+  /**
+   * Read the current version of one artifact the principal may see. Without a
+   * project, the ID alone finds the artifact.
+   */
   readonly requireCurrentVersion: (
     principal: Principal,
-    projectId: string,
+    projectId: string | null,
     artifactId: string,
   ) => Effect.Effect<VisiblePublishedVersion, GateFailure>;
   /**
@@ -271,7 +274,7 @@ function makeArtifactVisibilityService(
 
   const requireCurrentVersion = Effect.fn(
     "ArtifactVisibilityService.requireCurrentVersion",
-  )(function*(principal: Principal, projectId: string, artifactId: string) {
+  )(function*(principal: Principal, projectId: string | null, artifactId: string) {
     const current = yield* repository.findCurrentVersion(projectId, artifactId);
     const artifact = yield* admit(principal, current?.artifact ?? null);
     if (current === null) return yield* notFound();

@@ -152,7 +152,9 @@ test("AUTH-004-B AUTH-004-F CMT-017-F: access follows the release, recovers a re
     const save = share.getByRole("button", {name: /Save access for/u});
     const latest = share.getByRole("textbox", {name: "latest link"});
     await expect(share.getByText(/only while the release is public/u)).toBeVisible();
-    expect((await page.request.get(await latest.inputValue())).status()).toBe(401);
+    expect((await fetch(await latest.inputValue())).status).toBe(401);
+    // The person of the page can still open it, in Review.
+    expect((await page.request.get(await latest.inputValue())).url()).toContain("/review?");
     await manage.click();
     await expect(share.getByText(/You’re viewing v1/u)).toBeVisible();
     await expect(share.getByRole("heading", {name: "Current release · v2"})).toBeVisible();
@@ -243,7 +245,7 @@ test("CMT-017-B CMT-017-F: keyboard focus stays in Share until the user closes i
     await page.keyboard.press("Escape");
     await expect(share).toHaveCount(0);
     await expect(trigger).toBeFocused();
-    expect((await page.request.get(body.links.artifact)).status()).toBe(401);
+    expect((await fetch(body.links.artifact)).status).toBe(401);
 
     await trigger.press("Enter");
     await close.press("Enter");
