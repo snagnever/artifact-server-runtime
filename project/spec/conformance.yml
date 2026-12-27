@@ -3126,6 +3126,34 @@ requirements:
     depends_on: [ADM-006, ADM-009]
     evidence: []
 
+  - id: ADM-012
+    kind: behavior
+    behavior: The server counts the views, people, and reuses of an artifact without its owner, and the views of its public link as a separate total, and shows the numbers and the names of the members to its managers.
+    owner: web-application
+    source: {file: single-application-administration-spec.md, anchor: statistics}
+    acceptance:
+      behavior: {id: ADM-012-B, description: "Open an artifact as a different member and its public link without an account, then open Details as the owner and observe one view, one person with the name, and one public link view; the member reads that the owner can see the visit."}
+      failure: {id: ADM-012-F, description: "A visit of the owner, of the server's owner to an artifact of the local agent, of an API key, and a preview, prefetch, or frame of the public link add nothing; and a member who does not manage the artifact gets no numbers from the API or from artifact_get."}
+    deployments: *all
+    status: implementing
+    proof_gap: Local tests prove the counts in the API, in MCP, and in Chromium, and one storage contract runs on SQLite, Postgres, and D1. Durable evidence and team-deployment runs remain unrecorded.
+    depends_on: [ADM-009]
+    evidence: []
+
+  - id: ADM-013
+    kind: behavior
+    behavior: An administrator sees the numbers of all used artifacts in Settings, downloads them as CSV, and can hide from the owners who opened their artifacts.
+    owner: web-application
+    source: {file: single-application-administration-spec.md, anchor: statistics}
+    acceptance:
+      behavior: {id: ADM-013-B, description: "Open Statistics in Settings as an administrator, observe one row for each used artifact without names, download the CSV file, turn the names off, and observe in Details that the numbers stay and the names are absent."}
+      failure: {id: ADM-013-F, description: "A member and an API key cannot read the list or change the setting, an invalid setting changes nothing, and visits count while the names are hidden."}
+    deployments: *all
+    status: implementing
+    proof_gap: Local API tests and local Chromium tests prove the list, the file, and the setting. Durable evidence and team-deployment runs remain unrecorded.
+    depends_on: [ADM-012]
+    evidence: []
+
   - id: DSP-001
     kind: behavior
     behavior: An agent registers itself with one upsert on its connection key within its own principal, listing derives whether it is connected from its claim polling, and a stale agent row is removed without touching dispatch history.

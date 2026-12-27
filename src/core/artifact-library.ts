@@ -1,3 +1,4 @@
+import type {ArtifactStatisticsRepository} from "./artifact-statistics.js";
 import type {ArtifactTemplateRepository} from "./artifact-template.js";
 import type {DesignSystemRepository} from "./design-system.js";
 import type {GeneratorRepository} from "./generator.js";
@@ -91,10 +92,11 @@ export type FolderNameOutcome =
 
 /**
  * Persistent capabilities required by the library, templates, page reports, design systems,
- * and generators.
+ * generators, and statistics.
  */
 export interface ArtifactLibraryRepository
   extends
+    ArtifactStatisticsRepository,
     ArtifactTemplateRepository,
     DesignSystemRepository,
     GeneratorRepository,

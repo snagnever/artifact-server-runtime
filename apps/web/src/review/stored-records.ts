@@ -1,5 +1,6 @@
 import {z} from "zod";
 
+import {csvFile, csvText} from "../lib/csv-file.ts";
 import {visibleText} from "../lib/visible-text.ts";
 import type {DocumentValue, JsonValue, PageDocument} from "../page-runtime/protocol.ts";
 
@@ -45,14 +46,9 @@ export function numberAuthors(
   return numbers;
 }
 
-// A spreadsheet runs a text that starts with one of these characters as a
-// formula, and another person can have written the text.
-const formulaStart = /^[=+\-@\t\r]/u;
-
-function csvCell(value: JsonValue | undefined): string {
+function csvValue(value: JsonValue | undefined): string {
   const text = valueText(value);
-  const safe = !numberSchema.safeParse(value).success && formulaStart.test(text) ? `'${text}` : text;
-  return /[",\r\n]/u.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
+  return numberSchema.safeParse(value).success ? text : csvText(text);
 }
 
 /** Write the records as a table that a spreadsheet opens. */
@@ -68,8 +64,7 @@ export function recordsAsCsv(
       id, author, names.get(author), createdAt, updatedAt,
     ]),
   ];
-  // Excel reads the file as UTF-8 only with this mark.
-  return `\uFEFF${rows.map((row) => `${row.map(csvCell).join(",")}\r\n`).join("")}`;
+  return csvFile(rows.map((row) => row.map(csvValue)));
 }
 
 /** Write the records with their exact values. */

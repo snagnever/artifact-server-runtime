@@ -86,6 +86,7 @@ import {ReviewKeyboardShortcuts, SingleKeyShortcuts, useReviewShortcuts} from ".
 import {isInstalledWindow, useApplicationWindow} from "./use-application-window.ts";
 import {useHiddenPanelButtons, usePageActions} from "./use-page-actions.ts";
 import {usePageReport} from "./use-page-report.ts";
+import {useRecordedView} from "./use-recorded-view.ts";
 import {usePageData} from "./use-page-data.ts";
 import {useBarOnScroll} from "./use-bar-on-scroll.ts";
 import {phoneScreen, useReviewPanels} from "./use-review-panels.ts";
@@ -545,6 +546,7 @@ function ArtifactReview({
     reports: managesPage && selectedVersionId === currentVersionId,
     versionId: selectedVersionId,
   });
+  useRecordedView(projectId, details?.artifact.id ?? null);
   const [typedFields] = useState(() => new PageTypedFields());
   const checkingVersion = useRef(false);
   const pageAnswered = pageData.runtime?.consent === "granted"

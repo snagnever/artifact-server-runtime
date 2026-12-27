@@ -925,3 +925,50 @@ body:has(.as-settings) [data-slot="dialog-content"][data-open] {
   margin-top: 0.75rem;
   max-width: 28rem;
 }
+
+.as-viewer-activity {
+  align-items: start;
+  display: flex;
+  gap: 0.75rem;
+}
+
+.as-viewer-activity p {
+  color: var(--as-subtle);
+  font-size: 0.8125rem;
+  margin-top: 0.25rem;
+}
+
+.as-statistics-table :is(th, td) {
+  padding: 0.75rem 0.5rem;
+  vertical-align: top;
+}
+
+.as-statistics-table a {
+  text-underline-offset: 0.2em;
+}
+
+.as-statistics-table a:hover {
+  text-decoration: underline;
+}
+
+@container settings-table (min-width: 42.01rem) {
+  .as-statistics-table td:first-child {
+    width: 36%;
+  }
+
+  .as-statistics-table :is(th, td):not(:first-child, :last-child) {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  .as-statistics-table :is(th, td):last-child {
+    padding-inline-start: 1.5rem;
+  }
+}
+
+@container settings-table (max-width: 42rem) {
+  .as-statistics-table tbody td:not(:first-child) {
+    grid-column: 1 / -1;
+    padding-block: 0.125rem;
+  }
+}

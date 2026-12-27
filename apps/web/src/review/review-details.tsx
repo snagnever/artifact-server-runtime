@@ -1,11 +1,12 @@
 import {Dialog} from "@base-ui/react/dialog";
-import {useEffect, useRef, useState, type ReactNode} from "react";
+import {useEffect, useRef, useState} from "react";
 
 import type {ArtifactDetails, ArtifactVersion, Principal, ReportedPageError} from "@/api/client";
 import {accessSettingLabel, formatTimestamp, sourceDriftDescription, sourceFreshnessLabel} from "@/lib/presentation";
 import {AdvancedSection} from "./advanced-section.tsx";
 import {CopyField} from "./copy-field.tsx";
-import {InspectorSection} from "./inspector-section.tsx";
+import {StatisticsSection} from "./artifact-statistics.tsx";
+import {InspectorRow, InspectorSection} from "./inspector-section.tsx";
 import {MemberViewSection, PageDataInspector} from "./page-data-consent.tsx";
 import {LibraryInspector} from "./review-library.tsx";
 import type {ArtifactCatalog} from "./use-artifact-catalog.ts";
@@ -68,6 +69,11 @@ export function DetailsInspector({
         canManage={canManage}
         catalog={catalog}
         key={`library-${details.artifact.id}`}
+      />
+      <StatisticsSection
+        artifactId={details.artifact.id}
+        key={`statistics-${details.artifact.id}`}
+        projectId={details.artifact.projectId}
       />
       <PageDataInspector session={pageData} />
       <StoredDataSection
@@ -310,23 +316,6 @@ function TombstoneArtifactControl({
         </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>
-  );
-}
-
-function InspectorRow({
-  label,
-  mono = false,
-  value,
-}: {
-  readonly label: string;
-  readonly mono?: boolean;
-  readonly value: ReactNode;
-}) {
-  return (
-    <dl className="as-inspector-row">
-      <dt>{label}</dt>
-      <dd className={mono ? "as-mono" : undefined}>{value}</dd>
-    </dl>
   );
 }
 

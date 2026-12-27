@@ -44,6 +44,7 @@ import type {ArtifactDataService} from "../application/artifact-data.js";
 import type {CommentWatchService} from "../application/comment-watch.js";
 import type {ArtifactTemplateService} from "../application/artifact-template.js";
 import type {DesignSystemService} from "../application/design-systems.js";
+import type {ArtifactStatisticsService} from "../application/artifact-statistics.js";
 import type {GeneratorService} from "../application/generators.js";
 import type {PageReportService} from "../application/page-reports.js";
 import type {ArtifactLibraryService} from "../application/artifact-library.js";
@@ -54,6 +55,7 @@ import {createPageQuestionLayer} from "./create-page-question-layer.js";
 import {createArtifactTemplateLayer} from "./create-artifact-template-layer.js";
 import {createDesignSystemLayer} from "./create-design-system-layer.js";
 import {createGeneratorLayer} from "./create-generator-layer.js";
+import {createArtifactStatisticsLayer} from "./create-artifact-statistics-layer.js";
 import {createPageReportLayer} from "./create-page-report-layer.js";
 import {createArtifactDataLayer} from "./create-artifact-data-layer.js";
 import {createPageCapabilityLayer} from "./create-page-capability-layer.js";
@@ -152,6 +154,7 @@ import {
   principalCapabilities,
   principalKinds,
   type Principal,
+  localApiTokenPrincipalId,
 } from "../core/identity.js";
 import {defaultDocumentLimits, type DocumentLimits} from
   "../core/artifact-data.js";
@@ -290,6 +293,7 @@ export function createApplicationLayer(
   | PagePublicationService
   | PageQuestionService
   | DesignSystemService
+  | ArtifactStatisticsService
   | GeneratorService
   | PageReportService
   | ProjectFileService
@@ -916,7 +920,7 @@ export function createApplicationLayer(
       principalCapabilities.writeComments,
     ],
     displayName: "Local",
-    id: "local-api-token",
+    id: localApiTokenPrincipalId,
     installationId: adapters.installationId,
     kind: principalKinds.service,
     membershipRole: membershipRoles.member,
@@ -1398,6 +1402,13 @@ export function createApplicationLayer(
     clock: adapters.clock,
     reports: adapters.library,
   }).pipe(Layer.provideMerge(Layer.mergeAll(policyLayer, projectLayer)));
+  const statisticsLayer = createArtifactStatisticsLayer({
+    bootstrapAdministratorEmail: adapters.bootstrapAdministratorEmail,
+    clock: adapters.clock,
+    identityRepository: adapters.identityRepository,
+    installationId: adapters.installationId,
+    statistics: adapters.library,
+  }).pipe(Layer.provideMerge(Layer.mergeAll(policyLayer, projectLayer)));
   const generatorLayer = createGeneratorLayer({
     blobs: {
       put: (write) => publishDependencies.blobs.put(write),
@@ -1436,6 +1447,7 @@ export function createApplicationLayer(
     pageQuestionLayer,
     designSystemLayer,
     generatorLayer,
+    statisticsLayer,
     pageReportLayer,
     projectFileLayer,
     projectGitHistoryLayer,

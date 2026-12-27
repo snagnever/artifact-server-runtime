@@ -12,6 +12,7 @@ export type SettingsRoute =
   | {readonly kind: "members"}
   | {readonly kind: "apiKeys"}
   | {readonly kind: "publicLinks"}
+  | {readonly kind: "statistics"}
   | {readonly kind: "notFound"};
 
 /** Return whether the current document path belongs to the settings mode. */
@@ -45,6 +46,8 @@ export function parseSettingsRoute(pathname: string): SettingsRoute {
         return {kind: "apiKeys"};
       case "public-links":
         return {kind: "publicLinks"};
+      case "statistics":
+        return {kind: "statistics"};
       default:
         return {kind: "notFound"};
     }

@@ -38,6 +38,7 @@ import {
   maximumPeopleIds,
 } from "../application/artifact-people.js";
 import {ArtifactTemplateService} from "../application/artifact-template.js";
+import {ArtifactStatisticsService} from "../application/artifact-statistics.js";
 import {PageReportService} from "../application/page-reports.js";
 import {pageErrorKinds} from "../core/page-report.js";
 import {ArtifactRuntimeService} from "../application/artifact-runtime.js";
@@ -317,6 +318,15 @@ const runtimeProjectionSchema = z.object({
   declaration: runtimeDeclarationSchema.nullable(),
   declarationHash: z.string().nullable(),
 }).strict();
+const statisticsSchema = z.object({
+  lastViewedAt: z.string().nullable(),
+  people: z.number().int().nonnegative(),
+  publicViews: z.number().int().nonnegative(),
+  reuses: z.number().int().nonnegative(),
+  views: z.number().int().nonnegative(),
+}).strict().nullable().describe(
+  "How often other people use the artifact. views and people count the members who opened it, and lastViewedAt is the last of these openings. reuses counts the artifacts that other people created from it as a template. publicViews counts the openings through the public link, and nobody knows who they are. The owner never counts in views, people, and reuses. Null means that you cannot read the statistics.",
+);
 const pageReportSchema = z.object({
   errors: z.array(z.object({
     kind: z.enum(pageErrorKinds),
@@ -1268,7 +1278,7 @@ export function createArtifactMcpServer(
     {
       title: "Get an artifact",
       description:
-        "Get one artifact with its current immutable version, complete canonical manifest, link, sharing mode, tags, runtime declaration, use of the document quota, template state, the errors of the page in Review, and a summary of its private generator in one call. Give links.artifact to people. It always opens the current version, with comments for a signed-in person who can see the artifact. If accessSetting is public_link, each other person sees the page without an account; if not, the server asks them to sign in. current.links.review is the same address.",
+        "Get one artifact with its current immutable version, complete canonical manifest, link, sharing mode, tags, runtime declaration, use of the document quota, template state, the errors of the page in Review, how often other people opened it, and a summary of its private generator in one call. Give links.artifact to people. It always opens the current version, with comments for a signed-in person who can see the artifact. If accessSetting is public_link, each other person sees the page without an account; if not, the server asks them to sign in. current.links.review is the same address.",
       inputSchema: z.object({
         artifactId: artifactIdSchema,
         projectId: optionalProjectIdSchema,
@@ -1287,24 +1297,27 @@ export function createArtifactMcpServer(
         links: z.object({artifact: z.url()}).strict(),
         pageReport: pageReportSchema,
         runtime: runtimeStateSchema,
+        statistics: statisticsSchema,
         template: templateStateSchema,
       }).strict(),
       annotations: readOnlyAnnotations,
     },
     async ({artifactId, projectId}) => toolResult(async () => {
-      const {details, generator, pageReport, runtime, template} = await runMcpApplicationEffect(
+      const {details, generator, pageReport, runtime, statistics, template} = await runMcpApplicationEffect(
         dependencies,
         Effect.gen(function*() {
           const management = yield* ArtifactManagementService;
           const runtimes = yield* ArtifactRuntimeService;
           const templates = yield* ArtifactTemplateService;
           const reports = yield* PageReportService;
+          const usage = yield* ArtifactStatisticsService;
           const read = {artifactId, principal: identity.principal, projectId};
           return {
             details: yield* management.getArtifact(read),
             generator: yield* readGeneratorSummary(read),
             pageReport: yield* reports.find(read),
             runtime: yield* runtimes.getRuntime(read),
+            statistics: yield* usage.findTotals(read),
             template: yield* templates.getState(read),
           };
         }),
@@ -1328,6 +1341,7 @@ export function createArtifactMcpServer(
           projectFiles: runtime.projectFiles,
           usage: runtime.usage,
         },
+        statistics,
         template: {
           createdFrom: template.origin,
           description: template.description,

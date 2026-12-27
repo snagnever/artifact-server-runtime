@@ -235,6 +235,40 @@ const publicLinkPageSchema = z.object({
   publicLinks: z.array(publicLinkItemSchema),
 });
 
+const countSchema = z.number().int().nonnegative();
+const statisticsSchema = z.object({
+  lastViewedAt: z.string().nullable(),
+  people: countSchema,
+  publicViews: countSchema,
+  reuses: countSchema,
+  views: countSchema,
+});
+const visibleStatisticsSchema = z.object({
+  statistics: statisticsSchema.nullable(),
+  viewerActivity: z.boolean(),
+  viewers: z.array(z.object({
+    lastViewedAt: z.string(),
+    name: z.string().nullable(),
+  })).nullable(),
+});
+const listedStatisticsSchema = statisticsSchema.extend({
+  artifactId: z.string(),
+  name: z.string(),
+  projectId: z.string(),
+  projectName: z.string(),
+});
+const installationStatisticsSchema = z.object({
+  artifacts: z.array(listedStatisticsSchema),
+  incomplete: z.boolean(),
+  viewerActivity: z.boolean(),
+});
+/** What the person can see about the use of one artifact. */
+export type VisibleStatistics = z.infer<typeof visibleStatisticsSchema>;
+/** The statistics of one artifact in the list of an administrator. */
+export type ListedStatistics = z.infer<typeof listedStatisticsSchema>;
+/** The statistics of each used artifact, and the setting for the names. */
+export type InstallationStatistics = z.infer<typeof installationStatisticsSchema>;
+
 const makePublicLinkPrivateItemSchema = z.object({
   artifactId: z.string(),
   expectedCurrentVersionId: z.string(),
@@ -1165,6 +1199,25 @@ export const api = {
     // Drafts and other departing-principal state listen for this.
     window.dispatchEvent(new Event("artifact-session-logout"));
   },
+  /** Count that this person opened the artifact. */
+  recordView: (projectId: string, artifactId: string) => requestNoContent(
+    `/api/v1/artifacts/${encodeURIComponent(artifactId)}/views?${projectQuery(projectId)}`,
+    {headers: mutationHeaders(), method: "POST"},
+  ),
+  statistics: (projectId: string, artifactId: string) => request(
+    visibleStatisticsSchema,
+    `/api/v1/artifacts/${encodeURIComponent(artifactId)}/statistics?${projectQuery(projectId)}`,
+  ),
+  installationStatistics: () => request(
+    installationStatisticsSchema,
+    "/api/v1/administration/statistics",
+  ),
+  /** Show or hide who opened an artifact, for all owners. */
+  setViewerActivity: (viewerActivity: boolean) => request(
+    z.object({viewerActivity: z.boolean()}),
+    "/api/v1/administration/statistics",
+    {body: JSON.stringify({viewerActivity}), headers: mutationHeaders(), method: "PUT"},
+  ),
   publicLinks: (cursor: string | null) => {
     const query = new URLSearchParams({ limit: "25" });
     if (cursor !== null) query.set("cursor", cursor);
