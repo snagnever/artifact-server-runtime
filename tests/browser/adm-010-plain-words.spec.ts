@@ -34,7 +34,7 @@ const form = htmlPage("index.html", `
 /** What the short question says for the declaration, in its order. */
 const brief = [
   "Use your name and role, and show your name to other people who allowed this page.",
-  "Ask for photos. You take and accept each one.",
+  "Ask you to take a photo with the camera. The page gets only the photos you accept.",
   "Ask for text from your speech. Your browser can send the audio to a service of its vendor.",
   "Store files that you give to it. Everyone who can open the artifact can open them.",
   "Change this artifact in your name. You read and accept each change.",

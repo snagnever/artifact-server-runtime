@@ -118,7 +118,7 @@ test.describe("The device in Review", () => {
     await fixture.page.reload();
     await click("Photo");
     const request = fixture.page.getByRole("region", {name: "Data request"});
-    await expect(request).toContainText("You take and accept each one.");
+    await expect(request).toContainText("Ask you to take a photo with the camera. The page gets only the photos you accept.");
     await request.getByRole("button", {name: "See details"}).click();
     await expect(request).toContainText("You take each photo in Review");
     await allow();
