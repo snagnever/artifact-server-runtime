@@ -67,6 +67,7 @@ const threadDetailsSchema = z.object({
   }).loose(),
 }).strict();
 const threadPageSchema = z.object({
+  currentVersionId: z.string(),
   items: z.array(z.object({id: z.string()}).loose()),
   nextCursor: z.string().nullable(),
 }).strict();

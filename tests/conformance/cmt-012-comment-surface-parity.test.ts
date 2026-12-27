@@ -53,6 +53,7 @@ const httpThreadSchema = commentThreadSchema.extend({
   links: z.object({self: z.url(), version: z.url()}).strict(),
 });
 const httpThreadPageSchema = z.object({
+  currentVersionId: z.string(),
   items: z.array(httpThreadSchema),
   nextCursor: z.string().nullable(),
 }).strict();
@@ -201,6 +202,8 @@ describe("comment surface parity and change polling", () => {
     expect(mcpAfterMutations.items)
       .toEqual(httpAfterMutations.items.map(withoutLinks));
     expect(mcpAfterMutations.nextCursor).toBe(httpAfterMutations.nextCursor);
+    // Review reads the current version from each poll.
+    expect(httpAfterMutations.currentVersionId).toBe(published.version.id);
     expect(new Map(mcpAfterMutations.items.map((thread) =>
       [thread.id, thread.state]
     ))).toEqual(new Map([

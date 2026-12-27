@@ -361,6 +361,11 @@ export interface CommentThreadPage {
   readonly nextCursor: PageCursor | null;
 }
 
+/** A page of comment threads with the current version of their artifact. */
+export interface ArtifactCommentThreadPage extends CommentThreadPage {
+  readonly currentVersionId: string;
+}
+
 /** One comment thread created now or replayed from its idempotency key. */
 export interface CommentThreadCreation {
   readonly replayed: boolean;

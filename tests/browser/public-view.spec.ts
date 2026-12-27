@@ -230,7 +230,10 @@ test.describe("The public viewer", () => {
     await page.goto(published.links.artifact);
     await expect(page).toHaveURL(new RegExp(`/view/${published.artifact.id}$`, "u"));
     await expect(shownPage(page).locator("#news")).toHaveText("Error: access_denied");
-    await expect(review).toHaveAttribute("href", published.links.review);
+    // The link follows the current version, so it names none.
+    const current = new URL(published.links.review);
+    current.searchParams.delete("version");
+    await expect(review).toHaveAttribute("href", current.href);
 
     await pages.signIn("Ada Lovelace", "ada@example.test");
     await review.click();

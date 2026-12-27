@@ -694,7 +694,8 @@ test.describe("Artifact Server frontend MVP", () => {
       await expect(homeOverlay).toHaveCount(0);
       expect(new URL(fixture.page.url()).pathname).toBe("/review");
       expect(new URL(fixture.page.url()).searchParams.get("artifact")).not.toBeNull();
-      expect(new URL(fixture.page.url()).searchParams.get("version")).not.toBeNull();
+      // The address of the current version names no version, so it follows a later one.
+      expect(new URL(fixture.page.url()).searchParams.get("version")).toBeNull();
       expect(await review.evaluate((node) =>
         node instanceof HTMLElement ? node.dataset["documentIdentity"] : undefined
       )).toBe(documentIdentity);

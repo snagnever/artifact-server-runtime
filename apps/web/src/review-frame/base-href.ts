@@ -4,6 +4,8 @@ import { connectionKeyMetaName } from "@/page-runtime/protocol";
 
 import {installExternalLinks} from "./external-links.ts";
 import { installFragmentLinks } from "./fragment-links.ts";
+import {installPageFields, readFieldsMessageType} from "./page-fields.ts";
+import type {TypedField} from "./protocol.ts";
 
 /**
  * Multi-file artifacts reference their sub-resources relatively. The viewer
@@ -32,9 +34,10 @@ export function withBaseHref(
   html: string,
   baseHref: string | null,
   connectionKey: string | null,
+  typedFields: readonly TypedField[] = [],
 ): string {
   if (baseHref === null || !absoluteHttpUrl.test(baseHref)) return html;
-  return withResolvedDocumentResources(html, baseHref, connectionKey);
+  return withResolvedDocumentResources(html, baseHref, connectionKey, typedFields);
 }
 
 /**
@@ -50,6 +53,7 @@ function withResolvedDocumentResources(
   html: string,
   baseHref: string,
   connectionKey: string | null,
+  typedFields: readonly TypedField[],
 ): string {
   const parsed = new DOMParser().parseFromString(html, "text/html");
   const base = parsed.createElement("base");
@@ -75,9 +79,15 @@ function withResolvedDocumentResources(
     }
   }
   embedPageRuntime(parsed, baseHref);
-  for (const handler of [installFragmentLinks, installExternalLinks]) {
+  // Text of a person must not end the script element.
+  const fields = JSON.stringify(typedFields).replaceAll("<", String.raw`\u003c`);
+  for (const code of [
+    `(${installFragmentLinks.toString()})();`,
+    `(${installExternalLinks.toString()})();`,
+    `(${installPageFields.toString()})(${JSON.stringify(readFieldsMessageType)}, ${fields});`,
+  ]) {
     const script = parsed.createElement("script");
-    script.textContent = `(${handler.toString()})();`;
+    script.textContent = code;
     parsed.body.append(script);
   }
   const doctype = doctypeTag.exec(html)?.[0] ?? "";
