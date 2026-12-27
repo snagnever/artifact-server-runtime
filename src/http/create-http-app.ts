@@ -124,7 +124,7 @@ import {
   type ArtifactState,
   type ArtifactVersion,
   commentThreadStates,
-  type CommentThreadPage,
+  type ArtifactCommentThreadPage,
   type CommentThreadRecord,
   type CommentThreadState,
   dispatchedThreadFilters,
@@ -4097,8 +4097,12 @@ function delayMilliseconds(milliseconds: number): Promise<void> {
   });
 }
 
-function commentThreadPageResponse(requestUrl: URL, page: CommentThreadPage) {
+function commentThreadPageResponse(
+  requestUrl: URL,
+  page: ArtifactCommentThreadPage,
+) {
   return {
+    currentVersionId: page.currentVersionId,
     items: page.items.map((thread) =>
       commentThreadResponse(requestUrl, thread)
     ),

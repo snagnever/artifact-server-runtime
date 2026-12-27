@@ -36,6 +36,12 @@ function threadQuery(
   };
 }
 
+/** The threads of one version, and the current version of the artifact. */
+interface ListedThreads {
+  readonly currentVersionId: string;
+  readonly threads: readonly CommentThread[];
+}
+
 export async function loadAllThreads(
   projectId: string,
   artifactId: string,
@@ -44,7 +50,7 @@ export async function loadAllThreads(
   dispatched: "exclude" | "include" | "only" | null = null,
   cursor: string | null = null,
   collected: readonly CommentThread[] = [],
-): Promise<readonly CommentThread[]> {
+): Promise<ListedThreads> {
   const page = await api.comments(
     projectId,
     artifactId,
@@ -52,7 +58,7 @@ export async function loadAllThreads(
   );
   const next = [...collected, ...page.items];
   return page.nextCursor === null
-    ? next
+    ? {currentVersionId: page.currentVersionId, threads: next}
     : loadAllThreads(
       projectId,
       artifactId,
@@ -138,6 +144,7 @@ export function useReviewComments({
   artifactId,
   openPath,
   onCreated,
+  onCurrentVersion,
   onVersionChanged,
   projectId,
   versionId,
@@ -146,6 +153,8 @@ export function useReviewComments({
   readonly activePath: string | null;
   readonly openPath: (path: string) => void;
   readonly onCreated: (artifactId: string) => void;
+  /** Receives the current version of the artifact with each poll. */
+  readonly onCurrentVersion: (versionId: string) => void;
   readonly onVersionChanged: (versionId: string) => void;
   readonly projectId: string;
   readonly versionId: string | null;
@@ -189,7 +198,7 @@ export function useReviewComments({
     setError(null);
     try {
       await ownership.own(async () => {
-        const listedThreads = await loadAllThreads(
+        const {threads: listedThreads} = await loadAllThreads(
           projectId,
           artifactId,
           versionId,
@@ -249,13 +258,14 @@ export function useReviewComments({
     const token = ownership.open();
     if (token < 0) return;
     try {
-      const listedThreads = await loadAllThreads(
+      const {currentVersionId, threads: listedThreads} = await loadAllThreads(
         projectId,
         artifactId,
         versionId,
         watermarkRef.current,
       );
       if (!ownership.settled(token) || !isCurrent()) return;
+      onCurrentVersion(currentVersionId);
       const changedThreads = listedThreads.filter((thread) =>
         threadUpdatedAtRef.current.get(thread.id) !== thread.updatedAt
       );
@@ -286,7 +296,7 @@ export function useReviewComments({
         setPollError(caught instanceof Error ? caught : new Error("Comments could not be refreshed."));
       }
     }
-  }, [artifactId, isCurrent, ownership, projectId, versionId]);
+  }, [artifactId, isCurrent, onCurrentVersion, ownership, projectId, versionId]);
 
   useCommentPoll(poll, active);
 

@@ -160,7 +160,8 @@ test.describe("Publication by a page", () => {
       publishedByPage: true,
       publisherPrincipalId: ana.actor.id,
     });
-    await expect.poll(() => new URL(page.url()).searchParams.get("version")).toBe(second?.id);
+    // The address follows the current version again.
+    await expect.poll(() => new URL(page.url()).searchParams.get("version")).toBeNull();
 
     // A person without an account reads the new list, and cannot publish.
     const visitor = await browser.newContext();

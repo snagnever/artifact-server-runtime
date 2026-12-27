@@ -89,6 +89,20 @@ const selectionSchema = z.object({
 
 export type ReviewSelection = z.infer<typeof selectionSchema>;
 
+/** One control of a page that the person changed. */
+const typedFieldSchema = z.object({
+  /** Whether a check box or a radio button is selected. */
+  checked: z.boolean().nullable(),
+  /** What finds the same control in the next version. */
+  key: z.string().max(500),
+  /** The text of a field, or the selected values of a list. */
+  values: z.array(z.string().max(200_000)).max(1_000),
+}).strict();
+
+export const typedFieldsSchema = z.array(typedFieldSchema).max(500);
+
+export type TypedField = z.infer<typeof typedFieldSchema>;
+
 /** Every message the host is allowed to send into the review frame. */
 export const hostMessageSchema = z.discriminatedUnion("type", [
   z.object({
@@ -110,6 +124,8 @@ export const hostMessageSchema = z.discriminatedUnion("type", [
     /** The frame relays the link clicks of this document. */
     linkRelay: z.boolean().optional(),
     readOnly: z.boolean(),
+    /** What the person typed in the earlier version of this page. */
+    typedFields: typedFieldsSchema.optional(),
     themeTokens: themeTokensSchema,
     type: z.literal("as-review-init"),
     v: versionSchema,
@@ -135,6 +151,11 @@ export const hostMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("as-review-focus"),
     v: versionSchema,
   }),
+  z.object({
+    /** Carries the port that receives the fields as its transferred object. */
+    type: z.literal("as-review-read-fields"),
+    v: versionSchema,
+  }).strict(),
 ]);
 
 export type HostMessage = z.infer<typeof hostMessageSchema>;

@@ -35,7 +35,7 @@ export function useSentComments(
     const current = ++request.current;
     setLoading(true);
     try {
-      const threads = await loadAllThreads(projectId, artifactId, versionId, null, "only");
+      const {threads} = await loadAllThreads(projectId, artifactId, versionId, null, "only");
       if (current !== request.current) return;
       const ids = threads.map((thread) => thread.id);
       const present = new Set(ids);

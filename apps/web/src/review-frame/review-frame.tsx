@@ -10,6 +10,7 @@ import { z } from "zod";
 import { refusePort } from "@/page-runtime/protocol";
 
 import { withBaseHref } from "./base-href.ts";
+import { readFieldsMessageType } from "./page-fields.ts";
 import {
   hostMessageSchema,
   pageConnectSchema,
@@ -81,7 +82,7 @@ function sessionFrom(init: ReviewInit, connectionKey: string | null): ReviewSess
     annotations: init.annotations.map(toAnnotation),
     entryPath: init.entryPath,
     hasPageCanvas: !reviewThemeTag.test(init.html),
-    html: withBaseHref(init.html, init.baseHref, connectionKey),
+    html: withBaseHref(init.html, init.baseHref, connectionKey, init.typedFields ?? []),
     linkRelay: init.linkRelay ?? false,
     readOnly: init.readOnly,
     supportsAnnotateMode: init.annotateModeActive !== undefined,
@@ -168,6 +169,13 @@ export function ReviewFrame(): React.ReactNode {
           else if (message.action === "flash") viewerRef.current?.flashDraftTarget(message.key);
           else viewerRef.current?.pickDraftTarget(message.key, message.action === "pick");
         }
+        return;
+      }
+      if (message.type === "as-review-read-fields") {
+        const [port] = event.ports;
+        const page = document.querySelector("iframe")?.contentWindow ?? null;
+        if (port === undefined || page === null) return;
+        page.postMessage(readFieldsMessageType, "*", [port]);
         return;
       }
       if (message.threadId !== null && message.threadId === selectedRef.current) {

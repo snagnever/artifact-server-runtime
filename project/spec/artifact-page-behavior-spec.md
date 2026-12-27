@@ -1,0 +1,47 @@
+# Page behavior in Review
+
+**Status:** The new version of an open page (`RTM-028`) is implemented.
+**Owner:** Artifact runtime
+**Companion documents:** [Artifact Review mode](./artifact-review-mode-spec.md), [Artifact runtime data](./artifact-runtime-spec.md), [Runtime services](./artifact-runtime-services-spec.md), [Conformance ledger](./conformance.yml)
+
+## Outcome
+
+A person keeps a page open while an agent changes it. The page in Review changes to the new version, and the person does not lose the typed values or the comments.
+
+## A new version of an open page
+
+Each page of comment threads that `GET /api/v1/artifacts/:artifactId/comments` returns has `currentVersionId`. Review already reads this route each 7 seconds while its tab is visible, and one time when the tab becomes visible again. Review needs no other request until the current version changes.
+
+When the current version changes, Review does one of these:
+
+| Condition | Result |
+| --- | --- |
+| The person uses the page in Interact mode, and the page shows the version that was current. | Review opens the new version. |
+| Annotate mode is active, because each comment belongs to a version. | Review shows a notice with the action **Open version N**. |
+| The address names a version. | The same notice. |
+| The person writes a comment, or Review shows a question or a confirmation of the page. | The same notice. |
+
+**Stay here** hides the notice until the current version changes again. A version that the person selects in **History** shows no notice for the version that is current at that time. The window of an installed application (`/app/:artifactId`) uses the same rules. The public viewer shows a new version only after a reload.
+
+### The address
+
+The Review address contains `version` only in two cases: the person opened a link with this value, or the open version is not the current one. Thus a reload of an ordinary address shows the current version, and a reload with open comments keeps their version. The links that the server and **Copy Review link** make name an exact version, as before.
+
+### The typed values
+
+Before Review opens the new version, it asks the page for the controls that the person changed. The new version receives the values if it shows the same file path.
+
+- The values are the text of an `input` or a `textarea`, the options of a `select`, and the state of a check box or a radio button.
+- Review finds a control by its `id`, then by its `name`, then by its label or placeholder. A control without these loses its value.
+- A changed control sends `input` and `change` events, as it does after a key.
+- A control that a script makes can receive its value during the first 10 seconds.
+- Review never reads a password, a one-time code, a payment card, a file, or a hidden field. A password field stays secret after the page changes its type to show the text.
+- The values stay in the memory of the tab, and only the next version of the same artifact receives them. The server does not receive them.
+
+The page starts again. It loses the state that is only in its scripts. A page that needs this state after a new version keeps it in documents.
+
+## Conformance
+
+| ID | Contract |
+| --- | --- |
+| `RTM-028` | Show a new version of an open page, and keep the typed values and the comments. |

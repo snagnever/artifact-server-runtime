@@ -49,6 +49,7 @@ import {
   type CommentThreadClearing,
   type CommentThreadCreation,
   type CommentThreadDeletion,
+  type ArtifactCommentThreadPage,
   type CommentThreadPage,
   type CommentThreadRecord,
   type CommentThreadState,
@@ -250,7 +251,7 @@ interface ArtifactCommentOperations {
   ) => Effect.Effect<CommentThreadDetails, ArtifactCommentFailure>;
   readonly listThreads: (
     command: ListCommentThreadsCommand,
-  ) => Effect.Effect<CommentThreadPage, ArtifactCommentFailure>;
+  ) => Effect.Effect<ArtifactCommentThreadPage, ArtifactCommentFailure>;
   readonly updateReply: (
     command: UpdateCommentReplyCommand,
   ) => Effect.Effect<CommentReplyRecord, ArtifactCommentFailure>;
@@ -553,7 +554,7 @@ function makeArtifactCommentService(
       );
       yield* authorization.requireCommentRead(command.principal);
       const artifact = yield* requireArtifact(command.principal, project.id, command.artifactId);
-      return yield* dependencies.repository.listThreads(artifact, {
+      const page = yield* dependencies.repository.listThreads(artifact, {
         cursor: command.cursor,
         // The default hides dispatched threads: this is what keeps a send
         // consumptive on every existing surface without a client change.
@@ -563,6 +564,7 @@ function makeArtifactCommentService(
         state: command.state,
         versionId: command.versionId,
       });
+      return {...page, currentVersionId: artifact.currentVersionId};
     },
   );
 

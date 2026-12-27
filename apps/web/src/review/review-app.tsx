@@ -67,6 +67,7 @@ import {
 import {CompareVersions, useVersionComparison} from "./review-comparison.tsx";
 import {ReviewPreview} from "./review-preview.tsx";
 import {ReviewProjectPicker} from "./review-project-picker.tsx";
+import {PageTypedFields} from "./page-typed-fields.ts";
 import {
   isSettingsPath,
   readApplicationArtifactId,
@@ -92,6 +93,7 @@ import {useHiddenPanelButtons, usePageActions} from "./use-page-actions.ts";
 import {usePageData} from "./use-page-data.ts";
 import {phoneScreen, useReviewPanels} from "./use-review-panels.ts";
 import {useReviewResizablePanel} from "./use-review-resizable-panel.ts";
+import {VersionNotice} from "./version-notice.tsx";
 import {useWebmcp, type WebmcpBindings} from "./webmcp.tsx";
 
 type ReviewTheme = "dawn" | "moon";
@@ -302,6 +304,19 @@ export function ReviewApp() {
   );
 }
 
+/** One version that the person sees, and the version that is current. */
+interface VersionPair {
+  readonly current: string;
+  readonly shown: string;
+}
+
+/** Whether the person has text in a field of Review, such as a comment. */
+function isWritingInReview(): boolean {
+  const field = document.activeElement;
+  return (field instanceof HTMLTextAreaElement || field instanceof HTMLInputElement)
+    && field.value !== "";
+}
+
 function ArtifactReview({
   onCreateProject,
   onThemeChange,
@@ -340,6 +355,10 @@ function ArtifactReview({
   const [selectedVersionId, setSelectedVersionId] = useState<string | null>(
     initialLocation.versionId,
   );
+  // An address that names a version is a link to exactly that version.
+  const [exactVersionId, setExactVersionId] = useState(initialLocation.versionId);
+  // The person knows that this version is not the current one.
+  const [acknowledged, setAcknowledged] = useState<VersionPair | null>(null);
   const [selectedPath, setSelectedPath] = useState<string | null>(
     initialLocation.path,
   );
@@ -359,6 +378,13 @@ function ArtifactReview({
     ? details.current
     : details !== null && loadedVersion?.version.id === selectedVersionId
       && loadedVersion.version.artifactId === selectedArtifactId ? loadedVersion : null;
+  const currentVersionId = details?.artifact.currentVersionId ?? null;
+  // Only an exact link and an earlier version stay in the address, so a reload
+  // of an ordinary address shows the current version.
+  const addressVersionId = selectedVersionId === exactVersionId
+      || selectedVersionId !== currentVersionId
+    ? selectedVersionId
+    : null;
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<Error | null>(null);
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>("comments");
@@ -449,6 +475,7 @@ function ArtifactReview({
   const {changeProject: changeCatalogProject, items: catalogItems, refreshState: catalogRefreshState} = catalog;
   const comments = useReviewComments({
     onCreated: catalog.incrementCommentTotal,
+    onCurrentVersion: (versionId) => void checkCurrentVersion(versionId),
     activePath,
     artifactId: selectedArtifactId,
     openPath: (path) => selectManifestPath(path),
@@ -457,6 +484,8 @@ function ArtifactReview({
     versionId: selectedVersionId,
   });
   const pageData = usePageData(projectId, selectedArtifactId);
+  const [typedFields] = useState(() => new PageTypedFields());
+  const checkingVersion = useRef(false);
   const applicationWindow = useApplicationWindow(inApplication ? details?.artifact ?? null : null);
   const [shareRequest, setShareRequest] = useState<ShareRequest | null>(null);
   const clearShareRequest = useCallback(() => setShareRequest(null), []);
@@ -561,6 +590,19 @@ function ArtifactReview({
     };
   }, [detailAttempt, projectId, selectedArtifactId]);
 
+  // An address without a version, also one of the browser history, shows the
+  // current version.
+  useEffect(() => {
+    if (selectedVersionId === null && currentVersionId !== null) {
+      setSelectedVersionId(currentVersionId);
+    }
+  }, [currentVersionId, selectedVersionId]);
+
+  const shownVersion = useRef(selectedVersionId);
+  useEffect(() => {
+    shownVersion.current = selectedVersionId;
+  }, [selectedVersionId]);
+
   const activeArtifact = useRef(selectedArtifactId);
   useEffect(() => {
     activeArtifact.current = selectedArtifactId;
@@ -627,7 +669,7 @@ function ArtifactReview({
       mode: modeOverride,
       path: selectedPath,
       projectId,
-      versionId: selectedVersionId,
+      versionId: addressVersionId,
       view: focusMode ? "focus" : null,
     });
     window.history.replaceState(window.history.state, "", href);
@@ -641,8 +683,8 @@ function ArtifactReview({
       principalId: session.principal.id,
     });
   }, [
-    activePath, focusMode, inApplication, modeOverride, projectId, selectedArtifactId, selectedPath, selectedVersion,
-    selectedVersionId, session.principal.id,
+    activePath, addressVersionId, focusMode, inApplication, modeOverride, projectId, selectedArtifactId, selectedPath,
+    selectedVersion, session.principal.id,
   ]);
 
   // A phone's Back gesture dismisses a discussion before leaving its target.
@@ -682,7 +724,9 @@ function ArtifactReview({
     setSelectedArtifactId(restored.artifactId);
     setModeOverride(restored.mode);
     setReviewModeRestoration((restoration) => restoration + 1);
-    setSelectedVersionId(restored.versionId);
+    setExactVersionId(restored.versionId);
+    setSelectedVersionId(restored.versionId
+      ?? (restored.artifactId === selectedArtifactId ? currentVersionId : null));
     setSelectedPath(restored.path);
     setFocusMode(restored.view === "focus");
   });
@@ -781,7 +825,7 @@ function ArtifactReview({
       mode: modeOverride,
       path,
       projectId,
-      versionId: selectedVersionId,
+      versionId: addressVersionId,
       view: focusMode ? "focus" : null,
     }));
     setSelectedPath(path);
@@ -814,25 +858,66 @@ function ArtifactReview({
     setVersions(history);
     updateArtifact(latest.artifact);
   };
+  /** Read the current version again and show it, unless the person moved on. */
+  const showCurrentVersion = async (typed: "drop" | "keep"): Promise<void> => {
+    if (selectedArtifactId === null) return;
+    const [latest, history] = await Promise.all([
+      api.artifact(projectId, selectedArtifactId),
+      api.versions(projectId, selectedArtifactId),
+    ]);
+    if (typed === "keep" && activePath !== null) {
+      await typedFields.keep({artifactId: selectedArtifactId, path: activePath});
+    }
+    if (activeArtifact.current !== selectedArtifactId) return;
+    const {current} = latest;
+    setDetails(latest);
+    setVersions(history);
+    updateArtifact(latest.artifact);
+    if (shownVersion.current !== selectedVersionId) return;
+    setExactVersionId(null);
+    setSelectedVersionId(current.version.id);
+    setSelectedPath((path) =>
+      current.manifest.entries.some((entry) => entry.path === path) ? path : null
+    );
+  };
   const openPublishedVersion = async (): Promise<void> => {
     if (selectedArtifactId === null) return;
     try {
-      const [latest, history] = await Promise.all([
-        api.artifact(projectId, selectedArtifactId),
-        api.versions(projectId, selectedArtifactId),
-      ]);
-      if (activeArtifact.current !== selectedArtifactId) return;
-      const {current} = latest;
-      setDetails(latest);
-      setVersions(history);
-      updateArtifact(latest.artifact);
-      setSelectedVersionId(current.version.id);
-      setSelectedPath((path) =>
-        current.manifest.entries.some((entry) => entry.path === path) ? path : null
-      );
+      await showCurrentVersion("drop");
     } catch {
       if (activeArtifact.current !== selectedArtifactId) return;
       setDetailError(new Error("The page published a new version, but Review could not open it. Reload Review."));
+    }
+  };
+  const openNewVersion = async (): Promise<void> => {
+    setDetailError(null);
+    try {
+      await showCurrentVersion("keep");
+    } catch {
+      setDetailError(new Error("Review could not open the current version. Try again."));
+    }
+  };
+  /**
+   * React to the current version that each poll reports. A page that the person
+   * uses changes to the new version. A version that the person comments on, and
+   * a version of an exact link, stay open with a notice.
+   */
+  const checkCurrentVersion = async (reported: string): Promise<void> => {
+    if (currentVersionId === null || reported === currentVersionId || checkingVersion.current) return;
+    checkingVersion.current = true;
+    const follows = selectedVersionId === currentVersionId
+      && selectedVersionId !== exactVersionId
+      && !htmlAnnotateModeActive
+      && editor.active === null
+      && pageActions.confirmation === null
+      && !pageData.asking
+      && !isWritingInReview();
+    try {
+      await (follows ? showCurrentVersion("keep") : refreshRelease());
+    } catch {
+      // The next poll tries again. The open version stays readable.
+    } finally {
+      checkingVersion.current = false;
     }
   };
   const transferOwnership = async (ownerPrincipalId: string): Promise<void> => {
@@ -1004,6 +1089,12 @@ function ArtifactReview({
       return false;
     }
   };
+  const acknowledgeVersion = (shown: string): void => {
+    if (currentVersionId !== null) setAcknowledged({current: currentVersionId, shown});
+  };
+  const otherVersionIsCurrent = selectedVersion !== null && currentVersionId !== null
+    && selectedVersionId !== currentVersionId
+    && (acknowledged?.shown !== selectedVersionId || acknowledged.current !== currentVersionId);
   const openHistoryFile = (versionId: string, path: string): void => {
     window.history.pushState(null, "", reviewHref({
       artifactId: selectedArtifactId,
@@ -1014,6 +1105,7 @@ function ArtifactReview({
       view: null,
     }));
     setDetailError(null);
+    acknowledgeVersion(versionId);
     setSelectedVersionId(versionId);
     setSelectedPath(path);
     if (window.matchMedia("(max-width: 1180px)").matches) setInspectorOpen(false);
@@ -1089,20 +1181,20 @@ function ArtifactReview({
       mode: modeOverride,
       path: selectedPath,
       projectId,
-      versionId: selectedVersionId,
+      versionId: addressVersionId,
       view: "focus",
     }));
     setFocusCommentsOpen(false);
     setFocusControlsCollapsed(false);
     setFocusMode(true);
-  }, [modeOverride, projectId, selectedArtifactId, selectedPath, selectedVersionId]);
+  }, [addressVersionId, modeOverride, projectId, selectedArtifactId, selectedPath]);
   const exitFocusMode = useCallback((): void => {
     const href = reviewHref({
       artifactId: selectedArtifactId,
       mode: modeOverride,
       path: selectedPath,
       projectId,
-      versionId: selectedVersionId,
+      versionId: addressVersionId,
       view: null,
     });
     if (inApplication) {
@@ -1116,7 +1208,7 @@ function ArtifactReview({
     setFocusControlsCollapsed(false);
     setFocusMode(false);
   }, [
-    inApplication, modeOverride, projectId, selectedArtifactId, selectedPath, selectedVersionId,
+    addressVersionId, inApplication, modeOverride, projectId, selectedArtifactId, selectedPath,
     setCatalogOpen,
   ]);
   const viewFiles = (): void => {
@@ -1806,6 +1898,14 @@ function ArtifactReview({
             {detailError === null || selectedVersion === null ? null : (
               <div className="as-preview-error" role="alert">{detailError.message}</div>
             )}
+            {otherVersionIsCurrent ? (
+              <VersionNotice
+                currentNumber={versions.find(({version}) => version.id === currentVersionId)?.version.number ?? null}
+                onDismiss={() => acknowledgeVersion(selectedVersion.version.id)}
+                onOpen={() => void openNewVersion()}
+                shownNumber={selectedVersion.version.number}
+              />
+            ) : null}
             {selectedArtifactId === null ? (
               <PreviewWelcome />
             ) : detailLoading && details === null ? (
@@ -1871,6 +1971,7 @@ function ArtifactReview({
                 readOnly={!canComment}
                 selectedThreadId={comments.selectedThreadId}
                 selectedPath={selectedPath}
+                typedFields={typedFields}
                 version={selectedVersion}
               />
             )}
@@ -2048,7 +2149,10 @@ function ArtifactReview({
                         canManage={canManageArtifacts}
                         current={details.current.version}
                         onMakeCurrent={makeVersionCurrent}
-                        onSelect={followCommentVersion}
+                        onSelect={(versionId) => {
+                          acknowledgeVersion(versionId);
+                          followCommentVersion(versionId);
+                        }}
                         selectedVersionId={selectedVersionId}
                         versions={versions}
                       />
