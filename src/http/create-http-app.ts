@@ -164,6 +164,7 @@ import {
   type PageCapabilityRouteContext,
   registerPageCapabilityRoutes,
 } from "./page-capability-routes.js";
+import {registerStoredDataRoutes} from "./stored-data-routes.js";
 import {
   plannedFileRoutePattern,
   registerUploadedFileRoutes,
@@ -2710,6 +2711,7 @@ export function createHttpApp(
   registerArtifactLibraryRoutes(app, routeContext);
   registerGeneratorRoutes(app, routeContext);
   registerUploadedFileRoutes(app, routeContext);
+  registerStoredDataRoutes(app, routeContext);
   registerArtifactChangeRoutes(app, routeContext);
 
   app.use(`${artifactDataRoute}/*`, async (context, next) => {

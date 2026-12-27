@@ -81,6 +81,10 @@ Version 2 of the declaration accepts a path with 2 or 3 collection names. A name
 
 The page uses the real ID, for example `shared("boards/roadmap/cards")`. Each path has its own access levels: the levels of `boards` do not apply to the cards. The deletion of a board does not delete its cards. A page cannot list the nested collections. It reads the IDs from the documents in `boards`, so the same people need access to that collection.
 
+## See the stored data
+
+The owner and the administrators can see, download, change, and delete the shared documents in Review, under **Details > Page data**. See [See, download, and change the data](./page-data-operations.md#see-download-and-change-the-data).
+
 ## Test the access levels
 
 The owner and the administrators can see the page as a member sees it. Open the artifact in Review, open **Details**, then **Advanced**, and select **View as member**. The page opens again with the rules of a member. Writes in this state are real. Select **Stop viewing as member** to end it.
