@@ -187,7 +187,7 @@ during that time stays open.
 When the device asks for less motion, nothing moves, and each control has the same
 result.
 
-The reasons are in [decision 0054](./decisions/0054-short-motion-in-review.md).
+The reasons are in [decision 0055](./decisions/0055-short-motion-in-review.md).
 
 ### Browser tab title
 

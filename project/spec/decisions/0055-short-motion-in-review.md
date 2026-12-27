@@ -1,9 +1,9 @@
-# 0054: Review has short motion that does not change the layout
+# 0055: Review has short motion that does not change the layout
 
 **Status:** Accepted
 **Date:** December 27, 2026
 
-Adds ADM-014. The contract is in the
+Adds ADM-015. The contract is in the
 [administration spec](../single-application-administration-spec.md#motion).
 
 ## Decision

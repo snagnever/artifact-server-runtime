@@ -74,7 +74,7 @@ async function slideComments(page: Page): Promise<z.infer<typeof slideSchema>> {
   })`));
 }
 
-test("ADM-014-B: what appears in Review moves for a short time without a new size in each frame", async ({browser}) => {
+test("ADM-015-B: what appears in Review moves for a short time without a new size in each frame", async ({browser}) => {
   const fixture = await startBrowserFixture(browser);
   const {page} = fixture;
   try {
@@ -145,7 +145,7 @@ test("ADM-014-B: what appears in Review moves for a short time without a new siz
   }
 });
 
-test("ADM-014-F: with less motion each control has its result and nothing moves, and a drawer that opens again stays", async ({browser}) => {
+test("ADM-015-F: with less motion each control has its result and nothing moves, and a drawer that opens again stays", async ({browser}) => {
   const fixture = await startBrowserFixture(browser);
   const {page} = fixture;
   try {
