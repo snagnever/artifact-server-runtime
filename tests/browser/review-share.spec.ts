@@ -70,8 +70,8 @@ test("CMT-017-B CMT-017-F PRV-006-B AUTH-036-B: recipients open the shared file,
     // The one link opens the current version with comments, and only the page without a session.
     await recipient.goto(first.links.artifact);
     // Review writes the parameters again in its own order.
-    const current = sortedAddress(new URL(currentReviewLink(first)));
-    await expect(recipient).toHaveURL((address) => sortedAddress(address) === current);
+    const openAddress = sortedAddress(new URL(currentReviewLink(first)));
+    await expect(recipient).toHaveURL((address) => sortedAddress(address) === openAddress);
     await expect(content.getByRole("heading", {name: "Current entry"})).toBeVisible();
     await expect(recipient.getByRole("button", {name: "Add comment"})).toBeVisible();
     const visitor = await browser.newPage();
