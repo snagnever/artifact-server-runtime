@@ -1237,7 +1237,7 @@ export function createArtifactMcpServer(
     {
       title: "Get an artifact",
       description:
-        "Get one artifact with its current immutable version, complete canonical manifest, exact full-screen Review link, stable artifact link, sharing mode, tags, runtime declaration, use of the document quota, and template state in one call. current.links.review opens the current version full screen in Review, and links.artifact always opens the latest version. links.artifact opens Review for a signed-in person who can see the artifact. For each other person it needs a public link, or it answers CONTENT_NOT_PUBLIC. To hand the page to a person, use the Review link.",
+        "Get one artifact with its current immutable version, complete canonical manifest, Review link, stable artifact link, sharing mode, tags, runtime declaration, use of the document quota, and template state in one call. current.links.review opens the current version full screen in Review, and links.artifact always opens the latest version. links.artifact opens Review for a signed-in person who can see the artifact. For each other person it needs a public link, or it answers CONTENT_NOT_PUBLIC. To hand the page to a person, use the Review link.",
       inputSchema: z.object({
         artifactId: artifactIdSchema,
         projectId: optionalProjectIdSchema,
@@ -1367,7 +1367,7 @@ export function createArtifactMcpServer(
     {
       title: "List saved versions",
       description:
-        "List every immutable saved version of one artifact, newest first. The returned content URLs identify exact versions; use artifact_open when the user needs an authorized browser URL.",
+        "List every immutable saved version of one artifact, newest first. The returned content URLs identify exact versions; for a link that a person can open, call artifact_open with the versionId and give its reviewUrl.",
       inputSchema: z.object({
         artifactId: artifactIdSchema,
         projectId: optionalProjectIdSchema,
@@ -1597,7 +1597,7 @@ export function createArtifactMcpServer(
             kind: z.literal("new_artifact"),
             name: z.string().min(1).max(200),
             reviewMode: z.enum(["annotate", "interact"]).default(defaultReviewMode).describe(
-              "The default is interact: the page is ready for use. Use annotate for a page that people only read and comment on.",
+              "The default is interact: the page is ready for use. Use annotate only when the user wants a click on the page to start a comment.",
             ),
             tags: z.array(tagSchema).max(20).default([]),
           }).strict(),

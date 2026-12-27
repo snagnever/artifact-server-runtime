@@ -83,7 +83,7 @@ export function registerArtifactTextTools(context: ToolGroupContext): void {
           .describe("Only with artifactId: files that the new version does not keep."),
         reviewMode: z.enum(["annotate", "interact"]).nullable().default(null)
           .describe(
-            "Only for a new artifact. The default is interact: the page is ready for use. Use annotate for a page that people only read and comment on.",
+            "Only for a new artifact. The default is interact: the page is ready for use. Use annotate only when the user wants a click on the page to start a comment.",
           ),
         routingMode: z.enum(["static", "spa"]).nullable().default(null).describe(
           "Use spa for a page that handles its own paths. By default, a new version keeps the mode, and a new artifact uses static.",
