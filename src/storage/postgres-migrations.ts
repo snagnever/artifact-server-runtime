@@ -1147,6 +1147,18 @@ const addPageQuestions = Effect.gen(function*() {
   yield* sql.unsafe(agentPrincipalKindStatement);
 });
 
+/** Open each artifact ready for use, unless a person changed its Review mode. */
+const openUnchosenArtifactsInInteract = Effect.gen(function*() {
+  const sql = yield* SqlClient;
+  yield* sql`UPDATE artifacts SET review_mode = 'interact'
+    WHERE review_mode = 'annotate' AND NOT EXISTS (
+      SELECT 1 FROM actions
+      WHERE actions.installation_id = artifacts.installation_id
+        AND actions.artifact_id = artifacts.id
+        AND actions.action = 'change_review_mode'
+    )`;
+});
+
 const migrationLoader = Migrator.fromRecord({
   "0001_initial_shared_schema": initialSchema,
   "0002_project_scoped_artifacts": addProjectScope,
@@ -1178,10 +1190,11 @@ const migrationLoader = Migrator.fromRecord({
   "0028_comment_watches": addCommentWatches,
   "0029_agent_dispatch_content": addAgentDispatchContent,
   "0030_page_questions": addPageQuestions,
+  "0031_interact_review_mode_default": openUnchosenArtifactsInInteract,
 });
 
 /** Schema revision required by this Artifact Server build. */
-export const requiredPostgresSchemaVersion = 30;
+export const requiredPostgresSchemaVersion = 31;
 
 /** Migration compatibility observed without changing Postgres. */
 export interface PostgresMigrationStatus {
@@ -1326,6 +1339,9 @@ export const readPostgresMigrationStatus = Effect.gen(function*() {
   }, {
     migration_id: 30,
     name: "page_questions",
+  }, {
+    migration_id: 31,
+    name: "interact_review_mode_default",
   }] as const;
   const observedRequiredHistory = rows.filter(
     (row) => row.migration_id <= requiredPostgresSchemaVersion,

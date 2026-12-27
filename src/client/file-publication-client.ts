@@ -356,7 +356,7 @@ function effectiveCommitTarget(
     name: target.name ?? defaultName,
     tags: target.tags,
   };
-  return target.reviewMode === "interact" ? {...resolved, reviewMode: target.reviewMode} : resolved;
+  return target.reviewMode === undefined ? resolved : {...resolved, reviewMode: target.reviewMode};
 }
 
 const preparePublication = Effect.fn("FilePublicationClient.preparePublication")(

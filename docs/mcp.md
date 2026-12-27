@@ -57,7 +57,7 @@ For the staged upload API, an agent uses this sequence:
 
 When the agent publishes a new version, it first reads the current version ID. It sends that ID as `expectedCurrentVersionId`.
 
-For a new artifact, `artifact_commit_upload` accepts `target.reviewMode` as `annotate` (the default) or `interact`. Use `interact` for an HTML prototype that should accept clicks immediately. A new version keeps the existing artifact default. To change that default later, use `artifact_set_review_mode` with `artifactId`, `reviewMode`, `expectedCurrentVersionId`, an `idempotencyKey`, and an optional `projectId`. See [Review mode](./review-mode.md) for link overrides and the HTTP equivalent.
+For a new artifact, `artifact_commit_upload` accepts `target.reviewMode` as `interact` (the default) or `annotate`. Use `annotate` only when a click must start a comment. A new version keeps the existing artifact default. To change that default later, use `artifact_set_review_mode` with `artifactId`, `reviewMode`, `expectedCurrentVersionId`, an `idempotencyKey`, and an optional `projectId`. See [Review mode](./review-mode.md) for link overrides and the HTTP equivalent.
 
 ### Read the page guides
 
@@ -251,15 +251,16 @@ Every successful publication returns structured data and a short text summary.
 }
 ```
 
-The server sends the agent short instructions of at most 2,000 characters. The description of each tool has the rules for that tool. The instructions tell the agent to share `links.review` first. This link opens the exact version full screen with comments.
+The server sends the agent short instructions of at most 2,000 characters. The description of each tool has the rules for that tool. The instructions tell the agent to share `links.review` first. This link opens the current version full screen with comments.
 
 `links.artifact` follows the current version. It opens Review for a signed-in person if the artifact has no public link. `links.version` opens the immutable raw artifact without the Artifact Server interface.
 
 The agent must not place bootstrap URLs, access tokens, or credentials in chat.
 
 Read operations use the same link roles. `artifact_get.current.links.review`
-opens the current exact version in full-screen Review. `artifact_open.reviewUrl`
-opens the selected exact version in Review, while `artifact_open.browserUrl`
+opens the current version in full-screen Review, also after a later publication.
+`artifact_open.reviewUrl` does the same without `versionId`. With `versionId`, it
+opens only that exact version, while `artifact_open.browserUrl`
 opens its raw immutable content. Agents should hand people the Review URL.
 
 ## Tool groups
@@ -299,6 +300,6 @@ In clients that expose installed skills as slash commands, publish finished work
 /artifact-server upload that HTML design doc
 ```
 
-The agent returns the full-screen review link first so the recipient can view and comment on the exact version.
+The agent returns the full-screen review link first so the recipient can use the current version and comment on it.
 
 Read the [MCP product baseline](../project/spec/artifact-server-mcp-baseline.md) for the protocol and authorization contracts.

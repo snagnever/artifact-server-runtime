@@ -15,6 +15,7 @@ import {
 } from "../core/errors.js";
 import type { Principal } from "../core/identity.js";
 import {
+  defaultReviewMode,
   uploadStatuses,
   type AccessSetting,
   type PublishedVersion,
@@ -518,7 +519,7 @@ function makeStagedUploadService(
             projectId: project.id,
             source,
             tags: command.target.tags ?? [],
-            reviewMode: command.target.reviewMode ?? "annotate",
+            reviewMode: command.target.reviewMode ?? defaultReviewMode,
             }));
         case "new_version":
           return yield* expirePublicationAtDeadline(signal,

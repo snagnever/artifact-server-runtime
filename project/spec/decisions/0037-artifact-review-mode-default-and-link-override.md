@@ -1,6 +1,6 @@
 # 0037: Review mode is an artifact default with a link override
 
-**Status:** Accepted
+**Status:** Accepted; decision [0045](./0045-interact-default-and-current-version-links.md) replaces the default
 **Date:** December 13, 2026
 
 Recorded as ART-012 and PRV-006. The contract is in the

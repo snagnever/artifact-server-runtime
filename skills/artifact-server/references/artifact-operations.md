@@ -20,7 +20,7 @@ The publish command always returns structured JSON. Do not add a `--json` flag.
 artifactserver publish "<path>" --profile "<profile>" --server "<origin>" --project "<project-id>" --name "<name>"
 ```
 
-Optional creation flags are repeatable `--tag`, `--public`, `--entry`, and `--review-mode annotate|interact`. Account-required access and Annotate mode are the defaults. Select Interact when the user wants an HTML prototype to accept clicks immediately. `--review-mode` cannot be combined with `--artifact`; a new version preserves the artifact default.
+Optional creation flags are repeatable `--tag`, `--public`, `--entry`, and `--review-mode annotate|interact`. Account-required access and Interact mode are the defaults. Select Annotate only when the user wants a click to start a comment. `--review-mode` cannot be combined with `--artifact`; a new version preserves the artifact default.
 
 ### Publish a new version
 
@@ -37,8 +37,8 @@ The CLI owns local file inspection, symlink policy, media types, SHA-256 hashing
 - `artifact_capabilities`: inspect limits, sharing modes, project rules, and deployment mode.
 - `project_list`: resolve a project when more than one exists.
 - `artifact_list`: list artifacts; use `projectId`, exact `tag`, cursor, and bounded limit when relevant.
-- `artifact_get`: obtain current metadata, manifest, current version ID, tags, access, `current.links.review` for exact full-screen Review, and `links.artifact` for moving latest in one call.
-- `artifact_open`: obtain `reviewUrl` for exact full-screen Review and `browserUrl` for raw immutable content for the current or an exact saved version. Prefer `reviewUrl` for human handoff. Never describe `browserUrl` as Review.
+- `artifact_get`: obtain current metadata, manifest, current version ID, tags, access, `current.links.review` for full-screen Review of the current version, and `links.artifact` for moving latest in one call.
+- `artifact_open`: obtain `reviewUrl` for full-screen Review and `browserUrl` for raw immutable content. Without `versionId`, `reviewUrl` always shows the current version. With `versionId`, it shows only that version. Prefer `reviewUrl` for human handoff. Never describe `browserUrl` as Review.
 - `artifact_version_list`: list immutable versions newest first.
 - `artifact_diff`: compare two exact version IDs.
 
@@ -118,7 +118,9 @@ For publication, collect these fields from the structured result:
 - access setting.
 
 Present the full-screen review link first because it is the primary human link
-for viewing and commenting on the exact published version. Present the raw
+for using the page and commenting on it. It always shows the current version.
+If the user asks for a link to one version, call `artifact_open` with its
+`versionId` and present `reviewUrl`. Present the raw
 immutable link second when direct artifact content is useful.
 
 For comparisons, summarize added, removed, renamed, and changed files and link the compared versions. For a mutation, report the new current version ID or confirm that the current immutable version did not change, as appropriate.

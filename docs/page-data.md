@@ -29,7 +29,7 @@ For a complete page, see the [poll example](../skills/artifact-server/assets/pol
 
 4. Open the artifact in Review. Review asks each person one time whether the page can use the data.
 
-The script works in Review and in the public viewer. In a raw version link, each request fails with `unavailable`. Publish the page with `reviewMode` `interact` if people must use its controls immediately. See [Review mode](./review-mode.md).
+The script works in Review and in the public viewer. In a raw version link, each request fails with `unavailable`. Do not publish the page with `reviewMode` `annotate` if people must use its controls immediately. See [Review mode](./review-mode.md).
 
 ## Read and write documents
 

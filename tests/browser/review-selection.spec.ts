@@ -21,7 +21,7 @@ test("CMT-001-B CMT-003-F DRF-001-B: anchored drafts survive a failed request an
   const {page} = fixture;
   try {
     const {body} = await publishNew(fixture.server, fixture.installation, {
-      accessSetting: "account_required", content: sample, idempotencyKey: "selection-draft-and-retry",
+      accessSetting: "account_required", reviewMode: "annotate", content: sample, idempotencyKey: "selection-draft-and-retry",
     });
     await localLogin(fixture);
     const url = new URL(body.links.review);
@@ -100,7 +100,7 @@ test("CMT-003-F DRF-001-F: Escape and Shift-click cannot move a pending comment 
   const attempts: string[] = [];
   try {
     const {body} = await publishNew(fixture.server, fixture.installation, {
-      accessSetting: "account_required", content: sample, idempotencyKey: "pending-selection",
+      accessSetting: "account_required", reviewMode: "annotate", content: sample, idempotencyKey: "pending-selection",
     });
     await localLogin(fixture);
     const url = new URL(body.links.review);
@@ -166,7 +166,7 @@ test("CMT-003-B CMT-003-F: coincident notes share one margin control and open th
   const {page} = fixture;
   try {
     const {body} = await publishNew(fixture.server, fixture.installation, {
-      accessSetting: "account_required", content: sample, idempotencyKey: "selection-margin-group",
+      accessSetting: "account_required", reviewMode: "annotate", content: sample, idempotencyKey: "selection-margin-group",
     });
     const addSuggestion = (text: string) =>
       createThreadOverApi(fixture, {
@@ -218,7 +218,7 @@ test("CMT-003-B CMT-003-F: coincident notes share one margin control and open th
     await page.getByRole("combobox", {name: "Comment filter"}).selectOption("resolved");
     await second.getByRole("button", {name: "Reopen"}).click();
     await expect(marker).toBeVisible();
-    await page.getByRole("button", {name: "Interact mode"}).click();
+    await page.getByRole("button", {name: "Add comment"}).click();
     await marker.click();
     await options.getByRole("button", {name: "Comment 1"}).click();
     await expect(page.getByRole("article").filter({hasText: "First suggestion"})).toHaveAttribute("aria-current", "true");
@@ -243,7 +243,7 @@ test("CMT-015-B: tapping a lower illustration leaves the target above its phone 
   const {page} = fixture;
   try {
     const {body} = await publishNew(fixture.server, fixture.installation, {
-      accessSetting: "account_required", content: sample, idempotencyKey: "selection-phone-lower",
+      accessSetting: "account_required", reviewMode: "annotate", content: sample, idempotencyKey: "selection-phone-lower",
     });
     await page.goto(new URL("/review", body.links.review).href);
     await page.getByRole("button", {name: "Use light theme"}).click();
@@ -302,7 +302,7 @@ test("DRF-001-B CMT-015-F: rotating a phone keeps the active draft beside the se
   const {page} = fixture;
   try {
     const {body} = await publishNew(fixture.server, fixture.installation, {
-      accessSetting: "account_required", content: sample, idempotencyKey: "selection-rotate",
+      accessSetting: "account_required", reviewMode: "annotate", content: sample, idempotencyKey: "selection-rotate",
     });
     const url = new URL(body.links.review);
     url.searchParams.delete("view");
@@ -360,7 +360,7 @@ test("DRF-001-B DRF-001-F: separate drafts for textless parts of an illustration
   </html>`;
   try {
     const {body} = await publishNew(fixture.server, fixture.installation, {
-      accessSetting: "account_required", content, idempotencyKey: "selection-distinct-parts",
+      accessSetting: "account_required", reviewMode: "annotate", content, idempotencyKey: "selection-distinct-parts",
     });
     await page.goto(body.links.review);
     const document = page.frameLocator(".as-artifact-frame").frameLocator("iframe");
@@ -419,7 +419,7 @@ test("DRF-001-B CMT-003-F: a failed pin stays with its version and a slow retry 
   const started = Promise.withResolvers<void>();
   try {
     const first = (await publishNew(fixture.server, fixture.installation, {
-      accessSetting: "account_required", content: sample, idempotencyKey: "selection-version-first",
+      accessSetting: "account_required", reviewMode: "annotate", content: sample, idempotencyKey: "selection-version-first",
     })).body;
     const second = (await publishVersion(fixture.server, fixture.installation, {
       artifactId: first.artifact.id, content: sample.replace("Inlet", "Cove"),
@@ -513,7 +513,6 @@ test("CMT-003-B CMT-003-F: margin pins sit near a centered column, leave neighbo
     await add(6, "last");
     await page.setViewportSize({width: 1440, height: 900});
     await page.goto(body.links.review);
-    await page.getByRole("button", {name: "Interact mode"}).tap();
     const doc = page.frameLocator(".as-artifact-frame").frameLocator("iframe");
     const pins = doc.getByRole("button", {name: "5 comments here"});
     await expect(pins).toBeInViewport({ratio: 1});

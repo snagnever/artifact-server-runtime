@@ -85,6 +85,7 @@ import {PageQuestionService} from "../application/page-questions.js";
 import {StagedUploadService} from "../application/staged-upload.js";
 import {maximumAnswerBytes, pageQuestionStates} from "../core/page-questions.js";
 import {
+  defaultReviewMode,
   accessSettings,
   agentDispatchKinds,
   agentDispatchStates,
@@ -129,6 +130,7 @@ import {
 } from "../core/errors.js";
 import {
   artifactBrowserUrl,
+  artifactCurrentReviewUrl,
   artifactReviewUrl,
   contentBootstrapBrowserUrl,
   versionBrowserUrl,
@@ -1235,7 +1237,7 @@ export function createArtifactMcpServer(
     {
       title: "Get an artifact",
       description:
-        "Get one artifact with its current immutable version, complete canonical manifest, exact full-screen Review link, stable artifact link, sharing mode, tags, runtime declaration, use of the document quota, and template state in one call. current.links.review opens the current version full screen in Review, and links.artifact always opens the latest version. links.artifact opens Review for a signed-in person who can see the artifact. For each other person it needs a public link, or it answers CONTENT_NOT_PUBLIC. To hand the page to a person, use the Review link.",
+        "Get one artifact with its current immutable version, complete canonical manifest, Review link, stable artifact link, sharing mode, tags, runtime declaration, use of the document quota, and template state in one call. current.links.review opens the current version full screen in Review, and links.artifact always opens the latest version. links.artifact opens Review for a signed-in person who can see the artifact. For each other person it needs a public link, or it answers CONTENT_NOT_PUBLIC. To hand the page to a person, use the Review link.",
       inputSchema: z.object({
         artifactId: artifactIdSchema,
         projectId: optionalProjectIdSchema,
@@ -1273,7 +1275,7 @@ export function createArtifactMcpServer(
       );
       return {
         artifact: details.artifact,
-        current: versionProjection(
+        current: currentVersionProjection(
           applicationUrl,
           dependencies.contentDomain,
           details.artifact.id,
@@ -1301,7 +1303,7 @@ export function createArtifactMcpServer(
     {
       title: "Open an artifact",
       description:
-        "Return the exact full-screen Review URL and raw content URL for an artifact's current or selected immutable version. Prefer reviewUrl for human review and comments. The MCP client opens URLs on the user's computer; the server never opens a browser remotely.",
+        "Return the full-screen Review URL and the raw content URL of an artifact. Without versionId, reviewUrl always opens the current version, also after a later publication: prefer it for people. With versionId, it opens exactly that version. The MCP client opens URLs on the user's computer; the server never opens a browser remotely.",
       inputSchema: z.object({
         artifactId: artifactIdSchema,
         projectId: optionalProjectIdSchema,
@@ -1352,12 +1354,9 @@ export function createArtifactMcpServer(
         artifactId,
         browserUrl,
         exactVersion: versionId !== null,
-        reviewUrl: artifactReviewUrl(
-          applicationUrl,
-          saved.version.projectId,
-          artifactId,
-          saved.version.id,
-        ),
+        reviewUrl: versionId === null
+          ? artifactCurrentReviewUrl(applicationUrl, saved.version.projectId, artifactId)
+          : artifactReviewUrl(applicationUrl, saved.version.projectId, artifactId, versionId),
         versionId: saved.version.id,
       };
     }),
@@ -1368,7 +1367,7 @@ export function createArtifactMcpServer(
     {
       title: "List saved versions",
       description:
-        "List every immutable saved version of one artifact, newest first. The returned content URLs identify exact versions; use artifact_open when the user needs an authorized browser URL.",
+        "List every immutable saved version of one artifact, newest first. The returned content URLs identify exact versions; for a link that a person can open, call artifact_open with the versionId and give its reviewUrl.",
       inputSchema: z.object({
         artifactId: artifactIdSchema,
         projectId: optionalProjectIdSchema,
@@ -1586,7 +1585,7 @@ export function createArtifactMcpServer(
     {
       title: "Commit an uploaded version",
       description:
-        "After every upload-plan URL has received its exact file bytes, commit the upload as a new artifact or an optimistic new version. Returns a durable review URL for the exact version; give that URL to the user first. links.version opens the raw content. Retrying the same idempotency key and input returns the original result.",
+        "After every upload-plan URL has received its exact file bytes, commit the upload as a new artifact or an optimistic new version. Returns a durable review URL that always opens the current version; give that URL to the user first. links.version opens the raw content. Retrying the same idempotency key and input returns the original result.",
       inputSchema: z.object({
         idempotencyKey: idempotencyKeySchema,
         projectId: optionalProjectIdSchema,
@@ -1597,7 +1596,9 @@ export function createArtifactMcpServer(
             ),
             kind: z.literal("new_artifact"),
             name: z.string().min(1).max(200),
-            reviewMode: z.enum(["annotate", "interact"]).default("annotate"),
+            reviewMode: z.enum(["annotate", "interact"]).default(defaultReviewMode).describe(
+              "The default is interact: the page is ready for use. Use annotate only when the user wants a click on the page to start a comment.",
+            ),
             tags: z.array(tagSchema).max(20).default([]),
           }).strict(),
           z.object({
@@ -3160,7 +3161,6 @@ function capabilities(
           "The declaration and the documents belong to the artifact, so a new version keeps them.",
           "In Review, only the first page that opens has a connection. Do not reload the page or navigate to another page.",
           "In Review, a page cannot submit a form element, and its submit event does not occur. Put type=button on each button and use its click event. alert, confirm, prompt, and localStorage do not work there either.",
-          "Publish the page with reviewMode interact when people must use its controls.",
         ],
         script: '<script src="/.artifactserver/runtime.js"></script>',
         test: pageTestGuide(applicationUrl),
@@ -3357,7 +3357,7 @@ function derivedIdempotencyKey(parts: readonly string[]): string {
   return `mcp-${digest.slice(0, 48)}`;
 }
 
-function versionProjection(
+function currentVersionProjection(
   applicationUrl: URL,
   contentDomain: string,
   artifactId: string,
@@ -3365,12 +3365,7 @@ function versionProjection(
 ) {
   return {
     links: {
-      review: artifactReviewUrl(
-        applicationUrl,
-        saved.version.projectId,
-        artifactId,
-        saved.version.id,
-      ),
+      review: artifactCurrentReviewUrl(applicationUrl, saved.version.projectId, artifactId),
       version: versionBrowserUrl(
         applicationUrl,
         contentDomain,

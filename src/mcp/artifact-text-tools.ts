@@ -5,6 +5,7 @@ import {
   type TextPublicationTarget,
 } from "../application/artifact-text.js";
 import {InvalidFileInput} from "../core/errors.js";
+import {defaultReviewMode} from "../core/model.js";
 import {
   maximumEditableFileBytes,
   maximumTextEdits,
@@ -61,7 +62,7 @@ export function registerArtifactTextTools(context: ToolGroupContext): void {
     {
       title: "Publish text files",
       description:
-        "Publish small text files, such as an HTML page that you wrote, in one call. Without artifactId, the call creates an artifact and needs name. Each account of the installation can open a new artifact. If it must stay private, use artifact_create_upload and artifact_commit_upload with accessSetting restricted, so that nobody else sees it first. With artifactId and expectedCurrentVersionId, it creates a new version that keeps each file that you do not name. Use artifact_create_upload for a file that already exists on disk, for a binary file, and for more than 1 MiB of text. Never send base64. In Review, a page cannot submit a form element: use a button with type=button and its click event. Returns a review URL for the exact version; give that URL to the user first. A retry with the same idempotency key and input returns the original result.",
+        "Publish small text files, such as an HTML page that you wrote, in one call. Without artifactId, the call creates an artifact and needs name. Each account of the installation can open a new artifact. If it must stay private, use artifact_create_upload and artifact_commit_upload with accessSetting restricted, so that nobody else sees it first. With artifactId and expectedCurrentVersionId, it creates a new version that keeps each file that you do not name. Use artifact_create_upload for a file that already exists on disk, for a binary file, and for more than 1 MiB of text. Never send base64. In Review, a page cannot submit a form element: use a button with type=button and its click event. Returns a review URL that always opens the current version; give that URL to the user first. A retry with the same idempotency key and input returns the original result.",
       inputSchema: z.object({
         artifactId: artifactIdSchema.nullable().default(null),
         entryPath: filePathSchema.nullable().default(null).describe(
@@ -82,7 +83,7 @@ export function registerArtifactTextTools(context: ToolGroupContext): void {
           .describe("Only with artifactId: files that the new version does not keep."),
         reviewMode: z.enum(["annotate", "interact"]).nullable().default(null)
           .describe(
-            "Only for a new artifact. Use interact for a page with controls. The default is annotate.",
+            "Only for a new artifact. The default is interact: the page is ready for use. Use annotate only when the user wants a click on the page to start a comment.",
           ),
         routingMode: z.enum(["static", "spa"]).nullable().default(null).describe(
           "Use spa for a page that handles its own paths. By default, a new version keeps the mode, and a new artifact uses static.",
@@ -172,7 +173,7 @@ function textPublicationTarget(fields: TextTargetFields): TextPublicationTarget 
     return {
       kind: "new_artifact",
       name: fields.name,
-      reviewMode: fields.reviewMode ?? "annotate",
+      reviewMode: fields.reviewMode ?? defaultReviewMode,
       tags: fields.tags ?? [],
     };
   }

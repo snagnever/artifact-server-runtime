@@ -24,7 +24,7 @@ test("CMT-015-B CMT-015-F CMT-021-B PUB-013-B: touch links leave every viewer ac
     });
     await page.goto(body.links.review);
     const bar = page.getByRole("toolbar", {name: "Artifact viewer controls"});
-    await expect(bar.getByRole("button", {name: "Annotate mode"})).toBeVisible();
+    await expect(bar.getByRole("button", {name: "Add comment"})).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     const checkWidth = async (width: number): Promise<void> => {
       await page.setViewportSize({height: 844, width});
@@ -50,8 +50,8 @@ test("CMT-015-B CMT-015-F CMT-021-B PUB-013-B: touch links leave every viewer ac
     await checkWidth(430);
     await checkWidth(768);
     await page.setViewportSize({height: 640, width: 320});
-    await bar.getByRole("button", {name: "Annotate mode"}).tap();
-    await expect(bar.getByRole("button", {name: "Interact mode"})).toBeVisible();
+    await bar.getByRole("button", {name: "Add comment"}).tap();
+    await expect(bar.getByRole("button", {name: "Add comment"})).toHaveAttribute("aria-pressed", "true");
     await bar.getByRole("button", {name: "Comments"}).tap();
     const drawer = page.getByRole("complementary", {name: "Comments"});
     await expect(drawer).toBeInViewport({ratio: 0.99});
@@ -85,7 +85,7 @@ test("CMT-015-B CMT-015-F CMT-021-B PUB-013-B: touch links leave every viewer ac
     await page.getByRole("button", {name: "Hide viewer controls"}).tap();
     await exit.tap();
     await expect(page).not.toHaveURL(/view=focus/u);
-    await expect(page).toHaveURL(new RegExp(body.version.id, "u"));
+    await expect(page).toHaveURL(new RegExp(body.artifact.id, "u"));
   } finally {
     await stopBrowserFixture(fixture);
   }
@@ -233,7 +233,6 @@ test("CMT-015-B: changes in panel visibility settle in one frame size and preser
     await openInWorkspace(page, body.links.review);
     const frame = page.locator(".as-artifact-frame");
     const input = frame.contentFrame().frameLocator("iframe").getByRole("textbox", {name: "Local value"});
-    await page.getByRole("button", {name: "Interact mode"}).click();
     await input.fill("Preserve my edit");
     await expect(page.getByRole("tab", {name: "Comments 0"})).toHaveAttribute("aria-selected", "true");
     await expect(frame).toHaveCSS("width", "668px");
@@ -377,7 +376,7 @@ test("DRF-001-B CMT-015-F: a tablet keeps a docked editor open on rotation and r
     await page.setViewportSize(portrait);
     // The skip link disappears while the file is behind the drawer.
     await expect(skip).toHaveCount(0);
-    await page.getByRole("button", {name: "Interact mode"}).focus();
+    await page.getByRole("button", {name: "Add comment"}).focus();
     await expect(editor).toBeFocused();
     await expect(editor).toHaveValue("Add dates to the title");
     await page.setViewportSize(landscape);
@@ -400,7 +399,7 @@ test("DRF-001-B CMT-015-F: a tablet keeps a docked editor open on rotation and r
     // After returning to the file, rotating should not cover it with an
     // editor we are no longer using. Reopening still restores the words.
     await editor.focus();
-    await page.getByRole("button", {name: "Interact mode"}).focus();
+    await page.getByRole("button", {name: "Add comment"}).focus();
     await page.setViewportSize(portrait);
     await expect(open).toBeVisible();
     await open.tap();
@@ -422,7 +421,6 @@ test("CMT-015-B CMT-015-F: resetting a panel follows the responsive default with
     const inspector = page.getByRole("separator", {name: "Artifact inspector width"});
     const frame = page.locator(".as-artifact-frame");
     const input = frame.contentFrame().frameLocator("iframe").getByRole("textbox", {name: "Local value"});
-    await page.getByRole("button", {name: "Interact mode"}).click();
     await input.fill("Keep working here");
     await catalog.press("Home");
     await expect(catalog).toHaveAttribute("aria-valuenow", "240");

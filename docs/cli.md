@@ -11,16 +11,16 @@ Publish one finished file or a complete directory:
 ```sh
 artifactserver publish ./report.pdf
 artifactserver publish ./dist --public --name "Product prototype" --tag prototype
-artifactserver publish ./dist --name "Interactive prototype" --review-mode interact
+artifactserver publish ./dist --name "Design proposal" --review-mode annotate
 ```
 
-New artifacts open in Annotate mode by default. Use `--review-mode interact` to let people click and use an HTML prototype immediately, or `--review-mode annotate` to select the default explicitly. The option applies only when creating an artifact; combining it with `--artifact` is rejected. Later versions preserve the artifact's default. See [Review mode](./review-mode.md) for changing an existing default and sharing a link with a mode override.
+New artifacts open in Interact mode by default, so people can use the page immediately. Use `--review-mode annotate` if a click must start a comment. The option applies only when creating an artifact; combining it with `--artifact` is rejected. Later versions preserve the artifact's default. See [Review mode](./review-mode.md) for changing an existing default and sharing a link with a mode override.
 
 Publication returns JSON with three browser links:
 
 | Link | Purpose |
 | --- | --- |
-| `links.review` | Opens the exact version full screen with comments. Share this link first. |
+| `links.review` | Opens the current version full screen with comments. Share this link first. |
 | `links.artifact` | Opens the stable link that follows the current version. |
 | `links.version` | Opens the immutable raw version without the Artifact Server interface. |
 
