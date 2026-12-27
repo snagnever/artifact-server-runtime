@@ -40,3 +40,5 @@ guide does not cover, search through the source code in `node_modules/effect/src
 ## Before handing off work
 
 Run `pnpm verify:iteration`. Report any requirement that is still specified but not proved; do not mark it verified optimistically.
+
+GitHub Actions has no macOS job. Run `pnpm check` on a Mac at the head commit of the pull request before the merge. Put the commit, the macOS version, and the result in the pull request. If no Mac is available, say so in the pull request.
