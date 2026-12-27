@@ -35,12 +35,13 @@ test("CMT-015-B CMT-015-F CMT-021-B PUB-013-B: touch links leave every viewer ac
         await expect(target).toBeInViewport({ratio: 1});
         // Read the browser's own dimensions. Subtracting rounded screen
         // coordinates can lose a fraction of a pixel at a fractional origin.
+        // While the bar enters, the browser can also report 43.99994 for 44.
         const bounds = await target.evaluate((button) => {
           const rect = button.getBoundingClientRect();
           return {width: rect.width, height: rect.height};
         });
-        expect(bounds.width).toBeGreaterThanOrEqual(44);
-        expect(bounds.height).toBeGreaterThanOrEqual(44);
+        expect(bounds.width).toBeGreaterThan(43.999);
+        expect(bounds.height).toBeGreaterThan(43.999);
       }));
       // One row. The bar moves while it enters, so its box can have a fraction.
       await expect(bar).toHaveCSS("height", "52px");
@@ -342,14 +343,14 @@ test("CMT-001-B DRF-001-B ART-010-B: posting and resolving obey the viewed versi
     await expect(page.getByRole("button", {name: "View history for v1, past version"})).toBeVisible();
     await expect(page.getByRole("tab", {name: "Comments 0"})).toBeVisible();
     await expect(rail).toHaveAccessibleName(/2 comments across versions/u);
-    await page.getByRole("button", {name: "Make current"}).click();
+    await page.getByRole("button", {name: "Use this version"}).click();
     await page.getByRole("button", {name: "Cancel"}).click();
     await expect(page.getByRole("button", {name: /^Version 2/u})).toContainText("current");
     await page.getByRole("button", {name: /^Version 2/u}).click();
     await page.getByRole("tab", {name: "Comments 2"}).click();
     await page.getByRole("article").filter({hasText: "Check the total"}).getByRole("button", {name: "Resolve"}).click();
     const filter = page.getByRole("combobox", {name: "Comment filter"});
-    await expect(filter.locator("option")).toHaveText(["Open (1)", "All unsent (2)", "Resolved (1)", "Sent (0)"]);
+    await expect(filter.locator("option")).toHaveText(["Open (1)", "All (2)", "Resolved (1)"]);
     await filter.selectOption("resolved");
     await page.getByRole("button", {name: "Reopen"}).click();
     await filter.selectOption("open");

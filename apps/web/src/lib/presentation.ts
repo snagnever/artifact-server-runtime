@@ -89,7 +89,7 @@ export function actionLabel(value: ArtifactAction["action"]): string {
     case "change_review_mode":
       return "Changed review mode";
     case "change_runtime":
-      return "Changed runtime declaration";
+      return "Changed page permissions";
     case "change_tags":
       return "Replaced tags";
     case "change_template":
@@ -107,7 +107,7 @@ export function actionLabel(value: ArtifactAction["action"]): string {
     case "comment_update":
       return "Edited comment";
     case "delete":
-      return "Tombstoned artifact";
+      return "Deleted artifact";
     case "delete_runtime_document":
       return "Deleted a person's document";
     case "publish":

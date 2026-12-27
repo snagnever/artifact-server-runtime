@@ -18,6 +18,7 @@ import {
   chooseInHeader,
   chooseInMore,
   localLogin,
+  sendComment,
   startBrowserFixture,
   stopBrowserFixture,
   type BrowserFixture,
@@ -171,7 +172,7 @@ test.describe("Review send-all", () => {
       expect(dispatches).toHaveLength(2);
       expect(dispatches.flatMap((dispatch) => dispatch.threadIds)).toHaveLength(101);
 
-      await page.getByRole("button", {name: "Sent (101)"}).click();
+      await page.getByRole("combobox", {name: "Comment filter"}).selectOption("sent");
       await expect(page.locator(".as-comment-card")).toHaveCount(101);
       await expect(page.getByText("Queued", {exact: true})).toHaveCount(101);
       await expect(catalogRow).toBeVisible();
@@ -377,7 +378,9 @@ test("SND-002-B SND-002-F: two same-name sessions require a folder choice, and a
     await east.click();
     const primary = page.getByRole("button", {name: "Send all open (1) to coast · /field/east"});
     await expect(primary).toBeEnabled();
-    await expect(page.getByRole("button", {name: "Send to coast · /field/east"})).toBeEnabled();
+    await page.getByRole("button", {name: "Comment options"}).click();
+    await expect(page.getByRole("button", {name: "Send this comment to coast · /field/east"})).toBeEnabled();
+    await page.keyboard.press("Escape");
     expect(await sends()).toHaveLength(0);
     // The menu still shows the last presence response, but this registration
     // has disappeared. Do not silently substitute the other folder.
@@ -435,7 +438,7 @@ test("SND-001-B DSP-006-B: comment filters track held, canceled, failed and deli
     const undo = page.getByRole("region", {name: "Send status"}).getByRole("button", {name: "Undo"});
     await heading.getByRole("button", {name: "Resolve"}).click();
     await expect(heading).toHaveCount(0);
-    await card.getByRole("button", {name: "Send to studio"}).click();
+    await sendComment(card, "studio");
     await expect(undo).toBeVisible();
     await undo.hover();
     await page.clock.fastForward(9_000);
@@ -477,7 +480,7 @@ test("SND-001-B DSP-006-B: comment filters track held, canceled, failed and deli
       .toBe("canceled");
 
     fixture.clock.advance(1_000);
-    await card.getByRole("button", {name: "Send to studio"}).click();
+    await sendComment(card, "studio");
     await page.getByRole("button", {name: "View sent"}).click();
     await expect(cancel).toBeVisible();
     const failed = await claim();
@@ -488,7 +491,7 @@ test("SND-001-B DSP-006-B: comment filters track held, canceled, failed and deli
     await expect(card.getByText(/You can send this comment again/u)).toBeVisible();
 
     fixture.clock.advance(1_000);
-    await card.getByRole("button", {name: "Send to studio"}).click();
+    await sendComment(card, "studio");
     await page.getByRole("button", {name: "View sent"}).click();
     await expect(cancel).toBeVisible();
     const delivered = await claim();
@@ -567,7 +570,7 @@ test("SND-001-F: retrying an interrupted send reuses the note and key only for t
     }
     await notice.getByRole("button", {name: "Undo"}).click();
     await expect(page.getByRole("article")).toHaveCount(1);
-    await page.getByRole("button", {name: "Sent (100)"}).click();
+    await page.getByRole("combobox", {name: "Comment filter"}).selectOption("sent");
     await page.getByRole("button", {name: "Cancel send (100 comments)"}).first().click();
     await page.getByRole("button", {name: "View open"}).click();
     await expect(page.getByRole("article")).toHaveCount(101);

@@ -92,7 +92,7 @@ test("ADM-007-B ADM-007-F ART-008-B: narrow History, copyable identifiers and re
       // The browser keeps the section open for the next address.
       if (width === 352) await openAdvanced(page.getByRole("tabpanel", {name: "History"}));
       const published = page.locator("summary").filter({hasText: "Published version"}).first();
-      await expect(published).toContainText("Local API token");
+      await expect(published).toContainText("Local agent");
       await published.press("Enter");
       const expanded = page.locator("details[open]");
       await expect(expanded.getByText("local-api-token", {exact: true})).toBeVisible();
@@ -160,17 +160,17 @@ test("ART-010-B ADM-007-F: cancel leaves Latest intact, and successful promotion
     await expect(page.getByText("Keep this discussion")).toBeVisible();
     await page.getByRole("tab", {name: "History"}).click();
     const panel = page.getByRole("tabpanel", {name: "History"});
-    const trigger = panel.getByRole("button", {name: "Make current"});
+    const trigger = panel.getByRole("button", {name: "Use this version"});
     await trigger.click();
-    const confirmation = page.getByRole("dialog", {name: "Make Version 1 current?"});
-    await expect(confirmation).toContainText("from Version 2 to Version 1");
-    await expect(confirmation).toContainText("Latest link");
+    const confirmation = page.getByRole("dialog", {name: "Use Version 1 as the current version?"});
+    await expect(confirmation).toContainText("will see Version 1 and not Version 2");
+    await expect(confirmation).toContainText("also with a public link");
     await confirmation.getByRole("button", {name: "Cancel"}).click();
     await expect(trigger).toBeFocused();
     expect(await latest()).toBe(second.links.version);
     await trigger.click();
     await page.route("**/versions?*", (route) => route.fulfill({status: 503}), {times: 1});
-    await confirmation.getByRole("button", {name: "Make current"}).click();
+    await confirmation.getByRole("button", {name: "Use this version"}).click();
     await expect(page.getByText(/release changed, but history/u)).toBeVisible();
     expect(await latest()).toBe(first.links.version);
     await expect(panel.getByRole("button", {name: /^Version 1/u})).toContainText("current");
@@ -211,7 +211,7 @@ test("ADM-007-B: the activity list separates same-name service accounts from the
     const events = page.locator(".as-activity-list > li");
     await expect(events).toHaveCount(4);
     await expect(events.filter({hasText: "Resolved comment"}).locator("summary")).toContainText("You");
-    await expect(events.last().locator("summary")).toContainText("Local API token");
+    await expect(events.last().locator("summary")).toContainText("Local agent");
     const created = events.filter({hasText: "Opened comment"});
     await expect(created).toHaveCount(2);
     const inspectWriter = async (index: number) => {

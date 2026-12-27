@@ -184,6 +184,7 @@ test.describe("Page data in Review", () => {
     const preview = await pages.open(published);
 
     const request = page.getByRole("region", {name: "Data request"});
+    await request.getByRole("button", {name: "See details"}).click();
     await expect(request).toContainText("votes");
     await expect(request).toContainText("Your personal area");
     await expect(preview.locator("#vote")).toHaveText("loading");
@@ -325,9 +326,10 @@ test.describe("Page data in Review", () => {
     const openInspector = page.getByRole("button", {name: "Open inspector"});
     if (await openInspector.isVisible()) await openInspector.click();
     await page.getByRole("tab", {name: "Details"}).click();
-    await expect(page.getByText("You did not allow this page to use the data.")).toBeVisible();
-    await page.getByRole("button", {name: "Allow data"}).click();
-    await expect(page.getByText("You allowed this page to use the data.")).toBeVisible();
+    await expect(page.getByText("You did not allow what this page asks for.")).toBeVisible();
+    await page.getByRole("button", {name: "See and change"}).click();
+    await page.getByRole("button", {exact: true, name: "Allow"}).click();
+    await expect(page.getByText("You allowed what this page asks for.")).toBeVisible();
     await preview.getByRole("button", {name: "Vote for pizza"}).click();
     await expect(vote).toHaveText("Your vote: pizza");
 
@@ -337,7 +339,7 @@ test.describe("Page data in Review", () => {
       version: 1,
     });
     await preview.getByRole("button", {name: "Vote for pizza"}).click();
-    await expect(request).toContainText("Everyone who can open the artifact can read this collection.");
+    await expect(request).toContainText("Everyone who can open the artifact can read it.");
     await request.getByRole("button", {exact: true, name: "Allow"}).click();
     await expect(vote).toHaveText("Your vote: pizza");
   });
@@ -367,7 +369,7 @@ test.describe("Page data in Review", () => {
     // Closing the question keeps the answer and returns the focus.
     await more.click();
     await permission.click();
-    await expect(request).toContainText("You did not allow this page to use the data.");
+    await expect(request).toContainText("You did not allow what this page asks for.");
     await expect(request.getByRole("heading")).toBeFocused();
     await request.getByRole("button", {name: "Close"}).click();
     await expect(request).toHaveCount(0);
@@ -386,7 +388,7 @@ test.describe("Page data in Review", () => {
     // The person can also take the permission back.
     await more.click();
     await permission.click();
-    await expect(request).toContainText("You allowed this page to use the data.");
+    await expect(request).toContainText("You allowed what this page asks for.");
     await request.getByRole("button", {name: "Don’t allow"}).click();
     await expect(request).toHaveCount(0);
     await preview.getByRole("button", {name: "Vote for pizza"}).click();

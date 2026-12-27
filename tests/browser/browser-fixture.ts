@@ -79,6 +79,13 @@ export async function openAdvanced(scope: Locator): Promise<void> {
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
 }
 
+/** Send one comment to an agent from the options of its card. */
+export async function sendComment(card: Locator, agentName: string): Promise<void> {
+  await card.getByRole("button", {name: "Comment options"}).click();
+  await card.page().getByRole("dialog", {name: "Comment options"})
+    .getByRole("button", {name: `Send this comment to ${agentName}`}).click();
+}
+
 /** Return to the tab. A visible catalog then reads its list again at once. */
 export async function returnToTab(page: Page): Promise<void> {
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));

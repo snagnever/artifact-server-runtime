@@ -1,5 +1,6 @@
 import {
   forwardRef,
+  type ReactNode,
   useCallback,
   useEffect,
   useImperativeHandle,
@@ -8,7 +9,7 @@ import {
   useState,
 } from "react";
 import {Popover} from "@base-ui/react/popover";
-import {Cancel01Icon, FilterIcon, Link01Icon} from "@hugeicons/core-free-icons";
+import {Cancel01Icon, FilterIcon, Link01Icon, MoreHorizontalIcon} from "@hugeicons/core-free-icons";
 import {HugeiconsIcon} from "@hugeicons/react";
 
 import {
@@ -44,6 +45,24 @@ function agentPresenceSummary(agents: readonly AgentPresence[] | null): string {
     return connectedCount === 0 ? "No agents connected" : `${connectedCount} connected`;
   }
   return `${connectedCount} connected · ${offlineCount} offline`;
+}
+
+/** The ⋯ menu of one comment. Send all, above the list, is the usual way. */
+function CommentOptions({children}: {readonly children: ReactNode}) {
+  return (
+    <Popover.Root>
+      <Popover.Trigger aria-label="Comment options" className="as-icon-button as-comment-options">
+        <HugeiconsIcon aria-hidden="true" icon={MoreHorizontalIcon} strokeWidth={1.8} />
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Positioner align="end" className="as-focus-options" sideOffset={6}>
+          <Popover.Popup aria-label="Comment options" className="as-comment-options__popup">
+            {children}
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
+  );
 }
 
 type CommentView = "all" | "open" | "resolved" | "sent";
@@ -161,6 +180,8 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
   const visibleReplies = view === "sent" ? sentReplies : session.repliesByThread;
   const loadingVisible = view === "sent" ? sentLoading : session.loading;
   const visibleError = view === "sent" ? sentError : session.loadError;
+  // Before the first send, Sent is an empty choice.
+  const showsSent = view === "sent" || sentThreads.length > 0 || sentError !== null;
   const now = Date.now();
   const hasDestination = destination.connected.length > 0;
   const canSend = canDispatch && !dispatchUndo.pending && agentError === null && session.loadError === null;
@@ -218,16 +239,11 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
             value={view}
           >
             <option value="open">Open ({openThreads.length})</option>
-            <option value="all">All unsent ({session.threads.length})</option>
+            <option value="all">{showsSent ? "All unsent" : "All"} ({session.threads.length})</option>
             <option value="resolved">Resolved ({resolvedThreads.length})</option>
-            <option value="sent">Sent ({sentThreads.length})</option>
+            {showsSent ? <option value="sent">Sent ({sentThreads.length})</option> : null}
           </select>
         </label>
-        {sentThreads.length > 0 && view !== "sent" ? (
-          <button className="as-button as-comments__sent" onClick={showSent} type="button">
-            Sent ({sentThreads.length})
-          </button>
-        ) : null}
         {agents === null && agentError === null ? (
           <span className="as-comments__checking" role="status">Checking agents…</span>
         ) : null}
@@ -510,19 +526,21 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
                     ) : (
                       <>
                         {canSend && hasDestination && thread.state === "open" ? (
-                          <SendToAgentControl
-                            destination={destination}
-                            buttonSize="xs"
-                            buttonVariant="outline"
-                            feedback={dispatchUndo.feedback}
-                            label="Send…"
-                            onRefresh={reloadDispatchSurface}
-                            oneAgentLabel={(name) => `Send to ${name}`}
-                            openCount={1}
-                            projectId={session.projectId}
-                            reasonDisplay="hidden"
-                            resolveBundle={() => Promise.resolve(bundleOfThreads([thread]))}
-                          />
+                          <CommentOptions>
+                            <SendToAgentControl
+                              destination={destination}
+                              buttonSize="xs"
+                              buttonVariant="outline"
+                              feedback={dispatchUndo.feedback}
+                              label="Send this comment…"
+                              onRefresh={reloadDispatchSurface}
+                              oneAgentLabel={(name) => `Send this comment to ${name}`}
+                              openCount={1}
+                              projectId={session.projectId}
+                              reasonDisplay="hidden"
+                              resolveBundle={() => Promise.resolve(bundleOfThreads([thread]))}
+                            />
+                          </CommentOptions>
                         ) : null}
                         {thread.path === null || (target !== null && !lost && thread.state === "open") ? null : (
                           <button

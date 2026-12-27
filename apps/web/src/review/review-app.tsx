@@ -1981,7 +1981,7 @@ function ArtifactReview({
             {selectedArtifactId === null ? (
               <PreviewWelcome />
             ) : detailLoading && details === null ? (
-              <PreviewWelcome description="Loading artifact metadata and immutable history." title="Reading artifact" />
+              <PreviewWelcome description="Loading the artifact." title="Reading artifact" />
             ) : detailError !== null && selectedVersion === null ? (
               <PreviewWelcome
                 action={detailError instanceof ApiError && [403, 404, 410].includes(detailError.status) ? inApplication ? undefined : (

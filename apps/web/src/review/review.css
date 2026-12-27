@@ -2084,6 +2084,29 @@ select:focus-visible {
   padding: 0;
 }
 
+.as-page-data__brief {
+  color: var(--as-text);
+  display: grid;
+  gap: 0.25rem;
+  list-style: disc;
+  margin: 0.5rem 0;
+  max-width: 65ch;
+  overflow-wrap: anywhere;
+  padding-inline-start: 1.25rem;
+}
+
+.as-page-data__more {
+  background: transparent;
+  border: 0;
+  color: var(--as-subtle);
+  cursor: pointer;
+  font: inherit;
+  margin-bottom: 0.75rem;
+  min-height: 2rem;
+  padding: 0;
+  text-decoration: underline;
+}
+
 .as-page-data__list strong {
   display: block;
   font-weight: 600;
@@ -2822,7 +2845,6 @@ select:focus-visible {
 }
 
 .as-comment-filter,
-.as-comments__tools .as-comments__sent,
 .as-comments__connect {
   align-items: center;
   background: transparent;
@@ -3301,9 +3323,23 @@ select:focus-visible {
   text-transform: none;
 }
 
-.as-comment-card__actions .as-send-to-agent,
-.as-comment-card__actions .as-send-to-agent__buttons,
-.as-comment-card__actions .as-send-to-agent__primary {
+.as-comment-options {
+  background: transparent;
+  border: 0;
+  color: var(--as-subtle);
+}
+
+.as-comment-options__popup {
+  background: var(--as-surface);
+  border-radius: 14px;
+  box-shadow: 0 6px 32px rgb(0 0 0 / 20%);
+  max-width: var(--available-width);
+  padding: 12px;
+}
+
+.as-comment-options__popup .as-send-to-agent,
+.as-comment-options__popup .as-send-to-agent__buttons,
+.as-comment-options__popup .as-send-to-agent__primary {
   max-width: 100%;
   min-width: 0;
 }

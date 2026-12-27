@@ -1,6 +1,6 @@
-import {useEffect, useRef, useState} from "react";
+import {type ReactNode, useEffect, useRef, useState} from "react";
 
-import type {ArtifactRuntime, RuntimeAccess, RuntimeCapabilities} from "@/api/client";
+import type {ArtifactRuntime, RuntimeAccess} from "@/api/client";
 
 import type {DeviceUse} from "@/page-runtime/protocol";
 
@@ -9,27 +9,17 @@ import type {PageDataSession} from "./use-page-data.ts";
 
 type Declaration = NonNullable<ArtifactRuntime["declaration"]>;
 
-function declaresData({data}: Declaration): boolean {
-  return data.personal || Object.keys(data.collections).length > 0;
-}
-
 const readers = {
-  manager: "Only the owner and administrators can read this collection.",
-  member: "Signed-in people who can open the artifact can read this collection.",
-  public: "Everyone who can open the artifact can read this collection.",
+  manager: "Only the owner and administrators can",
+  member: "Signed-in people who can open the artifact can",
+  public: "Everyone who can open the artifact can",
 } satisfies Record<RuntimeAccess["read"], string>;
 
 const writers = {
-  author: "Signed-in people can add documents, and change only their own.",
+  author: "Signed-in people can add to it, and change only what they added.",
   manager: "Only the owner and administrators can change it.",
-  member: "Signed-in people can add documents, and change every document.",
+  member: "Signed-in people can add to it, and change all of it.",
 } satisfies Record<RuntimeAccess["write"], string>;
-
-const fileReaders = {
-  manager: "Only the owner and administrators can open these files.",
-  member: "Signed-in people who can open the artifact can open these files.",
-  public: "Everyone who can open the artifact can open these files.",
-} satisfies Record<RuntimeAccess["read"], string>;
 
 const fileWriters = {
   author: "Signed-in people can add files, and delete only their own.",
@@ -37,175 +27,228 @@ const fileWriters = {
   member: "Signed-in people can add files, and delete every file.",
 } satisfies Record<RuntimeAccess["write"], string>;
 
-const deviceWords = {
+/** One thing that a page asks for: a line for the question, and its full effect. */
+interface PermissionItem {
+  readonly brief: string;
+  readonly effect: ReactNode;
+  readonly id: string;
+  readonly title: string;
+}
+
+const deviceItems = {
   camera: {
+    brief: "Ask for photos. You take and accept each one.",
     effect: "The page can ask for a photo. You take each photo in Review and accept it before the page gets it.",
     title: "Photos",
   },
   microphone: {
+    brief: "Ask for recordings. You record and accept each one.",
     effect: "The page can ask for a recording. You record it in Review and accept it before the page gets it.",
     title: "Recordings",
   },
   motion: {
+    brief: "Read the movement of this device. You can stop it at any time.",
     effect: "The page can ask for the movement of this device. You can stop it at any time.",
     title: "Movement",
   },
   speech: {
+    brief: "Ask for text from your speech. Your browser can send the audio to a service of its vendor.",
     effect: "The page can ask for text from your speech. Your browser can send the audio to a service of its vendor.",
     title: "Speech",
   },
-} satisfies Record<DeviceUse, {readonly effect: string; readonly title: string}>;
+} satisfies Record<DeviceUse, Omit<PermissionItem, "id">>;
 
-/** Name the artifacts that the person can open, and only count the others. */
-function ProjectFileNames({projectFiles: {artifacts, otherCount}}: {
-  readonly projectFiles: NonNullable<ArtifactRuntime["projectFiles"]>;
-}) {
-  const others = otherCount === 1 ? "1 artifact" : `${otherCount} artifacts`;
-  return (
-    <>
-      {artifacts.length === 0
-        ? null
-        : `The page can read the current files of: ${artifacts.map(({name}) => `“${name}”`).join(", ")}. `}
-      {otherCount === 0
-        ? null
-        : `The page also names ${others} that you cannot open. It cannot read what you cannot open.`}
-    </>
-  );
+function artifactCount(count: number): string {
+  return count === 1 ? "1 artifact" : `${count} artifacts`;
 }
 
-/** Name each capability that the page asks for, in words that say its effect. */
-function DeclaredCapabilities({capabilities, projectFiles}: {
-  readonly capabilities: RuntimeCapabilities;
-  readonly projectFiles: ArtifactRuntime["projectFiles"];
-}) {
+/** Name the artifacts that the person can open, and only count the others. */
+function projectFileItem(
+  {artifacts, otherCount}: NonNullable<ArtifactRuntime["projectFiles"]>,
+): PermissionItem {
+  const names = artifacts.map(({name}) => `“${name}”`).join(", ");
+  return {
+    brief: artifacts.length === 0
+      ? "Read files of other artifacts. You cannot open them, so the page cannot read them now."
+      : `Read the files of ${names}, and store what it reads where other people can read it.`,
+    effect: (
+      <>
+        {artifacts.length === 0 ? null : `The page can read the current files of: ${names}. `}
+        {otherCount === 0
+          ? null
+          : `The page also names ${artifactCount(otherCount)} that you cannot open. It cannot read what you cannot open. `}
+        The page can store what it reads, and other people can then read it there.
+      </>
+    ),
+    id: "project files",
+    title: "Files of other artifacts",
+  };
+}
+
+function capabilityItems(
+  {capabilities}: Declaration,
+  projectFiles: ArtifactRuntime["projectFiles"],
+): readonly PermissionItem[] {
   const {
     comments, device, downloads, files, interface: panels, presence, profile, publish,
     questions,
   } = capabilities;
-  if (Object.keys(capabilities).length === 0) return null;
+  const items: PermissionItem[] = [];
+  if (profile !== undefined) {
+    items.push({
+      brief: "Use your name and role, and show your name to other people who allowed this page.",
+      effect: "The page gets your name, and whether you manage this artifact. It can show your name to other people who allowed this page, and it can find their names.",
+      id: "profile",
+      title: "Your name and role",
+    });
+  }
+  if (presence !== undefined) {
+    items.push({
+      brief: "Show other people that you have it open, and what you do in it.",
+      effect: "Other people who allowed this page can see that you have it open, and what the page tells them about your actions in it.",
+      id: "presence",
+      title: "That you have the page open",
+    });
+  }
+  if (presence?.agent === true) {
+    items.push({
+      brief: "Propose messages to an agent. You read and send each one.",
+      effect: "The page can propose a message. You read each message, select the agent, and send it yourself.",
+      id: "messages",
+      title: "Messages to an agent",
+    });
+  }
+  if (questions !== undefined) {
+    items.push({
+      brief: "Propose questions to your agent and get the answers. You read and send each one.",
+      effect: "The page can ask a question. You read each question, select the agent, and send it yourself. The page gets the answer.",
+      id: "questions",
+      title: "Questions to your agent",
+    });
+  }
+  for (const use of device?.use ?? []) items.push({...deviceItems[use], id: use});
+  if (comments !== undefined) {
+    items.push({
+      brief: "Propose comments. You read and post each one.",
+      effect: "The page can propose a comment. You read and post each comment yourself. The page cannot read comments.",
+      id: "comments",
+      title: "Comments",
+    });
+  }
+  if (downloads !== undefined) {
+    items.push({
+      brief: "Offer files to save. You confirm each one.",
+      effect: "The page can offer files. You confirm each file before it is saved.",
+      id: "downloads",
+      title: "Files to save",
+    });
+  }
+  if (files !== undefined) {
+    items.push({
+      brief: `Store files that you give to it. ${readers[files.read]} open them.`,
+      effect: `${readers[files.read]} open these files. ${fileWriters[files.write]} The page can store a file that you give to it.`,
+      id: "files",
+      title: "Files in this artifact",
+    });
+  }
+  if (publish !== undefined) {
+    items.push({
+      brief: "Change this artifact in your name. You read and accept each change.",
+      effect: "The page can change the files of this artifact as a new version. You read and accept each change. The version has your name as publisher.",
+      id: "publish",
+      title: "New versions",
+    });
+  }
+  if (projectFiles !== null) items.push(projectFileItem(projectFiles));
+  if (panels !== undefined) {
+    const hides = panels.hide.length > 0;
+    items.push({
+      brief: hides
+        ? "Open the Review panels, and hide some of their buttons."
+        : "Open the Review panels.",
+      effect: `The page can open the share, comments, and people panels.${hides
+        ? " It hides the Review buttons for some of them. You can show the buttons again."
+        : ""}`,
+      id: "interface",
+      title: "Review panels",
+    });
+  }
+  return items;
+}
+
+/** One line for all collections. It names the widest group that can read. */
+function sharedDataBrief(collections: readonly RuntimeAccess[]): string {
+  const reads = new Set(collections.map(({read}) => read));
+  const widest = reads.has("public") ? "public" : reads.has("member") ? "member" : "manager";
+  const changes = collections.some(({write}) => write !== "manager");
+  return `${changes ? "Read and change shared data in your name" : "Read shared data"}. ${
+    readers[widest]} read ${reads.size === 1 ? "it" : "some of it"}.`;
+}
+
+function dataItems({data: {collections, personal}}: Declaration): readonly PermissionItem[] {
+  const items = Object.entries(collections).map(([name, access]): PermissionItem => ({
+    brief: "",
+    effect: `${readers[access.read]} read it. ${writers[access.write]}`,
+    id: `collection ${name}`,
+    title: name,
+  }));
+  if (personal) {
+    items.push({
+      brief: "Keep data that only you can read.",
+      effect: "Only you can read and change it.",
+      id: "personal area",
+      title: "Your personal area",
+    });
+  }
+  return items;
+}
+
+/** The short question: what the page can do, one line for each thing. */
+function PermissionBrief({declaration, projectFiles}: {
+  readonly declaration: Declaration;
+  readonly projectFiles: ArtifactRuntime["projectFiles"];
+}) {
+  const collections = Object.values(declaration.data.collections);
+  const lines = [
+    ...capabilityItems(declaration, projectFiles).map(({brief}) => brief),
+    ...(collections.length === 0 ? [] : [sharedDataBrief(collections)]),
+    ...dataItems(declaration).map(({brief}) => brief).filter((brief) => brief !== ""),
+  ];
   return (
-    <ul className="as-page-data__list">
-      {profile === undefined ? null : (
-        <li>
-          <strong>Your name and role</strong>
-          <span>
-            The page gets your name, and whether you manage this artifact. It can
-            show your name to other people who allowed this page, and it can find
-            their names.
-          </span>
-        </li>
-      )}
-      {presence === undefined ? null : (
-        <li>
-          <strong>That you have the page open</strong>
-          <span>
-            Other people who allowed this page can see that you have it open, and
-            what the page tells them about your actions in it.
-          </span>
-        </li>
-      )}
-      {presence?.agent === true ? (
-        <li>
-          <strong>Messages to an agent</strong>
-          <span>
-            The page can propose a message. You read each message, select the
-            agent, and send it yourself.
-          </span>
-        </li>
-      ) : null}
-      {questions === undefined ? null : (
-        <li>
-          <strong>Questions to your agent</strong>
-          <span>
-            The page can ask a question. You read each question, select the agent,
-            and send it yourself. The page gets the answer.
-          </span>
-        </li>
-      )}
-      {device?.use.map((use) => (
-        <li key={use}>
-          <strong>{deviceWords[use].title}</strong>
-          <span>{deviceWords[use].effect}</span>
-        </li>
-      ))}
-      {comments === undefined ? null : (
-        <li>
-          <strong>Comments</strong>
-          <span>The page can propose a comment. You read and post each comment yourself. The page cannot read comments.</span>
-        </li>
-      )}
-      {downloads === undefined ? null : (
-        <li>
-          <strong>Files to save</strong>
-          <span>The page can offer files. You confirm each file before it is saved.</span>
-        </li>
-      )}
-      {files === undefined ? null : (
-        <li>
-          <strong>Files in this artifact</strong>
-          <span>
-            {fileReaders[files.read]} {fileWriters[files.write]} The page can store
-            a file that you give to it.
-          </span>
-        </li>
-      )}
-      {publish === undefined ? null : (
-        <li>
-          <strong>New versions</strong>
-          <span>The page can change the files of this artifact as a new version. You read and accept each change. The version has your name as publisher.</span>
-        </li>
-      )}
-      {projectFiles === null ? null : (
-        <li>
-          <strong>Files of other artifacts</strong>
-          <span>
-            <ProjectFileNames projectFiles={projectFiles} /> The page can store what
-            it reads, and other people can then read it there.
-          </span>
-        </li>
-      )}
-      {panels === undefined ? null : (
-        <li>
-          <strong>Review panels</strong>
-          <span>
-            The page can open the share, comments, and people panels.
-            {panels.hide.length === 0
-              ? null
-              : " It hides the Review buttons for some of them. You can show the buttons again."}
-          </span>
-        </li>
-      )}
+    <ul className="as-page-data__brief">
+      {lines.map((line) => <li key={line}>{line}</li>)}
     </ul>
   );
 }
 
-/** Name each collection with the people who can read and change it. */
-function DeclaredData({declaration}: {readonly declaration: Declaration}) {
-  const {collections, personal} = declaration.data;
-  if (!declaresData(declaration)) return null;
+/** Each thing that the page asks for, in words that say its effect. */
+function PermissionDetails({declaration, projectFiles}: {
+  readonly declaration: Declaration;
+  readonly projectFiles: ArtifactRuntime["projectFiles"];
+}) {
+  const items = [...capabilityItems(declaration, projectFiles), ...dataItems(declaration)];
   return (
-    <ul className="as-page-data__list">
-      {Object.entries(collections).map(([name, access]) => (
-        <li key={name}>
-          <strong>{name}</strong>
-          <span>{readers[access.read]} {writers[access.write]}</span>
-        </li>
-      ))}
-      {personal ? (
-        <li key="personal area">
-          <strong>Your personal area</strong>
-          <span>Only you can read and change these documents.</span>
-        </li>
+    <>
+      <ul className="as-page-data__list">
+        {items.map(({effect, id, title}) => (
+          <li key={id}>
+            <strong>{title}</strong>
+            <span>{effect}</span>
+          </li>
+        ))}
+      </ul>
+      {declaration.capabilities.profile === undefined ? (
+        <p>The page gets an ID for you, but not your name or email address.</p>
       ) : null}
-    </ul>
+    </>
   );
 }
 
 const answers = {
-  granted: "You allowed this page to use the data.",
+  granted: "You allowed what this page asks for.",
   not_required: "No answer is necessary.",
-  refused: "You did not allow this page to use the data.",
-  required: "The page asks you before it uses the data.",
+  refused: "You did not allow what this page asks for.",
+  required: "The page asks you first.",
 } satisfies Record<ArtifactRuntime["consent"], string>;
 
 /** Ask the person, outside the preview, whether the page can use documents. */
@@ -230,6 +273,7 @@ function PageDataQuestion({declaration, runtime, session}: {
   const {answer, closeQuestion, error, pending, reopened} = session;
   const answered = runtime.consent === "granted" || runtime.consent === "refused";
   const [shareEmail, setShareEmail] = useState(runtime.consent === "granted" && runtime.emailGranted);
+  const [detailed, setDetailed] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -250,19 +294,20 @@ function PageDataQuestion({declaration, runtime, session}: {
         {asksCapability ? "This page asks for your permission" : "This page wants to use stored data"}
       </h2>
       {answered ? <p>{answers[runtime.consent]}</p> : null}
-      <p>
-        {declaresData(declaration)
-          ? "If you allow it, the page reads and writes these documents as you. "
-          : "If you allow it, the page can do this as you. "}
-        {capabilities.profile !== undefined
-          ? null
-          : "The page gets an ID for you, but not your name or email address."}
-      </p>
-      <DeclaredCapabilities
-        capabilities={capabilities}
-        projectFiles={runtime.projectFiles}
-      />
-      <DeclaredData declaration={declaration} />
+      <p>{detailed ? "If you allow it, the page can use:" : "If you allow it, the page can:"}</p>
+      {detailed ? (
+        <PermissionDetails declaration={declaration} projectFiles={runtime.projectFiles} />
+      ) : (
+        <PermissionBrief declaration={declaration} projectFiles={runtime.projectFiles} />
+      )}
+      <button
+        aria-expanded={detailed}
+        className="as-page-data__more"
+        onClick={() => setDetailed(!detailed)}
+        type="button"
+      >
+        {detailed ? "Hide details" : "See details"}
+      </button>
       {asksEmail ? (
         <label className="as-page-data__choice">
           <input
@@ -327,6 +372,7 @@ export function MemberViewNotice(
 export function PageDataInspector({session}: {readonly session: PageDataSession}) {
   const {answer, asking, error, load, pending, reopened, runtime} = session;
   const [loadError, setLoadError] = useState<Error | null>(null);
+  const [detailed, setDetailed] = useState(false);
 
   useEffect(() => {
     let current = true;
@@ -334,7 +380,7 @@ export function PageDataInspector({session}: {readonly session: PageDataSession}
       () => current && setLoadError(null),
       (cause: unknown) => {
         if (current) {
-          setLoadError(cause instanceof Error ? cause : new Error("The data could not be read."));
+          setLoadError(cause instanceof Error ? cause : new Error("The page permission could not be read."));
         }
       },
     );
@@ -345,7 +391,7 @@ export function PageDataInspector({session}: {readonly session: PageDataSession}
 
   if (loadError !== null) {
     return (
-      <InspectorSection title="Data">
+      <InspectorSection title="Page permission">
         <p className="as-inspector-error" role="alert">{loadError.message}</p>
       </InspectorSection>
     );
@@ -354,14 +400,20 @@ export function PageDataInspector({session}: {readonly session: PageDataSession}
   const {consent, declaration, emailGranted} = runtime;
   const asksEmail = declaration.capabilities.profile?.email === true;
   return (
-    <InspectorSection title="Data">
+    <InspectorSection title="Page permission">
       <p className="as-inspector-empty">{answers[consent]}</p>
-      <DeclaredCapabilities
-        capabilities={declaration.capabilities}
-        projectFiles={runtime.projectFiles}
-      />
-      <DeclaredData declaration={declaration} />
-      {asksEmail && consent === "granted" ? (
+      <button
+        aria-expanded={detailed}
+        className="as-page-data__more"
+        onClick={() => setDetailed(!detailed)}
+        type="button"
+      >
+        {detailed ? "Hide details" : consent === "not_required" ? "See details" : "See and change"}
+      </button>
+      {detailed ? (
+        <PermissionDetails declaration={declaration} projectFiles={runtime.projectFiles} />
+      ) : null}
+      {detailed && asksEmail && consent === "granted" ? (
         <label className="as-page-data__choice">
           <input
             checked={emailGranted}
@@ -375,7 +427,7 @@ export function PageDataInspector({session}: {readonly session: PageDataSession}
       {error === null || asking || reopened ? null : (
         <p className="as-inspector-error" role="alert">{error.message}</p>
       )}
-      {consent === "not_required" ? null : (
+      {!detailed || consent === "not_required" ? null : (
         <div className="as-inspector-actions">
           {consent === "granted" ? null : (
             <button
@@ -384,7 +436,7 @@ export function PageDataInspector({session}: {readonly session: PageDataSession}
               onClick={() => void answer(true)}
               type="button"
             >
-              Allow data
+              Allow
             </button>
           )}
           {consent === "refused" ? null : (
@@ -394,7 +446,7 @@ export function PageDataInspector({session}: {readonly session: PageDataSession}
               onClick={() => void answer(false)}
               type="button"
             >
-              Don’t allow data
+              Don’t allow
             </button>
           )}
         </div>

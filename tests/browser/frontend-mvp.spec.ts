@@ -1423,8 +1423,8 @@ test.describe("Artifact Server frontend MVP", () => {
       ).toBeVisible();
 
       await fixture.page.getByRole("tab", {name: "History"}).click();
-      await fixture.page.getByRole("button", {name: "Make current"}).click();
-      await fixture.page.getByRole("button", {name: "Make current", exact: true}).last().click();
+      await fixture.page.getByRole("button", {name: "Use this version"}).click();
+      await fixture.page.getByRole("button", {name: "Use this version", exact: true}).last().click();
       await expect(fixture.page.getByText("current", {exact: true})).toBeVisible();
 
       // Advanced stays open, because the browser keeps the choice.

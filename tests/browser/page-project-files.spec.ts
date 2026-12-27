@@ -98,6 +98,7 @@ test.describe("Files of other artifacts", () => {
     );
 
     await ask("Read", source.artifact.id, "data/ação 1.bin");
+    await request.getByRole("button", {name: "See details"}).click();
     await expect(request).toContainText("The page can read the current files of: “Source data”.");
     await expect(request).toContainText("The page can store what it reads");
     await request.getByRole("button", {exact: true, name: "Allow"}).click();
@@ -146,6 +147,7 @@ test.describe("Files of other artifacts", () => {
 
     await ask("List", visible);
     await expect(request).toContainText("“Visible plan”");
+    await request.getByRole("button", {name: "See details"}).click();
     await expect(request).toContainText("The page also names 3 artifacts that you cannot open.");
     await expect(request).not.toContainText("Hidden plan");
     await expect(request).not.toContainText("Foreign plan");

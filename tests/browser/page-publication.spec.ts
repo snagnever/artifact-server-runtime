@@ -141,6 +141,7 @@ test.describe("Publication by a page", () => {
     await preview.getByLabel("New line").fill("Bread \u202Edaerb");
     await click("Save");
     const request = page.getByRole("region", {name: "Data request"});
+    await request.getByRole("button", {name: "See details"}).click();
     await expect(request).toContainText("The page can change the files of this artifact as a new version.");
     await request.getByRole("button", {exact: true, name: "Allow"}).click();
     await expect(confirmation).toContainText("The page made these changes to version 1.");

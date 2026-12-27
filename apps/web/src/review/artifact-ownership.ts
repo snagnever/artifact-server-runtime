@@ -7,6 +7,13 @@ import type {Artifact, Principal} from "@/api/client";
  * someone the server would refuse.
  */
 
+/**
+ * The account of an agent or a command that uses the local API token
+ * (`src/local/create-local-application-layer.ts`), and its name in Review.
+ */
+export const localAgentId = "local-api-token";
+export const localAgentName = "Local agent";
+
 /** An administrator acting directly, not through a delegated API key. */
 export function isDirectAdministrator(principal: Principal): boolean {
   return principal.kind === "human"
