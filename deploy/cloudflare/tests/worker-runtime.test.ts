@@ -274,6 +274,37 @@ describe("Cloudflare Worker runtime", () => {
       .toEqual(["change_review_mode", "change_review_mode", "publish"]);
   }, 30_000);
 
+  it("RTM-031: the upgrade for page reports keeps the Review mode that a person chose with the publication", async () => {
+    const upload = await stageFile("<h1>For comments</h1>");
+    const committed = await worker.fetch(upload.commitUrl, {
+      body: JSON.stringify({target: {
+        accessSetting: "account_required", kind: "new_artifact", name: "For comments", reviewMode: "annotate",
+      }}),
+      headers: {...authenticatedJsonHeaders(), "Idempotency-Key": "cloudflare-annotate-publish"},
+      method: "POST",
+    });
+    expect(committed.status).toBe(201);
+    const {artifact} = publicationSchema.parse(await committed.json());
+    await worker.stop();
+    let downgraded = 0;
+    const files = await readdir(persistPath, {recursive: true});
+    for (const filename of files.filter((file) => file.endsWith(".sqlite"))) {
+      const database = new DatabaseSync(join(persistPath, filename));
+      try {
+        const table = database.prepare("SELECT name FROM sqlite_schema WHERE type = 'table' AND name = 'artifact_page_reports'").get();
+        if (table === undefined) continue;
+        database.exec("DROP TABLE artifact_page_reports; UPDATE artifact_server_schema SET version = 29 WHERE component = 'runtime';");
+        downgraded += 1;
+      } finally {database.close();}
+    }
+    expect(downgraded).toBe(1);
+    worker = await startWorker(persistPath);
+    const details = await worker.fetch(`${origin}/api/v1/artifacts/${artifact.id}`, {
+      headers: {Authorization: `Bearer ${apiToken}`},
+    });
+    expect(await details.json()).toMatchObject({artifact: {reviewMode: "annotate"}});
+  }, 30_000);
+
   it("RTM-001: a D1 schema from before the runtime upgrades, and a declaration and its retry survive a restart", async () => {
     const upload = await stageFile("<h1>Runtime on D1</h1>");
     const committed = await worker.fetch(upload.commitUrl, {

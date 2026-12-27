@@ -21,6 +21,7 @@ import {artifactLibraryTableStatements} from
   "../../../src/storage/artifact-library-schema.js";
 import {agentDispatchContentStatements} from "../../../src/storage/agent-dispatch-content.js";
 import {pagePresenceTableStatements} from "../../../src/storage/page-presence-schema.js";
+import {pageReportTableStatements} from "../../../src/storage/page-report-schema.js";
 import {agentPrincipalKindStatement, pageQuestionTableStatements} from
   "../../../src/storage/page-question-statements.js";
 import {publishedByPageStatement} from "../../../src/storage/page-publication-schema.js";
@@ -34,8 +35,11 @@ import {artifactTemplateTableStatements} from
 import {commentWatchTableStatements} from
   "../../../src/storage/comment-watch-schema.js";
 
+/** The version from which artifacts open ready for use. */
+const interactDefaultVersion = 29;
+
 /** D1 schema revision required by the Cloudflare runtime. */
-export const requiredD1SchemaVersion = 29;
+export const requiredD1SchemaVersion = 30;
 
 /** SQL literal list of every action kind the ledger accepts. */
 const actionKindList = [
@@ -688,12 +692,16 @@ export async function migrateD1(
         ...artifactLibraryTableStatements,
         ...artifactTemplateTableStatements,
         ...commentWatchTableStatements,
+        ...pageReportTableStatements,
       ].map((statement) => database.prepare(statement)),
     );
     await addPublishedByPageIfMissing(database);
     await addAgentDispatchContentIfMissing(database);
     await addAgentPrincipalKindIfMissing(database);
-    await database.prepare(openUnchosenArtifactsInInteractStatement).run();
+    // A later run would also change an artifact that was published for comments.
+    if (current === null || current < interactDefaultVersion) {
+      await database.prepare(openUnchosenArtifactsInInteractStatement).run();
+    }
   }
   await database.batch([
     database.prepare(`

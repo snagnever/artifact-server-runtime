@@ -28,6 +28,7 @@ import type {ReviewLink} from "@/review-frame/protocol";
 
 import type {PageTypedFields} from "./page-typed-fields.ts";
 import type {PageActions} from "./use-page-actions.ts";
+import type {PageReportBinding} from "./use-page-report.ts";
 import type { PageDataSession } from "./use-page-data.ts";
 import type { MarkdownPreview as MarkdownPreviewComponent } from "./markdown-preview.tsx";
 
@@ -52,6 +53,7 @@ export function ReviewPreview({
   opening,
   pageActions,
   pageData,
+  pageReport,
   projectId,
   readOnly,
   selectedThreadId,
@@ -70,6 +72,7 @@ export function ReviewPreview({
   readonly opening: boolean;
   readonly pageActions: PageActions;
   readonly pageData: PageDataSession;
+  readonly pageReport: PageReportBinding | null;
   readonly projectId: string;
   readonly selectedPath: string | null;
   readonly typedFields: PageTypedFields;
@@ -133,6 +136,7 @@ export function ReviewPreview({
         key={pageData.asMember ? `${identity} as member` : identity}
         pageActions={pageActions}
         pageData={pageData}
+        pageReport={pageData.asMember ? null : pageReport}
         projectId={projectId}
         typedFields={typedFields}
         version={version}
@@ -198,6 +202,7 @@ function HtmlPreview({
   fragment,
   pageActions,
   pageData,
+  pageReport,
   projectId,
   typedFields: fields,
   version,
@@ -209,6 +214,7 @@ function HtmlPreview({
   readonly fragment: PageFragment;
   readonly pageActions: PageActions;
   readonly pageData: PageDataSession;
+  readonly pageReport: PageReportBinding | null;
   readonly projectId: string;
   readonly typedFields: PageTypedFields;
   readonly version: ArtifactVersion;
@@ -306,6 +312,7 @@ function HtmlPreview({
         linkRelay
         onOpenLink={openLink}
         pageData={binding}
+        pageReport={pageReport}
         previewDocument={previewDocument}
         title={`${version.version.artifactId} version ${version.version.number}`}
         typedFields={typedFields}

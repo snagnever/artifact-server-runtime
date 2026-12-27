@@ -17,8 +17,14 @@ import {PagePresenceService} from "../application/page-presence.js";
 import {PageMessageService} from "../application/page-messages.js";
 import {PagePublicationService} from "../application/page-publication.js";
 import {PageQuestionService} from "../application/page-questions.js";
+import {PageReportService} from "../application/page-reports.js";
 import {ProjectFileService} from "../application/project-files.js";
 import {maximumReferenceCharacters} from "../core/page-questions.js";
+import {
+  maximumPageErrorCharacters,
+  maximumPageErrors,
+  pageErrorKinds,
+} from "../core/page-report.js";
 import type {HttpEnvironment} from "./create-http-app.js";
 
 const peopleRoute = "/api/v1/artifacts/:artifactId/people";
@@ -26,6 +32,7 @@ const publicationRoute = "/api/v1/artifacts/:artifactId/page-publications";
 
 const messagesRoute = "/api/v1/artifacts/:artifactId/page-messages";
 const questionsRoute = "/api/v1/artifacts/:artifactId/page-questions";
+const reportRoute = "/api/v1/artifacts/:artifactId/page-report";
 const presenceRoute = "/api/v1/artifacts/:artifactId/presence";
 const pageEventsRoute = "/api/v1/artifacts/:artifactId/page-events";
 const projectFilesRoute = "/api/v1/artifacts/:artifactId/project-files/:sourceArtifactId";
@@ -68,6 +75,17 @@ const pageEventSchema = z.object({
   page: z.string().min(1).max(100),
   topic: z.string().max(100),
   value: jsonValueSchema,
+}).strict();
+const pageErrorTextSchema = z.string().max(maximumPageErrorCharacters);
+const pageReportSchema = z.object({
+  errors: z.array(z.object({
+    kind: z.enum(pageErrorKinds),
+    line: z.number().int().positive().nullable(),
+    message: pageErrorTextSchema,
+    path: z.string().min(1).max(1_024),
+    source: pageErrorTextSchema.nullable(),
+  }).strict()).max(maximumPageErrors),
+  versionId: z.string().min(1).max(200),
 }).strict();
 const projectFileQuerySchema = z.object({
   offset: z.coerce.number().int().nonnegative().default(0),
@@ -179,6 +197,15 @@ export function registerPageCapabilityRoutes(
       PagePresenceService.use((presence) => presence.send({...target(context), ...event})),
     );
     return context.body(null, 204);
+  });
+
+  app.put(reportRoute, boundedJsonBody, async (context) => {
+    const report = pageReportSchema.parse(await context.req.json());
+    const saved = await run(
+      context,
+      PageReportService.use((reports) => reports.save({...target(context), ...report})),
+    );
+    return context.json({saved});
   });
 
   app.post(messagesRoute, boundedJsonBody, async (context) => {

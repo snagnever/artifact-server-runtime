@@ -4,6 +4,7 @@ import {afterEach, beforeEach, describe, expect, test} from "vitest";
 import {parseManifest} from "../../src/application/parse-manifest.js";
 import type {FolderNameOutcome} from "../../src/core/artifact-library.js";
 import type {HashedRuntimeDeclaration} from "../../src/core/artifact-runtime.js";
+import type {PageError} from "../../src/core/page-report.js";
 import {artifactActionKinds} from "../../src/core/model.js";
 import {ArtifactDataFixture, browserPerson} from "./artifact-data.js";
 import type {
@@ -288,6 +289,38 @@ export function defineArtifactLibraryContract({name, openStorage}: {
         .toEqual([]);
       expect(await library.findOrigin(id)).toEqual(origin);
       expect(await mark("Too late")).toBe(false);
+    });
+
+    test("an artifact has one page report, and only its current version can have it", async () => {
+      const {library} = connections[0];
+      const {currentVersionId: versionId} = fixture.artifact;
+      const error = {
+        kind: "script",
+        line: 3,
+        message: "ReferenceError: total is not defined",
+        path: "index.html",
+        source: null,
+      } as const;
+      const save = (errors: readonly PageError[], savedVersionId = versionId) =>
+        library.savePageReport({
+          artifactId,
+          errors,
+          openedAt: now,
+          projectId,
+          versionId: savedVersionId,
+        });
+      expect(await library.findPageReport(artifactId)).toBeNull();
+      expect(await save([error], "ver_other")).toBe(false);
+      expect(await library.findPageReport(artifactId)).toBeNull();
+      expect(await save([error])).toBe(true);
+      expect(await connections[1].library.findPageReport(artifactId))
+        .toEqual({errors: [error], openedAt: now});
+      expect(await save([])).toBe(true);
+      expect(await library.findPageReport(artifactId)).toEqual({errors: [], openedAt: now});
+      await fixture.deleteArtifact(owner);
+      expect(await fixture.storage.rows("SELECT artifact_id FROM artifact_page_reports"))
+        .toEqual([]);
+      expect(await save([error])).toBe(false);
     });
   });
 }

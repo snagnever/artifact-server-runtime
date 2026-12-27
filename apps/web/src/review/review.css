@@ -2648,6 +2648,26 @@ select:focus-visible {
   margin: 0.25rem 0;
 }
 
+.as-page-errors {
+  display: grid;
+  font-size: 0.78rem;
+  gap: 0.5rem;
+  list-style: none;
+  margin: 0.25rem 0;
+  overflow-wrap: anywhere;
+  padding: 0;
+}
+
+.as-page-errors li {
+  display: grid;
+  gap: 0.1rem;
+}
+
+.as-page-errors code {
+  color: var(--as-muted);
+  font-size: 0.72rem;
+}
+
 .as-inspector-error {
   color: var(--as-love);
   font-size: 0.75rem;

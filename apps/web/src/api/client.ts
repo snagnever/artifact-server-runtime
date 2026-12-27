@@ -671,6 +671,16 @@ export interface AgentDispatchQuery {
 const agentActivitySchema = z.enum(["disconnected", "idle", "working"]);
 const agentBeaconSchema = z.enum(["thinking", "replying"]);
 
+/** One error in the page of an artifact, for its owner and the agent. */
+export interface ReportedPageError {
+  readonly kind: "blocked" | "resource" | "script";
+  readonly line: number | null;
+  readonly message: string;
+  /** The file that Review showed. */
+  readonly path: string;
+  readonly source: string | null;
+}
+
 /**
  * One registered agent with its derived presence. The activity fields ship
  * with the presence-capable server; they stay optional so a panel pointed at
@@ -1818,6 +1828,16 @@ export const api = {
   ) => requestNoContent(
     `/api/v1/artifacts/${encodeURIComponent(artifactId)}/presence?${projectQuery(projectId)}`,
     {body: JSON.stringify({state}), headers: mutationHeaders(), method: "PUT"},
+  ),
+  /** Replace the errors that the owner saw in the pages of the current version. */
+  savePageReport: (
+    projectId: string,
+    artifactId: string,
+    report: {readonly errors: readonly ReportedPageError[]; readonly versionId: string},
+  ) => request(
+    z.object({saved: z.boolean()}),
+    `/api/v1/artifacts/${encodeURIComponent(artifactId)}/page-report?${projectQuery(projectId)}`,
+    {body: JSON.stringify(report), headers: mutationHeaders(), method: "PUT"},
   ),
   /** Send the text of a page that the person accepted to one agent. */
   sendPageMessage: (

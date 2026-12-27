@@ -4,6 +4,7 @@ import {SqlClient} from "effect/unstable/sql/SqlClient";
 
 import {agentDispatchContentStatements} from "./agent-dispatch-content.js";
 import {agentPrincipalKindStatement} from "./page-question-statements.js";
+import {postgresPageReportTableStatement} from "./page-report-schema.js";
 import {postgresPageQuestionTableStatements} from
   "./postgres-page-question-repository.js";
 import {normalizeArtifactSearchText} from "../application/artifact-tags.js";
@@ -1159,6 +1160,12 @@ const openUnchosenArtifactsInInteract = Effect.gen(function*() {
     )`;
 });
 
+/** Add the errors that the owner of an artifact saw in its page. */
+const addPageReports = Effect.gen(function*() {
+  const sql = yield* SqlClient;
+  yield* sql.unsafe(postgresPageReportTableStatement);
+});
+
 const migrationLoader = Migrator.fromRecord({
   "0001_initial_shared_schema": initialSchema,
   "0002_project_scoped_artifacts": addProjectScope,
@@ -1191,10 +1198,11 @@ const migrationLoader = Migrator.fromRecord({
   "0029_agent_dispatch_content": addAgentDispatchContent,
   "0030_page_questions": addPageQuestions,
   "0031_interact_review_mode_default": openUnchosenArtifactsInInteract,
+  "0032_page_reports": addPageReports,
 });
 
 /** Schema revision required by this Artifact Server build. */
-export const requiredPostgresSchemaVersion = 31;
+export const requiredPostgresSchemaVersion = 32;
 
 /** Migration compatibility observed without changing Postgres. */
 export interface PostgresMigrationStatus {
@@ -1342,6 +1350,9 @@ export const readPostgresMigrationStatus = Effect.gen(function*() {
   }, {
     migration_id: 31,
     name: "interact_review_mode_default",
+  }, {
+    migration_id: 32,
+    name: "page_reports",
   }] as const;
   const observedRequiredHistory = rows.filter(
     (row) => row.migration_id <= requiredPostgresSchemaVersion,

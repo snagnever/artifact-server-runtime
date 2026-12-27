@@ -322,7 +322,7 @@ Start with a small, explicit tool surface:
 | `artifact_guide` | Return one short guide for the author of a page, or the list of guides. |
 | `palette_check` | Calculate the contrast and the difference of up to 12 colors on one background. |
 | `artifact_list` | Find artifacts the current principal may access, by name, tag, folder, or pin. |
-| `artifact_get` | Read artifact metadata, the current immutable version, its complete manifest, the full-screen Review link that follows the current version, its runtime declaration, and its use of the document quota. |
+| `artifact_get` | Read artifact metadata, the current immutable version, its complete manifest, the full-screen Review link that follows the current version, the errors of its page in Review, its runtime declaration, and its use of the document quota. |
 | `artifact_open` | Return the full-screen Review link and raw content link for the selected artifact. The Review link follows the current version, or names the exact version when the call has one. The client opens them on the user's computer and prefers Review for human handoff. |
 | `artifact_create_upload` | Create an expiring upload handle, a direct-upload plan, and an upload grant for its file uploads. |
 | `artifact_commit_upload` | Verify the manifest and publish an immutable version. Return the review URL of the current version as the primary human handoff, plus stable and raw links. |

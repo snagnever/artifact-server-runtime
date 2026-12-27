@@ -41,6 +41,8 @@ If you view an earlier version, **Share** also shows a link for only that versio
 
 If the page has views with a name, such as `#costs`, the address of Review shows the name of the open view, and the Review link includes it. You can add a name to a link yourself.
 
+**Details** shows the errors of the open page to the owner of the artifact and to administrators: scripts that failed, files that did not load, and addresses that Review blocks. Your agent can read the errors of the current version with `artifact_get`, so you can ask it to correct the page without a copy of the message.
+
 **Manage access** changes who can open the artifact. Even while viewing an older version, the public link serves the current release. Check its version before saving. If the version or the audience changed, review the refreshed details and choose again.
 
 ## Choose a default when publishing

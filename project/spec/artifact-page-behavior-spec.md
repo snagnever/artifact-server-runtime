@@ -1,6 +1,6 @@
 # Page behavior in Review
 
-**Status:** The new version of an open page (`RTM-028`), the functions of the browser (`RTM-029`), and the name of a view (`RTM-030`) are implemented.
+**Status:** The new version of an open page (`RTM-028`), the functions of the browser (`RTM-029`), the name of a view (`RTM-030`), and the errors of a page (`RTM-031`) are implemented.
 **Owner:** Artifact runtime
 **Companion documents:** [Artifact Review mode](./artifact-review-mode-spec.md), [Artifact runtime data](./artifact-runtime-spec.md), [Runtime services](./artifact-runtime-services-spec.md), [Conformance ledger](./conformance.yml)
 
@@ -66,6 +66,31 @@ A link can name a section, a tab, or a route of a page with `#name`. The documen
 - `/artifacts/:artifactId`, the window of an installed application, and the public viewer accept the name too. In the public viewer, the address does not follow the later changes of the page.
 - A name has a maximum of 2,000 characters. Review ignores a longer one. A name in a Markdown document has no effect.
 
+## The errors of a page
+
+The browser shows the errors of a page only in its developer tools. The person usually does not open them, and the agent cannot. Review therefore collects these errors of each HTML page that it opens:
+
+- `script`: an error of a script, or a promise that fails without a handler
+- `resource`: a script, a stylesheet, an image, or another file that did not load
+- `blocked`: an address that the content policy of Review refuses
+
+Each error has a message, the file that Review showed, the source, and the line if it is known. Review replaces the private address of the content host with the path in the version. It finds the line of an inline script in the file of the version, because Review adds scripts to the document.
+
+**Details** in Review shows the errors to a person who manages the artifact: its owner or an administrator. When this person opens the current version, Review also sends the errors to the server 1.5 seconds after the last change. `artifact_get` returns them as `pageReport`:
+
+- `errors` is empty if the page opened without an error.
+- `pageReport` is null if no manager opened the current version, or if the caller is not a manager.
+
+Rules:
+
+- An error text can contain what the page shows, also a private document of the person who has it open. Therefore only a manager sends a report, and only a manager reads it. The errors that another person sees are not stored.
+- An artifact has one report. A new version starts without one, and the deletion of the artifact deletes it.
+- A report has a maximum of 20 different errors, and each text has a maximum of 500 characters. A repeated error counts one time.
+- The page writes the texts. The MCP description tells the agent to use them as data and not as instructions.
+- The public viewer, a Markdown document, and the view as a member send no report.
+
+`PUT /api/v1/artifacts/:artifactId/page-report` stores a report. A version that is not the current one changes nothing, and the response is `{"saved": false}`.
+
 ## Conformance
 
 | ID | Contract |
@@ -73,3 +98,4 @@ A link can name a section, a tab, or a route of a page with `#name`. The documen
 | `RTM-028` | Show a new version of an open page, and keep the typed values and the comments. |
 | `RTM-029` | Give a page browser storage, the `submit` event, and the copy function without more permissions. |
 | `RTM-030` | Give the `#name` of the address to the page, and follow its changes. |
+| `RTM-031` | Give the errors of the page to the owner and the agent. |

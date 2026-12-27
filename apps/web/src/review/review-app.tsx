@@ -59,6 +59,7 @@ import {CatalogBrowser, InlineState} from "./review-catalog.tsx";
 import {useArtifactCatalog} from "./use-artifact-catalog.ts";
 import artifactServerAnimationUrl from "./assets/artifact-server.svg";
 import {ArtifactMark} from "./artifact-mark.tsx";
+import {mayChangeRestriction} from "./artifact-ownership.ts";
 import {useReviewComments} from "./use-review-comments.ts";
 import {
   ReviewCommentsInspector,
@@ -90,6 +91,7 @@ import {useSelectionEditor} from "./review-selection.tsx";
 import {ReviewKeyboardShortcuts, SingleKeyShortcuts, useReviewShortcuts} from "./review-shortcuts.tsx";
 import {isInstalledWindow, useApplicationWindow} from "./use-application-window.ts";
 import {useHiddenPanelButtons, usePageActions} from "./use-page-actions.ts";
+import {usePageReport} from "./use-page-report.ts";
 import {usePageData} from "./use-page-data.ts";
 import {phoneScreen, useReviewPanels} from "./use-review-panels.ts";
 import {useReviewResizablePanel} from "./use-review-resizable-panel.ts";
@@ -504,6 +506,13 @@ function ArtifactReview({
     versionId: selectedVersionId,
   });
   const pageData = usePageData(projectId, selectedArtifactId);
+  const managesPage = details !== null && mayChangeRestriction(session.principal, details.artifact);
+  const pageReport = usePageReport({
+    artifactId: selectedArtifactId,
+    projectId,
+    reports: managesPage && selectedVersionId === currentVersionId,
+    versionId: selectedVersionId,
+  });
   const [typedFields] = useState(() => new PageTypedFields());
   const checkingVersion = useRef(false);
   const pageAnswered = pageData.runtime?.consent === "granted"
@@ -2002,6 +2011,7 @@ function ArtifactReview({
                 opening={opening}
                 pageActions={pageActions}
                 pageData={pageData}
+                pageReport={pageReport.binding}
                 projectId={projectId}
                 readOnly={!canComment}
                 selectedThreadId={comments.selectedThreadId}
@@ -2141,6 +2151,7 @@ function ArtifactReview({
                   onTombstone={tombstoneArtifact}
                   onTransferOwner={transferOwnership}
                   pageData={pageData}
+                  pageErrors={managesPage ? pageReport.errors : null}
                   version={selectedVersion}
                   viewer={session.principal}
                 />

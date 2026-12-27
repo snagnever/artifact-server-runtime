@@ -21,6 +21,7 @@ import type {ArtifactTextService} from "./artifact-text.js";
 import type {PageMessageService} from "./page-messages.js";
 import type {PagePublicationService} from "./page-publication.js";
 import type {PageQuestionService} from "./page-questions.js";
+import type {PageReportService} from "./page-reports.js";
 import type {ProjectFileService} from "./project-files.js";
 import type {ArtifactRuntimeService} from "./artifact-runtime.js";
 import type { CompareArtifactService } from "./compare-artifact.js";
@@ -48,6 +49,7 @@ export type ApplicationServices =
   | PageMessageService
   | PagePublicationService
   | PageQuestionService
+  | PageReportService
   | ProjectFileService
   | PagePresenceService
   | UploadedFileService

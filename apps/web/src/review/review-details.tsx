@@ -1,7 +1,7 @@
 import {Dialog} from "@base-ui/react/dialog";
 import {useEffect, useRef, useState, type ReactNode} from "react";
 
-import type {ArtifactDetails, ArtifactVersion, Principal} from "@/api/client";
+import type {ArtifactDetails, ArtifactVersion, Principal, ReportedPageError} from "@/api/client";
 import {formatTimestamp, sourceDriftDescription, sourceFreshnessLabel} from "@/lib/presentation";
 import {CopyField} from "./copy-field.tsx";
 import {InspectorSection} from "./inspector-section.tsx";
@@ -22,6 +22,7 @@ export function DetailsInspector({
   onTombstone,
   onTransferOwner,
   pageData,
+  pageErrors,
   version,
   viewer,
 }: {
@@ -35,6 +36,8 @@ export function DetailsInspector({
   readonly onTombstone: () => Promise<boolean>;
   readonly onTransferOwner: (ownerPrincipalId: string) => Promise<void>;
   readonly pageData: PageDataSession;
+  /** Null for a person who does not manage the artifact. */
+  readonly pageErrors: readonly ReportedPageError[] | null;
   readonly version: ArtifactVersion;
   readonly viewer: Principal;
 }) {
@@ -80,6 +83,7 @@ export function DetailsInspector({
         key={`library-${details.artifact.id}`}
       />
       <PageDataInspector session={pageData} />
+      {pageErrors === null ? null : <PageErrorsInspector errors={pageErrors} />}
       {details.sourceBinding === undefined ? null : (
         <InspectorSection title="Linked source">
           <InspectorRow label="state" value={sourceFreshnessLabel(details.sourceBinding.status)} />
@@ -123,6 +127,31 @@ export function DetailsInspector({
         </InspectorSection>
       ) : null}
     </div>
+  );
+}
+
+/** What the browser reported for the pages of this version since Review opened. */
+function PageErrorsInspector({errors}: {readonly errors: readonly ReportedPageError[]}) {
+  return (
+    <InspectorSection count={errors.length} title="Page errors">
+      {errors.length === 0 ? (
+        <p className="as-inspector-empty">The page has no errors.</p>
+      ) : (
+        <>
+          <ul className="as-page-errors">
+            {errors.map(({kind, line, message, path, source}) => (
+              <li key={JSON.stringify([kind, line, message, path, source])}>
+                <span>{message}</span>
+                <code>{source ?? path}{line === null ? "" : `:${line}`}</code>
+              </li>
+            ))}
+          </ul>
+          <p className="as-inspector-empty">
+            Your agent can read the errors of the current version and correct them.
+          </p>
+        </>
+      )}
+    </InspectorSection>
   );
 }
 
