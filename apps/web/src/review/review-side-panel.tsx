@@ -7,6 +7,7 @@ import type {ReviewPanelResize} from "./use-review-resizable-panel.ts";
 export function ReviewSidePanel({
   children,
   inert = false,
+  leaving = false,
   onCollapse,
   panelRef,
   resize,
@@ -14,6 +15,8 @@ export function ReviewSidePanel({
 }: {
   readonly children: ReactNode;
   readonly inert?: boolean;
+  /** The panel is closed and moves out of the window. */
+  readonly leaving?: boolean;
   readonly onCollapse: () => void;
   readonly panelRef: RefObject<HTMLElement | null>;
   readonly resize: ReviewPanelResize;
@@ -32,7 +35,7 @@ export function ReviewSidePanel({
     />
   );
   return (
-    <div className="as-panel-assembly" data-side={side} inert={inert}>
+    <div className="as-panel-assembly" data-leaving={leaving} data-side={side} inert={inert || leaving}>
       {side === "right" ? edge : null}
       <motion.aside
         aria-label={label}

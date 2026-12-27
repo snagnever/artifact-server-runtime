@@ -165,6 +165,30 @@ connected AI, a link below the comments opens **Connect your AI**.
 
 [Decision 0050](decisions/0050-connect-your-ai-by-app.md) records the reasons.
 
+### Motion
+
+Review moves what appears after an action or a change of the page: menus, dialogs,
+notices, the content of an inspector tab, **Advanced**, the page of an artifact, and a
+drawer on a narrow screen. Each motion ends in 220 milliseconds or less. It changes the
+opacity, the position, or the background color of a catalog row, and no size in each
+frame.
+
+In full screen on a wide window, the comments slide over the page. The page gets its
+new width one time, when the comments cover the area that it leaves. The comments stay
+visible until they are outside the window.
+
+The text about a load appears after 200 milliseconds, so a fast load does not show it.
+
+A drawer that is open when Review starts does not move, because the person can use it at
+once. A drawer that the person closes takes no input and no focus while it leaves. The focus
+returns at once to the control that opened it. A drawer that the person opens again
+during that time stays open.
+
+When the device asks for less motion, nothing moves, and each control has the same
+result.
+
+The reasons are in [decision 0054](./decisions/0054-short-motion-in-review.md).
+
 ### Browser tab title
 
 Review names its browser tab after what it shows, so a reviewer with several

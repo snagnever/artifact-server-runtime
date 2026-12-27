@@ -494,8 +494,8 @@ function ArtifactReview({
   );
   const targeting = editor.active !== null && inspectorTab === "comments";
   const {
-    catalog: catalogPanelRef, catalogOpen, inspector: inspectorPanelRef, inspectorOpen,
-    overlay, phone, preview: previewPanelRef, setCatalogOpen, setInspectorOpen,
+    catalog: catalogPanelRef, catalogOpen, drawersMove, inspector: inspectorPanelRef, inspectorOpen,
+    leaving, overlay, phone, preview: previewPanelRef, setCatalogOpen, setInspectorOpen,
   } = useReviewPanels({startInCatalog: initialLocation.artifactId === null, focusMode, targeting});
   const commentsInspectorRef = useRef<ReviewCommentsInspectorHandle>(null);
   const wide = useSyncExternalStore(subscribeToWidth, () => wideScreen.matches);
@@ -1493,6 +1493,7 @@ function ArtifactReview({
     <div
       className="as-app"
       data-catalog-open={catalogOpen}
+      data-drawers-move={drawersMove}
       data-focus-mode={focusMode}
       data-html-annotate-mode={htmlAnnotateModeActive}
       data-inspector-open={inspectorOpen}
@@ -1511,10 +1512,12 @@ function ArtifactReview({
       ) : (
         <a className="as-skip-link" href="#review-preview">Skip to artifact preview</a>
       )}
+      {leaving === null || covered ? null : <div className="as-drawer-backdrop" data-leaving />}
 
-      {!focusMode && catalogOpen ? (
+      {!focusMode && (catalogOpen || leaving === "catalog") ? (
         <ReviewSidePanel
           inert={covered && overlay === "inspector"}
+          leaving={leaving === "catalog"}
           onCollapse={() => setCatalogOpen(false)}
           panelRef={catalogPanelRef}
           resize={catalogResize}
@@ -1963,8 +1966,9 @@ function ArtifactReview({
           </div>
         </section>
 
-        {!focusMode && inspectorOpen ? (
+        {!focusMode && (inspectorOpen || leaving === "inspector") ? (
           <ReviewSidePanel
+            leaving={leaving === "inspector"}
             onCollapse={() => setInspectorOpen(false)}
             panelRef={inspectorPanelRef}
             resize={inspectorResize}

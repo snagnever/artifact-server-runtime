@@ -1,4 +1,4 @@
-import {useCallback, useLayoutEffect, useRef, useState} from "react";
+import {useCallback, useEffect, useLayoutEffect, useRef, useState} from "react";
 
 export const phoneScreen = window.matchMedia("(max-width: 720px)");
 const tabletScreen = window.matchMedia("(max-width: 1180px)");
@@ -18,6 +18,10 @@ function layout() {
 
 type Panel = "catalog" | "inspector";
 
+const lessMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+/** The time that a closed drawer has to leave, as in review-motion.css. */
+const leaveMilliseconds = 160;
+
 /** Docked panels retain the desktop preference. A narrow viewport starts
  * with the document, and only an explicit action opens a covering panel. */
 export function useReviewPanels({startInCatalog, focusMode, targeting}: {
@@ -30,6 +34,10 @@ export function useReviewPanels({startInCatalog, focusMode, targeting}: {
   const [inspectorDocked, setInspectorDocked] = useState(true);
   const [drawer, setDrawer] = useState<Panel | null>(() =>
     phoneScreen.matches && startInCatalog ? "catalog" : null);
+  /** The drawer that is closed and that the person still sees for a moment. */
+  const [leaving, setLeaving] = useState<Panel | null>(null);
+  /** A drawer that is open from the start does not move. */
+  const [drawersMove, setDrawersMove] = useState(false);
   const active = useRef<Panel | null>(null);
   const origin = useRef<HTMLElement | null>(null);
   const catalog = useRef<HTMLElement>(null);
@@ -56,13 +64,22 @@ export function useReviewPanels({startInCatalog, focusMode, targeting}: {
     return unsubscribe;
   }, [targeting, viewport]);
 
+  useEffect(() => {
+    if (leaving === null) return undefined;
+    const timer = setTimeout(() => setLeaving(null), leaveMilliseconds);
+    return () => clearTimeout(timer);
+  }, [leaving]);
+
   const setPanel = useCallback((side: Panel, show: boolean) => {
     const floating = side === "catalog" ? phoneScreen.matches : tabletScreen.matches;
     if (floating) {
+      setDrawersMove(true);
       if (show && active.current !== side) {
         origin.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       }
       setDrawer((current) => show ? side : current === side ? null : current);
+      if (show) setLeaving((current) => current === side ? null : current);
+      else if (active.current === side && !lessMotion.matches) setLeaving(side);
     } else if (side === "catalog") setCatalogDocked(show);
     else {
       setInspectorDocked(show);
@@ -86,7 +103,7 @@ export function useReviewPanels({startInCatalog, focusMode, targeting}: {
       origin.current = null;
       // A drawer that became a dock still owns its focus.
       const pane = previous === "catalog" ? catalog.current : inspector.current;
-      if (pane?.contains(document.activeElement)) return;
+      if (pane?.contains(document.activeElement) && pane.closest("[inert]") === null) return;
       const fallback = preview.current?.querySelector<HTMLElement>(`[data-open-panel="${previous}"]`);
       const trigger = target?.isConnected && target !== document.body ? target : fallback;
       (trigger ?? preview.current)?.focus({preventScroll: true});
@@ -94,7 +111,7 @@ export function useReviewPanels({startInCatalog, focusMode, targeting}: {
   }, [focusMode, overlay]);
 
   return {
-    catalog, catalogOpen, inspector, inspectorOpen, overlay, preview, phone: viewport === "phone",
-    setCatalogOpen, setInspectorOpen,
+    catalog, catalogOpen, drawersMove, inspector, inspectorOpen, leaving: focusMode ? null : leaving, overlay, preview,
+    phone: viewport === "phone", setCatalogOpen, setInspectorOpen,
   };
 }
