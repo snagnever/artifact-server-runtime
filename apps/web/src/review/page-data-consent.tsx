@@ -1,4 +1,4 @@
-import {useEffect, useState} from "react";
+import {useEffect, useRef, useState} from "react";
 
 import type {ArtifactRuntime, RuntimeAccess, RuntimeCapabilities} from "@/api/client";
 
@@ -201,20 +201,55 @@ function DeclaredData({declaration}: {readonly declaration: Declaration}) {
   );
 }
 
+const answers = {
+  granted: "You allowed this page to use the data.",
+  not_required: "No answer is necessary.",
+  refused: "You did not allow this page to use the data.",
+  required: "The page asks you before it uses the data.",
+} satisfies Record<ArtifactRuntime["consent"], string>;
+
 /** Ask the person, outside the preview, whether the page can use documents. */
 export function PageDataRequest({session}: {readonly session: PageDataSession}) {
-  const {answer, asking, error, pending, runtime} = session;
-  const [shareEmail, setShareEmail] = useState(false);
-  const declaration = runtime?.declaration ?? null;
-  if (!asking || declaration === null) return null;
+  const {asking, reopened, runtime} = session;
+  if ((!asking && !reopened) || runtime === null || runtime.declaration === null) return null;
+  return (
+    <PageDataQuestion
+      declaration={runtime.declaration}
+      key={runtime.declarationHash}
+      runtime={runtime}
+      session={session}
+    />
+  );
+}
+
+function PageDataQuestion({declaration, runtime, session}: {
+  readonly declaration: Declaration;
+  readonly runtime: ArtifactRuntime;
+  readonly session: PageDataSession;
+}) {
+  const {answer, closeQuestion, error, pending, reopened} = session;
+  const answered = runtime.consent === "granted" || runtime.consent === "refused";
+  const [shareEmail, setShareEmail] = useState(runtime.consent === "granted" && runtime.emailGranted);
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    if (!reopened) return undefined;
+    // The menu that opened the question first returns the focus to its button.
+    const frame = window.requestAnimationFrame(() => {
+      heading.current?.focus({preventScroll: true});
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [reopened]);
+
   const {capabilities} = declaration;
   const asksCapability = Object.keys(capabilities).length > 0;
   const asksEmail = capabilities.profile?.email === true;
   return (
     <section aria-label="Data request" className="as-page-data">
-      <h2>
+      <h2 ref={heading} tabIndex={-1}>
         {asksCapability ? "This page asks for your permission" : "This page wants to use stored data"}
       </h2>
+      {answered ? <p>{answers[runtime.consent]}</p> : null}
       <p>
         {declaresData(declaration)
           ? "If you allow it, the page reads and writes these documents as you. "
@@ -225,7 +260,7 @@ export function PageDataRequest({session}: {readonly session: PageDataSession}) 
       </p>
       <DeclaredCapabilities
         capabilities={capabilities}
-        projectFiles={runtime?.projectFiles ?? null}
+        projectFiles={runtime.projectFiles}
       />
       <DeclaredData declaration={declaration} />
       {asksEmail ? (
@@ -256,7 +291,15 @@ export function PageDataRequest({session}: {readonly session: PageDataSession}) 
         >
           Don’t allow
         </button>
-        <small>You can change this answer in Details.</small>
+        {reopened ? (
+          <button className="as-button" disabled={pending} onClick={closeQuestion} type="button">
+            Close
+          </button>
+        ) : (
+          <small>
+            You can change this answer in Details. In full screen, open More, then Page permission.
+          </small>
+        )}
       </div>
     </section>
   );
@@ -280,16 +323,11 @@ export function MemberViewNotice(
   );
 }
 
-const answers = {
-  granted: "You allowed this page to use the data.",
-  not_required: "No answer is necessary.",
-  refused: "You did not allow this page to use the data.",
-  required: "The page asks you before it uses the data.",
-} satisfies Record<ArtifactRuntime["consent"], string>;
-
 /** Show the declared data and let the person change the answer. */
 export function PageDataInspector({session}: {readonly session: PageDataSession}) {
-  const {answer, asking, asMember, error, load, pending, runtime, viewAsMember} = session;
+  const {
+    answer, asking, asMember, error, load, pending, reopened, runtime, viewAsMember,
+  } = session;
   const [loadError, setLoadError] = useState<Error | null>(null);
 
   useEffect(() => {
@@ -336,7 +374,7 @@ export function PageDataInspector({session}: {readonly session: PageDataSession}
           Give the page my email address
         </label>
       ) : null}
-      {error === null || asking ? null : (
+      {error === null || asking || reopened ? null : (
         <p className="as-inspector-error" role="alert">{error.message}</p>
       )}
       {consent === "not_required" ? null : (
