@@ -123,11 +123,11 @@ no loading state, and a failed read leaves the list in place.
 
 Review uses words that a person knows without a guide to Artifact Server:
 
-- The question of a page has one line for each permission. A line says what the
-  page can do, who else can read it, and what the person confirms each time.
-  **See details** shows the complete rules: each collection by its name, who can
-  read it, and who can change it. The email address keeps its own answer in the
-  question.
+- The question of a page has one line, with an icon, for each permission. A line
+  says what the page can do, who else can read it, and what the person confirms
+  each time. **See details** shows the complete rules: each collection by its
+  name, who can read it, and who can change it. The email address keeps its own
+  answer in the question.
 - **Page permission** in **Details** shows the answer of the person. **See and
   change** shows the complete rules and changes the answer.
 - **Use this version** in **History** makes a version the current one. The

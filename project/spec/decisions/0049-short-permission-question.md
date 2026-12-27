@@ -34,6 +34,11 @@ that the browser can send speech to its vendor, and that other people can read w
 page stores from other artifacts. The details add the name and the rules of each
 collection, and how each confirmation works. No permission is only in the details.
 
+### An icon for each permission
+
+Each permission has one icon, and the details use the same one. The icon helps a person
+find a line, and it does not replace the words: a screen reader reads only the line.
+
 ### The widest group, not the list of collections
 
 The name of a collection comes from the author of the page, and it can be a technical

@@ -2087,12 +2087,25 @@ select:focus-visible {
 .as-page-data__brief {
   color: var(--as-text);
   display: grid;
-  gap: 0.25rem;
-  list-style: disc;
-  margin: 0.5rem 0;
+  gap: 0.5rem;
+  list-style: none;
+  margin: 0.75rem 0;
   max-width: 65ch;
   overflow-wrap: anywhere;
-  padding-inline-start: 1.25rem;
+  padding: 0;
+}
+
+.as-page-data__permissions li {
+  display: grid;
+  gap: 0.625rem;
+  grid-template-columns: 1.125rem minmax(0, 1fr);
+}
+
+/* The icon has the height of the first line of its text. */
+.as-page-data__permissions svg {
+  color: var(--as-subtle);
+  height: 1.45em;
+  width: 1.125rem;
 }
 
 .as-page-data__more {
