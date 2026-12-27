@@ -11,6 +11,7 @@ import {
   type DraftContext,
 } from "@/components/comments/comment-drafts";
 import {maximumCommentBodyCharacters} from "@/components/comments/comment-limits";
+import {t} from "@/language/language";
 
 import {ReviewHint} from "./review-hint.tsx";
 import type {ReviewAnchor} from "@/review-frame/protocol";
@@ -76,7 +77,7 @@ export function useSelectionEditor(
           writeDraft(next.context, body);
           clearDraft(previous.context);
         } else {
-          message = "Draft saved. Select the same target again to resume.";
+          message = t("Draft saved. Select the same target again to resume.");
         }
       }
     }
@@ -127,8 +128,8 @@ export function useSelectionEditor(
 // A literal quote with a text fingerprint must remain exactly as authored.
 export function selectionExcerpt(text: string, anchor: ReviewAnchor["htmlAnchor"] | undefined, label?: string): string {
   const description = !anchor?.text && /^\[element: (.+)\]$/u.exec(text)?.[1];
-  if (description) return description === "container" ? "Selected area" : description;
-  return text.trim() || label || anchor?.text || anchor?.tagName || "Page selection";
+  if (description) return description === "container" ? t("Selected area") : description;
+  return text.trim() || label || anchor?.text || anchor?.tagName || t("Page selection");
 }
 
 export function SelectionComposer({
@@ -165,15 +166,15 @@ export function SelectionComposer({
               selection.edit(adding ? "stop" : "pick", keys[0]);
               setAdding(!adding);
             }}
-            title="You can also Shift-click on the page"
+            title={t("You can also Shift-click on the page")}
             type="button"
           >
-            {adding ? "Stop adding" : "Add target"}
+            {adding ? t("Stop adding") : t("Add target")}
           </button>
         )}
       </div>
-      {adding ? <p role="status">Choose another place on the page for this comment.</p> : null}
-      <ul aria-label="Selected targets">
+      {adding ? <p role="status">{t("Choose another place on the page for this comment.")}</p> : null}
+      <ul aria-label={t("Selected targets")}>
         {targets.map((target, index) => {
           const key = keys[index];
           const excerpt = selectionExcerpt(target.text, target.anchor, target.label);
@@ -190,9 +191,9 @@ export function SelectionComposer({
                     {excerpt}
                   </button>
                 )}
-              <ReviewHint hint="Remove from this comment">
+              <ReviewHint hint={t("Remove from this comment")}>
                 <button
-                  aria-label={`Remove target ${index + 1}`}
+                  aria-label={t("Remove target {number}", {number: index + 1})}
                   disabled={pending}
                   onClick={() => {
                     // A comment on a selection needs a target, so the last one closes the editor.
@@ -208,14 +209,14 @@ export function SelectionComposer({
           );
         })}
       </ul>
-      {failed ? <p role="status">Your draft is here. Post again to retry on this selection.</p> : null}
+      {failed ? <p role="status">{t("Your draft is here. Post again to retry on this selection.")}</p> : null}
       <CommentComposer
         autoFocus
-        cancelLabel="Cancel"
+        cancelLabel={t("Cancel")}
         draftRestored={saved.restored}
         initialBody={saved.initialBody}
         inputId={`review-selection-${selection.serial}`}
-        label="Comment on selection"
+        label={t("Comment on selection")}
         maximumCharacters={maximumCommentBodyCharacters}
         onBodyChange={saved.onBodyChange}
         onCancel={close}
@@ -232,7 +233,7 @@ export function SelectionComposer({
           setFailed(!posted);
           return posted;
         }}
-        submitLabel={failed ? "Retry post" : "Post comment"}
+        submitLabel={failed ? t("Retry post") : t("Post comment")}
       />
     </div>
   );

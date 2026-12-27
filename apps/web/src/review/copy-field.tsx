@@ -2,6 +2,8 @@ import {Copy01Icon, Link01Icon, Tick02Icon} from "@hugeicons/core-free-icons";
 import {HugeiconsIcon} from "@hugeicons/react";
 import {useEffect, useId, useRef, useState} from "react";
 
+import {t} from "@/language/language";
+
 interface CopyFieldProps {
   readonly label: string;
   readonly value: string;
@@ -32,15 +34,15 @@ export function CopyButton({label, value}: {readonly label: string; readonly val
   return (
     <>
       <button
-        aria-label={`Copy ${label}`}
+        aria-label={t("Copy {name}", {name: label})}
         className="as-icon-button"
         onClick={() => void copy()}
-        title={copied ? "Copied" : `Copy ${label}`}
+        title={copied ? t("Copied") : t("Copy {name}", {name: label})}
         type="button"
       >
         <HugeiconsIcon aria-hidden="true" icon={copied ? Tick02Icon : Link01Icon} size={16} strokeWidth={1.8} />
       </button>
-      <span className="as-visually-hidden" role="status">{copied ? `${label} copied` : null}</span>
+      <span className="as-visually-hidden" role="status">{copied ? t("{name} copied", {name: label}) : null}</span>
     </>
   );
 }
@@ -95,10 +97,11 @@ function CopyValue({label, value, action, denied = false, format = "line"}: Copy
     spellCheck: false,
     value,
   };
-  const verb = format === "code" && copied ? "Copied" : "Copy";
-  const button = action ?? `${verb} ${label}`;
-  const success = format === "prompt" ? "Prompt copied" : "Copied";
-  const text = format === "code" ? "Copy" : action;
+  const button = action ?? (format === "code" && copied
+    ? t("Copied {name}", {name: label})
+    : t("Copy {name}", {name: label}));
+  const success = format === "prompt" ? t("Prompt copied") : t("Copied");
+  const text = format === "code" ? t("Copy") : action;
   const buttonClass = format === "code" ? "as-button as-button--secondary" : "as-icon-button";
   return (
     <div className="as-copy" data-format={format} ref={container}>
@@ -120,10 +123,10 @@ function CopyValue({label, value, action, denied = false, format = "line"}: Copy
         <HugeiconsIcon aria-hidden="true" icon={copied ? Tick02Icon : Copy01Icon} size={16} strokeWidth={1.8} />
         {text === undefined ? null : copied ? success : text}
       </button>
-      <span className="as-visually-hidden" role="status">{copied ? `${label} copied` : null}</span>
+      <span className="as-visually-hidden" role="status">{copied ? t("{name} copied", {name: label}) : null}</span>
       {state === "blocked" ? (
         <p className="as-copy__error" id={id} role="alert">
-          Clipboard unavailable. Copy the selected text manually.
+          {t("Clipboard unavailable. Copy the selected text manually.")}
         </p>
       ) : null}
     </div>

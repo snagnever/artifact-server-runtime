@@ -1,7 +1,8 @@
 import {useCallback, useEffect, useRef, useState} from "react";
 
 import { api, type ArtifactVersion } from "@/api/client";
-import {formatBytes} from "@/lib/presentation";
+import {t} from "@/language/language";
+import {errorText, formatBytes} from "@/lib/presentation";
 import type { ReviewLink } from "@/review-frame/protocol";
 
 import {
@@ -72,7 +73,7 @@ export function MarkdownPreview({
     const {signal} = controller;
     if (oversized) {
       setRender({
-        error: new Error("Markdown preview supports files up to 1 MiB. Download this file to read it."),
+        error: new Error(t("Markdown preview supports files up to 1 MiB. Download this file to read it.")),
         status: "error",
       });
       return () => controller.abort();
@@ -96,7 +97,7 @@ export function MarkdownPreview({
               },
               (cause: unknown) => {
                 if (!signal.aborted) {
-                  setSource({error: cause instanceof Error ? cause : new Error("The source could not be read.")});
+                  setSource({error: cause instanceof Error ? cause : new Error(t("The source could not be read."))});
                 }
                 throw cause;
               },
@@ -120,7 +121,7 @@ export function MarkdownPreview({
       } catch (cause) {
         if (signal.aborted) return;
         setRender({
-          error: cause instanceof Error ? cause : new Error("Markdown rendering failed."),
+          error: cause instanceof Error ? cause : new Error(t("Markdown rendering failed.")),
           status: "error",
         });
       }
@@ -141,12 +142,12 @@ export function MarkdownPreview({
   const preview = render.status === "error" ? (
     <TerminalPreviewState
       actions={actions}
-      description={render.error.message}
+      description={errorText(render.error)}
       mediaType={entry.mediaType}
       onRetry={oversized ? undefined : () => setAttempt((value) => value + 1)}
       path={entry.path}
       size={entry.size}
-      title="Preview unavailable"
+      title={t("Preview unavailable")}
     />
   ) : (
     <>
@@ -156,31 +157,31 @@ export function MarkdownPreview({
         onOpenLink={openLink}
         previewDocument={render.status === "ready" ? render.previewDocument : null}
         suspended={sourceView}
-        title={`${version.version.artifactId} version ${version.version.number}`}
+        title={t("{artifact} version {number}", {artifact: version.version.artifactId, number: version.version.number})}
       />
       {render.status === "loading" ? (
         <PreviewState
-          description={`Rendering ${entry.path} from the selected version.`}
-          title="Loading preview"
+          description={t("Rendering {path} from the selected version.", {path: entry.path})}
+          title={t("Loading preview")}
         />
       ) : null}
     </>
   );
   const sourcePanel = oversized ? (
     <PreviewState
-      description="Source is shown for Markdown files up to 1 MiB. Download this file to read it."
-      title="Source unavailable"
+      description={t("Source is shown for Markdown files up to 1 MiB. Download this file to read it.")}
+      title={t("Source unavailable")}
     />
   ) : source === null ? (
-    <PreviewState description={`Reading ${entry.path} from the selected version.`} title="Loading source" />
+    <PreviewState description={t("Reading {path} from the selected version.", {path: entry.path})} title={t("Loading source")} />
   ) : "error" in source ? (
     <TerminalPreviewState
       actions={actions}
-      description={source.error.message}
+      description={errorText(source.error)}
       mediaType={entry.mediaType}
       path={entry.path}
       size={entry.size}
-      title="Source unavailable"
+      title={t("Source unavailable")}
     />
   ) : (
     <SourceText text={source.text} />
@@ -188,7 +189,7 @@ export function MarkdownPreview({
 
   return (
     <PreviewSourceViews
-      label="Markdown views"
+      label={t("Markdown views")}
       meta={`${entry.path} · ${formatBytes(entry.size)}`}
       onViewChange={onSourceViewChange}
       preview={preview}

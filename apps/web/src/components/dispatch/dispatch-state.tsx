@@ -1,4 +1,5 @@
 import type {AgentDispatch, AgentDispatchState, AgentPresence} from "@/api/client";
+import {currentLocale, type PlainMessage, t} from "@/language/language";
 import {formatTimestamp} from "@/lib/presentation";
 
 import {PresenceGlyph, presenceRing} from "./presence-avatar";
@@ -10,7 +11,7 @@ const stateLabels = {
   delivered: "Delivered",
   failed: "Failed",
   queued: "Queued",
-} satisfies Record<AgentDispatchState, string>;
+} as const satisfies Record<AgentDispatchState, PlainMessage>;
 
 /** True while a send can still be called back from its agent. */
 export function dispatchIsCancelable(state: AgentDispatchState): boolean {
@@ -25,20 +26,20 @@ function receiptDescription(dispatch: AgentDispatch, agent: AgentPresence | unde
   switch (dispatch.state) {
     case "queued":
       return agent?.capabilities?.evidence === "mailbox"
-        ? "Waiting for the agent’s next check-in."
-        : "Waiting for the agent to pick this up.";
+        ? t("Waiting for the agent’s next check-in.")
+        : t("Waiting for the agent to pick this up.");
     case "claimed":
-      return "The agent picked this up. You can still cancel.";
+      return t("The agent picked this up. You can still cancel.");
     case "delivered":
-      return "The agent received the comments. You can no longer cancel.";
+      return t("The agent received the comments. You can no longer cancel.");
     case "addressed":
-      return "All comments in this send were resolved.";
+      return t("All comments in this send were resolved.");
     case "canceled":
-      return "This comment is available to review again.";
+      return t("This comment is available to review again.");
     case "failed":
       return dispatch.failureReason === "agent_unavailable"
-        ? "The agent stopped checking in. Choose a connected agent to try again."
-        : "Delivery failed. You can send this comment again.";
+        ? t("The agent stopped checking in. Choose a connected agent to try again.")
+        : t("Delivery failed. You can send this comment again.");
   }
   return unknownState(dispatch.state);
 }
@@ -65,15 +66,15 @@ export function DispatchReceipt({
       <div className="as-dispatch-receipt__heading">
         {agent === undefined ? null : <PresenceGlyph kind={agent.kind} ring={presenceRing(agent)} />}
         <strong><bdi>{dispatch.agentDisplayName}</bdi></strong>
-        <span>{stateLabels[dispatch.state]}</span>
+        <span>{t(stateLabels[dispatch.state])}</span>
         <time dateTime={dispatch.updatedAt} title={formatTimestamp(dispatch.updatedAt)}>
-          {date.toLocaleString(undefined, {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"})}
+          {date.toLocaleString(currentLocale(), {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"})}
         </time>
       </div>
       {directory === null ? null : <div className="as-agent-folder" dir="auto">{directory}</div>}
       <p>{receiptDescription(dispatch, agent)}</p>
       {activity === "working" || activity === "replying" ? (
-        <p>{activity === "working" ? "Working on this feedback…" : "Writing a reply…"}</p>
+        <p>{activity === "working" ? t("Working on this feedback…") : t("Writing a reply…")}</p>
       ) : null}
     </div>
   );

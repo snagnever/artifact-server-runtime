@@ -3,6 +3,7 @@ import {useId} from "react";
 import {type PublicLinkItem} from "@/api/client";
 import {Button, ButtonLink} from "@/components/ui/button";
 import {Checkbox} from "@/components/ui/checkbox";
+import {t} from "@/language/language";
 import {formatTimestamp} from "@/lib/presentation";
 import {reviewHref} from "./review-routes.ts";
 import {linkKey} from "./settings-public-link-changes.ts";
@@ -21,11 +22,11 @@ export function ReleaseName({item, previousVersion, showId = false}: {
       <strong><bdi>{item.artifact.name}</bdi></strong>
       <div className="as-public-links__meta">
         <bdi>{item.project.name}</bdi>
-        {item.project.archivedAt === null ? null : " (Archived)"}
+        {item.project.archivedAt === null ? null : ` (${t("Archived")})`}
         <span aria-hidden="true"> · </span>
         {previousVersion === undefined
-          ? <span>Version {item.currentVersion.number}</span>
-          : <strong>Version {previousVersion} → Version {item.currentVersion.number}</strong>}
+          ? <span>{t("Version {number}", {number: item.currentVersion.number})}</span>
+          : <strong>{t("Version {from} → Version {to}", {from: previousVersion, to: item.currentVersion.number})}</strong>}
       </div>
       {showId ? <code className="as-public-links__id" title={item.links.public}>{shortAddress(item)}</code> : null}
     </>
@@ -55,7 +56,11 @@ function LinkRow({item, checked, disabled, onChange, onConfirm}: InventoryAction
     <tr data-selected={checked}>
       <td>
         <Checkbox
-          aria-label={`Select ${item.artifact.name} in ${item.project.name}, version ${item.currentVersion.number}`}
+          aria-label={t("Select {artifact} in {project}, version {number}", {
+            artifact: item.artifact.name,
+            number: item.currentVersion.number,
+            project: item.project.name,
+          })}
           checked={checked}
           disabled={disabled}
           onCheckedChange={(value) => onChange([item], value)}
@@ -76,18 +81,22 @@ function LinkRow({item, checked, disabled, onChange, onConfirm}: InventoryAction
           {shortAddress(item)}
         </a>
         <time className="as-public-links__meta" dateTime={item.currentVersion.createdAt}>
-          Saved {formatTimestamp(item.currentVersion.createdAt)}
+          {t("Saved {when}", {when: formatTimestamp(item.currentVersion.createdAt)})}
         </time>
       </td>
       <td>
         <div className="as-public-links__actions">
           <ButtonLink
-            aria-label={`Review ${item.artifact.name} in ${item.project.name}, version ${item.currentVersion.number}`}
+            aria-label={t("Review {artifact} in {project}, version {number}", {
+              artifact: item.artifact.name,
+              number: item.currentVersion.number,
+              project: item.project.name,
+            })}
             href={review}
             size="xs"
             variant="outline"
           >
-            Review
+            {t("Review##open the page to examine it")}
           </ButtonLink>
           <ButtonLink
             aria-describedby={label}
@@ -97,7 +106,7 @@ function LinkRow({item, checked, disabled, onChange, onConfirm}: InventoryAction
             target="_blank"
             variant="outline"
           >
-            Open link
+            {t("Open link")}
           </ButtonLink>
           <Button
             aria-describedby={label}
@@ -107,7 +116,7 @@ function LinkRow({item, checked, disabled, onChange, onConfirm}: InventoryAction
             type="button"
             variant="ghost"
           >
-            Make private
+            {t("Make private")}
           </Button>
         </div>
       </td>
@@ -120,12 +129,12 @@ export function PublicLinkInventory({items, selected, ...actions}: InventoryActi
   readonly selected: ReadonlySet<string>;
 }) {
   if (items.length === 0) {
-    return <p className="text-sm text-muted-foreground">No public links left on this page. Check another page or reload the list.</p>;
+    return <p className="text-sm text-muted-foreground">{t("No public links left on this page. Check another page or reload the list.")}</p>;
   }
   const count = items.filter((item) => selected.has(linkKey(item))).length;
   return (
     <div className="as-public-links__inventory">
-      <table aria-label="Public links inventory">
+      <table aria-label={t("Public links inventory")}>
         <colgroup>
           <col className="as-public-links__select" />
           <col className="as-public-links__artifact" />
@@ -136,16 +145,16 @@ export function PublicLinkInventory({items, selected, ...actions}: InventoryActi
           <tr>
             <th scope="col">
               <Checkbox
-                aria-label="Select all visible public links"
+                aria-label={t("Select all visible public links")}
                 checked={count === items.length}
                 disabled={actions.disabled}
                 indeterminate={count > 0 && count < items.length}
                 onCheckedChange={(value) => actions.onChange(items, value)}
               />
             </th>
-            <th scope="col">Artifact</th>
-            <th scope="col">Public link</th>
-            <th className="text-right" scope="col">Actions</th>
+            <th scope="col">{t("Artifact")}</th>
+            <th scope="col">{t("Public link")}</th>
+            <th className="text-right" scope="col">{t("Actions")}</th>
           </tr>
         </thead>
         <tbody>

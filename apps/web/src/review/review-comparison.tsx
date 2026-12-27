@@ -1,6 +1,8 @@
 import {useEffect, useRef, useState} from "react";
 
 import {api, type ArtifactComparison, type Version} from "@/api/client";
+import {formatNumber, plural, t} from "@/language/language";
+import {errorText} from "@/lib/presentation";
 
 interface Pair {
   readonly from: string;
@@ -58,7 +60,7 @@ export function useVersionComparison(
     } catch (caught) {
       if (request === generation.current) {
         setResult({
-          message: caught instanceof Error ? caught.message : "Could not compare these versions.",
+          message: caught instanceof Error ? errorText(caught) : t("Could not compare these versions."),
           status: "failed",
         });
       }
@@ -79,8 +81,8 @@ export function CompareVersions({
   const pending = result.status === "pending";
   const identical = pair.from === pair.to;
   return (
-    <section aria-label="Compare versions" className="as-inspector-section">
-      <header><h2>Compare versions</h2></header>
+    <section aria-label={t("Compare versions")} className="as-inspector-section">
+      <header><h2>{t("Compare versions")}</h2></header>
       <form
         className="as-compare-form"
         onSubmit={(event) => {
@@ -90,13 +92,13 @@ export function CompareVersions({
       >
         {(["from", "to"] as const).map((side) => (
           <label key={side}>
-            <span>{side === "from" ? "From" : "To"}</span>
+            <span>{side === "from" ? t("From") : t("To")}</span>
             <select
               onChange={(event) => select({...pair, [side]: event.currentTarget.value})}
               value={pair[side]}
             >
               {versions.map(({version}) => (
-                <option key={version.id} value={version.id}>Version {version.number}</option>
+                <option key={version.id} value={version.id}>{t("Version {number}", {number: version.number})}</option>
               ))}
             </select>
           </label>
@@ -105,13 +107,13 @@ export function CompareVersions({
           <p className="as-inspector-error" role="alert">{result.message}</p>
         ) : null}
         <button className="as-button as-button--secondary" disabled={pending || identical} type="submit">
-          {pending ? "Comparing…" : result.status === "failed" ? "Retry comparison" : "Compare"}
+          {pending ? t("Comparing…") : result.status === "failed" ? t("Retry comparison") : t("Compare")}
         </button>
       </form>
       <span className="as-visually-hidden" role="status">
-        {pending ? "Comparing versions" : result.status === "ready" ? "Comparison ready" : ""}
+        {pending ? t("Comparing versions") : result.status === "ready" ? t("Comparison ready") : ""}
       </span>
-      {identical ? <p className="as-inspector-empty">Choose two different versions.</p> : null}
+      {identical ? <p className="as-inspector-empty">{t("Choose two different versions.")}</p> : null}
       {result.status === "ready"
         ? <ComparisonResults comparison={result.comparison} onOpen={onOpen} />
         : null}
@@ -128,27 +130,27 @@ function ComparisonResults({
 }) {
   const {added, changed, from, removed, renamed, to, unchangedCount} = comparison;
   const files = [
-    ...added.map((entry) => ({kind: "Added", path: entry.path, version: to})),
-    ...changed.map((entry) => ({kind: "Changed", path: entry.after.path, version: to})),
-    ...removed.map((entry) => ({kind: "Removed", path: entry.path, version: from})),
+    ...added.map((entry) => ({kind: t("Added"), path: entry.path, version: to})),
+    ...changed.map((entry) => ({kind: t("Changed"), path: entry.after.path, version: to})),
+    ...removed.map((entry) => ({kind: t("Removed"), path: entry.path, version: from})),
     ...renamed.flatMap((entry) => [
-      {kind: "Renamed from", path: entry.from.path, version: from},
-      {kind: "Renamed to", path: entry.to.path, version: to},
+      {kind: t("Renamed from"), path: entry.from.path, version: from},
+      {kind: t("Renamed to"), path: entry.to.path, version: to},
     ]),
   ];
   return (
     <div className="as-compare-result">
-      <h3>Version {from.number} → {to.number}</h3>
+      <h3>{t("Version {from} → {to}", {from: from.number, to: to.number})}</h3>
       <div className="as-comparison-summary">
-        <span>{added.length} added</span>
-        <span>{changed.length} changed</span>
-        <span>{removed.length} removed</span>
-        <span>{renamed.length} renamed</span>
-        <span>{unchangedCount} unchanged</span>
+        <span>{plural(added.length, "{count} added##one file", "{count} added##files")}</span>
+        <span>{plural(changed.length, "{count} changed##one file", "{count} changed##files")}</span>
+        <span>{plural(removed.length, "{count} removed##one file", "{count} removed##files")}</span>
+        <span>{plural(renamed.length, "{count} renamed##one file", "{count} renamed##files")}</span>
+        <span>{t("{count} unchanged", {count: formatNumber(unchangedCount)})}</span>
       </div>
-      <h3>Changed files</h3>
+      <h3>{t("Changed files")}</h3>
       {files.length === 0 ? (
-        <p className="as-inspector-empty">These versions have the same files.</p>
+        <p className="as-inspector-empty">{t("These versions have the same files.")}</p>
       ) : (
         <ol className="as-comparison-list">
           {files.map(({kind, path, version}) => (

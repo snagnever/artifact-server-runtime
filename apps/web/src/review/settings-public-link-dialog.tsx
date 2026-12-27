@@ -2,6 +2,7 @@ import {useRef, useState} from "react";
 
 import {Button} from "@/components/ui/button";
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/components/ui/dialog";
+import {plural, t} from "@/language/language";
 import {errorMessage} from "@/lib/presentation";
 import {applyChanges, linkKey, type LinkChange} from "./settings-public-link-changes.ts";
 import {ReleaseName} from "./settings-public-link-inventory.tsx";
@@ -26,7 +27,7 @@ export function PublicLinkDialog({changes, origin, onClose, onResult}: {
       onResult(result);
       setOpen(false);
     } catch (caught) {
-      setError(caught instanceof Error ? errorMessage(caught) : "Check your connection.");
+      setError(caught instanceof Error ? errorMessage(caught) : t("Check your connection."));
       setPending(false);
     }
   };
@@ -43,14 +44,14 @@ export function PublicLinkDialog({changes, origin, onClose, onResult}: {
       >
         <DialogHeader>
           <DialogTitle>
-            Make {changes.length} public {changes.length === 1 ? "link" : "links"} private?
+            {plural(changes.length, "Make {count} public link private?", "Make {count} public links private?")}
           </DialogTitle>
           <DialogDescription>
-            Public access will stop. Signed-in members keep access. Downloaded or cached copies can’t be recalled.
+            {t("Public access will stop. Signed-in members keep access. Downloaded or cached copies can’t be recalled.")}
           </DialogDescription>
         </DialogHeader>
-        {updated ? <p className="font-medium">A newer version is public. Check the change before continuing.</p> : null}
-        <ul aria-label="Links to make private" className="as-link-dialog__list" tabIndex={0}>
+        {updated ? <p className="font-medium">{t("A newer version is public. Check the change before continuing.")}</p> : null}
+        <ul aria-label={t("Links to make private")} className="as-link-dialog__list" tabIndex={0}>
           {changes.map(({item, previousVersion}) => (
             <li key={linkKey(item)}>
               <ReleaseName item={item} previousVersion={previousVersion} showId />
@@ -58,18 +59,18 @@ export function PublicLinkDialog({changes, origin, onClose, onResult}: {
           ))}
         </ul>
         {error === null ? (
-          <p className="text-sm text-muted-foreground">We’ll skip any release that changes before you confirm.</p>
+          <p className="text-sm text-muted-foreground">{t("We’ll skip any release that changes before you confirm.")}</p>
         ) : (
           <p className="text-sm text-destructive" role="alert">
-            Couldn’t confirm the result. {error} Retry the same request or reload the list to check access.
+            {t("Couldn’t confirm the result.")} {error} {t("Retry the same request or reload the list to check access.")}
           </p>
         )}
         <DialogFooter>
           <Button disabled={pending} onClick={() => setOpen(false)} type="button" variant="outline">
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button disabled={pending} onClick={() => void submit()} type="button">
-            {pending ? "Making private…" : error === null ? "Make private" : "Retry request"}
+            {pending ? t("Making private…") : error === null ? t("Make private") : t("Retry request")}
           </Button>
         </DialogFooter>
       </DialogContent>

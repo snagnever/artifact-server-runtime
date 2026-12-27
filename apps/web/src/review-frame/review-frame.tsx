@@ -7,6 +7,8 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 
+import { t } from "@/language/language";
+import { useLanguage } from "@/language/use-language";
 import { refusePort } from "@/page-runtime/protocol";
 
 import { withBaseHref } from "./base-href.ts";
@@ -161,6 +163,7 @@ function applyTheme(theme: ReviewInit | ReviewTheme): void {
  * learns everything it renders from one validated `as-review-init` message.
  */
 export function ReviewFrame(): React.ReactNode {
+  useLanguage();
   const [session, setSession] = useState<ReviewSession | null>(null);
   const [selectedThreadId, setSelectedThreadId] = useState<string | null>(null);
   const viewerRef = useRef<ViewerHandle | null>(null);
@@ -386,7 +389,7 @@ export function ReviewFrame(): React.ReactNode {
   if (session === null) {
     return (
       <p className="p-4 text-sm text-muted-foreground" role="status">
-        Waiting for the artifact to load.
+        {t("Waiting for the artifact to load.")}
       </p>
     );
   }
@@ -413,7 +416,7 @@ export function ReviewFrame(): React.ReactNode {
         readOnly={session.readOnly}
         ref={viewerRef}
         selectedAnnotationId={selectedThreadId}
-        title={`Artifact review: ${session.entryPath}`}
+        title={t("Artifact review: {path}", {path: session.entryPath})}
       />
     </div>
   );

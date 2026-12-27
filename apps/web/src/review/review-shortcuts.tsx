@@ -3,6 +3,8 @@ import {Cancel01Icon} from "@hugeicons/core-free-icons";
 import {HugeiconsIcon} from "@hugeicons/react";
 import {createContext, useEffect, useEffectEvent, useRef, useState} from "react";
 
+import {t} from "@/language/language";
+
 const storageKey = "artifact-review-single-key-shortcuts";
 
 export const SingleKeyShortcuts = createContext(true);
@@ -131,8 +133,8 @@ export function ReviewKeyboardShortcuts({
         <Dialog.Backdrop className="as-confirm-dialog__backdrop" />
         <Dialog.Popup className="as-keyboard-shortcuts" finalFocus={false}>
           <header>
-            <Dialog.Title className="as-keyboard-shortcuts__title">Keyboard shortcuts</Dialog.Title>
-            <Dialog.Close aria-label="Close shortcuts" className="as-icon-button">
+            <Dialog.Title className="as-keyboard-shortcuts__title">{t("Keyboard shortcuts")}</Dialog.Title>
+            <Dialog.Close aria-label={t("Close shortcuts")} className="as-icon-button">
               <HugeiconsIcon aria-hidden="true" icon={Cancel01Icon} size={18} strokeWidth={1.8} />
             </Dialog.Close>
           </header>
@@ -150,7 +152,7 @@ export function SingleKeyChoice({change, enabled}: ReturnType<typeof useSingleKe
   return (
     <label>
       <input checked={enabled} onChange={(event) => change(event.currentTarget.checked)} type="checkbox" />
-      Enable single-key shortcuts
+      {t("Enable single-key shortcuts")}
     </label>
   );
 }
@@ -161,24 +163,24 @@ export function ShortcutList() {
   return (
     <>
       <section aria-labelledby="review-shortcuts-navigation">
-        <h3 id="review-shortcuts-navigation">Navigate</h3>
+        <h3 id="review-shortcuts-navigation">{t("Navigate")}</h3>
         <dl>
-          <div><dt>Previous artifact</dt><dd><kbd>K</kbd><span>or</span><kbd>↑</kbd></dd></div>
-          <div><dt>Next artifact</dt><dd><kbd>J</kbd><span>or</span><kbd>↓</kbd></dd></div>
-          <div><dt>Search artifacts</dt><dd><kbd>/</kbd></dd></div>
-          <div><dt>Artifact catalog</dt><dd><kbd>[</kbd></dd></div>
-          <div><dt>Inspector or comments</dt><dd><kbd>]</kbd></dd></div>
-          <div><dt>Add a comment</dt><dd><kbd>C</kbd></dd></div>
-          <div><dt>Full screen</dt><dd><kbd>F</kbd></dd></div>
-          <div><dt>Keyboard shortcuts</dt><dd><kbd>?</kbd></dd></div>
+          <div><dt>{t("Previous artifact")}</dt><dd><kbd>K</kbd><span>{t("or")}</span><kbd>↑</kbd></dd></div>
+          <div><dt>{t("Next artifact")}</dt><dd><kbd>J</kbd><span>{t("or")}</span><kbd>↓</kbd></dd></div>
+          <div><dt>{t("Search artifacts")}</dt><dd><kbd>/</kbd></dd></div>
+          <div><dt>{t("Artifact catalog")}</dt><dd><kbd>[</kbd></dd></div>
+          <div><dt>{t("Inspector or comments")}</dt><dd><kbd>]</kbd></dd></div>
+          <div><dt>{t("Add a comment")}</dt><dd><kbd>C</kbd></dd></div>
+          <div><dt>{t("Full screen")}</dt><dd><kbd>F</kbd></dd></div>
+          <div><dt>{t("Keyboard shortcuts")}</dt><dd><kbd>?</kbd></dd></div>
         </dl>
       </section>
       <section aria-labelledby="review-shortcuts-always">
-        <h3 id="review-shortcuts-always">Always available</h3>
+        <h3 id="review-shortcuts-always">{t("Always available")}</h3>
         <dl>
-          <div><dt>Back or close current layer</dt><dd><kbd>Esc</kbd></dd></div>
-          <div><dt>Reset focused panel width</dt><dd><kbd>Shift</kbd><span>+</span><kbd>Enter</kbd></dd></div>
-          <div><dt>Reveal hidden viewer controls</dt><dd><kbd>{apple ? "⌘" : "Ctrl"}</kbd><span>+</span><kbd>\</kbd></dd></div>
+          <div><dt>{t("Back or close current layer")}</dt><dd><kbd>Esc</kbd></dd></div>
+          <div><dt>{t("Reset focused panel width")}</dt><dd><kbd>Shift</kbd><span>+</span><kbd>Enter</kbd></dd></div>
+          <div><dt>{t("Reveal hidden viewer controls")}</dt><dd><kbd>{apple ? "⌘" : "Ctrl"}</kbd><span>+</span><kbd>\</kbd></dd></div>
         </dl>
       </section>
     </>

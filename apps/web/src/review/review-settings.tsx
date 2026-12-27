@@ -6,8 +6,11 @@ import {api, type Project, type Session} from "@/api/client";
 import {StatePanel} from "@/components/product";
 import {Button, ButtonLink} from "@/components/ui/button";
 import {NativeSelect, NativeSelectOptGroup, NativeSelectOption} from "@/components/ui/native-select";
+import {t} from "@/language/language";
+
 import {ArtifactMark} from "./artifact-mark.tsx";
 import {forgetReview, parseSettingsRoute, reviewDestination, type SettingsRoute} from "./review-routes.ts";
+import {LanguageMenu} from "./review-language-choice.tsx";
 import {ThemeMenu} from "./review-theme-choice.tsx";
 import {ApiKeysScreen} from "./settings-api-keys.tsx";
 import {ConnectScreen} from "./settings-connect.tsx";
@@ -71,7 +74,7 @@ export function ReviewSettings({
             <span className="as-settings__brand-mark">
               <ArtifactMark className="as-settings__mark" />
             </span>
-            <span className="as-settings__brand-label">Settings</span>
+            <span className="as-settings__brand-label">{t("Settings")}</span>
           </a>
           <ButtonLink
             aria-describedby={context === null ? undefined : "review-context"}
@@ -81,20 +84,21 @@ export function ReviewSettings({
             variant="outline"
           >
             <HugeiconsIcon data-icon="inline-start" icon={ArrowLeft01Icon} strokeWidth={1.8} />
-            Back to review
+            {t("Back to review")}
           </ButtonLink>
           {context === null ? null : (
             <span className="as-visually-hidden" id="review-context">{context}</span>
           )}
           <div className="as-settings__header-actions">
+            <LanguageMenu />
             <ThemeMenu />
             <Button aria-busy={leaving} disabled={leaving} onClick={() => void signOut()} size="sm" variant="ghost">
-              {leaving ? "Leaving…" : "Sign out"}
+              {leaving ? t("Leaving…") : t("Sign out")}
             </Button>
           </div>
         </div>
         {signOutError ? (
-          <p className="as-settings__sign-out-error" role="alert">Couldn’t confirm sign out. Try again.</p>
+          <p className="as-settings__sign-out-error" role="alert">{t("Couldn’t confirm sign out. Try again.")}</p>
         ) : null}
       </header>
       <div className="as-settings__layout">
@@ -140,11 +144,11 @@ function SettingsContent({
       <StatePanel
         action={(
           <ButtonLink href="/review/settings" variant="outline">
-            View settings
+            {t("View settings")}
           </ButtonLink>
         )}
-        description="This Artifact Server settings route does not exist."
-        title="Page not found"
+        description={t("This Artifact Server settings route does not exist.")}
+        title={t("Page not found")}
       />
     );
   }
@@ -206,25 +210,25 @@ function settingsGroups({
   readonly canManageProjects: boolean;
   readonly ownApiKeys: boolean;
 }): readonly SettingsGroup[] {
-  const keys = {label: "API keys", href: "/review/settings/api-keys", route: "apiKeys"} as const;
+  const keys = {label: t("API keys"), href: "/review/settings/api-keys", route: "apiKeys"} as const;
   return [
     {
-      title: "Settings",
+      title: t("Settings"),
       links: [
-        {label: "Connect your AI", href: "/review/settings/mcp", route: "mcp"},
+        {label: t("Connect your AI"), href: "/review/settings/mcp", route: "mcp"},
         ...(administrator ? [
-          {label: "People", href: "/review/settings/members", route: "members"},
-          {label: "Shared links", href: "/review/settings/public-links", route: "publicLinks"},
-          {label: "Statistics", href: "/review/settings/statistics", route: "statistics"},
+          {label: t("People"), href: "/review/settings/members", route: "members"},
+          {label: t("Shared links"), href: "/review/settings/public-links", route: "publicLinks"},
+          {label: t("Statistics"), href: "/review/settings/statistics", route: "statistics"},
         ] as const : []),
         ...(canManageProjects
-          ? [{label: "Projects", href: "/review/settings/projects", route: "projects"}] as const
+          ? [{label: t("Projects"), href: "/review/settings/projects", route: "projects"}] as const
           : []),
-        {label: "Help", href: "/review/settings/help", route: "help"},
+        {label: t("Help"), href: "/review/settings/help", route: "help"},
       ],
     },
     {
-      title: "Advanced",
+      title: t("Advanced"),
       links: [
         ...(administrator || ownApiKeys ? [keys] : []),
         {label: "WebMCP", href: "/review/settings/webmcp", route: "webmcp"},
@@ -241,9 +245,9 @@ function SettingsNavigation({groups, route}: {
   const links = groups.flatMap((group) => group.links);
   const active = links.find((link) => link.route === selected);
   return (
-    <nav aria-label="Settings" className="as-settings__nav">
+    <nav aria-label={t("Settings")} className="as-settings__nav">
       <NativeSelect
-        aria-label="Settings section"
+        aria-label={t("Settings section")}
         className="as-settings__picker"
         onChange={(event) => {
           const next = links.find((link) => link.href === event.currentTarget.value);
@@ -253,7 +257,7 @@ function SettingsNavigation({groups, route}: {
       >
         {active === undefined || route.kind === "project" ? (
           <NativeSelectOption disabled value="">
-            {route.kind === "project" ? "Project settings" : "Choose a section"}
+            {route.kind === "project" ? t("Project settings") : t("Choose a section")}
           </NativeSelectOption>
         ) : null}
         {groups.map(({title, links: items}) => (
@@ -279,8 +283,8 @@ function SettingsNavigation({groups, route}: {
 function ProjectPermissionRequired() {
   return (
     <StatePanel
-      description="This account cannot manage projects."
-      title="Project permission required"
+      description={t("This account cannot manage projects.")}
+      title={t("Project permission required")}
     />
   );
 }
@@ -288,8 +292,8 @@ function ProjectPermissionRequired() {
 function AdministratorPermissionRequired() {
   return (
     <StatePanel
-      description="Only an installation administrator can open this section."
-      title="Administrator permission required"
+      description={t("Only an installation administrator can open this section.")}
+      title={t("Administrator permission required")}
     />
   );
 }

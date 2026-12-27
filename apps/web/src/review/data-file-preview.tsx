@@ -1,7 +1,8 @@
 import {useEffect, useState} from "react";
 
 import {api, type ArtifactVersion} from "@/api/client";
-import {formatBytes} from "@/lib/presentation";
+import {plural, t} from "@/language/language";
+import {errorText, formatBytes} from "@/lib/presentation";
 
 import type {DataFileKind} from "./data-file-kind.ts";
 import {
@@ -71,7 +72,7 @@ export function DataFilePreview({
         next = readDataFile(bytes, complete, kind, entry.mediaType);
       } catch (cause) {
         next = {
-          error: cause instanceof Error ? cause : new Error("The file could not be read."),
+          error: cause instanceof Error ? cause : new Error(t("The file could not be read.")),
           retry: true,
           status: "error",
         };
@@ -86,8 +87,8 @@ export function DataFilePreview({
   if (load.status === "loading") {
     return (
       <PreviewState
-        description={`Reading ${entry.path} from the selected version.`}
-        title="Loading preview"
+        description={t("Reading {path} from the selected version.", {path: entry.path})}
+        title={t("Loading preview")}
       />
     );
   }
@@ -95,12 +96,12 @@ export function DataFilePreview({
     return (
       <TerminalPreviewState
         actions={actions}
-        description={load.error.message}
+        description={errorText(load.error)}
         mediaType={entry.mediaType}
         onRetry={load.retry ? () => setAttempt((value) => value + 1) : undefined}
         path={entry.path}
         size={entry.size}
-        title="Preview unavailable"
+        title={t("Preview unavailable")}
       />
     );
   }
@@ -108,9 +109,9 @@ export function DataFilePreview({
   const {file, table} = load;
   const meta = `${entry.path} · ${formatBytes(entry.size)}`;
   const notes = [
-    ...(complete ? [] : [`This is only the first ${formatBytes(shownBytes)} of the file. Download it to read all of it.`]),
+    ...(complete ? [] : [t("This is only the first {size} of the file. Download it to read all of it.", {size: formatBytes(shownBytes)})]),
     ...(file.encoding === "Windows-1252"
-      ? ["This file is not UTF-8. Review reads it as Windows-1252, so some characters can be wrong."]
+      ? [t("This file is not UTF-8. Review reads it as Windows-1252, so some characters can be wrong.")]
       : []),
   ];
   if (table === null) {
@@ -121,7 +122,7 @@ export function DataFilePreview({
         </div>
         <div className="as-markdown-preview__panels">
           <div
-            aria-label="File text"
+            aria-label={t("File text")}
             className="as-markdown-preview__panel as-markdown-preview__panel--source"
             role="region"
             tabIndex={0}
@@ -135,7 +136,7 @@ export function DataFilePreview({
   }
   return (
     <PreviewSourceViews
-      label="Data file views"
+      label={t("Data file views")}
       meta={meta}
       onViewChange={setSourceView}
       preview={<DataTable name={entry.path} notes={notes} table={table} />}
@@ -154,7 +155,7 @@ function readDataFile(
   const file = decodeDataFile(bytes, complete);
   if (file === null) {
     return {
-      error: new Error("This file does not contain text. Download it to open it in a suitable app."),
+      error: new Error(t("This file does not contain text. Download it to open it in a suitable app.")),
       retry: false,
       status: "error",
     };
@@ -181,17 +182,17 @@ function DataTable({name, notes, table}: {
 }) {
   const {columnCount, header, rowCount, rows} = table;
   if (columnCount === 0) {
-    return <PreviewState description="This file has no rows." title="Empty file" />;
+    return <PreviewState description={t("This file has no rows.")} title={t("Empty file")} />;
   }
   const columns = Array.from(
     {length: Math.min(columnCount, shownTableLimits.columns)},
     (_, index) => index,
   );
-  const size = `${count(rowCount, "row")} and ${count(columnCount, "column")}`;
+  const size = tableSize(rowCount, columnCount);
   const cut = rows.length < rowCount || columns.length < columnCount;
   return (
     <div
-      aria-label={`Table of ${name}`}
+      aria-label={t("Table of {name}", {name})}
       className="as-data-file__scroll"
       role="region"
       tabIndex={0}
@@ -199,13 +200,16 @@ function DataTable({name, notes, table}: {
       <DataNotes notes={notes} />
       <p className="as-data-file__note">
         {cut
-          ? `Showing the first ${count(rows.length, "row")} and ${count(columns.length, "column")} of ${size}. Source has the other values.`
+          ? t("Showing the first {shown} of {size}. Source has the other values.", {
+            shown: tableSize(rows.length, columns.length),
+            size,
+          })
           : `${size}.`}
       </p>
       <table className="as-data-table">
         <thead>
           <tr>
-            <th aria-label="Row" scope="col" />
+            <th aria-label={t("Row")} scope="col" />
             {columns.map((column) => <th key={column} scope="col">{header[column] ?? ""}</th>)}
           </tr>
         </thead>
@@ -224,6 +228,9 @@ function DataTable({name, notes, table}: {
   );
 }
 
-function count(value: number, unit: string): string {
-  return `${value.toLocaleString("en-US")} ${unit}${value === 1 ? "" : "s"}`;
+function tableSize(rows: number, columns: number): string {
+  return t("{rows} and {columns}", {
+    columns: plural(columns, "{count} column", "{count} columns"),
+    rows: plural(rows, "{count} row", "{count} rows"),
+  });
 }

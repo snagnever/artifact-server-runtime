@@ -7,6 +7,8 @@ import {
   type InstallationMember,
   type Principal,
 } from "@/api/client";
+import {t} from "@/language/language";
+import {errorText} from "@/lib/presentation";
 import {isDirectAdministrator, localAgentId, localAgentName} from "./artifact-ownership.ts";
 
 /**
@@ -41,7 +43,7 @@ export function ArtifactOwner({
       if (!mounted.current) return;
       setMembersError(caught instanceof Error
         ? caught
-        : new Error("The member list could not be loaded."));
+        : new Error(t("The member list could not be loaded.")));
     }
   }, [administrator]);
 
@@ -56,13 +58,13 @@ export function ArtifactOwner({
   const ownerId = artifact.ownerPrincipalId;
   const ownerMember = members?.find((member) => member.id === ownerId) ?? null;
   const ownerName = ownerId === null
-    ? "Not recorded"
+    ? t("Not recorded")
     : ownerId === viewer.id
-      ? "You"
+      ? t("You")
       : !administrator
-        ? "Another member"
+        ? t("Another member")
         : ownerId === localAgentId
-          ? localAgentName
+          ? t(localAgentName)
           : ownerMember?.displayName ?? ownerId;
   const showsId = ownerName === ownerId;
 
@@ -78,7 +80,7 @@ export function ArtifactOwner({
       {administrator ? (
         <ChangeOwnerControl
           artifact={artifact}
-          currentOwnerName={ownerName === "You" ? "you" : ownerName}
+          currentOwnerName={ownerId === viewer.id ? null : ownerName}
           members={members}
           membersError={membersError}
           onRefreshMembers={loadMembers}
@@ -98,7 +100,8 @@ function ChangeOwnerControl({
   onTransfer,
 }: {
   readonly artifact: Artifact;
-  readonly currentOwnerName: string;
+  /** Null when the person owns the artifact. */
+  readonly currentOwnerName: string | null;
   readonly members: readonly InstallationMember[] | null;
   readonly membersError: Error | null;
   readonly onRefreshMembers: () => Promise<void>;
@@ -131,7 +134,7 @@ function ChangeOwnerControl({
       setSelected("");
     } catch (caught) {
       setPending(false);
-      setError(caught instanceof Error ? caught.message : "The owner could not be changed.");
+      setError(caught instanceof Error ? errorText(caught) : t("The owner could not be changed."));
       await onRefreshMembers();
     }
   };
@@ -139,33 +142,35 @@ function ChangeOwnerControl({
   return (
     <Dialog.Root onOpenChange={updateOpen} open={open}>
       <Dialog.Trigger className="as-inspector-section__action as-owner__action">
-        Change
+        {t("Change")}
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Backdrop className="as-confirm-dialog__backdrop" />
         <Dialog.Popup className="as-confirm-dialog">
-          <Dialog.Title>Change owner</Dialog.Title>
+          <Dialog.Title>{t("Change owner")}</Dialog.Title>
           <Dialog.Description>
-            {artifact.name} is owned by {currentOwnerName}. The new owner can manage it
+            {currentOwnerName === null
+              ? t("{artifact} is owned by you.", {artifact: artifact.name})
+              : t("{artifact} is owned by {owner}.", {artifact: artifact.name, owner: currentOwnerName})}{" "}
             {artifact.accessSetting === "restricted"
-              ? ", and because it is restricted, only the new owner and administrators will see it. The current owner loses access at once."
-              : " and choose who sees it."}
+              ? t("The new owner can manage it, and because it is restricted, only the new owner and administrators will see it. The current owner loses access at once.")
+              : t("The new owner can manage it and choose who sees it.")}
           </Dialog.Description>
           {membersError !== null ? (
-            <p className="as-confirm-dialog__error" role="alert">{membersError.message}</p>
+            <p className="as-confirm-dialog__error" role="alert">{errorText(membersError)}</p>
           ) : members === null ? (
-            <p>Loading members…</p>
+            <p>{t("Loading members…")}</p>
           ) : candidates.length === 0 ? (
-            <p>No other active member can own this artifact. Admit or reactivate a member in Settings first.</p>
+            <p>{t("No other active member can own this artifact. Admit or reactivate a member in Settings first.")}</p>
           ) : (
             <label>
-              <span>New owner</span>
+              <span>{t("New owner")}</span>
               <select
                 disabled={pending}
                 onChange={(event) => setSelected(event.currentTarget.value)}
                 value={selectedStillListed ? selected : ""}
               >
-                <option disabled value="">Choose a member</option>
+                <option disabled value="">{t("Choose a member")}</option>
                 {candidates.map((member) => (
                   <option key={member.id} value={member.id}>
                     {member.displayName} · {member.email}
@@ -178,14 +183,14 @@ function ChangeOwnerControl({
             <p className="as-confirm-dialog__error" role="alert">{error}</p>
           )}
           <div className="as-confirm-dialog__actions">
-            <Dialog.Close className="as-button" disabled={pending}>Cancel</Dialog.Close>
+            <Dialog.Close className="as-button" disabled={pending}>{t("Cancel")}</Dialog.Close>
             <button
               className="as-button as-button--primary"
               disabled={pending || !selectedStillListed}
               onClick={() => void confirm()}
               type="button"
             >
-              {pending ? "Changing…" : "Change owner"}
+              {pending ? t("Changing…") : t("Change owner")}
             </button>
           </div>
         </Dialog.Popup>

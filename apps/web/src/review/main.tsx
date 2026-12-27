@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import { installDraftGuard } from "@/components/comments/comment-drafts";
+import {startLanguage} from "@/language/language";
 
 import { ReviewApp } from "./review-app.tsx";
 import {startReviewTheme} from "./review-theme.ts";
@@ -13,6 +14,9 @@ import "./review.css";
 installDraftGuard();
 
 startReviewTheme();
+
+// The first text that a person sees is in their language.
+await startLanguage();
 
 const rootElement = document.querySelector("#review-root");
 

@@ -4,7 +4,8 @@ import {HugeiconsIcon} from "@hugeicons/react";
 import {useCallback, useEffect, useState} from "react";
 
 import {api, type ArtifactAction, type Session, type Version} from "@/api/client";
-import {actionLabel, formatTimestamp} from "@/lib/presentation";
+import {formatNumber, t} from "@/language/language";
+import {actionLabel, errorText, formatTimestamp} from "@/lib/presentation";
 import {localAgentId, localAgentName} from "./artifact-ownership.ts";
 import {CopyButton} from "./copy-field.tsx";
 import {InspectorSection} from "./inspector-section.tsx";
@@ -34,7 +35,7 @@ export function VersionsInspector({
   readonly versions: readonly VersionListItem[];
 }) {
   return (
-    <InspectorSection count={versions.length} title="Saved versions">
+    <InspectorSection count={versions.length} title={t("Saved versions")}>
       <ol className="as-version-list">
         {versions.map(({links, version}) => (
           <li key={version.id}>
@@ -47,18 +48,18 @@ export function VersionsInspector({
                 type="button"
               >
                 <span>
-                  <strong>Version {version.number}</strong>
+                  <strong>{t("Version {number}", {number: version.number})}</strong>
                   <time dateTime={version.createdAt}>{formatTimestamp(version.createdAt)}</time>
-                  {version.publishedByPage ? <small>Published from the page</small> : null}
+                  {version.publishedByPage ? <small>{t("Published from the page")}</small> : null}
                 </span>
                 <span className="as-version-list__state">
                   {selectedVersionId === version.id ? (
                     <span className="as-viewing">
                       <HugeiconsIcon aria-hidden="true" icon={Tick02Icon} size={14} strokeWidth={2} />
-                      Viewing
+                      {t("Viewing")}
                     </span>
                   ) : null}
-                  {version.id === current.id ? <span>current</span> : null}
+                  {version.id === current.id ? <span>{t("current##version")}</span> : null}
                 </span>
               </button>
               <div className="as-version-list__actions">
@@ -69,7 +70,7 @@ export function VersionsInspector({
                     version={version}
                   />
                 )}
-                <CopyButton label={`link to version ${version.number}`} value={links.review} />
+                <CopyButton label={t("link to version {number}", {number: version.number})} value={links.review} />
               </div>
             </div>
           </li>
@@ -100,8 +101,8 @@ export function ActivityInspector({
   for (const replies of comments.repliesByThread.values()) {
     for (const reply of replies) names.set(reply.author.principalId, reply.author.displayName);
   }
-  names.set(localAgentId, localAgentName);
-  names.set(principal.id, "You");
+  names.set(localAgentId, t(localAgentName));
+  names.set(principal.id, t("You"));
   const [actions, setActions] = useState<readonly ArtifactAction[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -114,7 +115,7 @@ export function ActivityInspector({
       setActions((current) => cursor === null ? page.actions : [...current, ...page.actions]);
       setNextCursor(page.nextCursor);
     } catch (caught) {
-      setError(caught instanceof Error ? caught : new Error("Activity loading failed."));
+      setError(caught instanceof Error ? caught : new Error(t("Activity loading failed.")));
     } finally {
       setLoading(false);
     }
@@ -125,37 +126,37 @@ export function ActivityInspector({
 
   return (
     <div className="as-inspector-stack">
-      <InspectorSection count={actions.length} title="Artifact activity">
-        {actions.length === 0 && loading ? <p className="as-inspector-empty">Loading activity…</p> : null}
-        {actions.length === 0 && !loading && error === null ? <p className="as-inspector-empty">No activity recorded.</p> : null}
+      <InspectorSection count={actions.length} title={t("Artifact activity")}>
+        {actions.length === 0 && loading ? <p className="as-inspector-empty">{t("Loading activity…")}</p> : null}
+        {actions.length === 0 && !loading && error === null ? <p className="as-inspector-empty">{t("No activity recorded.")}</p> : null}
         <ol className="as-activity-list">
           {actions.map((action) => {
             const number = byId.get(action.versionId);
             const id = action.principalId;
             const name = names.get(id);
             const actor = id === principal.id || id === localAgentId
-              ? name : `${name ?? "Account"} · …${id.slice(-8)}`;
+              ? name : `${name ?? t("Account")} · …${id.slice(-8)}`;
             return (
               <li key={action.id}>
                 <details>
                   <summary>
-                    <strong>{actionLabel(action.action)}{action.byPage ? " from the page" : ""}</strong>
-                    <span>{number === undefined ? "Version details" : `v${number}`}</span>
+                    <strong>{actionLabel(action.action)}{action.byPage ? ` ${t("from the page")}` : ""}</strong>
+                    <span>{number === undefined ? t("Version details") : `v${number}`}</span>
                     <span className="as-activity-byline">
                       {actor}
                       <time dateTime={action.createdAt}>{formatTimestamp(action.createdAt)}</time>
                     </span>
                   </summary>
                   <dl>
-                    <dt>Account ID</dt><dd>{action.principalId}</dd>
+                    <dt>{t("Account ID")}</dt><dd>{action.principalId}</dd>
                     {action.authorizedByPrincipalId === null ? null : (
                       <>
-                        <dt>Authorized by</dt>
+                        <dt>{t("Authorized by")}</dt>
                         <dd>{action.authorizedByPrincipalId}</dd>
                       </>
                     )}
-                    <dt>Version ID</dt><dd>{action.versionId}</dd>
-                    <dt>Timestamp</dt><dd>{action.createdAt}</dd>
+                    <dt>{t("Version ID")}</dt><dd>{action.versionId}</dd>
+                    <dt>{t("Timestamp")}</dt><dd>{action.createdAt}</dd>
                   </dl>
                 </details>
               </li>
@@ -163,12 +164,12 @@ export function ActivityInspector({
           })}
         </ol>
         <span className="as-visually-hidden" role="status">
-          {loading ? "Loading activity…" : `${actions.length} events loaded`}
+          {loading ? t("Loading activity…") : t("{count} events loaded", {count: formatNumber(actions.length)})}
         </span>
-        {error === null ? null : <p className="as-inspector-error" role="alert">{error.message}</p>}
+        {error === null ? null : <p className="as-inspector-error" role="alert">{errorText(error)}</p>}
         {nextCursor === null && error === null ? null : (
           <button className="as-button" disabled={loading} onClick={() => void load(nextCursor)} type="button">
-            {loading ? "Loading…" : error === null ? "Load more" : "Retry activity"}
+            {loading ? t("Loading…") : error === null ? t("Load more") : t("Retry activity")}
           </button>
         )}
       </InspectorSection>
@@ -205,25 +206,27 @@ function MakeCurrentControl({
       open={from !== null}
     >
       <Dialog.Trigger className="as-version-list__make-current">
-        Use this version
+        {t("Use this version")}
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Backdrop className="as-confirm-dialog__backdrop" />
         <Dialog.Popup className="as-confirm-dialog">
-          <Dialog.Title>Use Version {version.number} as the current version?</Dialog.Title>
+          <Dialog.Title>{t("Use Version {number} as the current version?", {number: version.number})}</Dialog.Title>
           <Dialog.Description>
-            Each person who opens the artifact, also with a public link, will see Version {version.number} and not Version {from?.number ?? current.number}.
-            Nothing is deleted. Each version stays in History with its comments.
+            {t("Each person who opens the artifact, also with a public link, will see Version {next} and not Version {current}. Nothing is deleted. Each version stays in History with its comments.", {
+              current: from?.number ?? current.number,
+              next: version.number,
+            })}
           </Dialog.Description>
           <div className="as-confirm-dialog__actions">
-            <Dialog.Close className="as-button" disabled={pending}>Cancel</Dialog.Close>
+            <Dialog.Close className="as-button" disabled={pending}>{t("Cancel")}</Dialog.Close>
             <button
               className="as-button as-button--primary"
               disabled={pending}
               onClick={() => void confirm()}
               type="button"
             >
-              {pending ? "Changing…" : "Use this version"}
+              {pending ? t("Changing…") : t("Use this version")}
             </button>
           </div>
         </Dialog.Popup>

@@ -9,6 +9,7 @@ import {
   type StoredDataTarget,
   type StoredRecord,
 } from "@/api/client";
+import {formatNumber, plural, t} from "@/language/language";
 import {errorMessage, formatTimestamp} from "@/lib/presentation";
 import {visibleText} from "@/lib/visible-text";
 import {downloadName, saveFile} from "@/page-runtime/downloads";
@@ -34,11 +35,11 @@ const namesPerRequest = 100;
 const noNames: ReadonlyMap<string, string> = new Map();
 
 function recordCount(count: number): string {
-  return count === 1 ? "1 record" : `${count.toLocaleString()} records`;
+  return plural(count, "{count} record", "{count} records");
 }
 
 function failureText(cause: unknown): string {
-  return cause instanceof Error ? errorMessage(cause) : "The data could not be read.";
+  return cause instanceof Error ? errorMessage(cause) : t("The data could not be read.");
 }
 
 /**
@@ -97,7 +98,7 @@ export function StoredDataSection({artifactId, artifactName, canChange, projectI
   if (!manages) return null;
   if (error !== null) {
     return (
-      <InspectorSection title="Page data">
+      <InspectorSection title={t("Page data")}>
         <p className="as-inspector-error" role="alert">{error}</p>
       </InspectorSection>
     );
@@ -106,11 +107,11 @@ export function StoredDataSection({artifactId, artifactName, canChange, projectI
   if (stored === null || (stored.collections.length === 0 && !open)) return null;
   const total = stored.collections.reduce((sum, {documentCount}) => sum + documentCount, 0);
   return (
-    <InspectorSection title="Page data">
-      <p className="as-inspector-empty">The page keeps {recordCount(total)}.</p>
+    <InspectorSection title={t("Page data")}>
+      <p className="as-inspector-empty">{t("The page keeps {records}.", {records: recordCount(total)})}</p>
       <Dialog.Root onOpenChange={setOpen} open={open}>
         <div className="as-inspector-actions">
-          <Dialog.Trigger className="as-button as-button--secondary">See data</Dialog.Trigger>
+          <Dialog.Trigger className="as-button as-button--secondary">{t("See data")}</Dialog.Trigger>
         </div>
         <Dialog.Portal>
           <Dialog.Backdrop className="as-confirm-dialog__backdrop" />
@@ -219,7 +220,7 @@ function StoredDataTable({artifactName, canChange, onReload, runtime, stored, ta
         if (current !== reads.current) return;
         records.push(...next.documents);
         cursor = next.nextCursor;
-        setStatus(`${recordCount(records.length)} read…`);
+        setStatus(plural(records.length, "{count} record read…", "{count} records read…"));
       } while (cursor !== null);
       const text = kind === "json"
         ? recordsAsJson(records)
@@ -227,7 +228,7 @@ function StoredDataTable({artifactName, canChange, onReload, runtime, stored, ta
       if (current !== reads.current) return;
       const name = `${artifactName} - ${collection.collection.replaceAll("/", " ")}`;
       saveFile({content: new Blob([text]), name: `${downloadName(name)}.${kind}`});
-      setStatus(`The file has ${recordCount(records.length)}.`);
+      setStatus(t("The file has {records}.", {records: recordCount(records.length)}));
     } catch (cause) {
       if (current !== reads.current) return;
       setStatus("");
@@ -251,7 +252,7 @@ function StoredDataTable({artifactName, canChange, onReload, runtime, stored, ta
       records: previous.records.map((item) =>
         item.id === record.id ? {...item, ...saved, value} : item),
     });
-    finish("The record has the new values.");
+    finish(t("The record has the new values."));
   };
 
   const deleteRecord = async (): Promise<void> => {
@@ -262,7 +263,7 @@ function StoredDataTable({artifactName, canChange, onReload, runtime, stored, ta
       ...previous,
       records: previous.records.filter(({id}) => id !== record.id),
     });
-    finish("The record was deleted.");
+    finish(t("The record was deleted."));
     await onReload().catch((cause: unknown) => setError(failureText(cause)));
   };
 
@@ -270,15 +271,15 @@ function StoredDataTable({artifactName, canChange, onReload, runtime, stored, ta
     <>
       <header className="as-stored-data__header">
         <div>
-          <Dialog.Title ref={title} tabIndex={-1}>Page data</Dialog.Title>
+          <Dialog.Title ref={title} tabIndex={-1}>{t("Page data")}</Dialog.Title>
           <Dialog.Description>
-            What the page keeps for everyone. Only the owner and administrators can open this list.
+            {t("What the page keeps for everyone. Only the owner and administrators can open this list.")}
             {runtime.declaration?.data.personal === true
-              ? " Personal data is not here: only the person who wrote it can see it."
+              ? ` ${t("Personal data is not here: only the person who wrote it can see it.")}`
               : null}
           </Dialog.Description>
         </div>
-        <Dialog.Close className="as-button as-button--secondary">Close</Dialog.Close>
+        <Dialog.Close className="as-button as-button--secondary">{t("Close")}</Dialog.Close>
       </header>
       {change === null ? null : change.kind === "edit" ? (
         <StoredRecordEditor onCancel={() => finish("")} onSave={saveRecord} record={change.record} />
@@ -289,7 +290,7 @@ function StoredDataTable({artifactName, canChange, onReload, runtime, stored, ta
         <div className="as-stored-data__tools">
           {stored.collections.length < 2 ? null : (
             <label>
-              List
+              {t("List")}
               <select
                 onChange={(event) => {
                   setStatus("");
@@ -298,7 +299,7 @@ function StoredDataTable({artifactName, canChange, onReload, runtime, stored, ta
                 value={selected ?? ""}
               >
                 {stored.collections.map(({collection: name, documentCount}) => (
-                  <option key={name} value={name}>{name} ({documentCount.toLocaleString()})</option>
+                  <option key={name} value={name}>{name} ({formatNumber(documentCount)})</option>
                 ))}
               </select>
             </label>
@@ -309,7 +310,7 @@ function StoredDataTable({artifactName, canChange, onReload, runtime, stored, ta
             onClick={() => void download("csv")}
             type="button"
           >
-            Download spreadsheet (CSV)
+            {t("Download spreadsheet (CSV)")}
           </button>
           <button
             className="as-button as-button--secondary"
@@ -317,7 +318,7 @@ function StoredDataTable({artifactName, canChange, onReload, runtime, stored, ta
             onClick={() => void download("json")}
             type="button"
           >
-            Download JSON
+            {t("Download JSON")}
           </button>
           <button
             className="as-button as-button--secondary"
@@ -325,15 +326,15 @@ function StoredDataTable({artifactName, canChange, onReload, runtime, stored, ta
             onClick={() => void reload()}
             type="button"
           >
-            Reload
+            {t("Reload")}
           </button>
         </div>
         <p className="as-stored-data__status" role="status">{status}</p>
         {error === null ? null : <p className="as-inspector-error" role="alert">{error}</p>}
         {collection === null ? (
-          <p className="as-inspector-empty">The page keeps no data.</p>
+          <p className="as-inspector-empty">{t("The page keeps no data.")}</p>
         ) : page === null ? (
-          error === null ? <p className="as-inspector-empty">Loading data…</p> : null
+          error === null ? <p className="as-inspector-empty">{t("Loading data…")}</p> : null
         ) : (
           <>
             {canChange ? <ChangeRule collection={collection} /> : null}
@@ -354,7 +355,7 @@ function StoredDataTable({artifactName, canChange, onReload, runtime, stored, ta
                 onClick={() => void read(collection.collection, page)}
                 type="button"
               >
-                Show more
+                {t("Show more")}
               </button>
             )}
           </>
@@ -369,7 +370,7 @@ async function explainConflict<Result>(change: Promise<Result>): Promise<Result>
     return await change;
   } catch (cause) {
     if (cause instanceof ApiError && cause.code === "DOCUMENT_CONFLICT") {
-      throw new Error("This record changed after you opened the list. Cancel, and select Reload to see the current values.", {cause});
+      throw new Error(t("This record changed after you opened the list. Cancel, and select Reload to see the current values."), {cause});
     }
     throw new Error(failureText(cause), {cause});
   }
@@ -381,8 +382,8 @@ function ChangeRule({collection: {declared, write}}: {readonly collection: Store
   return (
     <p className="as-inspector-empty">
       {declared
-        ? "Only the person who wrote a record can change it. You can delete each record."
-        : "The page does not use this list any more. You can only delete its records."}
+        ? t("Only the person who wrote a record can change it. You can delete each record.")
+        : t("The page does not use this list any more. You can only delete its records.")}
     </p>
   );
 }
@@ -400,14 +401,14 @@ function RecordTable({canChange, collection, onChange, page, visitorId}: {
   const authors = numberAuthors(records);
   return (
     <>
-      <div className="as-stored-data__table" role="region" aria-label="Records" tabIndex={0}>
+      <div className="as-stored-data__table" role="region" aria-label={t("Records")} tabIndex={0}>
         <table>
           <thead>
             <tr>
               {columns.map((field) => <th key={field} scope="col">{visibleText(field)}</th>)}
-              <th scope="col">Written by</th>
-              <th scope="col">Changed</th>
-              {canChange ? <th scope="col"><span className="sr-only">Actions</span></th> : null}
+              <th scope="col">{t("Written by")}</th>
+              <th scope="col">{t("Changed")}</th>
+              {canChange ? <th scope="col"><span className="sr-only">{t("Actions")}</span></th> : null}
             </tr>
           </thead>
           <tbody>
@@ -424,19 +425,19 @@ function RecordTable({canChange, collection, onChange, page, visitorId}: {
                   ))}
                   <td>
                     {author === visitorId
-                      ? "You"
-                      : names.get(author) ?? `Person ${authors.get(author) ?? ""}`}
+                      ? t("You")
+                      : names.get(author) ?? t("Person {number}", {number: authors.get(author) ?? ""})}
                   </td>
                   <td><time dateTime={updatedAt}>{formatTimestamp(updatedAt)}</time></td>
                   {canChange ? (
                     <td className="as-stored-data__actions">
                       {mayEdit ? (
                         <button className="as-button as-button--secondary" onClick={() => onChange({kind: "edit", record})} type="button">
-                          Edit
+                          {t("Edit")}
                         </button>
                       ) : null}
                       <button className="as-button as-button--secondary" onClick={() => onChange({kind: "delete", record})} type="button">
-                        Delete
+                        {t("Delete")}
                       </button>
                     </td>
                   ) : null}
@@ -448,10 +449,13 @@ function RecordTable({canChange, collection, onChange, page, visitorId}: {
       </div>
       <p className="as-inspector-empty">
         {records.length < collection.documentCount
-          ? `${records.length.toLocaleString()} of ${recordCount(collection.documentCount)}.`
+          ? t("{shown} of {records}.", {records: recordCount(collection.documentCount), shown: formatNumber(records.length)})
           : `${recordCount(records.length)}.`}
         {fields.length > columns.length
-          ? ` The table shows ${columns.length} of ${fields.length} fields. The files have each field.`
+          ? ` ${t("The table shows {shown} of {total} fields. The files have each field.", {
+            shown: formatNumber(columns.length),
+            total: formatNumber(fields.length),
+          })}`
           : null}
       </p>
     </>

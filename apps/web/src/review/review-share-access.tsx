@@ -3,6 +3,9 @@ import {HugeiconsIcon} from "@hugeicons/react";
 import {useEffect, useId, useState, type Ref} from "react";
 
 import {api, ApiError, type AccessSetting, type ArtifactDetails, type Principal} from "@/api/client";
+import {t} from "@/language/language";
+import {serverText} from "@/language/server-text";
+import {errorText} from "@/lib/presentation";
 import {mayChangeRestriction, ownsArtifact} from "./artifact-ownership.ts";
 import {CopyField} from "./copy-field.tsx";
 
@@ -70,12 +73,12 @@ export function ShareAccess({
         artifact.projectId, artifact.id, choice.versionId, choice.previous, selection, crypto.randomUUID(),
       );
       const warning = artifact.accessSetting === "public_link" ? result.warning : null;
-      setSaved(warning === null ? "Saved." : `Saved. ${warning}`);
+      setSaved(warning === null ? t("Saved.") : `${t("Saved.")} ${serverText(warning)}`);
       setChoice(null);
       onSaved(result.artifact);
       return true;
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Access could not be changed.");
+      setError(caught instanceof Error ? errorText(caught) : t("Access could not be changed."));
       if (caught instanceof ApiError && caught.status === 409) {
         setChoice(null);
         await refresh();
@@ -106,7 +109,7 @@ export function ShareAccess({
     <div className="as-share-access">
       {canChange ? (
         <label>
-          Who can open it
+          {t("Who can open it")}
           <select
             aria-describedby={explanation}
             disabled={busy || needsRefresh}
@@ -121,10 +124,10 @@ export function ShareAccess({
             value={selection}
           >
             {mayChangeRestriction(principal, artifact) ? (
-              <option value="restricted">{owner ? "Only me" : "Only the owner"}</option>
+              <option value="restricted">{owner ? t("Only me") : t("Only the owner")}</option>
             ) : null}
-            <option value="account_required">Members of this server</option>
-            <option value="public_link">Anyone with the link</option>
+            <option value="account_required">{t("Members of this server")}</option>
+            <option value="public_link">{t("Anyone with the link")}</option>
           </select>
         </label>
       ) : null}
@@ -132,20 +135,20 @@ export function ShareAccess({
       {unsaved ? <p className="as-share-access__warning">{consequence(artifact.accessSetting, selection)}</p> : null}
       {error !== null || changed ? (
         <div className="as-share-message" data-tone="error" role="alert">
-          <p>{error ?? "The current version changed."}</p>
+          <p>{error ?? t("The current version changed.")}</p>
           {needsRefresh ? (
             <>
-              <p>The current version could not be refreshed.</p>
+              <p>{t("The current version could not be refreshed.")}</p>
               <button className="as-button" disabled={busy} onClick={() => void refresh()} type="button">
-                Refresh
+                {t("Refresh")}
               </button>
             </>
           ) : changed || choice === null ? (
-            <p>{busy ? "Checking the current version…" : "Check who can open it and choose again."}</p>
+            <p>{busy ? t("Checking the current version…") : t("Check who can open it and choose again.")}</p>
           ) : null}
         </div>
       ) : null}
-      {copy === "blocked" && !unsaved ? <CopyField denied label="link" value={link} /> : (
+      {copy === "blocked" && !unsaved ? <CopyField denied label={t("link")} value={link} /> : (
         <button
           className="as-button as-button--primary"
           disabled={needsRefresh}
@@ -153,14 +156,14 @@ export function ShareAccess({
           type="button"
         >
           <HugeiconsIcon aria-hidden="true" icon={copied ? Tick02Icon : Copy01Icon} size={16} strokeWidth={1.8} />
-          {busy ? "Working…" : copied ? "Link copied" : !unsaved
-            ? "Copy link"
-            : selection === "restricted" ? "Save" : "Save and copy link"}
+          {busy ? t("Working…") : copied ? t("Link copied") : !unsaved
+            ? t("Copy link")
+            : selection === "restricted" ? t("Save") : t("Save and copy link")}
         </button>
       )}
       {saved === null ? null : <p className="as-share-message" data-tone="notice">{saved}</p>}
       <span className="as-visually-hidden" role="status">
-        {[saved, copied ? "Link copied." : null].filter((text) => text !== null).join(" ")}
+        {[saved, copied ? t("Link copied.") : null].filter((text) => text !== null).join(" ")}
       </span>
     </div>
   );
@@ -172,25 +175,27 @@ function isAccessSetting(value: string): value is AccessSetting {
 
 function audience(setting: AccessSetting, owner: boolean): string {
   if (setting === "public_link") {
-    return "Anyone who can reach this server can open the page without an account. Members can also comment.";
+    return t("Anyone who can reach this server can open the page without an account. Members can also comment.");
   }
   if (setting === "account_required") {
-    return "People signed in to this server can open the link and comment.";
+    return t("People signed in to this server can open the link and comment.");
   }
-  return `Only ${owner ? "you" : "the owner"} and the server administrators can open the link.`;
+  return owner
+    ? t("Only you and the server administrators can open the link.")
+    : t("Only the owner and the server administrators can open the link.");
 }
 
 /** What the change does that the person cannot see in the new setting. */
 function consequence(from: AccessSetting, to: AccessSetting): string {
   if (to === "restricted") {
-    return "Other members will lose access. Any copy in the Git history mirror will be removed.";
+    return t("Other members will lose access. Any copy in the Git history mirror will be removed.");
   }
   const discussion = from === "restricted"
-    ? "All members will also see previous versions and comments. "
+    ? `${t("All members will also see previous versions and comments.")} `
     : "";
   return to === "public_link"
-    ? `${discussion}Anyone can forward the link. It does not make a local server reachable from the internet.`
+    ? `${discussion}${t("Anyone can forward the link. It does not make a local server reachable from the internet.")}`
     : from === "public_link"
-      ? "Copies that people already downloaded cannot be recalled."
+      ? t("Copies that people already downloaded cannot be recalled.")
       : discussion.trim();
 }

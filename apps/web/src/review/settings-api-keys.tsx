@@ -4,6 +4,7 @@ import {api, type InstallationMember, type IssuedApiKey, type ManagedApiKey} fro
 import {ErrorPanel, PageHeader, StatePanel} from "@/components/product";
 import {Button} from "@/components/ui/button";
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/components/ui/dialog";
+import {t} from "@/language/language";
 import {errorMessage, formatTimestamp} from "@/lib/presentation";
 import {IssueKey, KeySummary, type KeyDraft} from "./settings-key-issue.tsx";
 import {KeySecret} from "./settings-key-secret.tsx";
@@ -13,11 +14,11 @@ type KeyAction =
   | {readonly kind: "rotate" | "revoke"; readonly key: ManagedApiKey};
 
 function keyOwner(key: ManagedApiKey, members: readonly InstallationMember[], administrator: boolean) {
-  if (key.principalKind === "service") return "Service principal";
-  if (!administrator) return "You";
+  if (key.principalKind === "service") return t("Service principal");
+  if (!administrator) return t("You");
   const owner = members.find((member) => member.id === key.principalId);
   if (owner === undefined) return key.principalId;
-  const status = owner.status === "inactive" ? " · inactive" : "";
+  const status = owner.status === "inactive" ? ` · ${t("inactive##a member")}` : "";
   return `${owner.displayName} · ${owner.email}${status}`;
 }
 
@@ -42,7 +43,7 @@ export function ApiKeysScreen({administrator}: {readonly administrator: boolean}
       setKeys(listed);
       setMembers(people);
     } catch (caught) {
-      setError(caught instanceof Error ? caught : new Error("API key list failed."));
+      setError(caught instanceof Error ? caught : new Error(t("API key list failed.")));
     } finally {
       setLoading(false);
     }
@@ -64,8 +65,11 @@ export function ApiKeysScreen({administrator}: {readonly administrator: boolean}
     setKeys((current) => result.revokedAt === null
       ? [result, ...current.filter((item) => item.id !== result.id)]
       : current.map((item) => item.id === result.id ? result : item));
-    const change = result.revokedAt !== null ? "Revoked" : result.rotatedFromId === null ? "Issued" : "Rotated";
-    setNotice(`${change} ${result.name}.`);
+    setNotice(result.revokedAt !== null
+      ? t("Revoked {name}.", {name: result.name})
+      : result.rotatedFromId === null
+        ? t("Issued {name}.", {name: result.name})
+        : t("Rotated {name}.", {name: result.name}));
     window.requestAnimationFrame(() => document.getElementById(`key-${result.id}`)?.focus());
   };
   const replaced = new Set(keys.map((key) => key.rotatedFromId));
@@ -74,27 +78,27 @@ export function ApiKeysScreen({administrator}: {readonly administrator: boolean}
       <PageHeader
         actions={administrator ? (
           <Button disabled={loading || error !== null} onClick={() => open({kind: "issue"})} type="button">
-            Issue API key
+            {t("Issue API key")}
           </Button>
         ) : null}
         description={administrator
-          ? "Give a member or service access until a chosen date. Each new secret appears once."
-          : "Rotate your own keys here. An administrator can issue or revoke a key for you."}
-        {...(administrator ? {} : {eyebrow: "Your account"})}
-        title="API keys"
+          ? t("Give a member or service access until a chosen date. Each new secret appears once.")
+          : t("Rotate your own keys here. An administrator can issue or revoke a key for you.")}
+        {...(administrator ? {} : {eyebrow: t("Your account")})}
+        title={t("API keys")}
       />
       {action === null ? null : (
         <KeyDialog action={action} administrator={administrator} members={members} onClose={close} />
       )}
       {notice === null ? null : <p role="status">{notice}</p>}
       {error === null ? null : <ErrorPanel error={error} onRetry={() => void load()} />}
-      {loading ? <p role="status">Loading API keys…</p> : null}
+      {loading ? <p role="status">{t("Loading API keys…")}</p> : null}
       {error === null && !loading && keys.length === 0 ? (
         <StatePanel
           description={administrator
-            ? "Create a key for a member or a service that needs access to this installation."
-            : "An administrator issues API keys. Ask one to issue a key for you."}
-          title={administrator ? "No managed API keys" : "No API keys issued to you"}
+            ? t("Create a key for a member or a service that needs access to this installation.")
+            : t("An administrator issues API keys. Ask one to issue a key for you.")}
+          title={administrator ? t("No managed API keys") : t("No API keys issued to you")}
         />
       ) : null}
       <div className="as-key-list">
@@ -106,26 +110,26 @@ export function ApiKeysScreen({administrator}: {readonly administrator: boolean}
               <div>
                 <h2><bdi>{key.name}</bdi></h2>
                 <p className="as-key-prefix" dir="ltr">{key.prefix}…</p>
-                <p>Owner · <bdi>{keyOwner(key, members, administrator)}</bdi></p>
+                <p>{t("Owner")} ·{" "}<bdi>{keyOwner(key, members, administrator)}</bdi></p>
               </div>
               <div>
                 <p className="as-key-record__state">
-                  <strong>{revoked ? "Revoked" : expired ? "Expired" : "Active"}</strong>
+                  <strong>{revoked ? t("Revoked") : expired ? t("Expired") : t("Active##an API key")}</strong>
                   {revoked && key.revokedAt !== null
                     ? <time dateTime={key.revokedAt}>{formatTimestamp(key.revokedAt)}</time>
-                    : revoked ? "Replaced by rotation" : (
-                      <time dateTime={key.expiresAt}>{expired ? "" : "Expires "}{formatTimestamp(key.expiresAt)}</time>
+                    : revoked ? t("Replaced by rotation") : (
+                      <time dateTime={key.expiresAt}>{expired ? "" : `${t("Expires")} `}{formatTimestamp(key.expiresAt)}</time>
                     )}
                 </p>
-                <ul aria-label="Permissions">
+                <ul aria-label={t("Permissions")}>
                   {key.capabilities.map((capability) => <li key={capability}>{capability}</li>)}
                 </ul>
               </div>
               {revoked || expired ? null : (
                 <div className="as-key-record__actions">
-                  <Button onClick={() => open({kind: "rotate", key})} type="button" variant="outline">Rotate</Button>
+                  <Button onClick={() => open({kind: "rotate", key})} type="button" variant="outline">{t("Rotate")}</Button>
                   {administrator ? (
-                    <Button onClick={() => open({kind: "revoke", key})} type="button" variant="ghost">Revoke</Button>
+                    <Button onClick={() => open({kind: "revoke", key})} type="button" variant="ghost">{t("Revoke")}</Button>
                   ) : null}
                 </div>
               )}
@@ -161,7 +165,7 @@ function KeyDialog({action, administrator, members, onClose}: {
         setIssued(await api.issueApiKey(draft.name, draft.expiresAt, draft.capabilities, draft.memberId));
       }
     } catch (caught) {
-      setError(caught instanceof Error ? errorMessage(caught) : "Couldn’t update this key.");
+      setError(caught instanceof Error ? errorMessage(caught) : t("Couldn’t update this key."));
     } finally {
       setPending(false);
     }
@@ -197,11 +201,11 @@ function KeyDialog({action, administrator, members, onClose}: {
         ) : (
           <>
             <DialogHeader>
-              <DialogTitle>{action.kind === "rotate" ? "Rotate API key" : "Revoke API key"}</DialogTitle>
+              <DialogTitle>{action.kind === "rotate" ? t("Rotate API key") : t("Revoke API key")}</DialogTitle>
               <DialogDescription>
                 {action.kind === "rotate"
-                  ? "The current secret will stop working immediately. Update every client with the replacement. The owner, permissions and expiry stay the same."
-                  : "Clients using this key will lose access immediately. Past actions will keep their attribution."}
+                  ? t("The current secret will stop working immediately. Update every client with the replacement. The owner, permissions and expiry stay the same.")
+                  : t("Clients using this key will lose access immediately. Past actions will keep their attribution.")}
               </DialogDescription>
             </DialogHeader>
             <div className="as-key-scroll">
@@ -210,14 +214,14 @@ function KeyDialog({action, administrator, members, onClose}: {
             <div className="grid min-w-0 gap-3">
               {error === null ? null : <p className="text-sm text-destructive" role="alert">{error}</p>}
               <DialogFooter>
-                <Button disabled={pending} onClick={() => onClose()} type="button" variant="outline">Cancel</Button>
+                <Button disabled={pending} onClick={() => onClose()} type="button" variant="outline">{t("Cancel")}</Button>
                 <Button
                   disabled={pending}
                   onClick={() => void submit()}
                   type="button"
                   variant={action.kind === "revoke" ? "destructive" : "default"}
                 >
-                  {pending ? "Saving…" : action.kind === "rotate" ? "Rotate API key" : "Revoke API key"}
+                  {pending ? t("Saving…") : action.kind === "rotate" ? t("Rotate API key") : t("Revoke API key")}
                 </Button>
               </DialogFooter>
             </div>

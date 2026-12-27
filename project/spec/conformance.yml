@@ -3154,6 +3154,20 @@ requirements:
     depends_on: [ADM-012]
     evidence: []
 
+  - id: ADM-014
+    kind: behavior
+    behavior: Review, Settings, and the public viewer show their texts in English, Spanish, or Brazilian Portuguese, in the language of the browser or in the language that the person chooses in Settings.
+    owner: web-application
+    source: {file: single-application-administration-spec.md, anchor: language-of-the-interface}
+    acceptance:
+      behavior: {id: ADM-014-B, description: "Open Review with a browser in Portuguese and observe Portuguese texts, choose Spanish in Settings, observe Spanish without a reload and again after a reload, and choose Auto to return to the language of the browser."}
+      failure: {id: ADM-014-F, description: "A browser language that the interface does not have, an unknown stored value, and a language file that does not load each show the complete interface in English."}
+    deployments: *all
+    status: implementing
+    proof_gap: Local unit and Chromium tests prove the choice, the fallback, and the same values in each translation. Durable evidence and team-deployment runs remain unrecorded.
+    depends_on: [ADM-010]
+    evidence: []
+
   - id: DSP-001
     kind: behavior
     behavior: An agent registers itself with one upsert on its connection key within its own principal, listing derives whether it is connected from its claim polling, and a stale agent row is removed without touching dispatch history.

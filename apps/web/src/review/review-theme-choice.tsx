@@ -3,11 +3,13 @@ import {HugeiconsIcon} from "@hugeicons/react";
 import {Popover} from "@base-ui/react/popover";
 import {useId} from "react";
 
+import {type PlainMessage, t} from "@/language/language";
+
 import {ReviewHint} from "./review-hint.tsx";
 import {AutoThemeIcon} from "./review-icons.tsx";
 import {chooseTheme, type ThemeChoice, useReviewTheme} from "./review-theme.ts";
 
-const choices: readonly {readonly label: string; readonly value: ThemeChoice}[] = [
+const choices: readonly {readonly label: PlainMessage; readonly value: ThemeChoice}[] = [
   {label: "Light", value: "light"},
   {label: "Dark", value: "dark"},
   {label: "Auto", value: "auto"},
@@ -18,7 +20,7 @@ const steps = {
   auto: {label: "Auto", next: "light"},
   dark: {label: "Dark", next: "auto"},
   light: {label: "Light", next: "dark"},
-} as const satisfies Record<ThemeChoice, {readonly label: string; readonly next: ThemeChoice}>;
+} as const satisfies Record<ThemeChoice, {readonly label: PlainMessage; readonly next: ThemeChoice}>;
 
 function ThemeIcon({choice}: {readonly choice: ThemeChoice}) {
   return choice === "auto"
@@ -31,9 +33,9 @@ export function ThemeToggle({className}: {readonly className: string}) {
   const {choice} = useReviewTheme();
   const {label, next} = steps[choice];
   return (
-    <ReviewHint hint={choice === "auto" ? "Theme: Auto (same as this device)" : `Theme: ${label}`} staysOnClick>
+    <ReviewHint hint={choice === "auto" ? t("Theme: Auto (same as this device)") : t("Theme: {name}", {name: t(label)})} staysOnClick>
       <button
-        aria-label={`Theme: ${label}`}
+        aria-label={t("Theme: {name}", {name: t(label)})}
         className={className}
         onClick={() => chooseTheme(next)}
         type="button"
@@ -55,11 +57,11 @@ export function ThemeChoiceField({showsIcon = false}: {
     <fieldset className="as-theme-choice">
       <legend>
         {showsIcon ? <ThemeIcon choice={choice} /> : null}
-        Theme
+        {t("Theme")}
       </legend>
       <div>
         {choices.map(({label, value}) => (
-          <label key={value} title={value === "auto" ? "Use the theme of this device" : undefined}>
+          <label key={value} title={value === "auto" ? t("Use the theme of this device") : undefined}>
             <input
               checked={choice === value}
               name={name}
@@ -67,7 +69,7 @@ export function ThemeChoiceField({showsIcon = false}: {
               type="radio"
               value={value}
             />
-            {label}
+            {t(label)}
           </label>
         ))}
       </div>
@@ -80,12 +82,12 @@ export function ThemeMenu() {
   const {choice} = useReviewTheme();
   return (
     <Popover.Root>
-      <Popover.Trigger aria-label="Theme" className="as-icon-button" title="Theme">
+      <Popover.Trigger aria-label={t("Theme")} className="as-icon-button" title={t("Theme")}>
         <ThemeIcon choice={choice} />
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Positioner align="end" className="as-theme-menu" collisionPadding={8} sideOffset={8}>
-          <Popover.Popup aria-label="Theme" className="as-theme-menu__popup">
+          <Popover.Popup aria-label={t("Theme")} className="as-theme-menu__popup">
             <ThemeChoiceField />
           </Popover.Popup>
         </Popover.Positioner>

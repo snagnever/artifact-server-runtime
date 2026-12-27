@@ -4,6 +4,7 @@ import {useEffect, useRef, useState} from "react";
 
 import {api, ApiError, type AgentDispatch, type AgentPresence} from "@/api/client";
 import {maximumDispatchBundleSize} from "@/components/dispatch/dispatch-limits";
+import {formatNumber, plural, t} from "@/language/language";
 import {errorMessage} from "@/lib/presentation";
 
 import {dispatchIsCancelable} from "./dispatch-state";
@@ -29,7 +30,7 @@ type Toast =
   | {readonly kind: "sent"; readonly sent: SentDispatch};
 
 function threadsWord(count: number): string {
-  return count === 1 ? "1 thread" : `${count} threads`;
+  return plural(count, "{count} thread", "{count} threads");
 }
 
 function sendMessage({agent, dispatches, remaining}: SentDispatch) {
@@ -37,13 +38,16 @@ function sendMessage({agent, dispatches, remaining}: SentDispatch) {
   if (remaining !== undefined) {
     const unconfirmed = Math.min(maximumDispatchBundleSize, remaining.ids.length);
     const waiting = remaining.ids.length - unconfirmed;
-    const skipped = waiting > 0 ? ` ${waiting} not attempted.` : "";
-    return `Sent ${threadsWord(total)} to ${agent.displayName}. ${unconfirmed} unconfirmed.${skipped}`;
+    return [
+      t("Sent {threads} to {agent}.", {agent: agent.displayName, threads: threadsWord(total)}),
+      t("{count} unconfirmed.", {count: formatNumber(unconfirmed)}),
+      waiting > 0 ? t("{count} not attempted.", {count: formatNumber(waiting)}) : "",
+    ].filter(Boolean).join(" ");
   }
   if (agent.capabilities?.evidence === "mailbox") {
-    return `Queued for ${agent.displayName} — it picks this up when it next checks in.`;
+    return t("Queued for {agent} — it picks this up when it next checks in.", {agent: agent.displayName});
   }
-  return `Sent ${threadsWord(total)} to ${agent.displayName}`;
+  return t("Sent {threads} to {agent}", {agent: agent.displayName, threads: threadsWord(total)});
 }
 
 function cancellationMessage(
@@ -60,11 +64,11 @@ function cancellationMessage(
       conflicts += count;
     } else unconfirmed += count;
   }
-  if (conflicts === 0 && unconfirmed === 0) return "Send canceled — the annotations are back.";
+  if (conflicts === 0 && unconfirmed === 0) return t("Send canceled — the annotations are back.");
   return [
-    canceled > 0 ? `Canceled for ${threadsWord(canceled)}.` : "",
-    conflicts > 0 ? `Too late to undo ${threadsWord(conflicts)}. Check Sent for the latest status.` : "",
-    unconfirmed > 0 ? `Couldn’t confirm cancellation for ${threadsWord(unconfirmed)}. Check Sent before retrying.` : "",
+    canceled > 0 ? t("Canceled for {threads}.", {threads: threadsWord(canceled)}) : "",
+    conflicts > 0 ? t("Too late to undo {threads}. Check Sent for the latest status.", {threads: threadsWord(conflicts)}) : "",
+    unconfirmed > 0 ? t("Couldn’t confirm cancellation for {threads}. Check Sent before retrying.", {threads: threadsWord(unconfirmed)}) : "",
   ].filter(Boolean).join(" ");
 }
 
@@ -155,7 +159,7 @@ export function useDispatchUndo({
       const issue = await remaining.retry();
       if (issue !== null) setRetryError(issue);
     } catch (caught) {
-      setRetryError(caught instanceof Error ? errorMessage(caught) : "Retry failed.");
+      setRetryError(caught instanceof Error ? errorMessage(caught) : t("Retry failed."));
       await refresh();
     } finally {
       setFocused(false);
@@ -165,7 +169,7 @@ export function useDispatchUndo({
 
   const element = toast === null ? null : (
     <section
-      aria-label="Send status"
+      aria-label={t("Send status")}
       className="as-dispatch-feedback"
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
@@ -187,7 +191,7 @@ export function useDispatchUndo({
         <div className="as-dispatch-feedback__actions">
           {remaining !== undefined && canRetry(remaining.ids) ? (
             <button className="as-button" disabled={sending} onClick={() => void retry()} type="button">
-              {pending === "retry" ? "Retrying…" : `Retry remaining (${remaining.ids.length})`}
+              {pending === "retry" ? t("Retrying…") : t("Retry remaining ({count})", {count: remaining.ids.length})}
             </button>
           ) : null}
           <button
@@ -198,7 +202,7 @@ export function useDispatchUndo({
             }}
             type="button"
           >
-            View sent
+            {t("View sent")}
           </button>
           {!canCancel || cancellable.length === 0 ? null : (
             <button
@@ -207,13 +211,13 @@ export function useDispatchUndo({
               onClick={() => void cancel(cancellable)}
               type="button"
             >
-              {pending === "cancel" ? "Canceling…" : "Undo"}
+              {pending === "cancel" ? t("Canceling…") : t("Undo")}
             </button>
           )}
         </div>
       )}
       <button
-        aria-label="Dismiss send status"
+        aria-label={t("Dismiss send status")}
         className="as-icon-button"
         disabled={pending !== null}
         onClick={dismiss}

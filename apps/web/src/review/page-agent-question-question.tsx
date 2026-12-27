@@ -1,5 +1,6 @@
 import {useState} from "react";
 
+import {t} from "@/language/language";
 import {visibleText} from "@/lib/visible-text";
 import type {ProposedAgentQuestion} from "@/page-runtime/agent-message";
 import type {ConfirmationAnswer} from "@/page-runtime/confirmations";
@@ -36,37 +37,33 @@ export function AgentQuestionQuestion({answer, question}: {
   const selected = agents.find(({id}) => id === agentId);
   return (
     <>
-      <h2>Ask this question to your agent?</h2>
+      <h2>{t("Ask this question to your agent?")}</h2>
       <p>
-        The page wrote this question. The page gets the answer, and other people
-        can read what the page stores.
+        {t("The page wrote this question. The page gets the answer, and other people can read what the page stores.")}
       </p>
       <pre className="as-page-data__message" dir="auto" tabIndex={0}>{visibleText(text)}</pre>
       {schema === null ? null : (
         <details className="as-page-data__details">
-          <summary>The page requires a form for the answer</summary>
+          <summary>{t("The page requires a form for the answer")}</summary>
           <pre className="as-page-data__message" tabIndex={0}>{visibleText(schema)}</pre>
         </details>
       )}
       {agents.length === 0
         ? (
           <p role="status">
-            No agent of yours is connected. Open your agent, for example Claude
-            Code or Codex, and write: “Read my Artifact Server inbox each minute,
-            and answer the questions there.” Then select “Look again”.
+            {t("No agent of yours is connected. Open your agent, for example Claude Code or Codex, and write: “Read my Artifact Server inbox each minute, and answer the questions there.” Then select “Look again”.")}
           </p>
         )
         : <AgentField agentId={agentId} agents={agents} select={setAgentId} />}
       {selected?.isMailbox === true
         ? (
           <p>
-            This agent gets the question when it reads its inbox. If it does not
-            do this itself, write to it: “Read my Artifact Server inbox.”
+            {t("This agent gets the question when it reads its inbox. If it does not do this itself, write to it: “Read my Artifact Server inbox.”")}
           </p>
         )
         : null}
       {state === "failed"
-        ? <p role="alert">The question was not sent. The agent can be disconnected. Try again.</p>
+        ? <p role="alert">{t("The question was not sent. The agent can be disconnected. Try again.")}</p>
         : null}
       <div className="as-page-data__actions">
         {agents.length === 0 ? null : (
@@ -76,7 +73,7 @@ export function AgentQuestionQuestion({answer, question}: {
             onClick={() => void submit()}
             type="button"
           >
-            Send question
+            {t("Send question")}
           </button>
         )}
         <button
@@ -85,14 +82,14 @@ export function AgentQuestionQuestion({answer, question}: {
           onClick={() => void lookAgain()}
           type="button"
         >
-          Look again
+          {t("Look again")}
         </button>
         <button
           className="as-button"
           onClick={() => answer({code: agents.length === 0 ? "unavailable" : "declined"})}
           type="button"
         >
-          Don’t send
+          {t("Don’t send")}
         </button>
       </div>
     </>

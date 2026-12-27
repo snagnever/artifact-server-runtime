@@ -6,6 +6,8 @@ import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, Di
 import {Input} from "@/components/ui/input";
 import {Label} from "@/components/ui/label";
 import {NativeSelect, NativeSelectOption} from "@/components/ui/native-select";
+import {type PlainMessage, t} from "@/language/language";
+import {Text} from "@/language/text";
 import {errorMessage} from "@/lib/presentation";
 
 type MemberRole = InstallationMember["role"];
@@ -21,33 +23,43 @@ const actionLabels = {
   deactivate: "Deactivate member",
   rename: "Rename member",
   role: "Change role",
-} satisfies Record<MemberAction["kind"], string>;
+} as const satisfies Record<MemberAction["kind"], PlainMessage>;
 
 function accessFor(role: MemberRole) {
   return role === "administrator"
-    ? "Administrators manage every project, member access, API keys and public links."
-    : "Members can manage artifacts in every project on this installation.";
+    ? t("Administrators manage every project, member access, API keys and public links.")
+    : t("Members can manage artifacts in every project on this installation.");
 }
 
 function describeAction(action: MemberAction, groupsDecide: boolean) {
-  if (action.kind === "admit") return "Use the email this person signs in with. No email will be sent.";
+  if (action.kind === "admit") return t("Use the email this person signs in with. No email will be sent.");
   const identity = <strong><bdi>{action.member.displayName}</bdi> (<bdi>{action.member.email}</bdi>)</strong>;
   switch (action.kind) {
     case "activate":
-      return <>{identity} can sign in again. {accessFor(action.member.role)}</>;
+      return <><Text message="{person} can sign in again." values={{person: identity}} /> {accessFor(action.member.role)}</>;
     case "deactivate":
       return (
         <>
-          {identity} will lose access to all projects and the API. Their artifacts, comments and attribution will remain.
+          <Text
+            message="{person} will lose access to all projects and the API. Their artifacts, comments and attribution will remain."
+            values={{person: identity}}
+          />
           {groupsDecide
-            ? " If their identity provider groups still admit them, their next sign-in restores access. Remove them from those groups to keep them out."
+            ? ` ${t("If their identity provider groups still admit them, their next sign-in restores access. Remove them from those groups to keep them out.")}`
             : null}
         </>
       );
     case "rename":
-      return <>Change the display name for {identity}.</>;
+      return <Text message="Change the display name for {person}." values={{person: identity}} />;
   }
-  return <>{identity} will become {action.role === "administrator" ? "an administrator" : "a member"}. {accessFor(action.role)}</>;
+  return (
+    <>
+      {action.role === "administrator"
+        ? <Text message="{person} will become an administrator." values={{person: identity}} />
+        : <Text message="{person} will become a member." values={{person: identity}} />}{" "}
+      {accessFor(action.role)}
+    </>
+  );
 }
 
 function saveMember(action: MemberAction, name: string, email: string, role: MemberRole) {
@@ -96,7 +108,7 @@ export function MemberDialog({action, groupsDecide, onClose, onSaved, origin}: {
       onSaved(saved);
       setOpen(false);
     } catch (caught) {
-      setError(caught instanceof Error ? errorMessage(caught) : "Couldn’t update this member. Try again.");
+      setError(caught instanceof Error ? errorMessage(caught) : t("Couldn’t update this member. Try again."));
       setPending(false);
     }
   };
@@ -113,7 +125,7 @@ export function MemberDialog({action, groupsDecide, onClose, onSaved, origin}: {
         showCloseButton={!pending}
       >
         <DialogHeader>
-          <DialogTitle>{actionLabels[action.kind]}</DialogTitle>
+          <DialogTitle>{t(actionLabels[action.kind])}</DialogTitle>
           <DialogDescription>{describeAction(action, groupsDecide)}</DialogDescription>
         </DialogHeader>
         <form
@@ -126,7 +138,7 @@ export function MemberDialog({action, groupsDecide, onClose, onSaved, origin}: {
         >
           {needsName ? (
             <div className="grid gap-2">
-              <Label htmlFor="member-name">Display name</Label>
+              <Label htmlFor="member-name">{t("Display name")}</Label>
               <Input
                 autoComplete="off"
                 disabled={pending}
@@ -141,7 +153,7 @@ export function MemberDialog({action, groupsDecide, onClose, onSaved, origin}: {
           {action.kind === "admit" ? (
             <>
               <div className="grid gap-2">
-                <Label htmlFor="member-email">Email</Label>
+                <Label htmlFor="member-email">{t("Email")}</Label>
                 <Input
                   autoComplete="off"
                   disabled={pending}
@@ -154,7 +166,7 @@ export function MemberDialog({action, groupsDecide, onClose, onSaved, origin}: {
                 />
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="member-role">Role</Label>
+                <Label htmlFor="member-role">{t("Role")}</Label>
                 <NativeSelect
                   aria-describedby="member-access"
                   className="w-full"
@@ -163,8 +175,8 @@ export function MemberDialog({action, groupsDecide, onClose, onSaved, origin}: {
                   onChange={(event) => setRole(event.currentTarget.value === "administrator" ? "administrator" : "member")}
                   value={role}
                 >
-                  <NativeSelectOption value="member">Member</NativeSelectOption>
-                  <NativeSelectOption value="administrator">Administrator</NativeSelectOption>
+                  <NativeSelectOption value="member">{t("Member")}</NativeSelectOption>
+                  <NativeSelectOption value="administrator">{t("Administrator")}</NativeSelectOption>
                 </NativeSelect>
                 <p className="text-sm text-muted-foreground" id="member-access">{accessFor(role)}</p>
               </div>
@@ -172,9 +184,9 @@ export function MemberDialog({action, groupsDecide, onClose, onSaved, origin}: {
           ) : null}
           {error === null ? null : <p className="text-sm text-destructive" ref={problem} role="alert" tabIndex={-1}>{error}</p>}
           <DialogFooter>
-            <Button disabled={pending} onClick={() => setOpen(false)} type="button" variant="outline">Cancel</Button>
+            <Button disabled={pending} onClick={() => setOpen(false)} type="button" variant="outline">{t("Cancel")}</Button>
             <Button disabled={disabled} type="submit" variant={action.kind === "deactivate" ? "destructive" : "default"}>
-              {pending ? "Saving…" : actionLabels[action.kind]}
+              {pending ? t("Saving…") : t(actionLabels[action.kind])}
             </Button>
           </DialogFooter>
         </form>

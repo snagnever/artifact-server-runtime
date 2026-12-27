@@ -7,6 +7,8 @@ import {useId, useRef, useState} from "react";
 import type {CommentReply} from "@/api/client";
 import {CommentComposer} from "@/components/comments/comment-composer";
 import {maximumCommentBodyCharacters} from "@/components/comments/comment-limits";
+import {currentLocale, t} from "@/language/language";
+import {Text} from "@/language/text";
 import {formatTimestamp} from "@/lib/presentation";
 
 export function ReviewReply({
@@ -65,24 +67,24 @@ export function ReviewReply({
       <header>
         <strong title={author}>{author}</strong>
         <time dateTime={reply.updatedAt} title={formatTimestamp(reply.updatedAt)}>
-          {updated.toLocaleTimeString(undefined, {hour: "numeric", minute: "2-digit"})}
+          {updated.toLocaleTimeString(currentLocale(), {hour: "numeric", minute: "2-digit"})}
         </time>
         {canDelete && !editing ? (
           <Menu.Root>
-            <Menu.Trigger aria-label={`Actions for reply by ${author}`} className="as-icon-button" ref={trigger}>
+            <Menu.Trigger aria-label={t("Actions for reply by {author}", {author})} className="as-icon-button" ref={trigger}>
               <HugeiconsIcon aria-hidden="true" icon={MoreHorizontalIcon} size={16} strokeWidth={1.8} />
             </Menu.Trigger>
             <Menu.Portal>
               <Menu.Positioner align="end" className="as-reply-actions" sideOffset={4}>
                 <Menu.Popup finalFocus={confirming ? false : trigger}>
                   {canEdit ? (
-                    <Menu.Item onClick={() => setEditing(true)}>Edit reply</Menu.Item>
+                    <Menu.Item onClick={() => setEditing(true)}>{t("Edit reply")}</Menu.Item>
                   ) : null}
                   <Menu.Item className="as-reply-actions__delete" onClick={() => {
                     setFailed(false);
                     setConfirming(true);
                   }}>
-                    Delete reply
+                    {t("Delete reply")}
                   </Menu.Item>
                 </Menu.Popup>
               </Menu.Positioner>
@@ -93,10 +95,10 @@ export function ReviewReply({
       {canEdit && editing ? (
         <CommentComposer
           autoFocus
-          cancelLabel="Cancel"
+          cancelLabel={t("Cancel")}
           initialBody={reply.body}
           inputId={editorId}
-          label="Edit reply"
+          label={t("Edit reply")}
           maximumCharacters={maximumCommentBodyCharacters}
           onCancel={finishEdit}
           onSubmit={async (body) => {
@@ -104,7 +106,7 @@ export function ReviewReply({
             if (changed) finishEdit();
             return changed;
           }}
-          submitLabel="Save reply"
+          submitLabel={t("Save reply")}
         />
       ) : <p>{reply.body}</p>}
       {canDelete ? (
@@ -114,21 +116,24 @@ export function ReviewReply({
           <Dialog.Portal>
             <Dialog.Backdrop className="as-confirm-dialog__backdrop" />
             <Dialog.Popup className="as-confirm-dialog" finalFocus={trigger}>
-              <Dialog.Title>{ownReply ? "Delete your reply?" : "Delete this reply?"}</Dialog.Title>
+              <Dialog.Title>{ownReply ? t("Delete your reply?") : t("Delete this reply?")}</Dialog.Title>
               <Dialog.Description>
-                This permanently removes the reply by <strong>{author}</strong> from the conversation.
+                <Text
+                  message="This permanently removes the reply by {author} from the conversation."
+                  values={{author: <strong>{author}</strong>}}
+                />
               </Dialog.Description>
               <blockquote className="as-reply-excerpt">{reply.body}</blockquote>
-              {failed ? <p role="alert">Couldn’t delete this reply. Try again.</p> : null}
+              {failed ? <p role="alert">{t("Couldn’t delete this reply. Try again.")}</p> : null}
               <div className="as-confirm-dialog__actions">
-                <Dialog.Close className="as-button" disabled={deleting}>Cancel</Dialog.Close>
+                <Dialog.Close className="as-button" disabled={deleting}>{t("Cancel")}</Dialog.Close>
                 <button
                   className="as-button as-button--danger"
                   disabled={deleting}
                   onClick={() => void remove()}
                   type="button"
                 >
-                  {deleting ? "Deleting…" : "Delete reply"}
+                  {deleting ? t("Deleting…") : t("Delete reply")}
                 </button>
               </div>
             </Dialog.Popup>

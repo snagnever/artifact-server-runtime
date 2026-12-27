@@ -6,6 +6,7 @@ import {DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/comp
 import {Input} from "@/components/ui/input";
 import {Label} from "@/components/ui/label";
 import {NativeSelect, NativeSelectOption} from "@/components/ui/native-select";
+import {currentLocale, plural, type PlainMessage, t} from "@/language/language";
 
 const permissions = {
   "artifact:read": ["Read artifacts", "List artifacts and read their metadata."],
@@ -17,14 +18,14 @@ const permissions = {
   "project:manage": ["Manage projects", "Create, rename, archive and reopen projects."],
   "comment:write": ["Manage comments", "Read, reply to and resolve comments."],
   "agent:connect": ["Connect agents", "Register an agent and collect comments sent to it."],
-} satisfies Record<PrincipalCapability, readonly [string, string]>;
+} as const satisfies Record<PrincipalCapability, readonly [PlainMessage, PlainMessage]>;
 
 const groups = [
   {label: "Reading", items: ["artifact:read", "content-session:issue"]},
   {label: "Publishing", items: ["artifact:create", "artifact:publish:any", "artifact-data:write"]},
   {label: "Administration", items: ["artifact:manage:any", "project:manage"]},
-  {label: "Review", items: ["comment:write", "agent:connect"]},
-] as const;
+  {label: "Review##a group of permissions", items: ["comment:write", "agent:connect"]},
+] as const satisfies readonly {readonly items: readonly PrincipalCapability[]; readonly label: PlainMessage}[];
 
 export interface KeyDraft {
   readonly name: string;
@@ -42,8 +43,8 @@ function localMinute(date: Date): string {
 
 function expirationProblem(value: string, date: Date) {
   if (value === "") return null;
-  if (!Number.isFinite(date.getTime()) || localMinute(date) !== value) return "Choose a valid local date and time.";
-  return date.getTime() <= Date.now() ? "Choose a future date and time." : null;
+  if (!Number.isFinite(date.getTime()) || localMinute(date) !== value) return t("Choose a valid local date and time.");
+  return date.getTime() <= Date.now() ? t("Choose a future date and time.") : null;
 }
 
 export function KeySummary({name, capabilities, owner, expiresAt}: {
@@ -54,20 +55,20 @@ export function KeySummary({name, capabilities, owner, expiresAt}: {
 }) {
   return (
     <dl className="as-key-summary">
-      <dt>Name</dt><dd><bdi>{name}</bdi></dd>
-      <dt>Owner</dt><dd><bdi>{owner}</bdi></dd>
-      <dt>Expires</dt>
+      <dt>{t("Name")}</dt><dd><bdi>{name}</bdi></dd>
+      <dt>{t("Owner")}</dt><dd><bdi>{owner}</bdi></dd>
+      <dt>{t("Expires")}</dt>
       <dd>
         <time dateTime={expiresAt}>
-          {new Date(expiresAt).toLocaleString(undefined, {dateStyle: "medium", timeStyle: "long"})}
+          {new Date(expiresAt).toLocaleString(currentLocale(), {dateStyle: "medium", timeStyle: "long"})}
         </time>
       </dd>
-      <dt>Permissions ({capabilities.length})</dt>
+      <dt>{t("Permissions ({count})", {count: capabilities.length})}</dt>
       <dd>
         <ul>
           {capabilities.map((value) => (
             <li key={value}>
-              {permissions[value][0]}
+              {t(permissions[value][0])}
               <code>{value}</code>
             </li>
           ))}
@@ -95,7 +96,7 @@ export function IssueKey({members, pending, error, onSubmit, onEdit}: {
   const expires = new Date(expiration);
   const problem = timeError ?? expirationProblem(expiration, expires);
   const owner = members.find((member) => member.id === memberId);
-  const ownerLabel = owner ? `${owner.displayName} · ${owner.email}` : "Service principal";
+  const ownerLabel = owner ? `${owner.displayName} · ${owner.email}` : t("Service principal");
   const complete = name.trim() !== "" && expiration !== "" && problem === null && selected.length > 0;
   const toggle = (capability: PrincipalCapability, checked: boolean) => {
     setSelected((current) => checked
@@ -128,9 +129,9 @@ export function IssueKey({members, pending, error, onSubmit, onEdit}: {
   return (
     <>
       <DialogHeader>
-        <DialogTitle ref={title} tabIndex={-1}>{review ? "Review API key" : "Issue API key"}</DialogTitle>
+        <DialogTitle ref={title} tabIndex={-1}>{review ? t("Review API key") : t("Issue API key")}</DialogTitle>
         <DialogDescription>
-          {review ? "Check the owner and permissions. The secret will appear once." : "Choose only the permissions this key needs."}
+          {review ? t("Check the owner and permissions. The secret will appear once.") : t("Choose only the permissions this key needs.")}
         </DialogDescription>
       </DialogHeader>
       {review ? (
@@ -140,7 +141,7 @@ export function IssueKey({members, pending, error, onSubmit, onEdit}: {
       ) : (
         <div className="as-key-scroll">
           <div className="grid gap-2">
-            <Label htmlFor="api-key-name">Name</Label>
+            <Label htmlFor="api-key-name">{t("Name")}</Label>
             <Input
               autoComplete="off"
               id="api-key-name"
@@ -151,7 +152,7 @@ export function IssueKey({members, pending, error, onSubmit, onEdit}: {
             />
           </div>
           <div className="grid gap-2">
-            <Label htmlFor="api-key-expiration">Expires at</Label>
+            <Label htmlFor="api-key-expiration">{t("Expires at")}</Label>
             <Input
               aria-describedby="expiration-zone"
               aria-invalid={problem !== null}
@@ -165,13 +166,13 @@ export function IssueKey({members, pending, error, onSubmit, onEdit}: {
               value={expiration}
             />
             <p className="text-sm text-muted-foreground" id="expiration-zone">
-              Local time · {Intl.DateTimeFormat().resolvedOptions().timeZone}
+              {t("Local time")} · {Intl.DateTimeFormat().resolvedOptions().timeZone}
             </p>
           </div>
           <div className="grid gap-2">
-            <Label htmlFor="api-key-owner">Owner</Label>
+            <Label htmlFor="api-key-owner">{t("Owner")}</Label>
             <NativeSelect className="w-full" id="api-key-owner" onChange={(event) => setMemberId(event.currentTarget.value)} value={memberId}>
-              <NativeSelectOption value="">Service principal</NativeSelectOption>
+              <NativeSelectOption value="">{t("Service principal")}</NativeSelectOption>
               {members.filter((member) => member.status === "active").map((member) => (
                 <NativeSelectOption key={member.id} value={member.id}>
                   {member.displayName} · {member.email}
@@ -181,13 +182,13 @@ export function IssueKey({members, pending, error, onSubmit, onEdit}: {
           </div>
           {groups.map(({label, items}) => (
             <fieldset className="as-key-permissions" key={label}>
-              <legend>{label}</legend>
+              <legend>{t(label)}</legend>
               {items.map((value) => (
                 <label key={value}>
                   <Checkbox checked={selected.includes(value)} onCheckedChange={(checked) => toggle(value, checked)} />
                   <span>
-                    {permissions[value][0]}
-                    <small>{permissions[value][1]}</small>
+                    {t(permissions[value][0])}
+                    <small>{t(permissions[value][1])}</small>
                   </span>
                 </label>
               ))}
@@ -199,8 +200,8 @@ export function IssueKey({members, pending, error, onSubmit, onEdit}: {
         {review ? null : (
           <p className="as-key-recap">
             <span title={ownerLabel}><bdi>{ownerLabel}</bdi></span>
-            <span>{expiration === "" || problem !== null ? "Set an expiry" : expires.toLocaleString(undefined, {dateStyle: "medium", timeStyle: "short"})}</span>
-            <span>{selected.length} selected</span>
+            <span>{expiration === "" || problem !== null ? t("Set an expiry") : expires.toLocaleString(currentLocale(), {dateStyle: "medium", timeStyle: "short"})}</span>
+            <span>{plural(selected.length, "{count} selected##one permission", "{count} selected##permissions")}</span>
           </p>
         )}
         {problem === null && error === null ? null : <p className="text-sm text-destructive" role="alert">{problem ?? error}</p>}
@@ -215,11 +216,11 @@ export function IssueKey({members, pending, error, onSubmit, onEdit}: {
               type="button"
               variant="outline"
             >
-              Edit
+              {t("Edit")}
             </Button>
           ) : null}
           <Button disabled={!complete || pending} onClick={advance} type="button">
-            {pending ? "Issuing…" : review ? "Issue API key" : "Review key"}
+            {pending ? t("Issuing…") : review ? t("Issue API key") : t("Review key")}
           </Button>
         </DialogFooter>
       </div>

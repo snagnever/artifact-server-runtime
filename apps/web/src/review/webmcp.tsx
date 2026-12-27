@@ -8,6 +8,8 @@ import {
   type CommentReply,
   type CommentThread,
 } from "@/api/client";
+import {t} from "@/language/language";
+
 import {echoCounts, type EchoCounts} from "./webmcp-counts.ts";
 
 /**
@@ -629,21 +631,20 @@ export function WebmcpSettingsCard() {
           type="checkbox"
         />
         <span>
-          <strong>Browser agent tools</strong>
+          <strong>{t("Browser agent tools")}</strong>
           <small>
-            Allow an agent in this browser to read a review, reply to comments and resolve threads.
-            Only you can send comments to a coding agent.
+            {t("Allow an agent in this browser to read a review, reply to comments and resolve threads. Only you can send comments to a coding agent.")}
           </small>
         </span>
       </label>
       <p className="text-sm" id="browser-tools-state" role="status">
         {!available
-          ? "WebMCP is unavailable in this browser. Your preference applies when a browser supports it."
+          ? t("WebMCP is unavailable in this browser. Your preference applies when a browser supports it.")
           : enabled
-            ? "WebMCP is available. Tools are enabled when you open Review."
-            : "WebMCP is available. Tools are off for this browser profile."}
+            ? t("WebMCP is available. Tools are enabled when you open Review.")
+            : t("WebMCP is available. Tools are off for this browser profile.")}
       </p>
-      {failed ? <p className="text-sm text-destructive" role="alert">Couldn’t save this preference. Check browser storage and try again.</p> : null}
+      {failed ? <p className="text-sm text-destructive" role="alert">{t("Couldn’t save this preference. Check browser storage and try again.")}</p> : null}
     </div>
   );
 }

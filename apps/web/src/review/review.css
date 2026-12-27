@@ -1357,6 +1357,15 @@ select:focus-visible {
   position: absolute;
 }
 
+/* The names of the languages need the complete width of a phone. */
+@media (max-width: 30rem) {
+  .as-language-choice {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+}
+
 @media (pointer: coarse) {
   .as-theme-choice label {
     min-height: 2.5rem;
@@ -2253,6 +2262,14 @@ select:focus-visible {
 .as-tab > span {
   font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
+}
+
+/* The names of the tabs are longer in Portuguese, and stay in one row on a phone. */
+@container (max-width: 22rem) {
+  .as-tab {
+    font-size: 0.8125rem;
+    padding: 4px 2px;
+  }
 }
 
 @container (max-width: 19rem) {
@@ -3468,7 +3485,10 @@ select:focus-visible {
   display: grid;
   gap: 2px;
   justify-items: end;
-  text-transform: capitalize;
+}
+
+.as-version-list__state > span::first-letter {
+  text-transform: uppercase;
 }
 
 .as-viewing {

@@ -27,7 +27,9 @@ import {useDispatchUndo} from "@/components/dispatch/dispatch-toast";
 import {PresenceAvatar} from "@/components/dispatch/presence-avatar";
 import {SendToAgentControl} from "@/components/dispatch/send-to-agent-dialog";
 import {useAgentDestination} from "@/components/dispatch/use-agent-destination";
-import {formatTimestamp} from "@/lib/presentation";
+import {currentLocale, formatNumber, plural, t} from "@/language/language";
+import {Text} from "@/language/text";
+import {errorText, formatTimestamp} from "@/lib/presentation";
 import {reviewAnchorSchema} from "@/review-frame/protocol";
 
 import {ReviewReply} from "./review-reply.tsx";
@@ -38,25 +40,28 @@ import type {ReviewCommentSession} from "./use-review-comments.ts";
 import {useSentComments} from "./use-sent-comments.ts";
 
 function agentPresenceSummary(agents: readonly AgentPresence[] | null): string {
-  if (agents === null) return "Checking presence…";
+  if (agents === null) return t("Checking presence…");
   const connectedCount = agents.filter((agent) => agent.connected).length;
   const offlineCount = agents.length - connectedCount;
   if (offlineCount === 0) {
-    return connectedCount === 0 ? "No agents connected" : `${connectedCount} connected`;
+    return connectedCount === 0 ? t("No agents connected") : t("{count} connected", {count: formatNumber(connectedCount)});
   }
-  return `${connectedCount} connected · ${offlineCount} offline`;
+  return t("{connected} connected · {offline} offline", {
+    connected: formatNumber(connectedCount),
+    offline: formatNumber(offlineCount),
+  });
 }
 
 /** The ⋯ menu of one comment. Send all, above the list, is the usual way. */
 function CommentOptions({children}: {readonly children: ReactNode}) {
   return (
     <Popover.Root>
-      <Popover.Trigger aria-label="Comment options" className="as-icon-button as-comment-options">
+      <Popover.Trigger aria-label={t("Comment options")} className="as-icon-button as-comment-options">
         <HugeiconsIcon aria-hidden="true" icon={MoreHorizontalIcon} strokeWidth={1.8} />
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Positioner align="end" className="as-focus-options" sideOffset={6}>
-          <Popover.Popup aria-label="Comment options" className="as-comment-options__popup">
+          <Popover.Popup aria-label={t("Comment options")} className="as-comment-options__popup">
             {children}
           </Popover.Popup>
         </Popover.Positioner>
@@ -123,7 +128,7 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
       setAgentError(null);
     } catch (caught) {
       if (presenceRequest.current !== request) return;
-      setAgentError(caught instanceof Error ? caught : new Error("Agent presence failed."));
+      setAgentError(caught instanceof Error ? caught : new Error(t("Agent presence failed.")));
     }
   }, []);
 
@@ -227,7 +232,7 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
         <label className="as-comment-filter">
           <HugeiconsIcon aria-hidden="true" icon={FilterIcon} size={16} strokeWidth={1.6} />
           <select
-            aria-label="Comment filter"
+            aria-label={t("Comment filter")}
             ref={filter}
             onChange={(event) => {
               const value = event.currentTarget.value;
@@ -238,20 +243,24 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
             }}
             value={view}
           >
-            <option value="open">Open ({openThreads.length})</option>
-            <option value="all">{showsSent ? "All unsent" : "All"} ({session.threads.length})</option>
-            <option value="resolved">Resolved ({resolvedThreads.length})</option>
-            {showsSent ? <option value="sent">Sent ({sentThreads.length})</option> : null}
+            <option value="open">{t("Open ({count})", {count: openThreads.length})}</option>
+            <option value="all">
+              {showsSent
+                ? t("All unsent ({count})", {count: session.threads.length})
+                : t("All ({count})", {count: session.threads.length})}
+            </option>
+            <option value="resolved">{t("Resolved ({count})", {count: resolvedThreads.length})}</option>
+            {showsSent ? <option value="sent">{t("Sent ({count})", {count: sentThreads.length})}</option> : null}
           </select>
         </label>
         {agents === null && agentError === null ? (
-          <span className="as-comments__checking" role="status">Checking agents…</span>
+          <span className="as-comments__checking" role="status">{t("Checking agents…")}</span>
         ) : null}
       </div>
       {agents === null || agents.length === 0 ? null : (
         <div className="as-comments__agents">
           <span>{agentPresenceSummary(agents)}</span>
-          <div aria-label="Agent presence" role="group">
+          <div aria-label={t("Agent presence")} role="group">
             {agents.map((agent) => (
               <PresenceAvatar agent={agent} directory={destination.directory(agent)} key={agent.id} now={now} />
             ))}
@@ -259,11 +268,11 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
         </div>
       )}
       {canDispatch && !hasDestination && destination.disconnectedName !== null ? (
-        <p className="as-comments__read-only" role="status">{destination.disconnectedName} disconnected — pick another</p>
+        <p className="as-comments__read-only" role="status">{t("{agent} disconnected — pick another", {agent: destination.disconnectedName})}</p>
       ) : null}
       {agentError === null ? null : (
         <p className="as-comments__error" role="alert">
-          {agentError.message} <button onClick={() => void loadAgents()} type="button">Retry connection</button>
+          {errorText(agentError)} <button onClick={() => void loadAgents()} type="button">{t("Retry connection")}</button>
         </p>
       )}
       {canSend && hasDestination && (view === "open" || view === "all") ? (
@@ -273,9 +282,9 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
             buttonSize="xs"
             buttonVariant="default"
             feedback={dispatchUndo.feedback}
-            label={`Send all open (${openThreads.length})…`}
+            label={t("Send all open ({count})…", {count: openThreads.length})}
             onRefresh={reloadDispatchSurface}
-            oneAgentLabel={(name) => `Send all open (${openThreads.length}) to ${name}`}
+            oneAgentLabel={(name) => t("Send all open ({count}) to {name}", {count: openThreads.length, name})}
             openCount={openThreads.length}
             projectId={session.projectId}
             resolveBundle={() => Promise.resolve(bundleOfThreads(openThreads))}
@@ -284,22 +293,22 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
       ) : null}
       {canComment ? null : (
         <p className="as-comments__read-only">
-          Comments are read-only for this account or archived project.
+          {t("Comments are read-only for this account or archived project.")}
         </p>
       )}
       {undoAvailable ? (
         <div className="as-resolution">
-          <span role="status">Comment resolved</span>
+          <span role="status">{t("Comment resolved")}</span>
           <button
             className="as-button"
             disabled={changing !== null}
             onClick={() => void changeState(resolved, true)}
             type="button"
           >
-            {changing === resolved.id ? "Reopening…" : "Undo"}
+            {changing === resolved.id ? t("Reopening…") : t("Undo")}
           </button>
           <button
-            aria-label="Dismiss resolution"
+            aria-label={t("Dismiss resolution")}
             className="as-icon-button"
             onClick={() => {
               setResolved(null);
@@ -313,30 +322,30 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
       ) : null}
       {session.error === null ? null : (
         <p className="as-comments__error" role="alert">
-          {session.error.message} <button onClick={() => void session.reload()} type="button">Refresh comments</button>
+          {errorText(session.error)} <button onClick={() => void session.reload()} type="button">{t("Refresh comments")}</button>
         </p>
       )}
       {visibleError === null ? null : (
         <p className="as-comments__error" role="alert">
-          {visibleThreads.length === 0 ? "Couldn’t load comments." : "Showing previously loaded comments."}
-          {" "}{visibleError.message}{" "}
+          {visibleThreads.length === 0 ? t("Couldn’t load comments.") : t("Showing previously loaded comments.")}
+          {" "}{errorText(visibleError)}{" "}
           <button
             disabled={loadingVisible}
             onClick={() => void (view === "sent" ? loadSent() : session.reload())}
             type="button"
           >
-            {loadingVisible ? "Retrying…" : view === "sent" ? "Retry sent" : "Retry comments"}
+            {loadingVisible ? t("Retrying…") : view === "sent" ? t("Retry sent") : t("Retry comments")}
           </button>
         </p>
       )}
       <div className="as-comments__conversation">
         {editor.notice === null ? null : <p className="as-inspector-empty" role="status">{editor.notice}</p>}
         {view === "sent" && sentThreads.length > 0 ? (
-          <p className="as-comments__read-only">Sent comments stay out of Open while held for delivery.</p>
+          <p className="as-comments__read-only">{t("Sent comments stay out of Open while held for delivery.")}</p>
         ) : null}
         {view === "sent" && returned.length > 0 ? (
           <div className="as-comments__read-only">
-            {returned.length === 1 ? "1 comment returned to Open." : `${returned.length} comments returned to Open.`}
+            {plural(returned.length, "{count} comment returned to Open.", "{count} comments returned to Open.")}
             <button
               className="as-button"
               onClick={() => {
@@ -345,22 +354,22 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
               }}
               type="button"
             >
-              View open
+              {t("View open")}
             </button>
           </div>
         ) : null}
         {visibleError === null && loadingVisible && visibleThreads.length === 0 ? (
-          <p className="as-inspector-empty">Loading comments…</p>
+          <p className="as-inspector-empty">{t("Loading comments…")}</p>
         ) : null}
         {visibleError === null && !loadingVisible && visibleThreads.length === 0 && (view !== "sent" || returned.length === 0) ? (
           <p className="as-inspector-empty">
             {view === "all"
-              ? "No comments on this version yet."
+              ? t("No comments on this version yet.")
               : view === "sent"
-                ? "No sent comments on this version."
+                ? t("No sent comments on this version.")
                 : view === "open" && resolvedThreads.length > 0
-                  ? "All comments on this version are resolved."
-                  : `No ${view} comments on this version.`}
+                  ? t("All comments on this version are resolved.")
+                  : view === "open" ? t("No open comments on this version.") : t("No resolved comments on this version.")}
           </p>
         ) : null}
         <ol className="as-comment-list">
@@ -392,9 +401,11 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
                     </span>
                     <strong title={thread.author.displayName}>{thread.author.displayName}</strong>
                     <time dateTime={thread.updatedAt} title={formatTimestamp(thread.updatedAt)}>
-                      {updated.toLocaleTimeString(undefined, {hour: "numeric", minute: "2-digit"})}
+                      {updated.toLocaleTimeString(currentLocale(), {hour: "numeric", minute: "2-digit"})}
                     </time>
-                    <span className={thread.state === "open" ? "as-visually-hidden" : undefined} data-state={thread.state}>{thread.state}</span>
+                    <span className={thread.state === "open" ? "as-visually-hidden" : undefined} data-state={thread.state}>
+                      {thread.state === "open" ? t("open##a comment that is not resolved") : t("resolved##a comment")}
+                    </span>
                   </header>
                   <div className="as-comment-card__body">
                     {target === null ? null : (
@@ -417,20 +428,20 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
                     <footer>
                       <div className="as-comment-card__meta">
                         <span className="as-visually-hidden">
-                          Updated <time dateTime={thread.updatedAt}>
+                          {t("Updated")}{" "}<time dateTime={thread.updatedAt}>
                             {formatTimestamp(thread.updatedAt)}
                           </time>
                         </span>
                         <span className={target !== null && !lost && session.activePath === thread.path ? "as-visually-hidden" : undefined}>
-                          {thread.path === null ? "Whole version" : (
-                            <>Page <code>{thread.path}</code></>
+                          {thread.path === null ? t("Whole version") : (
+                            <>{t("Page")}{" "}<code>{thread.path}</code></>
                           )}
                         </span>
                         {parsed.success && parsed.data.proposedBy === "page"
-                          ? <span>Proposed by the page</span> : null}
+                          ? <span>{t("Proposed by the page")}</span> : null}
                       </div>
                       {lost ? (
-                        <small>Location unavailable in this version. The saved selection could not be found.</small>
+                        <small>{t("Location unavailable in this version. The saved selection could not be found.")}</small>
                       ) : null}
 
                     </footer>
@@ -445,11 +456,11 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
                   ) : null}
                   {replies.length === 0 ? null : (
                     <section
-                      aria-label={`${replies.length} ${replies.length === 1 ? "reply" : "replies"}`}
+                      aria-label={plural(replies.length, "{count} reply", "{count} replies")}
                       className="as-comment-card__conversation"
                     >
                       <p className="as-comment-card__conversation-label">
-                        {replies.length} {replies.length === 1 ? "reply" : "replies"}
+                        {plural(replies.length, "{count} reply", "{count} replies")}
                       </p>
                       <ol className="as-comment-replies">
                         {replies.map((reply) => (
@@ -491,8 +502,8 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
                           type="button"
                         >
                           {sentDispatch.threadIds.length > 1
-                            ? `Cancel send (${sentDispatch.threadIds.length} comments)`
-                            : "Cancel send"}
+                            ? t("Cancel send ({count} comments)", {count: sentDispatch.threadIds.length})
+                            : t("Cancel send")}
                         </button>
                       ) : null
                     ) : (
@@ -504,9 +515,9 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
                               buttonSize="xs"
                               buttonVariant="outline"
                               feedback={dispatchUndo.feedback}
-                              label="Send this comment…"
+                              label={t("Send this comment…")}
                               onRefresh={reloadDispatchSurface}
-                              oneAgentLabel={(name) => `Send this comment to ${name}`}
+                              oneAgentLabel={(name) => t("Send this comment to {name}", {name})}
                               openCount={1}
                               projectId={session.projectId}
                               reasonDisplay="hidden"
@@ -522,7 +533,7 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
                             }}
                             type="button"
                           >
-                            Open file
+                            {t("Open file")}
                           </button>
                         )}
                         {canComment ? (
@@ -533,8 +544,8 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
                             type="button"
                           >
                             {changing === thread.id
-                              ? thread.state === "open" ? "Resolving…" : "Reopening…"
-                              : thread.state === "open" ? "Resolve" : "Reopen"}
+                              ? thread.state === "open" ? t("Resolving…") : t("Reopening…")
+                              : thread.state === "open" ? t("Resolve") : t("Reopen")}
                           </button>
                         ) : null}
                       </>
@@ -547,7 +558,10 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
         </ol>
         {canDispatch && agents !== null && agentError === null && !hasDestination && openThreads.length > 0 && view !== "sent" ? (
           <p className="as-comments__connect">
-            <a href="/review/settings/mcp">Connect your AI</a> to send it these comments.
+            <Text
+              message="{link} to send it these comments."
+              values={{link: <a href="/review/settings/mcp">{t("Connect your AI")}</a>}}
+            />
           </p>
         ) : null}
       </div>

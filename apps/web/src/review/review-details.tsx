@@ -2,7 +2,8 @@ import {Dialog} from "@base-ui/react/dialog";
 import {useEffect, useRef, useState} from "react";
 
 import type {ArtifactDetails, ArtifactVersion, Principal, ReportedPageError} from "@/api/client";
-import {accessSettingLabel, formatTimestamp, sourceDriftDescription, sourceFreshnessLabel} from "@/lib/presentation";
+import {t} from "@/language/language";
+import {accessSettingLabel, errorText, formatTimestamp, sourceDriftDescription, sourceFreshnessLabel} from "@/lib/presentation";
 import {AdvancedSection} from "./advanced-section.tsx";
 import {CopyField} from "./copy-field.tsx";
 import {StatisticsSection} from "./artifact-statistics.tsx";
@@ -49,9 +50,9 @@ export function DetailsInspector({
     : sourceDriftDescription(details.sourceBinding.status, "captured");
   return (
     <div className="as-inspector-stack">
-      <InspectorSection title="About">
+      <InspectorSection title={t("About")}>
         <InspectorRow
-          label="Owner"
+          label={t("Owner")}
           value={(
             <ArtifactOwner
               artifact={details.artifact}
@@ -61,8 +62,8 @@ export function DetailsInspector({
             />
           )}
         />
-        <InspectorRow label="Created" value={formatTimestamp(details.artifact.createdAt)} />
-        <InspectorRow label="Who can open it" value={<AccessPill access={details.artifact.accessSetting} />} />
+        <InspectorRow label={t("Created")} value={formatTimestamp(details.artifact.createdAt)} />
+        <InspectorRow label={t("Who can open it")} value={<AccessPill access={details.artifact.accessSetting} />} />
       </InspectorSection>
       <LibraryInspector
         artifact={details.artifact}
@@ -85,21 +86,21 @@ export function DetailsInspector({
         session={pageData}
       />
       {details.sourceBinding === undefined ? null : (
-        <InspectorSection title="Linked source">
-          <InspectorRow label="state" value={sourceFreshnessLabel(details.sourceBinding.status)} />
-          <InspectorRow label="path" mono value={details.sourceBinding.path} />
+        <InspectorSection title={t("Linked source")}>
+          <InspectorRow label={t("state")} value={sourceFreshnessLabel(details.sourceBinding.status)} />
+          <InspectorRow label={t("path")} mono value={details.sourceBinding.path} />
           {linkedDriftDescription === null ? null : (
             <p className="as-inspector-empty">{linkedDriftDescription}</p>
           )}
           <div className="as-inspector-actions">
             {canManage && details.sourceBinding.status !== "in-sync" ? (
               <button className="as-button as-button--primary" onClick={() => void onCapture()} type="button">
-                Capture current file
+                {t("Capture current file")}
               </button>
             ) : null}
             {linkedArtifacts && details.links.live !== undefined ? (
               <button className="as-button" onClick={() => void onOpenLive()} type="button">
-                Open live file
+                {t("Open live file")}
               </button>
             ) : null}
           </div>
@@ -107,11 +108,11 @@ export function DetailsInspector({
       )}
       {pageErrors === null || pageErrors.length === 0 ? null : <PageErrorsInspector errors={pageErrors} />}
       <AdvancedSection>
-        <InspectorSection title="Technical details">
-          <InspectorRow label="Version" value={`v${version.version.number}`} />
-          <InspectorRow label="Entry file" mono value={version.manifest.entryPath} />
-          <InspectorRow label="Routing" value={version.version.routingMode} />
-          <InspectorRow label="Default mode" value={details.artifact.reviewMode === "annotate" ? "Annotate" : "Interact"} />
+        <InspectorSection title={t("Technical details")}>
+          <InspectorRow label={t("Version")} value={`v${version.version.number}`} />
+          <InspectorRow label={t("Entry file")} mono value={version.manifest.entryPath} />
+          <InspectorRow label={t("Routing")} value={version.version.routingMode} />
+          <InspectorRow label={t("Default mode")} value={details.artifact.reviewMode === "annotate" ? t("Annotate") : t("Interact")} />
         </InspectorSection>
         <TagsInspector
           artifact={details.artifact}
@@ -120,25 +121,25 @@ export function DetailsInspector({
           onChange={onTagsChange}
         />
         <MemberViewSection session={pageData} />
-        <InspectorSection title="Identifiers">
+        <InspectorSection title={t("Identifiers")}>
           <div className="as-detail-ids">
             <div>
-              <span>Version ID · v{version.version.number}</span>
-              <CopyField label="version ID" value={version.version.id} />
+              <span>{t("Version ID")} · v{version.version.number}</span>
+              <CopyField label={t("version ID")} value={version.version.id} />
             </div>
             <div>
-              <span>Artifact ID</span>
-              <CopyField label="artifact ID" value={details.artifact.id} />
+              <span>{t("Artifact ID")}</span>
+              <CopyField label={t("artifact ID")} value={details.artifact.id} />
             </div>
             <div>
-              <span>Project ID</span>
-              <CopyField label="project ID" value={details.artifact.projectId} />
+              <span>{t("Project ID")}</span>
+              <CopyField label={t("project ID")} value={details.artifact.projectId} />
             </div>
           </div>
         </InspectorSection>
       </AdvancedSection>
       {canManage ? (
-        <InspectorSection title="Delete">
+        <InspectorSection title={t("Delete")}>
           <TombstoneArtifactControl artifact={details.artifact} onConfirm={onTombstone} />
         </InspectorSection>
       ) : null}
@@ -149,7 +150,7 @@ export function DetailsInspector({
 /** What the browser reported for the pages of this version since Review opened. */
 function PageErrorsInspector({errors}: {readonly errors: readonly ReportedPageError[]}) {
   return (
-    <InspectorSection count={errors.length} title="Page errors">
+    <InspectorSection count={errors.length} title={t("Page errors")}>
       <ul className="as-page-errors">
         {errors.map(({kind, line, message, path, source}) => (
           <li key={JSON.stringify([kind, line, message, path, source])}>
@@ -159,7 +160,7 @@ function PageErrorsInspector({errors}: {readonly errors: readonly ReportedPageEr
         ))}
       </ul>
       <p className="as-inspector-empty">
-        Your agent can read the errors of the current version and correct them.
+        {t("Your agent can read the errors of the current version and correct them.")}
       </p>
     </InspectorSection>
   );
@@ -204,7 +205,7 @@ function TagsInspector({
       await onChange(parsed);
       finish();
     } catch (caught) {
-      setError(caught instanceof Error ? caught : new Error("Tag update failed."));
+      setError(caught instanceof Error ? caught : new Error(t("Tag update failed.")));
     } finally {
       setPending(false);
     }
@@ -219,11 +220,11 @@ function TagsInspector({
           ref={trigger}
           type="button"
         >
-          Edit tags
+          {t("Edit tags")}
         </button>
       )}
       count={artifact.tags.length}
-      title="Tags"
+      title={t("Tags")}
     >
       {editing && canManage ? (
         <form
@@ -234,7 +235,7 @@ function TagsInspector({
           }}
         >
           <label className="as-visually-hidden" htmlFor={`review-tags-${artifact.id}`}>
-            Tags
+            {t("Tags")}
           </label>
           <input
             autoFocus
@@ -247,24 +248,24 @@ function TagsInspector({
               event.preventDefault();
               cancel();
             }}
-            placeholder="draft, fieldwork"
+            placeholder={t("draft, fieldwork")}
             value={value}
           />
-          <p>Separate tags with commas. Changes apply to the entire artifact.</p>
+          <p>{t("Separate tags with commas. Changes apply to the entire artifact.")}</p>
           {error === null ? null : (
-            <p className="as-tag-editor__error" role="alert">{error.message}</p>
+            <p className="as-tag-editor__error" role="alert">{errorText(error)}</p>
           )}
           <div className="as-tag-editor__actions">
             <button className="as-button as-button--primary" disabled={pending || unchanged} type="submit">
-              {pending ? "Saving…" : "Save tags"}
+              {pending ? t("Saving…") : t("Save tags")}
             </button>
             <button className="as-button" disabled={pending} onClick={cancel} type="button">
-              Cancel
+              {t("Cancel")}
             </button>
           </div>
         </form>
       ) : artifact.tags.length === 0 ? (
-        <p className="as-inspector-empty">No tags on this artifact.</p>
+        <p className="as-inspector-empty">{t("No tags on this artifact.")}</p>
       ) : artifact.tags.map((tag) => (
         <span className="as-tag" key={tag}>{tag}</span>
       ))}
@@ -295,22 +296,22 @@ function TombstoneArtifactControl({
       setOpen(nextOpen);
       if (!nextOpen) setValue("");
     }} open={open}>
-      <Dialog.Trigger className="as-button as-button--danger">Delete artifact</Dialog.Trigger>
+      <Dialog.Trigger className="as-button as-button--danger">{t("Delete artifact")}</Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Backdrop className="as-confirm-dialog__backdrop" />
         <Dialog.Popup className="as-confirm-dialog">
-          <Dialog.Title>Delete {artifact.name}?</Dialog.Title>
+          <Dialog.Title>{t("Delete {name}?", {name: artifact.name})}</Dialog.Title>
           <Dialog.Description>
-            People can no longer open the artifact, and its links stop. The server keeps a record of its versions. Type the artifact name to confirm.
+            {t("People can no longer open the artifact, and its links stop. The server keeps a record of its versions. Type the artifact name to confirm.")}
           </Dialog.Description>
           <label>
-            <span className="as-visually-hidden">Artifact name</span>
+            <span className="as-visually-hidden">{t("Artifact name")}</span>
             <input autoFocus disabled={pending} onChange={(event) => setValue(event.currentTarget.value)} value={value} />
           </label>
           <div className="as-confirm-dialog__actions">
-            <Dialog.Close className="as-button" disabled={pending}>Cancel</Dialog.Close>
+            <Dialog.Close className="as-button" disabled={pending}>{t("Cancel")}</Dialog.Close>
             <button className="as-button as-button--danger" disabled={pending || value !== artifact.name} onClick={() => void confirm()} type="button">
-              {pending ? "Deleting…" : "Delete artifact"}
+              {pending ? t("Deleting…") : t("Delete artifact")}
             </button>
           </div>
         </Dialog.Popup>

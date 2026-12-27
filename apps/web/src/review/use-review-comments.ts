@@ -15,6 +15,7 @@ import {
   useCommentListOwnership,
   useCommentPoll,
 } from "@/components/comments/comment-poll";
+import {t} from "@/language/language";
 import {reviewAnchorSchema, type ReviewAnchor, type ReviewAnnotation} from "@/review-frame/protocol";
 
 const threadPageSize = 100;
@@ -219,7 +220,7 @@ export function useReviewComments({
       });
     } catch (caught) {
       if (reloadGenerationRef.current !== generation) return;
-      setLoadError(caught instanceof Error ? caught : new Error("Comments could not be loaded."));
+      setLoadError(caught instanceof Error ? caught : new Error(t("Comments could not be loaded.")));
     } finally {
       if (reloadGenerationRef.current === generation) setLoading(false);
     }
@@ -293,7 +294,7 @@ export function useReviewComments({
       });
     } catch (caught) {
       if (ownership.settled(token) && isCurrent()) {
-        setPollError(caught instanceof Error ? caught : new Error("Comments could not be refreshed."));
+        setPollError(caught instanceof Error ? caught : new Error(t("Comments could not be refreshed.")));
       }
     }
   }, [artifactId, isCurrent, onCurrentVersion, ownership, projectId, versionId]);
@@ -329,7 +330,7 @@ export function useReviewComments({
       }
       return true;
     } catch (caught) {
-      if (isCurrent()) setError(caught instanceof Error ? caught : new Error("Comment creation failed."));
+      if (isCurrent()) setError(caught instanceof Error ? caught : new Error(t("Comment creation failed.")));
       return false;
     }
   }, [artifactId, isCurrent, onCreated, onVersionChanged, ownership, projectId, reload, versionId]);
@@ -349,7 +350,7 @@ export function useReviewComments({
       await reload();
       return isCurrent() ? updated : null;
     } catch (caught) {
-      if (isCurrent()) setError(caught instanceof Error ? caught : new Error("The comment could not be updated."));
+      if (isCurrent()) setError(caught instanceof Error ? caught : new Error(t("The comment could not be updated.")));
       return null;
     }
   }, [artifactId, isCurrent, ownership, projectId, reload, versionId]);
@@ -372,7 +373,7 @@ export function useReviewComments({
       await reload();
       return true;
     } catch (caught) {
-      if (isCurrent()) setError(caught instanceof Error ? caught : new Error("Reply creation failed."));
+      if (isCurrent()) setError(caught instanceof Error ? caught : new Error(t("Reply creation failed.")));
       return false;
     }
   }, [artifactId, isCurrent, ownership, projectId, reload]);
@@ -394,7 +395,7 @@ export function useReviewComments({
       await reload();
       return true;
     } catch (caught) {
-      if (isCurrent()) setError(caught instanceof Error ? caught : new Error("Reply edit failed."));
+      if (isCurrent()) setError(caught instanceof Error ? caught : new Error(t("Reply edit failed.")));
       return false;
     }
   }, [artifactId, isCurrent, ownership, projectId, reload]);
@@ -412,7 +413,7 @@ export function useReviewComments({
       await reload();
       return true;
     } catch (caught) {
-      if (isCurrent()) setError(caught instanceof Error ? caught : new Error("Reply deletion failed."));
+      if (isCurrent()) setError(caught instanceof Error ? caught : new Error(t("Reply deletion failed.")));
       return false;
     }
   }, [artifactId, isCurrent, ownership, projectId, reload]);

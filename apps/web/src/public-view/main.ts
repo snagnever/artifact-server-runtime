@@ -1,5 +1,6 @@
 import {z} from "zod";
 
+import {type Message, startLanguage, t, template} from "@/language/language";
 import {PageConfirmations} from "@/page-runtime/confirmations";
 import {connectPage} from "@/page-runtime/connection";
 import {
@@ -100,24 +101,28 @@ function reviewNotice(reviewUrl: string, opensAsOwner: boolean): HTMLElement {
   notice.className = "review-notice";
   const link = document.createElement("a");
   link.href = reviewUrl;
-  link.textContent = "Open in Review";
+  link.textContent = t("Open in Review");
   // Another site can embed the viewer, but not Review.
   link.target = "_top";
-  if (opensAsOwner) {
-    notice.append("You are on the computer of this server. ", link, " as the owner.");
-  } else {
-    notice.append("Some data of this page needs a sign-in. ", link);
-  }
+  const message: Message = opensAsOwner
+    ? "You are on the computer of this server. {link} as the owner."
+    : "Some data of this page needs a sign-in. {link}";
+  const [before = "", after = ""] = template(message).split("{link}", 2);
+  notice.append(before, link, after);
   return notice;
 }
 
 async function start(): Promise<void> {
   const [, , artifactId = ""] = window.location.pathname.split("/");
+  const language = startLanguage();
   try {
-    showPage(await readPublicArtifact(decodeURIComponent(artifactId)));
+    const artifact = await readPublicArtifact(decodeURIComponent(artifactId));
+    await language;
+    showPage(artifact);
   } catch {
+    await language;
     const status = document.getElementById("status");
-    if (status !== null) status.textContent = "This artifact is not available.";
+    if (status !== null) status.textContent = t("This artifact is not available.");
   }
 }
 

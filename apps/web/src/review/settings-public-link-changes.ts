@@ -5,6 +5,7 @@ import {
   type PublicLinkItem,
   type PublicLinkMutationResult,
 } from "@/api/client";
+import {t} from "@/language/language";
 
 export interface LinkChange {
   readonly item: PublicLinkItem;
@@ -60,11 +61,11 @@ export async function applyChanges(changes: readonly LinkChange[]) {
   for (const result of results) {
     const key = `${result.projectId}\0${result.artifactId}`;
     const change = requested.get(key);
-    if (change === undefined) throw new Error("Unexpected public link result.");
+    if (change === undefined) throw new Error(t("Unexpected public link result."));
     requested.delete(key);
     if (result.status === "made_private") succeeded.add(key);
     else failed.push({...change, result});
   }
-  if (requested.size > 0) throw new Error("Incomplete public link results.");
+  if (requested.size > 0) throw new Error(t("Incomplete public link results."));
   return {succeeded, failed, warning};
 }

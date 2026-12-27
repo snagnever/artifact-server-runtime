@@ -3,6 +3,7 @@ import {useId, useState} from "react";
 import {formatBytes} from "@/lib/presentation";
 import {CommentComposer} from "@/components/comments/comment-composer";
 import {maximumCommentBodyCharacters} from "@/components/comments/comment-limits";
+import {t} from "@/language/language";
 import type {ProposedComment} from "@/page-runtime/comments";
 import type {ConfirmationAnswer, OpenConfirmation} from "@/page-runtime/confirmations";
 import type {OfferedDownload} from "@/page-runtime/downloads";
@@ -22,7 +23,7 @@ export function PageConfirmationRequest(
   if (open === null) return null;
   const {answer, question} = open;
   return (
-    <section aria-label="Confirmation" className="as-page-data">
+    <section aria-label={t("Confirmation")} className="as-page-data">
       <Question answer={answer} question={question} />
     </section>
   );
@@ -60,23 +61,23 @@ function CommentQuestion({answer, comment}: {
   const anchor = target === null ? null : anchorOfTarget(target);
   return (
     <>
-      <h2>Post a comment from this page?</h2>
-      <p>The page wrote this text. You are the author of the comment, and you can change the text first.</p>
+      <h2>{t("Post a comment from this page?")}</h2>
+      <p>{t("The page wrote this text. You are the author of the comment, and you can change the text first.")}</p>
       <ul className="as-page-data__list">
         <li>
-          <strong>{anchor === null ? "On the whole version" : "On this part of the page"}</strong>
+          <strong>{anchor === null ? t("On the whole version") : t("On this part of the page")}</strong>
           {anchor === null
             ? null
             : <span>{selectionExcerpt(anchor.originalText, anchor.htmlAnchor)}</span>}
         </li>
       </ul>
-      {failed ? <p role="alert">The comment could not be posted. Try again.</p> : null}
+      {failed ? <p role="alert">{t("The comment could not be posted. Try again.")}</p> : null}
       <CommentComposer
         autoFocus
-        cancelLabel="Don’t post"
+        cancelLabel={t("Don’t post")}
         initialBody={body}
         inputId={inputId}
-        label="Comment"
+        label={t("Comment")}
         maximumCharacters={maximumCommentBodyCharacters}
         onCancel={() => answer({code: "declined"})}
         onSubmit={async (text, idempotencyKey) => {
@@ -85,7 +86,7 @@ function CommentQuestion({answer, comment}: {
           setFailed(!stored);
           return stored;
         }}
-        submitLabel="Post comment"
+        submitLabel={t("Post comment")}
       />
     </>
   );
@@ -97,11 +98,11 @@ function LinkQuestion({address, answer}: {
 }) {
   return (
     <>
-      <h2>Open a link from this page?</h2>
-      <p>This page can read stored data, and an address can carry data to another site. Check the complete address first.</p>
+      <h2>{t("Open a link from this page?")}</h2>
+      <p>{t("This page can read stored data, and an address can carry data to another site. Check the complete address first.")}</p>
       <ul className="as-page-data__list">
         <li>
-          <strong>{address.protocol === "mailto:" ? "Email" : address.host}</strong>
+          <strong>{address.protocol === "mailto:" ? t("Email") : address.host}</strong>
           <span className="as-page-data__address">{address.href}</span>
         </li>
       </ul>
@@ -114,10 +115,10 @@ function LinkQuestion({address, answer}: {
           }}
           type="button"
         >
-          Open link
+          {t("Open link")}
         </button>
         <button className="as-button" onClick={() => answer({code: "declined"})} type="button">
-          Don’t open
+          {t("Don’t open")}
         </button>
       </div>
     </>
@@ -130,7 +131,7 @@ function DownloadQuestion({answer, file}: {
 }) {
   return (
     <>
-      <h2>Save a file from this page?</h2>
+      <h2>{t("Save a file from this page?")}</h2>
       <ul className="as-page-data__list">
         <li>
           <strong>{file.name}</strong>
@@ -143,10 +144,10 @@ function DownloadQuestion({answer, file}: {
           onClick={() => answer({result: null})}
           type="button"
         >
-          Save file
+          {t("Save file")}
         </button>
         <button className="as-button" onClick={() => answer({code: "declined"})} type="button">
-          Don’t save
+          {t("Don’t save")}
         </button>
       </div>
     </>

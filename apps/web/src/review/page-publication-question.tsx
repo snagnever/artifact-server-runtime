@@ -1,5 +1,6 @@
 import {useMemo, useState} from "react";
 
+import {plural, type PlainMessage, t} from "@/language/language";
 import {type DiffBlock, diffLines} from "@/lib/line-diff";
 import {visibleText} from "@/lib/visible-text";
 import type {ConfirmationAnswer} from "@/page-runtime/confirmations";
@@ -11,7 +12,7 @@ const changeNames = {
   added: "Added",
   changed: "Changed",
   removed: "Removed",
-} satisfies Record<FileChange["kind"], string>;
+} as const satisfies Record<FileChange["kind"], PlainMessage>;
 
 /** Ask the person to accept a version that a page made. */
 export function PublicationQuestion({answer, publication}: {
@@ -29,16 +30,17 @@ export function PublicationQuestion({answer, publication}: {
   };
   return (
     <>
-      <h2>Publish a new version from this page?</h2>
+      <h2>{t("Publish a new version from this page?")}</h2>
       <p>
-        The page made these changes to version {versionNumber}. The new version
-        has your name as publisher, and everyone who can open the artifact gets it.
+        {t("The page made these changes to version {number}. The new version has your name as publisher, and everyone who can open the artifact gets it.", {
+          number: versionNumber,
+        })}
       </p>
       <ul className="as-page-data__list as-page-changes">
         {changes.map((change) => <Change change={change} key={change.path} />)}
       </ul>
       {status === "failed"
-        ? <p className="as-inspector-error" role="alert">The version could not be published. Try again.</p>
+        ? <p className="as-inspector-error" role="alert">{t("The version could not be published. Try again.")}</p>
         : null}
       <div className="as-page-data__actions">
         <button
@@ -47,7 +49,7 @@ export function PublicationQuestion({answer, publication}: {
           onClick={() => void accept()}
           type="button"
         >
-          {status === "publishing" ? "Publishing…" : "Publish version"}
+          {status === "publishing" ? t("Publishing…") : t("Publish version")}
         </button>
         <button
           className="as-button"
@@ -55,7 +57,7 @@ export function PublicationQuestion({answer, publication}: {
           onClick={() => answer({code: "declined"})}
           type="button"
         >
-          Don’t publish
+          {t("Don’t publish")}
         </button>
       </div>
     </>
@@ -72,16 +74,19 @@ function Change({change}: {readonly change: FileChange}) {
     <li>
       <details>
         <summary>
-          <strong>{changeNames[kind]}: <bdi>{visibleText(path)}</bdi></strong>
+          <strong>{t(changeNames[kind])}: <bdi>{visibleText(path)}</bdi></strong>
           <span>
             {unreadable
-              ? "Review cannot show the text of the saved file."
-              : `${lineCount(count("added"))} added, ${lineCount(count("removed"))} removed`}
+              ? t("Review cannot show the text of the saved file.")
+              : [
+                plural(count("added"), "{count} line added", "{count} lines added"),
+                plural(count("removed"), "{count} line removed", "{count} lines removed"),
+              ].join(", ")}
             {mediaType === null ? null : `, ${visibleText(mediaType)}`}
           </span>
         </summary>
         {blocks.length === 0
-          ? <p>There is no text to show.</p>
+          ? <p>{t("There is no text to show.")}</p>
           : (
             <pre className="as-line-diff">
               {blocks.map((block, index) => (
@@ -116,12 +121,8 @@ function Block({block: {kind, lines}, first, last}: {
   return (
     <>
       <span data-kind={kind}>{shown(lines.slice(0, before))}</span>
-      <span data-kind="hidden">{`${lineCount(hidden)} without a change\n`}</span>
+      <span data-kind="hidden">{`${plural(hidden, "{count} line without a change", "{count} lines without a change")}\n`}</span>
       <span data-kind={kind}>{shown(lines.slice(lines.length - after))}</span>
     </>
   );
-}
-
-function lineCount(count: number): string {
-  return `${count} ${count === 1 ? "line" : "lines"}`;
 }

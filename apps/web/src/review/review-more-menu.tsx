@@ -3,6 +3,8 @@ import {MoreHorizontalIcon} from "@hugeicons/core-free-icons";
 import {HugeiconsIcon, type IconSvgElement} from "@hugeicons/react";
 import {createContext, type MouseEvent, type ReactNode, type Ref, useContext} from "react";
 
+import {t} from "@/language/language";
+
 import {ReviewHint} from "./review-hint.tsx";
 
 const CloseMenu = createContext<() => void>(() => undefined);
@@ -18,14 +20,14 @@ export function ReviewMoreMenu({children, onOpenChange, open, side, triggerClass
 }) {
   return (
     <Popover.Root onOpenChange={onOpenChange} open={open}>
-      <ReviewHint hint="More options">
-        <Popover.Trigger aria-label="More" className={triggerClassName} ref={triggerRef}>
+      <ReviewHint hint={t("More options")}>
+        <Popover.Trigger aria-label={t("More")} className={triggerClassName} ref={triggerRef}>
           <HugeiconsIcon aria-hidden="true" icon={MoreHorizontalIcon} strokeWidth={1.8} />
         </Popover.Trigger>
       </ReviewHint>
       <Popover.Portal>
         <Popover.Positioner align="end" className="as-focus-options" side={side} sideOffset={10}>
-          <Popover.Popup aria-label="Viewer options" className="as-focus-options__menu">
+          <Popover.Popup aria-label={t("Viewer options")} className="as-focus-options__menu">
             <CloseMenu value={() => onOpenChange(false)}>{children}</CloseMenu>
           </Popover.Popup>
         </Popover.Positioner>
