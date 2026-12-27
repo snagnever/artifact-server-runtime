@@ -45,6 +45,8 @@ pnpm verify:iteration
 
 This command requires Docker. Report each test that you cannot run and explain why.
 
+GitHub Actions runs the checks on Linux only. Run `pnpm check` on macOS too, or say in the pull request that you did not run it.
+
 ## Open a pull request
 
 Keep each pull request focused on one change. Include:
