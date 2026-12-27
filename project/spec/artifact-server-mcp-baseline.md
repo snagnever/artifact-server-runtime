@@ -324,7 +324,7 @@ Start with a small, explicit tool surface:
 | `artifact_guide` | Return one short guide for the author of a page, or the list of guides, with the design systems of the projects. |
 | `palette_check` | Calculate the contrast and the difference of up to 12 colors on one background. |
 | `artifact_list` | Find artifacts the current principal may access, by name, description, tag, folder, or pin. |
-| `artifact_get` | Read artifact metadata, the current immutable version, its complete manifest, the link of the artifact, the errors of its page in Review, its runtime declaration, and its use of the document quota. |
+| `artifact_get` | Read artifact metadata, the current immutable version, its complete manifest, the link of the artifact, the errors of its page in Review, its runtime declaration, its use of the document quota, and a summary of its private generator. |
 | `artifact_open` | Return the link of the artifact, or the exact Review link when the call names a version, and the raw content link. The client opens them on the user's computer and prefers Review for human handoff. |
 | `artifact_create_upload` | Create an expiring upload handle, a direct-upload plan, and an upload grant for its file uploads. |
 | `artifact_commit_upload` | Verify the manifest and publish an immutable version. Return the link of the artifact for the user, plus the raw link. |
@@ -332,6 +332,9 @@ Start with a small, explicit tool surface:
 | `artifact_edit_text` | Change exact passages of one text file of the current version and publish the result as a new version. |
 | `artifact_read_file` | Read one file of one version in bounded parts, as text or as base64. |
 | `artifact_copy_files` | Copy stored files from one version to a new version of another artifact, without a transfer of the bytes through MCP. |
+| `artifact_generator_save` | Check and save the private files that create the page again, for the current version. |
+| `artifact_generator_get`, `artifact_generator_read_file` | Read the list of these files with their authors, or one file in bounded parts. The caller must be able to edit the artifact. |
+| `artifact_generator_delete` | Delete these files for all versions. |
 | `artifact_set_visibility` | Change between account-required and public-link access when permitted. A public link opens only the current version. Warn that public copies cannot be recalled and perform the configured CDN purge when returning to account-required. |
 | `artifact_set_tags` | Replace the artifact's normalized tag set without changing its saved files. |
 | `folder_list`, `folder_create`, `folder_rename`, `folder_delete` | List and change the folders of a project. A folder has no access rule, and its deletion deletes no artifact. |

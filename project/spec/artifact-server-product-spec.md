@@ -378,6 +378,10 @@ artifact_publish_text
 artifact_edit_text
 artifact_read_file
 artifact_copy_files
+artifact_generator_save
+artifact_generator_get
+artifact_generator_read_file
+artifact_generator_delete
 artifact_set_visibility
 artifact_set_tags
 artifact_set_folder

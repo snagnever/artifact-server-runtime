@@ -5,6 +5,7 @@ import {parseManifest} from "../../src/application/parse-manifest.js";
 import type {FolderNameOutcome} from "../../src/core/artifact-library.js";
 import type {HashedRuntimeDeclaration} from "../../src/core/artifact-runtime.js";
 import type {RestrictedArtifactScope} from "../../src/core/ports.js";
+import type {GeneratorContent} from "../../src/core/generator.js";
 import type {PageError} from "../../src/core/page-report.js";
 import {artifactActionKinds} from "../../src/core/model.js";
 import {ArtifactDataFixture, browserPerson} from "./artifact-data.js";
@@ -340,6 +341,58 @@ export function defineArtifactLibraryContract({name, openStorage}: {
       expect(await fixture.storage.rows("SELECT artifact_id FROM artifact_page_reports"))
         .toEqual([]);
       expect(await save([error])).toBe(false);
+    });
+
+    test("a version has one generator, a later version uses it, and a delete removes all", async () => {
+      const {library} = connections[0];
+      const {currentVersionId: firstVersionId} = fixture.artifact;
+      const content: GeneratorContent = {
+        command: "python build.py",
+        entryPath: "build.py",
+        files: [{
+          mediaType: "text/plain; charset=utf-8",
+          path: "build.py",
+          savedBy: {name: "Library owner", principalId: owner.id},
+          sha256: "a".repeat(64),
+          size: 12,
+        }],
+        savedAt: now,
+        warnings: [{kind: "private_path", line: 3, path: "build.py"}],
+      };
+      const save = (versionId: string, change: Partial<GeneratorContent> = {}) =>
+        library.saveGenerator({...content, ...change, artifactId, projectId, versionId});
+      const find = (versionId: string) =>
+        connections[1].library.findGenerator(artifactId, versionId);
+
+      expect(await find(firstVersionId)).toBeNull();
+      expect(await save("ver_other")).toBe(false);
+      expect(await save(firstVersionId)).toBe(true);
+      expect(await save(firstVersionId, {command: null})).toBe(true);
+      const first = {
+        ...content,
+        command: null,
+        versionId: firstVersionId,
+        versionNumber: 1,
+      };
+      expect(await find(firstVersionId)).toEqual(first);
+      expect(await find("ver_other")).toBeNull();
+
+      const {currentVersionId: secondVersionId} = await fixture.publishVersion(owner);
+      expect(await find(secondVersionId)).toEqual(first);
+      expect(await save(firstVersionId)).toBe(false);
+      expect(await save(secondVersionId, {warnings: []})).toBe(true);
+      expect(await find(secondVersionId)).toMatchObject({versionNumber: 2, warnings: []});
+      expect(await find(firstVersionId)).toEqual(first);
+
+      expect(await library.deleteGenerators("prj_other", artifactId)).toBe(0);
+      expect(await library.deleteGenerators(projectId, artifactId)).toBe(2);
+      expect(await find(secondVersionId)).toBeNull();
+
+      expect(await save(secondVersionId)).toBe(true);
+      await fixture.deleteArtifact(owner, secondVersionId);
+      expect(await fixture.storage.rows("SELECT artifact_id FROM artifact_generators"))
+        .toEqual([]);
+      expect(await save(secondVersionId)).toBe(false);
     });
 
     test("a project has one design system, and only readers of the artifact find it", async () => {

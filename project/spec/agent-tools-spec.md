@@ -98,6 +98,65 @@ The new version copies the manifest of the current version and replaces one entr
 - The server uses the stored bytes again. The bytes do not travel through MCP.
 - The source does not change.
 
+## Generator of a page
+
+A script often creates a page from data. Without the script, another agent cannot create the page again. The generator is the script with the data files and images that it needs. It is in a private area of the artifact, apart from the files of the page. See [decision 0047](./decisions/0047-private-generator-of-a-page.md).
+
+| Tool | Use |
+| --- | --- |
+| `artifact_generator_save` | Save the files for the current version. |
+| `artifact_generator_get` | Read the list of the files, the command, the authors, and the fingerprints. |
+| `artifact_generator_read_file` | Read one file in bounded parts, as `artifact_read_file` does. |
+| `artifact_generator_delete` | Delete the generators of all versions. |
+
+The HTTP routes are `GET`, `PUT`, and `DELETE /api/v1/artifacts/:artifactId/generator`, and `GET .../generator/content`. The commands are `artifactserver generator save`, `get`, and `delete`.
+
+### Versions
+
+- A save names `expectedCurrentVersionId` and belongs to that version. A second save for the same version replaces the first one. A save sets a state and needs no idempotency key.
+- A version without its own generator uses the generator of the latest version before it. A new version, an edit, and a restore therefore keep the generator without a copy.
+- `savedForThisVersion` is `false` when the generator belongs to an earlier version. The page can then have changes that the generator does not make. The server does not compare the result of a generator with the page.
+- With `keepOtherFiles: true`, a save keeps each file that it does not name. It also keeps the entry file and the command, unless the call sends others. The default is `false`.
+
+### Access
+
+- A caller must see the artifact, read it, and have the right to publish a version of it. On a shared server, each member can publish a version of an artifact that is not `restricted`, so each member can read its generator.
+- A public link, a version download, the content origin, a copy from a template, and the Git history never have the files. A public link gives `404` for them.
+- `artifact_get` returns a summary in `generator`. It is `null` for a caller that cannot read the files.
+- HTTP returns a file as JSON, so a browser does not run it at the address of Review.
+
+### Checks of a save
+
+The server checks all files before it stores one. If one check fails, the call saves nothing. The error names each file, the line, and the kind of problem. It never repeats the secret.
+
+| Check | Result |
+| --- | --- |
+| A hidden file or folder, such as `.env` or `.ssh` | `FILE_REFUSED` |
+| A type that is not source code, text data, or a PNG, JPEG, GIF, or WebP image | `FILE_REFUSED` |
+| An image whose first bytes do not agree with its name, or text that is not UTF-8 | `FILE_REFUSED` |
+| A private key, a known form of an access key, or an address with a password, in a file or in the command | `FILE_REFUSED` |
+| A text file of more than 1 MiB, an image of more than 5 MiB, or more than 10 MiB in total | `FILE_TOO_LARGE` |
+| More than 50 files, or an entry file that is not a text file of the generator | `INVALID_INPUT` |
+| A folder of a person, such as `/Users/ana`, or a possible credential | A warning with the file and the line |
+
+- The known forms are those of AWS, GitHub, GitLab, Slack, Anthropic, OpenAI, Google, Stripe, npm, PyPI, and Artifact Server.
+- The checks find secrets of a known form. They do not find each secret, and they do not prove that a script is safe. The server does not search in the pixels or the metadata of an image.
+- The CLI applies the same checks before it sends a byte. The bytes of an upload that the server refuses stay in the staging area until the upload expires, after one hour.
+
+### Execution
+
+- The server never runs a file of a generator.
+- Each file has the name and the ID of the account that saved it, and its SHA-256 fingerprint. A file with the same path and the same bytes keeps its first account.
+- `artifact_generator_get` and `artifact_generator_read_file` have a `notice`. It tells the agent to read each file before it runs it. If another account saved a file, the notice tells the agent to ask the user first.
+
+### Images
+
+MCP accepts no base64. An agent sends an image, or a file on disk, with `artifact_create_upload` and gives the `uploadId` to `artifact_generator_save`. The upload stays open, so a corrected save can use it again. `artifact_generator_read_file` returns an image as base64 in bounded parts, as `artifact_read_file` does.
+
+### Deletion
+
+`artifact_generator_delete` and the deletion of the artifact remove the records of the files. No operation returns the files after that. The blob store has no deletion, so the bytes stay in the storage of the installation. After a leak, the owner must change the secret.
+
 ## Library
 
 `artifact_list` accepts three more filters: `query`, `folderId`, and `pinned`. `query` finds a part of the artifact name. It also finds a complete tag, as the project search in the browser does. It uses the same normalization, and it runs before pagination. A cursor belongs to its filters, and the server refuses it for another list with `INVALID_INPUT`.
@@ -252,5 +311,7 @@ The colors in the guides `themes` and `charts` must pass this check. A test read
 | `AGT-013` | Give an agent a design language and a base style sheet. | After the plan |
 | `AGT-014` | Ask an agent to look at the page before it gives the link. | After the plan |
 | `AGT-015` | Keep the other files of a page in an upload, and publish source code as text. | After the plan |
+| `AGT-016` | Keep the generator of a page in a private area of its artifact. | After the plan |
+| `AGT-017` | Check the files and the images of a generator before the server stores them. | After the plan |
 
 `artifact_capabilities` lists a tool only after its pull request adds it. An agent then does not plan with a tool that the server does not have.
