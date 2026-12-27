@@ -1023,6 +1023,9 @@ export function createHttpApp(
       capabilities: current.capabilities,
       id: current.artifact.id,
       name: current.artifact.name,
+      opensAsOwner:
+        dependencies.browserAccess.mode === browserAccessModes.localOwner
+        && arrivesDirectlyOnLoopback(context),
       pageUrl: versionBrowserUrl(
         responseApplicationUrl(context, dependencies),
         dependencies.contentDomain,
@@ -3651,6 +3654,18 @@ function requireBrowserMutationSecurity(
   }
 }
 
+/** Whether a request names a loopback host and no proxy says that it forwarded it. */
+function arrivesDirectlyOnLoopback(context: Context<HttpEnvironment>): boolean {
+  return isLoopbackHostname(new URL(context.req.url).hostname)
+    && [
+      "forwarded",
+      "x-forwarded-for",
+      "x-forwarded-host",
+      "x-forwarded-proto",
+      "x-real-ip",
+    ].every((name) => context.req.header(name) === undefined);
+}
+
 function requireLocalOwnerExchangeBoundary(
   context: Context<HttpEnvironment>,
   dependencies: HttpAppDependencies,
@@ -3666,20 +3681,12 @@ function requireLocalOwnerExchangeBoundary(
       proxyCredential,
       Redacted.value(configuredProxyCredential),
     );
-  const hasForwardedIdentity = [
-    "forwarded",
-    "x-forwarded-for",
-    "x-forwarded-host",
-    "x-forwarded-proto",
-    "x-real-ip",
-  ].some((name) => context.req.header(name) !== undefined);
   const fetchMode = context.req.header("sec-fetch-mode");
   if (
-    !isLoopbackHostname(requestUrl.hostname)
+    !arrivesDirectlyOnLoopback(context)
     || context.req.header("origin") !== requestUrl.origin
     || context.req.header("sec-fetch-site") !== "same-origin"
     || (fetchMode !== "cors" && fetchMode !== "same-origin")
-    || hasForwardedIdentity
     || (proxyCredential !== undefined && !validDevelopmentProxy)
   ) {
     throw new AuthorizationDenied({

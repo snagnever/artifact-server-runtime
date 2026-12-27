@@ -323,6 +323,7 @@ Each version origin and preview lease delivers a stylesheet at `/.artifactserver
 - `list`, `query`, and `get` work for `public` collections. `whoami` returns `{visitorId: null, manager: false}`. Each other operation, and each other declared collection, fails with `access_denied`.
 - The viewer sends no cookie. A signed-in person is anonymous there, so the viewer needs no consent.
 - A part needs a sign-in if the viewer refuses it: a personal area, a collection that members or authors can write, a collection without `read` `public`, or a capability that works only in Review. The viewer then shows a link to the current version in Review.
+- On a local-owner server, Review gives each person on the computer of the server the session of the owner, without a sign-in. The text next to the link says so. `opensAsOwner` in the answer of `GET /api/v1/public/artifacts/:artifactId` is `true` only if the server is in local-owner mode, the request names a loopback host, and the request has no forwarded header.
 - `/review/:artifactId` opens Review, not the viewer, if the browser has a valid session, a part needs a sign-in, and no collection is `public`. The viewer would have no document for the page. `/view/:artifactId` always opens the viewer.
 - The viewer keeps no copy after the artifact stops being public. An open page then gets `unavailable` for each request.
 
