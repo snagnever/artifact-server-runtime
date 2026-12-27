@@ -408,6 +408,7 @@ function ArtifactReview({
   const [homeOpen, setHomeOpen] = useState(false);
   const openedForSelection = useRef(false);
   const focusCommentsButtonRef = useRef<HTMLButtonElement>(null);
+  const focusOptionsButtonRef = useRef<HTMLButtonElement>(null);
   const focusControlsRestoreRef = useRef<HTMLButtonElement>(null);
   const activePath = selectedPath ?? selectedVersion?.manifest.entryPath ?? null;
   const editor = useSelectionEditor(
@@ -457,6 +458,20 @@ function ArtifactReview({
     versionId: selectedVersionId,
   });
   const pageData = usePageData(projectId, selectedArtifactId);
+  const pageAnswered = pageData.runtime?.consent === "granted"
+    || pageData.runtime?.consent === "refused";
+  const {reopened: pageQuestionReopened} = pageData;
+  useEffect(() => {
+    if (!pageQuestionReopened) return undefined;
+    return () => {
+      // The closed question had the focus. Give it back to the menu button.
+      window.requestAnimationFrame(() => {
+        if (document.activeElement === document.body) {
+          focusOptionsButtonRef.current?.focus({preventScroll: true});
+        }
+      });
+    };
+  }, [pageQuestionReopened]);
   const applicationWindow = useApplicationWindow(inApplication ? details?.artifact ?? null : null);
   const [shareRequest, setShareRequest] = useState<ShareRequest | null>(null);
   const clearShareRequest = useCallback(() => setShareRequest(null), []);
@@ -1575,7 +1590,11 @@ function ArtifactReview({
                     </button>
                   )}
                   <Popover.Root open={focusOptionsOpen} onOpenChange={setFocusOptionsOpen}>
-                    <Popover.Trigger aria-label="More" className="as-button as-focus-controls__more">
+                    <Popover.Trigger
+                      aria-label="More"
+                      className="as-button as-focus-controls__more"
+                      ref={focusOptionsButtonRef}
+                    >
                       <HugeiconsIcon aria-hidden="true" icon={MoreHorizontalIcon} strokeWidth={1.8} />
                     </Popover.Trigger>
                     <Popover.Portal>
@@ -1603,6 +1622,17 @@ function ArtifactReview({
                             View files
                           </button>}
                           <ReviewDownloadControl className="as-focus-options__download" download={download} />
+                          {previewKind === "html" && pageAnswered ? (
+                            <button
+                              onClick={() => {
+                                setFocusOptionsOpen(false);
+                                pageData.reopenQuestion();
+                              }}
+                              type="button"
+                            >
+                              Page permission
+                            </button>
+                          ) : null}
                           {inApplication ? (
                             <button
                               onClick={() => {
