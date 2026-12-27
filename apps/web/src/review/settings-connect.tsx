@@ -39,14 +39,14 @@ function addressSteps(name: string): AiApp["remote"] {
   ];
 }
 
-const desktopConfiguration = JSON.stringify({
-  mcpServers: {
+const desktopConfiguration = `{
+  "mcpServers": {
     "artifact-server": {
-      args: ["/absolute/path/to/artifactserver", "mcp"],
-      command: "/absolute/path/to/node",
-    },
-  },
-}, null, 2);
+      "command": "/absolute/path/to/node",
+      "args": ["/absolute/path/to/artifactserver", "mcp"]
+    }
+  }
+}`;
 
 const apps: readonly AiApp[] = [
   {
@@ -66,7 +66,7 @@ const apps: readonly AiApp[] = [
       },
       {
         copy: {label: "Claude Desktop configuration", value: desktopConfiguration},
-        text: "Add this text to the file. Replace the two paths with the paths from step 1:",
+        text: "Put this text in the file, and replace the two paths with the paths from step 1. If the file has other servers, add only the part of artifact-server:",
       },
       {text: "Quit Claude Desktop completely, and open it again."},
     ],
