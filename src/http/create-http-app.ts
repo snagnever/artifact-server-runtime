@@ -870,6 +870,10 @@ export function createHttpApp(
       if (requestUrl.pathname === pageRuntimePath && isReadMethod(context.req.method)) {
         return serveWebAsset(context, dependencies, "/page-runtime.js", "page-runtime");
       }
+      const fontFile = pageFontPathPattern.exec(requestUrl.pathname)?.[1];
+      if (fontFile !== undefined && isReadMethod(context.req.method)) {
+        return serveWebAsset(context, dependencies, `/page-fonts/${fontFile}`, "page-font");
+      }
       const fileId = requestedFileId(requestUrl.pathname);
       if (
         fileId !== null && isReadMethod(context.req.method) &&
@@ -5167,6 +5171,9 @@ function publicViewerContentSecurityPolicy(
 /** Where every content host delivers the script that connects a page. */
 const pageRuntimePath = "/.artifactserver/runtime.js";
 
+/** Where every content host delivers the fonts of the server and their stylesheet. */
+const pageFontPathPattern = /^\/\.artifactserver\/fonts\/([a-z0-9-]+\.(?:css|txt|woff2))$/u;
+
 function isReadMethod(method: string): boolean {
   return method === "GET" || method === "HEAD";
 }
@@ -5179,6 +5186,7 @@ const applicationContentSecurityPolicy =
 
 type WebAssetKind =
   | "application-shell"
+  | "page-font"
   | "page-runtime"
   | "public-file"
   | "public-viewer"
@@ -5209,9 +5217,9 @@ async function serveWebAsset(
     // this public renderer as ES modules, which browsers fetch with CORS.
     headers.set("Access-Control-Allow-Origin", "*");
   }
-  if (kind === "page-runtime") {
-    // A page in Review has an opaque origin, and it can load the script with a
-    // `crossorigin` attribute.
+  if (kind === "page-runtime" || kind === "page-font") {
+    // A page in Review has an opaque origin. It loads each font with CORS, and
+    // it can load the script with a `crossorigin` attribute.
     headers.set("Access-Control-Allow-Origin", "*");
     headers.set("Cross-Origin-Resource-Policy", "cross-origin");
   }
