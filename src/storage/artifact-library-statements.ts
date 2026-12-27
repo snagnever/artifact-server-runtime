@@ -12,6 +12,7 @@ import {
 } from "./artifact-library-row.js";
 import {createSqliteArtifactTemplateRepository} from "./artifact-template-statements.js";
 import {createSqliteDesignSystemRepository} from "./design-system-statements.js";
+import {createSqliteGeneratorRepository} from "./generator-statements.js";
 import {createSqlitePageReportRepository} from "./page-report-statements.js";
 import {restrictedScopeParameters} from "./restricted-access-storage.js";
 import {readableArtifact, type SqliteBatch, statement} from "./sqlite-statement.js";
@@ -42,7 +43,8 @@ const foldersWithIdOrName = (
   );
 
 /**
- * Store folders, pins, templates, page reports, and design systems in SQLite, or in D1.
+ * Store folders, pins, templates, page reports, design systems, and generators in SQLite,
+ * or in D1.
  *
  * D1 has no transaction that spans a read and a later write. Each change is
  * therefore one batch, and its conditions are in the statements.
@@ -67,6 +69,7 @@ export function createSqliteArtifactLibraryRepository(
     ...createSqliteArtifactTemplateRepository(batch),
     ...createSqlitePageReportRepository(batch),
     ...createSqliteDesignSystemRepository(batch),
+    ...createSqliteGeneratorRepository(batch),
 
     createFolder: async ({author, folder, maximumFolders, nameKey}) => {
       const [, , rows] = await batch([

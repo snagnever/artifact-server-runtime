@@ -56,6 +56,31 @@ artifactserver publish ./index.html \
 
 The entry file and the routing mode stay the same, so the option does not work with `--entry` and `--routing`.
 
+## Keep the script that creates a page
+
+Save a script, or a directory with the script, its data, and its images, in a private area of the artifact:
+
+```sh
+artifactserver generator save art_example ./generator \
+  --expected-version ver_example \
+  --entry build.py \
+  --run "python build.py --out index.html"
+```
+
+- Only people who can edit the artifact read the files. A public link never shows them.
+- The command stops before it sends a byte if it finds a known form of a password or a key, a hidden file, or another file type. It prints a warning for a private path such as `/Users/ana`.
+- `--entry` is optional if the directory has only one text file.
+- `--keep-other-files` keeps the saved files that the directory does not have.
+
+Get the files in a new directory, or delete them for all versions:
+
+```sh
+artifactserver generator get art_example --output ./generator
+artifactserver generator delete art_example
+```
+
+`generator get` never runs a file. Without `--output`, it prints only the list with the author and the fingerprint of each file. Read a script before you run it.
+
 ## Import documents
 
 An artifact with a [runtime declaration](./page-data.md) stores JSON documents. Import a directory of `.json` files into one shared collection:

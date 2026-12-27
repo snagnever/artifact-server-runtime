@@ -5684,6 +5684,34 @@ requirements:
     depends_on: [AGT-001, AGT-002, AGT-003]
     evidence: []
 
+  - id: AGT-016
+    kind: behavior
+    behavior: The script that creates a page stays in a private area of the artifact, and only a person or an agent that can edit the artifact reads it.
+    owner: publishing
+    source: {file: agent-tools-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: AGT-016-B, description: "An agent saves a script with its data and its command, a later version keeps it and says that it belongs to an earlier version, the agent of another editor reads it with a notice about its author, and a delete removes it from all versions."}
+      failure: {id: AGT-016-F, description: "A visitor of a public link, a key without the right to publish, and a person without access get no file; the page, its manifest, and a copy from a template do not have the script; a stale expected version saves nothing."}
+    deployments: *all
+    status: implementing
+    proof_gap: AGT-016-B and AGT-016-F pass on a local installation with SQLite. The shared storage contract runs on SQLite, Postgres, and the local D1. A save and a read also pass with two processes on Postgres and S3, and on the local D1 and R2. Live deployments have no evidence.
+    depends_on: [AGT-001, AGT-003, AGT-015]
+    evidence: []
+
+  - id: AGT-017
+    kind: behavior
+    behavior: The server checks each file and image of a generator before it stores one, and it refuses secrets, other file types, and files that are too large.
+    owner: publishing
+    source: {file: agent-tools-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: AGT-017-B, description: "A script with an image arrives in an upload and from the CLI, a private path gives a warning with its line, and an agent and the CLI get the same bytes back."}
+      failure: {id: AGT-017-F, description: "A key in a file or in the command, a hidden file, another file type, a false image, a large file, and the upload of another person are refused; the error does not repeat the key, and nothing is saved."}
+    deployments: *all
+    status: implementing
+    proof_gap: AGT-017-B and AGT-017-F pass on a local installation with SQLite, over MCP, HTTP, and the CLI. The checks do not find each secret and do not prove that a script is safe. Live deployments have no evidence.
+    depends_on: [AGT-016]
+    evidence: []
+
   - id: RTM-008
     kind: behavior
     behavior: A query filters, sorts, and pages the documents of one collection with the same result on SQLite, Postgres, and D1.

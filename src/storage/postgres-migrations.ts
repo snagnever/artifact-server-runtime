@@ -9,6 +9,7 @@ import {
   pageSearchDescriptionStatement,
 } from "./page-description-schema.js";
 import {postgresDesignSystemTableStatement} from "./design-system-schema.js";
+import {postgresGeneratorTableStatement} from "./generator-schema.js";
 import {postgresPageReportTableStatement} from "./page-report-schema.js";
 import {postgresPageQuestionTableStatements} from
   "./postgres-page-question-repository.js";
@@ -1184,6 +1185,12 @@ const addDesignSystems = Effect.gen(function*() {
   yield* sql.unsafe(postgresDesignSystemTableStatement);
 });
 
+/** Add the files that create a page again, which only its editors can read. */
+const addGenerators = Effect.gen(function*() {
+  const sql = yield* SqlClient;
+  yield* sql.unsafe(postgresGeneratorTableStatement);
+});
+
 const migrationLoader = Migrator.fromRecord({
   "0001_initial_shared_schema": initialSchema,
   "0002_project_scoped_artifacts": addProjectScope,
@@ -1219,10 +1226,11 @@ const migrationLoader = Migrator.fromRecord({
   "0032_page_reports": addPageReports,
   "0033_page_descriptions": addPageDescriptions,
   "0034_design_systems": addDesignSystems,
+  "0035_generators": addGenerators,
 });
 
 /** Schema revision required by this Artifact Server build. */
-export const requiredPostgresSchemaVersion = 34;
+export const requiredPostgresSchemaVersion = 35;
 
 /** Migration compatibility observed without changing Postgres. */
 export interface PostgresMigrationStatus {
@@ -1379,6 +1387,9 @@ export const readPostgresMigrationStatus = Effect.gen(function*() {
   }, {
     migration_id: 34,
     name: "design_systems",
+  }, {
+    migration_id: 35,
+    name: "generators",
   }] as const;
   const observedRequiredHistory = rows.filter(
     (row) => row.migration_id <= requiredPostgresSchemaVersion,
