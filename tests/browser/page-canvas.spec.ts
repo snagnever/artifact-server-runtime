@@ -3,6 +3,7 @@ import {z} from "zod";
 
 import {
   type BrowserFixture,
+  chooseTheme,
   startBrowserFixture,
   stopBrowserFixture,
 } from "./browser-fixture.js";
@@ -13,6 +14,10 @@ const plainPage = htmlPage("index.html", "<head><title>Plain</title></head><p>Pl
 const bothSchemesPage = htmlPage("index.html", `
   <head><title>Both</title><style>:root { color-scheme: light dark; }</style></head>
   <p>Text of both schemes</p>`);
+
+const metaPage = htmlPage("index.html", `
+  <head><title>Meta</title><meta name="color-scheme" content="light dark"></head>
+  <p>Schemes of the meta element</p>`);
 
 const darkPage = htmlPage("index.html", `
   <head><title>Dark</title><style>:root { color-scheme: dark; }</style></head>
@@ -25,7 +30,7 @@ test.describe("The background of a page in Review", () => {
   let pages: PageDataFixture;
 
   test.beforeEach(async ({browser}) => {
-    fixture = await startBrowserFixture(browser);
+    fixture = await startBrowserFixture(browser, {colorScheme: "light"});
     pages = await PageDataFixture.start(fixture);
   });
 
@@ -51,16 +56,18 @@ test.describe("The background of a page in Review", () => {
     }
   }
 
-  test("a page without a background is white in the dark theme, and a dark page stays dark", async () => {
-    const [plain, both, dark] = [
+  test("a page without a background is white in the dark theme, and a page with a dark scheme is dark", async () => {
+    const [plain, both, meta, dark] = [
       await pages.publish([plainPage]),
       await pages.publish([bothSchemesPage]),
+      await pages.publish([metaPage]),
       await pages.publish([darkPage]),
     ];
     const text = previewOf(fixture.page).locator("p");
 
     await pages.open(plain);
     await expect(text).toHaveText("Plain text");
+    await chooseTheme(fixture.page, "Dark");
     expect(await fixture.page.evaluate(() =>
       getComputedStyle(document.documentElement).colorScheme
     )).toBe("dark");
@@ -68,7 +75,11 @@ test.describe("The background of a page in Review", () => {
 
     await pages.open(both);
     await expect(text).toHaveText("Text of both schemes");
-    expect(await brightnessOf(text)).toBe(255);
+    expect(await brightnessOf(text)).toBeLessThan(60);
+
+    await pages.open(meta);
+    await expect(text).toHaveText("Schemes of the meta element");
+    expect(await brightnessOf(text)).toBeLessThan(60);
 
     await pages.open(dark);
     await expect(text).toHaveText("Light text");

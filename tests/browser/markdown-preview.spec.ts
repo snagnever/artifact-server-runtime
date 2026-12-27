@@ -9,7 +9,7 @@ import {
   type PublishResponse,
 } from "../support/publishing.js";
 import {listThreadsOverApi} from "./comment-api.js";
-import {localLogin, startBrowserFixture, stopBrowserFixture, type BrowserFixture} from "./browser-fixture.js";
+import {chooseTheme, localLogin, startBrowserFixture, stopBrowserFixture, type BrowserFixture} from "./browser-fixture.js";
 
 function reviewUrl(fixture: BrowserFixture, publication: PublishResponse): string {
   return `${fixture.server.baseUrl}/review?project=prj_default&artifact=${publication.artifact.id}&version=${publication.version.id}`;
@@ -75,7 +75,7 @@ test.describe("Native Markdown review", () => {
       const response = await fixture.context.request.get(new URL(href, fixture.server.baseUrl).toString());
       expect(response.ok()).toBe(true);
       expect(await response.text()).toBe(richSource);
-      await fixture.page.getByRole("button", {name: "Use light theme"}).click();
+      await chooseTheme(fixture.page, "Light");
       await expect(fixture.page.getByRole("tab", {name: "Source", exact: true})).toHaveAttribute("aria-selected", "true");
       await fixture.page.getByRole("tab", {name: "Preview", exact: true}).click();
       await expect(document.getByRole("heading", {name: "Native document"})).toBeVisible();
@@ -163,7 +163,7 @@ test.describe("Native Markdown review", () => {
       await expect(document.locator("pre").filter({hasText: "<literal> & code"})).toBeVisible();
       const darkKeyword = await document.locator("pre.shiki span[style]").first().evaluate((node) => getComputedStyle(node).color);
       const darkDiagram = await visibleDiagrams.first().getAttribute("id");
-      await fixture.page.getByRole("button", {name: "Use light theme"}).click();
+      await chooseTheme(fixture.page, "Light");
       await expect.poll(() => document.locator("pre.shiki span[style]").first().evaluate((node) => getComputedStyle(node).color)).not.toBe(darkKeyword);
       await expect(visibleDiagrams).toHaveCount(1);
       expect(await visibleDiagrams.first().getAttribute("id")).not.toBe(darkDiagram);
@@ -256,7 +256,7 @@ test.describe("Native Markdown review", () => {
       const composer = fixture.page.getByRole("textbox", {name: "Comment on selection"});
       await expect(composer).toBeVisible();
       await composer.fill("Markdown anchored feedback");
-      await fixture.page.getByRole("button", {name: "Use light theme"}).click();
+      await chooseTheme(fixture.page, "Light");
       await expect.poll(() => document.locator("html").evaluate((node) => getComputedStyle(node).colorScheme)).toBe("light");
       await expect(composer).toHaveValue("Markdown anchored feedback");
       await fixture.page.getByRole("button", {name: "Post comment", exact: true}).click();
@@ -435,7 +435,7 @@ test.describe("Native Markdown review", () => {
       expect(await fixture.page.locator(".as-markdown-source code").textContent()).toBe(source);
       await fixture.page.getByRole("tab", {name: "Preview", exact: true}).click();
       await expect(document.getByRole("heading", {name: "Large document"})).toBeVisible();
-      await fixture.page.getByRole("button", {name: "Use light theme"}).click();
+      await chooseTheme(fixture.page, "Light");
       await expect.poll(() => document.locator("html").evaluate((node) => getComputedStyle(node).colorScheme)).toBe("light");
       await expect(document.locator("html")).toHaveAttribute("data-render-probe", "kept");
     } finally { await stopBrowserFixture(fixture); }

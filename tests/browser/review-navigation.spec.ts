@@ -1,7 +1,7 @@
 import {expect, test, type Page} from "@playwright/test";
 
 import {currentReviewLink, publishNew} from "../support/publishing.js";
-import {chooseInMore, startBrowserFixture, stopBrowserFixture} from "./browser-fixture.js";
+import {chooseInMore, chooseTheme, startBrowserFixture, stopBrowserFixture} from "./browser-fixture.js";
 import {createThreadOverApi} from "./comment-api.js";
 
 const pageHtml = `<!doctype html><html lang="en"><title>Inlet</title>
@@ -112,8 +112,7 @@ test("CMT-015-F: Review stays usable when the browser denies access to site pref
     await expect(separator).not.toHaveAttribute("aria-valuenow", original);
     await separator.press("Shift+Enter");
     await expect(separator).toHaveAttribute("aria-valuenow", original);
-    await page.getByRole("button", {name: "Use light theme"}).click();
-    await expect(page.getByRole("button", {name: "Use dark theme"})).toBeVisible();
+    await chooseTheme(page, "Light");
     await page.getByRole("button", {name: "Keyboard shortcuts"}).click();
     await page.getByRole("checkbox", {name: "Enable single-key shortcuts"}).uncheck();
     await page.keyboard.press("Escape");
@@ -307,7 +306,7 @@ test("CMT-015-B: viewer controls stay readable over black, white and patterned p
     };
     await page.emulateMedia({reducedMotion: "reduce"});
     await check("white", "white", 1440);
-    await page.getByRole("button", {name: "Use light theme"}).click();
+    await chooseTheme(page, "Light");
     await page.emulateMedia({reducedMotion: "no-preference"});
     await check("black", "black", 1280);
     await check("stripe", "repeating-linear-gradient(45deg,black 0 2px,white 2px 4px)", 1440);

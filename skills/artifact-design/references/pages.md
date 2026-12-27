@@ -35,6 +35,15 @@ Review shows the page in a frame without an origin. Do not depend on these funct
 
 A link to another page of the same version works, but only the first page has the runtime. Keep a page with data in one file.
 
+## Light and dark theme
+
+Give each page both themes, unless the user asks for one. In Review, the person chooses **Light**, **Dark**, or **Auto** (the theme of the device) for Review and for the page.
+
+- Define each color as a variable on `:root`, with `color-scheme: light dark`. Define the variables again in `@media (prefers-color-scheme: dark)`. The guides `kit` and `themes` have both sets.
+- Do not add a theme button or a `data-theme` attribute, because Review already has the choice.
+- Scripts take the colors from the variables. Draw a canvas again at the `change` event of `matchMedia("(prefers-color-scheme: dark)")`.
+- A page with only one theme keeps it in both choices. For such a page, set its background and text colors.
+
 ## Shared data
 
 A page can keep votes, answers, tasks, or notes on the server:

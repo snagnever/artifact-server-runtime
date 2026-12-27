@@ -269,10 +269,7 @@ test.describe("PRS-006 presence avatar", () => {
 
       expect(await browserStorage(page)).toEqual({
         indexedDatabaseNames: [],
-        localStorageKeys: [
-          "artifact-review-theme",
-          expect.stringMatching(/^dispatch-default:/u),
-        ],
+        localStorageKeys: [expect.stringMatching(/^dispatch-default:/u)],
         sessionStorageKeys: ["artifact-review-return-url"],
       });
     } finally {

@@ -11,6 +11,7 @@ import {
 import {commitStagedUpload, createStagedUpload, currentReviewLink, exactReviewLink, publishNew, publishVersion, type TestSiteFile, uploadEveryStagedFile} from "../support/publishing.js";
 import {
   chooseInMore,
+  chooseTheme,
   browserStorage,
   closeTopDialog,
   localLogin,
@@ -614,7 +615,7 @@ test.describe("Artifact Server frontend MVP", () => {
       const darkPopoverBackground = await themedCommentSurface.evaluate(
         (node) => getComputedStyle(node).backgroundColor,
       );
-      await fixture.page.getByRole("button", {name: "Use light theme"}).click();
+      await chooseTheme(fixture.page, "Light");
       await expect(fixture.page.locator("html")).toHaveAttribute("data-review-theme", "dawn");
       await expect(reviewFrame.locator("html")).toHaveClass(/\blight\b/u);
       await expect(themedCommentSurface).toBeVisible();
@@ -1495,7 +1496,7 @@ test.describe("Artifact Server frontend MVP", () => {
       expect((await fixture.page.locator("body").innerText()).includes(secretValue ?? "")).toBe(false);
       expect(await browserStorage(fixture.page)).toEqual({
         indexedDatabaseNames: [],
-        localStorageKeys: ["artifact-review-theme"],
+        localStorageKeys: [],
         sessionStorageKeys: ["artifact-review-return-url"],
       });
 

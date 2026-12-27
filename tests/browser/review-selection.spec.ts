@@ -3,7 +3,7 @@ import {expect, test} from "@playwright/test";
 
 import {MutableClock} from "../support/agent-dispatch.js";
 import {currentReviewLink, publishNew, publishVersion} from "../support/publishing.js";
-import {localLogin, startBrowserFixture, stopBrowserFixture} from "./browser-fixture.js";
+import {chooseTheme, localLogin, startBrowserFixture, stopBrowserFixture} from "./browser-fixture.js";
 import {createThreadOverApi, listThreadsOverApi} from "./comment-api.js";
 
 const sample = `<!doctype html><html lang="en">
@@ -246,8 +246,7 @@ test("CMT-015-B: tapping a lower illustration leaves the target above its phone 
       accessSetting: "account_required", reviewMode: "annotate", content: sample, idempotencyKey: "selection-phone-lower",
     });
     await page.goto(new URL("/review", body.links.review).href);
-    await page.getByRole("button", {name: "Use light theme"}).click();
-    await expect(page.getByRole("button", {name: "Use dark theme"})).toBeVisible();
+    await chooseTheme(page, "Light");
     await page.setViewportSize({width: 390, height: 844});
     await page.goto(body.links.review);
     const document = page.frameLocator(".as-artifact-frame").frameLocator("iframe");

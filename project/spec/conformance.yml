@@ -6019,3 +6019,17 @@ requirements:
     proof_gap: RTM-033-B and RTM-033-F pass against a local server, and the storage contract passes on SQLite, D1, and Postgres. Live deployments have no evidence.
     depends_on: [AGT-010]
     evidence: []
+
+  - id: RTM-035
+    kind: behavior
+    behavior: One choice of light, dark, or automatic theme applies to Review and to the page that it shows.
+    owner: artifact-runtime
+    source: {file: artifact-page-behavior-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: RTM-035-B, description: "A choice changes Review, each style of an open page, and the answer of matchMedia without a reload; it stays after a reload and after a change of the device, and Auto follows the device."}
+      failure: {id: RTM-035-F, description: "A page with one theme does not change, and an unknown stored value or the value that earlier versions stored without a choice gives the automatic theme."}
+    deployments: *all
+    status: implementing
+    proof_gap: RTM-035-B and RTM-035-F pass in Chromium against a local server. Other browsers and live deployments have no evidence.
+    depends_on: [CMT-022]
+    evidence: []

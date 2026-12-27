@@ -68,6 +68,8 @@ const themeTokensSchema = z.record(
   z.string().max(256),
 );
 
+const pageThemeSchema = z.enum(["auto", "dark", "light"]);
+
 const targetKeySchema = z.string().min(1).max(64);
 
 /** A page can suggest targets. The trusted shell alone supplies the file,
@@ -140,6 +142,8 @@ export const hostMessageSchema = z.discriminatedUnion("type", [
     isLight: z.boolean(),
     /** The frame relays the link clicks of this document. */
     linkRelay: z.boolean().optional(),
+    /** The theme that the page gets. */
+    pageTheme: pageThemeSchema,
     readOnly: z.boolean(),
     /** What the person typed in the earlier version of this page. */
     typedFields: typedFieldsSchema.optional(),
@@ -154,6 +158,7 @@ export const hostMessageSchema = z.discriminatedUnion("type", [
   }),
   z.object({
     isLight: z.boolean(),
+    pageTheme: pageThemeSchema,
     themeTokens: themeTokensSchema,
     type: z.literal("as-review-theme"),
     v: versionSchema,

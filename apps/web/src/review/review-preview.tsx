@@ -53,6 +53,7 @@ export function ReviewPreview({
   opening,
   pageActions,
   pageData,
+  pageTheme,
   pageReport,
   projectId,
   readOnly,
@@ -122,6 +123,7 @@ export function ReviewPreview({
     onSelectionChange,
     selectionRequest,
     onUnanchoredChange,
+    pageTheme,
     readOnly,
     selectedThreadId,
   };

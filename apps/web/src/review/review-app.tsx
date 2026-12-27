@@ -28,12 +28,10 @@ import {
   KeyboardIcon,
   LayoutLeftIcon,
   Link01Icon,
-  Moon02Icon,
   PanelRightIcon,
   RefreshIcon,
   SecurityLockIcon,
   Settings02Icon,
-  Sun03Icon,
   Tick02Icon,
 } from "@hugeicons/core-free-icons";
 import {HugeiconsIcon} from "@hugeicons/react";
@@ -96,10 +94,11 @@ import {usePageData} from "./use-page-data.ts";
 import {phoneScreen, useReviewPanels} from "./use-review-panels.ts";
 import {useReviewResizablePanel} from "./use-review-resizable-panel.ts";
 import {resolveArtifactEntry} from "./artifact-entry.ts";
+import {ThemeChoiceField, ThemeMenu} from "./review-theme-choice.tsx";
+import {useReviewTheme} from "./review-theme.ts";
 import {VersionNotice} from "./version-notice.tsx";
 import {useWebmcp, type WebmcpBindings} from "./webmcp.tsx";
 
-type ReviewTheme = "dawn" | "moon";
 type InspectorTab = "comments" | "details" | "files" | "history";
 const wideScreen = window.matchMedia("(min-width: 1360px)");
 
@@ -129,7 +128,6 @@ export function ReviewApp() {
     "loading" | "ready" | "unauthenticated"
   >("loading");
   const [error, setError] = useState<Error | null>(null);
-  const [theme, setTheme] = useState<ReviewTheme>(readInitialTheme);
 
   const bootstrap = useCallback(async (): Promise<void> => {
     if (bootstrapInFlightRef.current) return;
@@ -197,16 +195,6 @@ export function ReviewApp() {
     window.addEventListener("artifact-session-expired", expire);
     return () => window.removeEventListener("artifact-session-expired", expire);
   }, [bootstrap]);
-
-  useEffect(() => {
-    document.documentElement.dataset["reviewTheme"] = theme;
-    document.documentElement.classList.toggle("dark", theme === "moon");
-    try {
-      window.localStorage.setItem("artifact-review-theme", theme);
-    } catch {
-      // Keep the active theme in this tab when browser storage is unavailable.
-    }
-  }, [theme]);
 
   const createProject = useCallback(async (name: string): Promise<Project> => {
     const created = await api.createProject(name);
@@ -277,10 +265,8 @@ export function ReviewApp() {
     return (
       <ReviewSettings
         onProjectsChanged={loadProjects}
-        onThemeChange={() => setTheme((current) => current === "moon" ? "dawn" : "moon")}
         projects={projects}
         session={session}
-        theme={theme}
       />
     );
   }
@@ -302,10 +288,8 @@ export function ReviewApp() {
   return (
     <ArtifactReview
       onCreateProject={createProject}
-      onThemeChange={() => setTheme((current) => current === "moon" ? "dawn" : "moon")}
       projects={projects}
       session={session}
-      theme={theme}
     />
   );
 }
@@ -377,20 +361,17 @@ function isWritingInReview(): boolean {
 
 function ArtifactReview({
   onCreateProject,
-  onThemeChange,
   projects,
   session,
-  theme,
 }: {
   readonly onCreateProject: (name: string) => Promise<Project>;
-  readonly onThemeChange: () => void;
   readonly projects: readonly Project[];
   readonly session: Session;
-  readonly theme: ReviewTheme;
 }) {
   // An installed artifact has its own address and no way to another artifact.
   const [applicationArtifactId] = useState(readApplicationArtifactId);
   const inApplication = applicationArtifactId !== null;
+  const theme = useReviewTheme();
   const initialLocation = useMemo(() => {
     const location = readReviewLocation();
     return applicationArtifactId === null ? location : {
@@ -1671,12 +1652,7 @@ function ArtifactReview({
                   : ""}
             </span>
             <div className="as-catalog__footer-actions">
-              <IconButton
-                label={theme === "moon" ? "Use light theme" : "Use dark theme"}
-                onClick={onThemeChange}
-              >
-                <HugeiconsIcon icon={theme === "moon" ? Sun03Icon : Moon02Icon} strokeWidth={1.8} />
-              </IconButton>
+              <ThemeMenu />
               <button
                 aria-keyshortcuts={shortcuts.enabled ? "?" : undefined}
                 aria-label="Keyboard shortcuts"
@@ -1830,6 +1806,7 @@ function ArtifactReview({
                               All artifacts
                             </button>
                           )}
+                          <ThemeChoiceField />
                           <button onClick={hideFocusControls} type="button">Hide this bar</button>
                         </Popover.Popup>
                       </Popover.Positioner>
@@ -2025,7 +2002,8 @@ function ArtifactReview({
                 artifactId={selectedArtifactId}
                 artifactName={details?.artifact.name ?? selectedItem?.artifact.name ?? "Artifact"}
                 fragment={pageFragment}
-                isLight={theme === "dawn"}
+                isLight={!theme.dark}
+                pageTheme={theme.choice}
                 onOpenRawArtifact={() => void openRawArtifact()}
                 markdownSourceView={markdownSourceView}
                 onMarkdownSourceViewChange={setMarkdownSourceView}
@@ -2411,16 +2389,6 @@ function ReviewGate({
       </section>
     </main>
   );
-}
-
-function readInitialTheme(): ReviewTheme {
-  try {
-    return window.localStorage.getItem("artifact-review-theme") === "dawn"
-      ? "dawn"
-      : "moon";
-  } catch {
-    return "moon";
-  }
 }
 
 /** Name the browser tab after the open artifact and its project so Review tabs can be told apart. */

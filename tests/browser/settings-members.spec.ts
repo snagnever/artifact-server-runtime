@@ -1,7 +1,7 @@
 import {AxeBuilder} from "@axe-core/playwright";
 import {expect, test} from "@playwright/test";
 
-import {startBrowserFixture, stopBrowserFixture} from "./browser-fixture.js";
+import {chooseTheme, startBrowserFixture, stopBrowserFixture} from "./browser-fixture.js";
 
 test("ADM-003-B ADM-003-F: admitted identities stay distinct, searchable and editable on a narrow screen", async ({browser}) => {
   const fixture = await startBrowserFixture(browser, {hasTouch: true});
@@ -9,7 +9,7 @@ test("ADM-003-B ADM-003-F: admitted identities stay distinct, searchable and edi
   try {
     await page.setViewportSize({width: 320, height: 600});
     await page.goto(`${server.baseUrl}/review/settings/members`);
-    await page.getByRole("button", {name: "Use light theme"}).tap();
+    await chooseTheme(page, "Light");
     const viewer = page.getByRole("row").filter({hasText: "Local administrator"});
     await expect(viewer).toBeVisible();
     await expect(viewer.getByRole("combobox")).toHaveCount(0);
