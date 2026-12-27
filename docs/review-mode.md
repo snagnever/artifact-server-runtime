@@ -10,12 +10,16 @@ Open the link of an artifact, or select the artifact in the catalog. You see the
 
 - **Comment** starts a comment on a part of the page. The number next to it opens the discussion.
 - **Share** changes who can open the artifact and copies its link.
+- The half circle, sun, or moon changes the theme: **Auto**, **Light**, or **Dark**.
 - **More** has the download, the files, the version history, and **All artifacts**, which opens the catalog. If a page asked for your permission, **More** also has **Page permission**, where you can change your answer. **Hide this bar** leaves only a small button that shows the bar again.
+- Keep the pointer on a control for one second to read what it does.
 - **Theme** in **More** has **Light**, **Dark**, and **Auto**, which follows your device. The choice applies to Review and to the page, and stays in your browser. The catalog and Settings have the same choice. A page that its author made with only one theme does not change.
+
+In Review with its panels, the × in the header (**Back to full screen**) and the **Full screen** button in the corner of the page both open the page without the panels.
 
 To review the page:
 
-- Select **Comment**. Then select text or a page element. Check the excerpt, add another target if needed and select **Post comment**. A numbered marker opens its thread. Use **Add a comment** in the discussion for a note about the version as a whole.
+- Select **Comment**. Then select text or a page element. Check the excerpt, add another target if needed and select **Post comment**. The × next to a target removes it. If it is the only target, the editor closes and keeps your text for that target. A numbered marker opens its thread. Use **Add a comment** in the discussion for a note about the version as a whole.
 - Use **Cancel** on an unfinished reply to keep a local draft. Select **Resume reply** on that thread to continue. **Discard** removes the draft.
 - In **Files**, choose the file you want to preview. You can download that file or download the version as a ZIP when it contains several files.
 - In **History**, select **Versions** to compare two versions, or to copy the link of one version. Select **Activity** to see what happened. Opening an older version leaves the current release alone. **Make current** requires confirmation.

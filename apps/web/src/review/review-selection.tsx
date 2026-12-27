@@ -12,6 +12,7 @@ import {
 } from "@/components/comments/comment-drafts";
 import {maximumCommentBodyCharacters} from "@/components/comments/comment-limits";
 
+import {ReviewHint} from "./review-hint.tsx";
 import type {ReviewAnchor} from "@/review-frame/protocol";
 import type {ReviewCommentSession} from "./use-review-comments.ts";
 import type {PageSelection} from "./review-document-frame.tsx";
@@ -189,16 +190,20 @@ export function SelectionComposer({
                     {excerpt}
                   </button>
                 )}
-              {key === undefined || targets.length < 2 ? null : (
+              <ReviewHint hint="Remove from this comment">
                 <button
                   aria-label={`Remove target ${index + 1}`}
                   disabled={pending}
-                  onClick={() => selection.edit("remove", key)}
+                  onClick={() => {
+                    // A comment on a selection needs a target, so the last one closes the editor.
+                    if (key === undefined || targets.length < 2) close();
+                    else selection.edit("remove", key);
+                  }}
                   type="button"
                 >
                   <HugeiconsIcon aria-hidden="true" icon={Cancel01Icon} size={15} strokeWidth={1.8} />
                 </button>
-              )}
+              </ReviewHint>
             </li>
           );
         })}

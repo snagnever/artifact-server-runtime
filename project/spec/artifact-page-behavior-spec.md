@@ -121,7 +121,7 @@ The design system of a person is usually in a repository, and an agent in anothe
 
 ## The theme
 
-A person chooses **Light**, **Dark**, or **Auto** one time, for Review and for each page in it. The choice is in **More** in the full-screen view, in the footer of the catalog, and in the header of Settings. **Auto** is the default and follows the device. The choice stays in the browser of the person and changes the other open tabs of Review. The server does not receive it.
+A person chooses **Light**, **Dark**, or **Auto** one time, for Review and for each page in it. The choice is in **More** and in one icon of the bar in the full-screen view, in the footer of the catalog, and in the header of Settings. **Auto** is the default and follows the device. The choice stays in the browser of the person and changes the other open tabs of Review. The server does not receive it.
 
 A page reads its theme from `prefers-color-scheme`, and the browser always answers a sandboxed frame with the theme of the device. Thus, when the person chose the other theme, a script that runs before the code of the page changes the answer:
 

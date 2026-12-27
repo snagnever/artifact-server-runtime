@@ -3,7 +3,6 @@ import {
   ArrowLeft01Icon,
   ArrowRight01Icon,
   Cancel01Icon,
-  Share01Icon,
 } from "@hugeicons/core-free-icons";
 import {HugeiconsIcon} from "@hugeicons/react";
 import {Popover} from "@base-ui/react/popover";
@@ -12,6 +11,8 @@ import {useCallback, useEffect, useId, useRef, useState} from "react";
 import type {ArtifactDetails, ArtifactVersion, Principal, ReviewMode} from "@/api/client";
 import {CopyField} from "./copy-field.tsx";
 import {ShareAccess} from "./review-share-access.tsx";
+import {ReviewHint} from "./review-hint.tsx";
+import {ShareIcon} from "./review-icons.tsx";
 import {applicationHref, artifactLink, exactReviewLink} from "./review-routes.ts";
 import {AgentReview} from "./review-share-agent.tsx";
 
@@ -97,21 +98,23 @@ export function ReviewShareControl({
 
   return (
     <Popover.Root modal open={open} onOpenChange={updateOpen}>
-      <Popover.Trigger
-        render={(
-          <button
-            aria-label="Share"
-            aria-hidden={concealed}
-            className={concealed ? "as-share-anchor" : triggerClassName}
-            disabled={details === null || selectedVersion === null}
-            tabIndex={concealed ? -1 : undefined}
-            type="button"
-          />
-        )}
-      >
-        <HugeiconsIcon aria-hidden="true" icon={Share01Icon} strokeWidth={1.8} />
-        <span className="as-button__label">Share</span>
-      </Popover.Trigger>
+      <ReviewHint hint="Copy the link, or change who can open it">
+        <Popover.Trigger
+          render={(
+            <button
+              aria-label="Share"
+              aria-hidden={concealed}
+              className={concealed ? "as-share-anchor" : triggerClassName}
+              disabled={details === null || selectedVersion === null}
+              tabIndex={concealed ? -1 : undefined}
+              type="button"
+            />
+          )}
+        >
+          <ShareIcon />
+          <span className="as-button__label">Share</span>
+        </Popover.Trigger>
+      </ReviewHint>
       {details === null || selectedVersion === null || release === undefined ? null : (
         <Popover.Portal>
           <Popover.Backdrop className="as-share-backdrop" />

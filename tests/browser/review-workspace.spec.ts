@@ -29,7 +29,7 @@ test("CMT-015-B CMT-015-F CMT-021-B PUB-013-B: touch links leave every viewer ac
     const checkWidth = async (width: number): Promise<void> => {
       await page.setViewportSize({height: 844, width});
       const targets = bar.getByRole("button");
-      await expect(targets).toHaveCount(4);
+      await expect(targets).toHaveCount(5);
       await Promise.all((await targets.all()).map(async (target) => {
         await expect(target).toBeInViewport({ratio: 1});
         // Read the browser's own dimensions. Subtracting rounded screen
@@ -272,10 +272,10 @@ test("CMT-015-B: changes in panel visibility settle in one frame size and preser
     await widths.evaluate((log) => log.observer.disconnect());
     await widths.dispose();
     await expect(input).toHaveValue("Preserve my edit");
-    const full = page.getByRole("button", {exact: true, name: "Full screen"});
+    const full = page.getByRole("button", {name: "Back to full screen"});
     await page.getByRole("heading", {name: /long release/u}).hover();
     await full.hover();
-    await expect(page.getByRole("tooltip", {name: "Full screen (F)"})).toBeVisible();
+    await expect(page.getByRole("tooltip", {name: "Back to full screen (F)"})).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("tooltip")).toBeHidden();
     await page.emulateMedia({reducedMotion: "reduce"});
@@ -283,9 +283,9 @@ test("CMT-015-B: changes in panel visibility settle in one frame size and preser
     await page.getByRole("button", {name: "Share"}).focus();
     await page.keyboard.press("Tab");
     await expect(full).toBeFocused();
-    await expect(page.getByRole("tooltip", {name: "Full screen (F)"})).toBeVisible();
+    await expect(page.getByRole("tooltip", {name: "Back to full screen (F)"})).toBeVisible();
     await page.keyboard.press("Tab");
-    await expect(page.getByRole("tooltip", {name: "Full screen (F)"})).toBeHidden();
+    await expect(page.getByRole("tooltip", {name: "Back to full screen (F)"})).toBeHidden();
   } finally {
     await stopBrowserFixture(fixture);
   }

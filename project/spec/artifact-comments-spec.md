@@ -305,8 +305,11 @@ Comments and version navigation open deliberately, dock beside the artifact on
 wide screens, and overlay it on narrow screens. Focus mode removes both the bar
 and side surfaces and shows three controls: **Comment** with the number of open
 comments, **Share**, and **More**. The **More** menu has the way back to the
-catalog, **All artifacts**. A person can hide the controls. One visible button
-then shows them again. The state is URL-backed as `view=focus`. The link of an
+catalog, **All artifacts**. One icon repeats the choice of the theme from that
+menu. A person can hide the controls in the menu. One visible button then shows
+them again.
+Outside focus mode, two buttons open it: the close icon of the header, **Back to
+full screen**, and **Full screen** in the corner of the artifact. The state is URL-backed as `view=focus`. The link of an
 artifact and a selection in the catalog open the current version directly in this
 mode, so refresh, browser history, team sign-in, and shared review handoffs
 preserve the same artifact and commenting surface. A link that also names a

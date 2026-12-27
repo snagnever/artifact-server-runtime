@@ -61,3 +61,9 @@ saves the selection, and then copies the link.
 **All artifacts** in the **More** menu closes the full-screen view and opens the
 catalog. The key F and Escape also close the view. If a person hides the bar, one
 button that shows it again stays visible.
+
+### One icon of the bar repeats the theme of the menu
+
+Added on December 27, 2026. The bar also has one icon for the theme, which stays in
+the **More** menu. An icon that hides the bar was tried and removed. In Review with its
+panels, a close icon goes back to the full-screen view.

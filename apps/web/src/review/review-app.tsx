@@ -16,6 +16,8 @@ import {
   BookOpen01Icon,
   Cancel01Icon,
   Comment01Icon,
+  ComputerAddIcon,
+  DashboardSquare01Icon,
   Edit02Icon,
   ExternalLinkIcon,
   File01Icon,
@@ -30,14 +32,16 @@ import {
   Link01Icon,
   PanelRightIcon,
   RefreshIcon,
+  SecurityCheckIcon,
   SecurityLockIcon,
   Settings02Icon,
   Tick02Icon,
+  TransactionHistoryIcon,
+  ViewOffSlashIcon,
 } from "@hugeicons/core-free-icons";
 import {HugeiconsIcon} from "@hugeicons/react";
 import {Dialog} from "@base-ui/react/dialog";
 import {Popover} from "@base-ui/react/popover";
-import {Tooltip} from "@base-ui/react/tooltip";
 
 import {setDraftPrincipal} from "@/components/comments/comment-drafts";
 import {useCommentPoll} from "@/components/comments/comment-poll";
@@ -80,6 +84,7 @@ import {ReviewSidePanel} from "./review-side-panel.tsx";
 import {FilesInspector, reviewDownload, ReviewDownloadControl} from "./review-files.tsx";
 import {DetailsInspector} from "./review-details.tsx";
 import {ActivityInspector, VersionsInspector, type VersionListItem} from "./review-history.tsx";
+import {ReviewHint, ReviewHintProvider} from "./review-hint.tsx";
 import {ReviewShareControl, type ShareRequest} from "./review-share.tsx";
 import type {PageSelection} from "./review-document-frame.tsx";
 import type {PagePanel} from "@/page-runtime/protocol";
@@ -94,7 +99,7 @@ import {usePageData} from "./use-page-data.ts";
 import {phoneScreen, useReviewPanels} from "./use-review-panels.ts";
 import {useReviewResizablePanel} from "./use-review-resizable-panel.ts";
 import {resolveArtifactEntry} from "./artifact-entry.ts";
-import {ThemeChoiceField, ThemeMenu} from "./review-theme-choice.tsx";
+import {ThemeChoiceField, ThemeMenu, ThemeToggle} from "./review-theme-choice.tsx";
 import {useReviewTheme} from "./review-theme.ts";
 import {VersionNotice} from "./version-notice.tsx";
 import {useWebmcp, type WebmcpBindings} from "./webmcp.tsx";
@@ -1382,24 +1387,27 @@ function ArtifactReview({
     : "Comment on a part of the page";
   const addComment = (className: string) => canToggleMode ? (
     <>
-      <button
-        aria-label="Add comment"
-        aria-pressed={annotating}
-        className={className}
-        data-active={annotating}
-        disabled={annotationPaused}
-        onClick={() => changeHtmlAnnotateMode((active) => !active)}
-        title={commentHint}
-        type="button"
-      >
-        <HugeiconsIcon aria-hidden="true" icon={Edit02Icon} strokeWidth={1.8} />
-        <span className="as-button__label">Comment</span>
-      </button>
+      <ReviewHint hint={commentHint}>
+        <button
+          aria-description={commentHint}
+          aria-label="Add comment"
+          aria-pressed={annotating}
+          className={className}
+          data-active={annotating}
+          disabled={annotationPaused}
+          onClick={() => changeHtmlAnnotateMode((active) => !active)}
+          type="button"
+        >
+          <HugeiconsIcon aria-hidden="true" icon={Edit02Icon} strokeWidth={1.8} />
+          <span className="as-button__label">Comment</span>
+        </button>
+      </ReviewHint>
       <span className="as-visually-hidden" role="status">
         {annotationPaused ? markdownSourceAnnotationLabel : annotating ? commentHint : null}
       </span>
     </>
   ) : null;
+  const commentsAction = focusCommentsOpen ? "Hide comments" : "Show comments";
   const hideFocusControls = (event: ReactMouseEvent<HTMLButtonElement>): void => {
     previewPanelRef.current?.focus({preventScroll: true});
     setFocusOptionsOpen(false);
@@ -1703,21 +1711,24 @@ function ArtifactReview({
                 >
                   <div className="as-focus-controls__comment">
                     {addComment("as-button as-focus-controls__button as-focus-controls__mode")}
-                    {commentsHidden && !focusCommentsOpen ? null : <button
-                      aria-controls="review-focus-comments"
-                      aria-label={`Comments ${openCommentCount} open`}
-                      aria-expanded={focusCommentsOpen}
-                      aria-keyshortcuts={shortcuts.enabled ? "]" : undefined}
-                      className="as-button as-focus-controls__button as-focus-controls__comments"
-                      data-active={focusCommentsOpen}
-                      onClick={focusCommentsOpen ? closeFocusComments : openFocusComments}
-                      ref={focusCommentsButtonRef}
-                      title={shortcuts.enabled ? "Show comments (])" : "Show comments"}
-                      type="button"
-                    >
-                      {canToggleMode ? null : "Comments"}
-                      <span className="as-focus-controls__count">{openCommentCount > 99 ? "99+" : openCommentCount}</span>
-                    </button>}
+                    {commentsHidden && !focusCommentsOpen ? null : (
+                      <ReviewHint hint={shortcuts.enabled ? `${commentsAction} (])` : commentsAction}>
+                        <button
+                          aria-controls="review-focus-comments"
+                          aria-label={`Comments ${openCommentCount} open`}
+                          aria-expanded={focusCommentsOpen}
+                          aria-keyshortcuts={shortcuts.enabled ? "]" : undefined}
+                          className="as-button as-focus-controls__button as-focus-controls__comments"
+                          data-active={focusCommentsOpen}
+                          onClick={focusCommentsOpen ? closeFocusComments : openFocusComments}
+                          ref={focusCommentsButtonRef}
+                          type="button"
+                        >
+                          {canToggleMode ? null : "Comments"}
+                          <span className="as-focus-controls__count">{openCommentCount > 99 ? "99+" : openCommentCount}</span>
+                        </button>
+                      </ReviewHint>
+                    )}
                   </div>
                   {showButtons}
                   <ReviewShareControl
@@ -1726,14 +1737,17 @@ function ArtifactReview({
                     request={shareRequest}
                     triggerClassName="as-button as-focus-controls__button as-focus-controls__share"
                   />
+                  <ThemeToggle className="as-button as-focus-controls__icon" />
                   <Popover.Root open={focusOptionsOpen} onOpenChange={setFocusOptionsOpen}>
-                    <Popover.Trigger
-                      aria-label="More"
-                      className="as-button as-focus-controls__more"
-                      ref={focusOptionsButtonRef}
-                    >
-                      <HugeiconsIcon aria-hidden="true" icon={MoreHorizontalIcon} strokeWidth={1.8} />
-                    </Popover.Trigger>
+                    <ReviewHint hint="More options">
+                      <Popover.Trigger
+                        aria-label="More"
+                        className="as-button as-focus-controls__icon"
+                        ref={focusOptionsButtonRef}
+                      >
+                        <HugeiconsIcon aria-hidden="true" icon={MoreHorizontalIcon} strokeWidth={1.8} />
+                      </Popover.Trigger>
+                    </ReviewHint>
                     <Popover.Portal>
                       <Popover.Positioner align="end" className="as-focus-options" side="top" sideOffset={10}>
                         <Popover.Popup aria-label="Viewer options" className="as-focus-options__menu">
@@ -1745,10 +1759,11 @@ function ArtifactReview({
                               }}
                               type="button"
                             >
+                              <HugeiconsIcon aria-hidden="true" icon={ComputerAddIcon} strokeWidth={1.8} />
                               Install as an app
                             </button>
                           )}
-                          <ReviewDownloadControl className="as-focus-options__download" download={download} />
+                          <ReviewDownloadControl className="" download={download} />
                           {inApplication ? null : <button
                             disabled={selectedVersion === null}
                             onClick={() => {
@@ -1757,6 +1772,7 @@ function ArtifactReview({
                             }}
                             type="button"
                           >
+                            <HugeiconsIcon aria-hidden="true" icon={File01Icon} strokeWidth={1.8} />
                             View files
                           </button>}
                           {previewKind === "html" && pageAnswered ? (
@@ -1767,6 +1783,7 @@ function ArtifactReview({
                               }}
                               type="button"
                             >
+                              <HugeiconsIcon aria-hidden="true" icon={SecurityCheckIcon} strokeWidth={1.8} />
                               Page permission
                             </button>
                           ) : null}
@@ -1778,6 +1795,7 @@ function ArtifactReview({
                               }}
                               type="button"
                             >
+                              <HugeiconsIcon aria-hidden="true" icon={ExternalLinkIcon} strokeWidth={1.8} />
                               Open in Review
                             </button>
                           ) : <button
@@ -1791,6 +1809,7 @@ function ArtifactReview({
                             }}
                             type="button"
                           >
+                            <HugeiconsIcon aria-hidden="true" icon={TransactionHistoryIcon} strokeWidth={1.8} />
                             Version history
                           </button>}
                           {inApplication ? null : (
@@ -1803,29 +1822,34 @@ function ArtifactReview({
                               }}
                               type="button"
                             >
+                              <HugeiconsIcon aria-hidden="true" icon={DashboardSquare01Icon} strokeWidth={1.8} />
                               All artifacts
                             </button>
                           )}
-                          <ThemeChoiceField />
-                          <button onClick={hideFocusControls} type="button">Hide this bar</button>
+                          <ThemeChoiceField showsIcon />
+                          <button onClick={hideFocusControls} type="button">
+                            <HugeiconsIcon aria-hidden="true" icon={ViewOffSlashIcon} strokeWidth={1.8} />
+                            Hide this bar
+                          </button>
                         </Popover.Popup>
                       </Popover.Positioner>
                     </Popover.Portal>
                   </Popover.Root>
                 </div>
-                <button
-                  aria-hidden={!focusControlsCollapsed}
-                  aria-keyshortcuts="Meta+\\ Control+\\"
-                  aria-label="Show viewer controls"
-                  className="as-focus-controls__restore"
-                  onClick={showFocusControls}
-                  ref={focusControlsRestoreRef}
-                  tabIndex={focusControlsCollapsed ? 0 : -1}
-                  title="Show viewer controls (Command/Control + \\)"
-                  type="button"
-                >
-                  <HugeiconsIcon aria-hidden="true" icon={ArrowDown01Icon} strokeWidth={1.8} />
-                </button>
+                <ReviewHint hint={"Show viewer controls (Command/Control + \\)"}>
+                  <button
+                    aria-hidden={!focusControlsCollapsed}
+                    aria-keyshortcuts="Meta+\\ Control+\\"
+                    aria-label="Show viewer controls"
+                    className="as-focus-controls__restore"
+                    onClick={showFocusControls}
+                    ref={focusControlsRestoreRef}
+                    tabIndex={focusControlsCollapsed ? 0 : -1}
+                    type="button"
+                  >
+                    <HugeiconsIcon aria-hidden="true" icon={ArrowDown01Icon} strokeWidth={1.8} />
+                  </button>
+                </ReviewHint>
               </div>
               <aside
                 aria-hidden={!focusCommentsOpen}
@@ -1922,15 +1946,6 @@ function ArtifactReview({
                 request={focusMode ? null : shareRequest}
                 triggerClassName="as-button as-button--primary"
               />
-              <IconButton
-                disabled={selectedVersionId === null}
-                keyShortcuts="F"
-                label="Full screen"
-                onClick={enterFocusMode}
-                title="Full screen (F)"
-              >
-                <HugeiconsIcon aria-hidden="true" icon={FullScreenIcon} strokeWidth={1.8} />
-              </IconButton>
               {!inspectorOpen ? (
                 <IconButton
                   keyShortcuts="]"
@@ -1945,6 +1960,15 @@ function ArtifactReview({
                   <HugeiconsIcon icon={PanelRightIcon} strokeWidth={1.8} />
                 </IconButton>
               ) : null}
+              <IconButton
+                disabled={selectedVersionId === null}
+                keyShortcuts="F"
+                label="Back to full screen"
+                onClick={enterFocusMode}
+                title="Back to full screen (F)"
+              >
+                <HugeiconsIcon aria-hidden="true" icon={Cancel01Icon} strokeWidth={1.8} />
+              </IconButton>
             </div>
           </header>
 
@@ -2035,6 +2059,13 @@ function ArtifactReview({
                 typedFields={typedFields}
                 version={selectedVersion}
               />
+            )}
+            {focusMode || selectedVersion === null ? null : (
+              <div className="as-full-screen-corner">
+                <IconButton keyShortcuts="F" label="Full screen" onClick={enterFocusMode} title="Full screen (F)">
+                  <HugeiconsIcon aria-hidden="true" icon={FullScreenIcon} strokeWidth={1.8} />
+                </IconButton>
+              </div>
             )}
           </div>
 
@@ -2140,7 +2171,7 @@ function ArtifactReview({
                 onClick={() => setInspectorOpen(false)}
                 title="Close inspector (])"
               >
-                <HugeiconsIcon icon={Cancel01Icon} strokeWidth={1.8} />
+                <HugeiconsIcon icon={PanelRightIcon} strokeWidth={1.8} />
               </IconButton>
             </header>
             <div
@@ -2239,10 +2270,10 @@ function ArtifactReview({
   );
   return (
     <SingleKeyShortcuts value={shortcuts.enabled}>
-      <Tooltip.Provider delay={480} timeout={420}>
+      <ReviewHintProvider>
         <ReviewKeyboardShortcuts shortcuts={shortcuts} />
         {workspace}
-      </Tooltip.Provider>
+      </ReviewHintProvider>
     </SingleKeyShortcuts>
   );
 }
@@ -2316,10 +2347,9 @@ function IconButton({
 }) {
   const enabled = useContext(SingleKeyShortcuts);
   const hint = enabled || keyShortcuts === undefined ? title : label;
-  const tooltip = useRef<Tooltip.Root.Actions>(null);
   return (
-    <Tooltip.Root actionsRef={tooltip}>
-      <Tooltip.Trigger
+    <ReviewHint hint={hint ?? label}>
+      <button
         aria-description={hint}
         aria-keyshortcuts={enabled ? keyShortcuts : undefined}
         data-open-panel={opens}
@@ -2328,26 +2358,17 @@ function IconButton({
         className="as-icon-button"
         data-active={active}
         disabled={disabled}
-        render={<button disabled={disabled} type="button" />}
         tabIndex={disabled ? undefined : 0}
-        onKeyDown={(event) => {
-          // Firefox can defer blur while Tab enters the document frame.
-          if (event.key === "Tab") tooltip.current?.close();
-        }}
         onClick={(event) => {
           // WebKit leaves the file focused on tap. Remember the drawer opener instead.
           if (opens !== undefined) event.currentTarget.focus({preventScroll: true});
           onClick();
         }}
+        type="button"
       >
         {children}
-      </Tooltip.Trigger>
-      <Tooltip.Portal>
-        <Tooltip.Positioner className="as-hint-positioner" sideOffset={6}>
-          <Tooltip.Popup className="as-hint" role="tooltip">{hint ?? label}</Tooltip.Popup>
-        </Tooltip.Positioner>
-      </Tooltip.Portal>
-    </Tooltip.Root>
+      </button>
+    </ReviewHint>
   );
 }
 
