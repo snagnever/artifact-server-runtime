@@ -1697,13 +1697,6 @@ select:focus-visible {
   width: 1.0625rem;
 }
 
-/* The menu keeps the theme when one row has no space for its button. */
-@media (max-width: 22.5rem) {
-  .as-focus-controls .as-focus-controls__theme {
-    display: none;
-  }
-}
-
 .as-focus-controls .as-focus-controls__icon[data-popup-open] {
   background: var(--as-surface-raised);
   color: var(--as-text);

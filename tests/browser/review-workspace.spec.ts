@@ -26,10 +26,10 @@ test("CMT-015-B CMT-015-F CMT-021-B PUB-013-B: touch links leave every viewer ac
     const bar = page.getByRole("toolbar", {name: "Artifact viewer controls"});
     await expect(bar.getByRole("button", {name: "Add comment"})).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
-    const checkWidth = async (width: number, controls = 6): Promise<void> => {
+    const checkWidth = async (width: number): Promise<void> => {
       await page.setViewportSize({height: 844, width});
       const targets = bar.getByRole("button");
-      await expect(targets).toHaveCount(controls);
+      await expect(targets).toHaveCount(5);
       await Promise.all((await targets.all()).map(async (target) => {
         await expect(target).toBeInViewport({ratio: 1});
         // Read the browser's own dimensions. Subtracting rounded screen
@@ -44,8 +44,7 @@ test("CMT-015-B CMT-015-F CMT-021-B PUB-013-B: touch links leave every viewer ac
       const row = await bar.boundingBox();
       expect(row?.height).toBe(44);
     };
-    // The smallest screens have the theme only in More.
-    await checkWidth(320, 5);
+    await checkWidth(320);
     await checkWidth(375);
     await checkWidth(390);
     await checkWidth(430);
@@ -76,7 +75,7 @@ test("CMT-015-B CMT-015-F CMT-021-B PUB-013-B: touch links leave every viewer ac
       page.getByRole("link", {name: "Download file"}).tap(),
     ]);
     expect(download.suggestedFilename()).toContain("index.html");
-    await bar.getByRole("button", {name: "Hide this bar"}).tap();
+    await page.getByRole("button", {name: "Hide this bar"}).tap();
     await expect(bar).toBeHidden();
     const show = page.getByRole("button", {name: "Show viewer controls"});
     await expect(show).toBeInViewport({ratio: 1});

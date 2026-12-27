@@ -10,8 +10,8 @@ Open the link of an artifact, or select the artifact in the catalog. You see the
 
 - **Comment** starts a comment on a part of the page. The number next to it opens the discussion.
 - **Share** changes who can open the artifact and copies its link.
-- The half circle, sun, or moon changes the theme: **Auto**, **Light**, or **Dark**. On a very narrow screen it is only in **More**.
-- **More** has the download, the files, the version history, and **All artifacts**, which opens the catalog. If a page asked for your permission, **More** also has **Page permission**, where you can change your answer. **Hide this bar**, also the last icon of the bar, leaves only a small button that shows the bar again.
+- The half circle, sun, or moon changes the theme: **Auto**, **Light**, or **Dark**.
+- **More** has the download, the files, the version history, and **All artifacts**, which opens the catalog. If a page asked for your permission, **More** also has **Page permission**, where you can change your answer. **Hide this bar** leaves only a small button that shows the bar again.
 - Keep the pointer on a control for one second to read what it does.
 - **Theme** in **More** has **Light**, **Dark**, and **Auto**, which follows your device. The choice applies to Review and to the page, and stays in your browser. The catalog and Settings have the same choice. A page that its author made with only one theme does not change.
 

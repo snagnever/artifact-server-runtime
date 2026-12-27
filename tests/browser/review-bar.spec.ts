@@ -72,7 +72,7 @@ test.describe("The bar of the full-screen view", () => {
     await expect(hint).toHaveText("Theme: Auto (same as this device)");
   });
 
-  test("CMT-015-B: the bar changes the theme and hides itself with one click each", async () => {
+  test("CMT-015-B: the bar changes the theme with one click, and the menu has the same choice", async () => {
     const {page} = fixture;
     const scheme = () => page.locator("html").evaluate((root) => getComputedStyle(root).colorScheme);
     for (const [now, after, colors] of [
@@ -93,11 +93,6 @@ test.describe("The bar of the full-screen view", () => {
     await menu.getByRole("radio", {name: "Dark"}).check();
     await page.keyboard.press("Escape");
     await expect(barOf(page).getByRole("button", {name: "Theme: Dark"})).toBeVisible();
-
-    await barOf(page).getByRole("button", {name: "Hide this bar"}).click();
-    await expect(barOf(page)).toBeHidden();
-    await page.getByRole("button", {name: "Show viewer controls"}).click();
-    await expect(barOf(page)).toBeVisible();
   });
 
   test("CMT-015-B: the close icon of Review and the button on the page both go back to full screen", async () => {

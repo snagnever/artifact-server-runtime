@@ -62,8 +62,8 @@ saves the selection, and then copies the link.
 catalog. The key F and Escape also close the view. If a person hides the bar, one
 button that shows it again stays visible.
 
-### Two icons of the bar repeat items of the menu
+### One icon of the bar repeats the theme of the menu
 
-Added on December 27, 2026. The bar also has one icon for the theme and one icon
-that hides the bar. Both items stay in the **More** menu. In Review with its
+Added on December 27, 2026. The bar also has one icon for the theme, which stays in
+the **More** menu. An icon that hides the bar was tried and removed. In Review with its
 panels, a close icon goes back to the full-screen view.

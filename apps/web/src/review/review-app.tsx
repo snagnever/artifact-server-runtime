@@ -28,7 +28,6 @@ import {
   KeyboardIcon,
   LayoutLeftIcon,
   Link01Icon,
-  PanelBottomCloseIcon,
   PanelRightIcon,
   RefreshIcon,
   SecurityLockIcon,
@@ -1733,7 +1732,7 @@ function ArtifactReview({
                     request={shareRequest}
                     triggerClassName="as-button as-focus-controls__button as-focus-controls__share"
                   />
-                  <ThemeToggle className="as-button as-focus-controls__icon as-focus-controls__theme" />
+                  <ThemeToggle className="as-button as-focus-controls__icon" />
                   <Popover.Root open={focusOptionsOpen} onOpenChange={setFocusOptionsOpen}>
                     <ReviewHint hint="More options">
                       <Popover.Trigger
@@ -1822,16 +1821,6 @@ function ArtifactReview({
                       </Popover.Positioner>
                     </Popover.Portal>
                   </Popover.Root>
-                  <ReviewHint hint="Hide this bar">
-                    <button
-                      aria-label="Hide this bar"
-                      className="as-button as-focus-controls__icon"
-                      onClick={hideFocusControls}
-                      type="button"
-                    >
-                      <HugeiconsIcon aria-hidden="true" icon={PanelBottomCloseIcon} strokeWidth={1.8} />
-                    </button>
-                  </ReviewHint>
                 </div>
                 <ReviewHint hint={"Show viewer controls (Command/Control + \\)"}>
                   <button
