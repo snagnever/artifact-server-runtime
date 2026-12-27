@@ -10,8 +10,10 @@ import { z } from "zod";
 import { refusePort } from "@/page-runtime/protocol";
 
 import { withBaseHref } from "./base-href.ts";
+import {fragmentMessageType, setFragmentPrefix} from "./page-fragment.ts";
 import { readFieldsMessageType } from "./page-fields.ts";
 import {
+  fragmentSchema,
   hostMessageSchema,
   pageConnectSchema,
   reviewAnchorFrom,
@@ -48,6 +50,12 @@ const documentLinkSchema = z.object({
   type: z.literal("as-document-link"),
 }).strict();
 
+/** The `#name` that a page reports from its opaque sandbox. */
+const pageFragmentSchema = z.object({
+  fragment: fragmentSchema,
+  type: z.literal(fragmentMessageType),
+}).strict();
+
 /** Project one host thread into the record the viewer paints and numbers. */
 function toAnnotation(review: ReviewAnnotation): Annotation {
   const annotation: Annotation = {
@@ -82,7 +90,7 @@ function sessionFrom(init: ReviewInit, connectionKey: string | null): ReviewSess
     annotations: init.annotations.map(toAnnotation),
     entryPath: init.entryPath,
     hasPageCanvas: !reviewThemeTag.test(init.html),
-    html: withBaseHref(init.html, init.baseHref, connectionKey, init.typedFields ?? []),
+    html: withBaseHref(init.html, init.baseHref, connectionKey, init.typedFields ?? [], init.fragment),
     linkRelay: init.linkRelay ?? false,
     readOnly: init.readOnly,
     supportsAnnotateMode: init.annotateModeActive !== undefined,
@@ -171,6 +179,11 @@ export function ReviewFrame(): React.ReactNode {
         }
         return;
       }
+      if (message.type === "as-review-set-fragment") {
+        document.querySelector("iframe")?.contentWindow
+          ?.postMessage(`${setFragmentPrefix}${message.fragment}`, "*");
+        return;
+      }
       if (message.type === "as-review-read-fields") {
         const [port] = event.ports;
         const page = document.querySelector("iframe")?.contentWindow ?? null;
@@ -207,6 +220,17 @@ export function ReviewFrame(): React.ReactNode {
       } else {
         refusePort(port);
       }
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, [send]);
+
+  useEffect(() => {
+    const onMessage = (event: MessageEvent<unknown>): void => {
+      if (!cameFromViewer(event)) return;
+      const parsed = pageFragmentSchema.safeParse(event.data);
+      if (!parsed.success) return;
+      send({fragment: parsed.data.fragment, type: "as-review-fragment", v: reviewProtocolVersion});
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);

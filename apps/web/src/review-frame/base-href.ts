@@ -6,6 +6,7 @@ import {installBrowserFunctions} from "./browser-functions.ts";
 import {installExternalLinks} from "./external-links.ts";
 import { installFragmentLinks } from "./fragment-links.ts";
 import {installPageFields, readFieldsMessageType} from "./page-fields.ts";
+import {fragmentMessageType, installPageFragment, setFragmentPrefix} from "./page-fragment.ts";
 import type {TypedField} from "./protocol.ts";
 
 /**
@@ -36,9 +37,10 @@ export function withBaseHref(
   baseHref: string | null,
   connectionKey: string | null,
   typedFields: readonly TypedField[] = [],
+  fragment = "",
 ): string {
   if (baseHref === null || !absoluteHttpUrl.test(baseHref)) return html;
-  return withResolvedDocumentResources(html, baseHref, connectionKey, typedFields);
+  return withResolvedDocumentResources(html, baseHref, connectionKey, typedFields, fragment);
 }
 
 /**
@@ -55,6 +57,7 @@ function withResolvedDocumentResources(
   baseHref: string,
   connectionKey: string | null,
   typedFields: readonly TypedField[],
+  fragment: string,
 ): string {
   const parsed = new DOMParser().parseFromString(html, "text/html");
   const base = parsed.createElement("base");
@@ -80,12 +83,10 @@ function withResolvedDocumentResources(
     }
   }
   embedPageRuntime(parsed, baseHref);
-  // Text of a person must not end the script element.
-  const fields = JSON.stringify(typedFields).replaceAll("<", String.raw`\u003c`);
   for (const code of [
     `(${installFragmentLinks.toString()})();`,
     `(${installExternalLinks.toString()})();`,
-    `(${installPageFields.toString()})(${JSON.stringify(readFieldsMessageType)}, ${fields});`,
+    `(${installPageFields.toString()})(${scriptValue(readFieldsMessageType)}, ${scriptValue(typedFields)});`,
   ]) {
     const script = parsed.createElement("script");
     script.textContent = code;
@@ -93,10 +94,18 @@ function withResolvedDocumentResources(
   }
   // The code of the page finds these functions from its first line.
   const functions = parsed.createElement("script");
-  functions.textContent = `(${installBrowserFunctions.toString()})();`;
+  functions.textContent = `(${installBrowserFunctions.toString()})();
+(${installPageFragment.toString()})(${
+    [fragment, setFragmentPrefix, fragmentMessageType].map(scriptValue).join(", ")
+  });`;
   parsed.head.prepend(functions);
   const doctype = doctypeTag.exec(html)?.[0] ?? "";
   return `${doctype}${parsed.documentElement.outerHTML}`;
+}
+
+/** Write a value in a script. Its text must not end the script element. */
+function scriptValue(value: string | readonly TypedField[]): string {
+  return JSON.stringify(value).replaceAll("<", String.raw`\u003c`);
 }
 
 /**

@@ -1,6 +1,6 @@
 # Page behavior in Review
 
-**Status:** The new version of an open page (`RTM-028`) and the functions of the browser (`RTM-029`) are implemented.
+**Status:** The new version of an open page (`RTM-028`), the functions of the browser (`RTM-029`), and the name of a view (`RTM-030`) are implemented.
 **Owner:** Artifact runtime
 **Companion documents:** [Artifact Review mode](./artifact-review-mode-spec.md), [Artifact runtime data](./artifact-runtime-spec.md), [Runtime services](./artifact-runtime-services-spec.md), [Conformance ledger](./conformance.yml)
 
@@ -54,9 +54,22 @@ Agents write `localStorage`, a form with a `submit` event, and `navigator.clipbo
 
 `indexedDB`, cookies, `alert`, `confirm`, `prompt`, and `history.pushState` stay blocked. The replacements do not make data permanent, so the guides send an agent to the documents of the server. The public viewer and the plain address of a public page have the functions of the browser itself. A click handler that calls `preventDefault()` stops the `submit` event, as in a browser. The event occurs after all listeners of the click, and not during the call of `button.click()`.
 
+## The name of a view
+
+A link can name a section, a tab, or a route of a page with `#name`. The document in Review has the address `about:srcdoc`, so it does not know the address of Review.
+
+- Review gives the `#name` of its address to an HTML page before the first script of the page. `location.hash` has the value, the browser scrolls to the element with this ID, and no `hashchange` event occurs.
+- When the page changes its `#name`, Review puts the same name in its address without a new history entry. Back and forward change the page, and the address follows.
+- When the person changes the name in the address, the page gets it without a reload.
+- The name belongs to one file of one artifact. Another file opens at its start. A new version of the same file keeps the name.
+- **Copy Review link** includes the name. A sign-in between the link and Review loses it.
+- `/artifacts/:artifactId`, the window of an installed application, and the public viewer accept the name too. In the public viewer, the address does not follow the later changes of the page.
+- A name has a maximum of 2,000 characters. Review ignores a longer one. A name in a Markdown document has no effect.
+
 ## Conformance
 
 | ID | Contract |
 | --- | --- |
 | `RTM-028` | Show a new version of an open page, and keep the typed values and the comments. |
 | `RTM-029` | Give a page browser storage, the `submit` event, and the copy function without more permissions. |
+| `RTM-030` | Give the `#name` of the address to the page, and follow its changes. |

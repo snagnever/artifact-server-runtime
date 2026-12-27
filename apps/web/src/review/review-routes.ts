@@ -92,7 +92,8 @@ export function readReviewLocation(query = window.location.search): ReviewLocati
   };
 }
 
-export function reviewHref(location: ReviewLocation): string {
+/** Build one Review address, with the `#name` of the page if it has one. */
+export function reviewHref(location: ReviewLocation, fragment = ""): string {
   const search = new URLSearchParams();
   if (location.projectId !== null && location.projectId !== "") {
     search.set("project", location.projectId);
@@ -102,27 +103,30 @@ export function reviewHref(location: ReviewLocation): string {
   if (location.versionId !== null) search.set("version", location.versionId);
   if (location.path !== null) search.set("path", location.path);
   if (location.view !== null) search.set("view", location.view);
-  return search.size === 0 ? "/review" : `/review?${search}`;
+  return `${search.size === 0 ? "/review" : `/review?${search}`}${fragment}`;
 }
 
 interface SharedLinkOptions {
+  /** The `#name` of the open page, or an empty text. */
+  readonly fragment: string;
   readonly mode: ReviewMode | null;
   /** A file other than the entry file, or null. */
   readonly path: string | null;
 }
 
 /** The one address of an artifact with the options of the person who shares it. */
-export function artifactLink(link: string, {mode, path}: SharedLinkOptions): string {
+export function artifactLink(link: string, {fragment, mode, path}: SharedLinkOptions): string {
   const address = new URL(link);
   if (mode !== null) address.searchParams.set("mode", mode);
   if (path !== null) address.searchParams.set("path", path);
+  address.hash = fragment;
   return address.toString();
 }
 
 /** The address of one version, which never shows another one. */
 export function exactReviewLink(
   {version}: Pick<ArtifactVersion, "version">,
-  {mode, path}: SharedLinkOptions,
+  {fragment, mode, path}: SharedLinkOptions,
 ): string {
   return new URL(reviewHref({
     artifactId: version.artifactId,
@@ -131,7 +135,7 @@ export function exactReviewLink(
     projectId: version.projectId,
     versionId: version.id,
     view: "focus",
-  }), window.location.origin).toString();
+  }, fragment), window.location.origin).toString();
 }
 
 /** Read the artifact of an installed window, or null for each other address. */
@@ -177,10 +181,11 @@ export function reviewDestination(principalId: string, projects: readonly Projec
     if (stored === null) return home;
     const saved = reviewReturn.parse(JSON.parse(stored));
     if (saved.principalId !== principalId) return home;
-    const location = readReviewLocation(new URL(saved.href, window.location.origin).search);
+    const {hash, search} = new URL(saved.href, window.location.origin);
+    const location = readReviewLocation(search);
     const project = projects.find(({id}) => id === location.projectId);
     // Accept only exact URLs Review itself can construct.
-    const href = reviewHref(location);
+    const href = reviewHref(location, hash);
     if (project === undefined || href !== saved.href) return home;
     const context = saved.number === null || saved.file === null
       ? project.name

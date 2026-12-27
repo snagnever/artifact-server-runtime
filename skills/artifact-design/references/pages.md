@@ -27,7 +27,7 @@ Review shows the page in a frame without an origin. Do not depend on these funct
 - **`alert`, `confirm`, and `prompt`.** Use `<dialog>` or a message in the page.
 - **Sending a form to an address.** The fields are checked and the `submit` event occurs, but the form sends nothing, and `form.submit()` does nothing. Do the work in the `submit` event, and call `preventDefault()`.
 - **Links to other sites.** A click opens a new tab. If the artifact has a declaration, Review first shows the complete address, and the person confirms it. Always use `target="_blank"`, because the public viewer needs it. A script cannot open a site without a click. `mailto:` works the same way. `tel:` and `sms:` links do not open, so also show the number as text.
-- **`history.pushState`.** Use `#name` links for sections. These links work.
+- **`history.pushState`.** Use `#name` links for sections, tabs, and routes. These links work, and the address of Review keeps the name, so a link such as `.../artifacts/ID#costs` opens that view. Read `location.hash` when the page starts and at each `hashchange`.
 - **Reading the clipboard.** `navigator.clipboard.writeText` works in a click handler. Reading does not.
 - **Camera, microphone, and movement.** Use the `device` capability of the runtime. The location is not available.
 - **Reading a canvas after you draw an image file on it.** Use a `data:` image if the page must export the canvas.

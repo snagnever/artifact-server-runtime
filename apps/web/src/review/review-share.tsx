@@ -27,6 +27,8 @@ interface ReviewShareControlProps {
   readonly details: ArtifactDetails | null;
   /** The window of an installed artifact does not offer itself again. */
   readonly inApplication: boolean;
+  /** The `#name` of the open page. */
+  readonly fragment: string;
   readonly initialMode: ReviewMode | null;
   readonly onArtifactChanged: (artifact: ArtifactDetails["artifact"]) => void;
   readonly onRefresh: () => Promise<void>;
@@ -41,7 +43,7 @@ interface ReviewShareControlProps {
 
 /** Who can open the artifact and its one link. Each other option is in Advanced. */
 export function ReviewShareControl({
-  accessConcealed, canManageAccess, concealed, details, inApplication, initialMode, onArtifactChanged, onRefresh,
+  accessConcealed, canManageAccess, concealed, details, fragment, inApplication, initialMode, onArtifactChanged, onRefresh,
   onRequestOpened, principal, request, selectedPath, selectedVersion, supportsMode, triggerClassName,
 }: ReviewShareControlProps) {
   const [open, setOpen] = useState(false);
@@ -89,6 +91,7 @@ export function ReviewShareControl({
   // The current version can lack the open file. The link then opens its entry.
   const releasePath = pathIn(release ?? null, selectedPath);
   const currentPath = releasePath === release?.manifest.entryPath ? null : releasePath;
+  const currentFragment = releasePath === selectedPath ? fragment : "";
   const isCurrent = selectedVersion?.version.id === release?.version.id;
   const opensInAnnotate = (mode ?? details?.artifact.reviewMode) === "annotate";
 
@@ -144,7 +147,7 @@ export function ReviewShareControl({
                 <AgentReview
                   details={details}
                   path={path ?? selectedVersion.manifest.entryPath}
-                  reviewLink={exactReviewLink(selectedVersion, {mode, path})}
+                  reviewLink={exactReviewLink(selectedVersion, {fragment, mode, path})}
                   selectedVersion={selectedVersion}
                 />
               ) : (
@@ -161,7 +164,7 @@ export function ReviewShareControl({
                     busy={busy}
                     canChange={canManageAccess && (accessRequested || !accessConcealed)}
                     details={details}
-                    link={artifactLink(details.links.artifact, {mode, path: currentPath})}
+                    link={artifactLink(details.links.artifact, {fragment: currentFragment, mode, path: currentPath})}
                     onRefresh={onRefresh}
                     onSaved={onArtifactChanged}
                     principal={principal}
@@ -197,7 +200,7 @@ export function ReviewShareControl({
                       <p>It never opens another version. It needs an account.</p>
                       <CopyField
                         label={`link to version ${selectedVersion.version.number}`}
-                        value={exactReviewLink(selectedVersion, {mode, path})}
+                        value={exactReviewLink(selectedVersion, {fragment, mode, path})}
                       />
                     </div>
                     <div>

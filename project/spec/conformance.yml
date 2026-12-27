@@ -5963,3 +5963,17 @@ requirements:
     proof_gap: RTM-034-B and RTM-034-F pass in Chromium on a local installation. The built-in browser of Claude Desktop cancels the requests of a page to a local server, so the fonts do not appear there. Other browsers and live deployments have no evidence.
     depends_on: [RTM-006, RTM-007]
     evidence: []
+
+  - id: RTM-030
+    kind: behavior
+    behavior: A page opens at the name in the address of Review, and the address follows the name of the view that the page shows.
+    owner: artifact-runtime
+    source: {file: artifact-page-behavior-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: RTM-030-B, description: "The first script of a page reads the name, a link of the page and the Back button change the address, a reload and a new version keep the view, and a changed address changes the open page."}
+      failure: {id: RTM-030-F, description: "Another file opens at its start, a name that is too long is ignored, and a name with markup runs no code in the page."}
+    deployments: *all
+    status: implementing
+    proof_gap: RTM-030-B and RTM-030-F pass in Chromium against a local server. Other browsers and live deployments have no evidence.
+    depends_on: [CMT-022, RTM-028]
+    evidence: []

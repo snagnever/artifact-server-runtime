@@ -54,6 +54,7 @@ import {
   type Session,
 } from "@/api/client";
 import {accessSettingLabel} from "@/lib/presentation";
+import {fragmentSchema} from "@/review-frame/protocol";
 import {CatalogBrowser, InlineState} from "./review-catalog.tsx";
 import {useArtifactCatalog} from "./use-artifact-catalog.ts";
 import artifactServerAnimationUrl from "./assets/artifact-server.svg";
@@ -354,6 +355,17 @@ interface VersionPair {
   readonly shown: string;
 }
 
+/** The `#name` of the address, or an empty text for one that no page can use. */
+function readFragment(): string {
+  const {data = ""} = fragmentSchema.safeParse(window.location.hash);
+  return data;
+}
+
+/** The address without the `#name`, which changes while a page stays open. */
+function documentAddress(): string {
+  return window.location.href.split("#", 1)[0] ?? "";
+}
+
 /** Whether the person has text in a field of Review, such as a comment. */
 function isWritingInReview(): boolean {
   const field = document.activeElement;
@@ -406,6 +418,14 @@ function ArtifactReview({
   const [selectedPath, setSelectedPath] = useState<string | null>(
     initialLocation.path,
   );
+  // The `#name` belongs to one page. Another page opens at its start.
+  const pageKey = `${selectedArtifactId} ${selectedPath}`;
+  const [namedView, setNamedView] = useState(() => ({fragment: readFragment(), pageKey}));
+  const fragment = namedView.pageKey === pageKey ? namedView.fragment : "";
+  const pageFragment = useMemo(() => ({
+    onChange: (changed: string) => setNamedView({fragment: changed, pageKey}),
+    value: fragment,
+  }), [fragment, pageKey]);
   const [modeOverride, setModeOverride] = useState(initialLocation.mode);
   const [reviewModeRestoration, setReviewModeRestoration] = useState(0);
   const [detailRecord, setDetails] = useState<ArtifactDetails | null>(null);
@@ -435,7 +455,7 @@ function ArtifactReview({
   const [opening, setOpening] = useState(false);
   const [focusMode, setFocusMode] = useState(initialLocation.view === "focus");
   const [focusCommentsOpen, setFocusCommentsOpen] = useState(() => window.history.state === "review-comments");
-  const sheetLocation = useRef<string | null>(focusCommentsOpen ? window.location.href : null);
+  const sheetLocation = useRef<string | null>(focusCommentsOpen ? documentAddress() : null);
   // The page of an installed artifact starts without the controls over it.
   const [focusControlsCollapsed, setFocusControlsCollapsed] = useState(
     () => inApplication && isInstalledWindow(),
@@ -722,7 +742,11 @@ function ArtifactReview({
   }, [details, projectId, selectedArtifactId, selectedVersionId, selectedVersion?.version.id]);
 
   useEffect(() => {
-    if (inApplication) return;
+    if (inApplication) {
+      const {pathname, search} = window.location;
+      window.history.replaceState(window.history.state, "", `${pathname}${search}${fragment}`);
+      return;
+    }
     const href = reviewHref({
       artifactId: selectedArtifactId,
       mode: modeOverride,
@@ -730,7 +754,7 @@ function ArtifactReview({
       projectId,
       versionId: addressVersionId,
       view: focusMode ? "focus" : null,
-    });
+    }, fragment);
     window.history.replaceState(window.history.state, "", href);
     // A failed or incomplete navigation must not displace the last usable return link.
     if (selectedArtifactId !== null && selectedVersion === null) return;
@@ -742,7 +766,7 @@ function ArtifactReview({
       principalId: session.principal.id,
     });
   }, [
-    activePath, addressVersionId, focusMode, inApplication, modeOverride, projectId, selectedArtifactId, selectedPath,
+    activePath, addressVersionId, focusMode, fragment, inApplication, modeOverride, projectId, selectedArtifactId, selectedPath,
     selectedVersion, session.principal.id,
   ]);
 
@@ -751,13 +775,17 @@ function ArtifactReview({
   // the document. Returning to an unchanged URL must not reset the page mode.
   const openFocusComments = (): void => {
     if (phoneScreen.matches && !focusCommentsOpen && window.history.state !== "review-comments") {
-      sheetLocation.current = window.location.href;
+      sheetLocation.current = documentAddress();
       window.history.pushState("review-comments", "");
     }
     setFocusCommentsOpen(true);
   };
+  const shownAddress = useRef<string | null>(null);
+  useEffect(() => {
+    shownAddress.current = documentAddress();
+  });
   const restoreReview = useEffectEvent((event: PopStateEvent) => {
-    const sameDocument = sheetLocation.current === window.location.href;
+    const sameDocument = sheetLocation.current === documentAddress();
     if (sameDocument && (event.state === "review-comments" || focusCommentsOpen)) {
       setFocusCommentsOpen(event.state === "review-comments");
       if (event.state !== "review-comments") {
@@ -766,11 +794,18 @@ function ArtifactReview({
       }
       return;
     }
+    // The person changed only the name in the address, or went back to one.
+    const hash = readFragment();
+    if (hash !== fragment && documentAddress() === shownAddress.current) {
+      setNamedView({fragment: hash, pageKey});
+      return;
+    }
     if (inApplication) {
       setSelectedPath(null);
       return;
     }
     const restored = readReviewLocation();
+    setNamedView({fragment: hash, pageKey: `${restored.artifactId} ${restored.path}`});
     if (restored.projectId !== null) {
       if (restored.projectId !== projectId) changeCatalogProject();
       setProjectId(restored.projectId);
@@ -1100,6 +1135,7 @@ function ArtifactReview({
     onRequestOpened: clearShareRequest,
     principal: session.principal,
     details,
+    fragment,
     initialMode: modeOverride,
     onArtifactChanged: updateArtifact,
     onRefresh: refreshRelease,
@@ -1254,11 +1290,11 @@ function ArtifactReview({
       projectId,
       versionId: addressVersionId,
       view: "focus",
-    }));
+    }, fragment));
     setFocusCommentsOpen(false);
     setFocusControlsCollapsed(false);
     setFocusMode(true);
-  }, [addressVersionId, modeOverride, projectId, selectedArtifactId, selectedPath]);
+  }, [addressVersionId, fragment, modeOverride, projectId, selectedArtifactId, selectedPath]);
   const exitFocusMode = useCallback((): void => {
     const href = reviewHref({
       artifactId: selectedArtifactId,
@@ -1267,7 +1303,7 @@ function ArtifactReview({
       projectId,
       versionId: addressVersionId,
       view: null,
-    });
+    }, fragment);
     if (inApplication) {
       // Review is outside the installed window, so the browser opens it.
       window.open(href, "_blank", "noopener");
@@ -1279,7 +1315,7 @@ function ArtifactReview({
     setFocusControlsCollapsed(false);
     setFocusMode(false);
   }, [
-    addressVersionId, inApplication, modeOverride, projectId, selectedArtifactId, selectedPath,
+    addressVersionId, fragment, inApplication, modeOverride, projectId, selectedArtifactId, selectedPath,
     setCatalogOpen,
   ]);
   const viewFiles = (): void => {
@@ -1291,7 +1327,7 @@ function ArtifactReview({
   };
   const closeFocusComments = useCallback((): void => {
     openedForSelection.current = false;
-    if (window.history.state === "review-comments" && sheetLocation.current === window.location.href) {
+    if (window.history.state === "review-comments" && sheetLocation.current === documentAddress()) {
       window.history.back();
     } else {
       setFocusCommentsOpen(false);
@@ -1979,6 +2015,7 @@ function ArtifactReview({
                 annotations={comments.annotations}
                 artifactId={selectedArtifactId}
                 artifactName={details?.artifact.name ?? selectedItem?.artifact.name ?? "Artifact"}
+                fragment={pageFragment}
                 isLight={theme === "dawn"}
                 onOpenRawArtifact={() => void openRawArtifact()}
                 markdownSourceView={markdownSourceView}

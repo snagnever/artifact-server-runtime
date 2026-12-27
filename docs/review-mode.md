@@ -60,6 +60,8 @@ If the version changed while you selected who can open the artifact, Review does
 | Open as an app | The artifact in its own window, which a person can install. |
 | Review with an agent | A prompt that gives an agent this exact version. |
 
+If the page has views with a name, such as `#costs`, the address of Review shows the name of the open view, and **Copy link** includes it. You can add a name to a link yourself.
+
 ## Choose a default when publishing
 
 With the CLI:
