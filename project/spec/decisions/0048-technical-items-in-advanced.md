@@ -1,4 +1,4 @@
-# 0047: Each screen of Review keeps its technical items in Advanced
+# 0048: Each screen of Review keeps its technical items in Advanced
 
 **Status:** Accepted
 **Date:** December 27, 2026

@@ -17,6 +17,7 @@ const uploadPlanSchema = z.object({
     path: z.string(),
     uploadUrl: z.url(),
   })).length(1),
+  uploadId: z.string(),
 });
 const publicationSchema = z.object({
   artifact: z.object({id: z.string(), reviewMode: z.enum(["annotate", "interact"])}),
@@ -600,13 +601,33 @@ describe("Cloudflare Worker runtime", () => {
       method: "POST",
     });
     expect(kept.status).toBe(201);
-    const keptLinks = publicationSchema.parse(await kept.json()).links;
+    const keptVersion = publicationSchema.parse(await kept.json());
     const [page, source] = await Promise.all(["", "generator/build.py"].map(
       async (file) =>
-        (await worker.fetch(new URL(file, keptLinks.version))).text(),
+        (await worker.fetch(new URL(file, keptVersion.links.version))).text(),
     ));
     expect(page).toContain("<h1>Second version");
     expect(source).toBe("print('page')");
+
+    // AGT-016 on D1 and R2: the generator is private, and its bytes come back.
+    const generatorUrl =
+      `${origin}/api/v1/artifacts/${publication.artifact.id}/generator`;
+    const generator = await stageFile("print('private')", "private.py", "text/plain");
+    const saved = await worker.fetch(generatorUrl, {
+      body: JSON.stringify({
+        expectedCurrentVersionId: keptVersion.version.id,
+        uploadId: generator.uploadId,
+      }),
+      headers: authenticatedJsonHeaders(),
+      method: "PUT",
+    });
+    expect(saved.status).toBe(200);
+    const readBack = await worker.fetch(`${generatorUrl}/content?path=private.py`, {
+      headers: {Authorization: `Bearer ${apiToken}`},
+    });
+    expect(await readBack.json()).toMatchObject({content: "print('private')"});
+    expect((await worker.fetch(new URL("private.py", keptVersion.links.version))).status)
+      .toBe(404);
 
     const actions = await worker.fetch(
       `${origin}/api/v1/artifacts/${publication.artifact.id}/actions`,

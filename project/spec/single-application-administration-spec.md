@@ -117,7 +117,7 @@ at once when the person returns to the tab or opens the catalog. This read keeps
 the selected artifact, the scroll position, the search, and the filters. It shows
 no loading state, and a failed read leaves the list in place.
 
-[Decision 0047](decisions/0047-technical-items-in-advanced.md) records the reasons.
+[Decision 0048](decisions/0048-technical-items-in-advanced.md) records the reasons.
 
 ### Plain words
 

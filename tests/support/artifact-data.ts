@@ -14,7 +14,10 @@ import {ArtifactManagementService} from "../../src/application/artifact-manageme
 import type {BatchWrite} from "../../src/application/document-batch.js";
 import type {DocumentQuery} from "../../src/application/document-query.js";
 import {ArtifactRuntimeService} from "../../src/application/artifact-runtime.js";
-import {StagedUploadService} from "../../src/application/staged-upload.js";
+import {
+  type CommitStagedUploadTarget,
+  StagedUploadService,
+} from "../../src/application/staged-upload.js";
 import {PagePresenceService} from "../../src/application/page-presence.js";
 import {UploadedFileService} from "../../src/application/uploaded-files.js";
 import type {
@@ -288,11 +291,26 @@ export class ArtifactDataFixture {
     ));
   }
 
-  async deleteArtifact(principal: Principal): Promise<void> {
+  /** Publish the next version. The fixture keeps the record of the first one. */
+  publishVersion(
+    owner: Principal,
+    expectedCurrentVersionId = this.artifact.currentVersionId,
+  ): Promise<ArtifactRecord> {
+    return publishPage(this.#runtime, owner, {
+      artifactId: this.artifact.id,
+      expectedCurrentVersionId,
+      kind: "new_version",
+    });
+  }
+
+  async deleteArtifact(
+    principal: Principal,
+    expectedCurrentVersionId = this.artifact.currentVersionId,
+  ): Promise<void> {
     await this.#runtime.runPromise(ArtifactManagementService.use((management) =>
       management.deleteArtifact({
         ...this.#target(principal),
-        expectedCurrentVersionId: this.artifact.currentVersionId,
+        expectedCurrentVersionId,
         idempotencyKey: `delete-${crypto.randomUUID()}`,
       })
     ));
@@ -577,6 +595,11 @@ async function startDocumentServer(
 async function publishPage(
   runtime: DataRuntime,
   owner: Principal,
+  destination: CommitStagedUploadTarget = {
+    accessSetting: "account_required",
+    kind: "new_artifact",
+    name: "Poll",
+  },
 ): Promise<ArtifactRecord> {
   const bytes = new TextEncoder().encode("<!doctype html><title>Poll</title>");
   const published = await runtime.runPromise(StagedUploadService.use((uploads) =>
@@ -601,11 +624,7 @@ async function publishPage(
       return yield* uploads.commitUpload({
         ...target,
         idempotencyKey: `publish-${crypto.randomUUID()}`,
-        target: {
-          accessSetting: "account_required",
-          kind: "new_artifact",
-          name: "Poll",
-        },
+        target: destination,
         uploadId: upload.id,
       });
     })

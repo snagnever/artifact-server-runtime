@@ -7,6 +7,7 @@ import {SqlClient} from "effect/unstable/sql/SqlClient";
 
 import type {BlobStore} from "../core/ports.js";
 import {createManifest} from "../manifest/create-manifest.js";
+import {generatorFileQuery} from "../storage/generator-schema.js";
 import {LocalBlobStore} from "../storage/local-blob-store.js";
 import type {
   ObjectStorageProvider,
@@ -252,14 +253,19 @@ function readCompactCatalog(databasePath: string): IntegrityCatalog {
         FROM manifest_entries
         ORDER BY version_id, path
       `).all()),
-      files: hasUploadedFiles(database)
-        ? decodeUploadedFileRows(database.prepare(`
-          SELECT artifact_id AS artifactId, name, sha256, size_bytes AS size
-          FROM artifact_files
-          WHERE upload_expires_at IS NULL
-          ORDER BY artifact_id, file_id
-        `).all())
-        : [],
+      files: [
+        ...(hasTable(database, "artifact_files")
+          ? decodeUploadedFileRows(database.prepare(`
+            SELECT artifact_id AS artifactId, name, sha256, size_bytes AS size
+            FROM artifact_files
+            WHERE upload_expires_at IS NULL
+            ORDER BY artifact_id, file_id
+          `).all())
+          : []),
+        ...(hasTable(database, "artifact_generators")
+          ? decodeUploadedFileRows(database.prepare(generatorFileQuery).all())
+          : []),
+      ],
       projects: decodeProjectRows(database.prepare(`
         SELECT id FROM projects ORDER BY id
       `).all()),
@@ -301,19 +307,35 @@ function readCompactCatalog(databasePath: string): IntegrityCatalog {
   }
 }
 
-/** An older database has no table for uploaded files until the server migrates it. */
-function hasUploadedFiles(database: DatabaseSync): boolean {
+/** An older database has no table for these files until the server migrates it. */
+function hasTable(
+  database: DatabaseSync,
+  name: "artifact_files" | "artifact_generators",
+): boolean {
   return database.prepare(
-    "SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'artifact_files'",
-  ).get() !== undefined;
+    "SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = ?",
+  ).get(name) !== undefined;
 }
 
 function readExternalCatalog(installationId: string) {
   return Effect.gen(function*() {
     const sql = yield* SqlClient;
-    const [{exists: hasFiles} = {exists: false}] = yield* sql<{readonly exists: boolean}>`
-      SELECT to_regclass('artifact_files') IS NOT NULL AS "exists"
-    `.withoutTransform;
+    const [{hasFiles, hasGenerators} = {hasFiles: false, hasGenerators: false}] =
+      yield* sql<{readonly hasFiles: boolean; readonly hasGenerators: boolean}>`
+        SELECT to_regclass('artifact_files') IS NOT NULL AS "hasFiles",
+          to_regclass('artifact_generators') IS NOT NULL AS "hasGenerators"
+      `.withoutTransform;
+    const generatorFiles = hasGenerators
+      ? yield* sql<UploadedFileRow>`
+        SELECT generator.artifact_id AS "artifactId", file.value->>'path' AS name,
+          file.value->>'sha256' AS sha256,
+          CAST(file.value->>'size' AS DOUBLE PRECISION) AS size
+        FROM artifact_generators AS generator
+        CROSS JOIN LATERAL json_array_elements(generator.files_json::json) AS file(value)
+        WHERE generator.installation_id = ${installationId}
+        ORDER BY generator.artifact_id, generator.version_id, name
+      `.withoutTransform
+      : [];
     const files = hasFiles
       ? yield* sql<UploadedFileRow>`
         SELECT artifact_id AS "artifactId", name, sha256,
@@ -386,7 +408,7 @@ function readExternalCatalog(installationId: string) {
     return {
       artifacts: decodeArtifactRows(artifacts),
       entries: decodeEntryRows(entries),
-      files: decodeUploadedFileRows(files),
+      files: decodeUploadedFileRows([...files, ...generatorFiles]),
       projects: decodeProjectRows(projects),
       projectReferences: decodeProjectReferenceRows(projectReferences),
       versions: decodeVersionRows(versions),

@@ -26,6 +26,7 @@ import {
   pageSearchDescriptionStatement,
 } from "../../../src/storage/page-description-schema.js";
 import {designSystemTableStatements} from "../../../src/storage/design-system-schema.js";
+import {generatorTableStatements} from "../../../src/storage/generator-schema.js";
 import {pageReportTableStatements} from "../../../src/storage/page-report-schema.js";
 import {agentPrincipalKindStatement, pageQuestionTableStatements} from
   "../../../src/storage/page-question-statements.js";
@@ -44,7 +45,7 @@ import {commentWatchTableStatements} from
 const interactDefaultVersion = 29;
 
 /** D1 schema revision required by the Cloudflare runtime. */
-export const requiredD1SchemaVersion = 32;
+export const requiredD1SchemaVersion = 33;
 
 /** SQL literal list of every action kind the ledger accepts. */
 const actionKindList = [
@@ -699,6 +700,7 @@ export async function migrateD1(
         ...commentWatchTableStatements,
         ...pageReportTableStatements,
         ...designSystemTableStatements,
+        ...generatorTableStatements,
       ].map((statement) => database.prepare(statement)),
     );
     await addPublishedByPageIfMissing(database);

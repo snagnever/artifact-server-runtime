@@ -181,7 +181,8 @@ export interface FilePublicationClientConfig {
   readonly serverOrigin: string;
 }
 
-interface PreparedFile {
+/** One local file whose size and fingerprint are known. */
+export interface PreparedFile {
   readonly absolutePath: string;
   readonly device: number;
   readonly inode: number;
@@ -192,7 +193,8 @@ interface PreparedFile {
   readonly size: number;
 }
 
-interface PreparedPublication {
+/** The local files of one upload. */
+export interface PreparedPublication {
   readonly defaultName: string;
   readonly entryPath: string;
   readonly files: readonly PreparedFile[];
@@ -278,7 +280,13 @@ export const prepareFilePublication = Effect.fn(
 )(function*(
   command: FilePublicationIntent,
 ): Effect.fn.Return<PreparedFilePublication, FilePublicationInputError> {
-  const publication = yield* preparePublication(command);
+  const publication = yield* prepareUpload({
+    entryPath: command.entryPath,
+    inputPath: command.inputPath,
+    needsPage: command.target.kind !== "new_version" ||
+      command.target.keepOtherFiles !== true,
+    routingMode: command.routingMode ?? "static",
+  });
   const target = effectiveCommitTarget(command.target, publication.defaultName);
   const operationScopeDigest = createHash("sha256").update(JSON.stringify({
     entryPath: publication.entryPath,
@@ -322,13 +330,36 @@ export const publishPreparedPath = Effect.fn(
   FilePublicationFailure,
   FileSystem.FileSystem | HttpClient.HttpClient
 > {
+    const upload = yield* uploadFiles(
+      config,
+      prepared.publication,
+      prepared.projectId,
+    );
+    return yield* commitUpload(
+      config.apiToken,
+      idempotencyKey,
+      prepared.target,
+      upload.commitUrl,
+    );
+});
+
+/** Send the bytes of local files. The upload is then ready for one use. */
+export const uploadFiles = Effect.fn("FilePublicationClient.uploadFiles")(
+  function*(
+    config: FilePublicationClientConfig,
+    publication: PreparedPublication,
+    projectId: string | undefined,
+  ): Effect.fn.Return<
+    {readonly commitUrl: URL; readonly uploadId: string},
+    FilePublicationFailure,
+    FileSystem.FileSystem | HttpClient.HttpClient
+  > {
     const serverOrigin = yield* parseServerOrigin(config.serverOrigin);
-    const publication = prepared.publication;
     const upload = yield* createUpload(
       serverOrigin,
       config.apiToken,
       publication,
-      prepared.projectId,
+      projectId,
     );
     yield* validateUploadPlan(serverOrigin, publication, upload);
     yield* Effect.forEach(
@@ -341,13 +372,9 @@ export const publishPreparedPath = Effect.fn(
       ),
       {concurrency: uploadConcurrency, discard: true},
     );
-    return yield* commitUpload(
-      config.apiToken,
-      idempotencyKey,
-      prepared.target,
-      upload.commitUrl,
-    );
-});
+    return upload;
+  },
+);
 
 function effectiveCommitTarget(
   target: FilePublicationTarget,
@@ -363,18 +390,24 @@ function effectiveCommitTarget(
   return target.reviewMode === undefined ? resolved : {...resolved, reviewMode: target.reviewMode};
 }
 
-const preparePublication = Effect.fn("FilePublicationClient.preparePublication")(
+/** Inspect and hash one local file or directory for an upload. */
+export const prepareUpload = Effect.fn("FilePublicationClient.prepareUpload")(
   function*(
-    command: FilePublicationIntent,
+    input: {
+      readonly entryPath: string | undefined;
+      readonly inputPath: string;
+      /** False if the directory can be without index.html and an entry file. */
+      readonly needsPage: boolean;
+      readonly routingMode: "spa" | "static";
+    },
   ): Effect.fn.Return<PreparedPublication, FilePublicationInputError> {
-    const absoluteInputPath = path.resolve(command.inputPath);
+    const absoluteInputPath = path.resolve(input.inputPath);
     const prepared = yield* Effect.tryPromise({
       try: () => inspectPublicationPath(
         absoluteInputPath,
-        command.entryPath,
-        command.routingMode ?? "static",
-        command.target.kind === "new_version"
-          && command.target.keepOtherFiles === true,
+        input.entryPath,
+        input.routingMode,
+        input.needsPage,
       ),
       catch: (cause) => inputFailureFrom(cause, absoluteInputPath),
     });
@@ -386,7 +419,7 @@ async function inspectPublicationPath(
   absoluteInputPath: string,
   requestedEntryPath: string | undefined,
   routingMode: "spa" | "static",
-  keepsOtherFiles: boolean,
+  needsPage: boolean,
 ): Promise<PreparedPublication> {
   const rootInfo = await lstat(absoluteInputPath);
   if (rootInfo.isSymbolicLink()) {
@@ -436,7 +469,7 @@ async function inspectPublicationPath(
   }
   return canonicalPreparedPublication(
     path.basename(absoluteInputPath),
-    requestedEntryPath ?? defaultEntryPath(files, keepsOtherFiles),
+    requestedEntryPath ?? defaultEntryPath(files, needsPage),
     files,
     absoluteInputPath,
     routingMode,
@@ -444,15 +477,15 @@ async function inspectPublicationPath(
 }
 
 /**
- * The entry file of a directory. If the new version keeps the entry file of the
- * version before it, the directory can have any files.
+ * The entry file of a directory. If the directory adds files to a version, or is
+ * not a page, it can have any files.
  */
 function defaultEntryPath(
   files: readonly PreparedFile[],
-  keepsOtherFiles: boolean,
+  needsPage: boolean,
 ): string {
   const [first] = files;
-  return keepsOtherFiles && first !== undefined
+  return !needsPage && first !== undefined
       && !files.some((file) => file.path === defaultDirectoryEntryPath)
     ? first.path
     : defaultDirectoryEntryPath;
