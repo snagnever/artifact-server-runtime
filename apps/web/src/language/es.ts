@@ -593,6 +593,8 @@ export const es: Translations = {
   "Open artifact catalog ([)": "Abrir el catálogo de artefactos ([)",
   "Open inspector": "Abrir panel",
   "Open inspector (])": "Abrir panel (])",
+  "Open inspector, {count} open comment": "Abrir panel, {count} comentario abierto",
+  "Open inspector, {count} open comments": "Abrir panel, {count} comentarios abiertos",
   "Open settings": "Abrir configuración",
   "Opening Review": "Abriendo Review",
   "Opening Settings": "Abriendo la configuración",

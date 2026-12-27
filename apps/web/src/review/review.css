@@ -2175,6 +2175,32 @@ select:focus-visible {
   width: 0.95rem;
 }
 
+.as-icon-button:has(> .as-icon-button__badge) {
+  position: relative;
+}
+
+.as-icon-button__badge {
+  align-items: center;
+  background: var(--as-action);
+  border-radius: 999px;
+  box-shadow: 0 0 0 1.5px var(--as-surface);
+  color: var(--as-on-action);
+  display: inline-flex;
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  height: 1rem;
+  justify-content: center;
+  line-height: 1;
+  min-width: 1rem;
+  padding-inline: 0.2rem;
+  pointer-events: none;
+  position: absolute;
+  /* A long number grows to the left, away from the next button. */
+  right: -0.25rem;
+  top: -0.3rem;
+}
+
 .as-button {
   gap: 0.4rem;
   min-height: 2.15rem;

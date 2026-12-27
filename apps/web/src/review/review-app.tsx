@@ -44,7 +44,7 @@ import {
   type ReviewMode,
   type Session,
 } from "@/api/client";
-import {type PlainMessage, t} from "@/language/language";
+import {plural, type PlainMessage, t} from "@/language/language";
 import {useLanguage} from "@/language/use-language";
 import {accessSettingLabel, errorText} from "@/lib/presentation";
 import {scrollReader} from "@/review-frame/page-scroll";
@@ -1134,6 +1134,8 @@ function ArtifactReview({
     selectedArtifactId, pageData.runtime, previewKind === "html",
   );
   const {comments: commentsHidden, people: peopleHidden, share: shareHidden} = hiddenButtons;
+  // The number agrees with the Comments tab, which a page can hide.
+  const inspectorBadge = commentsHidden ? 0 : openCommentCount;
   useEffect(() => {
     // The panel must not open on a tab that has no button.
     if (commentsHidden) setInspectorTab((tab) => tab === "comments" ? "details" : tab);
@@ -1837,8 +1839,9 @@ function ArtifactReview({
               </ReviewMoreMenu>
               {!inspectorOpen ? (
                 <IconButton
+                  badge={inspectorBadge}
                   keyShortcuts="]"
-                  label={t("Open inspector")}
+                  label={openInspectorLabel(inspectorBadge)}
                   opens="inspector"
                   onClick={() => {
                     if (phoneScreen.matches) setCatalogOpen(false);
@@ -2134,8 +2137,14 @@ function InspectorTabButton({
   );
 }
 
+function openInspectorLabel(openComments: number): string {
+  if (openComments === 0) return t("Open inspector");
+  return plural(openComments, "Open inspector, {count} open comment", "Open inspector, {count} open comments");
+}
+
 function IconButton({
   active,
+  badge = 0,
   children,
   disabled = false,
   keyShortcuts,
@@ -2145,6 +2154,8 @@ function IconButton({
   title,
 }: {
   readonly active?: boolean;
+  /** A number on the corner of the icon. The label must also say it. */
+  readonly badge?: number;
   readonly children: React.ReactNode;
   readonly disabled?: boolean;
   readonly keyShortcuts?: string;
@@ -2175,6 +2186,9 @@ function IconButton({
         type="button"
       >
         {children}
+        {badge === 0 ? null : (
+          <span aria-hidden="true" className="as-icon-button__badge">{badge > 99 ? "99+" : badge}</span>
+        )}
       </button>
     </ReviewHint>
   );

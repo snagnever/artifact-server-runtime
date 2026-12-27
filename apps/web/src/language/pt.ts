@@ -595,6 +595,8 @@ export const pt = {
   "Open artifact catalog ([)": "Abrir o catálogo de artefatos ([)",
   "Open inspector": "Abrir painel",
   "Open inspector (])": "Abrir painel (])",
+  "Open inspector, {count} open comment": "Abrir painel, {count} comentário aberto",
+  "Open inspector, {count} open comments": "Abrir painel, {count} comentários abertos",
   "Open settings": "Abrir configurações",
   "Opening Review": "Abrindo o Review",
   "Opening Settings": "Abrindo as configurações",
