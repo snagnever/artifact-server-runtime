@@ -350,14 +350,6 @@ function PageDataQuestion({declaration, runtime, session}: {
       ) : (
         <PermissionBrief declaration={declaration} projectFiles={runtime.projectFiles} />
       )}
-      <button
-        aria-expanded={detailed}
-        className="as-page-data__more"
-        onClick={() => setDetailed(!detailed)}
-        type="button"
-      >
-        {detailed ? "Hide details" : "See details"}
-      </button>
       {asksEmail ? (
         <label className="as-page-data__choice">
           <input
@@ -386,15 +378,23 @@ function PageDataQuestion({declaration, runtime, session}: {
         >
           Don’t allow
         </button>
+        <button
+          aria-expanded={detailed}
+          className="as-page-data__more"
+          onClick={() => setDetailed(!detailed)}
+          type="button"
+        >
+          {detailed ? "Hide details" : "See details"}
+        </button>
         {reopened ? (
           <button className="as-button" disabled={pending} onClick={closeQuestion} type="button">
             Close
           </button>
-        ) : (
+        ) : detailed ? (
           <small>
             You can change this answer in Details. In full screen, open More, then Page permission.
           </small>
-        )}
+        ) : null}
       </div>
     </section>
   );
