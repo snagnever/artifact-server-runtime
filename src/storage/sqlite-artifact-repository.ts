@@ -174,6 +174,7 @@ import {
   pageSearchDescriptionStatement,
 } from "./page-description-schema.js";
 import {designSystemTableStatements} from "./design-system-schema.js";
+import {artifactStatisticsTableStatements} from "./artifact-statistics-schema.js";
 import {generatorTableStatements} from "./generator-schema.js";
 import {pageReportTableStatements} from "./page-report-schema.js";
 import {
@@ -2103,6 +2104,12 @@ export class SqliteArtifactRepository implements
           .run(command.artifactId);
         this.#database
           .prepare("DELETE FROM artifact_generators WHERE artifact_id = ?")
+          .run(command.artifactId);
+        this.#database
+          .prepare("DELETE FROM artifact_viewers WHERE artifact_id = ?")
+          .run(command.artifactId);
+        this.#database
+          .prepare("DELETE FROM artifact_public_views WHERE artifact_id = ?")
           .run(command.artifactId);
         this.#database
           .prepare("DELETE FROM comment_watches WHERE artifact_id = ?")
@@ -5496,6 +5503,7 @@ export class SqliteArtifactRepository implements
     this.#database.exec(pageReportTableStatements.join(";\n"));
     this.#database.exec(designSystemTableStatements.join(";\n"));
     this.#database.exec(generatorTableStatements.join(";\n"));
+    this.#database.exec(artifactStatisticsTableStatements.join(";\n"));
     this.#database.exec(`
       CREATE INDEX IF NOT EXISTS projects_active_created
         ON projects (archived_at, created_at, id);

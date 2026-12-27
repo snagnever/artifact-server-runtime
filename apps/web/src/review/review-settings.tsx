@@ -15,6 +15,7 @@ import {HelpScreen} from "./settings-help.tsx";
 import {MembersScreen} from "./settings-members.tsx";
 import {SettingsProject, SettingsProjects} from "./settings-projects.tsx";
 import {PublicLinksScreen} from "./settings-public-links.tsx";
+import {StatisticsScreen} from "./settings-statistics.tsx";
 import {WebmcpScreen} from "./settings-webmcp.tsx";
 import "./review-settings.css";
 import "./review-public-links.css";
@@ -183,6 +184,8 @@ function SettingsContent({
       return <ApiKeysScreen administrator />;
     case "publicLinks":
       return <PublicLinksScreen />;
+    case "statistics":
+      return <StatisticsScreen />;
   }
   return <AdministratorPermissionRequired />;
 }
@@ -212,6 +215,7 @@ function settingsGroups({
         ...(administrator ? [
           {label: "People", href: "/review/settings/members", route: "members"},
           {label: "Shared links", href: "/review/settings/public-links", route: "publicLinks"},
+          {label: "Statistics", href: "/review/settings/statistics", route: "statistics"},
         ] as const : []),
         ...(canManageProjects
           ? [{label: "Projects", href: "/review/settings/projects", route: "projects"}] as const

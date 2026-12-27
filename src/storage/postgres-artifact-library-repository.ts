@@ -15,6 +15,13 @@ import type {
   SetArtifactPin,
 } from "../core/artifact-library.js";
 import type {
+  ArtifactStatistics,
+  ArtifactViewer,
+  ListedArtifactStatistics,
+  RecordArtifactView,
+  SetViewerActivity,
+} from "../core/artifact-statistics.js";
+import type {
   ListedTemplate,
   SetArtifactTemplate,
   TemplateOrigin,
@@ -35,6 +42,14 @@ import {
   templateOriginRowSchema,
   templateRowSchema,
 } from "./artifact-template-row.js";
+import {
+  listedStatisticsFrom,
+  statisticsFrom,
+  viewerActivityFrom,
+  viewerActivitySetting,
+  viewerActivityValue,
+  viewersFrom,
+} from "./artifact-statistics-statements.js";
 import {designSystemRowSchema} from "./design-system-statements.js";
 import {pageReportFrom} from "./page-report-statements.js";
 import type {PostgresDatabase} from "./postgres-database.js";
@@ -43,9 +58,29 @@ import {restrictedScopeParameters} from "./restricted-access-storage.js";
 
 type FolderAction = "create" | "delete" | "rename";
 
+// An artifact can get a new owner, so the owner is compared in each read.
+const otherViewers = `artifact_viewers AS viewer
+    WHERE viewer.installation_id = artifact.installation_id
+      AND viewer.artifact_id = artifact.id
+      AND viewer.principal_id IS DISTINCT FROM artifact.owner_principal_id`;
+const statisticsColumns = `
+  (SELECT coalesce(sum(viewer.views), 0) FROM ${otherViewers}) AS views,
+  (SELECT count(*) FROM ${otherViewers}) AS people,
+  (SELECT max(viewer.last_viewed_at) FROM ${otherViewers}) AS "lastViewedAt",
+  (SELECT count(*) FROM artifact_origins AS origin
+    JOIN artifacts AS copy ON copy.installation_id = origin.installation_id
+      AND copy.id = origin.artifact_id
+    WHERE origin.installation_id = artifact.installation_id
+      AND origin.template_artifact_id = artifact.id AND copy.deleted_at IS NULL
+      AND copy.owner_principal_id IS DISTINCT FROM artifact.owner_principal_id
+  ) AS reuses,
+  coalesce((SELECT opened.views FROM artifact_public_views AS opened
+    WHERE opened.installation_id = artifact.installation_id
+      AND opened.artifact_id = artifact.id), 0) AS "publicViews"`;
+
 /**
- * Stores folders, pins, templates, page reports, design systems, and generators in one
- * trusted installation of a shared Postgres database.
+ * Stores folders, pins, templates, page reports, design systems, generators, and
+ * statistics in one trusted installation of a shared Postgres database.
  *
  * The changes to the folders of one project run one after another, and so do
  * the changes to the pins of one person. The limits then also hold for several
@@ -353,6 +388,113 @@ export class PostgresArtifactLibraryRepository
       ],
     );
     return saved.length === 1;
+  }
+
+  async findViewerActivity(): Promise<boolean> {
+    return viewerActivityFrom(await this.#query(
+      "SELECT value FROM installation_settings WHERE installation_id = $1 AND name = $2",
+      [this.#installationId, viewerActivitySetting],
+    ));
+  }
+
+  async findStatistics(artifactId: string): Promise<ArtifactStatistics> {
+    return statisticsFrom(await this.#query(
+      `SELECT ${statisticsColumns} FROM artifacts AS artifact
+       WHERE artifact.installation_id = $1 AND artifact.id = $2`,
+      [this.#installationId, artifactId],
+    ));
+  }
+
+  async listStatistics(
+    restrictedScope: RestrictedArtifactScope,
+    limit: number,
+  ): Promise<readonly ListedArtifactStatistics[]> {
+    return listedStatisticsFrom(await this.#query(
+      `SELECT * FROM (
+         SELECT artifact.id AS "artifactId", artifact.name,
+           project.id AS "projectId", project.name AS "projectName",
+           ${statisticsColumns}
+         FROM artifacts AS artifact
+         JOIN projects AS project
+           ON project.installation_id = artifact.installation_id
+           AND project.id = artifact.project_id
+         WHERE artifact.installation_id = $1 AND artifact.deleted_at IS NULL
+           AND (NOT artifact.restricted OR $2::int = 1
+             OR artifact.owner_principal_id = $3::text)
+       ) AS used
+       WHERE views > 0 OR "publicViews" > 0 OR reuses > 0
+       ORDER BY views DESC, "publicViews" DESC, reuses DESC, "artifactId" COLLATE "C"
+       LIMIT $4`,
+      [this.#installationId, ...restrictedScopeParameters(restrictedScope), limit],
+    ));
+  }
+
+  async listViewers(
+    artifactId: string,
+    limit: number,
+  ): Promise<readonly ArtifactViewer[]> {
+    return viewersFrom(await this.#query(
+      `SELECT viewer.principal_id AS "principalId", viewer.views,
+         viewer.last_viewed_at AS "lastViewedAt"
+       FROM artifact_viewers AS viewer
+       JOIN artifacts AS artifact
+         ON artifact.installation_id = viewer.installation_id
+         AND artifact.id = viewer.artifact_id
+       WHERE viewer.installation_id = $1 AND viewer.artifact_id = $2
+         AND viewer.principal_id IS DISTINCT FROM artifact.owner_principal_id
+       ORDER BY viewer.last_viewed_at COLLATE "C" DESC, viewer.principal_id COLLATE "C"
+       LIMIT $3`,
+      [this.#installationId, artifactId, limit],
+    ));
+  }
+
+  async recordPublicView(artifactId: string): Promise<void> {
+    await this.#query(
+      `INSERT INTO artifact_public_views AS opened (installation_id, artifact_id, views)
+       SELECT artifact.installation_id, artifact.id, 1
+       FROM artifacts AS artifact
+       WHERE artifact.installation_id = $1 AND artifact.id = $2
+         AND artifact.deleted_at IS NULL
+       FOR SHARE
+       ON CONFLICT (installation_id, artifact_id) DO UPDATE SET views = opened.views + 1`,
+      [this.#installationId, artifactId],
+    );
+  }
+
+  async recordView({artifactId, principalId, viewedAt}: RecordArtifactView): Promise<void> {
+    await this.#query(
+      `INSERT INTO artifact_viewers AS viewer (
+         installation_id, artifact_id, principal_id, views, last_viewed_at
+       )
+       SELECT artifact.installation_id, artifact.id, $3::text, 1, $4::text
+       FROM artifacts AS artifact
+       WHERE artifact.installation_id = $1 AND artifact.id = $2
+         AND artifact.deleted_at IS NULL
+       FOR SHARE
+       ON CONFLICT (installation_id, artifact_id, principal_id) DO UPDATE SET
+         views = viewer.views + 1, last_viewed_at = excluded.last_viewed_at`,
+      [this.#installationId, artifactId, principalId, viewedAt],
+    );
+  }
+
+  async setViewerActivity(
+    {changedAt, principalId, shown}: SetViewerActivity,
+  ): Promise<void> {
+    await this.#query(
+      `INSERT INTO installation_settings (
+         installation_id, name, value, changed_at, changed_by_principal_id
+       ) VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (installation_id, name) DO UPDATE SET value = excluded.value,
+         changed_at = excluded.changed_at,
+         changed_by_principal_id = excluded.changed_by_principal_id`,
+      [
+        this.#installationId,
+        viewerActivitySetting,
+        viewerActivityValue(shown),
+        changedAt,
+        principalId,
+      ],
+    );
   }
 
   async deleteGenerators(projectId: string, artifactId: string): Promise<number> {

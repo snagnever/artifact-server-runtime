@@ -22,3 +22,20 @@ export function InspectorSection({
     </section>
   );
 }
+
+export function InspectorRow({
+  label,
+  mono = false,
+  value,
+}: {
+  readonly label: string;
+  readonly mono?: boolean;
+  readonly value: ReactNode;
+}) {
+  return (
+    <dl className="as-inspector-row">
+      <dt>{label}</dt>
+      <dd className={mono ? "as-mono" : undefined}>{value}</dd>
+    </dl>
+  );
+}

@@ -90,8 +90,8 @@ the controls for that work, and keeps the technical items one step away on the
 same screen:
 
 - **Details** shows the owner, the creation time, who can open the artifact, the
-  folder and the pin, the data and permissions of the page, a linked source, page
-  errors when there are some, and the deletion. **Advanced** holds the entry file,
+  folder and the pin, the statistics, the data and permissions of the page, a
+  linked source, page errors when there are some, and the deletion. **Advanced** holds the entry file,
   the routing, the default mode, the tags, **View as member**, and the
   identifiers.
 - **History** shows the versions. **Advanced** holds the comparison and the
@@ -145,7 +145,7 @@ Review uses words that a person knows without a guide to Artifact Server:
 ### Connection and help
 
 **Settings** has this order: **Connect your AI**, **People**, **Shared links**,
-**Projects**, and **Help**. A group with the name **Advanced** has **API keys** and
+**Statistics**, **Projects**, and **Help**. A group with the name **Advanced** has **API keys** and
 **WebMCP**. A person sees only the sections that the person can use.
 
 **Connect your AI** asks which app the person uses: Claude Desktop, Claude Code,
@@ -286,6 +286,53 @@ items.
 Public-link creation stays with an artifact's Share surface. This page is an
 installation-wide inventory and shutdown surface only.
 
+### Statistics
+
+The server counts how much each artifact is used:
+
+| Number | Meaning |
+| --- | --- |
+| **Views** | How many times a member opened the artifact in Review. |
+| **People** | How many different members opened it. |
+| **Reuses** | How many artifacts another person made from it as a template. A deleted artifact does not count. |
+| **Public link views** | How many times a browser opened the public link. |
+
+Rules for the count:
+
+- The visits of the owner do not count. An artifact that the local API token
+  publishes belongs to the person who owns the local server, so the visits of this
+  person do not count.
+- Review sends a view one second after a person opens an artifact. A different
+  version or tab of the same artifact is not a new view.
+- Only a browser session gives a view. An API key and an agent do not.
+- The public link counts a page that a browser opens for a person. It does not count
+  a `HEAD` request, a preview by another program, a prefetch, or a frame.
+- For the public link, the server stores only the total. It stores no address, cookie,
+  browser name, or time.
+- A failed count never stops the page.
+- The deletion of an artifact deletes its numbers.
+
+The owner and the administrators see the numbers in **Details**, with the names of the
+100 members who opened the artifact last. Another member does not get the numbers.
+This member reads that the owner can see the visit. `artifact_get` returns the numbers
+in `statistics`, without names, and `null` to a caller that does not manage the
+artifact.
+
+**Statistics** in **Settings** is for administrators. It lists the used artifacts of
+all projects, with the most viewed first and a maximum of 5,000, and downloads the
+list as CSV. The list has no names of people.
+
+**Owners see who opened their artifacts** is on at first. When an administrator turns
+it off, no person sees the names, and the numbers continue.
+
+| Method | Route | Access |
+| --- | --- | --- |
+| `POST` | `/api/v1/artifacts/:artifactId/views` | A person who can read the artifact |
+| `GET` | `/api/v1/artifacts/:artifactId/statistics` | A person who can read the artifact |
+| `GET`, `PUT` | `/api/v1/administration/statistics` | An administrator |
+
+[Decision 0053](decisions/0053-statistics-of-artifacts.md) records the reasons.
+
 ## Shared interaction contract
 
 Every settings page must provide:
@@ -410,7 +457,7 @@ abstraction unless the current application proves unable to express the routes.
 
 ## Non-goals
 
-- A dashboard, admin home, or analytics page.
+- A dashboard, admin home, or analytics page with graphs. **Statistics** is one table.
 - A permanent administration rail in Review.
 - Project-specific membership or roles.
 - Editing identity-provider, deployment, storage, or billing configuration in

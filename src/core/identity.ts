@@ -44,6 +44,12 @@ export const principalCredentials = {
 export type PrincipalCredential =
   (typeof principalCredentials)[keyof typeof principalCredentials];
 
+/**
+ * The principal of the local API token. An agent or a command on the computer
+ * of the server uses it, for the person who owns this server.
+ */
+export const localApiTokenPrincipalId = "local-api-token";
+
 /** A credential-independent identity used by every application operation. */
 export interface Principal {
   readonly authorizedByPrincipalId: string | null;

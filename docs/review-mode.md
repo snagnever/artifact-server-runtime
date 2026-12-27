@@ -29,10 +29,13 @@ To review the page:
 - **More** (⋯) in the header has the download, **View files**, **Open without the bar**, and **Reload comments**.
 - Drag a panel divider to change its width. Shift-click it to restore the default. With the divider focused, use the left and right arrows to resize it or **Shift+Enter** to reset it. A plain click or **Enter** closes the panel.
 - If the open page has errors, the owner of the artifact and administrators see them in **Details**: scripts that failed, files that did not load, and addresses that Review blocks. To open **Details** from the page, select **More**, then **All artifacts**. Your agent can read the errors of the current version with `artifact_get`, so you can ask it to correct the page without a copy of the message.
+- **Statistics** in **Details** shows the owner and administrators how many times other people opened the artifact, how many people that was, how many artifacts were made from it, and how many times a browser opened its public link. The visits of the owner do not count. The owner also sees who opened it. If you open an artifact of another person, **Details** tells you that the owner can see this. For the public link, the server stores only a total and nothing about the visitor.
 
 **Advanced** in **Details**, in **History**, and in the filter of the catalog holds the technical items. It is closed at first. If you open it, your browser opens it on each of these screens until you close it.
 
 The catalog updates itself: each 15 seconds while it is open, and at once when you return to the tab. The project picker shows only when there is more than one project. To add a project, open **Settings**, then **Projects**.
+
+Administrators see the numbers of all artifacts in **Settings**, then **Statistics**. They can download the list as CSV, and they can hide from the owners who opened their artifacts.
 
 Select **?** to see the keyboard shortcuts. **Help** in **Settings** has the same list, and it turns the single-key shortcuts off and on. **Help** also has links to the guides and to the source code.
 

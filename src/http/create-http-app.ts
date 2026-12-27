@@ -16,6 +16,7 @@ import {
   type ApplicationRuntime,
   runApplicationEffect,
 } from "../application/application-runtime.js";
+import {ArtifactStatisticsService} from "../application/artifact-statistics.js";
 import { StagedUploadService } from "../application/staged-upload.js";
 import { AuthenticationService } from "../application/authentication.js";
 import {
@@ -158,6 +159,7 @@ import {
   registerArtifactChangeRoutes,
 } from "./artifact-change-routes.js";
 import {registerArtifactApplicationRoutes} from "./artifact-application-routes.js";
+import {registerArtifactStatisticsRoutes} from "./artifact-statistics-routes.js";
 import {registerArtifactLibraryRoutes} from "./artifact-library-routes.js";
 import {registerGeneratorRoutes} from "./generator-routes.js";
 import {
@@ -996,6 +998,7 @@ export function createHttpApp(
     if (!usesPublicViewer(current)) {
       return redirectToPublicArtifact(context, dependencies, current);
     }
+    await countPublicView(context, dependencies, current.artifact.id);
     return serveWebAsset(
       context,
       dependencies,
@@ -2709,6 +2712,7 @@ export function createHttpApp(
   registerPageCapabilityRoutes(app, routeContext);
   registerArtifactApplicationRoutes(app, routeContext);
   registerArtifactLibraryRoutes(app, routeContext);
+  registerArtifactStatisticsRoutes(app, routeContext);
   registerGeneratorRoutes(app, routeContext);
   registerUploadedFileRoutes(app, routeContext);
   registerStoredDataRoutes(app, routeContext);
@@ -3452,12 +3456,16 @@ async function findPublicArtifact(
   return outcome.kind === "public" ? outcome.current : null;
 }
 
-function redirectToPublicArtifact(
+async function redirectToPublicArtifact(
   context: Context,
   dependencies: HttpAppDependencies,
   current: PublicArtifact,
   path?: string,
-): Response {
+): Promise<Response> {
+  // The viewer counts its own opening, after this redirect.
+  if (!usesPublicViewer(current)) {
+    await countPublicView(context, dependencies, current.artifact.id);
+  }
   return redirectWithoutStorage(
     context,
     publicArtifactUrl(context, dependencies, current, path),
@@ -3469,6 +3477,41 @@ function redirectWithoutStorage(context: Context, address: string): Response {
   // A revoked or unpublished link must not survive in a browser or proxy cache.
   redirect.headers.set("Cache-Control", "no-store");
   return redirect;
+}
+
+/**
+ * Count one opening through a public link. It stores only a total, and nothing
+ * about the person. A failure must not stop the person who opens the page.
+ */
+async function countPublicView(
+  context: Context,
+  dependencies: HttpAppDependencies,
+  artifactId: string,
+): Promise<void> {
+  if (!opensPageForPerson(context)) return;
+  await runHttpApplicationEffect(
+    context,
+    dependencies,
+    ArtifactStatisticsService.use((statistics) =>
+      statistics.recordPublicView(artifactId)
+    ).pipe(
+      Effect.catchTag("ArtifactRepositoryFailure", (failure) =>
+        Effect.logError("http.public_view.not_counted").pipe(
+          Effect.annotateLogs({
+            failure_tag: failure._tag,
+            request_id: context.get("requestId"),
+          }),
+        )),
+    ),
+  );
+}
+
+/** A preview of a link, a page in a frame, and a page in advance do not count. */
+function opensPageForPerson(context: Context): boolean {
+  const purpose = context.req.header("sec-purpose") ?? context.req.header("purpose") ?? "";
+  const destination = context.req.header("sec-fetch-dest") ?? "document";
+  return context.req.method === "GET" && opensPageInBrowser(context)
+    && destination === "document" && !purpose.includes("prefetch");
 }
 
 /** Whether a page has something to do in the public viewer. */

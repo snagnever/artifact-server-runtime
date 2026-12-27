@@ -10,6 +10,7 @@ import {
   listedFolderRowSchema,
   pinnedRowSchema,
 } from "./artifact-library-row.js";
+import {createSqliteArtifactStatisticsRepository} from "./artifact-statistics-statements.js";
 import {createSqliteArtifactTemplateRepository} from "./artifact-template-statements.js";
 import {createSqliteDesignSystemRepository} from "./design-system-statements.js";
 import {createSqliteGeneratorRepository} from "./generator-statements.js";
@@ -43,8 +44,8 @@ const foldersWithIdOrName = (
   );
 
 /**
- * Store folders, pins, templates, page reports, design systems, and generators in SQLite,
- * or in D1.
+ * Store folders, pins, templates, page reports, design systems, generators, and
+ * statistics in SQLite, or in D1.
  *
  * D1 has no transaction that spans a read and a later write. Each change is
  * therefore one batch, and its conditions are in the statements.
@@ -66,6 +67,7 @@ export function createSqliteArtifactLibraryRepository(
   };
 
   return {
+    ...createSqliteArtifactStatisticsRepository(batch),
     ...createSqliteArtifactTemplateRepository(batch),
     ...createSqlitePageReportRepository(batch),
     ...createSqliteDesignSystemRepository(batch),

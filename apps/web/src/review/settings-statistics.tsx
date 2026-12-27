@@ -1,0 +1,176 @@
+import {useCallback, useEffect, useState} from "react";
+
+import {api, type InstallationStatistics, type ListedStatistics} from "@/api/client";
+import {ErrorPanel, PageHeader, StatePanel} from "@/components/product";
+import {Button} from "@/components/ui/button";
+import {Checkbox} from "@/components/ui/checkbox";
+import {Label} from "@/components/ui/label";
+import {errorMessage, formatTimestamp} from "@/lib/presentation";
+import {saveFile} from "@/page-runtime/downloads";
+import {reviewHref} from "./review-routes.ts";
+import {statisticsAsCsv} from "./statistics-csv.ts";
+
+const rowsPerStep = 50;
+
+/** How often people use each artifact, for an administrator. It names no person. */
+export function StatisticsScreen() {
+  const [loaded, setLoaded] = useState<InstallationStatistics | null>(null);
+  const [error, setError] = useState<Error | null>(null);
+  const [saveError, setSaveError] = useState<Error | null>(null);
+  const [pending, setPending] = useState(false);
+  const [shownRows, setShownRows] = useState(rowsPerStep);
+
+  const load = useCallback(async (): Promise<void> => {
+    setError(null);
+    try {
+      setLoaded(await api.installationStatistics());
+    } catch (caught) {
+      setError(caught instanceof Error ? caught : new Error("The statistics could not be loaded."));
+    }
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+
+  const setViewerActivity = async (viewerActivity: boolean): Promise<void> => {
+    if (pending || loaded === null) return;
+    setPending(true);
+    setSaveError(null);
+    try {
+      const saved = await api.setViewerActivity(viewerActivity);
+      setLoaded({...loaded, ...saved});
+    } catch (caught) {
+      setSaveError(caught instanceof Error ? caught : new Error("The setting could not be saved."));
+    } finally {
+      setPending(false);
+    }
+  };
+
+  const artifacts = loaded?.artifacts ?? [];
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        actions={artifacts.length === 0 ? undefined : (
+          <Button
+            onClick={() => saveFile({
+              content: new Blob([statisticsAsCsv(artifacts)]),
+              name: "artifact-statistics.csv",
+            })}
+            type="button"
+            variant="outline"
+          >
+            Download CSV
+          </Button>
+        )}
+        description="How often people open each artifact. The owner’s own visits do not count."
+        title="Statistics"
+      />
+      {error === null ? null : <ErrorPanel error={error} onRetry={() => void load()} />}
+      {error === null && loaded === null ? <p role="status">Loading statistics…</p> : null}
+      {loaded === null ? null : (
+        <>
+          <div className="as-viewer-activity">
+            <Checkbox
+              aria-describedby="viewer-activity-help"
+              checked={loaded.viewerActivity}
+              disabled={pending}
+              id="viewer-activity"
+              onCheckedChange={(checked) => void setViewerActivity(checked)}
+            />
+            <div>
+              <Label className="text-sm normal-case tracking-normal" htmlFor="viewer-activity">
+                Owners see who opened their artifacts
+              </Label>
+              <p id="viewer-activity-help">
+                When this is off, owners see only the numbers. The numbers continue to count.
+              </p>
+              {saveError === null ? null : <p role="alert">{errorMessage(saveError)}</p>}
+            </div>
+          </div>
+          {artifacts.length === 0 ? (
+            <StatePanel
+              description="An artifact appears here after another person opens it."
+              title="No views yet"
+            />
+          ) : (
+            <>
+              <StatisticsTable artifacts={artifacts.slice(0, shownRows)} />
+              {artifacts.length <= shownRows ? null : (
+                <Button
+                  className="self-start"
+                  onClick={() => setShownRows(shownRows + rowsPerStep)}
+                  type="button"
+                  variant="outline"
+                >
+                  Show more ({(artifacts.length - shownRows).toLocaleString()})
+                </Button>
+              )}
+              {loaded.incomplete ? (
+                <p className="text-sm text-muted-foreground">
+                  The list has the {artifacts.length.toLocaleString()} artifacts with the most views.
+                </p>
+              ) : null}
+            </>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function StatisticsTable({artifacts}: {readonly artifacts: readonly ListedStatistics[]}) {
+  return (
+    <div className="as-settings-table as-statistics-table">
+      <table className="w-full text-left text-sm">
+        <thead>
+          <tr>
+            <th>Artifact</th>
+            <th>Views</th>
+            <th>People</th>
+            <th>Reuses</th>
+            <th>Public link views</th>
+            <th>Last opened</th>
+          </tr>
+        </thead>
+        <tbody>
+          {artifacts.map((artifact) => (
+            <tr className="border-b last:border-b-0" key={artifact.artifactId}>
+              <td>
+                <a
+                  href={reviewHref({
+                    artifactId: artifact.artifactId,
+                    mode: null,
+                    path: null,
+                    projectId: artifact.projectId,
+                    versionId: null,
+                    view: null,
+                  })}
+                >
+                  <strong><bdi>{artifact.name}</bdi></strong>
+                </a>
+                <div className="text-muted-foreground"><bdi>{artifact.projectName}</bdi></div>
+              </td>
+              <NumberCell label="Views" value={artifact.views} />
+              <NumberCell label="People" value={artifact.people} />
+              <NumberCell label="Reuses" value={artifact.reuses} />
+              <NumberCell label="Public link views" value={artifact.publicViews} />
+              <td className="text-muted-foreground">
+                <span className="as-settings-table__label">Last opened </span>
+                {artifact.lastViewedAt === null ? "Not by a member" : (
+                  <time dateTime={artifact.lastViewedAt}>{formatTimestamp(artifact.lastViewedAt)}</time>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function NumberCell({label, value}: {readonly label: string; readonly value: number}) {
+  return (
+    <td>
+      <span className="as-settings-table__label">{label} </span>
+      {value.toLocaleString()}
+    </td>
+  );
+}

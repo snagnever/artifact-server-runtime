@@ -292,6 +292,18 @@ export function defineArtifactLibraryContract({name, openStorage}: {
       const origin = {artifactId, projectId, versionId: currentVersionId};
       expect(await library.findOrigin(id)).toEqual(origin);
       expect(await library.findOrigin(artifactId)).toBeNull();
+      // The same person made both artifacts, so it is not a reuse.
+      expect((await library.findStatistics(artifactId)).reuses).toBe(0);
+      const copy = {
+        ...commit,
+        artifactId: "art_of_reader",
+        contentToken: "content-of-reader",
+        idempotencyKey: "create-of-reader",
+        principalId: reader.id,
+        versionId: "ver_of_reader",
+      };
+      await repository.commitNewArtifact(copy);
+      expect((await library.findStatistics(artifactId)).reuses).toBe(1);
 
       expect([await mark(null), await mark(null)]).toEqual([true, true]);
       expect(await library.findTemplate(artifactId)).toBeNull();
@@ -341,6 +353,55 @@ export function defineArtifactLibraryContract({name, openStorage}: {
       expect(await fixture.storage.rows("SELECT artifact_id FROM artifact_page_reports"))
         .toEqual([]);
       expect(await save([error])).toBe(false);
+    });
+
+    test("the statistics count each other person, a new owner does not count, and a delete removes them", async () => {
+      const {library} = connections[0];
+      const other = connections[1].library;
+      const later = "2026-12-27T12:00:00.000Z";
+      const view = (principalId: string, viewedAt = now, id = artifactId) =>
+        library.recordView({artifactId: id, principalId, viewedAt});
+      const unused = {lastViewedAt: null, people: 0, publicViews: 0, reuses: 0, views: 0};
+      expect(await library.findStatistics(artifactId)).toEqual(unused);
+      expect(await library.listStatistics(everything, 10)).toEqual([]);
+      expect(await library.listViewers(artifactId, 10)).toEqual([]);
+
+      await Promise.all([view(reader.id), other.recordView({
+        artifactId, principalId: reader.id, viewedAt: now,
+      })]);
+      await view("member_guest", later);
+      await view(owner.id, later);
+      await view(reader.id, now, "art_unknown");
+      await Promise.all([library.recordPublicView(artifactId), other.recordPublicView(artifactId)]);
+      await library.recordPublicView("art_unknown");
+      const used = {lastViewedAt: later, people: 2, publicViews: 2, reuses: 0, views: 3};
+      expect(await other.findStatistics(artifactId)).toEqual(used);
+      expect(await library.listViewers(artifactId, 10)).toEqual([
+        {lastViewedAt: later, principalId: "member_guest", views: 1},
+        {lastViewedAt: now, principalId: reader.id, views: 2},
+      ]);
+      expect(await library.listViewers(artifactId, 1)).toHaveLength(1);
+      expect(await library.listStatistics(everything, 10)).toEqual([{
+        ...used,
+        artifactId,
+        name: fixture.artifact.name,
+        projectId,
+        projectName: expect.any(String),
+      }]);
+
+      expect(await library.findViewerActivity()).toBe(true);
+      const change = {changedAt: now, principalId: owner.id};
+      await library.setViewerActivity({...change, shown: false});
+      expect(await other.findViewerActivity()).toBe(false);
+      await other.setViewerActivity({...change, shown: true});
+      expect(await library.findViewerActivity()).toBe(true);
+
+      await fixture.deleteArtifact(owner);
+      expect(await library.listStatistics(everything, 10)).toEqual([]);
+      await view(reader.id);
+      await library.recordPublicView(artifactId);
+      expect(await fixture.storage.rows("SELECT artifact_id FROM artifact_viewers")).toEqual([]);
+      expect(await fixture.storage.rows("SELECT artifact_id FROM artifact_public_views")).toEqual([]);
     });
 
     test("a version has one generator, a later version uses it, and a delete removes all", async () => {
