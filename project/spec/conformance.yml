@@ -5940,3 +5940,17 @@ requirements:
     proof_gap: RTM-027-B and RTM-027-F pass in Chromium on a local installation with simulated hosts. The libraries of the guide were tested once from their npm packages, not from each public host. The operator of a listed host receives the address of each file, and the policy does not prevent text in that address. Other browsers and live deployments have no evidence.
     depends_on: [RTM-006, AGT-010]
     evidence: []
+
+  - id: RTM-028
+    kind: behavior
+    behavior: Review shows a new version of an open page, keeps what the person typed, and leaves a version with comments and a version of an exact link open with a notice.
+    owner: artifact-runtime
+    source: {file: artifact-page-behavior-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: RTM-028-B, description: "In Interact mode, an open page changes to the version that an agent publishes, with the typed values and without the password, and a reload shows the current version."}
+      failure: {id: RTM-028-F, description: "Annotate mode and an address with a version show a notice and stay on their version, a reload keeps the version with comments, and a failed read of the new version keeps the page and its values."}
+    deployments: *all
+    status: implementing
+    proof_gap: RTM-028-B and RTM-028-F pass in Chromium against a local server. Other browsers and live deployments have no evidence.
+    depends_on: [PRV-006, CMT-013]
+    evidence: []

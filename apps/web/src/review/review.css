@@ -1978,6 +1978,25 @@ select:focus-visible {
   position: relative;
 }
 
+.as-preview-panel__body:has(> .as-version-notice) {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.as-page-data.as-version-notice {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  justify-content: space-between;
+  padding: 0.5rem 1rem;
+}
+
+.as-version-notice__actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
 .as-artifact-frame {
   background: var(--as-surface);
   border: 0;

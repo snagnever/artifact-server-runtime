@@ -25,6 +25,7 @@ import {confirmExternalLink, openExternalLink} from "./review-links.ts";
 import {refusePort} from "@/page-runtime/protocol";
 import type {ReviewLink} from "@/review-frame/protocol";
 
+import type {PageTypedFields} from "./page-typed-fields.ts";
 import type {PageActions} from "./use-page-actions.ts";
 import type { PageDataSession } from "./use-page-data.ts";
 import type { MarkdownPreview as MarkdownPreviewComponent } from "./markdown-preview.tsx";
@@ -53,6 +54,7 @@ export function ReviewPreview({
   readOnly,
   selectedThreadId,
   selectedPath,
+  typedFields,
   version,
 }: ReviewFrameBindings & {
   readonly artifactId: string;
@@ -67,6 +69,7 @@ export function ReviewPreview({
   readonly pageData: PageDataSession;
   readonly projectId: string;
   readonly selectedPath: string | null;
+  readonly typedFields: PageTypedFields;
   readonly version: ArtifactVersion | null;
 }) {
   if (version === null) {
@@ -127,6 +130,7 @@ export function ReviewPreview({
         pageActions={pageActions}
         pageData={pageData}
         projectId={projectId}
+        typedFields={typedFields}
         version={version}
       />
     );
@@ -190,6 +194,7 @@ function HtmlPreview({
   pageActions,
   pageData,
   projectId,
+  typedFields: fields,
   version,
 }: {
   readonly actions: PreviewActions;
@@ -199,6 +204,7 @@ function HtmlPreview({
   readonly pageActions: PageActions;
   readonly pageData: PageDataSession;
   readonly projectId: string;
+  readonly typedFields: PageTypedFields;
   readonly version: ArtifactVersion;
 }) {
   const [previewDocument, setPreviewDocument] = useState<PreviewDocument | null>(null);
@@ -206,6 +212,7 @@ function HtmlPreview({
   const binding = usePageConnection({
     artifactId, leaseToken, pageActions, pageData, projectId, versionId: version.version.id,
   });
+  const typedFields = useMemo(() => ({artifactId, fields}), [artifactId, fields]);
   const {load: loadPageData} = pageData;
   const {confirmations} = pageActions;
   const openLink = useCallback((link: ReviewLink): void => {
@@ -294,6 +301,7 @@ function HtmlPreview({
         pageData={binding}
         previewDocument={previewDocument}
         title={`${version.version.artifactId} version ${version.version.number}`}
+        typedFields={typedFields}
       />
     </div>
   );

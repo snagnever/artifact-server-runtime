@@ -535,4 +535,4 @@ The browser of the reader contacts these hosts directly, so a host receives the 
 
 Review connects the first page that it opens. If the page navigates to another page, or reloads itself, the new page has no connection. Open the artifact again to connect.
 
-Documents do not belong to a version. A new version reads the documents that earlier versions wrote. See the [artifact runtime specification](../project/spec/artifact-runtime-spec.md) for the access levels and the complete contract.
+Documents do not belong to a version. A new version reads the documents that earlier versions wrote. If a person uses the page in Interact mode when you publish, Review opens the new version and puts the typed values in the controls with the same `id` or `name`. Keep these names in the new version. Other state of a script starts again. See the [artifact runtime specification](../project/spec/artifact-runtime-spec.md) for the access levels and the complete contract.

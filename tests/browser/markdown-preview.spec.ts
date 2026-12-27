@@ -312,11 +312,11 @@ test.describe("Native Markdown review", () => {
         accessSetting: "account_required", content: "# Delayed document\n", idempotencyKey: "markdown-preview-delayed",
         mediaType: "text/markdown", path: "readme.md",
       })).body;
-      const second = (await publishVersion(fixture.server, fixture.installation, {
+      await publishVersion(fixture.server, fixture.installation, {
         artifactId: first.artifact.id, expectedCurrentVersionId: first.version.id,
         content: "# Selected document\n\n![Missing image](absent.png)\n\n[Missing file](absent.txt)\n",
         idempotencyKey: "markdown-preview-selected", mediaType: "text/markdown", path: "readme.md",
-      })).body;
+      });
       await localLogin(fixture);
       let notifyHeld: (() => void) | undefined;
       const held = new Promise<void>((resolve) => { notifyHeld = resolve; });
@@ -344,7 +344,8 @@ test.describe("Native Markdown review", () => {
       await expect(document.locator('img[src*="absent"], a[href*="absent"]')).toHaveCount(0);
       await expect(document.getByText("Missing image", {exact: true})).toBeVisible();
       await expect(document.getByText("Missing file", {exact: true})).toBeVisible();
-      expect(fixture.page.url()).toContain(second.version.id);
+      await expect(fixture.page.getByRole("button", {name: "View history for v2, current"})).toBeVisible();
+      expect(fixture.page.url()).not.toContain(first.version.id);
     } finally {
       releaseSource?.();
       await stopBrowserFixture(fixture);

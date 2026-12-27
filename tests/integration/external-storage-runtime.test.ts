@@ -213,6 +213,7 @@ const replyCreationSchema = z.object({
 }).strict();
 
 const commentPageSchema = z.object({
+  currentVersionId: z.string(),
   items: z.array(commentThreadSchema),
   nextCursor: z.string().nullable(),
 }).strict();

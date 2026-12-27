@@ -527,6 +527,7 @@ const commentReplySchema = z.object({
 });
 
 const commentThreadPageSchema = z.object({
+  currentVersionId: z.string(),
   items: z.array(commentThreadSchema),
   nextCursor: z.string().nullable(),
 });

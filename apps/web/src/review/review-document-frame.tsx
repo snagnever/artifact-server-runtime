@@ -14,6 +14,8 @@ import {
 } from "@/review-frame/protocol";
 import {refusePort} from "@/page-runtime/protocol";
 
+import type {PageTypedFields} from "./page-typed-fields.ts";
+
 /*
  * The pieces every Review document surface shares: the isolated review frame
  * bridge and the loading and terminal states. HTML previews use them from the
@@ -71,6 +73,12 @@ export interface PageDataBinding {
   readonly onConnect: (port: MessagePort) => void;
 }
 
+/** Keeps what the person typed when a new version of this page opens. */
+export interface TypedFieldsBinding {
+  readonly artifactId: string;
+  readonly fields: PageTypedFields;
+}
+
 /** Mint a lease for exactly this version and return its content base. */
 export async function versionLeaseBase(
   projectId: string,
@@ -100,6 +108,7 @@ export function ReviewDocumentFrame({
   previewDocument,
   suspended = false,
   title,
+  typedFields = null,
 }: {
   readonly bindings: ReviewFrameBindings;
   readonly linkRelay?: boolean;
@@ -108,6 +117,7 @@ export function ReviewDocumentFrame({
   readonly previewDocument: PreviewDocument | null;
   readonly suspended?: boolean;
   readonly title: string;
+  readonly typedFields?: TypedFieldsBinding | null;
 }) {
   const {
     annotateModeActive,
@@ -127,11 +137,18 @@ export function ReviewDocumentFrame({
   const active = annotateModeActive && !suspended;
   const entryPath = previewDocument?.entryPath ?? null;
 
-  const postToFrame = useCallback((message: HostMessage): void => {
+  const postToFrame = useCallback((
+    message: HostMessage,
+    transfer: Transferable[] = [],
+  ): void => {
     const frame = frameRef.current?.contentWindow;
     if (frame === null || frame === undefined) return;
-    frame.postMessage(message, window.location.origin);
+    frame.postMessage(message, window.location.origin, transfer);
   }, []);
+
+  useEffect(() => typedFields?.fields.connect((port) =>
+    postToFrame({type: "as-review-read-fields", v: reviewProtocolVersion}, [port])
+  ), [postToFrame, typedFields]);
 
   useEffect(() => {
     const onMessage = (event: MessageEvent<unknown>): void => {
@@ -210,13 +227,17 @@ export function ReviewDocumentFrame({
       linkRelay,
       readOnly,
       themeTokens: reviewThemeTokens(),
+      typedFields: [...typedFields?.fields.take({
+        artifactId: typedFields.artifactId,
+        path: previewDocument.entryPath,
+      }) ?? []],
       type: "as-review-init",
       v: reviewProtocolVersion,
     });
     if (selectedThreadId !== null) {
       postToFrame({threadId: selectedThreadId, type: "as-review-focus", v: reviewProtocolVersion});
     }
-  }, [active, annotations, frameReady, isLight, linkRelay, pageData, postToFrame, previewDocument, readOnly, selectedThreadId]);
+  }, [active, annotations, frameReady, isLight, linkRelay, pageData, postToFrame, previewDocument, readOnly, selectedThreadId, typedFields]);
 
   useEffect(() => {
     if (!initialisedRef.current) return;

@@ -16,6 +16,16 @@ Open a Review link to work on the version and file the sender selected. In full 
 
 Open **Keyboard shortcuts** in the catalog footer to see the available keys or turn off single-key shortcuts. When those shortcuts are enabled, **?** opens the same list.
 
+## When a new version arrives
+
+An agent can publish a new version while you have the artifact open. Review checks each 7 seconds.
+
+- In **Interact**, the page changes to the new version. Review puts the values that you typed in the same fields. It does not keep passwords, one-time codes, card numbers, or files.
+- In **Annotate**, the page stays on its version, because each comment belongs to a version. Select **Open version N** in the notice to change, or **Stay here** to hide the notice.
+- A link that names a version stays on that version and shows the same notice.
+
+A reload shows the current version, unless the address names a version.
+
 ## Share a review
 
 Open **Share** and check the version and file under **Review version**. For an interactive example, choose **Interact** under **Open in**. Select **Copy Review link** to include that choice in the link. It has no effect on the saved default.

@@ -124,7 +124,7 @@ import {
   type ArtifactState,
   type ArtifactVersion,
   commentThreadStates,
-  type CommentThreadPage,
+  type ArtifactCommentThreadPage,
   type CommentThreadRecord,
   type CommentThreadState,
   dispatchedThreadFilters,
@@ -191,6 +191,7 @@ import {createMcpHttpAdapter} from "../mcp/create-mcp-http-adapter.js";
 import {renderPageMessage} from "../mcp/page-message-text.js";
 import {
   artifactBrowserUrl,
+  artifactCurrentReviewUrl,
   artifactReviewUrl,
   contentBootstrapBrowserUrl,
   previewLeaseBrowserUrl,
@@ -3362,13 +3363,12 @@ async function findSessionPrincipal(
 function currentReviewUrl(
   context: Context,
   dependencies: HttpAppDependencies,
-  {artifact, version}: PublishedVersion,
+  {artifact}: PublishedVersion,
 ): string {
-  return artifactReviewUrl(
+  return artifactCurrentReviewUrl(
     responseApplicationUrl(context, dependencies),
     artifact.projectId,
     artifact.id,
-    version.id,
   );
 }
 
@@ -4125,8 +4125,12 @@ function delayMilliseconds(milliseconds: number): Promise<void> {
   });
 }
 
-function commentThreadPageResponse(requestUrl: URL, page: CommentThreadPage) {
+function commentThreadPageResponse(
+  requestUrl: URL,
+  page: ArtifactCommentThreadPage,
+) {
   return {
+    currentVersionId: page.currentVersionId,
     items: page.items.map((thread) =>
       commentThreadResponse(requestUrl, thread)
     ),
