@@ -45,7 +45,7 @@ const pagePermissions = [
 ];
 
 function showPage(artifact: PublicArtifact): void {
-  const {name, pageUrl, reviewUrl} = artifact;
+  const {name, opensAsOwner, pageUrl, reviewUrl} = artifact;
   const frame = document.createElement("iframe");
   frame.allowFullscreen = true;
   frame.sandbox.add(...pagePermissions);
@@ -88,22 +88,26 @@ function showPage(artifact: PublicArtifact): void {
   window.addEventListener("hashchange", showNamedView);
   document.title = name;
   document.body.replaceChildren(
-    ...reviewUrl === null ? [] : [signInNotice(reviewUrl)],
+    ...reviewUrl === null ? [] : [reviewNotice(reviewUrl, opensAsOwner)],
     question,
     frame,
   );
 }
 
 /** Tell the person where the page has the data that the viewer refuses. */
-function signInNotice(reviewUrl: string): HTMLElement {
+function reviewNotice(reviewUrl: string, opensAsOwner: boolean): HTMLElement {
   const notice = document.createElement("p");
-  notice.className = "sign-in-notice";
+  notice.className = "review-notice";
   const link = document.createElement("a");
   link.href = reviewUrl;
   link.textContent = "Open in Review";
   // Another site can embed the viewer, but not Review.
   link.target = "_top";
-  notice.append("Some data of this page needs a sign-in. ", link);
+  if (opensAsOwner) {
+    notice.append("You are on the computer of this server. ", link, " as the owner.");
+  } else {
+    notice.append("Some data of this page needs a sign-in. ", link);
+  }
   return notice;
 }
 

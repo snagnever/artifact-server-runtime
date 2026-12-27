@@ -232,6 +232,16 @@ test.describe("The public viewer", () => {
     await expect(page).toHaveURL(new RegExp(`/view/${published.artifact.id}$`, "u"));
     await expect(shownPage(page).locator("#news")).toHaveText("Error: access_denied");
     await expect(review).toHaveAttribute("href", currentReviewLink(published));
+    const notice = page.locator(".review-notice");
+    await expect(notice).toHaveText(
+      "You are on the computer of this server. Open in Review as the owner.",
+    );
+    // A person on another computer gets no session from a local server.
+    await page.setExtraHTTPHeaders({"X-Forwarded-For": "203.0.113.9"});
+    await page.reload();
+    await expect(notice).toHaveText("Some data of this page needs a sign-in. Open in Review");
+    await page.setExtraHTTPHeaders({});
+    await page.reload();
 
     await pages.signIn("Ada Lovelace", "ada@example.test");
     await review.click();
