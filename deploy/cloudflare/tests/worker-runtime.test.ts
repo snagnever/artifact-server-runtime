@@ -581,24 +581,55 @@ describe("Cloudflare Worker runtime", () => {
     expect(versionListSchema.parse(await versions.json()).versions)
       .toHaveLength(2);
 
+    // AGT-015 on D1: the upload has one new file, and the page stays.
+    const winner = publicationSchema.parse(
+      await competingCommits.find(({status}) => status === 201)?.json(),
+    );
+    const script = await stageFile("print('page')", "generator/build.py", "text/plain");
+    const kept = await worker.fetch(script.commitUrl, {
+      body: JSON.stringify({target: {
+        artifactId: publication.artifact.id,
+        expectedCurrentVersionId: winner.version.id,
+        keepOtherFiles: true,
+        kind: "new_version",
+      }}),
+      headers: {
+        ...authenticatedJsonHeaders(),
+        "Idempotency-Key": "cloudflare-runtime-kept-files",
+      },
+      method: "POST",
+    });
+    expect(kept.status).toBe(201);
+    const keptLinks = publicationSchema.parse(await kept.json()).links;
+    const [page, source] = await Promise.all(["", "generator/build.py"].map(
+      async (file) =>
+        (await worker.fetch(new URL(file, keptLinks.version))).text(),
+    ));
+    expect(page).toContain("<h1>Second version");
+    expect(source).toBe("print('page')");
+
     const actions = await worker.fetch(
       `${origin}/api/v1/artifacts/${publication.artifact.id}/actions`,
       {headers: {Authorization: `Bearer ${apiToken}`}},
     );
     expect(actions.status).toBe(200);
     expect(actionListSchema.parse(await actions.json()).actions)
-      .toHaveLength(2);
+      .toHaveLength(3);
   }, 30_000);
 });
 
-async function stageFile(source: string) {
+async function stageFile(
+  source: string,
+  path = "index.html",
+  mediaType = "text/html; charset=utf-8",
+) {
   const bytes = new TextEncoder().encode(source);
   const response = await worker.fetch(`${origin}/api/v1/uploads`, {
     body: JSON.stringify({
-      entryPath: "index.html",
+      entryPath: path,
       files: [{
-        mediaType: "text/html; charset=utf-8",
-        path: "index.html",
+        mediaType,
+        path,
         sha256: createHash("sha256").update(bytes).digest("hex"),
         size: bytes.byteLength,
       }],

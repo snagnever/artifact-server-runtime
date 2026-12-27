@@ -30,6 +30,8 @@ Obtain `artifact.currentVersionId` with `artifact_get`, then run:
 artifactserver publish "<path>" --profile "<profile>" --server "<origin>" --project "<project-id>" --artifact "<artifact-id>" --expected-version "<current-version-id>"
 ```
 
+The new version has only the files of `<path>`. If the version has files that `<path>` does not have, such as the script that creates the page, add `--keep-other-files`. The entry file and the routing mode then stay the same.
+
 The CLI owns local file inspection, symlink policy, media types, SHA-256 hashing, upload planning, transfer retries, and commit verification. Do not reproduce those steps in a skill script.
 
 ## MCP reads
@@ -104,7 +106,7 @@ If the installed server does not list these tools, use the file upload below.
 
 Do not use MCP upload tools when the files exist on the user's machine and the CLI is available. The CLI provides the one-step authenticated experience.
 
-Use `artifact_create_upload` and `artifact_commit_upload` only when the current agent environment can actually read the file bytes and execute the returned HTTP uploads. Call `artifact_capabilities` first. Upload each file with `Authorization: Bearer <uploadGrant.token>` from the upload plan; the grant works only for that upload and expires with it. Except for the two text tools, never place file bytes in MCP arguments. Never place base64 or a local path there, and never expose the MCP bearer credential to the model or output.
+Use `artifact_create_upload` and `artifact_commit_upload` only when the current agent environment can actually read the file bytes and execute the returned HTTP uploads. Call `artifact_capabilities` first. Upload each file with `Authorization: Bearer <uploadGrant.token>` from the upload plan; the grant works only for that upload and expires with it. A new version has only the files of the upload, unless `target.keepOtherFiles` is `true`. Except for the two text tools, never place file bytes in MCP arguments. Never place base64 or a local path there, and never expose the MCP bearer credential to the model or output.
 
 ## Final result
 

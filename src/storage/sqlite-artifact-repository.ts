@@ -3434,7 +3434,7 @@ export class SqliteArtifactRepository implements
     if (
       upload.fileCount === 0 ||
       upload.readyCount !== upload.fileCount ||
-      upload.manifestDigest !== manifestDigest
+      upload.manifestDigest !== (source.manifestDigest ?? manifestDigest)
     ) {
       throw new UploadIncomplete({
         message: "Every declared upload file must be verified before commit.",

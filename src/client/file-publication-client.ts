@@ -157,6 +157,8 @@ export type FilePublicationTarget =
   | {
     readonly artifactId: string;
     readonly expectedCurrentVersionId: string;
+    /** Only true is sent, so that an earlier server accepts other requests. */
+    readonly keepOtherFiles?: true;
     readonly kind: "new_version";
   };
 
@@ -232,6 +234,8 @@ type CommitPublicationTarget =
   | {
     readonly artifactId: string;
     readonly expectedCurrentVersionId: string;
+    /** Only true is sent, so that an earlier server accepts other requests. */
+    readonly keepOtherFiles?: true;
     readonly kind: "new_version";
   };
 
@@ -369,6 +373,8 @@ const preparePublication = Effect.fn("FilePublicationClient.preparePublication")
         absoluteInputPath,
         command.entryPath,
         command.routingMode ?? "static",
+        command.target.kind === "new_version"
+          && command.target.keepOtherFiles === true,
       ),
       catch: (cause) => inputFailureFrom(cause, absoluteInputPath),
     });
@@ -380,6 +386,7 @@ async function inspectPublicationPath(
   absoluteInputPath: string,
   requestedEntryPath: string | undefined,
   routingMode: "spa" | "static",
+  keepsOtherFiles: boolean,
 ): Promise<PreparedPublication> {
   const rootInfo = await lstat(absoluteInputPath);
   if (rootInfo.isSymbolicLink()) {
@@ -429,11 +436,26 @@ async function inspectPublicationPath(
   }
   return canonicalPreparedPublication(
     path.basename(absoluteInputPath),
-    requestedEntryPath ?? defaultDirectoryEntryPath,
+    requestedEntryPath ?? defaultEntryPath(files, keepsOtherFiles),
     files,
     absoluteInputPath,
     routingMode,
   );
+}
+
+/**
+ * The entry file of a directory. If the new version keeps the entry file of the
+ * version before it, the directory can have any files.
+ */
+function defaultEntryPath(
+  files: readonly PreparedFile[],
+  keepsOtherFiles: boolean,
+): string {
+  const [first] = files;
+  return keepsOtherFiles && first !== undefined
+      && !files.some((file) => file.path === defaultDirectoryEntryPath)
+    ? first.path
+    : defaultDirectoryEntryPath;
 }
 
 async function inspectDirectory(

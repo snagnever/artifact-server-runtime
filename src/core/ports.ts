@@ -123,6 +123,11 @@ export interface ExpiredStagedUpload {
 /** Files that a client sent to one principal-bound staged upload. */
 export interface StagedPublicationSource {
   readonly kind: "staged_upload";
+  /**
+   * The digest of the files that the upload declares, if the new version also
+   * keeps files of the version before it. Otherwise, the two manifests are equal.
+   */
+  readonly manifestDigest?: string;
   readonly principalId: string;
   readonly projectId: string;
   readonly uploadId: string;

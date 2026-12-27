@@ -5,6 +5,7 @@ import {
   AuthenticationRequired,
   type AuthorizationDenied,
   StagingStorageFailure,
+  type InvalidFileInput,
   ProjectArchived,
   UploadClosed,
   UploadExpired,
@@ -49,6 +50,13 @@ import {
   type ProjectManagementFailure,
   ProjectManagementService,
 } from "./project-management.js";
+import {ArtifactVisibilityService} from "./artifact-visibility.js";
+import {
+  makeVersionBases,
+  type PreparedVersion,
+  prepareFromBase,
+  prepareVersion,
+} from "./version-base.js";
 
 const uploadLifetimeMilliseconds = 60 * 60 * 1_000;
 
@@ -106,6 +114,11 @@ export type CommitStagedUploadTarget =
   | {
     readonly artifactId: string;
     readonly expectedCurrentVersionId: string;
+    /**
+     * Keep each file of the expected version that the upload does not name,
+     * together with its entry file and routing mode.
+     */
+    readonly keepOtherFiles?: boolean;
     readonly kind: "new_version";
   };
 
@@ -183,6 +196,7 @@ export interface StagedUploadDependencies {
 /** Expected failures produced by the staged upload application service. */
 export type StagedUploadFailure =
   | AuthenticationRequired
+  | InvalidFileInput
   | ManifestFailure
   | UploadNotFound
   | UploadClosed
@@ -225,8 +239,10 @@ export class StagedUploadService extends Context.Service<
   ): Layer.Layer<
     StagedUploadService,
     never,
-    PublishArtifactService | AuthorizationService
-      | ProjectManagementService
+    | ArtifactVisibilityService
+    | AuthorizationService
+    | ProjectManagementService
+    | PublishArtifactService
   > =>
     Layer.effect(
       StagedUploadService,
@@ -234,11 +250,13 @@ export class StagedUploadService extends Context.Service<
         const authorization = yield* AuthorizationService;
         const publish = yield* PublishArtifactService;
         const projects = yield* ProjectManagementService;
+        const visibility = yield* ArtifactVisibilityService;
         return makeStagedUploadService(
           dependencies,
           publish,
           authorization,
           projects,
+          visibility,
         );
       }),
     );
@@ -249,7 +267,10 @@ function makeStagedUploadService(
   publish: PublishArtifactService["Service"],
   authorization: AuthorizationOperations,
   projects: ProjectManagementService["Service"],
+  visibility: ArtifactVisibilityService["Service"],
 ): StagedUploadOperations {
+  const bases = makeVersionBases(authorization, projects, visibility);
+
   const requiredUpload = Effect.fn("StagedUploadService.requiredUpload")(
     function*(projectId: string, uploadId: string, principalId: string) {
       const upload = yield* dependencies.uploads.findStagedUpload(
@@ -464,6 +485,39 @@ function makeStagedUploadService(
     return signal === undefined ? source : {...source, signal};
   };
 
+  const prepareWithKeptFiles = Effect.fn(
+    "StagedUploadService.prepareWithKeptFiles",
+  )(function*(
+    target: {
+      readonly artifactId: string;
+      readonly expectedCurrentVersionId: string;
+    },
+    upload: {
+      readonly files: readonly PublicationFileSource[];
+      readonly manifest: StagedUpload["manifest"];
+      readonly principal: Principal;
+      readonly projectId: string;
+    },
+  ): Effect.fn.Return<PreparedVersion, StagedUploadFailure> {
+    const base = yield* bases.require({
+      artifactId: target.artifactId,
+      expectedCurrentVersionId: target.expectedCurrentVersionId,
+      principal: upload.principal,
+      projectId: upload.projectId,
+    });
+    const {manifest} = base.saved;
+    const sources = new Map(upload.files.map((file) => [file.path, file]));
+    return yield* prepareFromBase(base, prepareVersion({
+      entryPath: manifest.entryPath,
+      routingMode: manifest.routingMode,
+      stored: manifest.entries.filter(({path}) => !sources.has(path)),
+      written: upload.manifest.entries.flatMap((entry) => {
+        const source = sources.get(entry.path);
+        return source === undefined ? [] : [{entry, source}];
+      }),
+    }));
+  });
+
   const commitUpload = Effect.fn("StagedUploadService.commitUpload")(
     function*(
     command: CommitStagedUploadCommand,
@@ -521,18 +575,26 @@ function makeStagedUploadService(
             tags: command.target.tags ?? [],
             reviewMode: command.target.reviewMode ?? defaultReviewMode,
             }));
-        case "new_version":
+        case "new_version": {
+          const prepared = command.target.keepOtherFiles === true
+            ? yield* prepareWithKeptFiles(command.target, {
+              files,
+              manifest: upload.manifest,
+              principal: command.principal,
+              projectId: project.id,
+            })
+            : {files, manifest: upload.manifest};
           return yield* expirePublicationAtDeadline(signal,
             publish.publishPreparedVersion({
+            ...prepared,
             artifactId: command.target.artifactId,
             expectedCurrentVersionId: command.target.expectedCurrentVersionId,
-            files,
             idempotencyKey: command.idempotencyKey,
-            manifest: upload.manifest,
             principal: command.principal,
             projectId: project.id,
-            source,
+            source: {...source, manifestDigest: upload.manifest.digest},
             }));
+        }
       }
       return yield* Effect.die(
         new Error(

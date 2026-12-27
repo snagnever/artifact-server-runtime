@@ -266,6 +266,7 @@ const commitTargetSchema = z.discriminatedUnion("kind", [
   z.object({
     artifactId: z.string(),
     expectedCurrentVersionId: z.string(),
+    keepOtherFiles: z.boolean().optional(),
     kind: z.literal("new_version"),
   }),
 ]);
