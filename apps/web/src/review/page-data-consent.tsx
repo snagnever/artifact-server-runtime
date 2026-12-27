@@ -325,9 +325,7 @@ export function MemberViewNotice(
 
 /** Show the declared data and let the person change the answer. */
 export function PageDataInspector({session}: {readonly session: PageDataSession}) {
-  const {
-    answer, asking, asMember, error, load, pending, reopened, runtime, viewAsMember,
-  } = session;
+  const {answer, asking, error, load, pending, reopened, runtime} = session;
   const [loadError, setLoadError] = useState<Error | null>(null);
 
   useEffect(() => {
@@ -353,7 +351,7 @@ export function PageDataInspector({session}: {readonly session: PageDataSession}
     );
   }
   if (runtime === null || runtime.declaration === null) return null;
-  const {consent, declaration, emailGranted, viewer} = runtime;
+  const {consent, declaration, emailGranted} = runtime;
   const asksEmail = declaration.capabilities.profile?.email === true;
   return (
     <InspectorSection title="Data">
@@ -401,17 +399,25 @@ export function PageDataInspector({session}: {readonly session: PageDataSession}
           )}
         </div>
       )}
-      {viewer.manager && !asMember ? (
-        <div className="as-inspector-actions">
-          <button
-            className="as-button"
-            onClick={() => viewAsMember(true)}
-            type="button"
-          >
-            View as member
-          </button>
-        </div>
-      ) : null}
+    </InspectorSection>
+  );
+}
+
+/** Let a manager use the page with the rules of a member. */
+export function MemberViewSection(
+  {session: {asMember, runtime, viewAsMember}}: {readonly session: PageDataSession},
+) {
+  if (runtime === null || runtime.declaration === null || !runtime.viewer.manager || asMember) {
+    return null;
+  }
+  return (
+    <InspectorSection title="Page as a member">
+      <p className="as-inspector-empty">The page opens again with the rules of a member.</p>
+      <div className="as-inspector-actions">
+        <button className="as-button" onClick={() => viewAsMember(true)} type="button">
+          View as member
+        </button>
+      </div>
     </InspectorSection>
   );
 }

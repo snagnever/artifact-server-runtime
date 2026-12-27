@@ -76,7 +76,7 @@ The browser shows the errors of a page only in its developer tools. The person u
 
 Each error has a message, the file that Review showed, the source, and the line if it is known. Review replaces the private address of the content host with the path in the version. It finds the line of an inline script in the file of the version, because Review adds scripts to the document.
 
-**Details** in Review shows the errors to a person who manages the artifact: its owner or an administrator. When this person opens the current version, Review also sends the errors to the server 1.5 seconds after the last change. `artifact_get` returns them as `pageReport`:
+**Details** in Review shows the errors to a person who manages the artifact: its owner or an administrator. A page without errors has no error section. When this person opens the current version, Review also sends the errors to the server 1.5 seconds after the last change. `artifact_get` returns them as `pageReport`:
 
 - `errors` is empty if the page opened without an error.
 - `pageReport` is null if no manager opened the current version, or if the caller is not a manager.

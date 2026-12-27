@@ -11,8 +11,6 @@ import {
 } from "react";
 import {
   ArrowDown01Icon,
-  ArrowLeft01Icon,
-  ArrowRight01Icon,
   BookOpen01Icon,
   Cancel01Icon,
   Comment01Icon,
@@ -22,11 +20,9 @@ import {
   ExternalLinkIcon,
   File01Icon,
   FullScreenIcon,
-  MoreHorizontalIcon,
   GithubIcon,
   Globe02Icon,
   Home01Icon,
-  InformationCircleIcon,
   KeyboardIcon,
   LayoutLeftIcon,
   Link01Icon,
@@ -35,13 +31,11 @@ import {
   SecurityCheckIcon,
   SecurityLockIcon,
   Settings02Icon,
-  Tick02Icon,
   TransactionHistoryIcon,
   ViewOffSlashIcon,
 } from "@hugeicons/core-free-icons";
 import {HugeiconsIcon} from "@hugeicons/react";
 import {Dialog} from "@base-ui/react/dialog";
-import {Popover} from "@base-ui/react/popover";
 
 import {setDraftPrincipal} from "@/components/comments/comment-drafts";
 import {useCommentPoll} from "@/components/comments/comment-poll";
@@ -58,6 +52,7 @@ import {
 import {accessSettingLabel} from "@/lib/presentation";
 import {scrollReader} from "@/review-frame/page-scroll";
 import {fragmentSchema} from "@/review-frame/protocol";
+import {AdvancedSection} from "./advanced-section.tsx";
 import {CatalogBrowser, InlineState} from "./review-catalog.tsx";
 import {useArtifactCatalog} from "./use-artifact-catalog.ts";
 import artifactServerAnimationUrl from "./assets/artifact-server.svg";
@@ -86,6 +81,7 @@ import {FilesInspector, reviewDownload, ReviewDownloadControl} from "./review-fi
 import {DetailsInspector} from "./review-details.tsx";
 import {ActivityInspector, VersionsInspector, type VersionListItem} from "./review-history.tsx";
 import {ReviewHint, ReviewHintProvider} from "./review-hint.tsx";
+import {ReviewMoreItem, ReviewMoreMenu} from "./review-more-menu.tsx";
 import {ReviewShareControl, type ShareRequest} from "./review-share.tsx";
 import type {PageSelection} from "./review-document-frame.tsx";
 import type {PagePanel} from "@/page-runtime/protocol";
@@ -425,7 +421,6 @@ function ArtifactReview({
   const comparison = useVersionComparison(
     projectId, selectedArtifactId, versions, details?.artifact.currentVersionId,
   );
-  const [historyView, setHistoryView] = useState<"versions" | "activity">("versions");
   const [loadedVersion, setSelectedVersion] = useState<ArtifactVersion | null>(null);
   // Never display old bytes or link controls while the new URL is loading.
   const selectedVersion = details?.current.version.id === selectedVersionId
@@ -451,6 +446,7 @@ function ArtifactReview({
     () => inApplication && isInstalledWindow(),
   );
   const [focusOptionsOpen, setFocusOptionsOpen] = useState(false);
+  const [headerOptionsOpen, setHeaderOptionsOpen] = useState(false);
   const [focusControlsInstant, setFocusControlsInstant] = useState(false);
   // Markdown Preview or Source; kept while moving between versions and files.
   const [markdownSourceView, setMarkdownSourceView] = useState(false);
@@ -492,6 +488,13 @@ function ArtifactReview({
   const focusControlsRestoreRef = useRef<HTMLButtonElement>(null);
   const focusBarRef = useRef<HTMLDivElement>(null);
   const activePath = selectedPath ?? selectedVersion?.manifest.entryPath ?? null;
+  // One file needs no list of files. A path that this version lacks does.
+  const filesOfVersion = selectedVersion === null ? null
+    : selectedVersion.manifest.entries.length > 1
+      || !selectedVersion.manifest.entries.some(({path}) => path === activePath);
+  // Keep the last answer while the next version loads, so no tab moves.
+  const [hasFileList, setHasFileList] = useState(false);
+  if (filesOfVersion !== null && filesOfVersion !== hasFileList) setHasFileList(filesOfVersion);
   const editor = useSelectionEditor(
     session.principal.id, selectedArtifactId, selectedVersionId, activePath,
   );
@@ -527,8 +530,10 @@ function ArtifactReview({
     setSelectedVersionId(versionId);
     setSelectedPath(null);
   }, []);
-  const catalog = useArtifactCatalog(projectId, details, setSelectedArtifactId);
-  const {changeProject: changeCatalogProject, items: catalogItems, refreshState: catalogRefreshState} = catalog;
+  const catalog = useArtifactCatalog(
+    projectId, details, setSelectedArtifactId, catalogOpen && !focusMode,
+  );
+  const {changeProject: changeCatalogProject, items: catalogItems} = catalog;
   const comments = useReviewComments({
     onCreated: catalog.incrementCommentTotal,
     onCurrentVersion: (versionId) => void checkCurrentVersion(versionId),
@@ -612,9 +617,8 @@ function ArtifactReview({
   );
   const selectedItem = selectedIndex < 0 ? null : catalogItems[selectedIndex] ?? null;
   const [detailAttempt, setDetailAttempt] = useState(0);
-  const outsideResults = details !== null && selectedIndex < 0
-    && !catalog.loading && catalog.error === null;
-  const filteredOut = outsideResults && catalog.constrained && catalog.nextCursor === null;
+  const filteredOut = details !== null && selectedIndex < 0 && !catalog.loading
+    && catalog.error === null && catalog.constrained && catalog.nextCursor === null;
   const titleArtifactName = details?.artifact.name ?? selectedItem?.artifact.name ?? null;
   const titleProjectName = selectedProject?.name ?? null;
 
@@ -634,8 +638,6 @@ function ArtifactReview({
       return undefined;
     }
     let current = true;
-    setHistoryView("versions");
-
     setDetailLoading(true);
     setDetailError(null);
     void (async () => {
@@ -832,7 +834,7 @@ function ArtifactReview({
     if (selectedArtifactId === null || selectedVersionId === null) return;
     const popup = window.open("about:blank", "_blank");
     if (popup === null) {
-      setDetailError(new Error("Your browser blocked the new tab. Allow pop-ups for this server and try Open raw artifact again."));
+      setDetailError(new Error("Your browser blocked the new tab. Allow pop-ups for this server and try again."));
       return;
     }
     popup.opener = null;
@@ -1430,7 +1432,6 @@ function ArtifactReview({
   const commentsAction = focusCommentsOpen ? "Hide comments" : "Show comments";
   const hideFocusControls = (event: ReactMouseEvent<HTMLButtonElement>): void => {
     previewPanelRef.current?.focus({preventScroll: true});
-    setFocusOptionsOpen(false);
     setFocusControlsCollapsed(true);
     if (event.detail === 0) {
       window.requestAnimationFrame(() => {
@@ -1617,13 +1618,17 @@ function ArtifactReview({
               >
                 <ArtifactMark className="as-catalog__brand-mark" />
               </a>
-              <ReviewProjectPicker
-                canCreate={canManageProjects}
-                onCreate={onCreateProject}
-                onSelect={selectProject}
-                projects={projects}
-                selectedProjectId={projectId}
-              />
+              {projects.length === 1 ? (
+                <strong className="as-catalog__title">Artifacts</strong>
+              ) : (
+                <ReviewProjectPicker
+                  canCreate={canManageProjects}
+                  onCreate={onCreateProject}
+                  onSelect={selectProject}
+                  projects={projects}
+                  selectedProjectId={projectId}
+                />
+              )}
             </div>
             <div className="as-catalog__header-actions">
               <IconButton
@@ -1646,41 +1651,9 @@ function ArtifactReview({
             }}
             onSelect={openArtifact}
             selectedArtifactId={selectedArtifactId}
-            versionCount={versions.length}
           />
 
           <footer className="as-app-footer as-catalog__footer">
-            <button
-              aria-busy={catalogRefreshState === "loading"}
-              aria-label="Refresh artifacts published by agents, the CLI, or other sessions"
-              className="as-catalog-refresh"
-              data-state={catalogRefreshState}
-              disabled={catalog.loading}
-              onClick={() => void catalog.refresh()}
-              title="Refresh artifacts published by agents, the CLI, or other sessions"
-              type="button"
-            >
-              <HugeiconsIcon
-                aria-hidden="true"
-                className="as-catalog-refresh__icon"
-                icon={catalogRefreshState === "complete" ? Tick02Icon : RefreshIcon}
-                strokeWidth={1.8}
-              />
-              <span>
-                {catalogRefreshState === "loading"
-                  ? "Refreshing…"
-                  : catalogRefreshState === "complete"
-                    ? "Refreshed"
-                    : "Refresh"}
-              </span>
-            </button>
-            <span aria-live="polite" className="as-visually-hidden">
-              {catalogRefreshState === "loading"
-                ? "Refreshing artifact catalog."
-                : catalogRefreshState === "complete"
-                  ? "Artifact catalog refreshed."
-                  : ""}
-            </span>
             <div className="as-catalog__footer-actions">
               <ThemeMenu />
               <button
@@ -1761,103 +1734,63 @@ function ArtifactReview({
                     triggerClassName="as-button as-focus-controls__button as-focus-controls__share"
                   />
                   <ThemeToggle className="as-button as-focus-controls__icon as-focus-controls__theme" />
-                  <Popover.Root open={focusOptionsOpen} onOpenChange={setFocusOptionsOpen}>
-                    <ReviewHint hint="More options">
-                      <Popover.Trigger
-                        aria-label="More"
-                        className="as-button as-focus-controls__icon"
-                        ref={focusOptionsButtonRef}
-                      >
-                        <HugeiconsIcon aria-hidden="true" icon={MoreHorizontalIcon} strokeWidth={1.8} />
-                      </Popover.Trigger>
-                    </ReviewHint>
-                    <Popover.Portal>
-                      <Popover.Positioner align="end" className="as-focus-options" side="top" sideOffset={10}>
-                        <Popover.Popup aria-label="Viewer options" className="as-focus-options__menu">
-                          {applicationWindow.install === null ? null : (
-                            <button
-                              onClick={() => {
-                                setFocusOptionsOpen(false);
-                                applicationWindow.install?.();
-                              }}
-                              type="button"
-                            >
-                              <HugeiconsIcon aria-hidden="true" icon={ComputerAddIcon} strokeWidth={1.8} />
-                              Install as an app
-                            </button>
-                          )}
-                          <ReviewDownloadControl className="" download={download} />
-                          {inApplication ? null : <button
-                            disabled={selectedVersion === null}
-                            onClick={() => {
-                              setFocusOptionsOpen(false);
-                              viewFiles();
-                            }}
-                            type="button"
-                          >
-                            <HugeiconsIcon aria-hidden="true" icon={File01Icon} strokeWidth={1.8} />
-                            View files
-                          </button>}
-                          {previewKind === "html" && pageAnswered ? (
-                            <button
-                              onClick={() => {
-                                setFocusOptionsOpen(false);
-                                pageData.reopenQuestion();
-                              }}
-                              type="button"
-                            >
-                              <HugeiconsIcon aria-hidden="true" icon={SecurityCheckIcon} strokeWidth={1.8} />
-                              Page permission
-                            </button>
-                          ) : null}
-                          {inApplication ? (
-                            <button
-                              onClick={() => {
-                                setFocusOptionsOpen(false);
-                                exitFocusMode();
-                              }}
-                              type="button"
-                            >
-                              <HugeiconsIcon aria-hidden="true" icon={ExternalLinkIcon} strokeWidth={1.8} />
-                              Open in Review
-                            </button>
-                          ) : <button
-                            onClick={() => {
-                              setFocusOptionsOpen(false);
-                              exitFocusMode();
-                              setCatalogOpen(false);
-                              setInspectorOpen(true);
-                              setHistoryView("versions");
-                              setInspectorTab("history");
-                            }}
-                            type="button"
-                          >
-                            <HugeiconsIcon aria-hidden="true" icon={TransactionHistoryIcon} strokeWidth={1.8} />
-                            Version history
-                          </button>}
-                          {inApplication ? null : (
-                            <button
-                              aria-keyshortcuts={shortcuts.enabled ? "F" : undefined}
-                              onClick={() => {
-                                setFocusOptionsOpen(false);
-                                exitFocusMode();
-                                setCatalogOpen(true);
-                              }}
-                              type="button"
-                            >
-                              <HugeiconsIcon aria-hidden="true" icon={DashboardSquare01Icon} strokeWidth={1.8} />
-                              All artifacts
-                            </button>
-                          )}
-                          <ThemeChoiceField showsIcon />
-                          <button onClick={hideFocusControls} type="button">
-                            <HugeiconsIcon aria-hidden="true" icon={ViewOffSlashIcon} strokeWidth={1.8} />
-                            Hide this bar
-                          </button>
-                        </Popover.Popup>
-                      </Popover.Positioner>
-                    </Popover.Portal>
-                  </Popover.Root>
+                  <ReviewMoreMenu
+                    onOpenChange={setFocusOptionsOpen}
+                    open={focusOptionsOpen}
+                    side="top"
+                    triggerClassName="as-button as-focus-controls__icon"
+                    triggerRef={focusOptionsButtonRef}
+                  >
+                    {applicationWindow.install === null ? null : (
+                      <ReviewMoreItem icon={ComputerAddIcon} onSelect={() => applicationWindow.install?.()}>
+                        Install as an app
+                      </ReviewMoreItem>
+                    )}
+                    <ReviewDownloadControl className="" download={download} />
+                    {inApplication || !hasFileList ? null : (
+                      <ReviewMoreItem disabled={selectedVersion === null} icon={File01Icon} onSelect={viewFiles}>
+                        View files
+                      </ReviewMoreItem>
+                    )}
+                    {previewKind === "html" && pageAnswered ? (
+                      <ReviewMoreItem icon={SecurityCheckIcon} onSelect={() => pageData.reopenQuestion()}>
+                        Page permission
+                      </ReviewMoreItem>
+                    ) : null}
+                    {inApplication ? (
+                      <ReviewMoreItem icon={ExternalLinkIcon} onSelect={exitFocusMode}>
+                        Open in Review
+                      </ReviewMoreItem>
+                    ) : (
+                      <>
+                        <ReviewMoreItem
+                          icon={TransactionHistoryIcon}
+                          onSelect={() => {
+                            exitFocusMode();
+                            setCatalogOpen(false);
+                            setInspectorOpen(true);
+                            setInspectorTab("history");
+                          }}
+                        >
+                          Version history
+                        </ReviewMoreItem>
+                        <ReviewMoreItem
+                          icon={DashboardSquare01Icon}
+                          keyShortcuts={shortcuts.enabled ? "F" : undefined}
+                          onSelect={() => {
+                            exitFocusMode();
+                            setCatalogOpen(true);
+                          }}
+                        >
+                          All artifacts
+                        </ReviewMoreItem>
+                      </>
+                    )}
+                    <ThemeChoiceField showsIcon />
+                    <ReviewMoreItem icon={ViewOffSlashIcon} onSelect={hideFocusControls}>
+                      Hide this bar
+                    </ReviewMoreItem>
+                  </ReviewMoreMenu>
                 </div>
                 <ReviewHint hint={"Show viewer controls (Command/Control + \\)"}>
                   <button
@@ -1932,22 +1865,25 @@ function ArtifactReview({
               <h1 title={details?.artifact.name}>{details?.artifact.name ?? selectedItem?.artifact.name ?? "Artifact Server"}</h1>
               {selectedVersion !== null && details !== null ? (
                 <>
-                  <button
-                    aria-label={`View history for v${selectedVersion.version.number}, ${selectedVersionId === details.artifact.currentVersionId ? "current" : "past version"}`}
-                    className="as-version-switch"
-                    data-past={selectedVersionId !== details.artifact.currentVersionId}
-                    onClick={() => {
-                      if (phoneScreen.matches) setCatalogOpen(false);
-                      setHistoryView("versions");
-                      setInspectorTab("history");
-                      setInspectorOpen(true);
-                    }}
-                    type="button"
-                  >
-                    v{selectedVersion.version.number}
-                    {selectedVersionId === details.artifact.currentVersionId ? null : <span>Past</span>}
-                    <HugeiconsIcon aria-hidden="true" icon={ArrowDown01Icon} size={14} strokeWidth={1.8} />
-                  </button>
+                  {activePath === null || activePath === selectedVersion.manifest.entryPath ? null : (
+                    <span className="as-preview-file" title={activePath}>{activePath}</span>
+                  )}
+                  {selectedVersionId === details.artifact.currentVersionId ? null : (
+                    <button
+                      aria-label={`View history for v${selectedVersion.version.number}, past version`}
+                      className="as-version-switch"
+                      onClick={() => {
+                        if (phoneScreen.matches) setCatalogOpen(false);
+                        setInspectorTab("history");
+                        setInspectorOpen(true);
+                      }}
+                      type="button"
+                    >
+                      v{selectedVersion.version.number}
+                      <span>Past</span>
+                      <HugeiconsIcon aria-hidden="true" icon={ArrowDown01Icon} size={14} strokeWidth={1.8} />
+                    </button>
+                  )}
                   <span className="as-preview-access">
                     <HugeiconsIcon
                       aria-hidden="true"
@@ -1969,6 +1905,33 @@ function ArtifactReview({
                 request={focusMode ? null : shareRequest}
                 triggerClassName="as-button as-button--primary"
               />
+              <ReviewMoreMenu
+                onOpenChange={setHeaderOptionsOpen}
+                open={headerOptionsOpen}
+                side="bottom"
+                triggerClassName="as-icon-button"
+              >
+                <ReviewDownloadControl className="" download={download} />
+                {hasFileList ? (
+                  <ReviewMoreItem disabled={selectedVersion === null} icon={File01Icon} onSelect={viewFiles}>
+                    View files
+                  </ReviewMoreItem>
+                ) : null}
+                <ReviewMoreItem
+                  disabled={selectedVersionId === null || opening}
+                  icon={ExternalLinkIcon}
+                  onSelect={() => void openRawArtifact()}
+                >
+                  Open without the bar
+                </ReviewMoreItem>
+                <ReviewMoreItem
+                  disabled={comments.loading || selectedVersion === null}
+                  icon={RefreshIcon}
+                  onSelect={() => void (commentsInspectorRef.current?.reload() ?? comments.reload())}
+                >
+                  Reload comments
+                </ReviewMoreItem>
+              </ReviewMoreMenu>
               {!inspectorOpen ? (
                 <IconButton
                   keyShortcuts="]"
@@ -2096,85 +2059,6 @@ function ArtifactReview({
               </div>
             )}
           </div>
-
-          <footer className="as-app-footer as-preview-footer">
-            <button
-              className="as-preview-path"
-              disabled={selectedVersion === null}
-              aria-label={activePath === null ? "View files" : `View files · ${activePath}`}
-              onClick={viewFiles}
-              title={activePath ?? "No version selected"}
-              type="button"
-            >
-              <HugeiconsIcon aria-hidden="true" icon={File01Icon} size={15} strokeWidth={1.8} />
-              <span>{selectedPath ?? selectedVersion?.manifest.entryPath ?? "Files"}</span>
-              <HugeiconsIcon aria-hidden="true" icon={ArrowDown01Icon} size={14} strokeWidth={1.8} />
-            </button>
-            <div className="as-preview-footer__nav">
-              <IconButton
-                disabled={selectedIndex <= 0}
-                keyShortcuts="K ArrowUp"
-                label="Previous artifact"
-                onClick={() => {
-                  const previous = catalogItems[selectedIndex - 1];
-                  if (previous !== undefined) {
-                    selectArtifact(previous.artifact.id, previous.artifact.currentVersionId);
-                  }
-                }}
-                title="Previous artifact (K or ↑)"
-              >
-                <HugeiconsIcon icon={ArrowLeft01Icon} strokeWidth={1.8} />
-              </IconButton>
-              {filteredOut ? (
-                <button
-                  className="as-filtered-out"
-                  onClick={catalog.clearSearchAndFilters}
-                  title="Clear search and filters"
-                  type="button"
-                >
-                  Filtered out · Clear
-                </button>
-              ) : (
-                <span className="as-tabular">
-                  {outsideResults ? "Outside list" : selectedIndex < 0 ? "—"
-                    : `${selectedIndex + 1} / ${catalogItems.length}${catalog.nextCursor === null ? "" : "+"}`}
-                </span>
-              )}
-              <IconButton
-                disabled={selectedIndex >= catalogItems.length - 1 || filteredOut}
-                keyShortcuts="J ArrowDown"
-                label="Next artifact"
-                onClick={() => {
-                  const next = catalogItems[selectedIndex + 1];
-                  if (next !== undefined) {
-                    selectArtifact(next.artifact.id, next.artifact.currentVersionId);
-                  }
-                }}
-                title="Next artifact (J or ↓)"
-              >
-                <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={1.8} />
-              </IconButton>
-            </div>
-            <div className="as-preview-footer__status">
-              <IconButton
-                disabled={comments.loading || selectedVersion === null}
-                label={comments.loading ? "Loading…" : "Reload"}
-                onClick={() => void (commentsInspectorRef.current?.reload() ?? comments.reload())}
-                title="Reload comments and agent status"
-              >
-                <HugeiconsIcon aria-hidden="true" icon={RefreshIcon} strokeWidth={1.8} />
-              </IconButton>
-              <IconButton
-                disabled={selectedVersionId === null || opening}
-                label={opening ? "Opening raw artifact" : "Open raw artifact"}
-                title={`Open ${selectedVersion?.manifest.entryPath ?? "the entry file"} in a new tab without Review controls`}
-                onClick={() => void openRawArtifact()}
-              >
-                <HugeiconsIcon aria-hidden="true" icon={ExternalLinkIcon} strokeWidth={1.8} />
-              </IconButton>
-              <ReviewDownloadControl className="as-icon-button" download={download} />
-            </div>
-          </footer>
         </section>
 
         {!focusMode && inspectorOpen ? (
@@ -2189,7 +2073,9 @@ function ArtifactReview({
                 {commentsHidden && inspectorTab !== "comments" ? null : (
                   <InspectorTabButton active={inspectorTab === "comments"} count={openCommentCount} label="Comments" onClick={() => setInspectorTab("comments")} tab="comments" />
                 )}
-                <InspectorTabButton active={inspectorTab === "files"} count={selectedVersion?.manifest.entries.length ?? 0} label="Files" onClick={() => setInspectorTab("files")} tab="files" />
+                {hasFileList || inspectorTab === "files" ? (
+                  <InspectorTabButton active={inspectorTab === "files"} count={selectedVersion?.manifest.entries.length ?? 0} label="Files" onClick={() => setInspectorTab("files")} tab="files" />
+                ) : null}
                 <InspectorTabButton active={inspectorTab === "history"} count={versions.length} label="History" onClick={() => setInspectorTab("history")} tab="history" />
                 <InspectorTabButton active={inspectorTab === "details"} label="Details" onClick={() => setInspectorTab("details")} tab="details" />
               </div>
@@ -2256,39 +2142,32 @@ function ArtifactReview({
                   version={selectedVersion}
                 />
               ) : (
-                <>
-                  <div aria-label="History view" className="as-history-view" role="group">
-                    <button aria-pressed={historyView === "versions"} onClick={() => setHistoryView("versions")} type="button">Versions</button>
-                    <button aria-pressed={historyView === "activity"} onClick={() => setHistoryView("activity")} type="button">Activity</button>
-                  </div>
-                  {historyView === "versions" ? (
-                    <div className="as-inspector-stack">
-                      {versions.length > 1 ? (
-                        <CompareVersions comparison={comparison} onOpen={openHistoryFile} versions={versions} />
-                      ) : null}
-                      <VersionsInspector
-                        canManage={canManageArtifacts}
-                        current={details.current.version}
-                        onMakeCurrent={makeVersionCurrent}
-                        onSelect={(versionId) => {
-                          acknowledgeVersion(versionId);
-                          followCommentVersion(versionId);
-                        }}
-                        selectedVersionId={selectedVersionId}
-                        versions={versions}
-                      />
-                    </div>
-                  ) : (
+                <div className="as-inspector-stack">
+                  <VersionsInspector
+                    canManage={canManageArtifacts}
+                    current={details.current.version}
+                    onMakeCurrent={makeVersionCurrent}
+                    onSelect={(versionId) => {
+                      acknowledgeVersion(versionId);
+                      followCommentVersion(versionId);
+                    }}
+                    selectedVersionId={selectedVersionId}
+                    versions={versions}
+                  />
+                  <AdvancedSection>
+                    {versions.length > 1 ? (
+                      <CompareVersions comparison={comparison} onOpen={openHistoryFile} versions={versions} />
+                    ) : null}
                     <ActivityInspector
                       artifactId={details.artifact.id}
                       comments={comments}
-                      key={details.artifact.id}
+                      key={`${details.artifact.id} ${details.artifact.currentVersionId}`}
                       principal={session.principal}
                       projectId={details.artifact.projectId}
                       versions={versions}
                     />
-                  )}
-                </>
+                  </AdvancedSection>
+                </div>
               )}
             </div>
           </ReviewSidePanel>
@@ -2345,9 +2224,7 @@ function InspectorTabButton({
       title={label}
       type="button"
     >
-      {tab === "details"
-        ? <HugeiconsIcon aria-hidden="true" icon={InformationCircleIcon} size={18} strokeWidth={1.7} />
-        : label}
+      {label}
       {count === undefined || tab !== "comments" || count === 0
         ? null : <span>{count > 99 ? "99+" : count}</span>}
     </button>

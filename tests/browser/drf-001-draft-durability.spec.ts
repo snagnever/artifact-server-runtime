@@ -87,9 +87,10 @@ test.describe("DRF-001 draft durability", () => {
 
       // Artifact navigation and back (the newer "Other fixture" sorts first,
       // so the drafted artifact is the last catalog entry).
-      await page.getByRole("button", {name: "Previous artifact"}).click();
+      await page.locator(".as-preview-panel").focus();
+      await page.keyboard.press("k");
       await expect(page).not.toHaveURL(new RegExp(`artifact=${artifactId}`, "u"));
-      await page.getByRole("button", {name: "Next artifact"}).click();
+      await page.keyboard.press("j");
       await page.getByRole("tab", {name: "Comments"}).click();
       await expect(page.getByLabel("Add a comment")).toHaveValue(newText);
       await expect(page.getByLabel("Reply", {exact: true})).toHaveValue(replyText);

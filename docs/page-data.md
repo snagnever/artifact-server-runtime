@@ -83,7 +83,7 @@ The page uses the real ID, for example `shared("boards/roadmap/cards")`. Each pa
 
 ## Test the access levels
 
-The owner and the administrators can see the page as a member sees it. Open the artifact in Review, open **Details**, and select **View as member**. The page opens again with the rules of a member. Writes in this state are real. Select **Stop viewing as member** to end it.
+The owner and the administrators can see the page as a member sees it. Open the artifact in Review, open **Details**, then **Advanced**, and select **View as member**. The page opens again with the rules of a member. Writes in this state are real. Select **Stop viewing as member** to end it.
 
 ## Test a page on your computer
 

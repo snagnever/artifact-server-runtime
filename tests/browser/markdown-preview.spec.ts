@@ -9,7 +9,14 @@ import {
   type PublishResponse,
 } from "../support/publishing.js";
 import {listThreadsOverApi} from "./comment-api.js";
-import {chooseTheme, localLogin, startBrowserFixture, stopBrowserFixture, type BrowserFixture} from "./browser-fixture.js";
+import {
+  chooseTheme,
+  localLogin,
+  openHeaderMenu,
+  startBrowserFixture,
+  stopBrowserFixture,
+  type BrowserFixture,
+} from "./browser-fixture.js";
 
 function reviewUrl(fixture: BrowserFixture, publication: PublishResponse): string {
   return `${fixture.server.baseUrl}/review?project=prj_default&artifact=${publication.artifact.id}&version=${publication.version.id}`;
@@ -68,6 +75,7 @@ test.describe("Native Markdown review", () => {
       await expect(fixture.page.getByRole("tab", {name: "Source", exact: true})).toBeFocused();
       await expect(fixture.page.getByRole("tab", {name: "Source", exact: true})).toHaveAttribute("aria-selected", "true");
       expect(await fixture.page.locator(".as-markdown-source code").textContent()).toBe(richSource);
+      await openHeaderMenu(fixture.page);
       const download = fixture.page.getByRole("link", {name: "Download file", exact: true});
       const href = await download.getAttribute("href");
       expect(href).toContain(first.version.id);
@@ -75,6 +83,7 @@ test.describe("Native Markdown review", () => {
       const response = await fixture.context.request.get(new URL(href, fixture.server.baseUrl).toString());
       expect(response.ok()).toBe(true);
       expect(await response.text()).toBe(richSource);
+      await fixture.page.keyboard.press("Escape");
       await chooseTheme(fixture.page, "Light");
       await expect(fixture.page.getByRole("tab", {name: "Source", exact: true})).toHaveAttribute("aria-selected", "true");
       await fixture.page.getByRole("tab", {name: "Preview", exact: true}).click();
@@ -343,7 +352,8 @@ test.describe("Native Markdown review", () => {
       await expect(document.locator('img[src*="absent"], a[href*="absent"]')).toHaveCount(0);
       await expect(document.getByText("Missing image", {exact: true})).toBeVisible();
       await expect(document.getByText("Missing file", {exact: true})).toBeVisible();
-      await expect(fixture.page.getByRole("button", {name: "View history for v2, current"})).toBeVisible();
+      await expect(fixture.page.getByRole("button", {name: /^Version 2/u})).toHaveAttribute("aria-current", "true");
+      await expect(fixture.page.getByRole("button", {name: /View history for v/u})).toHaveCount(0);
       expect(fixture.page.url()).not.toContain(first.version.id);
     } finally {
       releaseSource?.();

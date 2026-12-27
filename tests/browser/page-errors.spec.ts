@@ -106,7 +106,7 @@ test("RTM-031-B: the owner sees the errors of the page in Review, and the agent 
     await publishFiles(fixture, [htmlPage("index.html", "<title>Costs</title><h1>Correct</h1>")], {previous: first});
     expect(await readReport(id)).toBeNull();
     await expect(previewOf(page).getByRole("heading", {name: "Correct"})).toBeVisible({timeout: 20_000});
-    await expect(section).toContainText("The page has no errors.");
+    await expect(section).toHaveCount(0);
     await expect.poll(async () => (await readReport(id))?.errors).toEqual([]);
   } finally {
     await stopBrowserFixture(fixture);

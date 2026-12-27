@@ -2,10 +2,11 @@ import {Dialog} from "@base-ui/react/dialog";
 import {useEffect, useRef, useState, type ReactNode} from "react";
 
 import type {ArtifactDetails, ArtifactVersion, Principal, ReportedPageError} from "@/api/client";
-import {formatTimestamp, sourceDriftDescription, sourceFreshnessLabel} from "@/lib/presentation";
+import {accessSettingLabel, formatTimestamp, sourceDriftDescription, sourceFreshnessLabel} from "@/lib/presentation";
+import {AdvancedSection} from "./advanced-section.tsx";
 import {CopyField} from "./copy-field.tsx";
 import {InspectorSection} from "./inspector-section.tsx";
-import {PageDataInspector} from "./page-data-consent.tsx";
+import {MemberViewSection, PageDataInspector} from "./page-data-consent.tsx";
 import {LibraryInspector} from "./review-library.tsx";
 import type {ArtifactCatalog} from "./use-artifact-catalog.ts";
 import {ArtifactOwner} from "./review-owner.tsx";
@@ -46,15 +47,7 @@ export function DetailsInspector({
     : sourceDriftDescription(details.sourceBinding.status, "captured");
   return (
     <div className="as-inspector-stack">
-      <InspectorSection title={`Viewing v${version.version.number}`}>
-        <InspectorRow label="Status" value={details.current.version.id === version.version.id
-          ? "Current release" : `Past version · current is v${details.current.version.number}`} />
-        <InspectorRow label="Saved" value={formatTimestamp(version.version.createdAt)} />
-        <InspectorRow label="Entry file" mono value={version.manifest.entryPath} />
-        <InspectorRow label="Routing" value={version.version.routingMode} />
-      </InspectorSection>
-      <InspectorSection title="Artifact">
-        <InspectorRow label="Name" value={details.artifact.name} />
+      <InspectorSection title="About">
         <InspectorRow
           label="Owner"
           value={(
@@ -67,15 +60,8 @@ export function DetailsInspector({
           )}
         />
         <InspectorRow label="Created" value={formatTimestamp(details.artifact.createdAt)} />
-        <InspectorRow label="Release access" value={<AccessPill access={details.artifact.accessSetting} />} />
-        <InspectorRow label="Default mode" value={details.artifact.reviewMode === "annotate" ? "Annotate" : "Interact"} />
+        <InspectorRow label="Who can open it" value={<AccessPill access={details.artifact.accessSetting} />} />
       </InspectorSection>
-      <TagsInspector
-        artifact={details.artifact}
-        canManage={canManage}
-        key={details.artifact.id}
-        onChange={onTagsChange}
-      />
       <LibraryInspector
         artifact={details.artifact}
         canManage={canManage}
@@ -83,7 +69,6 @@ export function DetailsInspector({
         key={`library-${details.artifact.id}`}
       />
       <PageDataInspector session={pageData} />
-      {pageErrors === null ? null : <PageErrorsInspector errors={pageErrors} />}
       {details.sourceBinding === undefined ? null : (
         <InspectorSection title="Linked source">
           <InspectorRow label="state" value={sourceFreshnessLabel(details.sourceBinding.status)} />
@@ -105,22 +90,38 @@ export function DetailsInspector({
           </div>
         </InspectorSection>
       )}
-      <InspectorSection title="Identifiers">
-        <div className="as-detail-ids">
-          <div>
-            <span>Version ID · v{version.version.number}</span>
-            <CopyField label="version ID" value={version.version.id} />
+      {pageErrors === null || pageErrors.length === 0 ? null : <PageErrorsInspector errors={pageErrors} />}
+      <AdvancedSection>
+        <InspectorSection title="Technical details">
+          <InspectorRow label="Version" value={`v${version.version.number}`} />
+          <InspectorRow label="Entry file" mono value={version.manifest.entryPath} />
+          <InspectorRow label="Routing" value={version.version.routingMode} />
+          <InspectorRow label="Default mode" value={details.artifact.reviewMode === "annotate" ? "Annotate" : "Interact"} />
+        </InspectorSection>
+        <TagsInspector
+          artifact={details.artifact}
+          canManage={canManage}
+          key={details.artifact.id}
+          onChange={onTagsChange}
+        />
+        <MemberViewSection session={pageData} />
+        <InspectorSection title="Identifiers">
+          <div className="as-detail-ids">
+            <div>
+              <span>Version ID · v{version.version.number}</span>
+              <CopyField label="version ID" value={version.version.id} />
+            </div>
+            <div>
+              <span>Artifact ID</span>
+              <CopyField label="artifact ID" value={details.artifact.id} />
+            </div>
+            <div>
+              <span>Project ID</span>
+              <CopyField label="project ID" value={details.artifact.projectId} />
+            </div>
           </div>
-          <div>
-            <span>Artifact ID</span>
-            <CopyField label="artifact ID" value={details.artifact.id} />
-          </div>
-          <div>
-            <span>Project ID</span>
-            <CopyField label="project ID" value={details.artifact.projectId} />
-          </div>
-        </div>
-      </InspectorSection>
+        </InspectorSection>
+      </AdvancedSection>
       {canManage ? (
         <InspectorSection title="Danger zone">
           <TombstoneArtifactControl artifact={details.artifact} onConfirm={onTombstone} />
@@ -134,23 +135,17 @@ export function DetailsInspector({
 function PageErrorsInspector({errors}: {readonly errors: readonly ReportedPageError[]}) {
   return (
     <InspectorSection count={errors.length} title="Page errors">
-      {errors.length === 0 ? (
-        <p className="as-inspector-empty">The page has no errors.</p>
-      ) : (
-        <>
-          <ul className="as-page-errors">
-            {errors.map(({kind, line, message, path, source}) => (
-              <li key={JSON.stringify([kind, line, message, path, source])}>
-                <span>{message}</span>
-                <code>{source ?? path}{line === null ? "" : `:${line}`}</code>
-              </li>
-            ))}
-          </ul>
-          <p className="as-inspector-empty">
-            Your agent can read the errors of the current version and correct them.
-          </p>
-        </>
-      )}
+      <ul className="as-page-errors">
+        {errors.map(({kind, line, message, path, source}) => (
+          <li key={JSON.stringify([kind, line, message, path, source])}>
+            <span>{message}</span>
+            <code>{source ?? path}{line === null ? "" : `:${line}`}</code>
+          </li>
+        ))}
+      </ul>
+      <p className="as-inspector-empty">
+        Your agent can read the errors of the current version and correct them.
+      </p>
     </InspectorSection>
   );
 }
@@ -329,7 +324,7 @@ function InspectorRow({
 function AccessPill({access}: {readonly access: ArtifactDetails["artifact"]["accessSetting"]}) {
   return (
     <span className="as-pill" data-access={access}>
-      {access === "public_link" ? "public" : access === "restricted" ? "restricted" : "members"}
+      {accessSettingLabel(access)}
     </span>
   );
 }

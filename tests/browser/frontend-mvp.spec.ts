@@ -10,11 +10,15 @@ import {
 } from "../support/runtime-harness.js";
 import {commitStagedUpload, createStagedUpload, currentReviewLink, exactReviewLink, publishNew, publishVersion, type TestSiteFile, uploadEveryStagedFile} from "../support/publishing.js";
 import {
+  browserStorage,
+  chooseInHeader,
   chooseInMore,
   chooseTheme,
-  browserStorage,
   closeTopDialog,
   localLogin,
+  openAdvanced,
+  openHeaderMenu,
+  returnToTab,
   startBrowserFixture,
   stopBrowserFixture,
   type BrowserFixture,
@@ -71,26 +75,9 @@ test.describe("Artifact Server frontend MVP", () => {
       await expect(
         fixture.page.getByRole("button", {name: /Review fixture/u}),
       ).toHaveAttribute("aria-current", "true");
-      await expect(
-        fixture.page.getByRole("button", {name: /Review fixture.*2 versions/u}),
-      ).toBeVisible();
-      const catalogRefresh = fixture.page.getByRole("button", {
-        name: "Refresh artifacts published by agents, the CLI, or other sessions",
-      });
-      await expect(catalogRefresh).toHaveAttribute(
-        "title",
-        "Refresh artifacts published by agents, the CLI, or other sessions",
-      );
-      await catalogRefresh.click();
-      await expect(catalogRefresh).toHaveAttribute("data-state", "complete");
       const catalogFooter = fixture.page.locator(".as-catalog__footer");
       await expect(catalogFooter).toHaveCount(1);
-      await expect(catalogFooter.getByRole("button", {
-        name: "Refresh artifacts published by agents, the CLI, or other sessions",
-      })).toBeVisible();
-      await expect(fixture.page.locator(".as-catalog__tools").getByRole("button", {
-        name: "Refresh artifacts published by agents, the CLI, or other sessions",
-      })).toHaveCount(0);
+      await expect(fixture.page.getByRole("button", {name: /Refresh/u})).toHaveCount(0);
       await expect(catalogFooter.getByRole("button", {name: "Load more"})).toHaveCount(0);
       const shortcutTrigger = catalogFooter.getByRole("button", {
         name: "Keyboard shortcuts",
@@ -133,9 +120,9 @@ test.describe("Artifact Server frontend MVP", () => {
       await expect(shortcutMap).toBeHidden();
       await fixture.page.getByRole("tab", {name: "Details"}).click();
       const accessRow = fixture.page.locator(".as-inspector-row").filter({
-        hasText: "access",
+        hasText: "Who can open it",
       });
-      await expect(accessRow.getByText("members", {exact: true})).toBeVisible();
+      await expect(accessRow.getByText("Members", {exact: true})).toBeVisible();
       await expect(accessRow.getByText("Account required", {exact: true})).toHaveCount(0);
       const reviewFrame = fixture.page.frameLocator(".as-artifact-frame");
       const preview = reviewFrame.frameLocator("iframe");
@@ -304,11 +291,12 @@ test.describe("Artifact Server frontend MVP", () => {
       await expect(fixture.page.getByText(
         "Click any element in the HTML preview to place a comment.",
       )).toHaveCount(0);
-      await expect(fixture.page.locator(".as-preview-footer").getByRole("button", {
-        name: "Reload",
-      })).toBeVisible();
+      await openHeaderMenu(fixture.page);
+      await expect(fixture.page.getByRole("dialog", {name: "Viewer options"})
+        .getByRole("button", {name: "Reload comments"})).toBeVisible();
+      await fixture.page.keyboard.press("Escape");
       await expect(fixture.page.getByRole("button", {
-        name: /Review fixture.*2 versions.*1 comment/u,
+        name: /Review fixture.*1 comment/u,
       })).toBeVisible();
       await expect(async () => {
         const stored = await listThreadsOverApi(
@@ -337,12 +325,13 @@ test.describe("Artifact Server frontend MVP", () => {
         name: "Quiet fixture",
         tags: ["quiet"],
       });
-      await catalogRefresh.click();
-      await expect(catalogRefresh).toHaveAttribute("data-state", "complete");
+      await returnToTab(fixture.page);
+      await expect(fixture.page.getByRole("button", {name: /Quiet fixture/u})).toBeVisible();
       const catalogFilters = fixture.page.getByRole("button", {name: /Filter artifacts/u});
       await catalogFilters.click();
       const filterPopover = fixture.page.locator(".as-catalog-filter-popover[data-open]");
       const catalogSort = fixture.page.getByRole("combobox", {name: "Sort artifacts"});
+      await openAdvanced(filterPopover);
       await filterPopover.getByRole("radio", {name: "With comments"}).check();
       await expect(fixture.page.getByRole("button", {name: /Review fixture/u})).toBeVisible();
       await expect(fixture.page.getByRole("button", {name: /Quiet fixture/u})).toHaveCount(0);
@@ -425,17 +414,12 @@ test.describe("Artifact Server frontend MVP", () => {
       await fixture.page.keyboard.press("]");
       await expect(inspector).toBeVisible();
 
-      await expect(fixture.page.getByRole("button", {name: "Previous artifact"}))
-        .toHaveAttribute("aria-keyshortcuts", "K ArrowUp");
-      await expect(fixture.page.getByRole("button", {name: "Next artifact"}))
-        .toHaveAttribute("aria-keyshortcuts", "J ArrowDown");
-
       await fixture.page.reload();
       await expect(preview.locator("#review-target")).toBeVisible();
       await expect(preview.locator("button[data-plannotator-marker]"))
         .toHaveCount(1);
       await fixture.page.getByRole("tab", {name: "Details"}).click();
-
+      // The browser keeps Advanced open from the filter of the catalog.
       await fixture.page.getByRole("button", {name: "Edit tags"}).click();
       await fixture.page.getByRole("textbox", {name: "Tags"})
         .fill("inspection, polished");
@@ -546,11 +530,8 @@ test.describe("Artifact Server frontend MVP", () => {
       await fixture.page.keyboard.press("f");
       await expect(fixture.page.getByRole("button", {exact: true, name: "Full screen"})).toBeVisible();
 
-      await fixture.page.getByRole("tab", {name: /Files/u}).click();
-      await expect(fixture.page.getByRole("region", {name: "Selected file"})
-        .getByText("index.html", {exact: true})).toBeVisible();
-      await expect(fixture.page.getByRole("list", {name: "Version files"})
-        .getByRole("button", {name: /index\.html/u})).toHaveAttribute("aria-current", "true");
+      // One file needs no list of files.
+      await expect(fixture.page.getByRole("tab", {name: /Files/u})).toHaveCount(0);
       await fixture.page.getByRole("tab", {name: /History/u}).click();
       await expect(fixture.page.getByRole("button", {name: /Version 2/u}))
         .toHaveAttribute("aria-current", "true");
@@ -562,6 +543,15 @@ test.describe("Artifact Server frontend MVP", () => {
       const projectPicker = fixture.page.getByRole("button", {
         name: "Current project: Default",
       });
+      // One project gives no choice, so the picker comes with the second one.
+      await expect(projectPicker).toHaveCount(0);
+      const created = await fetch(`${fixture.server.baseUrl}/api/v1/projects`, {
+        body: JSON.stringify({name: "Second project"}),
+        headers: apiHeaders(fixture.installation, "frontend-review-second-project"),
+        method: "POST",
+      });
+      expect(created.status).toBe(201);
+      await fixture.page.reload();
       await expect(projectPicker).toBeVisible();
       await projectPicker.click();
       await expect(fixture.page.getByRole("listbox", {name: "Projects"}))
@@ -859,6 +849,7 @@ test.describe("Artifact Server frontend MVP", () => {
         })}`,
       );
 
+      await openHeaderMenu(fixture.page);
       const standardDownload = fixture.page.getByRole("link", {
         exact: true,
         name: "Download version",
@@ -880,6 +871,7 @@ test.describe("Artifact Server frontend MVP", () => {
         downloadFixture.files,
       );
 
+      await fixture.page.keyboard.press("Escape");
       await fixture.page.getByRole("button", {exact: true, name: "Full screen"}).click();
       const focusControls = fixture.page.getByRole("toolbar", {
         name: "Artifact viewer controls",
@@ -978,7 +970,7 @@ test.describe("Artifact Server frontend MVP", () => {
         name: "Exact target beyond catalog page",
       })).toBeVisible();
       await expect(fixture.page.getByRole("button", {
-        name: /Exact target beyond catalog page.*2 versions/u,
+        name: /Exact target beyond catalog page/u,
       })).toHaveAttribute("aria-current", "true");
       await expect(fixture.page.getByRole("button", {name: /Catalog decoy/u})).toBeVisible();
 
@@ -1136,8 +1128,6 @@ test.describe("Artifact Server frontend MVP", () => {
       // The options for experienced people wait behind one button.
       await expect(share.getByRole("textbox")).toHaveCount(0);
       await share.getByRole("button", {name: "Advanced"}).click();
-      await expect(share.getByRole("heading", {name: "Link to version 1 only"})).toBeVisible();
-      await expect(share.getByRole("textbox", {name: "link to version 1"})).toHaveValue(exactLink.href);
       await expect(share.getByRole("textbox", {name: "raw link"})).toHaveValue(published.body.links.version);
       const shareAccessibility = await new AxeBuilder({page: fixture.page})
         .exclude(".as-artifact-frame")
@@ -1195,8 +1185,8 @@ test.describe("Artifact Server frontend MVP", () => {
       await share.getByRole("button", {name: "Save and copy link"}).click();
       await expect(share.getByText(/open the page without an account/u)).toBeVisible();
       await expect(share.getByRole("button", {name: /^(?:Link copied|Copy link)$/u})).toBeVisible();
-      const accessRow = fixture.page.locator(".as-inspector-row").filter({hasText: "access"});
-      await expect(accessRow.getByText("public", {exact: true})).toBeVisible();
+      const accessRow = fixture.page.locator(".as-inspector-row").filter({hasText: "Who can open it"});
+      await expect(accessRow.getByText("Public link", {exact: true})).toBeVisible();
       await share.getByRole("button", {name: "Close Share"}).click();
 
       await fixture.page.getByRole("button", {exact: true, name: "Full screen"}).click();
@@ -1356,7 +1346,7 @@ test.describe("Artifact Server frontend MVP", () => {
       await fixture.page.getByRole("button", {name: /Public fixture/u}).click();
       const [publicPage] = await Promise.all([
         fixture.context.waitForEvent("page"),
-        fixture.page.getByRole("button", {name: "Open raw artifact"}).click(),
+        chooseInHeader(fixture.page, "Open without the bar"),
       ]);
       await expect(publicPage.locator("body")).toContainText("public browser content");
       await publicPage.close();
@@ -1364,7 +1354,7 @@ test.describe("Artifact Server frontend MVP", () => {
       await fixture.page.getByRole("button", {name: /Private fixture/u}).click();
       const [privatePage] = await Promise.all([
         fixture.context.waitForEvent("page"),
-        fixture.page.getByRole("button", {name: "Open raw artifact"}).click(),
+        chooseInHeader(fixture.page, "Open without the bar"),
       ]);
       await expect(privatePage.locator("body")).toContainText("private browser content");
       await privatePage.close();
@@ -1416,6 +1406,7 @@ test.describe("Artifact Server frontend MVP", () => {
       await localLogin(fixture);
       await expect(fixture.page.getByRole("heading", {name: "Workflow fixture"})).toBeVisible();
       await fixture.page.getByRole("tab", {name: "Details"}).click();
+      await openAdvanced(fixture.page.getByRole("tabpanel", {name: "Details"}));
 
       await fixture.page.getByRole("button", {name: "Edit tags"}).click();
       await fixture.page
@@ -1436,8 +1427,7 @@ test.describe("Artifact Server frontend MVP", () => {
       await fixture.page.getByRole("button", {name: "Make current", exact: true}).last().click();
       await expect(fixture.page.getByText("current", {exact: true})).toBeVisible();
 
-      await fixture.page.getByRole("tab", {name: "History"}).click();
-      await fixture.page.getByRole("button", {name: "Activity"}).click();
+      // Advanced stays open, because the browser keeps the choice.
       await expect(fixture.page.getByText("Restored version")).toBeVisible();
       await expect(fixture.page.getByText("Replaced tags").first()).toBeVisible();
       await expect(fixture.page.getByRole("button", {name: "Load more"})).toBeVisible();
@@ -1493,7 +1483,8 @@ test.describe("Artifact Server frontend MVP", () => {
       expect((await fixture.page.locator("body").innerText()).includes(secretValue ?? "")).toBe(false);
       expect(await browserStorage(fixture.page)).toEqual({
         indexedDatabaseNames: [],
-        localStorageKeys: [],
+        // The person opened Advanced. It is a preference, not a secret.
+        localStorageKeys: ["artifact-review-advanced"],
         sessionStorageKeys: ["artifact-review-return-url"],
       });
 

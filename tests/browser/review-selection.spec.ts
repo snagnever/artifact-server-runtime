@@ -448,10 +448,10 @@ test("DRF-001-B CMT-003-F: a failed pin stays with its version and a slow retry 
       return route.continue();
     });
     const view = async (version: 1 | 2) => {
-      await page.getByRole("button", {name: /View history for v/u}).click();
+      await page.getByRole("tab", {name: /History/u}).click();
       await page.getByRole("button", {name: new RegExp(`^Version ${version}`, "u")}).click();
       await page.getByRole("tab", {name: /Comments/u}).click();
-      await expect(page.getByRole("button", {name: new RegExp(`View history for v${version}`, "u")})).toBeVisible();
+      await expect(page.getByRole("button", {name: "View history for v1, past version"})).toHaveCount(version === 1 ? 1 : 0);
     };
     await heading.click();
     await field.fill("Only on the second version");

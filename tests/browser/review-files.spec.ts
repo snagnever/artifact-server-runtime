@@ -3,9 +3,7 @@ import {expect, test, type Download} from "@playwright/test";
 import {currentReviewLink, exactReviewLink} from "../support/publishing.js";
 import {unzipSync} from "fflate";
 
-import {
-  localLogin, startBrowserFixture, stopBrowserFixture,
-} from "./browser-fixture.js";
+import {chooseInHeader, localLogin, startBrowserFixture, stopBrowserFixture} from "./browser-fixture.js";
 import {htmlFile, publishFiles} from "./review-files-fixture.js";
 
 const map = {
@@ -36,7 +34,7 @@ test("CMT-021-B CMT-021-F PRV-001-B: the selected file and complete archive reta
     const url = new URL(currentReviewLink(release));
     url.searchParams.delete("view");
     await page.goto(url.href);
-    await page.getByRole("button", {name: "View files · index.html"}).click();
+    await chooseInHeader(page, "View files");
     const list = page.getByRole("list", {name: "Version files"});
     await expect(list.getByText("Entry file", {exact: false})).toHaveCount(1);
     await list.getByRole("button", {name: /maps\/inlet.svg/u}).click();
@@ -164,7 +162,7 @@ test("PRV-004-F PRV-005-B PRV-005-F: a missing file opens Files and failed HTML 
     await expect(page.getByRole("img", {name: /inlet.svg/u})).toBeVisible();
     await page.getByRole("button", {name: "Actual size"}).tap();
     await expect(page.getByRole("img", {name: /inlet.svg/u})).toHaveCSS("width", "1800px");
-    await page.getByRole("button", {name: /View files/u}).tap();
+    await chooseInHeader(page, "View files");
     await failOnce("file");
     await list.getByRole("button", {name: /index.html/u}).tap();
     await expect(failure).toContainText("Busy.");

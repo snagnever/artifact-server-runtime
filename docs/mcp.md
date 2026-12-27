@@ -170,7 +170,7 @@ To read the next page, send `nextCursor` as `cursor` with the same filters. The 
 | `artifact_set_folder` | Put an artifact in a folder, or in no folder with `folderId: null`. |
 | `artifact_set_pinned` | Pin an artifact for the caller, or remove the pin. |
 
-An artifact is in at most one folder. A folder does not change who can read an artifact, and each member can see its name. Other people do not see your pins. A change of folders needs `artifact:publish:any`. In Review, open **Details** to change the folder or the pin, and use the filter of the catalog to select a folder or the pinned artifacts.
+An artifact is in at most one folder. A folder does not change who can read an artifact, and each member can see its name. Other people do not see your pins. A change of folders needs `artifact:publish:any`. In Review, open **Details** to change the folder or the pin under **Folder**, and use the filter of the catalog to select a folder or the pinned artifacts.
 
 ### Create an artifact from a template
 

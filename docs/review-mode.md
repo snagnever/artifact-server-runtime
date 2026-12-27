@@ -11,7 +11,7 @@ Open the link of an artifact. You see the current version of the page in full sc
 - **Comment** starts a comment on a part of the page. The number next to it opens the discussion.
 - **Share** changes who can open the artifact and copies its link.
 - The half circle, sun, or moon changes the theme: **Auto**, **Light**, or **Dark**.
-- **More** has the download, the files, the version history, and **All artifacts**, which opens the catalog. If a page asked for your permission, **More** also has **Page permission**, where you can change your answer. **Hide this bar** leaves only a small button that shows the bar again.
+- **More** has the download, the version history, and **All artifacts**, which opens the catalog. If the version has several files, **More** also has **View files**. If a page asked for your permission, **More** also has **Page permission**, where you can change your answer. **Hide this bar** leaves only a small button that shows the bar again.
 - Keep the pointer on a control for one second to read what it does.
 - On a narrow screen the bar shows only icons, and the theme is only in **More**. The bar leaves while you scroll forward, and a small button stays in the corner. Scroll back or select the button to show the bar again. The bar stays while you comment or have a menu open.
 - **Theme** in **More** has **Light**, **Dark**, and **Auto**, which follows your device. The choice applies to Review and to the page, and stays in your browser. The catalog and Settings have the same choice. A page that its author made with only one theme does not change.
@@ -22,10 +22,16 @@ To review the page:
 
 - Select **Comment**. Then select text or a page element. Check the excerpt, add another target if needed and select **Post comment**. The × next to a target removes it. If it is the only target, the editor closes and keeps your text for that target. A numbered marker opens its thread. Use **Add a comment** in the discussion for a note about the version as a whole.
 - Use **Cancel** on an unfinished reply to keep a local draft. Select **Resume reply** on that thread to continue. **Discard** removes the draft.
-- In **Files**, choose the file you want to preview. You can download that file or download the version as a ZIP when it contains several files.
-- In **History**, select **Versions** to compare two versions, or to copy the link of one version. Select **Activity** to see what happened. Opening an older version leaves the current release alone. **Make current** requires confirmation.
+- If the version has several files, choose the file you want to preview in **Files**. You can download that file or download the version as a ZIP. A version with one file has no **Files** tab.
+- In **History**, open a version or copy its link. Opening an older version leaves the current release alone, and the header then shows its number. **Make current** requires confirmation. **Advanced** has the comparison of two versions and the activity.
+- In **Details**, you see the owner, who can open the artifact, its folder, and what the page can do with your permission. **Advanced** has the entry file, the routing, the default mode, the tags, **View as member**, and the identifiers.
+- **More** (⋯) in the header has the download, **View files**, **Open without the bar**, and **Reload comments**.
 - Drag a panel divider to change its width. Shift-click it to restore the default. With the divider focused, use the left and right arrows to resize it or **Shift+Enter** to reset it. A plain click or **Enter** closes the panel.
-- In **Details**, the owner of the artifact and administrators see the errors of the open page: scripts that failed, files that did not load, and addresses that Review blocks. To open **Details** from the page, select **More**, then **All artifacts**. Your agent can read the errors of the current version with `artifact_get`, so you can ask it to correct the page without a copy of the message.
+- If the open page has errors, the owner of the artifact and administrators see them in **Details**: scripts that failed, files that did not load, and addresses that Review blocks. To open **Details** from the page, select **More**, then **All artifacts**. Your agent can read the errors of the current version with `artifact_get`, so you can ask it to correct the page without a copy of the message.
+
+**Advanced** in **Details**, in **History**, and in the filter of the catalog holds the technical items. It is closed at first. If you open it, your browser opens it on each of these screens until you close it.
+
+The catalog updates itself: each 15 seconds while it is open, and at once when you return to the tab. The project picker shows only when there is more than one project. To add a project, open **Settings**, then **Projects**.
 
 Open **Keyboard shortcuts** in the catalog footer to see the available keys or turn off single-key shortcuts. When those shortcuts are enabled, **?** opens the same list.
 
@@ -62,10 +68,11 @@ If the version changed while you selected who can open the artifact, Review does
 | Option | Result |
 | --- | --- |
 | Open ready to comment | **Copy link** gives a link that starts in Annotate. The saved default does not change. |
-| Link to version N only | A link that never opens another version. **History** has this link for each version. |
 | Page without the bar | The address of the files of this version. For a private version, a person must first open the version in Review. |
 | Open as an app | The artifact in its own window, which a person can install. |
 | Review with an agent | A prompt that gives an agent this exact version. |
+
+To share one version and no other, copy its link in **History**. The recipient needs an account.
 
 If the page has views with a name, such as `#costs`, the address of Review shows the name of the open view, and **Copy link** includes it. You can add a name to a link yourself.
 

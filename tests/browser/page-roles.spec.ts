@@ -2,6 +2,7 @@ import {expect, test} from "@playwright/test";
 
 import {
   localLogin,
+  openAdvanced,
   startBrowserFixture,
   stopBrowserFixture,
   type BrowserFixture,
@@ -84,6 +85,7 @@ test.describe("Nested collections and roles in Review", () => {
     const openInspector = page.getByRole("button", {name: "Open inspector"});
     if (await openInspector.isVisible()) await openInspector.click();
     await page.getByRole("tab", {name: "Details"}).click();
+    await openAdvanced(page.getByRole("tabpanel", {name: "Details"}));
     await page.getByRole("button", {exact: true, name: "View as member"}).click();
     const notice = page.getByRole("region", {name: "View as member"});
     await expect(notice).toContainText("You use this page as a member.");
@@ -120,6 +122,7 @@ test.describe("Nested collections and roles in Review", () => {
     if (await openInspector.isVisible()) await openInspector.click();
     await page.getByRole("tab", {name: "Details"}).click();
     await expect(page.getByText("boards/{board}/cards")).toBeVisible();
+    await openAdvanced(page.getByRole("tabpanel", {name: "Details"}));
     await expect(page.getByRole("button", {name: "View as member"})).toHaveCount(0);
 
     const context = await browser.newContext();

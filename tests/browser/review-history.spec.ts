@@ -2,7 +2,7 @@ import {expect, test} from "@playwright/test";
 
 import {ApiClient, issueApiKey, signInAdministrator} from "../support/agent-dispatch.js";
 import {currentReviewLink, exactReviewLink, publishNew} from "../support/publishing.js";
-import {startBrowserFixture, stopBrowserFixture} from "./browser-fixture.js";
+import {openAdvanced, startBrowserFixture, stopBrowserFixture} from "./browser-fixture.js";
 import {createThreadOverApi} from "./comment-api.js";
 import {htmlFile, publishFiles} from "./review-files-fixture.js";
 
@@ -25,6 +25,7 @@ test("DIF-003-B ADM-007-B: renamed files open on the indicated side, and identic
     await page.goto(workspace(exactReviewLink(first)));
     await page.getByRole("tab", {name: "History"}).click();
     const panel = page.getByRole("tabpanel", {name: "History"});
+    await openAdvanced(panel);
     const from = panel.getByRole("combobox", {name: "From"});
     const to = panel.getByRole("combobox", {name: "To"});
     const compare = panel.getByRole("button", {name: "Compare", exact: true});
@@ -85,11 +86,11 @@ test("ADM-007-B ADM-007-F ART-008-B: narrow History, copyable identifiers and re
       };
       await moveTo("Details");
       await moveTo("Comments");
-      await moveTo("Files");
       await moveTo("History");
       await page.getByRole("button", {name: "Copy link to version 1"}).tap();
       await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(exactReviewLink(first));
-      await page.getByRole("button", {name: "Activity"}).tap();
+      // The browser keeps the section open for the next address.
+      if (width === 352) await openAdvanced(page.getByRole("tabpanel", {name: "History"}));
       const published = page.locator("summary").filter({hasText: "Published version"}).first();
       await expect(published).toContainText("Local API token");
       await published.press("Enter");
@@ -103,7 +104,7 @@ test("ADM-007-B ADM-007-F ART-008-B: narrow History, copyable identifiers and re
     await checkTabs(320);
     await page.getByRole("tab", {name: "Details"}).tap();
     const panel = page.getByRole("tabpanel", {name: "Details"});
-    await expect(panel.getByText("Past version · current is v2")).toBeVisible();
+    await expect(panel.getByText("v1", {exact: true})).toBeVisible();
     const copy = async (label: string, value: string): Promise<void> => {
       await panel.getByRole("button", {name: `Copy ${label}`}).click();
       await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(value);
@@ -137,7 +138,7 @@ test("ADM-007-B ADM-007-F ART-008-B: narrow History, copyable identifiers and re
     await dialog.getByRole("textbox", {name: "Artifact name"}).fill("other");
     await expect(dialog.getByRole("button", {name: "Delete artifact"})).toBeDisabled();
     await dialog.getByRole("button", {name: "Cancel"}).click();
-    await expect(panel.getByText("Past version · current is v2")).toBeVisible();
+    await expect(panel.getByText("v1", {exact: true})).toBeVisible();
     expect(new URL(page.url()).searchParams.get("version")).toBe(first.version.id);
   } finally {
     await stopBrowserFixture(fixture);
@@ -173,13 +174,13 @@ test("ART-010-B ADM-007-F: cancel leaves Latest intact, and successful promotion
     await expect(page.getByText(/release changed, but history/u)).toBeVisible();
     expect(await latest()).toBe(first.links.version);
     await expect(panel.getByRole("button", {name: /^Version 1/u})).toContainText("current");
-    await page.getByRole("tab", {name: "Details"}).click();
-    await expect(page.getByText("Current release", {exact: true})).toBeVisible();
+    const pastVersion = page.getByRole("button", {name: /View history for v/u});
+    await expect(pastVersion).toHaveCount(0);
     await page.getByRole("tab", {name: "Comments"}).click();
     await expect(page.getByText("Keep this discussion")).toBeVisible();
     await page.reload();
-    await expect(page.getByRole("button", {name: "View history for v1, current"})).toBeVisible();
     await expect(page.getByText("Keep this discussion")).toBeVisible();
+    await expect(pastVersion).toHaveCount(0);
     expect(new URL(page.url()).searchParams.get("version")).toBe(first.version.id);
   } finally {
     await stopBrowserFixture(fixture);
@@ -206,7 +207,7 @@ test("ADM-007-B: the activity list separates same-name service accounts from the
     await comment.getByRole("button", {name: "Resolve", exact: true}).click();
     await expect(comment).toHaveCount(0);
     await page.getByRole("tab", {name: "History"}).click();
-    await page.getByRole("button", {name: "Activity"}).click();
+    await openAdvanced(page.getByRole("tabpanel", {name: "History"}));
     const events = page.locator(".as-activity-list > li");
     await expect(events).toHaveCount(4);
     await expect(events.filter({hasText: "Resolved comment"}).locator("summary")).toContainText("You");

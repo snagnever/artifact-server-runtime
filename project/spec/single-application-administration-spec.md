@@ -51,6 +51,10 @@ Review or another settings page.
 
 Review keeps its current artifact-first layout.
 
+The catalog shows a project picker only when the person can see more than one
+project. With one project, the catalog shows the title **Artifacts**, and a person
+adds a project in **Settings**, **Projects**.
+
 The project picker adds two quiet actions after the project list:
 
 - **Project settings** opens the selected project's settings route.
@@ -76,6 +80,44 @@ Settings uses a simple page shell with:
 On a narrow viewport, settings navigation becomes a disclosure or menu above
 the page. It must not create horizontal overflow or compress a data table below
 its usable width; tables may scroll inside their own region.
+
+### Technical items and repeated controls
+
+Most people who open Review read, comment on, and share a page. Review shows them
+the controls for that work, and keeps the technical items one step away on the
+same screen:
+
+- **Details** shows the owner, the creation time, who can open the artifact, the
+  folder and the pin, the data and permissions of the page, a linked source, page
+  errors when there are some, and the deletion. **Advanced** holds the entry file,
+  the routing, the default mode, the tags, **View as member**, and the
+  identifiers.
+- **History** shows the versions. **Advanced** holds the comparison and the
+  activity.
+- The catalog filter shows the sort order, the folder, and the pinned artifacts.
+  **Advanced** holds the comment filter and the tag filter. It opens by itself
+  while one of these filters is active.
+
+**Advanced** is closed at first. The browser stores the last choice, and the
+choice applies to these three screens. A browser that refuses storage keeps
+**Advanced** usable. **Advanced** in Share has its own state and starts closed.
+
+Review does not show the same control twice in one view. The preview has no
+footer: a **More** menu in the header holds the download, the files, the artifact
+without the bar, and the reload of comments. The keys J and K go to the next and
+the previous artifact. The version number is in the header only for a past
+version. The **Files** tab and **View files** are absent when a version has one
+file and that file is open.
+
+These items never move into **Advanced**: who can open an artifact, a permission
+that a page asks for, the notice about a different version, and the deletion.
+
+The catalog reads its loaded pages again every 15 seconds while it is visible, and
+at once when the person returns to the tab or opens the catalog. This read keeps
+the selected artifact, the scroll position, the search, and the filters. It shows
+no loading state, and a failed read leaves the list in place.
+
+[Decision 0048](decisions/0048-technical-items-in-advanced.md) records the reasons.
 
 ### Browser tab title
 
@@ -252,8 +294,8 @@ The canonical application receives the smallest coherent version of each:
 
 | Existing operation | Canonical home |
 | --- | --- |
-| Compare two immutable versions. | A **Compare** action in Versions opens comparison results in the inspector. |
-| Read immutable action history. | An **Activity** inspector tab with bounded pagination. |
+| Compare two immutable versions. | A **Compare** action in History, under **Advanced**, opens comparison results in the inspector. |
+| Read immutable action history. | An **Activity** section in History, under **Advanced**, with bounded pagination. |
 | Tombstone an artifact. | A secondary destructive action in Details with typed-name confirmation. |
 | Read linked-source freshness and capture changed bytes. | A **Linked source** section in Details with **Capture now** when drifted. |
 | Open the local linked artifact's live view. | A capability-gated **Open live view** action in the same Linked source section. |

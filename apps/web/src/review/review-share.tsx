@@ -199,14 +199,6 @@ export function ReviewShareControl({
                       </label>
                     ) : null}
                     <div>
-                      <h3>Link to version {selectedVersion.version.number} only</h3>
-                      <p>It never opens another version. It needs an account.</p>
-                      <CopyField
-                        label={`link to version ${selectedVersion.version.number}`}
-                        value={exactReviewLink(selectedVersion, {fragment, mode, path})}
-                      />
-                    </div>
-                    <div>
                       <h3>Page without the bar</h3>
                       <p>{details.artifact.accessSetting === "public_link" && isCurrent
                         ? "The files of this version. The address is public only while this version is current."

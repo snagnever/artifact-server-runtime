@@ -1,7 +1,7 @@
 import {expect, test, type Page} from "@playwright/test";
 
 import {currentReviewLink, publishNew} from "../support/publishing.js";
-import {chooseInMore, chooseTheme, startBrowserFixture, stopBrowserFixture} from "./browser-fixture.js";
+import {chooseInMore, chooseTheme, openAdvanced, startBrowserFixture, stopBrowserFixture} from "./browser-fixture.js";
 import {createThreadOverApi} from "./comment-api.js";
 
 const pageHtml = `<!doctype html><html lang="en"><title>Inlet</title>
@@ -173,6 +173,7 @@ test("CMT-015-B CMT-015-F: touch and keyboard reach every tablet control, dismis
     await open.tap();
     const filter = page.getByRole("button", {name: /Filter artifacts/u});
     await filter.click();
+    await openAdvanced(page.getByRole("dialog", {name: "Filter artifacts"}));
     await expect(page.getByRole("radio", {name: "With comments"})).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(filter).toBeFocused();
