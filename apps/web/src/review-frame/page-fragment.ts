@@ -24,8 +24,9 @@ export function installPageFragment(
     }, {capture: true, once: true});
     window.location.hash = first;
     // The document does not have the target yet. Chromium usually looks for it
-    // again after the load, but not each time.
-    window.addEventListener("load", () => {
+    // again before the load ends, but a new frame can have no layout then, and
+    // the page stays at its start. The first animation frame has the layout.
+    const showTarget = (): void => {
       if (window.location.hash !== first || window.scrollY !== 0) return;
       let name = first.slice(1);
       try {
@@ -34,6 +35,9 @@ export function installPageFragment(
         // A name with a "%" that encodes nothing is used as it is.
       }
       document.getElementById(name)?.scrollIntoView();
+    };
+    window.addEventListener("load", () => {
+      window.requestAnimationFrame(showTarget);
     }, {once: true});
   }
   window.addEventListener("hashchange", () => {
