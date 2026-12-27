@@ -1,10 +1,10 @@
-# 0049: Settings starts with the steps for one AI app
+# 0050: Settings starts with the steps for one AI app
 
 **Status:** Accepted
 **Date:** December 27, 2026
 
 Adds ADM-011 and changes SND-002-F. Extends
-[decision 0047](./0047-technical-items-in-advanced.md). The contract is in the
+[decision 0048](./0048-technical-items-in-advanced.md). The contract is in the
 [administration spec](../single-application-administration-spec.md#connection-and-help).
 
 ## Decision

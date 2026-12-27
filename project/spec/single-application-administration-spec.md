@@ -163,7 +163,7 @@ original project; **Help** has the links to this project and to the original one
 **Comments** has no control for the connection. When there is an open comment and no
 connected AI, a link below the comments opens **Connect your AI**.
 
-[Decision 0049](decisions/0049-connect-your-ai-by-app.md) records the reasons.
+[Decision 0050](decisions/0050-connect-your-ai-by-app.md) records the reasons.
 
 ### Browser tab title
 
