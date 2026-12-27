@@ -186,6 +186,7 @@ import {
 import {registerArtifactTextTools, textFileCapability} from "./artifact-text-tools.js";
 import {serverInstructions} from "./server-instructions.js";
 import {registerDesignSystemTool} from "./design-system-tool.js";
+import {openOutputSchema} from "./open-output-schema.js";
 import {registerPaletteTool} from "./palette-tool.js";
 import type {ToolGroupContext} from "./tool-group.js";
 import {
@@ -751,7 +752,13 @@ export function createArtifactMcpServer(
     },
     callback: ToolCallback<InputArgs>,
   ): RegisteredTool {
-    const registered = server.registerTool(name, config, callback);
+    const registered = server.registerTool(
+      name,
+      config.outputSchema === undefined
+        ? config
+        : {...config, outputSchema: openOutputSchema(config.outputSchema)},
+      callback,
+    );
     // A schemaless tool keeps its original callback on purpose: the SDK
     // invokes such a tool with a single context argument, which the
     // two-argument nudge wrapper below cannot forward. None exist today.

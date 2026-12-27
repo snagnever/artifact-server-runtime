@@ -31,6 +31,12 @@ With a real model on macOS, through the local bridge:
 
 Not tested: a remote server with Claude Desktop, browser sign-in, and Windows. The remote server of the test used HTTP on the same computer. The instructions for a remote server in Claude Desktop come from its public documentation.
 
+## After an update of the server
+
+An app can keep the tool list that it read when it connected. After you update Artifact Server, close the app completely and open it again. If you do not, the app does not show new tools, and it can use old descriptions.
+
+If the kept list comes from an older server version, Claude Desktop can also reject a correct result with the message `Structured content does not match the tool's output schema` or `must NOT have additional properties`. The operation on the server is complete in that case. Do not publish again. Restart the app, and then use `artifact_list` to find the artifact.
+
 ## Claude Code
 
 Local bridge:
