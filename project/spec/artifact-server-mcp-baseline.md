@@ -322,7 +322,7 @@ Start with a small, explicit tool surface:
 | `artifact_capabilities` | Report the upload workflow, deployment mode, sharing settings, and current limits. |
 | `artifact_guide` | Return one short guide for the author of a page, or the list of guides. |
 | `palette_check` | Calculate the contrast and the difference of up to 12 colors on one background. |
-| `artifact_list` | Find artifacts the current principal may access, by name, tag, folder, or pin. |
+| `artifact_list` | Find artifacts the current principal may access, by name, description, tag, folder, or pin. |
 | `artifact_get` | Read artifact metadata, the current immutable version, its complete manifest, the link of the artifact, the errors of its page in Review, its runtime declaration, and its use of the document quota. |
 | `artifact_open` | Return the link of the artifact, or the exact Review link when the call names a version, and the raw content link. The client opens them on the user's computer and prefers Review for human handoff. |
 | `artifact_create_upload` | Create an expiring upload handle, a direct-upload plan, and an upload grant for its file uploads. |

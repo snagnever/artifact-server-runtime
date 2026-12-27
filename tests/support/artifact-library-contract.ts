@@ -254,6 +254,7 @@ export function defineArtifactLibraryContract({name, openStorage}: {
         authorizedByPrincipalId: null,
         contentToken: "content-from-template",
         createdAt: now,
+        description: "Gründe für 100% Ökostrom",
         idempotencyKey: "create-from-template",
         inputDigest: "digest",
         manifest,
@@ -267,6 +268,23 @@ export function defineArtifactLibraryContract({name, openStorage}: {
       } as const;
       expect(await repository.commitNewArtifact(commit)).toMatchObject({replayed: false});
       expect(await repository.commitNewArtifact(commit)).toMatchObject({replayed: true});
+      const search = async (text: string) =>
+        (await repository.listArtifacts({
+          comments: "all",
+          cursor: null,
+          folderId: null,
+          limit: 10,
+          pinned: null,
+          projectId,
+          readerPrincipalId: reader.id,
+          restrictedScope: everything,
+          search: text,
+          sort: "newest",
+          tags: [],
+        })).items.map(({description, id: found}) => ({description, id: found}));
+      expect(await search("100% ökostrom")).toEqual([{description: commit.description, id}]);
+      expect(await search("Ökostrom")).toEqual([]);
+      expect(await search("from a template")).toHaveLength(1);
       expect(await repository.findRuntime(projectId, id))
         .toEqual({artifactId: id, ...runtime});
       const origin = {artifactId, projectId, versionId: currentVersionId};

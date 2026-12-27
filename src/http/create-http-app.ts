@@ -3972,9 +3972,10 @@ function artifactPageResponse(
   page: ArtifactPage,
 ) {
   return {
-    artifacts: page.items.map(({commentCount, folderId, pinned, versionCount, ...artifact}) => ({
+    artifacts: page.items.map(({commentCount, description, folderId, pinned, versionCount, ...artifact}) => ({
       artifact,
       commentCount,
+      description,
       folderId,
       links: {
         artifact: artifactBrowserUrl(requestUrl, artifact.id),

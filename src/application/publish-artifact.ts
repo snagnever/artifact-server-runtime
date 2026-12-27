@@ -45,6 +45,7 @@ import {
 } from "./authorization.js";
 import {ArtifactVisibilityService} from "./artifact-visibility.js";
 import type { ApplicationClock } from "./application-clock.js";
+import {readPageDescription, type StoredRangeReader} from "./page-description.js";
 import { parseIdempotencyKey } from "./idempotency-key.js";
 import { parseArtifactTags } from "./artifact-tags.js";
 
@@ -146,6 +147,7 @@ export interface PublishArtifactDependencies {
   readonly blobs: PublishBlobStorage;
   readonly clock: ApplicationClock;
   readonly ids: IdGenerator;
+  readonly readRange: StoredRangeReader;
   readonly repository: PublishArtifactRepository;
 }
 
@@ -291,6 +293,10 @@ function makePublishArtifactService(
       sourceCheckTime,
     );
     yield* storeFiles(command.manifest, command.files);
+    const description = yield* readPageDescription(
+      command.manifest,
+      dependencies.readRange,
+    );
 
     const createdAt = DateTime.formatIso(yield* dependencies.clock.now);
 
@@ -299,6 +305,7 @@ function makePublishArtifactService(
       artifactId: dependencies.ids.artifactId(),
       contentToken: dependencies.ids.contentToken(),
       createdAt,
+      description,
       idempotencyKey,
       inputDigest,
       manifest: command.manifest,
@@ -350,6 +357,10 @@ function makePublishArtifactService(
       sourceCheckTime,
     );
     yield* storeFiles(command.manifest, command.files);
+    const description = yield* readPageDescription(
+      command.manifest,
+      dependencies.readRange,
+    );
 
     const createdAt = DateTime.formatIso(yield* dependencies.clock.now);
 
@@ -357,6 +368,7 @@ function makePublishArtifactService(
       artifactId: command.artifactId,
       contentToken: dependencies.ids.contentToken(),
       createdAt,
+      description,
       expectedCurrentVersionId: command.expectedCurrentVersionId,
       idempotencyKey,
       inputDigest,

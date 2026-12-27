@@ -21,6 +21,10 @@ import {artifactLibraryTableStatements} from
   "../../../src/storage/artifact-library-schema.js";
 import {agentDispatchContentStatements} from "../../../src/storage/agent-dispatch-content.js";
 import {pagePresenceTableStatements} from "../../../src/storage/page-presence-schema.js";
+import {
+  pageDescriptionStatement,
+  pageSearchDescriptionStatement,
+} from "../../../src/storage/page-description-schema.js";
 import {pageReportTableStatements} from "../../../src/storage/page-report-schema.js";
 import {agentPrincipalKindStatement, pageQuestionTableStatements} from
   "../../../src/storage/page-question-statements.js";
@@ -39,7 +43,7 @@ import {commentWatchTableStatements} from
 const interactDefaultVersion = 29;
 
 /** D1 schema revision required by the Cloudflare runtime. */
-export const requiredD1SchemaVersion = 30;
+export const requiredD1SchemaVersion = 31;
 
 /** SQL literal list of every action kind the ledger accepts. */
 const actionKindList = [
@@ -696,6 +700,7 @@ export async function migrateD1(
       ].map((statement) => database.prepare(statement)),
     );
     await addPublishedByPageIfMissing(database);
+    await addPageDescriptionIfMissing(database);
     await addAgentDispatchContentIfMissing(database);
     await addAgentPrincipalKindIfMissing(database);
     // A later run would also change an artifact that was published for comments.
@@ -1029,6 +1034,18 @@ async function addPublishedByPageIfMissing(database: D1Database): Promise<void> 
     .all<{name: string}>();
   if (hasColumn(columns, "published_by_page")) return;
   await database.prepare(publishedByPageStatement).run();
+}
+
+/** Keep the description that the entry page of each version declares. */
+async function addPageDescriptionIfMissing(database: D1Database): Promise<void> {
+  const columns = await database
+    .prepare("PRAGMA table_info(versions)")
+    .all<{name: string}>();
+  if (hasColumn(columns, "search_description")) return;
+  await database.batch([
+    database.prepare(pageDescriptionStatement),
+    database.prepare(pageSearchDescriptionStatement),
+  ]);
 }
 
 /** Let a dispatch carry the message of a page in place of comment threads. */

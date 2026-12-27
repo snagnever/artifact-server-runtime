@@ -286,6 +286,8 @@ export interface ArtifactPage {
   readonly artifacts: readonly {
     readonly artifact: Artifact;
     readonly commentCount: number;
+    /** The description that the page declares. */
+    readonly description: string | null;
     readonly folderId: string | null;
     readonly links: {
       readonly artifact: string;
@@ -383,6 +385,7 @@ const artifactPageSchema: z.ZodType<ArtifactPage> = z.object({
   artifacts: z.array(z.object({
     artifact: artifactSchema,
     commentCount: z.number().int().nonnegative(),
+    description: z.string().nullable(),
     folderId: z.string().nullable(),
     links: z.object({ artifact: z.url(), management: z.url() }),
     pinned: z.boolean(),

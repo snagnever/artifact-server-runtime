@@ -115,10 +115,18 @@ Use the upload plan for a file that already exists on disk, for a binary file, a
 
 | Filter | Result |
 | --- | --- |
-| `query` | Artifacts with this text in the name, or with this complete tag. The search ignores case. |
+| `query` | Artifacts with this text in the name or in the description, or with this complete tag. The search ignores case. |
 | `tag` | Artifacts with this tag. |
 | `folderId` | Artifacts of one folder. `folder_list` returns the IDs. |
 | `pinned` | `true` for only your pinned artifacts, `false` for only the others. |
+
+An HTML page declares its description in its head, and each result has it as `description`:
+
+```html
+<meta name="description" content="Costs of the office network, by month">
+```
+
+The server reads the description when you publish a version, and uses the first 300 characters. A version from before this function has no description until you publish a new one.
 
 To read the next page, send `nextCursor` as `cursor` with the same filters. The cursor of another search fails with `INVALID_INPUT`.
 
