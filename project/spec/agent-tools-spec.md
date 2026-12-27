@@ -196,7 +196,7 @@ The guides separate the fixed part of a page from its character.
 - A page has one of two registers: work, which is dense and full of controls, or reading.
 - The character has the ground, the accent, the voice, the edge, and the line. The agent takes it from the subject, so two pages do not look the same.
 - The style sheet is in the cascade layer `kit`. A rule of the page wins without `!important`.
-- The design system of the project has priority over the design language.
+- The design system of the project has priority over the design language. A project can have it as an artifact on the server (`RTM-033`, see [Page behavior](./artifact-page-behavior-spec.md#the-design-system-of-a-project)).
 - The style sheet loads no resource. Its state colors have a contrast of 4.5:1 on each theme.
 
 ### Skill over MCP
@@ -205,7 +205,7 @@ The server publishes the same skill with the skills extension of MCP (SEP-2640, 
 
 - The server serves each file of the skill directory with its SHA-256 digest, and also the license and the sources.
 - The skill needs the same authentication as the tools. It is the same for each caller.
-- `artifact_guide` stays, because many clients do not have the extension.
+- `artifact_guide` stays, because many clients do not have the extension. Only the tool names the design systems of the projects, because the skill is the same for each caller.
 - The local stdio bridge forwards the extension.
 
 ### Palette check

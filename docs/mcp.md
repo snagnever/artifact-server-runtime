@@ -81,6 +81,18 @@ The guides are in English. They tell the agent to write the page in the language
 
 The server also publishes this skill over MCP, with the [skills extension](https://modelcontextprotocol.io/seps/2640-skills-extension). A client with that extension finds `skill://artifact-design/SKILL.md` and loads it when it is useful. A client without it uses `artifact_guide`. The support depends on the version and the settings of the client. For Claude Code and Claude Desktop, see [Connect each AI app](./mcp-clients.md#the-skill-in-the-code-tab).
 
+### Give a project its own design system
+
+An artifact can show how the pages of a project look. Publish one HTML page with your colors, your type, your components, and their CSS. Then ask your agent to use it:
+
+```text
+Use the artifact "House style" as the design system of this project.
+```
+
+The agent calls `project_set_design_system` with the `artifactId`. From then on, `artifact_guide` names this artifact first, so each AI app that uses the server reads it before it writes a page for the project. A new version of the artifact is used at once. With `artifactId: null`, the project has no design system again.
+
+Only an administrator, or a key that manages projects, can choose it. The choice does not change who can read the artifact: an agent that cannot read it does not see it. Pages that exist do not change.
+
 ### Publish and edit small text files
 
 An agent that cannot send HTTP requests can publish text files in one MCP call:
@@ -275,7 +287,7 @@ of the artifact, and so is `artifact_open.reviewUrl` without `versionId`. With
 | Group | Tools |
 | --- | --- |
 | Discovery | `artifact_capabilities`, `artifact_guide`, `palette_check` |
-| Projects | `project_list`, `project_create`, `project_rename`, `project_archive`, `project_unarchive` |
+| Projects | `project_list`, `project_create`, `project_rename`, `project_archive`, `project_unarchive`, `project_set_design_system` |
 | Folders | `folder_list`, `folder_create`, `folder_rename`, `folder_delete` |
 | Templates | `template_list`, `template_get`, `artifact_create_from_template`, `artifact_set_template` |
 | Comment notices | `artifact_watch`, `artifact_unwatch`; `dispatch_inbox` returns the notices |

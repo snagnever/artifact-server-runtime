@@ -4,6 +4,7 @@ import {afterEach, beforeEach, describe, expect, test} from "vitest";
 import {parseManifest} from "../../src/application/parse-manifest.js";
 import type {FolderNameOutcome} from "../../src/core/artifact-library.js";
 import type {HashedRuntimeDeclaration} from "../../src/core/artifact-runtime.js";
+import type {RestrictedArtifactScope} from "../../src/core/ports.js";
 import type {PageError} from "../../src/core/page-report.js";
 import {artifactActionKinds} from "../../src/core/model.js";
 import {ArtifactDataFixture, browserPerson} from "./artifact-data.js";
@@ -339,6 +340,35 @@ export function defineArtifactLibraryContract({name, openStorage}: {
       expect(await fixture.storage.rows("SELECT artifact_id FROM artifact_page_reports"))
         .toEqual([]);
       expect(await save([error])).toBe(false);
+    });
+
+    test("a project has one design system, and only readers of the artifact find it", async () => {
+      const {library} = connections[0];
+      const choose = (id: string | null) =>
+        library.setDesignSystem({artifactId: id, chosenAt: now, projectId});
+      const chosen = (scope: RestrictedArtifactScope = everything, limit = 20) =>
+        connections[1].library.listDesignSystems(scope, limit);
+      expect(await chosen()).toEqual([]);
+      expect(await choose("art_other")).toBe(false);
+      expect([await choose(artifactId), await choose(artifactId)]).toEqual([true, true]);
+      const {currentVersionId, name: artifactName} = fixture.artifact;
+      expect(await chosen()).toMatchObject([{
+        artifactId,
+        currentVersionId,
+        description: null,
+        entryPath: "index.html",
+        name: artifactName,
+        projectId,
+      }]);
+      expect(await chosen({kind: "none"})).toHaveLength(1);
+      expect(await chosen(everything, 0)).toEqual([]);
+      expect(await choose(null)).toBe(true);
+      expect(await chosen()).toEqual([]);
+      await choose(artifactId);
+      await fixture.deleteArtifact(owner);
+      expect(await fixture.storage.rows("SELECT artifact_id FROM project_design_systems"))
+        .toEqual([]);
+      expect(await choose(artifactId)).toBe(false);
     });
   });
 }

@@ -173,6 +173,7 @@ import {
   pageDescriptionStatement,
   pageSearchDescriptionStatement,
 } from "./page-description-schema.js";
+import {designSystemTableStatements} from "./design-system-schema.js";
 import {pageReportTableStatements} from "./page-report-schema.js";
 import {
   createSqliteCommentWatchRepository,
@@ -2095,6 +2096,9 @@ export class SqliteArtifactRepository implements
           .run(command.artifactId);
         this.#database
           .prepare("DELETE FROM artifact_page_reports WHERE artifact_id = ?")
+          .run(command.artifactId);
+        this.#database
+          .prepare("DELETE FROM project_design_systems WHERE artifact_id = ?")
           .run(command.artifactId);
         this.#database
           .prepare("DELETE FROM comment_watches WHERE artifact_id = ?")
@@ -5486,6 +5490,7 @@ export class SqliteArtifactRepository implements
     this.#database.exec(artifactTemplateTableStatements.join(";\n"));
     this.#database.exec(commentWatchTableStatements.join(";\n"));
     this.#database.exec(pageReportTableStatements.join(";\n"));
+    this.#database.exec(designSystemTableStatements.join(";\n"));
     this.#database.exec(`
       CREATE INDEX IF NOT EXISTS projects_active_created
         ON projects (archived_at, created_at, id);

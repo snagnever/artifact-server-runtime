@@ -1,6 +1,6 @@
 # Page behavior in Review
 
-**Status:** The new version of an open page (`RTM-028`), the functions of the browser (`RTM-029`), the name of a view (`RTM-030`), the errors of a page (`RTM-031`), and the description of a page (`RTM-032`) are implemented.
+**Status:** The new version of an open page (`RTM-028`), the functions of the browser (`RTM-029`), the name of a view (`RTM-030`), the errors of a page (`RTM-031`), the description of a page (`RTM-032`), and the design system of a project (`RTM-033`) are implemented.
 **Owner:** Artifact runtime
 **Companion documents:** [Artifact Review mode](./artifact-review-mode-spec.md), [Artifact runtime data](./artifact-runtime-spec.md), [Runtime services](./artifact-runtime-services-spec.md), [Conformance ledger](./conformance.yml)
 
@@ -106,6 +106,19 @@ A person asks for a page by its subject, and the name often does not contain it.
 - `artifact_list` and `GET /api/v1/artifacts` return `description`. Their search, and the search of the library in Review, find a part of it without regard to case. The access rules of the list do not change.
 - A Markdown document has no description. A version from before this function has none, and no migration reads the old files.
 
+## The design system of a project
+
+The design system of a person is usually in a repository, and an agent in another application cannot read it. A project can have one artifact that shows how its pages look, and each agent that uses the server finds it.
+
+- `project_set_design_system` chooses an artifact of the project. `artifactId: null` removes the choice. A project has at most one design system.
+- The choice changes the pages of each agent in the project. For this reason it needs the permission to manage projects, and the ownership of the artifact is not sufficient.
+- `artifact_guide` puts the design systems of the active projects before each guide: project, name, artifact, current version, entry file, and description. A list has at most 20. The agent reads the files with `artifact_read_file`.
+- The guide with its notice is the only place, because an agent reads it before it writes a page. The instructions of the server have no space for one more rule.
+- The choice does not change access. A person who cannot read the artifact does not see it in the guide. A key without the permission to read artifacts gets the guide without the notice.
+- The current version counts, so a new version needs no new choice. The deletion of the artifact removes the choice.
+- People write the names and the files. The notice has them as JSON, and it tells the agent to take only the appearance from them.
+- The server does not add the design system to a page, and pages that exist do not change.
+
 ## Conformance
 
 | ID | Contract |
@@ -115,3 +128,4 @@ A person asks for a page by its subject, and the name often does not contain it.
 | `RTM-030` | Give the `#name` of the address to the page, and follow its changes. |
 | `RTM-031` | Give the errors of the page to the owner and the agent. |
 | `RTM-032` | Return and search the description that a page declares. |
+| `RTM-033` | Give each agent the design system of the project. |

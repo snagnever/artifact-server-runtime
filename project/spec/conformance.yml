@@ -6005,3 +6005,17 @@ requirements:
     proof_gap: RTM-032-B and RTM-032-F pass against a local server, and the storage contract passes on SQLite, D1, and Postgres. Live deployments have no evidence.
     depends_on: [AGT-006]
     evidence: []
+
+  - id: RTM-033
+    kind: behavior
+    behavior: A project has one artifact as its design system, and the guide for pages names it to each agent that can read it.
+    owner: artifact-runtime
+    source: {file: artifact-page-behavior-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: RTM-033-B, description: "After an administrator chooses an artifact, the guide names it with its current version for each member, also after a new version and another choice. Without a choice, the guide has only its own text."}
+      failure: {id: RTM-033-F, description: "A member who does not manage projects cannot change the choice, an artifact of another project is refused, a restricted artifact is not in the guide of another member, and a deleted artifact is no design system."}
+    deployments: *all
+    status: implementing
+    proof_gap: RTM-033-B and RTM-033-F pass against a local server, and the storage contract passes on SQLite, D1, and Postgres. Live deployments have no evidence.
+    depends_on: [AGT-010]
+    evidence: []

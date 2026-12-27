@@ -185,6 +185,7 @@ import {
 } from "./artifact-template-tools.js";
 import {registerArtifactTextTools, textFileCapability} from "./artifact-text-tools.js";
 import {serverInstructions} from "./server-instructions.js";
+import {registerDesignSystemTool} from "./design-system-tool.js";
 import {registerPaletteTool} from "./palette-tool.js";
 import type {ToolGroupContext} from "./tool-group.js";
 import {
@@ -1662,6 +1663,7 @@ export function createArtifactMcpServer(
   };
   registerArtifactGuideTool(toolGroup);
   registerPaletteTool(toolGroup);
+  registerDesignSystemTool(toolGroup);
   registerArtifactTextTools(toolGroup);
   registerArtifactFileTools(toolGroup);
   registerArtifactDataTools(toolGroup);

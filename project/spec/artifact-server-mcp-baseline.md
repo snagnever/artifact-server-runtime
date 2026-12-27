@@ -320,7 +320,7 @@ Start with a small, explicit tool surface:
 | Tool | Purpose |
 | --- | --- |
 | `artifact_capabilities` | Report the upload workflow, deployment mode, sharing settings, and current limits. |
-| `artifact_guide` | Return one short guide for the author of a page, or the list of guides. |
+| `artifact_guide` | Return one short guide for the author of a page, or the list of guides, with the design systems of the projects. |
 | `palette_check` | Calculate the contrast and the difference of up to 12 colors on one background. |
 | `artifact_list` | Find artifacts the current principal may access, by name, description, tag, folder, or pin. |
 | `artifact_get` | Read artifact metadata, the current immutable version, its complete manifest, the link of the artifact, the errors of its page in Review, its runtime declaration, and its use of the document quota. |
@@ -338,6 +338,7 @@ Start with a small, explicit tool surface:
 | `artifact_set_pinned` | Pin an artifact for the current principal only. |
 | `template_list`, `template_get` | List the templates of a project, or read one with its files and its runtime declaration. |
 | `artifact_create_from_template` | Create an independent artifact from the current version of a template. |
+| `project_set_design_system` | Choose the artifact that shows how the pages of a project look, or remove the choice. |
 | `artifact_set_template` | Mark an artifact as a template with a description, or remove the mark. |
 | `artifact_watch`, `artifact_unwatch` | Start or end the notices about new comments on an artifact in the mailbox of the caller. |
 | `artifact_set_review_mode` | Set whether HTML Review opens the artifact in Annotate or Interact mode, without creating a version or changing saved files. |
