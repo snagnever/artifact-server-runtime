@@ -74,9 +74,10 @@ import {
   keptEmptyCollectionRevisions,
   type StoredDocument,
 } from "../core/artifact-data.js";
-import type {
-  ArtifactRuntime,
-  RuntimeDeclaration,
+import {
+  type ArtifactRuntime,
+  managesArtifactRuntime,
+  type RuntimeDeclaration,
 } from "../core/artifact-runtime.js";
 import {declaredCollections} from "../core/collection-path.js";
 import {
@@ -244,6 +245,21 @@ export interface DataIdentity {
    * The author of the documents that the caller creates. Null until the caller
    * writes a document or answers a declaration.
    */
+  readonly visitorId: string | null;
+}
+
+/** One shared collection that has documents, for a manager. */
+export interface StoredCollection extends ArtifactDocumentCount {
+  /** False if the declaration no longer names the collection. */
+  readonly declared: boolean;
+  readonly delete: DocumentReach;
+  readonly write: DocumentReach;
+}
+
+/** The shared data that an artifact keeps, for a manager. */
+export interface StoredData {
+  readonly collections: readonly StoredCollection[];
+  /** The author of the documents that the caller creates, or null. */
   readonly visitorId: string | null;
 }
 
@@ -437,6 +453,13 @@ interface ArtifactDataOperations {
   readonly listCollections: (
     command: ReadArtifactDataCommand,
   ) => Effect.Effect<readonly ArtifactDocumentCount[], ArtifactDataFailure>;
+  /**
+   * List the shared collections that have documents, and what the manager can
+   * do in each one. It never includes the personal area of a person.
+   */
+  readonly listStoredData: (
+    command: DescribeDataCommand,
+  ) => Effect.Effect<StoredData, ArtifactDataFailure>;
   readonly listDocuments: (
     command: ListDocumentsCommand,
   ) => Effect.Effect<DocumentPage, ArtifactDataFailure | InvalidPagination>;
@@ -591,13 +614,25 @@ function makeArtifactDataService(
 
   /** Read the declaration, and refuse a page that the person did not accept. */
   const requireRuntime = Effect.fn("ArtifactDataService.requireRuntime")(
-    function*({asRole, principal}: DataCaller, artifact: VisibleArtifact) {
+    function*(
+      {asRole, outsidePage, principal}: DataCaller,
+      artifact: VisibleArtifact,
+    ) {
       const runtime = yield* repository.findRuntime(
         artifact.projectId,
         artifact.id,
       );
       // A person without an account reads public documents without a question.
       if (asRole === dataRoles.public) return runtime;
+      if (outsidePage === true) {
+        if (!managesArtifactRuntime(principal, artifact)) {
+          return yield* new DataAccessDenied({
+            message:
+              "Only the owner and the administrators can manage the stored data.",
+          });
+        }
+        return runtime;
+      }
       const {state} = yield* readCallerConsent(
         repository.findConsent,
         principal,
@@ -659,6 +694,39 @@ function makeArtifactDataService(
         collection,
         documentCount,
       }));
+    },
+  );
+
+  const listStoredData = Effect.fn("ArtifactDataService.listStoredData")(
+    function*(command: DescribeDataCommand) {
+      const {artifact} = yield* requireReadableArtifact(command);
+      const {declaration} = yield* requireRuntime(
+        {...command, asRole: null, outsidePage: true},
+        artifact,
+      );
+      const counts = yield* repository.countDocuments({
+        artifactId: artifact.id,
+        ownerPrincipalId: null,
+        scope: documentScopes.shared,
+      });
+      const collections = declaredCollections(declaration);
+      const stored: StoredData = {
+        collections: counts
+          .map(({collection, documentCount}) => {
+            const {declared, delete: deletes, write} = sharedPermissions(
+              collection,
+              dataRoles.manager,
+              collections,
+            );
+            return {collection, declared, delete: deletes, documentCount, write};
+          })
+          .toSorted((left, right) => left.collection < right.collection ? -1 : 1),
+        visitorId: yield* repository.findVisitorId(
+          artifact.id,
+          command.principal.id,
+        ),
+      };
+      return stored;
     },
   );
 
@@ -1226,6 +1294,7 @@ function makeArtifactDataService(
     listDocuments,
     listPublicChanges,
     listPublicDocuments,
+    listStoredData,
     queryDocuments,
     queryPublicDocuments,
     writeDocument,

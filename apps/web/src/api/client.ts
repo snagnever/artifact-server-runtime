@@ -872,6 +872,24 @@ const documentSchema = z.object({
   value: z.custom<DocumentValue>((value) => value !== undefined),
 });
 
+/** One shared document that a page keeps. */
+export type StoredRecord = z.infer<typeof documentSchema>;
+
+const documentReachSchema = z.enum(["any", "none", "own"]);
+const storedDataSchema = z.object({
+  collections: z.array(z.object({
+    collection: z.string(),
+    /** False if the page no longer declares the collection. */
+    declared: z.boolean(),
+    delete: documentReachSchema,
+    documentCount: z.number(),
+    write: documentReachSchema,
+  })),
+  visitorId: z.string().nullable(),
+});
+/** The shared data of an artifact, for a person who manages it. */
+export type StoredData = z.infer<typeof storedDataSchema>;
+
 const fileSchema = z.object({
   author: z.string(),
   createdAt: z.string(),
@@ -925,6 +943,9 @@ export interface CollectionTarget extends PageDataTarget {
 export interface DocumentTarget extends CollectionTarget {
   readonly documentId: string;
 }
+
+/** Selects the artifact whose stored data a manager sees. */
+export type StoredDataTarget = Pick<PageDataTarget, "artifactId" | "projectId">;
 
 export class ApiError extends Error {
   readonly code: string;
@@ -1098,6 +1119,17 @@ function dataQuery({asRole, projectId}: PageDataTarget): string {
 
 function documentUrl(target: DocumentTarget): string {
   return `${collectionPath(target)}/${encodeURIComponent(target.documentId)}?${dataQuery(target)}`;
+}
+
+function storedDataPath(artifactId: string): string {
+  return `/api/v1/artifacts/${encodeURIComponent(artifactId)}/stored-data`;
+}
+
+function storedRecordUrl(
+  {artifactId, projectId}: StoredDataTarget,
+  {collection, id}: Pick<StoredRecord, "collection" | "id">,
+): string {
+  return `${storedDataPath(artifactId)}/records?${new URLSearchParams({collection, documentId: id, projectId})}`;
 }
 
 function versionAssetUrl(
@@ -1951,6 +1983,45 @@ export const api = {
       body: JSON.stringify(input),
       headers: mutationHeaders(),
       method: mode === "merge" ? "PATCH" : "PUT",
+    },
+  ),
+  /** List the shared data that the page keeps. Only a manager can do this. */
+  storedData: ({artifactId, projectId}: StoredDataTarget) => request(
+    storedDataSchema,
+    `${storedDataPath(artifactId)}?${projectQuery(projectId)}`,
+  ),
+  storedRecords: (
+    {artifactId, projectId}: StoredDataTarget,
+    collection: string,
+    cursor: string | null,
+  ) => {
+    const query = new URLSearchParams({collection, projectId});
+    if (cursor !== null) query.set("cursor", cursor);
+    return request(
+      z.object({documents: z.array(documentSchema), nextCursor: z.string().nullable()}),
+      `${storedDataPath(artifactId)}/records?${query}`,
+    );
+  },
+  changeStoredRecord: (
+    target: StoredDataTarget,
+    record: StoredRecord,
+    value: DocumentValue,
+  ) => request(
+    documentSchema.pick({revision: true, updatedAt: true}),
+    storedRecordUrl(target, record),
+    {
+      body: JSON.stringify({expectedRevision: record.revision, value}),
+      headers: mutationHeaders(),
+      method: "PUT",
+    },
+  ),
+  deleteStoredRecord: (target: StoredDataTarget, record: StoredRecord) => request(
+    z.object({existed: z.boolean()}),
+    storedRecordUrl(target, record),
+    {
+      body: JSON.stringify({expectedRevision: record.revision}),
+      headers: mutationHeaders(),
+      method: "DELETE",
     },
   ),
   deleteDocument: (

@@ -10,6 +10,7 @@ import {MemberViewSection, PageDataInspector} from "./page-data-consent.tsx";
 import {LibraryInspector} from "./review-library.tsx";
 import type {ArtifactCatalog} from "./use-artifact-catalog.ts";
 import {ArtifactOwner} from "./review-owner.tsx";
+import {StoredDataSection} from "./stored-data.tsx";
 import type {PageDataSession} from "./use-page-data.ts";
 
 export function DetailsInspector({
@@ -69,6 +70,14 @@ export function DetailsInspector({
         key={`library-${details.artifact.id}`}
       />
       <PageDataInspector session={pageData} />
+      <StoredDataSection
+        artifactId={details.artifact.id}
+        artifactName={details.artifact.name}
+        canChange={canManage}
+        key={`data-${details.artifact.id}`}
+        projectId={details.artifact.projectId}
+        session={pageData}
+      />
       {details.sourceBinding === undefined ? null : (
         <InspectorSection title="Linked source">
           <InspectorRow label="state" value={sourceFreshnessLabel(details.sourceBinding.status)} />

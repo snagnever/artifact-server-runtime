@@ -6148,14 +6148,28 @@ requirements:
 
   - id: RTM-036
     kind: behavior
+    behavior: The owner and the administrators see, download, change, and delete the shared documents of a page in Review, with the access levels of a manager and without an answer to the question of the page.
+    owner: artifact-runtime
+    source: {file: artifact-runtime-spec.md, anchor: stored-data-in-review}
+    acceptance:
+      behavior: {id: RTM-036-B, description: "An owner who did not answer the question of the page lists each shared collection with its count, reads its documents, changes one, and deletes one of another author; documents of a collection that the declaration no longer names stay readable and can be deleted."}
+      failure: {id: RTM-036-F, description: "A member and a person without an account get no document and change none, no answer contains a personal document, the owner cannot change a document of another author in an author collection, and a change without the current revision changes nothing."}
+    deployments: *all
+    status: implementing
+    proof_gap: RTM-036-B and RTM-036-F pass against a local server with SQLite, and the table passes in Chromium. The other databases use the same ports, and live deployments have no evidence.
+    depends_on: [RTM-002, RTM-004]
+    evidence: []
+
+  - id: RTM-037
+    kind: behavior
     behavior: An uploaded data file without a reliable declared type gets the text type of its name, so that an agent reads it as text.
     owner: artifact-runtime
     source: {file: artifact-runtime-capabilities-spec.md, anchor: conformance}
     acceptance:
-      behavior: {id: RTM-036-B, description: "A CSV file with the type of an Excel file, and TSV, JSON lines, GeoJSON, Markdown, and text files without a type, get their text types, and file_read returns them as utf8 for an upload of a person and of an agent."}
-      failure: {id: RTM-036-F, description: "The names of HTML, SVG, JavaScript, Excel, and unknown files give no type and the content host only downloads them; a declared type stays; and a CSV file that is not UTF-8 keeps its exact bytes as base64."}
+      behavior: {id: RTM-037-B, description: "A CSV file with the type of an Excel file, and TSV, JSON lines, GeoJSON, Markdown, and text files without a type, get their text types, and file_read returns them as utf8 for an upload of a person and of an agent."}
+      failure: {id: RTM-037-F, description: "The names of HTML, SVG, JavaScript, Excel, and unknown files give no type and the content host only downloads them; a declared type stays; and a CSV file that is not UTF-8 keeps its exact bytes as base64."}
     deployments: *all
     status: implementing
-    proof_gap: RTM-036-B and RTM-036-F pass on a local installation with SQLite, over HTTP and MCP. Live deployments have no evidence.
+    proof_gap: RTM-037-B and RTM-037-F pass on a local installation with SQLite, over HTTP and MCP. Live deployments have no evidence.
     depends_on: [RTM-017]
     evidence: []

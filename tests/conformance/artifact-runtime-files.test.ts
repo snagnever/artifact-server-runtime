@@ -279,7 +279,7 @@ describe("uploaded files over HTTP, content hosts, and MCP", () => {
       return z.object({content: z.string(), encoding: z.string()}).loose().parse(structured);
     };
 
-    test("RTM-036-B: an agent reads a data file as text when the browser gives no reliable type", async () => {
+    test("RTM-037-B: an agent reads a data file as text when the browser gives no reliable type", async () => {
       const results = await Promise.all(([
         ["sales.csv", "application/vnd.ms-excel", "text/csv"],
         ["sales.TSV", "", "text/tab-separated-values"],
@@ -313,7 +313,7 @@ describe("uploaded files over HTTP, content hosts, and MCP", () => {
       expect(fileSchema.parse(await sent.json()).mediaType).toBe("text/tab-separated-values");
     });
 
-    test("RTM-036-F: a name gives no type that can run code, and a file that is not UTF-8 keeps its bytes", async () => {
+    test("RTM-037-F: a name gives no type that can run code, and a file that is not UTF-8 keeps its bytes", async () => {
       const host = await lease(person);
       const refusedTypes = await Promise.all(([
         ["page.html", ""],

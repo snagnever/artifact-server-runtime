@@ -1,9 +1,9 @@
-# 0051: Data files are text for an agent and a table in Review
+# 0052: Data files are text for an agent and a table in Review
 
 **Status:** Accepted
 **Date:** December 27, 2026
 
-Adds PRV-007 and RTM-036, and narrows the SCP-002 exclusion. The contracts are in
+Adds PRV-007 and RTM-037, and narrows the SCP-002 exclusion. The contracts are in
 [Image and video previews](../media-preview-spec.md#31-data-files) and in the
 [runtime capabilities spec](../artifact-runtime-capabilities-spec.md#uploaded-files).
 

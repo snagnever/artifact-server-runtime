@@ -16,6 +16,26 @@ A person who can read the database or a backup can read every document. The serv
 
 Review asks each person before a page uses the data. A page receives a random visitor ID and no account ID. It receives names only if the declaration has the `profile` capability, and the email address of a person only if that person accepted a separate question. An owner who knows who voted when can still guess the person behind a visitor ID.
 
+## See, download, and change the data
+
+The owner and the administrators can use the shared documents in Review:
+
+1. Open the artifact, and open **Details**.
+2. Under **Page data**, select **See data**. The section appears only if the page keeps shared documents.
+3. Select a list if the page has more than one.
+
+| Goal | Action |
+| --- | --- |
+| Use the data in a spreadsheet | Select **Download spreadsheet (CSV)**. The file has one column for each field, and an apostrophe before a text that a spreadsheet can run as a formula. |
+| Keep the exact values | Select **Download JSON**. |
+| Correct a record | Select **Edit**, change the fields, select **Continue**, and confirm with **Save**. |
+| Delete a record | Select **Delete**, and confirm. You cannot undo this. |
+
+- In a collection with `write` `author`, only the author can change a record. You can delete it.
+- The table shows a name only if the declaration has the `profile` capability and both people allowed the page. Without a name, it shows **Person 1**, **Person 2**, and so on. The files have the visitor ID.
+- Personal documents and uploaded files are not in the table.
+- An archived project permits only the table and the files.
+
 ## Allow the public viewer through a proxy
 
 A person without an account opens `/artifacts/:artifactId`, which redirects to `/view/:artifactId` if the artifact has a declaration that a page can use. If your reverse proxy requires a sign-in, allow these paths without one:
@@ -55,7 +75,7 @@ The people who have a page open and the events between pages are temporary rows.
 
 | Goal | Action |
 | --- | --- |
-| Delete one shared document | The owner or an administrator uses MCP `data_delete`, a `delete` write of `data_batch`, or `DELETE /api/v1/artifacts/:artifactId/data/shared/:collection/:documentId`. The action history records the deletion if another person wrote the document. |
+| Delete one shared document | The owner or an administrator uses **Page data** in Review, MCP `data_delete`, a `delete` write of `data_batch`, or `DELETE /api/v1/artifacts/:artifactId/data/shared/:collection/:documentId`. The action history records the deletion if another person wrote the document. |
 | Delete a personal document | Only the person who wrote it can delete it. |
 | Delete one uploaded file | The owner or an administrator uses MCP `file_delete`, or `DELETE /api/v1/artifacts/:artifactId/files/:fileId`. The person who uploaded the file can also delete it. The action history does not record it. |
 | Delete all documents of one artifact | Delete the artifact. This also deletes its uploaded files, its declaration, its visitor IDs, and the answers of each person. |

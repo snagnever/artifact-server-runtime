@@ -333,6 +333,6 @@ With `agent: true`, `agent.send({text})` sends a text of up to 2,000 characters 
 | `RTM-019` | Publish a new version from the page after a confirmation. | PR 24 |
 | `RTM-020` | Show who has the page open, and send temporary events. | PR 25 |
 | `RTM-021` | Read files of other artifacts with the access of the person. | PR 26 |
-| `RTM-036` | Give an uploaded data file the text type of its name. | After the plan |
+| `RTM-037` | Give an uploaded data file the text type of its name. | After the plan |
 
 Each pull request adds its MCP tools, its HTTP routes, and its bridge operations together. It also states the tests that do not run on a live deployment.
