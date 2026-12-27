@@ -1130,6 +1130,8 @@ function ArtifactReview({
     selectedArtifactId, pageData.runtime, previewKind === "html",
   );
   const {comments: commentsHidden, people: peopleHidden, share: shareHidden} = hiddenButtons;
+  // The number agrees with the Comments tab, which a page can hide.
+  const inspectorBadge = commentsHidden ? 0 : openCommentCount;
   useEffect(() => {
     // The panel must not open on a tab that has no button.
     if (commentsHidden) setInspectorTab((tab) => tab === "comments" ? "details" : tab);
@@ -1833,8 +1835,9 @@ function ArtifactReview({
               </ReviewMoreMenu>
               {!inspectorOpen ? (
                 <IconButton
+                  badge={inspectorBadge}
                   keyShortcuts="]"
-                  label="Open inspector"
+                  label={inspectorButtonLabel("Open inspector", inspectorBadge)}
                   opens="inspector"
                   onClick={() => {
                     if (phoneScreen.matches) setCatalogOpen(false);
@@ -1979,8 +1982,9 @@ function ArtifactReview({
                 <InspectorTabButton active={inspectorTab === "details"} label="Details" onClick={() => setInspectorTab("details")} tab="details" />
               </div>
               <IconButton
+                badge={inspectorBadge}
                 keyShortcuts="]"
-                label="Close inspector"
+                label={inspectorButtonLabel("Close inspector", inspectorBadge)}
                 onClick={() => setInspectorOpen(false)}
                 title="Close inspector (])"
               >
@@ -2130,8 +2134,14 @@ function InspectorTabButton({
   );
 }
 
+function inspectorButtonLabel(action: string, openComments: number): string {
+  if (openComments === 0) return action;
+  return `${action}, ${openComments} open ${openComments === 1 ? "comment" : "comments"}`;
+}
+
 function IconButton({
   active,
+  badge = 0,
   children,
   disabled = false,
   keyShortcuts,
@@ -2141,6 +2151,8 @@ function IconButton({
   title,
 }: {
   readonly active?: boolean;
+  /** A number on the corner of the icon. The label must also say it. */
+  readonly badge?: number;
   readonly children: React.ReactNode;
   readonly disabled?: boolean;
   readonly keyShortcuts?: string;
@@ -2171,6 +2183,9 @@ function IconButton({
         type="button"
       >
         {children}
+        {badge === 0 ? null : (
+          <span aria-hidden="true" className="as-icon-button__badge">{badge > 99 ? "99+" : badge}</span>
+        )}
       </button>
     </ReviewHint>
   );

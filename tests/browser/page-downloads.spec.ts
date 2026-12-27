@@ -7,6 +7,7 @@ import {
   stopBrowserFixture,
   type BrowserFixture,
 } from "./browser-fixture.js";
+import {createThreadOverApi} from "./comment-api.js";
 import {htmlPage, PageDataFixture} from "./page-data-fixture.js";
 
 const binary = Uint8Array.from({length: 256}, (_, value) => value);
@@ -78,6 +79,10 @@ test.describe("Files and panels of a page", () => {
   test("RTM-015-B: a person saves a text file and a binary file with exact bytes, and a page with hidden Review buttons opens each panel", async () => {
     const {page} = fixture;
     const published = await pages.publish([actionPage], declaration);
+    await createThreadOverApi(fixture, {
+      artifactId: published.artifact.id, body: "Check the list", idempotencyKey: "comment-behind-hidden-buttons",
+      projectId: published.artifact.projectId, versionId: published.version.id,
+    });
     const preview = await pages.open(published);
     const result = preview.locator("#result");
     const click = (name: string) => preview.getByRole("button", {exact: true, name}).click();
@@ -104,6 +109,7 @@ test.describe("Files and panels of a page", () => {
 
     await expect(page.getByRole("button", {name: "Share"})).toHaveCount(0);
     await expect(page.getByRole("tab", {name: /Comments/u})).toHaveCount(0);
+    await expect(page.getByRole("button", {exact: true, name: "Close inspector"})).toHaveText("");
     await click("Open comments");
     await expect(page.getByRole("tab", {name: /Comments/u})).toHaveAttribute("aria-selected", "true");
     const share = page.getByRole("dialog", {name: "Share artifact"});
