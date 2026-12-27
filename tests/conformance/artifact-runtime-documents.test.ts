@@ -81,7 +81,8 @@ describe("artifact runtime documents", () => {
     expect(plan).toMatchObject({revision: 1, value: {step: 1}});
     expect(notes).toMatchObject({revision: 2, value: {text: "hi"}});
     expect(plan.author).not.toBe(notes.author);
-    expect(JSON.stringify([plan, notes])).not.toMatch(/ada|ben/u);
+    // A random visitor ID can contain the letters of a name, but not as a word.
+    expect(JSON.stringify([plan, notes])).not.toMatch(/\b(?:ada|ben)\b/u);
 
     expect(await fixture.merge(ben, "board", "plan", {step: 2}, {expectedRevision: 1}))
       .toMatchObject({revision: 3});

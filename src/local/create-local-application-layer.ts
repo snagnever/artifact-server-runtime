@@ -44,6 +44,7 @@ import type {ArtifactDataService} from "../application/artifact-data.js";
 import type {CommentWatchService} from "../application/comment-watch.js";
 import type {ArtifactTemplateService} from "../application/artifact-template.js";
 import type {DesignSystemService} from "../application/design-systems.js";
+import type {GeneratorService} from "../application/generators.js";
 import type {PageReportService} from "../application/page-reports.js";
 import type {ArtifactLibraryService} from "../application/artifact-library.js";
 import type {ArtifactLibraryRepository} from "../core/artifact-library.js";
@@ -52,6 +53,7 @@ import {createCommentWatchLayer} from "./create-comment-watch-layer.js";
 import {createPageQuestionLayer} from "./create-page-question-layer.js";
 import {createArtifactTemplateLayer} from "./create-artifact-template-layer.js";
 import {createDesignSystemLayer} from "./create-design-system-layer.js";
+import {createGeneratorLayer} from "./create-generator-layer.js";
 import {createPageReportLayer} from "./create-page-report-layer.js";
 import {createArtifactDataLayer} from "./create-artifact-data-layer.js";
 import {createPageCapabilityLayer} from "./create-page-capability-layer.js";
@@ -288,6 +290,7 @@ export function createApplicationLayer(
   | PagePublicationService
   | PageQuestionService
   | DesignSystemService
+  | GeneratorService
   | PageReportService
   | ProjectFileService
   | ArtifactVisibilityService
@@ -1395,6 +1398,16 @@ export function createApplicationLayer(
     clock: adapters.clock,
     reports: adapters.library,
   }).pipe(Layer.provideMerge(Layer.mergeAll(policyLayer, projectLayer)));
+  const generatorLayer = createGeneratorLayer({
+    blobs: {
+      put: (write) => publishDependencies.blobs.put(write),
+      readRange: readStoredRange,
+    },
+    clock: adapters.clock,
+    generators: adapters.library,
+    staging: stagedDependencies.staging,
+    uploads: stagedDependencies.uploads,
+  }).pipe(Layer.provideMerge(Layer.mergeAll(policyLayer, projectLayer)));
   const projectFileLayer = ProjectFileService.layer({
     readRange: readStoredRange,
   }).pipe(Layer.provideMerge(capabilityLayer));
@@ -1422,6 +1435,7 @@ export function createApplicationLayer(
     pagePublicationLayer,
     pageQuestionLayer,
     designSystemLayer,
+    generatorLayer,
     pageReportLayer,
     projectFileLayer,
     projectGitHistoryLayer,

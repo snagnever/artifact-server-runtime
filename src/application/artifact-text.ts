@@ -48,6 +48,7 @@ import {
   prepareVersion,
   type WrittenFile,
 } from "./version-base.js";
+import {byteStream} from "./byte-stream.js";
 import {applyTextEdits, decodeUtf8, type TextEdit} from "./text-edits.js";
 
 const defaultTextMediaType = "text/plain; charset=utf-8";
@@ -325,14 +326,7 @@ function textFile(
     entry: {...file, mediaType},
     source: {
       ...file,
-      open: () => Effect.sync(() =>
-        new ReadableStream<Uint8Array>({
-          start: (controller) => {
-            if (bytes.byteLength > 0) controller.enqueue(bytes);
-            controller.close();
-          },
-        })
-      ),
+      open: () => Effect.sync(() => byteStream(bytes)),
     },
   };
 }

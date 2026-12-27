@@ -186,6 +186,12 @@ import {
 import {registerArtifactTextTools, textFileCapability} from "./artifact-text-tools.js";
 import {serverInstructions} from "./server-instructions.js";
 import {registerDesignSystemTool} from "./design-system-tool.js";
+import {
+  generatorCapability,
+  generatorSummarySchema,
+  readGeneratorSummary,
+  registerGeneratorTools,
+} from "./generator-tools.js";
 import {openOutputSchema} from "./open-output-schema.js";
 import {registerPaletteTool} from "./palette-tool.js";
 import type {ToolGroupContext} from "./tool-group.js";
@@ -932,6 +938,7 @@ export function createArtifactMcpServer(
           localPathTool: z.literal(false),
           maximumDeclaredFiles: z.number(),
           maximumUploadPlanRequestBytes: z.number(),
+          generators: generatorCapability.schema,
           storedFiles: storedFileCapability.schema,
           textFiles: textFileCapability.schema,
           workflow: z.array(z.string()),
@@ -1261,7 +1268,7 @@ export function createArtifactMcpServer(
     {
       title: "Get an artifact",
       description:
-        "Get one artifact with its current immutable version, complete canonical manifest, link, sharing mode, tags, runtime declaration, use of the document quota, template state, and the errors of the page in Review in one call. Give links.artifact to people. It always opens the current version, with comments for a signed-in person who can see the artifact. If accessSetting is public_link, each other person sees the page without an account; if not, the server asks them to sign in. current.links.review is the same address.",
+        "Get one artifact with its current immutable version, complete canonical manifest, link, sharing mode, tags, runtime declaration, use of the document quota, template state, the errors of the page in Review, and a summary of its private generator in one call. Give links.artifact to people. It always opens the current version, with comments for a signed-in person who can see the artifact. If accessSetting is public_link, each other person sees the page without an account; if not, the server asks them to sign in. current.links.review is the same address.",
       inputSchema: z.object({
         artifactId: artifactIdSchema,
         projectId: optionalProjectIdSchema,
@@ -1276,6 +1283,7 @@ export function createArtifactMcpServer(
           manifest: manifestProjectionSchema,
           version: versionRecordSchema,
         }).strict(),
+        generator: generatorSummarySchema,
         links: z.object({artifact: z.url()}).strict(),
         pageReport: pageReportSchema,
         runtime: runtimeStateSchema,
@@ -1284,7 +1292,7 @@ export function createArtifactMcpServer(
       annotations: readOnlyAnnotations,
     },
     async ({artifactId, projectId}) => toolResult(async () => {
-      const {details, pageReport, runtime, template} = await runMcpApplicationEffect(
+      const {details, generator, pageReport, runtime, template} = await runMcpApplicationEffect(
         dependencies,
         Effect.gen(function*() {
           const management = yield* ArtifactManagementService;
@@ -1294,6 +1302,7 @@ export function createArtifactMcpServer(
           const read = {artifactId, principal: identity.principal, projectId};
           return {
             details: yield* management.getArtifact(read),
+            generator: yield* readGeneratorSummary(read),
             pageReport: yield* reports.find(read),
             runtime: yield* runtimes.getRuntime(read),
             template: yield* templates.getState(read),
@@ -1308,6 +1317,7 @@ export function createArtifactMcpServer(
           details.artifact.id,
           details.current,
         ),
+        generator,
         links: {
           artifact: artifactBrowserUrl(applicationUrl, details.artifact.id),
         },
@@ -1676,6 +1686,7 @@ export function createArtifactMcpServer(
   registerDesignSystemTool(toolGroup);
   registerArtifactTextTools(toolGroup);
   registerArtifactFileTools(toolGroup);
+  registerGeneratorTools(toolGroup);
   registerArtifactDataTools(toolGroup);
   registerArtifactLibraryTools(toolGroup);
   registerUploadedFileTools(toolGroup);
@@ -3221,6 +3232,7 @@ function capabilities(
       localPathTool: false as const,
       maximumDeclaredFiles,
       maximumUploadPlanRequestBytes,
+      generators: generatorCapability.value,
       storedFiles: storedFileCapability.value,
       textFiles: textFileCapability.value,
       workflow: [

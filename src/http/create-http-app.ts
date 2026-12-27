@@ -159,6 +159,7 @@ import {
 } from "./artifact-change-routes.js";
 import {registerArtifactApplicationRoutes} from "./artifact-application-routes.js";
 import {registerArtifactLibraryRoutes} from "./artifact-library-routes.js";
+import {registerGeneratorRoutes} from "./generator-routes.js";
 import {
   type PageCapabilityRouteContext,
   registerPageCapabilityRoutes,
@@ -2707,6 +2708,7 @@ export function createHttpApp(
   registerPageCapabilityRoutes(app, routeContext);
   registerArtifactApplicationRoutes(app, routeContext);
   registerArtifactLibraryRoutes(app, routeContext);
+  registerGeneratorRoutes(app, routeContext);
   registerUploadedFileRoutes(app, routeContext);
   registerArtifactChangeRoutes(app, routeContext);
 
