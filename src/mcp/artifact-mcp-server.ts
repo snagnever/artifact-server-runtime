@@ -1235,7 +1235,7 @@ export function createArtifactMcpServer(
     {
       title: "Get an artifact",
       description:
-        "Get one artifact with its current immutable version, complete canonical manifest, exact full-screen Review link, stable artifact link, sharing mode, tags, runtime declaration, use of the document quota, and template state in one call. current.links.review opens the current version full screen in Review, and links.artifact always opens the latest version. links.artifact needs a session in the browser or a public link; without one, it answers CONTENT_NOT_PUBLIC. To hand the page to a person, use the Review link.",
+        "Get one artifact with its current immutable version, complete canonical manifest, exact full-screen Review link, stable artifact link, sharing mode, tags, runtime declaration, use of the document quota, and template state in one call. current.links.review opens the current version full screen in Review, and links.artifact always opens the latest version. links.artifact opens Review for a signed-in person who can see the artifact. For each other person it needs a public link, or it answers CONTENT_NOT_PUBLIC. To hand the page to a person, use the Review link.",
       inputSchema: z.object({
         artifactId: artifactIdSchema,
         projectId: optionalProjectIdSchema,

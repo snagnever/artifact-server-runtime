@@ -252,7 +252,7 @@ Every successful publication returns structured data and a short text summary.
 
 The server sends the agent short instructions of at most 2,000 characters. The description of each tool has the rules for that tool. The instructions tell the agent to share `links.review` first. This link opens the exact version full screen with comments.
 
-`links.artifact` follows the current version. `links.version` opens the immutable raw artifact without the Artifact Server interface.
+`links.artifact` follows the current version. It opens Review for a signed-in person if the artifact has no public link. `links.version` opens the immutable raw artifact without the Artifact Server interface.
 
 The agent must not place bootstrap URLs, access tokens, or credentials in chat.
 
