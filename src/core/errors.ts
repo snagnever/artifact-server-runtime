@@ -660,6 +660,8 @@ export class ArtifactRepositoryFailure extends Schema.TaggedError<ArtifactReposi
       "listUploadedFiles",
       "reserveUploadedFile",
       "setArtifactTemplate",
+      "findPageReport",
+      "savePageReport",
       "listArtifacts",
       "listCommentReplies",
       "listCommentThreads",

@@ -169,6 +169,7 @@ import {openUnchosenArtifactsInInteractStatement} from "./review-mode-default.js
 import {templateCommitStatements} from "./artifact-template-statements.js";
 import type {WatchedComment} from "./comment-watch-row.js";
 import {commentWatchTableStatements} from "./comment-watch-schema.js";
+import {pageReportTableStatements} from "./page-report-schema.js";
 import {
   createSqliteCommentWatchRepository,
   watchedCommentStatements,
@@ -2084,6 +2085,9 @@ export class SqliteArtifactRepository implements
           .run(command.artifactId);
         this.#database
           .prepare("DELETE FROM artifact_templates WHERE artifact_id = ?")
+          .run(command.artifactId);
+        this.#database
+          .prepare("DELETE FROM artifact_page_reports WHERE artifact_id = ?")
           .run(command.artifactId);
         this.#database
           .prepare("DELETE FROM comment_watches WHERE artifact_id = ?")
@@ -5460,6 +5464,7 @@ export class SqliteArtifactRepository implements
     this.#addPublishedByPageIfMissing();
     this.#database.exec(artifactTemplateTableStatements.join(";\n"));
     this.#database.exec(commentWatchTableStatements.join(";\n"));
+    this.#database.exec(pageReportTableStatements.join(";\n"));
     this.#database.exec(`
       CREATE INDEX IF NOT EXISTS projects_active_created
         ON projects (archived_at, created_at, id);

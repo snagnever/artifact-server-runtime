@@ -5977,3 +5977,17 @@ requirements:
     proof_gap: RTM-030-B and RTM-030-F pass in Chromium against a local server. Other browsers and live deployments have no evidence.
     depends_on: [CMT-022, RTM-028]
     evidence: []
+
+  - id: RTM-031
+    kind: security
+    behavior: Review reports the errors of the page in the current version, and only the people who manage the artifact and their agents can read them.
+    owner: artifact-runtime
+    source: {file: artifact-page-behavior-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: RTM-031-B, description: "The owner opens a page with a failed script, a missing file, and a blocked address. Details shows each error one time, artifact_get returns them with paths and lines of the version, and a correct new version has an empty report."}
+      failure: {id: RTM-031-F, description: "A member who does not manage the artifact cannot store or read a report, a report above a limit is refused, and a report of another version changes nothing."}
+    deployments: *all
+    status: implementing
+    proof_gap: RTM-031-B passes in Chromium against a local server, and the storage contract passes on SQLite, D1, and Postgres. Other browsers and live deployments have no evidence.
+    depends_on: [RTM-028]
+    evidence: []

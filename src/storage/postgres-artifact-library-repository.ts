@@ -20,6 +20,7 @@ import type {
   TemplateOrigin,
 } from "../core/artifact-template.js";
 import {type ArtifactActionKind, artifactActionKinds} from "../core/model.js";
+import type {PageReport, SavePageReport} from "../core/page-report.js";
 import type {RestrictedArtifactScope} from "../core/ports.js";
 import {
   folderNameOutcome,
@@ -32,13 +33,14 @@ import {
   templateOriginRowSchema,
   templateRowSchema,
 } from "./artifact-template-row.js";
+import {pageReportFrom} from "./page-report-statements.js";
 import type {PostgresDatabase} from "./postgres-database.js";
 import {restrictedScopeParameters} from "./restricted-access-storage.js";
 
 type FolderAction = "create" | "delete" | "rename";
 
 /**
- * Stores folders, pins, and templates in one trusted installation of a shared Postgres
+ * Stores folders, pins, templates, and page reports in one trusted installation of a shared Postgres
  * database.
  *
  * The changes to the folders of one project run one after another, and so do
@@ -304,6 +306,49 @@ export class PostgresArtifactLibraryRepository
         return true;
       }));
     }));
+  }
+
+  async findPageReport(artifactId: string): Promise<PageReport | null> {
+    return pageReportFrom(await this.#query(
+      `SELECT report.errors_json AS "errorsJson", report.opened_at AS "openedAt"
+       FROM artifact_page_reports AS report
+       JOIN artifacts AS artifact
+         ON artifact.installation_id = report.installation_id
+         AND artifact.id = report.artifact_id
+         AND artifact.current_version_id = report.version_id
+       WHERE report.installation_id = $1 AND report.artifact_id = $2`,
+      [this.#installationId, artifactId],
+    ));
+  }
+
+  async savePageReport(command: SavePageReport): Promise<boolean> {
+    const {artifactId, errors, openedAt, projectId, versionId} = command;
+    const saved = await this.#query(
+      `INSERT INTO artifact_page_reports (
+         installation_id, artifact_id, version_id, errors_json, opened_at
+       )
+       SELECT artifact.installation_id, artifact.id, artifact.current_version_id,
+         $5::text, $6::text
+       FROM artifacts AS artifact
+       WHERE artifact.installation_id = $1 AND artifact.project_id = $2
+         AND artifact.id = $3 AND artifact.current_version_id = $4
+         AND artifact.deleted_at IS NULL
+       FOR SHARE
+       ON CONFLICT (installation_id, artifact_id) DO UPDATE SET
+         version_id = excluded.version_id,
+         errors_json = excluded.errors_json,
+         opened_at = excluded.opened_at
+       RETURNING artifact_id`,
+      [
+        this.#installationId,
+        projectId,
+        artifactId,
+        versionId,
+        JSON.stringify(errors),
+        openedAt,
+      ],
+    );
+    return saved.length === 1;
   }
 
   async renameFolder(command: RenameFolder): Promise<FolderNameOutcome> {
