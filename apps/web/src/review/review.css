@@ -2101,6 +2101,7 @@ select:focus-visible {
   color: var(--as-subtle);
   cursor: pointer;
   font: inherit;
+  font-size: 0.8125rem;
   margin-bottom: 0.75rem;
   min-height: 2rem;
   padding: 0;
@@ -3335,6 +3336,17 @@ select:focus-visible {
   box-shadow: 0 6px 32px rgb(0 0 0 / 20%);
   max-width: var(--available-width);
   padding: 12px;
+}
+
+.as-comment-options__popup button {
+  border-radius: 0.5rem 0 0 0.5rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.as-comment-options__popup .as-send-to-agent__menu {
+  border-radius: 0 0.5rem 0.5rem 0;
 }
 
 .as-comment-options__popup .as-send-to-agent,
