@@ -38,12 +38,14 @@ That is a security boundary, not a second application.
 | `/review` | Browse, inspect, review, and share artifacts. | Admitted humans and authorized service principals. |
 | `/review/settings/projects` | List active and archived projects; create a project. | Admitted humans and principals with `project:manage`. |
 | `/review/settings/projects/:projectId` | Rename, archive or unarchive, and manage optional Git history for one project. | Admitted humans and principals with `project:manage`. |
-| `/review/settings/mcp` | Show the exact MCP address, local connection and diagnostic commands, agent-skill setup, and the per-browser WebMCP preference. | Admitted users. |
+| `/review/settings/mcp` | **Connect your AI**: show the steps for one AI app. **Advanced** has the exact MCP address, the diagnostic commands, and the agent skill. | Admitted users. |
+| `/review/settings/webmcp` | Change the WebMCP preference of this browser. | Admitted users. |
+| `/review/settings/help` | Show the keyboard shortcuts, turn single-key shortcuts on and off, and link to the guides and the source code. | Admitted users. |
 | `/review/settings/members` | List, admit, and deactivate installation members. | Installation administrators. |
 | `/review/settings/api-keys` | Issue, rotate, and revoke scoped API keys; a member lists and rotates only the keys issued to them. | Installation administrators; members signed in through the browser for their own keys. |
 | `/review/settings/public-links` | Inventory active public links and make selected links account-required. | Installation administrators. |
 
-`/review/settings` redirects to `/review/settings/projects`. Unknown settings
+`/review/settings` shows **Connect your AI**. Unknown settings
 routes show the application's normal not-found state and do not fall back to
 Review or another settings page.
 
@@ -139,6 +141,29 @@ Review uses words that a person knows without a guide to Artifact Server:
   or when the sent comments could not be read.
 
 [Decision 0049](decisions/0049-short-permission-question.md) records the reasons.
+
+### Connection and help
+
+**Settings** has this order: **Connect your AI**, **People**, **Shared links**,
+**Projects**, and **Help**. A group with the name **Advanced** has **API keys** and
+**WebMCP**. A person sees only the sections that the person can use.
+
+**Connect your AI** asks which app the person uses: Claude Desktop, Claude Code,
+Codex, OpenCode, Cursor, or VS Code. It shows only the steps of that app, and the
+last step is a message that tests the connection. On the computer of the server,
+the steps use the local commands. At each other address, the steps use the address
+of the server and the sign-in of the app, and a note says when the app needs an API
+key.
+
+The catalog footer has the theme and **Settings**. The mark of Artifact Server above
+the catalog closes the open artifact and shows the list, without a reload. **Back**
+opens the artifact again. The page that the mark opened before had links to the
+original project; **Help** has the links to this project and to the original one.
+
+**Comments** has no control for the connection. When there is an open comment and no
+connected AI, a link below the comments opens **Connect your AI**.
+
+[Decision 0050](decisions/0050-connect-your-ai-by-app.md) records the reasons.
 
 ### Browser tab title
 
@@ -247,7 +272,7 @@ The complete secret is displayed once after issue or rotation. Closing that
 dialog discards the secret from frontend state. The interface never offers to
 reveal an existing secret.
 
-### Public links
+### Shared links
 
 An administrator can page through active public-link artifacts across all
 projects, open their public and Review destinations, select up to the existing

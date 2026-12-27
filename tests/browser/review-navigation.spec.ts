@@ -51,12 +51,16 @@ test("CMT-015-B CMT-015-F: shortcut preferences persist, fields keep their keys 
     await expect(page.getByRole("tab", {name: "History"})).toBeVisible();
     await expect(preview).toBeFocused();
     await expect(page).toHaveURL(url);
-    const open = page.getByRole("button", {name: "Keyboard shortcuts"});
-    await open.click();
-    await expect(toggle).not.toBeChecked();
-    await toggle.check();
-    await page.keyboard.press("Escape");
-    await expect(open).toBeFocused();
+    // With the keys off, Help in Settings is the way to turn them on again.
+    await page.getByRole("link", {name: "Open settings"}).click();
+    await page.getByRole("link", {exact: true, name: "Help"}).click();
+    await expect(page.getByText("Previous artifact")).toBeVisible();
+    const choice = page.getByRole("checkbox", {name: "Enable single-key shortcuts"});
+    await expect(choice).not.toBeChecked();
+    await choice.check();
+    await page.getByRole("link", {name: "Back to review"}).click();
+    await expect(documentIn(page).getByText("North shore")).toBeVisible();
+    await preview.focus();
     await page.keyboard.press("[");
     await expect(search).toBeHidden();
     await page.keyboard.press("/");
@@ -113,7 +117,8 @@ test("CMT-015-F: Review stays usable when the browser denies access to site pref
     await separator.press("Shift+Enter");
     await expect(separator).toHaveAttribute("aria-valuenow", original);
     await chooseTheme(page, "Light");
-    await page.getByRole("button", {name: "Keyboard shortcuts"}).click();
+    await page.locator(".as-preview-panel").focus();
+    await page.keyboard.press("Shift+?");
     await page.getByRole("checkbox", {name: "Enable single-key shortcuts"}).uncheck();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);

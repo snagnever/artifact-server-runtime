@@ -24,7 +24,7 @@ To review the page:
 - Use **Cancel** on an unfinished reply to keep a local draft. Select **Resume reply** on that thread to continue. **Discard** removes the draft.
 - If the version has several files, choose the file you want to preview in **Files**. You can download that file or download the version as a ZIP. A version with one file has no **Files** tab.
 - In **History**, open a version or copy its link. Opening an older version leaves the current release alone, and the header then shows its number. **Use this version** makes it the version that each person sees, after a confirmation. **Advanced** has the comparison of two versions and the activity.
-- To send one comment to an agent, select ⋯ on the comment. The button above the list sends all open comments. After the first send, the filter has **Sent**.
+- To send one comment to an agent, select ⋯ on the comment. The button above the list sends all open comments. After the first send, the filter has **Sent**. If no AI is connected, a link below the comments opens **Connect your AI** in **Settings**.
 - In **Details**, you see the owner, who can open the artifact, its folder, and your answer to a page that asked for your permission. **See and change** shows what the page asks for, and changes your answer. **Advanced** has the entry file, the routing, the default mode, the tags, **View as member**, and the identifiers.
 - **More** (⋯) in the header has the download, **View files**, **Open without the bar**, and **Reload comments**.
 - Drag a panel divider to change its width. Shift-click it to restore the default. With the divider focused, use the left and right arrows to resize it or **Shift+Enter** to reset it. A plain click or **Enter** closes the panel.
@@ -34,7 +34,9 @@ To review the page:
 
 The catalog updates itself: each 15 seconds while it is open, and at once when you return to the tab. The project picker shows only when there is more than one project. To add a project, open **Settings**, then **Projects**.
 
-Open **Keyboard shortcuts** in the catalog footer to see the available keys or turn off single-key shortcuts. When those shortcuts are enabled, **?** opens the same list.
+Select **?** to see the keyboard shortcuts. **Help** in **Settings** has the same list, and it turns the single-key shortcuts off and on. **Help** also has links to the guides and to the source code.
+
+Select the mark of Artifact Server above the catalog to close the open artifact and go back to the list.
 
 ## When a new version arrives
 

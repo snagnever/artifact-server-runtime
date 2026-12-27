@@ -150,7 +150,7 @@ export function PublicLinksScreen() {
           </Button>
         )}
         description="Review opens the version shown. Open link opens the shared address, which always has the latest version."
-        title="Public links"
+        title="Shared links"
       />
       {error === null ? null : (
         <div className="as-public-links__problem" ref={problem} role="alert" tabIndex={-1}>

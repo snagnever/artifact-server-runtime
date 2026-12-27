@@ -165,7 +165,7 @@ test("CMT-016-F ADM-006-F: opening, settings and catalog failures offer their ow
     await expect(page.getByRole("link", {name: "View projects"})).toHaveAttribute("href", "/review/settings/projects");
     await expect(page.locator(".as-artifact-frame")).toHaveCount(0);
     await page.goto(`${server.baseUrl}/review/settings/unknown`);
-    await expect(page.getByRole("link", {name: "View settings"})).toHaveAttribute("href", "/review/settings/projects");
+    await expect(page.getByRole("link", {name: "View settings"})).toHaveAttribute("href", "/review/settings");
     url.searchParams.set("view", "focus");
     url.searchParams.set("version", "ver_missing");
     await page.goto(url.href);

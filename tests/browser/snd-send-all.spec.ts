@@ -234,12 +234,11 @@ test.describe("Review send-all", () => {
         `${fixture.server.baseUrl}/review?project=prj_default&artifact=${published.artifact.id}&version=${published.version.id}`,
       );
       await page.getByRole("tab", {name: "Comments"}).click();
-      await page.getByRole("button", {name: "Connect agent"}).click();
-      await expect(page.getByRole("button", {name: "Send all open (1)…"})).toBeDisabled();
-      await expect(page.getByText("No agent connected — connect one to send."))
-        .toBeVisible();
+      const connect = page.getByRole("link", {name: "Connect your AI"});
+      await expect(connect).toHaveAttribute("href", "/review/settings/mcp");
+      await expect(page.getByText("Connect your AI to send it these comments.")).toBeVisible();
+      await expect(page.getByRole("button", {name: /^Send/u})).toHaveCount(0);
 
-      await page.keyboard.press("Escape");
       await connectAgent(fixture, {
         evidence: "native",
         key: "snd-002-live",
@@ -252,6 +251,7 @@ test.describe("Review send-all", () => {
       });
       await expect(page.getByRole("button", {name: "Send all open (1)…"}))
         .toBeDisabled();
+      await expect(connect).toHaveCount(0);
       await page.getByRole("button", {
         name: "Choose agent or send with a note",
       }).first().click();

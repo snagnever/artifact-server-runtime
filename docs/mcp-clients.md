@@ -1,6 +1,6 @@
 # Connect each AI app
 
-This guide connects Claude Code, Codex, OpenCode, and Claude Desktop to Artifact Server. For the tools and the rules of the connection, see [Connect AI agents with MCP](./mcp.md).
+This guide connects Claude Code, Codex, OpenCode, and Claude Desktop to Artifact Server. **Settings → Connect your AI** in Review has the steps for each app, with the address of your server. For the tools and the rules of the connection, see [Connect AI agents with MCP](./mcp.md).
 
 Each app has two ways to connect:
 

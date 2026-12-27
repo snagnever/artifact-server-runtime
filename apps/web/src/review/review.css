@@ -209,200 +209,6 @@ select:focus-visible {
   display: none;
 }
 
-.as-home-overlay__backdrop {
-  background: rgb(0 0 0 / 14%);
-  inset: 0;
-  position: fixed;
-  transition: opacity 120ms ease;
-  z-index: 99;
-}
-
-.as-home-overlay__backdrop[data-starting-style],
-.as-home-overlay__backdrop[data-ending-style] {
-  opacity: 0;
-}
-
-.as-home-overlay {
-  background: var(--as-canvas);
-  color: var(--as-text);
-  inset: 0;
-  outline: none;
-  overflow: auto;
-  position: fixed;
-  transition: opacity 140ms ease;
-  z-index: 100;
-}
-
-.as-home-overlay[data-starting-style],
-.as-home-overlay[data-ending-style] {
-  opacity: 0;
-}
-
-.as-home-overlay__close {
-  position: fixed;
-  right: 0.85rem;
-  top: 0.85rem;
-  z-index: 1;
-}
-
-.as-home-overlay__content {
-  align-items: center;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  margin: 0 auto;
-  min-height: 100%;
-  padding: clamp(4rem, 8vh, 6rem) 1.25rem;
-  width: min(47rem, 100%);
-}
-
-.as-home-overlay__animation {
-  animation: as-home-mark-enter 180ms cubic-bezier(0.19, 1, 0.22, 1) 40ms both;
-  display: block;
-  height: auto;
-  max-height: min(24rem, 48dvh);
-  width: min(42rem, 100%);
-}
-
-.as-home-resources {
-  border: 1px solid var(--as-border);
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  margin-top: clamp(1rem, 3vh, 1.75rem);
-  width: min(42rem, 100%);
-}
-
-.as-home-resources__link {
-  align-items: center;
-  animation: as-home-resource-enter 220ms cubic-bezier(0.19, 1, 0.22, 1) both;
-  color: inherit;
-  display: grid;
-  gap: 0.7rem;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  min-height: 4.5rem;
-  padding: 0.75rem;
-  text-decoration: none;
-  transition:
-    background-color 120ms ease,
-    color 120ms ease;
-}
-
-.as-home-resources__link:nth-child(1) {
-  animation-delay: 840ms;
-}
-
-.as-home-resources__link:nth-child(2) {
-  animation-delay: 890ms;
-}
-
-.as-home-resources__link:nth-child(3) {
-  animation-delay: 940ms;
-}
-
-.as-home-resources__link:nth-child(4) {
-  animation-delay: 990ms;
-}
-
-.as-home-resources__link:nth-child(odd) {
-  border-right: 1px solid var(--as-border);
-}
-
-.as-home-resources__link:nth-child(-n + 2) {
-  border-bottom: 1px solid var(--as-border);
-}
-
-.as-home-resources__link:hover {
-  background: var(--as-surface-raised);
-}
-
-.as-home-resources__link > svg {
-  color: var(--as-subtle);
-  height: 0.85rem;
-  width: 0.85rem;
-}
-
-.as-home-resources__icon {
-  align-items: center;
-  background: var(--as-surface-raised);
-  border: 1px solid var(--as-border);
-  display: inline-flex;
-  height: 2.1rem;
-  justify-content: center;
-  width: 2.1rem;
-}
-
-.as-home-resources__icon > svg {
-  height: 1rem;
-  width: 1rem;
-}
-
-.as-home-resources__icon--agents {
-  padding: 0 0.45rem;
-  width: auto;
-}
-
-.as-home-resources__icon--agents .as-agent-logos {
-  gap: 0.25rem;
-}
-
-.as-home-resources__icon--agents .as-agent-logo {
-  height: 0.8rem;
-  width: 0.8rem;
-}
-
-.as-home-resources__identity {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.as-home-resources__identity strong {
-  font-size: 0.8rem;
-  font-weight: 600;
-}
-
-.as-home-resources__identity > span {
-  color: var(--as-subtle);
-  font-size: 0.68rem;
-  margin-top: 0.15rem;
-}
-
-@keyframes as-home-mark-enter {
-  from {
-    opacity: 0;
-  }
-
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes as-home-resource-enter {
-  from {
-    opacity: 0;
-    transform: translateY(0.45rem);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@media (max-width: 40rem) {
-  .as-home-resources {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .as-home-resources__link:nth-child(odd) {
-    border-right: 0;
-  }
-
-  .as-home-resources__link:nth-child(-n + 3) {
-    border-bottom: 1px solid var(--as-border);
-  }
-}
-
 .as-panel-assembly {
   align-self: stretch;
   display: flex;
@@ -1230,40 +1036,6 @@ select:focus-visible {
   margin-left: auto;
 }
 
-.as-catalog__footer .as-keyboard-shortcuts__trigger {
-  align-items: center;
-  color: var(--as-muted);
-  display: inline-flex;
-  justify-content: center;
-  min-height: 1.75rem;
-  min-width: 1.75rem;
-  padding: 0;
-  transition:
-    background-color 100ms ease,
-    color 100ms ease,
-    transform 100ms cubic-bezier(0.19, 1, 0.22, 1);
-}
-
-.as-catalog__footer .as-keyboard-shortcuts__trigger:hover:not(:disabled) {
-  background: var(--as-surface-raised);
-  color: var(--as-text);
-  text-decoration: none;
-}
-
-.as-keyboard-shortcuts__trigger:active:not(:disabled) {
-  transform: scale(0.96);
-}
-
-.as-keyboard-shortcuts__trigger:focus-visible {
-  outline: 2px solid var(--as-iris);
-  outline-offset: 1px;
-}
-
-.as-keyboard-shortcuts__trigger svg {
-  height: 0.95rem;
-  width: 0.95rem;
-}
-
 .as-keyboard-shortcuts {
   background: var(--as-surface);
   border: 1px solid var(--as-border);
@@ -1288,7 +1060,7 @@ select:focus-visible {
 }
 
 .as-keyboard-shortcuts header,
-.as-keyboard-shortcuts label {
+.as-shortcut-list label {
   align-items: center;
   display: flex;
   gap: 9px;
@@ -1301,14 +1073,14 @@ select:focus-visible {
   padding-block: 8px 0;
 }
 
-.as-keyboard-shortcuts label {
+.as-shortcut-list label {
   color: var(--as-subtle);
   cursor: pointer;
   font-size: 0.875rem;
   margin-bottom: 4px;
 }
 
-.as-keyboard-shortcuts label input {
+.as-shortcut-list label input {
   accent-color: var(--as-iris);
   height: 1rem;
   margin: 0;
@@ -1321,25 +1093,25 @@ select:focus-visible {
   margin: 0;
 }
 
-.as-keyboard-shortcuts section {
+.as-shortcut-list section {
   border-top: 1px solid var(--as-border);
   padding: 0.75rem 1rem;
 }
 
-.as-keyboard-shortcuts h3 {
+.as-shortcut-list h3 {
   color: var(--as-subtle);
   font-size: 0.8125rem;
   font-weight: 600;
   margin: 0 0 0.35rem;
 }
 
-.as-keyboard-shortcuts dl {
+.as-shortcut-list dl {
   display: grid;
   gap: 0.2rem;
   margin: 0;
 }
 
-.as-keyboard-shortcuts dl > div {
+.as-shortcut-list dl > div {
   align-items: center;
   display: grid;
   gap: 0.75rem;
@@ -1347,13 +1119,13 @@ select:focus-visible {
   min-height: 1.8rem;
 }
 
-.as-keyboard-shortcuts dt {
+.as-shortcut-list dt {
   color: var(--as-text);
   font-size: 0.875rem;
   line-height: 1.3;
 }
 
-.as-keyboard-shortcuts dd {
+.as-shortcut-list dd {
   align-items: center;
   display: flex;
   gap: 0.3rem;
@@ -1361,12 +1133,12 @@ select:focus-visible {
   white-space: nowrap;
 }
 
-.as-keyboard-shortcuts dd span {
+.as-shortcut-list dd span {
   color: var(--as-subtle);
   font-size: 0.8125rem;
 }
 
-.as-keyboard-shortcuts kbd {
+.as-shortcut-list kbd {
   align-items: center;
   background: var(--as-surface-raised);
   border: 1px solid var(--as-border);
@@ -2863,8 +2635,19 @@ select:focus-visible {
   padding: 2px;
 }
 
-.as-comment-filter,
 .as-comments__connect {
+  color: var(--as-subtle);
+  font-size: 0.8125rem;
+  margin: 0;
+  padding: 12px 16px;
+}
+
+.as-comments__connect a {
+  color: var(--as-iris);
+  text-decoration: underline;
+}
+
+.as-comment-filter {
   align-items: center;
   background: transparent;
   border: 0;
@@ -2893,31 +2676,6 @@ select:focus-visible {
 
 .as-comments__checking {
   color: var(--as-subtle);
-}
-
-.as-agent-setup {
-  background: var(--as-surface);
-  border-radius: 14px;
-  box-shadow: 0 6px 32px rgb(0 0 0 / 20%);
-  display: grid;
-  font-size: 0.875rem;
-  gap: 12px;
-  max-height: var(--available-height);
-  overflow: auto;
-  padding: 18px;
-  width: min(19rem, var(--available-width));
-}
-
-.as-agent-setup :is(h2, p) {
-  margin: 0;
-}
-
-.as-agent-setup h2 {
-  font-size: 1rem;
-}
-
-.as-agent-setup a {
-  color: var(--as-iris);
 }
 
 .as-comments__send-all {
@@ -3533,7 +3291,7 @@ select:focus-visible {
     display: none;
   }
 
-  .as-comments :is(.as-button, .as-comments__connect, .as-comment-filter select) {
+  .as-comments :is(.as-button, .as-comment-filter select) {
     min-height: 44px;
     min-width: 44px;
   }
@@ -4617,16 +4375,6 @@ select:focus-visible {
   .as-focus-controls-dock,
   .as-keyboard-shortcuts {
     transition: none !important;
-  }
-
-  .as-home-overlay,
-  .as-home-overlay__backdrop {
-    transition-duration: 120ms;
-  }
-
-  .as-home-overlay__animation,
-  .as-home-resources__link {
-    animation: none;
   }
 
   .as-share-popover {
