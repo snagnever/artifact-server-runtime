@@ -63,28 +63,56 @@ test.describe("The one link of an artifact", () => {
     await expect(page.getByRole("searchbox", {name: "Search artifacts"})).toBeVisible();
   });
 
-  test("CMT-015: the catalog opens an artifact without the panels, and Back and All artifacts return to it", async () => {
+  test("CMT-015: the catalog opens an artifact between the panels, and Back returns to the artifact before", async () => {
     const {page} = fixture;
     await publishFiles(fixture, [htmlFile("index.html", "Birds")], {name: "Birds"});
     await publishFiles(fixture, [htmlFile("index.html", "Tides")], {name: "Tides"});
+    await localLogin(fixture);
+    const catalog = page.getByRole("complementary", {name: "Artifact catalog"});
+    const birds = catalog.getByRole("button", {name: /^Birds/u});
+    const showsPanelsAround = async (name: string) => {
+      await expect(heading(page)).toHaveText(name);
+      await expect(page.getByRole("heading", {exact: true, level: 1, name})).toBeVisible();
+      await expect(catalog).toBeVisible();
+      await expect(page.getByRole("complementary", {name: "Artifact inspector"})).toBeVisible();
+      await expect(bar(page)).toBeHidden();
+      await expect(page).not.toHaveURL(/view=focus/u);
+    };
+    await showsPanelsAround("Tides");
+    await birds.click();
+    await showsPanelsAround("Birds");
+    await expect(birds).toBeFocused();
+
+    // A second click on the open artifact adds no step to Back.
+    await birds.click();
+    await page.goBack();
+    await showsPanelsAround("Tides");
+    await page.goForward();
+    await showsPanelsAround("Birds");
+    await page.reload();
+    await showsPanelsAround("Birds");
+
+    await page.getByRole("button", {name: "Full screen", exact: true}).click();
+    await expect(bar(page)).toBeVisible();
+    await expect(catalog).toBeHidden();
+    await chooseInMore(page, "All artifacts");
+    await birds.click();
+    await showsPanelsAround("Birds");
+  });
+
+  test("CMT-015: the catalog of a phone covers the page, so it opens an artifact in full screen", async () => {
+    const {page} = fixture;
+    await publishFiles(fixture, [htmlFile("index.html", "Birds")], {name: "Birds"});
+    await publishFiles(fixture, [htmlFile("index.html", "Tides")], {name: "Tides"});
+    await page.setViewportSize({height: 760, width: 390});
     await localLogin(fixture);
     const catalog = page.getByRole("complementary", {name: "Artifact catalog"});
     await catalog.getByRole("button", {name: /^Birds/u}).click();
     await expect(heading(page)).toHaveText("Birds");
     await expect(bar(page)).toBeVisible();
     await expect(catalog).toBeHidden();
-    await expect(page.getByRole("complementary", {name: "Artifact inspector"})).toBeHidden();
     await expect(page).toHaveURL(/view=focus/u);
-
     await page.goBack();
     await expect(catalog).toBeVisible();
-    await expect(heading(page)).toHaveText("Tides");
-    await page.goForward();
-    await expect(heading(page)).toHaveText("Birds");
-    await expect(bar(page)).toBeVisible();
-
-    await chooseInMore(page, "All artifacts");
-    await expect(catalog.getByRole("button", {name: /^Tides/u})).toBeVisible();
-    await expect(page).not.toHaveURL(/view=focus/u);
   });
 });

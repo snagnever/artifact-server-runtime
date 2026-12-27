@@ -218,7 +218,6 @@ test.describe("Artifact review mode", () => {
       await fixture.page.getByRole("button", {name: /Interact fixture/u}).click();
       await expect(fixture.page.getByRole("button", {name: "Add comment"})).toHaveAttribute("aria-pressed", "false");
       await fixture.page.getByRole("button", {name: "Add comment"}).click();
-      await chooseInMore(fixture.page, "All artifacts");
       await fixture.page.getByRole("button", {name: /Annotate fixture/u}).click();
       await expect(fixture.page.getByRole("button", {name: "Add comment"})).toHaveAttribute("aria-pressed", "true");
     } finally {

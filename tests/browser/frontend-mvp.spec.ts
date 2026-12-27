@@ -595,7 +595,6 @@ test.describe("Artifact Server frontend MVP", () => {
         .toBeVisible();
       await expect(fixture.page).toHaveURL(/\/review\?project=prj_default/u);
       await fixture.page.getByRole("button", {name: /Review fixture/u}).click();
-      await chooseInMore(fixture.page, "All artifacts");
       await expect(
         fixture.page.getByRole("heading", {exact: true, name: "Review fixture"}),
       ).toBeVisible();
@@ -1355,7 +1354,6 @@ test.describe("Artifact Server frontend MVP", () => {
       await fixture.page.getByRole("searchbox", {name: "Search artifacts"}).fill("");
 
       await fixture.page.getByRole("button", {name: /Public fixture/u}).click();
-      await chooseInMore(fixture.page, "All artifacts");
       const [publicPage] = await Promise.all([
         fixture.context.waitForEvent("page"),
         fixture.page.getByRole("button", {name: "Open raw artifact"}).click(),
@@ -1364,7 +1362,6 @@ test.describe("Artifact Server frontend MVP", () => {
       await publicPage.close();
 
       await fixture.page.getByRole("button", {name: /Private fixture/u}).click();
-      await chooseInMore(fixture.page, "All artifacts");
       const [privatePage] = await Promise.all([
         fixture.context.waitForEvent("page"),
         fixture.page.getByRole("button", {name: "Open raw artifact"}).click(),
