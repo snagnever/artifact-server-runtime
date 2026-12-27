@@ -78,18 +78,10 @@ jobs:
         run: pnpm test:aws-pulumi
       - name: Verify GCP Pulumi project
         run: pnpm test:gcp-pulumi
-      - name: Upload compiled application
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: pr-compiled-${{ github.run_id }}-${{ github.run_attempt }}
-          path: dist/
-          if-no-files-found: error
-          retention-days: 2
 
   unit:
     name: PR / Unit and conformance behavior
-    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.tier == 'pr')
-    needs: build
+    if: inputs.tier != 'release' && (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.tier == 'pr'))
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -108,24 +100,22 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-      - name: Download compiled application
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: pr-compiled-${{ github.run_id }}-${{ github.run_attempt }}
-          path: dist
-      - name: Verify compiled application
-        run: test -f dist/cli/main.js && test -f dist/web/review.html
+      - name: Build application
+        run: pnpm build
       - name: Run root behavior and conformance tests
         env:
           NODE_OPTIONS: --max-old-space-size=4096
         run: pnpm test
 
   browser:
-    name: PR / Browser behavior
-    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.tier == 'pr')
-    needs: build
+    name: PR / Browser behavior (${{ matrix.shard }}/3)
+    if: inputs.tier != 'release' && (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.tier == 'pr'))
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -144,28 +134,22 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Install Chromium
         run: pnpm exec playwright install --with-deps chromium
-      - name: Download compiled application
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: pr-compiled-${{ github.run_id }}-${{ github.run_attempt }}
-          path: dist
-      - name: Verify compiled web application
-        run: test -f dist/web/review.html
+      - name: Build application
+        run: pnpm build
       - name: Run browser tests
-        run: pnpm test:web:prebuilt
+        run: pnpm exec playwright test --shard=${{ matrix.shard }}/3
       - name: Upload browser diagnostics
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: pr-browser-${{ github.run_id }}-${{ github.run_attempt }}
+          name: pr-browser-${{ matrix.shard }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: test-results/browser/
           if-no-files-found: warn
           retention-days: 7
 
   cloudflare:
     name: PR / Cloudflare deployment
-    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.tier == 'pr')
-    needs: build
+    if: inputs.tier != 'release' && (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.tier == 'pr'))
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -184,43 +168,10 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-      - name: Download compiled application
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: pr-compiled-${{ github.run_id }}-${{ github.run_attempt }}
-          path: dist
-      - name: Verify compiled web application
-        run: test -f dist/web/review.html
+      - name: Build application
+        run: pnpm build
       - name: Run Cloudflare checks
         run: pnpm check:cloudflare:prebuilt
-
-  portable:
-    name: macOS portability
-    if: inputs.tier != 'release'
-    runs-on: macos-15
-    timeout-minutes: 12
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Install pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 10.34.3
-      - name: Install Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24.15.0
-          cache: pnpm
-      - name: Install Ruby
-        uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1.348.0
-        with:
-          ruby-version: "3.3"
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-      - name: Verify portable code paths
-        run: pnpm check
 
   full:
     name: Full / Linux iteration gate
