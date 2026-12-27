@@ -47,6 +47,7 @@ Choose the type by what the reader does, not by the name that the user gives the
 - If the items are objects that people take, give each type one color and one simple line drawing or a photo. A list of only names and buttons looks unfinished. These colors are readable on the kit: `#2b61a3 #7a4795 #5c6a14 #9a5200 #1a7170`, and in the dark theme `#8db8ec #cfa3e6 #bccb6a #f0b26a #74cccb`. Some look alike to a person who sees colors differently, so write the type too.
 - Offer a second grouping if the reader has a second question, such as "by person" beside "by date".
 - A panel is never an empty form. At the start it shows the most urgent item with its action and the related items. The form opens from the action on an item and already knows the item. On a phone, open the panel in a `dialog`, not below the list. Offer the usual values as buttons.
+- If a script builds a list again, put the keyboard focus back on the same control.
 - After an action, change the row immediately, say what changed, and offer **Undo**. Ask for a confirmation only if undo is not possible.
 
 ### Collection: the reader looks for one thing

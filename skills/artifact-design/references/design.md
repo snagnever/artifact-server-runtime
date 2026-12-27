@@ -73,7 +73,7 @@ A page uses three roles of type: the voice for titles, a neutral family for text
 | Warm | Nunito Sans, `Seravek, "Gill Sans", Calibri, sans-serif` | Health, school, community |
 | Neutral | IBM Plex Sans, `system-ui, sans-serif` | Software, and a tool that people use each day |
 
-For text and codes, IBM Plex Sans and IBM Plex Mono, or `system-ui` and `ui-monospace`, work with each voice. The guide `kit` says how to put a font in the page. If you cannot send files, use the system fonts of the row, and look at the result: a replacement font has another width.
+For text and codes, IBM Plex Sans and IBM Plex Mono, or `system-ui` and `ui-monospace`, work with each voice. Load them from Google Fonts, as the guide `kit` shows. Keep the system fonts of the row after the family, for a reader without an internet connection.
 
 **Signature.** Give the page one element that only this subject can have, and that carries information: a tide line behind the hours, threads between the cards of an argument, one ruler of days for all deadlines. It is a view of the data, not a picture of an object: a film strip behind the numbers or a yellow tape measure as a calendar looks like a costume. On a work page, draw it with the text, border, and category colors. Test it: without it, the reader must lose a fact. If you find none, use a strong title.
 

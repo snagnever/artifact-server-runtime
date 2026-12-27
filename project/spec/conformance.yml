@@ -5458,7 +5458,7 @@ requirements:
     source: {file: artifact-runtime-spec.md, anchor: conformance}
     acceptance:
       behavior: {id: RTM-006-B, description: "In a browser, a poll page asks for consent through Review, stores a vote, and shows the same vote after a reload."}
-      failure: {id: RTM-006-F, description: "A nested frame, a second port, an unknown operation, and an oversized message are refused; no session, CSRF token, API key, account ID, name, or email address reaches the page; and an image, font, or media request from a page with a declaration cannot reach an external host."}
+      failure: {id: RTM-006-F, description: "A nested frame, a second port, an unknown operation, and an oversized message are refused; no session, CSRF token, API key, account ID, name, or email address reaches the page; and an image, font, or media request from a page with a declaration cannot reach a host outside the list of public hosts."}
     deployments: *all
     status: implementing
     proof_gap: RTM-006-B and RTM-006-F pass in Chromium on a local installation with SQLite. No test covers WebRTC or DNS prefetch, which the content policy does not control. Other browsers and live deployments have no evidence.
@@ -5925,4 +5925,18 @@ requirements:
     status: implementing
     proof_gap: RTM-026-B and RTM-026-F pass in Chromium against a local server. Other browsers have no evidence.
     depends_on: [RTM-006, RTM-007, RTM-010, RTM-012, RTM-014, RTM-020, RTM-021, RTM-022]
+    evidence: []
+
+  - id: RTM-027
+    kind: security
+    behavior: A page can load scripts, styles, and fonts from a fixed list of public hosts, and it cannot use that list for a connection, an image, media, or a frame.
+    owner: artifact-runtime
+    source: {file: artifact-runtime-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: RTM-027-B, description: "A page with a declaration applies a stylesheet and a font of Google Fonts and runs a script of each permitted script host in Review."}
+      failure: {id: RTM-027-F, description: "The browser refuses a request, an image, and a frame of a listed host, a script of another path of jsDelivr, and a script, a stylesheet, and a font of a host outside the list."}
+    deployments: *all
+    status: implementing
+    proof_gap: RTM-027-B and RTM-027-F pass in Chromium on a local installation with simulated hosts. The libraries of the guide were tested once from their npm packages, not from each public host. The operator of a listed host receives the address of each file, and the policy does not prevent text in that address. Other browsers and live deployments have no evidence.
+    depends_on: [RTM-006, AGT-010]
     evidence: []

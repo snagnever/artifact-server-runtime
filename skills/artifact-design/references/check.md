@@ -40,7 +40,7 @@ With Playwright, set the theme with `page.emulateMedia({colorScheme: "dark"})` a
 You cannot see the page, so check the source and say this to the user:
 
 1. Read the published file with `artifact_read_file`. Do not check your memory of it.
-2. Find each `src`, `href`, `url(`, `@import`, and `fetch(`. Each one must point to a file of the same version, or to a `data:` address.
+2. Find each `src`, `href`, `url(`, `@import`, and `fetch(`. Each one must point to a file of the same version, to a `data:` address, or, for a script, a style, or a font, to a host of the guide `libraries`.
 3. Check that no script uses `localStorage`, `alert`, `confirm`, `prompt`, or a form submission.
 4. Check that each color comes from a variable, and that the dark theme sets each variable.
 5. Check that each fixed width is smaller than 400 px or is in a container that scrolls.

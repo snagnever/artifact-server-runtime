@@ -14,6 +14,7 @@ Read only the guides that you need:
 | Guide | Read it |
 | --- | --- |
 | [pages](references/pages.md) | Before you write any page. It says what a page can load and what Review blocks. |
+| [libraries](references/libraries.md) | Before you use a web font or a JavaScript library. It says how to use Google Fonts, and which hosts and libraries work. |
 | [design](references/design.md) | Before you write or restyle any page. It is the design language: two registers, scales, codes and categories, and the character of a page. |
 | [layouts](references/layouts.md) | Before you decide the order and the form of the content. It has nine types of page, the states, and the words. |
 | [kit](references/kit.md) | Before you write CSS, if the project has no design system. It has the base style sheet and its use. |

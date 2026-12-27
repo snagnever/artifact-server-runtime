@@ -72,7 +72,7 @@ Write the name and the value of the limit in the caption or above its line. Remo
 
 ## Build it
 
-- Draw a small chart as SVG or as HTML bars in the page. A chart library must be a published file, because Review blocks a CDN.
+- Draw a small chart as SVG or as HTML bars in the page. For a large or interactive chart, use a library from the guide `libraries`.
 - Use a `viewBox` and `width: 100%`. At 400 px, a text of the chart must be at least 12 px high. If it is smaller, use another layout for a narrow screen, such as horizontal bars.
 - Take the colors from CSS variables, so that the chart follows the theme: `fill: var(--series-1)`.
 - Give the SVG `role="img"` and an `aria-label` with the result. Put the values in a table below the chart, or in a `<details>` element.

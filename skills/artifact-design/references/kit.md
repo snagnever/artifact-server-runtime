@@ -93,6 +93,8 @@ Copy the style sheet into a `<style>` element. Remove unused parts. A design sys
     padding: 4px 12px; border: 1px solid var(--muted); border-radius: var(--radius);
     background: var(--surface); color: var(--text); }
   button, .button { cursor: pointer; font-weight: 600; border-color: var(--border); }
+  input, select, textarea { font-weight: 400; }
+  ::placeholder { color: var(--muted); opacity: 1; }
   .button { display: inline-flex; align-items: center; text-decoration: none; }
   .primary { background: var(--fill); border-color: var(--fill); color: var(--on-fill); }
   .segments { display: inline-flex; }
@@ -125,21 +127,17 @@ Copy the style sheet into a `<style>` element. Remove unused parts. A design sys
 - `.segments` holds buttons for one choice, `.chip` is a filter. Both use `aria-pressed`. Use `.primary` one time in each view.
 - If the accent is too light for text, set `--fill` and `--on-fill` for the main button, and a darker `--accent`.
 - `.message` says what changed and holds **Undo**. `.pic` holds a line drawing (SVG with `currentColor`).
-- `.records` on a table makes each row a block on a phone. Put the column name in `data-label` of each `td`.
-- Set `--bar` to the true height of the sticky bar.
+- `.records` on a table makes each row a block on a phone. Each `td` has the column name in `data-label`.
+- Set `--bar` to the height of the sticky bar.
 - Write each state in words: `<b class="bad">4 days late</b>`.
 - For another ground, define the six colors again for both themes. Check all colors with `palette_check`.
 
 ## Fonts
 
-With a shell, let a script put two or three font files in the page as data. Publish with `artifact_create_upload`.
+Put the stylesheet of Google Fonts in the `<head>`. For the kit:
 
-```sh
-npm pack @fontsource/archivo && tar xzf fontsource-archivo-*.tgz
-base64 < package/files/archivo-latin-700-normal.woff2 | tr -d '\n'
+```html
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@700&amp;family=IBM+Plex+Mono:wght@500&amp;family=IBM+Plex+Sans:wght@400;600&amp;display=swap">
 ```
 
-```css
-@font-face { font-family: Archivo; font-weight: 700;
-  src: url("data:font/woff2;base64,…") format("woff2"); }
-```
+The guide `libraries` has the rules.
