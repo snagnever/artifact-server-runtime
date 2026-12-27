@@ -136,6 +136,9 @@ test.describe("PRS-004 one-click send and undo", () => {
       // delivered refuses the undo, and says so.
       await sendComment(cards.filter({hasText: bodies.second}), "solo");
       await expect(page.getByText("Sent 1 thread to solo")).toBeVisible();
+      // Undo is available only after Review reads the queued send. If the agent
+      // reports the delivery before that read, Review removes Undo.
+      await expect(page.getByRole("button", {name: "Undo"})).toBeEnabled();
       const claimed = await agent.client.claim(agent.agentId, 2);
       expect(claimed.status).toBe(200);
       const delivered =

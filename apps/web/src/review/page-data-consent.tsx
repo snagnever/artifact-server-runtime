@@ -37,13 +37,13 @@ interface PermissionItem {
 
 const deviceItems = {
   camera: {
-    brief: "Ask for photos. You take and accept each one.",
-    effect: "The page can ask for a photo. You take each photo in Review and accept it before the page gets it.",
+    brief: "Ask you to take a photo with the camera. The page gets only the photos you accept.",
+    effect: "The page can ask you to take a photo with the camera. You take each photo in Review, and the page gets only the photos you accept. It cannot see your other photos.",
     title: "Photos",
   },
   microphone: {
-    brief: "Ask for recordings. You record and accept each one.",
-    effect: "The page can ask for a recording. You record it in Review and accept it before the page gets it.",
+    brief: "Ask you to record sound with the microphone. The page gets only the recordings you accept.",
+    effect: "The page can ask you to record sound with the microphone. You make each recording in Review, and the page gets only the recordings you accept.",
     title: "Recordings",
   },
   motion: {
