@@ -35,6 +35,8 @@ Artifact Server.
 2. The design system of the project of the user.
 3. The design language of these guides, with a character for the subject.
 
+Give each page a light and a dark theme, unless the user asks for only one.
+
 Write the page in the language of the user, unless the user asks for another
 language. These guides are in English only for you.
 

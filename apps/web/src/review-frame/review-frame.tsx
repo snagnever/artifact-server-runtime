@@ -12,6 +12,7 @@ import { refusePort } from "@/page-runtime/protocol";
 import { withBaseHref } from "./base-href.ts";
 import {fragmentMessageType, setFragmentPrefix} from "./page-fragment.ts";
 import { readFieldsMessageType } from "./page-fields.ts";
+import {setThemePrefix} from "./page-theme.ts";
 import {
   fragmentSchema,
   hostMessageSchema,
@@ -90,7 +91,7 @@ function sessionFrom(init: ReviewInit, connectionKey: string | null): ReviewSess
     annotations: init.annotations.map(toAnnotation),
     entryPath: init.entryPath,
     hasPageCanvas: !reviewThemeTag.test(init.html),
-    html: withBaseHref(init.html, init.baseHref, connectionKey, init.typedFields ?? [], init.fragment),
+    html: withBaseHref(init.html, init.baseHref, connectionKey, init.typedFields ?? [], init.fragment, init.pageTheme),
     linkRelay: init.linkRelay ?? false,
     readOnly: init.readOnly,
     supportsAnnotateMode: init.annotateModeActive !== undefined,
@@ -151,6 +152,8 @@ export function ReviewFrame(): React.ReactNode {
       }
       if (message.type === "as-review-theme") {
         applyTheme(message);
+        document.querySelector("iframe")?.contentWindow
+          ?.postMessage(`${setThemePrefix}${message.pageTheme}`, "*");
         return;
       }
       if (message.type === "as-review-annotations") {

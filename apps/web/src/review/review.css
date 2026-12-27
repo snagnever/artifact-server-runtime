@@ -52,6 +52,14 @@
   color-scheme: light;
 }
 
+/* The first paint, before the script reads the choice of the person. */
+@media (prefers-color-scheme: light) {
+  :root:not([data-review-theme]) {
+    --as-canvas: #fff;
+    color-scheme: light;
+  }
+}
+
 @media (min-width: 1360px) {
   :root {
     --as-gap: 1rem;
@@ -1573,8 +1581,92 @@ select:focus-visible {
   text-decoration: none;
 }
 
-.as-focus-options__menu > :is(:hover, :focus-visible) {
+.as-focus-options__menu > .as-theme-choice {
+  cursor: default;
+  justify-content: space-between;
+  padding: 6px 6px 6px 12px;
+}
+
+.as-focus-options__menu > :is(a, button):is(:hover, :focus-visible) {
   background: var(--as-surface-raised);
+}
+
+.as-theme-choice {
+  align-items: center;
+  border: 0;
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+}
+
+.as-theme-choice legend {
+  float: left;
+  padding: 0;
+}
+
+.as-theme-choice > div {
+  background: var(--as-surface-raised);
+  border-radius: 8px;
+  display: flex;
+  padding: 2px;
+}
+
+.as-theme-choice label {
+  align-items: center;
+  border-radius: 6px;
+  color: var(--as-subtle);
+  cursor: pointer;
+  display: flex;
+  font-size: 0.8125rem;
+  min-height: 2rem;
+  padding: 0 0.625rem;
+  position: relative;
+}
+
+.as-theme-choice label:hover {
+  color: var(--as-text);
+}
+
+.as-theme-choice label:has(:checked) {
+  background: var(--as-surface);
+  box-shadow: 0 0 0 1px var(--as-border-strong);
+  color: var(--as-text);
+  font-weight: 600;
+}
+
+.as-theme-choice label:has(:focus-visible) {
+  outline: 2px solid var(--as-iris);
+  outline-offset: 1px;
+}
+
+.as-theme-choice input {
+  cursor: pointer;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  position: absolute;
+}
+
+@media (pointer: coarse) {
+  .as-theme-choice label {
+    min-height: 2.5rem;
+  }
+}
+
+.as-theme-menu {
+  z-index: 60;
+}
+
+.as-theme-menu__popup {
+  background: var(--as-surface);
+  border-radius: 14px;
+  box-shadow: 0 6px 32px rgb(0 0 0 / 20%);
+  color: var(--as-text);
+  font-size: 0.9375rem;
+  padding: 10px 12px;
 }
 
 .as-focus-options__download svg {

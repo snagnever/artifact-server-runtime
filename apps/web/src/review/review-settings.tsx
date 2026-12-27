@@ -1,5 +1,5 @@
 import {useState} from "react";
-import {ArrowLeft01Icon, Moon02Icon, Sun03Icon} from "@hugeicons/core-free-icons";
+import {ArrowLeft01Icon} from "@hugeicons/core-free-icons";
 import {HugeiconsIcon} from "@hugeicons/react";
 
 import {api, type Project, type Session} from "@/api/client";
@@ -8,6 +8,7 @@ import {Button, ButtonLink} from "@/components/ui/button";
 import {NativeSelect, NativeSelectOptGroup, NativeSelectOption} from "@/components/ui/native-select";
 import {ArtifactMark} from "./artifact-mark.tsx";
 import {forgetReview, parseSettingsRoute, reviewDestination, type SettingsRoute} from "./review-routes.ts";
+import {ThemeMenu} from "./review-theme-choice.tsx";
 import {ApiKeysScreen} from "./settings-api-keys.tsx";
 import {McpScreen} from "./settings-mcp.tsx";
 import {MembersScreen} from "./settings-members.tsx";
@@ -19,19 +20,15 @@ import "./review-public-links.css";
 
 interface ReviewSettingsProps {
   readonly onProjectsChanged: () => Promise<readonly Project[]>;
-  readonly onThemeChange: () => void;
   readonly projects: readonly Project[];
   readonly session: Session;
-  readonly theme: "dawn" | "moon";
 }
 
 /** Render project and installation administration inside the canonical application. */
 export function ReviewSettings({
   onProjectsChanged,
-  onThemeChange,
   projects,
   session,
-  theme,
 }: ReviewSettingsProps) {
   const route = parseSettingsRoute(window.location.pathname);
   const principal = session.principal;
@@ -90,15 +87,7 @@ export function ReviewSettings({
             </span>
           )}
           <div className="as-settings__header-actions">
-            <button
-              aria-label={theme === "moon" ? "Use light theme" : "Use dark theme"}
-              className="as-icon-button"
-              onClick={onThemeChange}
-              title={theme === "moon" ? "Use light theme" : "Use dark theme"}
-              type="button"
-            >
-              <HugeiconsIcon aria-hidden="true" icon={theme === "moon" ? Sun03Icon : Moon02Icon} size={16} strokeWidth={1.8} />
-            </button>
+            <ThemeMenu />
             <Button aria-busy={leaving} disabled={leaving} onClick={() => void signOut()} size="sm" variant="ghost">
               {leaving ? "Leaving…" : "Sign out"}
             </Button>

@@ -24,13 +24,15 @@ export async function startBrowserFixture(
   {clock = new SystemClock(), documentLimits = defaultDocumentLimits, ...options}: {
     readonly clock?: Clock;
     readonly documentLimits?: DocumentLimits;
+    readonly colorScheme?: "dark" | "light";
     readonly hasTouch?: boolean;
     readonly timezoneId?: string;
   } = {},
 ): Promise<BrowserFixture> {
   const installation = await createTestInstallation();
   const server = await startTestServer(installation, {clock, documentLimits});
-  const context = await browser.newContext(options);
+  // Review follows the device until a person chooses a theme.
+  const context = await browser.newContext({colorScheme: "dark", ...options});
   const page = await context.newPage();
   return {context, installation, page, server};
 }
@@ -57,6 +59,15 @@ export async function chooseInMore(page: Page, name: string): Promise<void> {
   await page.getByRole("toolbar", {name: "Artifact viewer controls"})
     .getByRole("button", {name: "More"}).click();
   await page.getByRole("dialog", {name: "Viewer options"}).getByRole("button", {name}).click();
+}
+
+/** Choose the theme outside the full-screen view. */
+export async function chooseTheme(page: Page, name: "Auto" | "Dark" | "Light"): Promise<void> {
+  const menu = page.getByRole("button", {exact: true, name: "Theme"});
+  await menu.click();
+  await page.getByRole("radio", {name}).check();
+  await menu.click();
+  await expect(page.getByRole("radio", {name})).toHaveCount(0);
 }
 
 export async function closeTopDialog(page: Page): Promise<void> {

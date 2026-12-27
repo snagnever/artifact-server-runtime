@@ -1,6 +1,6 @@
 # Page behavior in Review
 
-**Status:** The new version of an open page (`RTM-028`), the functions of the browser (`RTM-029`), and the name of a view (`RTM-030`) are implemented.
+**Status:** The new version of an open page (`RTM-028`), the functions of the browser (`RTM-029`), the name of a view (`RTM-030`), and the theme (`RTM-035`) are implemented.
 **Owner:** Artifact runtime
 **Companion documents:** [Artifact Review mode](./artifact-review-mode-spec.md), [Artifact runtime data](./artifact-runtime-spec.md), [Runtime services](./artifact-runtime-services-spec.md), [Conformance ledger](./conformance.yml)
 
@@ -66,6 +66,27 @@ A link can name a section, a tab, or a route of a page with `#name`. The documen
 - `/artifacts/:artifactId`, the window of an installed application, and the public viewer accept the name too. In the public viewer, the address does not follow the later changes of the page.
 - A name has a maximum of 2,000 characters. Review ignores a longer one. A name in a Markdown document has no effect.
 
+## The theme
+
+A person chooses **Light**, **Dark**, or **Auto** one time, for Review and for each page in it. The choice is in **More** in the full-screen view, in the footer of the catalog, and in the header of Settings. **Auto** is the default and follows the device. The choice stays in the browser of the person and changes the other open tabs of Review. The server does not receive it.
+
+A page reads its theme from `prefers-color-scheme`, and the browser always answers a sandboxed frame with the theme of the device. Thus, when the person chose the other theme, a script that runs before the code of the page changes the answer:
+
+| The page uses | With a choice that is different from the device |
+| --- | --- |
+| `prefers-color-scheme` in a style sheet, in `@import`, or in a `media` attribute | The script exchanges `light` and `dark` in the condition. This includes styles that the page adds later. |
+| `color-scheme: light dark`, in a style sheet or in the `meta` element | The value becomes the chosen theme, so controls, scroll bars, and `light-dark()` agree. |
+| `matchMedia` | The answer is the chosen theme. A new choice sends `change`. |
+
+- The page stays open when the choice changes, and keeps its state.
+- With **Auto**, or with the theme of the device, the script changes nothing.
+- A page with only one theme does not change.
+- The script cannot change a style sheet of another host, a style in a shadow root, an SVG file, or a second page that the first page opens. They follow the device.
+- The public viewer and the plain address of a page have no menu. They follow the device.
+- Before `RTM-035`, Review stored `moon` for each person, also without a choice. This value now means **Auto**. The value `dawn` means **Light**.
+
+The page guides tell an agent to give each page both themes and no theme button of its own.
+
 ## Conformance
 
 | ID | Contract |
@@ -73,3 +94,4 @@ A link can name a section, a tab, or a route of a page with `#name`. The documen
 | `RTM-028` | Show a new version of an open page, and keep the typed values and the comments. |
 | `RTM-029` | Give a page browser storage, the `submit` event, and the copy function without more permissions. |
 | `RTM-030` | Give the `#name` of the address to the page, and follow its changes. |
+| `RTM-035` | Use one choice of the theme for Review and for the page. |

@@ -15,6 +15,7 @@ import {
 import {refusePort} from "@/page-runtime/protocol";
 
 import type {PageTypedFields} from "./page-typed-fields.ts";
+import type {ThemeChoice} from "./review-theme.ts";
 
 /*
  * The pieces every Review document surface shares: the isolated review frame
@@ -53,6 +54,8 @@ export interface ReviewFrameBindings {
   readonly annotateModeActive: boolean;
   readonly annotations: readonly ReviewAnnotation[];
   readonly isLight: boolean;
+  /** The choice of the person, which the page also gets. */
+  readonly pageTheme: ThemeChoice;
   readonly onAnnotateModeChange: (active: boolean) => void;
   readonly onSelectAnnotation: (threadId: string | null) => void;
   readonly onSelectionChange: (selection: PageSelection | null) => void;
@@ -136,6 +139,7 @@ export function ReviewDocumentFrame({
     onSelectionChange,
     selectionRequest,
     onUnanchoredChange,
+    pageTheme,
     readOnly,
     selectedThreadId,
   } = bindings;
@@ -242,6 +246,7 @@ export function ReviewDocumentFrame({
       html: previewDocument.html,
       isLight,
       linkRelay,
+      pageTheme,
       readOnly,
       themeTokens: reviewThemeTokens(),
       typedFields: [...typedFields?.fields.take({
@@ -254,7 +259,7 @@ export function ReviewDocumentFrame({
     if (selectedThreadId !== null) {
       postToFrame({threadId: selectedThreadId, type: "as-review-focus", v: reviewProtocolVersion});
     }
-  }, [active, annotations, fragment, frameReady, isLight, linkRelay, pageData, postToFrame, previewDocument, readOnly, selectedThreadId, typedFields]);
+  }, [active, annotations, fragment, frameReady, isLight, linkRelay, pageData, pageTheme, postToFrame, previewDocument, readOnly, selectedThreadId, typedFields]);
 
   // The person can change the name in the address of Review.
   const wantedFragment = fragment?.value ?? null;
@@ -283,13 +288,14 @@ export function ReviewDocumentFrame({
     const frame = window.requestAnimationFrame(() => {
       postToFrame({
         isLight,
+        pageTheme,
         themeTokens: reviewThemeTokens(),
         type: "as-review-theme",
         v: reviewProtocolVersion,
       });
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [isLight, postToFrame]);
+  }, [isLight, pageTheme, postToFrame]);
 
   useEffect(() => {
     if (!initialisedRef.current) return;

@@ -17,6 +17,7 @@ Each page has a fixed part and a free part. The fixed part is the same on every 
 4. **Space makes the groups.** Use a small space inside a group and a space at least two times larger between groups. Add a line if space is not sufficient, and a box only for something that a person can take, move, or open.
 5. **Color has a job.** The accent marks what to press or what to notice. State colors mark only a state. All other things use the text, muted, and border colors.
 6. **Each state has a design.** Empty, loading, error, long text, and no permission are part of the page.
+7. **Each page has a light and a dark theme.** The person chooses it in Review. See the guide `pages`.
 
 ## Two registers
 
@@ -75,11 +76,11 @@ A page uses three roles of type: the voice for titles, a neutral family for text
 
 For text and codes, IBM Plex Sans and IBM Plex Mono, or `system-ui` and `ui-monospace`, work with each voice. Load them from Google Fonts, as the guide `kit` shows. Keep the system fonts of the row after the family, for a reader without an internet connection.
 
-**Signature.** Give the page one element that only this subject can have, and that carries information: a tide line behind the hours, threads between the cards of an argument, one ruler of days for all deadlines. It is a view of the data, not a picture of an object: a film strip behind the numbers or a yellow tape measure as a calendar looks like a costume. On a work page, draw it with the text, border, and category colors. Test it: without it, the reader must lose a fact. If you find none, use a strong title.
+**Signature.** Give the page one element that only this subject can have, and that carries information: a tide line behind the hours, threads between the cards of an argument, one ruler of days for all deadlines. It is a view of the data, not a picture of an object, such as a film strip behind the numbers. On a work page, draw it with the text, border, and category colors. Test it: without it, the reader must lose a fact. If you find none, use a strong title.
 
 ## Avoid the generic look
 
-These patterns show that nobody made a choice. Use one only if the user asks for it or the content needs it:
+Use one of these patterns only if the user asks for it or the content needs it:
 
 - a cream background with a serif headline and a terracotta accent
 - an almost black background with one bright green or orange accent

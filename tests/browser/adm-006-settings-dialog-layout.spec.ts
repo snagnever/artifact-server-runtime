@@ -2,7 +2,7 @@ import {AxeBuilder} from "@axe-core/playwright";
 import {expect, type Locator, type Page, test} from "@playwright/test";
 
 import {publishNew} from "../support/publishing.js";
-import {localLogin, startBrowserFixture, stopBrowserFixture} from "./browser-fixture.js";
+import {chooseTheme, localLogin, startBrowserFixture, stopBrowserFixture} from "./browser-fixture.js";
 
 // Settings dialogs share one popup whose close button sits over its top right corner. The header beside it ends short
 // of the button, so a title or description long enough to reach the corner wraps before it. The Issue API key dialog
@@ -34,7 +34,7 @@ test.describe("Settings dialog layout", () => {
           await page.goto(`${fixture.server.baseUrl}/review/settings/api-keys`);
           await expect(page.getByRole("heading", {exact: true, level: 1, name: "API keys"})).toBeVisible();
           if (theme === "light") {
-            await page.getByRole("button", {exact: true, name: "Use light theme"}).click();
+            await chooseTheme(page, "Light");
             await expect(page.locator("html")).not.toHaveClass(/\bdark\b/u);
           } else {
             await expect(page.locator("html")).toHaveClass(/\bdark\b/u);

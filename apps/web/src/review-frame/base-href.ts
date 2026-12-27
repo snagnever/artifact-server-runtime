@@ -7,6 +7,7 @@ import {installExternalLinks} from "./external-links.ts";
 import { installFragmentLinks } from "./fragment-links.ts";
 import {installPageFields, readFieldsMessageType} from "./page-fields.ts";
 import {fragmentMessageType, installPageFragment, setFragmentPrefix} from "./page-fragment.ts";
+import {installPageTheme, type PageTheme, setThemePrefix} from "./page-theme.ts";
 import type {TypedField} from "./protocol.ts";
 
 /**
@@ -38,9 +39,10 @@ export function withBaseHref(
   connectionKey: string | null,
   typedFields: readonly TypedField[] = [],
   fragment = "",
+  theme: PageTheme = "auto",
 ): string {
   if (baseHref === null || !absoluteHttpUrl.test(baseHref)) return html;
-  return withResolvedDocumentResources(html, baseHref, connectionKey, typedFields, fragment);
+  return withResolvedDocumentResources(html, baseHref, connectionKey, typedFields, fragment, theme);
 }
 
 /**
@@ -58,6 +60,7 @@ function withResolvedDocumentResources(
   connectionKey: string | null,
   typedFields: readonly TypedField[],
   fragment: string,
+  theme: PageTheme,
 ): string {
   const parsed = new DOMParser().parseFromString(html, "text/html");
   const base = parsed.createElement("base");
@@ -82,6 +85,11 @@ function withResolvedDocumentResources(
       }
     }
   }
+  // The theme script can read the style sheets of the version only with CORS.
+  // The content host permits it for each file.
+  for (const link of parsed.querySelectorAll<HTMLLinkElement>('link[rel~="stylesheet" i][href]')) {
+    if (link.href.startsWith(`${new URL(baseHref).origin}/`)) link.crossOrigin = "anonymous";
+  }
   embedPageRuntime(parsed, baseHref);
   for (const code of [
     `(${installFragmentLinks.toString()})();`,
@@ -97,7 +105,8 @@ function withResolvedDocumentResources(
   functions.textContent = `(${installBrowserFunctions.toString()})();
 (${installPageFragment.toString()})(${
     [fragment, setFragmentPrefix, fragmentMessageType].map(scriptValue).join(", ")
-  });`;
+  });
+(${installPageTheme.toString()})(${scriptValue(theme)}, ${scriptValue(setThemePrefix)});`;
   parsed.head.prepend(functions);
   const doctype = doctypeTag.exec(html)?.[0] ?? "";
   return `${doctype}${parsed.documentElement.outerHTML}`;
