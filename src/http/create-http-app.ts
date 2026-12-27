@@ -186,6 +186,7 @@ import {createMcpHttpAdapter} from "../mcp/create-mcp-http-adapter.js";
 import {renderPageMessage} from "../mcp/page-message-text.js";
 import {
   artifactBrowserUrl,
+  artifactCurrentReviewUrl,
   artifactReviewUrl,
   contentBootstrapBrowserUrl,
   previewLeaseBrowserUrl,
@@ -3357,13 +3358,12 @@ async function findSessionPrincipal(
 function currentReviewUrl(
   context: Context,
   dependencies: HttpAppDependencies,
-  {artifact, version}: PublishedVersion,
+  {artifact}: PublishedVersion,
 ): string {
-  return artifactReviewUrl(
+  return artifactCurrentReviewUrl(
     responseApplicationUrl(context, dependencies),
     artifact.projectId,
     artifact.id,
-    version.id,
   );
 }
 

@@ -25,7 +25,7 @@ When the current version changes, Review does one of these:
 
 ### The address
 
-The Review address contains `version` only in two cases: the person opened a link with this value, or the open version is not the current one. Thus a reload of an ordinary address shows the current version, and a reload with open comments keeps their version. The links that the server and **Copy Review link** make name an exact version, as before.
+The Review address contains `version` only in two cases: the person opened a link with this value, or the open version is not the current one. Thus a reload of an ordinary address shows the current version, and a reload with open comments keeps their version. The links that the server and **Copy Review link** make name an exact version, as before. `/artifacts/:artifactId` and **Open in Review** in the public viewer open Review without `version`, so Review follows the current version.
 
 ### The typed values
 

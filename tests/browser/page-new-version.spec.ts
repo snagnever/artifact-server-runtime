@@ -51,7 +51,8 @@ test.describe("A new version of an open page", () => {
   test("RTM-028-B: a page in use changes to the new version and keeps what the person typed, and a reload shows the current version", async () => {
     const {page, server} = fixture;
     const first = await publishFiles(fixture, [form(1)], {mode: "interact"});
-    await page.goto(address(server, first));
+    // This address means the current version, so Review follows the next one.
+    await page.goto(`${server.baseUrl}/artifacts/${first.artifact.id}`);
     const preview = previewOf(page);
     await expect(preview.locator("h1")).toHaveText("Order 1");
     expect(versionInAddress(page)).toBeNull();
