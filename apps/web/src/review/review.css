@@ -1686,6 +1686,29 @@ select:focus-visible {
   color: var(--as-on-action);
 }
 
+.as-focus-controls .as-focus-controls__icon {
+  min-width: 2.15rem;
+  padding-inline: 0.35rem;
+}
+
+.as-focus-controls .as-focus-controls__icon svg,
+.as-button .as-share-icon {
+  height: 1.0625rem;
+  width: 1.0625rem;
+}
+
+/* The menu keeps the theme when one row has no space for its button. */
+@media (max-width: 22.5rem) {
+  .as-focus-controls .as-focus-controls__theme {
+    display: none;
+  }
+}
+
+.as-focus-controls .as-focus-controls__icon[data-popup-open] {
+  background: var(--as-surface-raised);
+  color: var(--as-text);
+}
+
 .as-focus-controls .as-focus-controls__button[data-active="true"] {
   background: color-mix(in oklab, var(--as-iris) 18%, var(--as-surface));
   border-color: color-mix(in oklab, var(--as-iris) 48%, var(--as-border));
@@ -1905,6 +1928,10 @@ select:focus-visible {
     transition: transform 120ms ease-out;
   }
 
+  .as-share-icon__arrow {
+    transition: transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
   :is(.as-icon-button, .as-button, .as-version-switch, .as-tab):active:not(:disabled) {
     transform: scale(0.97);
     transition-duration: 55ms;
@@ -2039,6 +2066,23 @@ select:focus-visible {
 .as-version-notice__actions {
   display: flex;
   gap: 0.5rem;
+}
+
+/* The page stays below the button, and the scroll bar of the page stays free. */
+.as-full-screen-corner {
+  bottom: 0.75rem;
+  position: absolute;
+  right: 1.25rem;
+  z-index: 2;
+}
+
+.as-full-screen-corner .as-icon-button {
+  background: var(--as-surface);
+  border-color: var(--as-border);
+  box-shadow: 0 3px 14px rgb(0 0 0 / 18%);
+  color: var(--as-text);
+  height: 2.25rem;
+  min-width: 2.25rem;
 }
 
 .as-artifact-frame {
@@ -4149,7 +4193,8 @@ select:focus-visible {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .as-focus-controls__button:hover,
+  .as-focus-controls__button:not(.as-focus-controls__share):hover,
+  .as-focus-controls__icon:hover,
   .as-focus-controls__restore:hover {
     background: color-mix(in oklab, var(--as-surface-raised) 88%, transparent);
     border-color: var(--as-subtle);
@@ -4167,8 +4212,17 @@ select:focus-visible {
     background: color-mix(in oklab, var(--as-surface-raised) 72%, transparent);
   }
 
+  .as-focus-controls .as-focus-controls__share:hover:not(:disabled),
   .as-button--primary:hover:not(:disabled) {
-    background: color-mix(in oklab, var(--as-action) 90%, var(--as-on-action));
+    background: color-mix(in oklab, var(--as-action) 86%, var(--as-on-action));
+  }
+
+  .as-focus-controls .as-focus-controls__icon:hover {
+    color: var(--as-text);
+  }
+
+  .as-button:hover:not(:disabled) .as-share-icon__arrow {
+    transform: translate(1.5px, -1.5px);
   }
 
   .as-button--secondary:hover:not(:disabled) {

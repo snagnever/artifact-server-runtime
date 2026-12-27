@@ -1,0 +1,39 @@
+/** An arrow that leaves an open tile. The arrow moves when the pointer is on its button. */
+export function ShareIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      className="as-share-icon"
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth="1.8"
+      viewBox="0 0 24 24"
+    >
+      <path
+        d="M10 4.5H8A4.5 4.5 0 0 0 3.5 9v7A4.5 4.5 0 0 0 8 20.5h7a4.5 4.5 0 0 0 4.5-4.5v-1.5"
+        fill="currentColor"
+        fillOpacity="0.18"
+      />
+      <g className="as-share-icon__arrow">
+        <path d="M9 15c0-4.6 2.6-7 7-7" />
+        <path
+          d="M15.5 4.1v7.8c0 .5.6.8 1 .4l4.4-3.8a.7.7 0 0 0 0-1L16.5 3.7c-.4-.4-1-.1-1 .4Z"
+          fill="currentColor"
+          strokeWidth="1.2"
+        />
+      </g>
+    </svg>
+  );
+}
+
+/** Half light and half dark: the theme of the device. */
+export function AutoThemeIcon() {
+  return (
+    <svg aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}

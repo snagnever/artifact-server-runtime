@@ -357,7 +357,8 @@ test.describe("Page data in Review", () => {
 
     await expect(request).toBeVisible();
     await more.click();
-    await expect(page.getByRole("button", {name: "Hide this bar"})).toBeVisible();
+    await expect(page.getByRole("dialog", {name: "Viewer options"})
+      .getByRole("button", {name: "Hide this bar"})).toBeVisible();
     await expect(permission).toHaveCount(0);
     await page.keyboard.press("Escape");
     await request.getByRole("button", {name: "Don’t allow"}).click();

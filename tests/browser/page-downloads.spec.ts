@@ -124,7 +124,7 @@ test.describe("Files and panels of a page", () => {
     await expect(result).toHaveText('6 "Error: invalid_request"');
 
     // The same page in full screen.
-    await page.getByRole("button", {name: "Full screen"}).click();
+    await page.getByRole("button", {exact: true, name: "Full screen"}).click();
     const controls = page.getByRole("toolbar", {name: "Artifact viewer controls"});
     await expect(controls.getByRole("button", {name: /Comments/u})).toHaveCount(0);
     await expect(controls.getByRole("button", {name: "More"})).toBeVisible();

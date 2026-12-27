@@ -26,10 +26,10 @@ test("CMT-015-B CMT-015-F CMT-021-B PUB-013-B: touch links leave every viewer ac
     const bar = page.getByRole("toolbar", {name: "Artifact viewer controls"});
     await expect(bar.getByRole("button", {name: "Add comment"})).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
-    const checkWidth = async (width: number): Promise<void> => {
+    const checkWidth = async (width: number, controls = 6): Promise<void> => {
       await page.setViewportSize({height: 844, width});
       const targets = bar.getByRole("button");
-      await expect(targets).toHaveCount(4);
+      await expect(targets).toHaveCount(controls);
       await Promise.all((await targets.all()).map(async (target) => {
         await expect(target).toBeInViewport({ratio: 1});
         // Read the browser's own dimensions. Subtracting rounded screen
@@ -44,7 +44,8 @@ test("CMT-015-B CMT-015-F CMT-021-B PUB-013-B: touch links leave every viewer ac
       const row = await bar.boundingBox();
       expect(row?.height).toBe(44);
     };
-    await checkWidth(320);
+    // The smallest screens have the theme only in More.
+    await checkWidth(320, 5);
     await checkWidth(375);
     await checkWidth(390);
     await checkWidth(430);
@@ -75,7 +76,7 @@ test("CMT-015-B CMT-015-F CMT-021-B PUB-013-B: touch links leave every viewer ac
       page.getByRole("link", {name: "Download file"}).tap(),
     ]);
     expect(download.suggestedFilename()).toContain("index.html");
-    await page.getByRole("button", {name: "Hide this bar"}).tap();
+    await bar.getByRole("button", {name: "Hide this bar"}).tap();
     await expect(bar).toBeHidden();
     const show = page.getByRole("button", {name: "Show viewer controls"});
     await expect(show).toBeInViewport({ratio: 1});
@@ -272,10 +273,10 @@ test("CMT-015-B: changes in panel visibility settle in one frame size and preser
     await widths.evaluate((log) => log.observer.disconnect());
     await widths.dispose();
     await expect(input).toHaveValue("Preserve my edit");
-    const full = page.getByRole("button", {exact: true, name: "Full screen"});
+    const full = page.getByRole("button", {name: "Back to full screen"});
     await page.getByRole("heading", {name: /long release/u}).hover();
     await full.hover();
-    await expect(page.getByRole("tooltip", {name: "Full screen (F)"})).toBeVisible();
+    await expect(page.getByRole("tooltip", {name: "Back to full screen (F)"})).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("tooltip")).toBeHidden();
     await page.emulateMedia({reducedMotion: "reduce"});
@@ -283,9 +284,9 @@ test("CMT-015-B: changes in panel visibility settle in one frame size and preser
     await page.getByRole("button", {name: "Share"}).focus();
     await page.keyboard.press("Tab");
     await expect(full).toBeFocused();
-    await expect(page.getByRole("tooltip", {name: "Full screen (F)"})).toBeVisible();
+    await expect(page.getByRole("tooltip", {name: "Back to full screen (F)"})).toBeVisible();
     await page.keyboard.press("Tab");
-    await expect(page.getByRole("tooltip", {name: "Full screen (F)"})).toBeHidden();
+    await expect(page.getByRole("tooltip", {name: "Back to full screen (F)"})).toBeHidden();
   } finally {
     await stopBrowserFixture(fixture);
   }

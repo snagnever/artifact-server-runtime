@@ -452,7 +452,7 @@ test.describe("Artifact Server frontend MVP", () => {
       await fixture.page.keyboard.press("Escape");
       await expect(filterPopover).toBeHidden();
 
-      const fullScreen = fixture.page.getByRole("button", {name: "Full screen"});
+      const fullScreen = fixture.page.getByRole("button", {exact: true, name: "Full screen"});
       await expect(fullScreen).toHaveAttribute("aria-keyshortcuts", "F");
       await fixture.page.locator(".as-preview-panel").focus();
       await fixture.page.keyboard.press("f");
@@ -538,13 +538,13 @@ test.describe("Artifact Server frontend MVP", () => {
       await expect(preview.getByRole("heading", {name: "Review preview content"}))
         .toBeVisible();
       await fixture.page.keyboard.press("Escape");
-      await expect(fixture.page.getByRole("button", {name: "Full screen"})).toBeVisible();
+      await expect(fixture.page.getByRole("button", {exact: true, name: "Full screen"})).toBeVisible();
       await expect(fixture.page.getByRole("complementary", {name: "Artifact catalog"}))
         .toBeVisible();
       await fixture.page.keyboard.press("f");
       await expect(fixture.page.getByRole("toolbar", {name: "Artifact viewer controls"})).toBeVisible();
       await fixture.page.keyboard.press("f");
-      await expect(fixture.page.getByRole("button", {name: "Full screen"})).toBeVisible();
+      await expect(fixture.page.getByRole("button", {exact: true, name: "Full screen"})).toBeVisible();
 
       await fixture.page.getByRole("tab", {name: /Files/u}).click();
       await expect(fixture.page.getByRole("region", {name: "Selected file"})
@@ -702,7 +702,7 @@ test.describe("Artifact Server frontend MVP", () => {
       await fixture.page.getByRole("button", {name: "Open inspector"}).click();
       await expect(fixture.page.getByRole("complementary", {name: "Artifact inspector"}))
         .toBeVisible();
-      await fixture.page.getByRole("button", {name: "Full screen"}).click();
+      await fixture.page.getByRole("button", {exact: true, name: "Full screen"}).click();
       await fixture.page.getByRole("button", {name: /Comments/u}).click();
       expect(await fixture.page.locator(".as-focus-comments").evaluate((node) => ({
         transform: getComputedStyle(node).transform,
@@ -881,7 +881,7 @@ test.describe("Artifact Server frontend MVP", () => {
         downloadFixture.files,
       );
 
-      await fixture.page.getByRole("button", {name: "Full screen"}).click();
+      await fixture.page.getByRole("button", {exact: true, name: "Full screen"}).click();
       const focusControls = fixture.page.getByRole("toolbar", {
         name: "Artifact viewer controls",
       });
@@ -1110,18 +1110,18 @@ test.describe("Artifact Server frontend MVP", () => {
       await fixture.page.getByRole("tab", {name: "Details"}).click();
       const headerActions = fixture.page.locator(".as-preview-header__actions");
       const headerShare = headerActions.getByRole("button", {exact: true, name: "Share"});
-      const fullScreen = headerActions.getByRole("button", {name: "Full screen"});
+      const fullScreen = headerActions.getByRole("button", {name: "Back to full screen"});
       await expect(headerShare).toBeVisible();
       // The header re-renders while the preview settles, so a one-shot pair
       // of boundingBox reads can straddle a detach; poll until both boxes
-      // exist in the same frame and Share sits left of Full screen.
+      // exist in the same frame and Share sits left of Back to full screen.
       await expect.poll(async () => {
         const [share, full] = await Promise.all([
           headerShare.boundingBox(),
           fullScreen.boundingBox(),
         ]);
         return share !== null && full !== null && share.x < full.x;
-      }, {message: "Share is laid out left of Full screen"}).toBe(true);
+      }, {message: "Share is laid out left of Back to full screen"}).toBe(true);
 
       await headerShare.click();
       const share = fixture.page.locator(".as-share-popover[data-open]");
@@ -1200,7 +1200,7 @@ test.describe("Artifact Server frontend MVP", () => {
       await expect(accessRow.getByText("public", {exact: true})).toBeVisible();
       await share.getByRole("button", {name: "Close Share"}).click();
 
-      await fixture.page.getByRole("button", {name: "Full screen"}).click();
+      await fixture.page.getByRole("button", {exact: true, name: "Full screen"}).click();
       const focusControls = fixture.page.getByRole("toolbar", {
         name: "Artifact viewer controls",
       });
@@ -1255,7 +1255,7 @@ test.describe("Artifact Server frontend MVP", () => {
 
       await fixture.page.locator(".as-file-list button")
         .filter({hasText: "media/preview.png"}).click();
-      await fixture.page.getByRole("button", {name: "Full screen"}).click();
+      await fixture.page.getByRole("button", {exact: true, name: "Full screen"}).click();
       await expect(fixture.page.getByRole("img", {
         name: "Review media fixture — media/preview.png",
       })).toBeVisible();
