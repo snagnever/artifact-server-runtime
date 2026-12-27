@@ -138,7 +138,7 @@ Review uses words that a person knows without a guide to Artifact Server:
   list sends all open comments. The comment filter has **Sent** only after a send,
   or when the sent comments could not be read.
 
-[Decision 0048](decisions/0048-short-permission-question.md) records the reasons.
+[Decision 0049](decisions/0049-short-permission-question.md) records the reasons.
 
 ### Browser tab title
 
