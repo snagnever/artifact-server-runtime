@@ -305,6 +305,13 @@ export function createApplicationLayer(
   const clock = {
     now: Effect.sync(() => DateTime.makeUnsafe(adapters.clock.now())),
   };
+  const readStoredRange = (
+    entry: Pick<ManifestEntry, "sha256" | "size">,
+    range: BlobByteRange,
+  ) => Effect.tryPromise({
+    try: () => readBlobRange(adapters.blobs, entry, range),
+    catch: (cause) => new BlobStorageFailure({cause, operation: "open"}),
+  });
   const publishDependencies: PublishArtifactDependencies = {
     blobs: {
       put: (write) =>
@@ -319,6 +326,7 @@ export function createApplicationLayer(
     },
     clock,
     ids: adapters.ids,
+    readRange: readStoredRange,
     repository: {
       assertPublicationSourceReady: (source, manifestDigest, commitTime) =>
         Effect.tryPromise({
@@ -1240,13 +1248,6 @@ export function createApplicationLayer(
   }).pipe(
     Layer.provideMerge(Layer.mergeAll(policyLayer, projectLayer)),
   );
-  const readStoredRange = (
-    entry: Pick<ManifestEntry, "sha256" | "size">,
-    range: BlobByteRange,
-  ) => Effect.tryPromise({
-    try: () => readBlobRange(adapters.blobs, entry, range),
-    catch: (cause) => new BlobStorageFailure({cause, operation: "open"}),
-  });
   const capabilityLayer = createPageCapabilityLayer({
     documents: adapters.documents,
     files: adapters.files,

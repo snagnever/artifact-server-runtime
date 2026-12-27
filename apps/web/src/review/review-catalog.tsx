@@ -117,10 +117,11 @@ export function CatalogBrowser({
               <InlineState description="Publish an artifact to see it here." title="No artifacts yet" />
             )
           ) : null}
-          {items.map(({artifact, commentCount, pinned, versionCount: total}) => (
+          {items.map(({artifact, commentCount, description, pinned, versionCount: total}) => (
             <CatalogRow
               artifact={artifact}
               commentCount={commentCount}
+              description={description}
               key={artifact.id}
               onClick={() => onSelect(artifact.id, artifact.currentVersionId)}
               pinned={pinned}
@@ -210,10 +211,11 @@ function ActiveCriteria({catalog}: {readonly catalog: ArtifactCatalog}) {
 }
 
 function CatalogRow({
-  artifact, commentCount, pinned = false, selected, onClick, versionCount,
+  artifact, commentCount, description = null, pinned = false, selected, onClick, versionCount,
 }: {
   readonly artifact: ArtifactDetails["artifact"];
   readonly commentCount: number | null;
+  readonly description?: string | null;
   readonly onClick: () => void;
   readonly pinned?: boolean;
   readonly selected: boolean;
@@ -233,7 +235,7 @@ function CatalogRow({
       data-selected={selected}
       data-result={commentCount === null ? undefined : true}
       onClick={onClick}
-      title={artifact.name}
+      title={description === null ? artifact.name : `${artifact.name}\n${description}`}
       type="button"
     >
       <span className="as-artifact-card__title-row">

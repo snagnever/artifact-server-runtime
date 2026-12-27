@@ -1,0 +1,7 @@
+/** Add the description that the entry page of a version declares. Every database uses it. */
+export const pageDescriptionStatement =
+  "ALTER TABLE versions ADD COLUMN description TEXT";
+
+/** The same text in the form that the search compares. */
+export const pageSearchDescriptionStatement =
+  "ALTER TABLE versions ADD COLUMN search_description TEXT";

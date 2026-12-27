@@ -5991,3 +5991,17 @@ requirements:
     proof_gap: RTM-031-B passes in Chromium against a local server, and the storage contract passes on SQLite, D1, and Postgres. Other browsers and live deployments have no evidence.
     depends_on: [RTM-028]
     evidence: []
+
+  - id: RTM-032
+    kind: behavior
+    behavior: The list of artifacts returns the description that the entry page of the current version declares, and the search finds it.
+    owner: artifact-runtime
+    source: {file: artifact-page-behavior-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: RTM-032-B, description: "MCP and HTTP find an artifact by a part of its description without regard to case, and the result follows a new version and a restored version."}
+      failure: {id: RTM-032-F, description: "A Markdown document, a page without a description, and a tag in a comment, a script, or a template give no description. A long description is cut, and a text with many open tags is read in a short time."}
+    deployments: *all
+    status: implementing
+    proof_gap: RTM-032-B and RTM-032-F pass against a local server, and the storage contract passes on SQLite, D1, and Postgres. Live deployments have no evidence.
+    depends_on: [AGT-006]
+    evidence: []

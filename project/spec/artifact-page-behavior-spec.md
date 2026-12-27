@@ -1,6 +1,6 @@
 # Page behavior in Review
 
-**Status:** The new version of an open page (`RTM-028`), the functions of the browser (`RTM-029`), the name of a view (`RTM-030`), and the errors of a page (`RTM-031`) are implemented.
+**Status:** The new version of an open page (`RTM-028`), the functions of the browser (`RTM-029`), the name of a view (`RTM-030`), the errors of a page (`RTM-031`), and the description of a page (`RTM-032`) are implemented.
 **Owner:** Artifact runtime
 **Companion documents:** [Artifact Review mode](./artifact-review-mode-spec.md), [Artifact runtime data](./artifact-runtime-spec.md), [Runtime services](./artifact-runtime-services-spec.md), [Conformance ledger](./conformance.yml)
 
@@ -91,6 +91,21 @@ Rules:
 
 `PUT /api/v1/artifacts/:artifactId/page-report` stores a report. A version that is not the current one changes nothing, and the response is `{"saved": false}`.
 
+## The description of a page
+
+A person asks for a page by its subject, and the name often does not contain it. The entry page of a version can declare a description:
+
+```html
+<meta name="description" content="Costs of the office network, by month">
+```
+
+- The server reads the first 64 KiB of an HTML entry file when it stores a version. Each publication uses the same operation: files, text, an upload, a template, a linked file, and a page that publishes.
+- The first `meta` element with this name counts. A comment, a script, a style, and a template do not count.
+- The description is one line of plain text with a maximum of 300 characters. The server cuts a longer one.
+- The description belongs to the version, so a restored version has its own description again.
+- `artifact_list` and `GET /api/v1/artifacts` return `description`. Their search, and the search of the library in Review, find a part of it without regard to case. The access rules of the list do not change.
+- A Markdown document has no description. A version from before this function has none, and no migration reads the old files.
+
 ## Conformance
 
 | ID | Contract |
@@ -99,3 +114,4 @@ Rules:
 | `RTM-029` | Give a page browser storage, the `submit` event, and the copy function without more permissions. |
 | `RTM-030` | Give the `#name` of the address to the page, and follow its changes. |
 | `RTM-031` | Give the errors of the page to the owner and the agent. |
+| `RTM-032` | Return and search the description that a page declares. |

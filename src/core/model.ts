@@ -157,6 +157,8 @@ export interface ArtifactActionRecord {
 /** One active artifact with exact aggregate data needed by list surfaces. */
 export interface ArtifactListItem extends ArtifactRecord {
   readonly commentCount: number;
+  /** The description that the current version declares, or null. */
+  readonly description: string | null;
   /** The folder of the artifact, or null. */
   readonly folderId: string | null;
   /** Whether the reader pinned the artifact. */

@@ -153,6 +153,8 @@ export interface CommitNewArtifact {
   readonly artifactId: string;
   readonly contentToken: string;
   readonly createdAt: string;
+  /** The description that the entry page declares, or null. */
+  readonly description?: string | null;
   readonly idempotencyKey: string;
   readonly inputDigest: string;
   readonly manifest: CanonicalManifest;
@@ -171,6 +173,8 @@ export interface CommitArtifactVersion {
   readonly artifactId: string;
   readonly contentToken: string;
   readonly createdAt: string;
+  /** The description that the entry page declares, or null. */
+  readonly description?: string | null;
   readonly expectedCurrentVersionId: string;
   readonly idempotencyKey: string;
   readonly inputDigest: string;

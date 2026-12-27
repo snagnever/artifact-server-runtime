@@ -1179,7 +1179,7 @@ export function createArtifactMcpServer(
     {
       title: "List artifacts",
       description:
-        "Find artifacts visible to the caller, newest first. Each result has its folderId and your pinned state. query finds a part of the name or a complete tag, without regard to case, and does not search the content. browserUrl is its link. tag, folderId, and pinned filter the list, and all filters apply together. To continue, send nextCursor as cursor with the same filters.",
+        "Find artifacts visible to the caller, newest first. Each result has its folderId and your pinned state. query finds a part of the name, a part of the description, or a complete tag, without regard to case, and does not search the content. The page declares its description in <meta name=\"description\" content=\"...\">. browserUrl is its link. tag, folderId, and pinned filter the list, and all filters apply together. To continue, send nextCursor as cursor with the same filters.",
       inputSchema: z.object({
         cursor: z.string().max(1_024).nullable().default(null),
         folderId: folderIdSchema.nullable().default(null).describe(
@@ -1199,6 +1199,7 @@ export function createArtifactMcpServer(
           browserUrl: z.url(),
           createdAt: z.string(),
           currentVersionId: z.string(),
+          description: z.string().nullable(),
           folderId: z.string().nullable(),
           id: z.string(),
           name: z.string(),
@@ -1233,6 +1234,7 @@ export function createArtifactMcpServer(
           browserUrl: artifactBrowserUrl(applicationUrl, artifact.id),
           createdAt: artifact.createdAt,
           currentVersionId: artifact.currentVersionId,
+          description: artifact.description,
           folderId: artifact.folderId,
           id: artifact.id,
           name: artifact.name,
