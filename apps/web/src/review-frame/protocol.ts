@@ -89,6 +89,9 @@ const selectionSchema = z.object({
 
 export type ReviewSelection = z.infer<typeof selectionSchema>;
 
+/** The `#name` of an address with its first character, or an empty text. */
+export const fragmentSchema = z.string().max(2_000).regex(/^(?:#\S*)?$/u);
+
 /** One control of a page that the person changed. */
 const typedFieldSchema = z.object({
   /** Whether a check box or a radio button is selected. */
@@ -119,6 +122,8 @@ export const hostMessageSchema = z.discriminatedUnion("type", [
     /** The page can connect to the documents of its artifact. */
     connectsData: z.boolean().optional(),
     entryPath: z.string(),
+    /** The `#name` that the page opens with. */
+    fragment: fragmentSchema.optional(),
     html: z.string(),
     isLight: z.boolean(),
     /** The frame relays the link clicks of this document. */
@@ -151,6 +156,11 @@ export const hostMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("as-review-focus"),
     v: versionSchema,
   }),
+  z.object({
+    fragment: fragmentSchema,
+    type: z.literal("as-review-set-fragment"),
+    v: versionSchema,
+  }).strict(),
   z.object({
     /** Carries the port that receives the fields as its transferred object. */
     type: z.literal("as-review-read-fields"),
@@ -234,6 +244,11 @@ export const frameMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("as-review-open-link"),
     v: versionSchema,
   }),
+  z.object({
+    fragment: fragmentSchema,
+    type: z.literal("as-review-fragment"),
+    v: versionSchema,
+  }).strict(),
 ]);
 
 export type FrameMessage = z.infer<typeof frameMessageSchema>;

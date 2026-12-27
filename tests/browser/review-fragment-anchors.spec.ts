@@ -169,10 +169,13 @@ test.describe("Review fragment links", () => {
       await expect(review.locator("iframe")).toHaveAttribute("sandbox", "allow-scripts");
       expect(await preview.locator("base").getAttribute("href")).toBe(contentBase);
       expect(navigations.length).toBeGreaterThan(0);
-      expect(navigations.filter((url) => !url.startsWith("about:srcdoc#"))).toEqual([]);
+      // The address of Review changes only its name, and no document loads.
+      expect(navigations.filter((url) =>
+        !url.startsWith("about:srcdoc#") && url.split("#", 1)[0] !== reviewUrl
+      )).toEqual([]);
       expect(documentRequests).toEqual([]);
       expect(browserErrors).toEqual([]);
-      expect(fixture.page.url()).toBe(reviewUrl);
+      expect(fixture.page.url()).toBe(`${reviewUrl}#/settings`);
     } finally {
       await stopBrowserFixture(fixture);
     }

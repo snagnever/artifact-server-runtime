@@ -30,6 +30,8 @@ interface ReviewShareControlProps {
   readonly details: ArtifactDetails | null;
   /** The window of an installed artifact does not offer itself again. */
   readonly inApplication: boolean;
+  /** The `#name` of the open page. */
+  readonly fragment: string;
   readonly initialMode: ReviewMode | null;
   readonly onArtifactChanged: (artifact: ArtifactDetails["artifact"]) => void;
   readonly onRefresh: () => Promise<void>;
@@ -44,7 +46,7 @@ interface ReviewShareControlProps {
 
 /** Both headers offer the same Review link of the current version, latest release and raw entry URLs. */
 export function ReviewShareControl({
-  accessConcealed, canManageAccess, concealed, details, inApplication, initialMode, onArtifactChanged, onRefresh,
+  accessConcealed, canManageAccess, concealed, details, fragment, inApplication, initialMode, onArtifactChanged, onRefresh,
   onRequestOpened, principal, request, selectedPath, selectedVersion, supportsMode, triggerClassName,
 }: ReviewShareControlProps) {
   const [open, setOpen] = useState(false);
@@ -91,14 +93,18 @@ export function ReviewShareControl({
   const release = details?.current;
   const path = pathIn(selectedVersion, selectedPath);
   const exactLink = selectedVersion === null ? "" : exactReviewLink(
-    selectedVersion.links.review, selectedVersion.version.id, {mode, path},
+    selectedVersion.links.review, selectedVersion.version.id, {fragment, mode, path},
   );
   // The current release can lack the open file. The link then opens its entry.
   const releasePath = pathIn(release ?? null, selectedPath);
   const currentPath = releasePath === release?.manifest.entryPath ? null : releasePath;
   const reviewLink = selectedVersion === null
     ? ""
-    : currentReviewLink(selectedVersion.links.review, {mode, path: currentPath});
+    : currentReviewLink(selectedVersion.links.review, {
+      fragment: releasePath === selectedPath ? fragment : "",
+      mode,
+      path: currentPath,
+    });
   const isPublic = details?.artifact.accessSetting === "public_link";
   const restricted = details?.artifact.accessSetting === "restricted";
   const isCurrent = selectedVersion?.version.id === release?.version.id;

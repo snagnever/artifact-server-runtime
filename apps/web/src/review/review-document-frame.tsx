@@ -73,6 +73,12 @@ export interface PageDataBinding {
   readonly onConnect: (port: MessagePort) => void;
 }
 
+/** Keeps the `#name` of the page and of the address of Review the same. */
+export interface PageFragment {
+  readonly onChange: (fragment: string) => void;
+  readonly value: string;
+}
+
 /** Keeps what the person typed when a new version of this page opens. */
 export interface TypedFieldsBinding {
   readonly artifactId: string;
@@ -102,6 +108,7 @@ export async function versionLeaseBase(
  */
 export function ReviewDocumentFrame({
   bindings,
+  fragment = null,
   linkRelay = false,
   onOpenLink,
   pageData = null,
@@ -111,6 +118,7 @@ export function ReviewDocumentFrame({
   typedFields = null,
 }: {
   readonly bindings: ReviewFrameBindings;
+  readonly fragment?: PageFragment | null;
   readonly linkRelay?: boolean;
   readonly onOpenLink?: (link: ReviewLink) => void;
   readonly pageData?: PageDataBinding | null;
@@ -134,6 +142,7 @@ export function ReviewDocumentFrame({
   const [frameReady, setFrameReady] = useState(false);
   const frameRef = useRef<HTMLIFrameElement | null>(null);
   const initialisedRef = useRef(false);
+  const pageFragmentRef = useRef("");
   const active = annotateModeActive && !suspended;
   const entryPath = previewDocument?.entryPath ?? null;
 
@@ -178,6 +187,11 @@ export function ReviewDocumentFrame({
         onUnanchoredChange(message.threadIds);
         return;
       }
+      if (message.type === "as-review-fragment") {
+        pageFragmentRef.current = message.fragment;
+        fragment?.onChange(message.fragment);
+        return;
+      }
       if (message.type === "as-review-open-link") {
         if (linkRelay && !suspended) onOpenLink?.(message.link);
         return;
@@ -201,6 +215,7 @@ export function ReviewDocumentFrame({
   }, [
     annotations,
     entryPath,
+    fragment,
     linkRelay,
     onAnnotateModeChange,
     onOpenLink,
@@ -216,12 +231,14 @@ export function ReviewDocumentFrame({
   useEffect(() => {
     if (!frameReady || previewDocument === null || initialisedRef.current) return;
     initialisedRef.current = true;
+    pageFragmentRef.current = fragment?.value ?? "";
     postToFrame({
       annotateModeActive: active,
       annotations: [...annotations],
       baseHref: previewDocument.baseHref,
       connectsData: pageData !== null,
       entryPath: previewDocument.entryPath,
+      fragment: pageFragmentRef.current,
       html: previewDocument.html,
       isLight,
       linkRelay,
@@ -237,7 +254,20 @@ export function ReviewDocumentFrame({
     if (selectedThreadId !== null) {
       postToFrame({threadId: selectedThreadId, type: "as-review-focus", v: reviewProtocolVersion});
     }
-  }, [active, annotations, frameReady, isLight, linkRelay, pageData, postToFrame, previewDocument, readOnly, selectedThreadId, typedFields]);
+  }, [active, annotations, fragment, frameReady, isLight, linkRelay, pageData, postToFrame, previewDocument, readOnly, selectedThreadId, typedFields]);
+
+  // The person can change the name in the address of Review.
+  const wantedFragment = fragment?.value ?? null;
+  useEffect(() => {
+    if (!initialisedRef.current || wantedFragment === null) return;
+    if (wantedFragment === pageFragmentRef.current) return;
+    pageFragmentRef.current = wantedFragment;
+    postToFrame({
+      fragment: wantedFragment,
+      type: "as-review-set-fragment",
+      v: reviewProtocolVersion,
+    });
+  }, [postToFrame, wantedFragment]);
 
   useEffect(() => {
     if (!initialisedRef.current) return;

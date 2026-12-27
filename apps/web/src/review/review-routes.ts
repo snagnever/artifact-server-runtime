@@ -92,7 +92,8 @@ export function readReviewLocation(query = window.location.search): ReviewLocati
   };
 }
 
-export function reviewHref(location: ReviewLocation): string {
+/** Build one Review address, with the `#name` of the page if it has one. */
+export function reviewHref(location: ReviewLocation, fragment = ""): string {
   const search = new URLSearchParams();
   if (location.projectId !== null && location.projectId !== "") {
     search.set("project", location.projectId);
@@ -102,10 +103,12 @@ export function reviewHref(location: ReviewLocation): string {
   if (location.versionId !== null) search.set("version", location.versionId);
   if (location.path !== null) search.set("path", location.path);
   if (location.view !== null) search.set("view", location.view);
-  return search.size === 0 ? "/review" : `/review?${search}`;
+  return `${search.size === 0 ? "/review" : `/review?${search}`}${fragment}`;
 }
 
 interface SharedLinkOptions {
+  /** The `#name` of the open page, or an empty text. */
+  readonly fragment: string;
   readonly mode: ReviewMode | null;
   /** A file other than the entry file, or null. */
   readonly path: string | null;
@@ -125,13 +128,14 @@ export function exactReviewLink(reviewLink: string, versionId: string, options: 
   return address.toString();
 }
 
-function sharedLink(reviewLink: string, {mode, path}: SharedLinkOptions): URL {
+function sharedLink(reviewLink: string, {fragment, mode, path}: SharedLinkOptions): URL {
   const address = new URL(reviewLink);
   address.searchParams.set("view", "focus");
   if (path === null) address.searchParams.delete("path");
   else address.searchParams.set("path", path);
   if (mode === null) address.searchParams.delete("mode");
   else address.searchParams.set("mode", mode);
+  address.hash = fragment;
   return address;
 }
 
@@ -178,10 +182,11 @@ export function reviewDestination(principalId: string, projects: readonly Projec
     if (stored === null) return home;
     const saved = reviewReturn.parse(JSON.parse(stored));
     if (saved.principalId !== principalId) return home;
-    const location = readReviewLocation(new URL(saved.href, window.location.origin).search);
+    const {hash, search} = new URL(saved.href, window.location.origin);
+    const location = readReviewLocation(search);
     const project = projects.find(({id}) => id === location.projectId);
     // Accept only exact URLs Review itself can construct.
-    const href = reviewHref(location);
+    const href = reviewHref(location, hash);
     if (project === undefined || href !== saved.href) return home;
     const context = saved.number === null || saved.file === null
       ? project.name

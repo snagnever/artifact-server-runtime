@@ -15,6 +15,7 @@ import {
   TerminalPreviewState,
   versionLeaseBase,
   type PageDataBinding,
+  type PageFragment,
   type PreviewActions,
   type PreviewDocument,
   type PreviewEntry,
@@ -36,6 +37,7 @@ export function ReviewPreview({
   annotations,
   artifactId,
   artifactName,
+  fragment,
   isLight,
   markdownSourceView,
   onAnnotateModeChange,
@@ -59,6 +61,7 @@ export function ReviewPreview({
 }: ReviewFrameBindings & {
   readonly artifactId: string;
   readonly artifactName: string;
+  readonly fragment: PageFragment;
   readonly markdownSourceView: boolean;
   readonly onMarkdownSourceViewChange: (sourceView: boolean) => void;
   readonly onOpenRawArtifact: () => void;
@@ -126,6 +129,7 @@ export function ReviewPreview({
         artifactId={artifactId}
         bindings={bindings}
         entry={entry}
+        fragment={fragment}
         key={pageData.asMember ? `${identity} as member` : identity}
         pageActions={pageActions}
         pageData={pageData}
@@ -191,6 +195,7 @@ function HtmlPreview({
   artifactId,
   bindings,
   entry,
+  fragment,
   pageActions,
   pageData,
   projectId,
@@ -201,6 +206,7 @@ function HtmlPreview({
   readonly artifactId: string;
   readonly bindings: ReviewFrameBindings;
   readonly entry: PreviewEntry;
+  readonly fragment: PageFragment;
   readonly pageActions: PageActions;
   readonly pageData: PageDataSession;
   readonly projectId: string;
@@ -296,6 +302,7 @@ function HtmlPreview({
       {pageActions.motionActive ? <MotionNotice motion={pageActions.motion} /> : null}
       <ReviewDocumentFrame
         bindings={bindings}
+        fragment={fragment}
         linkRelay
         onOpenLink={openLink}
         pageData={binding}
