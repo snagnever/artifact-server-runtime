@@ -23,6 +23,7 @@ import type {ArtifactRuntime, RuntimeAccess} from "@/api/client";
 import {plural, type PlainMessage, t} from "@/language/language";
 import type {DeviceUse} from "@/page-runtime/protocol";
 import {errorText} from "@/lib/presentation";
+import {AcceptButton} from "./accept-button.tsx";
 import {InspectorSection} from "./inspector-section.tsx";
 import type {PageDataSession} from "./use-page-data.ts";
 
@@ -403,14 +404,12 @@ function PageDataQuestion({declaration, runtime, session}: {
       ) : null}
       {error === null ? null : <p className="as-inspector-error" role="alert">{errorText(error)}</p>}
       <div className="as-page-data__actions">
-        <button
-          className="as-button as-button--primary"
+        <AcceptButton
           disabled={pending}
           onClick={() => void answer(true, asksEmail && shareEmail)}
-          type="button"
         >
           {t("Allow")}
-        </button>
+        </AcceptButton>
         <button
           className="as-button"
           disabled={pending}

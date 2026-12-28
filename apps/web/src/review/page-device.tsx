@@ -9,6 +9,7 @@ import {
   type PageErrorCode,
 } from "@/page-runtime/protocol";
 
+import {AcceptButton} from "./accept-button.tsx";
 import {type PageMotion, requestMotionPermission} from "./page-motion.ts";
 import {speechRecognition, type SpeechRecognizer} from "./speech-recognition.ts";
 
@@ -205,23 +206,22 @@ function PhotoQuestion({answer}: {readonly answer: Answer}) {
         {phase === "live" ? <Action onClick={take} primary>{t("Take photo")}</Action> : null}
         {phase === "taken" ? (
           <>
-            <Action
+            <AcceptButton
               disabled={photo === null}
               onClick={() => {
                 if (photo === null) return;
                 answer(photo.size > maximumPhotoBytes ? {code: "too_large"} : {result: photo});
               }}
-              primary
             >
               {t("Use photo")}
-            </Action>
+            </AcceptButton>
             <Action onClick={() => void start()}>{t("Take again")}</Action>
           </>
         ) : null}
         {phase === "ask" || phase === "opening" ? (
-          <Action disabled={phase === "opening"} onClick={() => void start()} primary>
+          <AcceptButton disabled={phase === "opening"} onClick={() => void start()}>
             {t("Open camera")}
-          </Action>
+          </AcceptButton>
         ) : null}
         <Cancel answer={answer} />
       </div>
@@ -310,16 +310,16 @@ function RecordingQuestion({answer, maximumSeconds}: {
         ) : null}
         {recording === null ? null : (
           <>
-            <Action onClick={() => answer({result: recording.content})} primary>
+            <AcceptButton onClick={() => answer({result: recording.content})}>
               {t("Use recording")}
-            </Action>
+            </AcceptButton>
             <Action onClick={() => void start()}>{t("Record again")}</Action>
           </>
         )}
         {phase === "ask" || phase === "opening" ? (
-          <Action disabled={phase === "opening"} onClick={() => void start()} primary>
+          <AcceptButton disabled={phase === "opening"} onClick={() => void start()}>
             {t("Record")}
-          </Action>
+          </AcceptButton>
         ) : null}
         <Cancel answer={answer} />
       </div>
@@ -373,12 +373,13 @@ function SpeechQuestion({answer, language}: {
           <Action onClick={() => recognizer.current?.stop()} primary>{t("Stop")}</Action>
         ) : null}
         {listening || text === "" ? null : (
-          <Action onClick={() => answer({result: {text}})} primary>{t("Use text")}</Action>
+          <AcceptButton onClick={() => answer({result: {text}})}>{t("Use text")}</AcceptButton>
         )}
-        {listening ? null : (
-          <Action onClick={start} primary={text === ""}>
-            {text === "" ? t("Listen") : t("Listen again")}
-          </Action>
+        {listening || text !== "" ? null : (
+          <AcceptButton onClick={start}>{t("Listen")}</AcceptButton>
+        )}
+        {listening || text === "" ? null : (
+          <Action onClick={start}>{t("Listen again")}</Action>
         )}
         <Cancel answer={answer} />
       </div>
@@ -405,7 +406,7 @@ function MotionQuestion({answer}: {readonly answer: Answer}) {
       <h2>{t("Give the movement of this device to this page?")}</h2>
       <p>{t("The page gets the movement and the direction of the device until you stop it.")}</p>
       <div className="as-page-data__actions">
-        <Action onClick={() => void allow()} primary>{t("Allow movement")}</Action>
+        <AcceptButton onClick={() => void allow()}>{t("Allow movement")}</AcceptButton>
         <Cancel answer={answer} />
       </div>
     </>
@@ -436,7 +437,7 @@ function PermissionQuestion({answer, names}: {
         })}
       </p>
       <div className="as-page-data__actions">
-        <Action disabled={asking} onClick={() => void ask()} primary>{t("Continue")}</Action>
+        <AcceptButton disabled={asking} onClick={() => void ask()}>{t("Continue")}</AcceptButton>
         <Cancel answer={answer} />
       </div>
     </>

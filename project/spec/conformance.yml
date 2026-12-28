@@ -6243,3 +6243,17 @@ requirements:
     proof_gap: RTM-037-B and RTM-037-F pass on a local installation with SQLite, over HTTP and MCP. Live deployments have no evidence.
     depends_on: [RTM-017]
     evidence: []
+
+  - id: RTM-038
+    kind: behavior
+    behavior: A person accepts what a page asks for only after the question stays in its place, and an agent gets only the text that the person can see.
+    owner: artifact-runtime
+    source: {file: artifact-runtime-capabilities-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: RTM-038-B, description: "The confirmation of a question shows each invisible character as its code and an emoji as an emoji, and the agent gets the same text without the invisible characters."}
+      failure: {id: RTM-038-F, description: "A click directly after the consent request or a confirmation appears or moves accepts nothing, and an early key or a key that the person holds down posts no comment."}
+    deployments: *all
+    status: implementing
+    proof_gap: RTM-038-B and RTM-038-F pass in Chromium against a local server. Other browsers and live deployments have no evidence.
+    depends_on: [RTM-013, RTM-018, RTM-020]
+    evidence: []
