@@ -1,0 +1,15 @@
+{
+  "name": "@artifact-server/railway",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "apply": "railway config apply",
+    "check": "tsc --noEmit --strict --module nodenext --target es2023 --types node --skipLibCheck .railway/railway.ts",
+    "plan": "railway config plan"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "railway": "3.26.0",
+    "typescript": "5.9.3"
+  }
+}
