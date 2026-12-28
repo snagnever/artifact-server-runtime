@@ -1,5 +1,6 @@
 import {t} from "@/language/language";
 import {formatBytes} from "@/lib/presentation";
+import {watchSettled} from "@/lib/settled";
 import type {ConfirmationAnswer} from "@/page-runtime/confirmations";
 import type {OfferedDownload} from "@/page-runtime/downloads";
 
@@ -17,10 +18,15 @@ export function downloadQuestion(
   const name = document.createElement("strong");
   name.textContent = file.name;
   details.append(name, ` ${file.mediaType}, ${formatBytes(file.content.size)}`);
+  const save = button(t("Save file"), () => answer({result: null}));
+  save.disabled = true;
+  watchSettled(save, (settled) => {
+    save.disabled = !settled;
+  });
   section.append(
     title,
     details,
-    button(t("Save file"), () => answer({result: null})),
+    save,
     button(t("Don’t save"), () => answer({code: "declined"})),
   );
   return section;

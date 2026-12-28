@@ -40,6 +40,7 @@ import {
 import {ArtifactTemplateService} from "../application/artifact-template.js";
 import {ArtifactStatisticsService} from "../application/artifact-statistics.js";
 import {PageReportService} from "../application/page-reports.js";
+import {withoutHiddenText} from "../core/hidden-text.js";
 import {pageErrorKinds} from "../core/page-report.js";
 import {ArtifactRuntimeService} from "../application/artifact-runtime.js";
 import {
@@ -209,7 +210,6 @@ import {capabilityGuide, capabilityGuideSchema} from "./page-capability-guide.js
 import {pageTestGuide, pageTestGuideSchema} from "./page-test-guide.js";
 import {
   renderBundleMessage,
-  sanitizeBundleText,
   type BundleItem,
   type RenderableBundle,
 } from "./dispatch-bundle-message.js";
@@ -2998,7 +2998,7 @@ export function createArtifactMcpServer(
               notice: pageNotice(content),
               projectId: dispatch.projectId,
               senderDisplayName: dispatch.sender.displayName,
-              text: sanitizeBundleText(content.text),
+              text: withoutHiddenText(content.text),
               versionId: content.versionId,
             };
             return {
@@ -3009,7 +3009,7 @@ export function createArtifactMcpServer(
                   kind: content.kind,
                   schema: content.schemaJson === null
                     ? null
-                    : answerSchemaSchema.parse(JSON.parse(content.schemaJson)),
+                    : answerSchemaSchema.parse(JSON.parse(withoutHiddenText(content.schemaJson))),
                 }
                 : {...claimed, kind: content.kind},
               inbox: null,

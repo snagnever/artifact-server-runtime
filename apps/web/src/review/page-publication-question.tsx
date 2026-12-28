@@ -6,6 +6,8 @@ import {visibleText} from "@/lib/visible-text";
 import type {ConfirmationAnswer} from "@/page-runtime/confirmations";
 import type {FileChange, ProposedPublication} from "@/page-runtime/publication";
 
+import {AcceptButton} from "./accept-button.tsx";
+
 const contextLines = 3;
 
 const changeNames = {
@@ -43,14 +45,9 @@ export function PublicationQuestion({answer, publication}: {
         ? <p className="as-inspector-error" role="alert">{t("The version could not be published. Try again.")}</p>
         : null}
       <div className="as-page-data__actions">
-        <button
-          className="as-button as-button--primary"
-          disabled={status === "publishing"}
-          onClick={() => void accept()}
-          type="button"
-        >
+        <AcceptButton disabled={status === "publishing"} onClick={() => void accept()}>
           {status === "publishing" ? t("Publishing…") : t("Publish version")}
-        </button>
+        </AcceptButton>
         <button
           className="as-button"
           disabled={status === "publishing"}

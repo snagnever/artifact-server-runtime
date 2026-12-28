@@ -30,6 +30,8 @@ export type ConfirmationAnswer =
 /** A question that waits for the person. */
 export interface OpenConfirmation {
   readonly answer: (answer: ConfirmationAnswer) => void;
+  /** A new number for each question, so that two equal ones are not the same. */
+  readonly id: number;
   readonly question: PageQuestion;
 }
 
@@ -42,6 +44,7 @@ const maximumRefusals = 3;
  */
 export class PageConfirmations {
   #close: (() => void) | null = null;
+  #lastId = 0;
   readonly #refusals = new Map<string, number>();
   readonly #show: (open: OpenConfirmation | null) => void;
 
@@ -65,7 +68,8 @@ export class PageConfirmations {
     const answer = await new Promise<ConfirmationAnswer>((resolve) => {
       // The preview closed, so the person gave no answer.
       this.#close = () => resolve({code: "unavailable"});
-      this.#show({answer: resolve, question});
+      this.#lastId += 1;
+      this.#show({answer: resolve, id: this.#lastId, question});
     });
     this.#close = null;
     this.#show(null);

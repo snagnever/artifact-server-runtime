@@ -121,6 +121,24 @@ describe("questions of a page to an agent", () => {
   const inboxProblem = async (actor: KeyActor, call: Parameters<typeof client.mcp>[2]) =>
     JSON.stringify(await client.mcp(actor, "dispatch_inbox", call));
 
+  test("RTM-038: the text and the schema of a question reach the agent without invisible characters", async () => {
+    await accept(page);
+    const {agent} = await inbox(ben, {operation: "list"});
+    const hidden = "\u00AD\u2063\u{E0041}";
+    const sent = await ask(page, {
+      agentId: agent.id,
+      schema: {...schema, description: `A price${hidden}`},
+      text: `${text}${hidden} 👩‍🔬`,
+    });
+    expect(sent.status).toBe(201);
+    const {claimed} = await inbox(ben, {operation: "claim"});
+    expect(claimed).toMatchObject({
+      schema: {...schema, description: "A price"},
+      text: `${text} 👩‍🔬`,
+    });
+    expect(JSON.stringify(claimed)).not.toMatch(/[\u00AD\u2063\u{E0041}]/u);
+  });
+
   test("RTM-022: the agent of a person answers with text or JSON, a repeated request sends no second question, and the person can cancel", async () => {
     await accept(page);
     const {agent} = await inbox(ben, {operation: "list"});

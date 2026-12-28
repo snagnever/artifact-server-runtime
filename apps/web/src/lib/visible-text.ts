@@ -1,11 +1,12 @@
-// These characters change the order of the text on the screen, so the person
-// could read another text than the one that the page sent.
-const directionMarks = /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/gu;
+import {replaceHiddenText} from "../../../../src/core/hidden-text.js";
 
-/** Show each character that changes the direction of the text as its code. */
+/**
+ * Show each character that a person cannot see, or that changes the direction
+ * of the text, as its code. The person then reads all of the text.
+ */
 export function visibleText(text: string): string {
-  return text.replaceAll(
-    directionMarks,
-    (mark) => `\\u{${(mark.codePointAt(0) ?? 0).toString(16)}}`,
+  return replaceHiddenText(
+    text,
+    (character) => `\\u{${(character.codePointAt(0) ?? 0).toString(16)}}`,
   );
 }

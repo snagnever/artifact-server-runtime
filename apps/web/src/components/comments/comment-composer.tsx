@@ -23,6 +23,7 @@ export function CommentComposer({
   onCancel,
   onDiscardDraft,
   onSubmit,
+  submitDisabled = false,
   submitLabel,
 }: {
   readonly autoFocus?: boolean;
@@ -38,6 +39,8 @@ export function CommentComposer({
   readonly onCancel: (() => void) | null;
   readonly onDiscardDraft?: () => void;
   readonly onSubmit: (body: string, idempotencyKey: string) => Promise<boolean>;
+  /** The text can change, but a click or a key does not post it yet. */
+  readonly submitDisabled?: boolean;
   readonly submitLabel: string;
 }) {
   const [body, setBody] = useState(initialBody);
@@ -47,7 +50,7 @@ export function CommentComposer({
   const tooLong = trimmed.length > maximumCharacters;
 
   const submit = async () => {
-    if (pending || trimmed === "" || tooLong) return;
+    if (pending || submitDisabled || trimmed === "" || tooLong) return;
     if (attempt.current?.body !== trimmed) {
       attempt.current = {body: trimmed, key: crypto.randomUUID()};
     }
@@ -108,7 +111,8 @@ export function CommentComposer({
           if (event.nativeEvent.isComposing || pending) return;
           if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
             event.preventDefault();
-            void submit();
+            // A key that the person holds down is not a new decision.
+            if (!event.repeat) void submit();
           }
           if (event.key === "Escape" && onCancel !== null) {
             event.preventDefault();
@@ -132,7 +136,7 @@ export function CommentComposer({
       <div className="as-comment-composer__actions flex flex-wrap gap-2">
         <Button
           aria-keyshortcuts="Control+Enter Meta+Enter"
-          disabled={pending || trimmed === "" || tooLong}
+          disabled={pending || submitDisabled || trimmed === "" || tooLong}
           title={t("Post with Control or Command + Enter")}
           onClick={() => void submit()}
           size="xs"
