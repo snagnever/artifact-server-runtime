@@ -3196,6 +3196,20 @@ requirements:
     depends_on: [ADM-015, CMT-015]
     evidence: []
 
+  - id: ADM-017
+    kind: behavior
+    behavior: Help shows the credit of the original project and the license of each library and font that a browser receives, from a list that each build writes, and the same texts are available without a session.
+    owner: web-application
+    source: {file: single-application-administration-spec.md, anchor: open-source-licenses}
+    acceptance:
+      behavior: {id: ADM-017-B, description: "Open Help and then Open source licenses, observe the link and the copyright of Artifact Server, open the complete license of a library, of Mermaid, and of a font, and read all the texts at /licenses.txt without a session."}
+      failure: {id: ADM-017-F, description: "When the list does not load, the screen keeps the credit of the original project, shows an error, and shows the list after Try again; and a build stops when a package has no license name or no license file."}
+    deployments: *all
+    status: implementing
+    proof_gap: Local Chromium tests prove the screen, its error, and the public text, and each local build proves the complete list. Durable evidence and team-deployment runs remain unrecorded.
+    depends_on: [ADM-011]
+    evidence: []
+
   - id: DSP-001
     kind: behavior
     behavior: An agent registers itself with one upsert on its connection key within its own principal, listing derives whether it is connected from its claim polling, and a stale agent row is removed without touching dispatch history.

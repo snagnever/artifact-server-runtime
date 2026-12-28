@@ -2,6 +2,8 @@ import {readFile} from "node:fs/promises";
 
 import type {Plugin} from "vite";
 
+import type {BundledFiles} from "./open-source-licenses-plugin.ts";
+
 /** The directory of the build that the server reads for `/.artifactserver/fonts/`. */
 const outputDirectory = "page-fonts";
 
@@ -63,9 +65,10 @@ async function readLicenses(): Promise<string> {
 }
 
 /** Put the fonts that each page can use, and one stylesheet for them, in the build. */
-export function pageFontsPlugin(): Plugin {
+export function pageFontsPlugin(bundledFiles: BundledFiles): Plugin {
   return {
     async generateBundle() {
+      for (const {name} of families) bundledFiles.addPackage(name);
       const fonts = await Promise.all(families.flatMap(({name, stylesheets}) =>
         stylesheets.map((stylesheet) => readStylesheet(name, stylesheet))));
       const files = [

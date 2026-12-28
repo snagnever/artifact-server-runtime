@@ -3,14 +3,19 @@ import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin, type ProxyOptions } from "vite";
 
 import {diagramSandboxPlugin} from "./diagram-sandbox-plugin.ts";
+import {
+  BundledFiles,
+  licenseBanner,
+  openSourceLicensesPlugin,
+} from "./open-source-licenses-plugin.ts";
 import {pageFontsPlugin} from "./page-fonts-plugin.ts";
 import {pageRuntimePlugin} from "./page-runtime-plugin.ts";
+
+const bundledFiles = new BundledFiles();
 
 export default defineConfig({
   build: {
     emptyOutDir: true,
-    // The licenses of the bundled packages must stay with the build.
-    license: {fileName: "licenses.md"},
     // WebKit can reuse a failed module preload even after a full reload.
     // Let import() fetch Settings itself. Keep its CSS and shared dependencies.
     modulePreload: {
@@ -31,9 +36,18 @@ export default defineConfig({
         "review-frame": new URL("./review-frame.html", import.meta.url).pathname,
         review: new URL("./review.html", import.meta.url).pathname,
       },
+      output: {postBanner: licenseBanner},
     },
   },
-  plugins: [react(), tailwindcss(), documentRoutes(), diagramSandboxPlugin(), pageRuntimePlugin(), pageFontsPlugin()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    documentRoutes(),
+    diagramSandboxPlugin(bundledFiles),
+    pageRuntimePlugin(bundledFiles),
+    pageFontsPlugin(bundledFiles),
+    openSourceLicensesPlugin(bundledFiles),
+  ],
   resolve: {
     alias: {
       "@": new URL("./src", import.meta.url).pathname,
@@ -47,6 +61,8 @@ export default defineConfig({
       "/artifacts": backendProxy(),
       "/auth": backendProxy(),
       "/health": backendProxy(),
+      "/licenses.json": backendProxy(),
+      "/licenses.txt": backendProxy(),
       "/mcp": backendProxy(),
       "/ready": backendProxy(),
     },

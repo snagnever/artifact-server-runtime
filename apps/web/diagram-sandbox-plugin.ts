@@ -3,6 +3,8 @@ import path from "node:path";
 import {build} from "esbuild";
 import type {Plugin, ResolvedConfig} from "vite";
 
+import {type BundledFiles, licenseBanner} from "./open-source-licenses-plugin.ts";
+
 const virtualModule = "virtual:markdown-diagram-sandbox";
 const resolvedModule = "\0" + virtualModule;
 const entryName = "markdown-diagram-sandbox";
@@ -22,11 +24,12 @@ interface CompiledSandbox {
   readonly files: ReadonlyMap<string, string>;
 }
 
-export function diagramSandboxPlugin(): Plugin {
+export function diagramSandboxPlugin(bundledFiles: BundledFiles): Plugin {
   let command: ResolvedConfig["command"] = "build";
   let compiled: Promise<CompiledSandbox> | undefined;
   const compile = (): Promise<CompiledSandbox> => {
     compiled ??= build({
+      banner: {js: licenseBanner},
       bundle: true,
       chunkNames: "chunk-[hash]",
       entryNames: "[name]-[hash]",
@@ -35,6 +38,7 @@ export function diagramSandboxPlugin(): Plugin {
       },
       format: "esm",
       legalComments: "none",
+      metafile: true,
       minify: true,
       outdir: "/markdown-diagram",
       platform: "browser",
@@ -42,6 +46,7 @@ export function diagramSandboxPlugin(): Plugin {
       target: "es2022",
       write: false,
     }).then((result) => {
+      bundledFiles.addFromEsbuild(result.metafile);
       const files = new Map<string, string>();
       let entry: string | undefined;
       for (const file of result.outputFiles) {

@@ -34,6 +34,10 @@ export function HelpScreen() {
               <span>{t(description)}</span>
             </li>
           ))}
+          <li>
+            <a href="/review/settings/licenses">{t("Open source licenses")}</a>
+            <span>{t("The original project, the libraries, and the fonts of this server")}</span>
+          </li>
         </ul>
       </section>
       <section aria-labelledby="help-shortcuts">

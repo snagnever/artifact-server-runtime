@@ -1184,9 +1184,20 @@ export const pt = {
   "How to review, share, and connect": "Como revisar, compartilhar e conectar",
   "Keyboard shortcuts in Review": "Atalhos do teclado no Review",
   "Learn more": "Saiba mais",
+  "Open source licenses": "Licenças de código aberto",
   "Original project": "Projeto original",
   "Source code": "Código-fonte",
   "The code of this server": "O código deste servidor",
+  "The original project, the libraries, and the fonts of this server":
+    "O projeto original, as bibliotecas e as fontes deste servidor",
+
+  // Settings licenses
+  "Artifact Lib is based on {project}, © 2026 backnotprop, available under the MIT License or the Apache License 2.0.":
+    "O Artifact Lib é baseado no {project}, © 2026 backnotprop, disponível sob a licença MIT ou a licença Apache 2.0.",
+  Fonts: "Fontes",
+  Libraries: "Bibliotecas",
+  "Loading the licenses…": "Carregando as licenças…",
+  "Open all the licenses as one text": "Abrir todas as licenças em um só texto",
 
   // Settings key issue
   "Add versions to existing artifacts.": "Adicionar versões a artefatos que já existem.",

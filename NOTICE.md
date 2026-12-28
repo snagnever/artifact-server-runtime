@@ -25,4 +25,4 @@ git log --stat d7ba3ba..HEAD
 
 - The directory [`skills/artifact-design`](./skills/artifact-design/NOTICE.md) contains text adapted from Anthropic, under the Apache License, Version 2.0.
 - The interface uses the packages `@plannotator/ui` and `@plannotator/core` of [Plannotator](https://github.com/backnotprop/plannotator), © 2025-2026 backnotprop, under the MIT License or the Apache License, Version 2.0. This repository [changes one of them](./apps/web/patches/README.md).
-- The web build contains `licenses.md`, with the licenses of the packages in the main application, and `page-fonts/licenses.txt`, with the licenses of the fonts for pages.
+- The web build contains `licenses.txt`, with the licenses of Artifact Server and of each library and font that a browser receives. The server delivers it at `/licenses.txt`, and Help > Open source licenses shows the same list. `page-fonts/licenses.txt` stays with the fonts for pages.
