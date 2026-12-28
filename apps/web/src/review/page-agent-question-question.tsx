@@ -5,6 +5,7 @@ import {visibleText} from "@/lib/visible-text";
 import type {ProposedAgentQuestion} from "@/page-runtime/agent-message";
 import type {ConfirmationAnswer} from "@/page-runtime/confirmations";
 
+import {AcceptButton} from "./accept-button.tsx";
 import {AgentField, onlyAgent} from "./page-agent-field.tsx";
 
 /** Show the complete question, and let the person select the agent that answers it. */
@@ -67,14 +68,12 @@ export function AgentQuestionQuestion({answer, question}: {
         : null}
       <div className="as-page-data__actions">
         {agents.length === 0 ? null : (
-          <button
-            className="as-button as-button--primary"
+          <AcceptButton
             disabled={agentId === "" || state === "busy"}
             onClick={() => void submit()}
-            type="button"
           >
             {t("Send question")}
-          </button>
+          </AcceptButton>
         )}
         <button
           className={agents.length === 0 ? "as-button as-button--primary" : "as-button"}

@@ -250,6 +250,7 @@ await window.artifactServer.downloads.save({
 - Review removes path separators and control characters from the name.
 - `declined` means that the person did not save the file. After 3 refusals in a row, each call fails with `declined` until the person opens the artifact again.
 - Only one confirmation can be open. A second one fails with `conflict`.
+- The button that accepts works after the question is visible for 800 milliseconds.
 - It also works in the public viewer. An artifact with a public link and `downloads` opens in the viewer.
 
 ### Files in the artifact

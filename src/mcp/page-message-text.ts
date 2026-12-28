@@ -1,6 +1,6 @@
 import {agentDispatchKinds, type AgentDispatchRecord, type PageDispatchContent} from
   "../core/model.js";
-import {sanitizeBundleText} from "./dispatch-bundle-message.js";
+import {withoutHiddenText} from "../core/hidden-text.js";
 
 /** Tells an agent how far it can trust the text of a page. */
 export const pageMessageNotice =
@@ -26,12 +26,12 @@ export function renderPageMessage(
   const {artifactId, artifactName, text, versionId, versionNumber} = content;
   const isQuestion = content.kind === agentDispatchKinds.pageQuestion;
   return [
-    `Artifact Server: ${sanitizeBundleText(sender.displayName)} sent a ${isQuestion ? "question" : "message"} from a page.`,
-    `Artifact: ${sanitizeBundleText(artifactName)} (${artifactId}), version ${versionNumber} (${versionId}).`,
+    `Artifact Server: ${withoutHiddenText(sender.displayName)} sent a ${isQuestion ? "question" : "message"} from a page.`,
+    `Artifact: ${withoutHiddenText(artifactName)} (${artifactId}), version ${versionNumber} (${versionId}).`,
     pageNotice(content),
     ...(isQuestion ? [answerInstruction(id, content.schemaJson)] : []),
     "",
-    sanitizeBundleText(text),
+    withoutHiddenText(text),
   ].join("\n");
 }
 
@@ -40,5 +40,5 @@ function answerInstruction(dispatchId: string, schemaJson: string | null): strin
     `Answer with the MCP tool dispatch_inbox: operation "answer", dispatchId "${dispatchId}", and your answer in text.`;
   return schemaJson === null
     ? instruction
-    : `${instruction} The text must be only JSON that matches this JSON Schema: ${sanitizeBundleText(schemaJson)}`;
+    : `${instruction} The text must be only JSON that matches this JSON Schema: ${withoutHiddenText(schemaJson)}`;
 }

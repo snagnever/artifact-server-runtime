@@ -1,4 +1,4 @@
-import {useId, useState} from "react";
+import {useId, useRef, useState} from "react";
 
 import {formatBytes} from "@/lib/presentation";
 import {CommentComposer} from "@/components/comments/comment-composer";
@@ -8,6 +8,8 @@ import type {ProposedComment} from "@/page-runtime/comments";
 import type {ConfirmationAnswer, OpenConfirmation} from "@/page-runtime/confirmations";
 import type {OfferedDownload} from "@/page-runtime/downloads";
 
+import {withoutHiddenText} from "../../../../src/core/hidden-text.js";
+import {AcceptButton} from "./accept-button.tsx";
 import {AgentMessageQuestion} from "./page-agent-message-question.tsx";
 import {AgentQuestionQuestion} from "./page-agent-question-question.tsx";
 import {anchorOfTarget} from "./page-comments.ts";
@@ -15,16 +17,17 @@ import {PublicationQuestion} from "./page-publication-question.tsx";
 import {DeviceQuestion} from "./page-device.tsx";
 import {openAddress} from "./review-links.ts";
 import {selectionExcerpt} from "./review-selection.tsx";
+import {useSettled} from "./use-settled.ts";
 
 /** Ask the person, outside the preview, before Review acts for the page. */
 export function PageConfirmationRequest(
   {open}: {readonly open: OpenConfirmation | null},
 ) {
   if (open === null) return null;
-  const {answer, question} = open;
+  const {answer, id, question} = open;
   return (
     <section aria-label={t("Confirmation")} className="as-page-data">
-      <Question answer={answer} question={question} />
+      <Question answer={answer} key={id} question={question} />
     </section>
   );
 }
@@ -57,11 +60,13 @@ function CommentQuestion({answer, comment}: {
 }) {
   const {body, post, target} = comment;
   const [failed, setFailed] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const settled = useSettled(heading);
   const inputId = useId();
   const anchor = target === null ? null : anchorOfTarget(target);
   return (
     <>
-      <h2>{t("Post a comment from this page?")}</h2>
+      <h2 ref={heading}>{t("Post a comment from this page?")}</h2>
       <p>{t("The page wrote this text. You are the author of the comment, and you can change the text first.")}</p>
       <ul className="as-page-data__list">
         <li>
@@ -75,7 +80,7 @@ function CommentQuestion({answer, comment}: {
       <CommentComposer
         autoFocus
         cancelLabel={t("Don’t post")}
-        initialBody={body}
+        initialBody={withoutHiddenText(body)}
         inputId={inputId}
         label={t("Comment")}
         maximumCharacters={maximumCommentBodyCharacters}
@@ -86,6 +91,7 @@ function CommentQuestion({answer, comment}: {
           setFailed(!stored);
           return stored;
         }}
+        submitDisabled={!settled}
         submitLabel={t("Post comment")}
       />
     </>
@@ -107,16 +113,14 @@ function LinkQuestion({address, answer}: {
         </li>
       </ul>
       <div className="as-page-data__actions">
-        <button
-          className="as-button as-button--primary"
+        <AcceptButton
           onClick={() => {
             openAddress(address);
             answer({result: null});
           }}
-          type="button"
         >
           {t("Open link")}
-        </button>
+        </AcceptButton>
         <button className="as-button" onClick={() => answer({code: "declined"})} type="button">
           {t("Don’t open")}
         </button>
@@ -139,13 +143,7 @@ function DownloadQuestion({answer, file}: {
         </li>
       </ul>
       <div className="as-page-data__actions">
-        <button
-          className="as-button as-button--primary"
-          onClick={() => answer({result: null})}
-          type="button"
-        >
-          {t("Save file")}
-        </button>
+        <AcceptButton onClick={() => answer({result: null})}>{t("Save file")}</AcceptButton>
         <button className="as-button" onClick={() => answer({code: "declined"})} type="button">
           {t("Don’t save")}
         </button>

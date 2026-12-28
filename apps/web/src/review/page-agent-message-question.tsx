@@ -5,6 +5,7 @@ import {visibleText} from "@/lib/visible-text";
 import type {ProposedAgentMessage} from "@/page-runtime/agent-message";
 import type {ConfirmationAnswer} from "@/page-runtime/confirmations";
 
+import {AcceptButton} from "./accept-button.tsx";
 import {AgentField, onlyAgent} from "./page-agent-field.tsx";
 
 /** Show the complete text, and let the person select the agent that gets it. */
@@ -30,14 +31,12 @@ export function AgentMessageQuestion({answer, message}: {
         ? <p role="alert">{t("The message was not sent. The agent can be disconnected. Try again.")}</p>
         : null}
       <div className="as-page-data__actions">
-        <button
-          className="as-button as-button--primary"
+        <AcceptButton
           disabled={agentId === "" || state === "sending"}
           onClick={() => void submit()}
-          type="button"
         >
           {t("Send message")}
-        </button>
+        </AcceptButton>
         <button className="as-button" onClick={() => answer({code: "declined"})} type="button">
           {t("Don’t send")}
         </button>

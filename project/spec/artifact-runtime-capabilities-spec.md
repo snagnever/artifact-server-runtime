@@ -174,6 +174,14 @@ The public viewer reads `GET /api/v1/public/artifacts/:artifactId/data/changes?a
 
 Some actions need a confirmation each time. Review shows the confirmation outside the page, and it shows the exact content. The page cannot open two confirmations at once. After 3 refusals in a row, Review refuses that capability until the person opens the artifact again. A refused confirmation fails with `declined`. A second confirmation, or a request to open a panel while a confirmation is open, fails with `conflict`.
 
+The consent request and each confirmation have these rules for the answer of the person:
+
+- The button that accepts works after the question stays visible in one place for 800 milliseconds. A question that moves starts this time again. The person can refuse at any time.
+- A key that the person holds down does not post a proposed comment.
+- Review shows each character that a person cannot see as its code, such as `\u{ad}`. This includes the characters that change the direction of the text. The server removes the same characters before an agent gets the text of a page or the schema of its answer. One list decides for both: `src/core/hidden-text.ts`.
+- An invisible character stays only as a part of an emoji, or between two letters of a script that joins its letters.
+- A proposed comment opens in its field without invisible characters.
+
 | Capability | Confirmation each time | Public viewer |
 | --- | --- | --- |
 | `profile` | No. The email address has its own answer. | Not available |
@@ -272,7 +280,7 @@ The page cannot read, change, or resolve a comment, and it does not learn the te
 - After success, Review opens the new version. The result is `{number, versionId}`.
 - `POST /api/v1/artifacts/:artifactId/page-publications` accepts only a browser session with the consent of the person. A page has no other way to publish, and an API key has the ordinary publication tools.
 - The version has `publishedByPage: true`, and its action record has `byPage: true`.
-- Review shows each changed line. It makes the characters visible that change the direction of the text.
+- Review shows each changed line. It shows each character that a person cannot see as its code.
 
 The declaration is `"publish": {}`. The public viewer has no publication. The consent of each person stays valid after the publication, as it does after each other new version, because it applies to the declaration.
 
@@ -334,5 +342,6 @@ With `agent: true`, `agent.send({text})` sends a text of up to 2,000 characters 
 | `RTM-020` | Show who has the page open, and send temporary events. | PR 25 |
 | `RTM-021` | Read files of other artifacts with the access of the person. | PR 26 |
 | `RTM-037` | Give an uploaded data file the text type of its name. | After the plan |
+| `RTM-038` | Accept what a page asks for only after the person can read all of it. | After the plan |
 
 Each pull request adds its MCP tools, its HTTP routes, and its bridge operations together. It also states the tests that do not run on a live deployment.
