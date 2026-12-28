@@ -25,6 +25,7 @@
   --as-border: #343439;
   --as-border-strong: #55555c;
   --as-iris: #b7afff;
+  --as-iris-fold: #8b7fe0;
   --as-iris-soft: color-mix(in oklab, var(--as-iris) 12%, transparent);
   --as-action: #ededf1;
   --as-on-action: #1c1c21;
@@ -47,6 +48,7 @@
   --as-border: #dfdfe5;
   --as-border-strong: #aaaab5;
   --as-iris: #4936c3;
+  --as-iris-fold: #7a69e0;
   --as-action: #222229;
   --as-on-action: #fff;
   --as-love: #ae213b;
@@ -1243,6 +1245,77 @@ select:focus-visible {
   padding: 6px;
 }
 
+/* The mark is larger than the bar and passes over its top edge. */
+.as-focus-controls-dock {
+  --as-mark-size: 62px;
+}
+
+.as-focus-controls-dock .as-focus-controls {
+  padding-inline-start: calc(var(--as-mark-size) + 10px);
+}
+
+.as-focus-controls__mark {
+  border-radius: 10px;
+  bottom: 1px;
+  display: block;
+  height: var(--as-mark-size);
+  left: 4px;
+  position: absolute;
+  width: var(--as-mark-size);
+  z-index: 2;
+}
+
+.as-focus-controls-dock[data-collapsed="true"] .as-focus-controls__mark {
+  display: none;
+}
+
+.as-focus-mark {
+  display: block;
+}
+
+.as-focus-mark > svg {
+  color: var(--as-iris);
+  display: block;
+  /* The light edge separates the mark from the page of the artifact. */
+  filter:
+    drop-shadow(0 0 0.75px var(--as-surface))
+    drop-shadow(0 0 0.75px var(--as-surface))
+    drop-shadow(0 2px 4px rgb(0 0 0 / 24%));
+  height: 100%;
+  width: 100%;
+}
+
+.as-focus-controls__mark > .as-focus-mark {
+  height: 100%;
+}
+
+.as-focus-mark .as-mark__leaf,
+.as-focus-controls__restore .as-mark__leaf {
+  fill: var(--as-iris-fold);
+  opacity: 1;
+}
+
+/* The shape that stays in the bar while the mark is on the menu. */
+.as-focus-mark[data-away="true"] > svg {
+  color: var(--as-surface-raised);
+  filter: none;
+  transform: translateY(7px) scale(0.58);
+}
+
+.as-focus-mark[data-away="true"] .as-mark__leaf {
+  fill: var(--as-surface-raised);
+}
+
+.as-focus-mark--menu {
+  height: 62px;
+  pointer-events: none;
+  position: absolute;
+  right: 14px;
+  top: -22px;
+  width: 62px;
+  z-index: 1;
+}
+
 /* Comment and the number of comments look like one button. */
 .as-focus-controls__comment {
   align-items: center;
@@ -1461,8 +1534,9 @@ select:focus-visible {
 }
 
 .as-focus-controls__restore svg {
-  height: 1.125rem;
-  width: 1.125rem;
+  color: var(--as-iris);
+  height: 1.625rem;
+  width: 1.625rem;
 }
 
 .as-focus-controls-dock[data-collapsed="true"] .as-focus-controls__restore {
@@ -4159,6 +4233,7 @@ select:focus-visible {
 
   /* The page keeps its size when the comments open. */
   .as-app[data-focus-mode="true"] .as-preview-panel__body {
+    grid-column: 1;
     grid-row: 1 / -1;
   }
 
@@ -4173,6 +4248,7 @@ select:focus-visible {
     width: 100%;
     background: var(--as-surface);
     border-top: 1px solid var(--as-border);
+    grid-column: 1;
     grid-row: 2;
     padding: 8px max(8px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
     position: relative;
@@ -4181,10 +4257,20 @@ select:focus-visible {
     transform: none;
   }
 
+  .as-focus-controls-dock {
+    --as-mark-size: 54px;
+  }
+
   .as-focus-controls-dock .as-focus-controls {
     border-radius: 16px;
     gap: 2px;
     padding: 4px;
+    padding-inline-start: calc(var(--as-mark-size) + 6px);
+  }
+
+  /* The bar is a row under the comments, and the mark would cover them. */
+  .as-focus-controls-dock[data-comments-open="true"] .as-focus-controls__mark {
+    display: none;
   }
 
   .as-focus-controls-dock[data-comments-open="true"] .as-focus-controls {
@@ -4211,10 +4297,6 @@ select:focus-visible {
   .as-focus-controls .as-button__label,
   .as-focus-controls .as-focus-controls__theme {
     display: none;
-  }
-
-  .as-focus-controls__restore svg {
-    rotate: 180deg;
   }
 
   .as-preview-panel .as-focus-controls-dock[data-collapsed="true"] {
@@ -4344,6 +4426,17 @@ select:focus-visible {
     box-shadow: none;
     height: 100%;
     width: var(--selection-width);
+  }
+}
+
+/* A very narrow screen has space for the buttons only. */
+@media (max-width: 18rem) {
+  .as-focus-controls-dock .as-focus-controls {
+    padding-inline-start: 4px;
+  }
+
+  .as-focus-controls-dock .as-focus-controls__mark {
+    display: none;
   }
 }
 

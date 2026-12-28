@@ -45,7 +45,9 @@ test("CMT-015-B CMT-015-F CMT-021-B PUB-013-B: touch links leave every viewer ac
       }));
       // One row. The bar moves while it enters, so its box can have a fraction.
       await expect(bar).toHaveCSS("height", "52px");
-      expect((await bar.boundingBox())?.width).toBeLessThan(200);
+      // The mark takes 56 pixels, and a very narrow screen has no space for it.
+      await expect(page.locator(".as-focus-controls__mark")).toBeVisible({visible: width >= 320});
+      expect((await bar.boundingBox())?.width).toBeLessThan(width >= 320 ? 250 : 200);
     };
     await checkWidth(240);
     await checkWidth(320);

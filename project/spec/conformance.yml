@@ -3170,7 +3170,7 @@ requirements:
 
   - id: ADM-015
     kind: behavior
-    behavior: Review moves menus, dialogs, notices, tab content, the page, and drawers for 220 milliseconds or less without a change of size in each frame, and nothing moves when the device asks for less motion.
+    behavior: Except the product mark of ADM-016, Review moves menus, dialogs, notices, tab content, the page, and drawers for 220 milliseconds or less without a change of size in each frame, and nothing moves when the device asks for less motion.
     owner: web-application
     source: {file: single-application-administration-spec.md, anchor: motion}
     acceptance:
@@ -3180,6 +3180,20 @@ requirements:
     status: implementing
     proof_gap: Local Chromium browser tests prove the motion, its properties, and the choice of the device. Other browsers, the cost on a Mac or a phone, durable evidence, and team-deployment runs remain unrecorded.
     depends_on: [ADM-009]
+    evidence: []
+
+  - id: ADM-016
+    kind: behavior
+    behavior: The bar of the full-screen view has the product mark on its top edge as the way to all artifacts; the mark opens like a book one time in each load before the bar opens from it, and goes to the edge of the More menu while that menu is open.
+    owner: web-application
+    source: {file: single-application-administration-spec.md, anchor: the-mark-on-the-bar}
+    acceptance:
+      behavior: {id: ADM-016-B, description: "Open an artifact in full screen and observe that the mark falls, opens, and then the bar opens, in less than 1 second; open and close the More menu and observe that the mark goes to the edge of the menu and returns; hide and show the bar and observe that the long entry does not appear again; and use the mark to go to all artifacts."}
+      failure: {id: ADM-016-F, description: "With less motion on the device, the mark and the bar are in their places at once and no animation starts; on a narrow screen with open comments the mark does not cover the comments; and in the window of an installed artifact the mark is not a link."}
+    deployments: *all
+    status: implementing
+    proof_gap: Local Chromium browser tests prove the places and the motion of the mark. Other browsers, the cost on a Mac or a phone, durable evidence, and team-deployment runs remain unrecorded.
+    depends_on: [ADM-015, CMT-015]
     evidence: []
 
   - id: DSP-001
