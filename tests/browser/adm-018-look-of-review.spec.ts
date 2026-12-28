@@ -8,9 +8,10 @@ const catalogOf = (page: Page) => page.getByRole("complementary", {name: "Artifa
 const rowOf = (page: Page, name: string) => catalogOf(page).getByRole("button", {name: new RegExp(`^${name} ·`, "u")});
 const headerOf = (page: Page) => page.locator(".as-preview-header");
 
-/** The number of animations that run in one element. */
+/** The number of animations that run in one element. A change of color is a transition, not motion. */
 const motionIn = (page: Page, selector: string): Promise<number> =>
-  page.locator(selector).first().evaluate((element) => element.getAnimations({subtree: true}).length);
+  page.locator(selector).first().evaluate((element) =>
+    element.getAnimations({subtree: true}).filter((animation) => animation instanceof CSSAnimation).length);
 
 test.describe("The look of Review", () => {
   let fixture: BrowserFixture;

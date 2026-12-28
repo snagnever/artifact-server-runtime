@@ -322,10 +322,11 @@ test("CMT-019-F: an earlier reply finishing its save leaves a second edit and it
     };
     const earlier = await edit("Morning notes");
     await earlier.fill("9 AM");
+    // A route with `times: 1` can end while Review sends its next request, and that request gets no answer.
     await page.route("**/replies/*?*", async (route) => {
       await save.promise;
       await route.continue();
-    }, {times: 1});
+    });
     await earlier.press("Control+Enter");
     await expect(thread.getByRole("textbox", {name: "Edit reply", disabled: true})).toHaveCount(1);
     const later = await edit("Evening notes");
