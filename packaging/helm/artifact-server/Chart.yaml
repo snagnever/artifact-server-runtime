@@ -5,9 +5,10 @@ type: application
 version: 0.2.0
 appVersion: "0.2.0"
 kubeVersion: ">=1.34.0-0 <1.38.0-0"
-home: https://artifactserver.com
+home: https://github.com/snagnever/artifactlib
 sources:
+  - https://github.com/snagnever/artifactlib
   - https://github.com/plannotator/artifact-server
 maintainers:
-  - name: Artifact Server
-    url: https://artifactserver.com
+  - name: Artifact Lib
+    url: https://github.com/snagnever/artifactlib

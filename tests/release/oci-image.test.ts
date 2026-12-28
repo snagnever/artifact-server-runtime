@@ -142,6 +142,14 @@ describe.sequential("production OCI image", () => {
       /^as_key_key_[0-9a-f-]+_[A-Za-z0-9_-]{32,}$/u,
     );
     registerSensitiveValue(storedApiToken);
+    const notices = (await docker([
+      "run", ...hardenedRunArguments("arm64"),
+      "--entrypoint", "/bin/sh",
+      environment.arm64Image,
+      "-c", "cat LICENSE-MIT LICENSE-APACHE NOTICE.md",
+    ])).stdout;
+    expect(notices).toContain("Copyright (c) 2026 backnotprop");
+    expect(notices).toContain("modified version of [Artifact Server]");
 
     const firstName = `artifact-server-oci-compact-first-${nameSuffix}`;
     const firstStartedAt = performance.now();

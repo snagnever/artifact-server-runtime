@@ -104,6 +104,16 @@ describe("direct local release package", () => {
         expect.stringMatching(/\.css$/u),
         expect.stringMatching(/\.js$/u),
       ]));
+      const notices = await Promise.all(
+        ["LICENSE-MIT", "LICENSE-APACHE", "NOTICE.md", "dist/web/licenses.md"].map((file) =>
+          readFile(path.join(firstInstallation, "artifactserver", file), "utf8")),
+      );
+      expect(notices).toEqual([
+        expect.stringContaining("Copyright (c) 2026 backnotprop"),
+        expect.stringContaining("Copyright 2026 backnotprop"),
+        expect.stringContaining("modified version of [Artifact Server]"),
+        expect.stringContaining("## react - "),
+      ]);
       const windowsLauncher = await readFile(
         path.join(firstInstallation, "artifactserver/bin/artifactserver.cmd"),
         "utf8",

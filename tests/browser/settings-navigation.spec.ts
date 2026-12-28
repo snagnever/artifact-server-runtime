@@ -225,7 +225,7 @@ test("ADM-006-B ADM-006-F: narrow connection instructions stay readable and copy
     await context.grantPermissions([], {origin: server.baseUrl});
     await page.goto(`${server.baseUrl}/review/settings/mcp`);
     await openAdvanced(page.getByRole("main"));
-    const install = "npx skills add plannotator/artifact-server";
+    const install = "npx skills add snagnever/artifactlib";
     const address = `${server.baseUrl}/mcp`;
     const values = ["artifactserver connect", address, "artifactserver doctor", install];
     await Promise.all(values.map(async (value) => {

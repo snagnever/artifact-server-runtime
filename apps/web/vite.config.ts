@@ -9,6 +9,8 @@ import {pageRuntimePlugin} from "./page-runtime-plugin.ts";
 export default defineConfig({
   build: {
     emptyOutDir: true,
+    // The licenses of the bundled packages must stay with the build.
+    license: {fileName: "licenses.md"},
     // WebKit can reuse a failed module preload even after a full reload.
     // Let import() fetch Settings itself. Keep its CSS and shared dependencies.
     modulePreload: {

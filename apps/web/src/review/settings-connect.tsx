@@ -264,7 +264,7 @@ export function ConnectScreen({administrator}: {readonly administrator: boolean}
             <CopyField
               format="code"
               label={t("skill installation command")}
-              value="npx skills add plannotator/artifact-server"
+              value="npx skills add snagnever/artifactlib"
             />
           </ConnectItem>
           {administrator ? (

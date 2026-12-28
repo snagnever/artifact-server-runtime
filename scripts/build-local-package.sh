@@ -50,6 +50,10 @@ pnpm --dir "$artifactserver_stage" install \
 
 cp -R -- "$artifactserver_repository/dist" "$artifactserver_stage/dist"
 cp -- "$artifactserver_repository/README.md" "$artifactserver_stage/README.md"
+cp -- "$artifactserver_repository/LICENSE-MIT" \
+  "$artifactserver_repository/LICENSE-APACHE" \
+  "$artifactserver_repository/NOTICE.md" \
+  "$artifactserver_stage/"
 mkdir -p -- "$artifactserver_stage/bin"
 cp -- "$artifactserver_repository/packaging/local/artifactserver" \
   "$artifactserver_stage/bin/artifactserver"

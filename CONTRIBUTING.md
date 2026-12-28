@@ -1,12 +1,14 @@
-# Contributing to Artifact Server
+# Contributing to Artifact Lib
 
-Artifact Server accepts bug fixes, documentation corrections, tests, and focused feature changes.
+Artifact Lib is an independent fork of [Artifact Server](https://github.com/plannotator/artifact-server). A change that is useful without the additions of this fork can also go to the original project, under its own rules.
+
+Artifact Lib accepts bug fixes, documentation corrections, tests, and focused feature changes.
 
 Do not use a public issue for a suspected security vulnerability. Read the [security policy](./SECURITY.md) for private reporting instructions.
 
 ## Before you start
 
-Search the [open issues](https://github.com/plannotator/artifact-server/issues) before you start work.
+Search the [open issues](https://github.com/snagnever/artifactlib/issues) before you start work.
 
 Open an issue before a large feature or architecture change. Describe the user problem, the proposed behavior, and the affected deployment modes.
 
@@ -17,8 +19,8 @@ Small bug fixes and documentation corrections do not require an issue.
 Install Node.js 24.12 or newer and pnpm 10.34.3.
 
 ```sh
-git clone https://github.com/plannotator/artifact-server.git
-cd artifact-server
+git clone https://github.com/snagnever/artifactlib.git
+cd artifactlib
 pnpm install
 pnpm dev
 ```

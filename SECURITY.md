@@ -1,16 +1,18 @@
 # Security policy
 
-Artifact Server stores and serves untrusted files, connects agents to review workflows, and can run on infrastructure that a team controls. We treat authentication, content isolation, storage integrity, and the software supply chain as security boundaries.
+Artifact Lib stores and serves untrusted files, connects agents to review workflows, and can run on infrastructure that a team controls. We treat authentication, content isolation, storage integrity, and the software supply chain as security boundaries.
 
 ## Supported versions
 
-Security fixes apply to the latest tagged release and the current `main` branch. Update to the latest release before you report an issue that affects an older version.
+Security fixes apply to the current `main` branch. Artifact Lib has no tagged release yet. Update to the latest commit before you report an issue.
 
 ## Report a vulnerability
 
 Do not open a public issue for a suspected vulnerability.
 
-Use [GitHub private vulnerability reporting](https://github.com/plannotator/artifact-server/security/advisories/new). If that form is not available to you, contact a repository administrator through an established private channel.
+Use [GitHub private vulnerability reporting](https://github.com/snagnever/artifactlib/security/advisories/new). If that form is not available to you, contact a repository administrator through an established private channel.
+
+Artifact Lib is an independent fork of [Artifact Server](https://github.com/plannotator/artifact-server). Send a report here when the problem is in Artifact Lib. If you confirm that the original project has the same problem, also use the [security policy of the original project](https://github.com/plannotator/artifact-server/blob/main/SECURITY.md).
 
 Include:
 
