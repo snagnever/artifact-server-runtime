@@ -34,7 +34,7 @@ const administratorEmail = "administrator@example.test";
 const strangerEmail = "stranger@example.test";
 const strangerSubject = "stub-oidc-subject-stranger";
 const clientSecret = "stub-oidc-client-secret-with-entropy";
-const deniedMessage = "This person has not been admitted to the Artifact Server.";
+const deniedMessage = "This person has not been admitted to Artifact Lib.";
 // What a browser sends for a top-level navigation. Node's fetch rewrites
 // Sec-Fetch-Mode, so callbacks go through the harness's raw HTTP client.
 const browserNavigationHeaders = {

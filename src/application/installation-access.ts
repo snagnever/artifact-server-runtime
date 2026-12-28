@@ -676,7 +676,7 @@ function makeInstallationAccessService(
         clearAuthenticationCaches();
       }
       return yield* Effect.fail(new IdentityAdmissionDenied({
-        message: "This person is not in a group admitted to the Artifact Server.",
+        message: "This person is not in a group admitted to Artifact Lib.",
       }));
     }
     if (active !== null) {
@@ -777,7 +777,7 @@ function makeInstallationAccessService(
       );
     if (member !== null && member.status !== memberStatuses.active) {
       return yield* Effect.fail(new IdentityAdmissionDenied({
-        message: "This person has not been admitted to the Artifact Server.",
+        message: "This person has not been admitted to Artifact Lib.",
       }));
     }
     if (member === null) {
@@ -787,7 +787,7 @@ function makeInstallationAccessService(
     }
     if (member !== null && member.status !== memberStatuses.active) {
       return yield* Effect.fail(new IdentityAdmissionDenied({
-        message: "This person has not been admitted to the Artifact Server.",
+        message: "This person has not been admitted to Artifact Lib.",
       }));
     }
     if (member === null) {
@@ -802,7 +802,7 @@ function makeInstallationAccessService(
         admitsAutomatically(policy, identity, email);
       if (!bootstrap && !automatic) {
         return yield* Effect.fail(new IdentityAdmissionDenied({
-          message: "This person has not been admitted to the Artifact Server.",
+          message: "This person has not been admitted to Artifact Lib.",
         }));
       }
       const admission = dependencies.repository.admitMember({
@@ -821,7 +821,7 @@ function makeInstallationAccessService(
           if (admitted === null) return yield* Effect.fail(conflict);
           if (admitted.status !== memberStatuses.active) {
             return yield* Effect.fail(new IdentityAdmissionDenied({
-              message: "This person has not been admitted to the Artifact Server.",
+              message: "This person has not been admitted to Artifact Lib.",
             }));
           }
           return admitted;

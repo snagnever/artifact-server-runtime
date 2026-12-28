@@ -17,6 +17,6 @@ export async function resolveArtifactEntry({artifactId, mode, path}: ArtifactEnt
   if (path !== null) link.searchParams.set("path", path);
   // Without text/html, the server answers with an error and not with this page again.
   const response = await fetch(link, {credentials: "same-origin", headers: {Accept: "application/json"}});
-  if (response.status >= 500) throw new Error(t("Artifact Server could not open this link."));
+  if (response.status >= 500) throw new Error(t("Artifact Lib could not open this link."));
   return response.ok ? `${response.url}${window.location.hash}` : null;
 }

@@ -70,7 +70,7 @@ export function ReviewSettings({
     <div className="as-settings">
       <header className="as-settings__header">
         <div className="as-settings__header-inner">
-          <a aria-label="Artifact Server" className="as-settings__brand" href={href}>
+          <a aria-label="Artifact Lib" className="as-settings__brand" href={href}>
             <span className="as-settings__brand-mark">
               <ArtifactMark className="as-settings__mark" />
             </span>
@@ -147,7 +147,7 @@ function SettingsContent({
             {t("View settings")}
           </ButtonLink>
         )}
-        description={t("This Artifact Server settings route does not exist.")}
+        description={t("This Artifact Lib settings route does not exist.")}
         title={t("Page not found")}
       />
     );

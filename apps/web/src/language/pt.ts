@@ -112,7 +112,7 @@ export const pt = {
   "{person} can sign in again.": "{person} pode entrar de novo.",
 
   // Artifact entry
-  "Artifact Server could not open this link.": "O Artifact Server não conseguiu abrir este link.",
+  "Artifact Lib could not open this link.": "O Artifact Lib não conseguiu abrir este link.",
 
   // Artifact ownership
   "Local agent": "Agente local",
@@ -400,12 +400,12 @@ export const pt = {
   "An administrator cannot change their own role.": "Um administrador não pode mudar o próprio papel.",
   "An administrator cannot deactivate their current member.":
     "Um administrador não pode desativar a própria conta.",
-  "Artifact Server returned data that Review cannot read. Reload the page.":
-    "O Artifact Server enviou dados que o Review não consegue ler. Recarregue a página.",
-  "New public requests are blocked for successful items. Copies already downloaded or cached outside Artifact Server cannot be recalled.":
-    "Novos acessos públicos estão bloqueados para os itens com sucesso. Não é possível recolher as cópias já baixadas ou em cache fora do Artifact Server.",
-  "New public requests are blocked. Copies already downloaded or cached outside Artifact Server cannot be recalled.":
-    "Novos acessos públicos estão bloqueados. Não é possível recolher as cópias já baixadas ou em cache fora do Artifact Server.",
+  "Artifact Lib returned data that Review cannot read. Reload the page.":
+    "O Artifact Lib enviou dados que o Review não consegue ler. Recarregue a página.",
+  "New public requests are blocked for successful items. Copies already downloaded or cached outside Artifact Lib cannot be recalled.":
+    "Novos acessos públicos estão bloqueados para os itens com sucesso. Não é possível recolher as cópias já baixadas ou em cache fora do Artifact Lib.",
+  "New public requests are blocked. Copies already downloaded or cached outside Artifact Lib cannot be recalled.":
+    "Novos acessos públicos estão bloqueados. Não é possível recolher as cópias já baixadas ou em cache fora do Artifact Lib.",
   "Project names must contain between 1 and 120 characters.":
     "O nome do projeto deve ter de 1 a 120 caracteres.",
   "Tags cannot contain control characters.": "As tags não podem ter caracteres de controle.",
@@ -480,8 +480,8 @@ export const pt = {
   // Labels of actions, access, and files
   "A newer state exists on disk. Comments and shared links stay on the captured version.":
     "O disco tem um conteúdo mais novo. Os comentários e os links compartilhados continuam na versão capturada.",
-  "Artifact Server could not complete the request.":
-    "O Artifact Server não conseguiu concluir a solicitação.",
+  "Artifact Lib could not complete the request.":
+    "O Artifact Lib não conseguiu concluir a solicitação.",
   "Captured linked file": "Capturou o arquivo vinculado",
   "Changed access": "Alterou o acesso",
   "Changed folder": "Alterou a pasta",
@@ -552,8 +552,8 @@ export const pt = {
 
   // Main screen of Review
   "Add comment": "Comentar",
-  "Artifact Server could not start.": "O Artifact Server não conseguiu iniciar.",
-  "Artifact Server unavailable": "Artifact Server indisponível",
+  "Artifact Lib could not start.": "O Artifact Lib não conseguiu iniciar.",
+  "Artifact Lib unavailable": "Artifact Lib indisponível",
   "Artifact deletion failed.": "Não foi possível excluir o artefato.",
   "Artifact details failed.": "Não foi possível carregar os detalhes do artefato.",
   "Artifact opening failed.": "Não foi possível abrir o artefato.",
@@ -1083,8 +1083,8 @@ export const pt = {
   "Project permission required": "Permissão de projetos necessária",
   "Settings section": "Seção das configurações",
   "Sign out": "Sair",
-  "This Artifact Server settings route does not exist.":
-    "Esta página de configurações do Artifact Server não existe.",
+  "This Artifact Lib settings route does not exist.":
+    "Esta página de configurações do Artifact Lib não existe.",
   "This account cannot manage projects.": "Esta conta não pode gerenciar projetos.",
   "View settings": "Ver configurações",
 
@@ -1304,8 +1304,8 @@ export const pt = {
   "Archive project?": "Arquivar projeto?",
   "Archiving stops new artifacts and versions. Existing reads, links, and immutable history remain.":
     "Arquivar impede novos artefatos e versões. A leitura, os links e o histórico continuam.",
-  "Cloudflare Artifacts keeps a derived Git repository for each artifact. Artifact Server remains the source of truth.":
-    "O Cloudflare Artifacts mantém uma cópia de cada artefato em um repositório Git. O Artifact Server continua com o conteúdo original.",
+  "Cloudflare Artifacts keeps a derived Git repository for each artifact. Artifact Lib remains the source of truth.":
+    "O Cloudflare Artifacts mantém uma cópia de cada artefato em um repositório Git. O Artifact Lib continua com o conteúdo original.",
   "Create a place for related artifacts. Every installation member can use it.":
     "Crie um lugar para artefatos relacionados. Todos os membros da instalação podem usar.",
   "Create a project to begin organizing artifacts in this installation.":

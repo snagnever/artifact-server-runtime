@@ -621,7 +621,7 @@ test.describe("Artifact Server frontend MVP", () => {
       await review.evaluate((node, identity) => {
         if (node instanceof HTMLElement) node.dataset["documentIdentity"] = identity;
       }, documentIdentity);
-      await fixture.page.getByRole("link", {name: "Artifact Server"}).click();
+      await fixture.page.getByRole("link", {name: "Artifact Lib"}).click();
       await expect(fixture.page.getByRole("heading", {name: "Select an artifact"})).toBeVisible();
       await expect(fixture.page.getByRole("button", {name: /Review fixture/u})).toBeVisible();
       await expect(fixture.page).toHaveURL(`${fixture.server.baseUrl}/review?project=prj_default`);
@@ -703,7 +703,7 @@ test.describe("Artifact Server frontend MVP", () => {
       await expect(fixture.page.getByRole("heading", {name: "Connect your AI"})).toBeVisible();
       const backToReview = fixture.page.getByRole("link", {name: "Back to review"});
       await expect(backToReview).toHaveAttribute("href", canonicalReviewUrl);
-      await expect(fixture.page.getByRole("link", {name: "Artifact Server"}))
+      await expect(fixture.page.getByRole("link", {name: "Artifact Lib"}))
         .toHaveAttribute("href", canonicalReviewUrl);
 
       await backToReview.click();
@@ -1628,7 +1628,7 @@ test.describe("Artifact Server frontend MVP", () => {
       await defaultProjectRow.getByRole("link", {name: "Settings"}).click();
       await expect(fixture.page.getByRole("heading", {name: "Project identity"})).toBeVisible();
       await expect(fixture.page.getByRole("heading", {name: "Git history"})).toHaveCount(0);
-      await expect(fixture.page.getByRole("link", {name: "Artifact Server"})).toContainText("Settings");
+      await expect(fixture.page.getByRole("link", {name: "Artifact Lib"})).toContainText("Settings");
       const settingsHeaderBox = await fixture.page.locator(".as-settings__header-inner").boundingBox();
       const settingsMarkBox = await fixture.page.locator(".as-settings__brand-mark").boundingBox();
       expect(settingsHeaderBox?.height).toBeLessThanOrEqual(48);
@@ -1696,12 +1696,12 @@ test.describe("Artifact Server frontend MVP", () => {
         });
       });
       await localLogin(fixture, false);
-      await expect(fixture.page.getByRole("heading", {name: "Artifact Server unavailable"})).toBeVisible();
+      await expect(fixture.page.getByRole("heading", {name: "Artifact Lib unavailable"})).toBeVisible();
       await expect(fixture.page.getByRole("heading", {name: "No projects"})).toHaveCount(0);
 
       await fixture.page.unroute("**/api/v1/projects");
       await fixture.page.getByRole("button", {name: "Try again"}).click();
-      await expect(fixture.page.getByRole("link", {name: "Artifact Server"})).toBeVisible();
+      await expect(fixture.page.getByRole("link", {name: "Artifact Lib"})).toBeVisible();
 
       await fixture.page.goto(`${fixture.server.baseUrl}/review/settings/api-keys`);
       await fixture.page.getByRole("button", {name: "Issue API key"}).click();

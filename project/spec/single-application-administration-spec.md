@@ -73,7 +73,7 @@ an authorization boundary.
 
 Settings uses a simple page shell with:
 
-- the Artifact Server mark;
+- the Artifact Lib mark;
 - a **Back to Review** action that preserves the last valid Review URL during
   the current browser session;
 - a compact settings section navigation;
@@ -155,7 +155,7 @@ the steps use the local commands. At each other address, the steps use the addre
 of the server and the sign-in of the app, and a note says when the app needs an API
 key.
 
-The catalog footer has the theme and **Settings**. The mark of Artifact Server above
+The catalog footer has the theme and **Settings**. The mark of Artifact Lib above
 the catalog closes the open artifact and shows the list, without a reload. **Back**
 opens the artifact again. The page that the mark opened before had links to the
 original project; **Help** has the links to this project and to the original one.
@@ -240,9 +240,9 @@ The reasons are in [decision 0056](./decisions/0056-the-mark-on-the-bar.md).
 Review names its browser tab after what it shows, so a reviewer with several
 Review tabs open can tell them apart:
 
-- with an artifact open: `<artifact name> · <project name> — Artifact Server`;
-- with a project and no artifact open: `<project name> — Artifact Server`;
-- with no known project: `Artifact Server`.
+- with an artifact open: `<artifact name> · <project name> — Artifact Lib`;
+- with a project and no artifact open: `<project name> — Artifact Lib`;
+- with no known project: `Artifact Lib`.
 
 A part that is not known yet is left out. Names are shown as plain text. The
 artifact's own document title, set from inside the isolated Review frame, never

@@ -144,7 +144,7 @@ describe("generic OIDC browser login with issuer group roles", () => {
     expect(refused.headers.getSetCookie()).toEqual([]);
     expect(failureSchema.parse(await refused.json()).error).toEqual({
       code: "IDENTITY_ADMISSION_DENIED",
-      message: "This person is not in a group admitted to the Artifact Server.",
+      message: "This person is not in a group admitted to Artifact Lib.",
     });
     expect(memberByEmail(installation, "grace@example.test"))
       .toMatchObject({role: "member", status: "inactive"});
