@@ -15,6 +15,7 @@ import {ThemeMenu} from "./review-theme-choice.tsx";
 import {ApiKeysScreen} from "./settings-api-keys.tsx";
 import {ConnectScreen} from "./settings-connect.tsx";
 import {HelpScreen} from "./settings-help.tsx";
+import {LicensesScreen} from "./settings-licenses.tsx";
 import {MembersScreen} from "./settings-members.tsx";
 import {SettingsProject, SettingsProjects} from "./settings-projects.tsx";
 import {PublicLinksScreen} from "./settings-public-links.tsx";
@@ -176,6 +177,7 @@ function SettingsContent({
   }
   if (route.kind === "mcp") return <ConnectScreen administrator={administrator} />;
   if (route.kind === "help") return <HelpScreen />;
+  if (route.kind === "licenses") return <LicensesScreen />;
   if (route.kind === "webmcp") return <WebmcpScreen />;
   if (route.kind === "apiKeys" && ownApiKeys) {
     return <ApiKeysScreen administrator={false} />;
@@ -237,13 +239,26 @@ function settingsGroups({
   ];
 }
 
+/** The section that a page is in. */
+function parentSection({kind}: SettingsRoute): SettingsRoute["kind"] {
+  if (kind === "project") return "projects";
+  return kind === "licenses" ? "help" : kind;
+}
+
+function innerPageTitle({kind}: SettingsRoute): string {
+  return kind === "licenses" ? t("Open source licenses") : t("Project settings");
+}
+
 function SettingsNavigation({groups, route}: {
   readonly groups: readonly SettingsGroup[];
   readonly route: SettingsRoute;
 }) {
-  const selected = route.kind === "project" ? "projects" : route.kind;
+  const selected = parentSection(route);
   const links = groups.flatMap((group) => group.links);
   const active = links.find((link) => link.route === selected);
+  // The picker shows the name of a page inside a section, so that a person can
+  // select the section to return to it.
+  const innerPage = selected === route.kind ? null : innerPageTitle(route);
   return (
     <nav aria-label={t("Settings")} className="as-settings__nav">
       <NativeSelect
@@ -253,11 +268,11 @@ function SettingsNavigation({groups, route}: {
           const next = links.find((link) => link.href === event.currentTarget.value);
           if (next !== undefined) window.location.assign(next.href);
         }}
-        value={route.kind === "project" ? "" : active?.href ?? ""}
+        value={innerPage === null ? active?.href ?? "" : ""}
       >
-        {active === undefined || route.kind === "project" ? (
+        {active === undefined || innerPage !== null ? (
           <NativeSelectOption disabled value="">
-            {route.kind === "project" ? t("Project settings") : t("Choose a section")}
+            {innerPage ?? t("Choose a section")}
           </NativeSelectOption>
         ) : null}
         {groups.map(({title, links: items}) => (
