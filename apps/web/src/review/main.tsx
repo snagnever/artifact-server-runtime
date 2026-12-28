@@ -7,6 +7,7 @@ import { ReviewApp } from "./review-app.tsx";
 import {startReviewTheme} from "./review-theme.ts";
 import "../index.css";
 import "./review.css";
+import "./review-motion.css";
 
 // Lives for the whole session, above every route: the leave prompt and the
 // logout purge must not depend on which screen is mounted.

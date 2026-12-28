@@ -3154,6 +3154,20 @@ requirements:
     depends_on: [ADM-012]
     evidence: []
 
+  - id: ADM-015
+    kind: behavior
+    behavior: Review moves menus, dialogs, notices, tab content, the page, and drawers for 220 milliseconds or less without a change of size in each frame, and nothing moves when the device asks for less motion.
+    owner: web-application
+    source: {file: single-application-administration-spec.md, anchor: motion}
+    acceptance:
+      behavior: {id: ADM-015-B, description: "Open an artifact, a menu, a tab, Advanced, and a dialog, and observe a short motion of opacity and position; open the comments in full screen and observe that the page keeps its width until the comments cover the area; close them and observe that they stay visible while they leave; and close a drawer on a tablet and observe that it leaves by its side."}
+      failure: {id: ADM-015-F, description: "With less motion on the device, the same actions have the same result and start no animation; and a drawer that the person opens again while it leaves stays open, takes input, and has the focus."}
+    deployments: *all
+    status: implementing
+    proof_gap: Local Chromium browser tests prove the motion, its properties, and the choice of the device. Other browsers, the cost on a Mac or a phone, durable evidence, and team-deployment runs remain unrecorded.
+    depends_on: [ADM-009]
+    evidence: []
+
   - id: DSP-001
     kind: behavior
     behavior: An agent registers itself with one upsert on its connection key within its own principal, listing derives whether it is connected from its claim polling, and a stale agent row is removed without touching dispatch history.
