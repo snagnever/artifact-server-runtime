@@ -1,5 +1,6 @@
 import {type ReactNode, useCallback, useEffect, useRef, useState} from "react";
 
+import {currentLocale, formatNumber, type PlainMessage, t} from "@/language/language";
 import type {ConfirmationAnswer, DeviceTask} from "@/page-runtime/confirmations";
 import {
   type DevicePermission,
@@ -26,7 +27,7 @@ const useNames = {
   microphone: "the microphone",
   motion: "the motion sensor",
   speech: "speech recognition",
-} satisfies Record<DeviceUse, string>;
+} as const satisfies Record<DeviceUse, PlainMessage>;
 
 /** Show the question for one use of the device. */
 export function DeviceQuestion(
@@ -45,9 +46,9 @@ export function DeviceQuestion(
 /** Show that a page receives movement, with a way to end it. */
 export function MotionNotice({motion}: {readonly motion: PageMotion}) {
   return (
-    <section aria-label="Movement" className="as-page-data as-page-device__notice">
-      <ActiveUse>The page gets the movement of this device.</ActiveUse>
-      <Action onClick={() => motion.stop()}>Stop</Action>
+    <section aria-label={t("Movement")} className="as-page-data as-page-device__notice">
+      <ActiveUse>{t("The page gets the movement of this device.")}</ActiveUse>
+      <Action onClick={() => motion.stop()}>{t("Stop")}</Action>
     </section>
   );
 }
@@ -59,15 +60,15 @@ interface DeviceFailure {
 }
 
 function deviceFailure(cause: unknown, use: DeviceUse): DeviceFailure {
-  const name = useNames[use];
+  const name = t(useNames[use]);
   const refused = cause instanceof DOMException &&
     (cause.name === "NotAllowedError" || cause.name === "SecurityError");
   return refused
     ? {
       code: "declined",
-      text: `The browser did not allow ${name}. You can change this in the settings of the browser for this site.`,
+      text: t("The browser did not allow {name}. You can change this in the settings of the browser for this site.", {name}),
     }
-    : {code: "unavailable", text: `This browser cannot use ${name} now.`};
+    : {code: "unavailable", text: t("This browser cannot use {name} now.", {name})};
 }
 
 function Failure({answer, failure}: {
@@ -78,7 +79,7 @@ function Failure({answer, failure}: {
     <>
       <p className="as-inspector-error" role="alert">{failure.text}</p>
       <div className="as-page-data__actions">
-        <Action onClick={() => answer({code: failure.code})}>Close</Action>
+        <Action onClick={() => answer({code: failure.code})}>{t("Close")}</Action>
       </div>
     </>
   );
@@ -103,7 +104,7 @@ function Action({children, disabled = false, onClick, primary = false}: {
 }
 
 function Cancel({answer}: {readonly answer: Answer}) {
-  return <Action onClick={() => answer({code: "declined"})}>Cancel</Action>;
+  return <Action onClick={() => answer({code: "declined"})}>{t("Cancel")}</Action>;
 }
 
 function ActiveUse({children}: {readonly children: ReactNode}) {
@@ -182,11 +183,11 @@ function PhotoQuestion({answer}: {readonly answer: Answer}) {
   if (failure !== null) return <Failure answer={answer} failure={failure} />;
   return (
     <>
-      <h2>Take a photo for this page?</h2>
-      {phase === "live" ? <ActiveUse>The camera is on.</ActiveUse> : null}
-      {phase === "ask" ? <p>The page gets the photo only after you accept it.</p> : null}
+      <h2>{t("Take a photo for this page?")}</h2>
+      {phase === "live" ? <ActiveUse>{t("The camera is on.")}</ActiveUse> : null}
+      {phase === "ask" ? <p>{t("The page gets the photo only after you accept it.")}</p> : null}
       <video
-        aria-label="Camera"
+        aria-label={t("Camera")}
         className="as-page-device__picture"
         hidden={phase !== "live"}
         muted
@@ -194,14 +195,14 @@ function PhotoQuestion({answer}: {readonly answer: Answer}) {
         ref={video}
       />
       <canvas
-        aria-label="Your photo"
+        aria-label={t("Your photo")}
         className="as-page-device__picture"
         hidden={phase !== "taken"}
         ref={canvas}
         role="img"
       />
       <div className="as-page-data__actions">
-        {phase === "live" ? <Action onClick={take} primary>Take photo</Action> : null}
+        {phase === "live" ? <Action onClick={take} primary>{t("Take photo")}</Action> : null}
         {phase === "taken" ? (
           <>
             <Action
@@ -212,14 +213,14 @@ function PhotoQuestion({answer}: {readonly answer: Answer}) {
               }}
               primary
             >
-              Use photo
+              {t("Use photo")}
             </Action>
-            <Action onClick={() => void start()}>Take again</Action>
+            <Action onClick={() => void start()}>{t("Take again")}</Action>
           </>
         ) : null}
         {phase === "ask" || phase === "opening" ? (
           <Action disabled={phase === "opening"} onClick={() => void start()} primary>
-            Open camera
+            {t("Open camera")}
           </Action>
         ) : null}
         <Cancel answer={answer} />
@@ -284,19 +285,20 @@ function RecordingQuestion({answer, maximumSeconds}: {
   if (failure !== null) return <Failure answer={answer} failure={failure} />;
   return (
     <>
-      <h2>Record audio for this page?</h2>
+      <h2>{t("Record audio for this page?")}</h2>
       {phase === "ask" ? (
         <p>
-          The page gets the recording only after you accept it. It can have{" "}
-          {Math.floor(maximumSeconds)} seconds.
+          {t("The page gets the recording only after you accept it. It can have {seconds} seconds.", {
+            seconds: formatNumber(Math.floor(maximumSeconds)),
+          })}
         </p>
       ) : null}
       {phase === "recording" ? (
-        <ActiveUse>The microphone is on. {seconds} s</ActiveUse>
+        <ActiveUse>{t("The microphone is on. {seconds} s", {seconds})}</ActiveUse>
       ) : null}
       {recording === null ? null : (
         <audio
-          aria-label="Your recording"
+          aria-label={t("Your recording")}
           className="as-page-device__audio"
           controls
           src={recording.url}
@@ -304,19 +306,19 @@ function RecordingQuestion({answer, maximumSeconds}: {
       )}
       <div className="as-page-data__actions">
         {phase === "recording" ? (
-          <Action onClick={() => recorder.current?.stop()} primary>Stop recording</Action>
+          <Action onClick={() => recorder.current?.stop()} primary>{t("Stop recording")}</Action>
         ) : null}
         {recording === null ? null : (
           <>
             <Action onClick={() => answer({result: recording.content})} primary>
-              Use recording
+              {t("Use recording")}
             </Action>
-            <Action onClick={() => void start()}>Record again</Action>
+            <Action onClick={() => void start()}>{t("Record again")}</Action>
           </>
         )}
         {phase === "ask" || phase === "opening" ? (
           <Action disabled={phase === "opening"} onClick={() => void start()} primary>
-            Record
+            {t("Record")}
           </Action>
         ) : null}
         <Cancel answer={answer} />
@@ -341,7 +343,7 @@ function SpeechQuestion({answer, language}: {
     const current = new Recognition();
     current.continuous = true;
     current.interimResults = true;
-    current.lang = language ?? navigator.language;
+    current.lang = language ?? currentLocale();
     current.addEventListener("result", ({results}) => {
       setText(Array.from(results, (result) => result[0]?.transcript ?? "").join("").trim());
     });
@@ -360,23 +362,22 @@ function SpeechQuestion({answer, language}: {
   if (failure !== null) return <Failure answer={answer} failure={failure} />;
   return (
     <>
-      <h2>Write text from your speech for this page?</h2>
+      <h2>{t("Write text from your speech for this page?")}</h2>
       <p>
-        Your browser can send the audio to a service of its vendor. This server
-        and the page get no audio. The page gets the text only after you accept it.
+        {t("Your browser can send the audio to a service of its vendor. This server and the page get no audio. The page gets the text only after you accept it.")}
       </p>
-      {listening ? <ActiveUse>The microphone is on.</ActiveUse> : null}
+      {listening ? <ActiveUse>{t("The microphone is on.")}</ActiveUse> : null}
       {text === "" ? null : <blockquote className="as-page-device__text">{text}</blockquote>}
       <div className="as-page-data__actions">
         {listening ? (
-          <Action onClick={() => recognizer.current?.stop()} primary>Stop</Action>
+          <Action onClick={() => recognizer.current?.stop()} primary>{t("Stop")}</Action>
         ) : null}
         {listening || text === "" ? null : (
-          <Action onClick={() => answer({result: {text}})} primary>Use text</Action>
+          <Action onClick={() => answer({result: {text}})} primary>{t("Use text")}</Action>
         )}
         {listening ? null : (
           <Action onClick={start} primary={text === ""}>
-            {text === "" ? "Listen" : "Listen again"}
+            {text === "" ? t("Listen") : t("Listen again")}
           </Action>
         )}
         <Cancel answer={answer} />
@@ -401,10 +402,10 @@ function MotionQuestion({answer}: {readonly answer: Answer}) {
   if (failure !== null) return <Failure answer={answer} failure={failure} />;
   return (
     <>
-      <h2>Give the movement of this device to this page?</h2>
-      <p>The page gets the movement and the direction of the device until you stop it.</p>
+      <h2>{t("Give the movement of this device to this page?")}</h2>
+      <p>{t("The page gets the movement and the direction of the device until you stop it.")}</p>
       <div className="as-page-data__actions">
-        <Action onClick={() => void allow()} primary>Allow movement</Action>
+        <Action onClick={() => void allow()} primary>{t("Allow movement")}</Action>
         <Cancel answer={answer} />
       </div>
     </>
@@ -428,13 +429,14 @@ function PermissionQuestion({answer, names}: {
   };
   return (
     <>
-      <h2>Prepare this device for this page?</h2>
+      <h2>{t("Prepare this device for this page?")}</h2>
       <p>
-        Your browser asks you for {names.map((name) => useNames[name]).join(", ")}.
-        The page gets no photo, sound, or movement now.
+        {t("Your browser asks you for {names}. The page gets no photo, sound, or movement now.", {
+          names: names.map((name) => t(useNames[name])).join(", "),
+        })}
       </p>
       <div className="as-page-data__actions">
-        <Action disabled={asking} onClick={() => void ask()} primary>Continue</Action>
+        <Action disabled={asking} onClick={() => void ask()} primary>{t("Continue")}</Action>
         <Cancel answer={answer} />
       </div>
     </>

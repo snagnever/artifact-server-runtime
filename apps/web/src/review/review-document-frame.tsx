@@ -3,6 +3,7 @@ import { ExternalLinkIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 
 import { api } from "@/api/client";
+import {t} from "@/language/language";
 import {formatBytes} from "@/lib/presentation";
 import {
   frameMessageSchema,
@@ -99,7 +100,7 @@ export async function versionLeaseBase(
 ): Promise<string> {
   const lease = await api.previewLease(projectId, artifactId, versionId);
   if (lease.versionId !== versionId) {
-    throw new Error("The preview lease resolved a different version.");
+    throw new Error(t("The preview lease resolved a different version."));
   }
   return lease.baseUrl;
 }
@@ -408,37 +409,37 @@ export function TerminalPreviewState({
       <h3>{title}</h3>
       <p>{description}</p>
       <dl className="as-preview-state__details">
-        <div><dt>Path</dt><dd><code>{path}</code></dd></div>
-        {size === null ? null : <div><dt>Type</dt><dd><code>{mediaType}</code></dd></div>}
+        <div><dt>{t("Path")}</dt><dd><code>{path}</code></dd></div>
+        {size === null ? null : <div><dt>{t("Type")}</dt><dd><code>{mediaType}</code></dd></div>}
         {size === null ? null : (
-          <div><dt>Size</dt><dd>{formatBytes(size)}</dd></div>
+          <div><dt>{t("Size")}</dt><dd>{formatBytes(size)}</dd></div>
         )}
       </dl>
       <div className="as-preview-state__actions">
         {onRetry === undefined ? null : (
-          <button className="as-button as-button--primary" onClick={onRetry} type="button">Retry preview</button>
+          <button className="as-button as-button--primary" onClick={onRetry} type="button">{t("Retry preview")}</button>
         )}
         {actions.downloadUrl === null ? (
-          <button className="as-button as-button--primary" onClick={actions.onViewFiles} type="button">View files</button>
+          <button className="as-button as-button--primary" onClick={actions.onViewFiles} type="button">{t("View files")}</button>
         ) : (
           <a
             className={onRetry === undefined ? "as-button as-button--primary" : "as-button as-button--secondary"}
             download
             href={actions.downloadUrl}
           >
-            Download file
+            {t("Download file")}
           </a>
         )}
         <button
-          aria-description={`Opens the entry file ${actions.entryPath} in a new tab without Review controls`}
+          aria-description={t("Opens the entry file {path} in a new tab without Review controls", {path: actions.entryPath})}
           className="as-button"
           disabled={actions.opening}
           onClick={actions.onOpenRawArtifact}
-          title="Open the entry file in a new tab"
+          title={t("Open the entry file in a new tab")}
           type="button"
         >
           <HugeiconsIcon aria-hidden="true" icon={ExternalLinkIcon} strokeWidth={1.8} />
-          {actions.opening ? "Opening…" : "Open without the bar"}
+          {actions.opening ? t("Opening…") : t("Open without the bar")}
           {actions.entryPath === path ? null : <span>({actions.entryPath})</span>}
         </button>
       </div>

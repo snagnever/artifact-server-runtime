@@ -13,6 +13,7 @@ Build toward the contracts in `project/spec/conformance.yml`. Product prose live
 - A feature is not complete until its normal and hostile tests pass and durable evidence can be attached to the ledger.
 - Preserve immutable version bytes and IDs across retries, crashes, restarts, and restores.
 - Never let untrusted paths, hostnames, tokens, or installation IDs select raw storage locations.
+- Write each text that a person reads in `apps/web` as `t("English text")`, and add its translations to `apps/web/src/language/pt.ts` and `es.ts`. Keep complete sentences, with names in braces for values. Texts for agents stay in English and do not use `t`.
 
 ## Learning more about Effect
 

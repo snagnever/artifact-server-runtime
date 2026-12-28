@@ -1,3 +1,4 @@
+import {t} from "@/language/language";
 import {formatBytes} from "@/lib/presentation";
 import type {ConfirmationAnswer} from "@/page-runtime/confirmations";
 import type {OfferedDownload} from "@/page-runtime/downloads";
@@ -9,9 +10,9 @@ export function downloadQuestion(
 ): HTMLElement {
   const section = document.createElement("section");
   section.className = "download-question";
-  section.setAttribute("aria-label", "Confirmation");
+  section.setAttribute("aria-label", t("Confirmation"));
   const title = document.createElement("h2");
-  title.textContent = "Save a file from this page?";
+  title.textContent = t("Save a file from this page?");
   const details = document.createElement("p");
   const name = document.createElement("strong");
   name.textContent = file.name;
@@ -19,8 +20,8 @@ export function downloadQuestion(
   section.append(
     title,
     details,
-    button("Save file", () => answer({result: null})),
-    button("Don’t save", () => answer({code: "declined"})),
+    button(t("Save file"), () => answer({result: null})),
+    button(t("Don’t save"), () => answer({code: "declined"})),
   );
   return section;
 }

@@ -2,6 +2,8 @@ import {ArrowRight01Icon} from "@hugeicons/core-free-icons";
 import {HugeiconsIcon} from "@hugeicons/react";
 import {type ReactNode, useId, useState} from "react";
 
+import {t} from "@/language/language";
+
 const storageKey = "artifact-review-advanced";
 
 function readStoredChoice(): boolean {
@@ -48,7 +50,7 @@ export function AdvancedSection({children, inUse = false}: {
         onClick={toggle}
         type="button"
       >
-        Advanced
+        {t("Advanced")}
         <HugeiconsIcon aria-hidden="true" icon={ArrowRight01Icon} size={17} />
       </button>
       <div className="as-advanced__content" data-toggled={toggled} hidden={!open} id={contentId}>{open ? children : null}</div>

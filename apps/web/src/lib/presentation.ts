@@ -1,11 +1,13 @@
 import { ApiError, type ArtifactAction, type SourceFreshness } from "@/api/client";
+import {currentLocale, t} from "@/language/language";
+import {serverText} from "@/language/server-text";
 
 /** Formats a stored ISO timestamp for the current browser locale. */
 export function formatTimestamp(value: string): string {
   const date = new Date(value);
   return Number.isNaN(date.getTime())
     ? value
-    : new Intl.DateTimeFormat(undefined, {
+    : new Intl.DateTimeFormat(currentLocale(), {
       dateStyle: "medium",
       timeStyle: "short",
     }).format(date);
@@ -25,7 +27,7 @@ export function formatRelativeTime(value: string, now: number): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
   const elapsed = date.getTime() - now;
-  const formatter = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+  const formatter = new Intl.RelativeTimeFormat(currentLocale(), { numeric: "auto" });
   for (const [unit, milliseconds] of relativeUnits) {
     if (Math.abs(elapsed) >= milliseconds) {
       return formatter.format(Math.round(elapsed / milliseconds), unit);
@@ -34,86 +36,95 @@ export function formatRelativeTime(value: string, now: number): string {
   return formatter.format(Math.round(elapsed / 1_000), "second");
 }
 
+function sizeNumber(value: number): string {
+  return value.toLocaleString(currentLocale(), {maximumFractionDigits: 1, minimumFractionDigits: 1});
+}
+
 /** Formats a byte count without hiding its exact value at small sizes. */
 export function formatBytes(value: number): string {
   if (value < 1_000) return `${value} B`;
-  if (value < 1_000_000) return `${(value / 1_000).toFixed(1)} kB`;
-  if (value < 1_000_000_000) return `${(value / 1_000_000).toFixed(1)} MB`;
-  return `${(value / 1_000_000_000).toFixed(1)} GB`;
+  if (value < 1_000_000) return `${sizeNumber(value / 1_000)} kB`;
+  if (value < 1_000_000_000) return `${sizeNumber(value / 1_000_000)} MB`;
+  return `${sizeNumber(value / 1_000_000_000)} GB`;
 }
 
 /** Returns a useful operator-facing message for expected API failures. */
 export function errorMessage(error: Error): string {
   if (!(error instanceof ApiError)) {
-    return "Artifact Server could not complete the request.";
+    return t("Artifact Server could not complete the request.");
   }
   if (error.status === 401) {
-    return "Your session expired. Sign in again to continue.";
+    return t("Your session expired. Sign in again to continue.");
   }
   if (error.status === 403) {
-    return "You are signed in, but you do not have permission for this action.";
+    return t("You are signed in, but you do not have permission for this action.");
   }
   if (
     error.code === "ARTIFACT_MUTATION_CONFLICT"
     || error.code === "PUBLISH_CONFLICT"
   ) {
-    return "This artifact changed after you opened it. Reload before trying again.";
+    return t("This artifact changed after you opened it. Reload before trying again.");
   }
   if (error.code === "PROJECT_ARCHIVED") {
-    return "This project is archived. Existing artifacts remain available, but new work is blocked.";
+    return t("This project is archived. Existing artifacts remain available, but new work is blocked.");
   }
-  return error.message;
+  return errorText(error);
+}
+
+/** The explanation of a failure. Review writes its own, and the server writes in English. */
+export function errorText(error: Error): string {
+  return error instanceof ApiError ? serverText(error.message, error.code) : error.message;
 }
 
 /** Converts an access-setting value into the product's visible term. */
 export function accessSettingLabel(
   value: "account_required" | "public_link" | "restricted",
 ): string {
-  if (value === "restricted") return "Restricted";
-  return value === "account_required" ? "Members" : "Public link";
+  if (value === "restricted") return t("Restricted");
+  return value === "account_required" ? t("Members") : t("Public link");
 }
 
 /** Converts one action kind into compact action-history text. */
 export function actionLabel(value: ArtifactAction["action"]): string {
   switch (value) {
     case "capture":
-      return "Captured linked file";
+      return t("Captured linked file");
     case "link":
-      return "Linked source file";
+      return t("Linked source file");
     case "relink":
-      return "Relinked source file";
+      return t("Relinked source file");
     case "change_access":
-      return "Changed access";
+      return t("Changed access");
     case "change_folder":
-      return "Changed folder";
+      return t("Changed folder");
     case "change_review_mode":
-      return "Changed review mode";
+      return t("Changed review mode");
     case "change_runtime":
-      return "Changed page permissions";
+      return t("Changed page permissions");
     case "change_tags":
-      return "Replaced tags";
+      return t("Replaced tags");
     case "change_template":
-      return "Changed template";
+      return t("Changed template");
     case "comment_create":
-      return "Opened comment";
+      return t("Opened comment");
     case "comment_delete":
-      return "Deleted comment";
+      return t("Deleted comment");
     case "comment_reopen":
-      return "Reopened comment";
+      return t("Reopened comment");
     case "comment_reply":
-      return "Replied to comment";
+      return t("Replied to comment");
     case "comment_resolve":
-      return "Resolved comment";
+      return t("Resolved comment");
     case "comment_update":
-      return "Edited comment";
+      return t("Edited comment");
     case "delete":
-      return "Deleted artifact";
+      return t("Deleted artifact");
     case "delete_runtime_document":
-      return "Deleted a person's document";
+      return t("Deleted a person's document");
     case "publish":
-      return "Published version";
+      return t("Published version");
     case "restore":
-      return "Restored version";
+      return t("Restored version");
   }
   return actionHandled(value);
 }
@@ -126,13 +137,13 @@ function actionHandled(value: never): never {
 export function sourceFreshnessLabel(value: SourceFreshness): string {
   switch (value) {
     case "in-sync":
-      return "In sync";
+      return t("In sync");
     case "missing":
-      return "File missing";
+      return t("File missing");
     case "modified":
-      return "Modified on disk";
+      return t("Modified on disk");
     case "unreadable":
-      return "Unreadable";
+      return t("Unreadable");
   }
   return freshnessHandled(value);
 }
@@ -163,15 +174,15 @@ export function sourceDriftDescription(
   view: "captured" | "live",
 ): string | null {
   if (value === "missing") {
-    return "The linked file is missing from disk. The last captured version is what everyone reads.";
+    return t("The linked file is missing from disk. The last captured version is what everyone reads.");
   }
   if (value === "unreadable") {
-    return "The linked file cannot be read right now. The last captured version is what everyone reads.";
+    return t("The linked file cannot be read right now. The last captured version is what everyone reads.");
   }
   if (value !== "modified") return null;
   return view === "live"
-    ? "File changed on disk — showing live bytes."
-    : "A newer state exists on disk. Comments and shared links stay on the captured version.";
+    ? t("File changed on disk — showing live bytes.")
+    : t("A newer state exists on disk. Comments and shared links stay on the captured version.");
 }
 
 function freshnessHandled(value: never): never {

@@ -9,6 +9,7 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import {type PlainMessage, t} from "@/language/language";
 import { cn } from "@/lib/utils";
 import { formatRelativeTime, formatTimestamp } from "@/lib/presentation";
 import opencodeGlyphUrl from "@/review/assets/agents/opencode-dark.svg";
@@ -81,7 +82,7 @@ const ringHeadings = {
   idle: "Idle",
   replying: "Replying",
   working: "Working",
-} satisfies Record<PresenceRing, string>;
+} as const satisfies Record<PresenceRing, PlainMessage>;
 
 /** One sentence saying what the ring means, in words instead of motion. */
 export function presenceSentence(
@@ -92,18 +93,18 @@ export function presenceSentence(
   switch (ring) {
     case "idle":
       return agent.capabilities?.evidence === "mailbox"
-        ? "Idle. Sent comments wait for the next check-in."
-        : "Connected and idle. Ready to receive comments.";
+        ? t("Idle. Sent comments wait for the next check-in.")
+        : t("Connected and idle. Ready to receive comments.");
     case "working":
-      return `Working — took a bundle ${
-        formatRelativeTime(agent.lastActivityAt ?? agent.lastSeenAt, now)
-      }.`;
+      return t("Working — took a bundle {when}.", {
+        when: formatRelativeTime(agent.lastActivityAt ?? agent.lastSeenAt, now),
+      });
     case "replying":
-      return "Replying to feedback.";
+      return t("Replying to feedback.");
     case "disconnected":
-      return `Not connected — last seen ${
-        formatRelativeTime(agent.lastSeenAt, now)
-      }. Restart the agent in its working directory to reconnect.`;
+      return t("Not connected — last seen {when}. Restart the agent in its working directory to reconnect.", {
+        when: formatRelativeTime(agent.lastSeenAt, now),
+      });
   }
   return ringHandled(ring);
 }
@@ -191,7 +192,9 @@ export function AgentActivityLine({
     <p className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
       <PresenceAvatar agent={agent} now={now} />
       <span>
-        {`${agent.displayName} is ${ring === "replying" ? "replying…" : "working…"}`}
+        {ring === "replying"
+          ? t("{agent} is replying…", {agent: agent.displayName})
+          : t("{agent} is working…", {agent: agent.displayName})}
       </span>
     </p>
   );
@@ -220,7 +223,7 @@ export function PresenceAvatar({
   return (
     <Popover onOpenChange={setOpen} open={open}>
       <PopoverTrigger
-        aria-label={`${agent.displayName} — ${ringHeadings[ring]}`}
+        aria-label={`${agent.displayName} — ${t(ringHeadings[ring])}`}
         aria-description={directory}
         closeDelay={120}
         delay={140}
@@ -261,19 +264,19 @@ export function PresenceAvatar({
         <dl className="grid gap-1 text-xs text-muted-foreground">
           <div className="flex justify-between gap-3">
             <dt className="shrink-0 font-medium">
-              Agent
+              {t("Agent")}
             </dt>
             <dd>{agent.kind}</dd>
           </div>
           <div className="flex justify-between gap-3">
             <dt className="shrink-0 font-medium">
-              Last seen
+              {t("Last seen")}
             </dt>
             <dd><time dateTime={agent.lastSeenAt}>{formatTimestamp(agent.lastSeenAt)}</time></dd>
           </div>
           <div className="flex justify-between gap-3">
             <dt className="shrink-0 font-medium">
-              Working directory
+              {t("Working directory")}
             </dt>
             <dd className="min-w-0 font-mono break-all" dir="auto">
               {directory}

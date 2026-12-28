@@ -3,6 +3,8 @@ import {useEffect, useState} from "react";
 
 import {api, type ArtifactDetails} from "@/api/client";
 import type {ArtifactPlacement, ListedFolder} from "@/api/library";
+import {t} from "@/language/language";
+import {errorText} from "@/lib/presentation";
 import {InspectorSection} from "./inspector-section.tsx";
 import type {ArtifactCatalog} from "./use-artifact-catalog.ts";
 
@@ -31,7 +33,7 @@ export function LibraryInspector({artifact, canManage, catalog}: {
         const loaded = await api.placement(projectId, id);
         if (current) setPlacement(loaded);
       } catch {
-        if (current) setError(new Error("The folder and the pin did not load."));
+        if (current) setError(new Error(t("The folder and the pin did not load.")));
       }
     };
     void load();
@@ -48,7 +50,7 @@ export function LibraryInspector({artifact, canManage, catalog}: {
       setPlacement(changed);
       placementChanged(changed);
     } catch (caught) {
-      setError(errorFrom(caught instanceof Error ? caught : null, "The change failed."));
+      setError(errorFrom(caught instanceof Error ? caught : null, t("The change failed.")));
     } finally {
       setPending(false);
     }
@@ -58,11 +60,11 @@ export function LibraryInspector({artifact, canManage, catalog}: {
   return (
     <InspectorSection
       action={canManage ? <ManageFoldersDialog catalog={catalog} projectId={projectId} /> : null}
-      title="Folder"
+      title={t("Folder")}
     >
       <div className="as-library">
         <select
-          aria-label="Folder"
+          aria-label={t("Folder")}
           disabled={!canManage || pending || placement === null}
           onChange={(event) => {
             const {value} = event.currentTarget;
@@ -71,7 +73,7 @@ export function LibraryInspector({artifact, canManage, catalog}: {
           }}
           value={placement?.folder?.id ?? noFolder}
         >
-          <option value={noFolder}>No folder</option>
+          <option value={noFolder}>{t("No folder")}</option>
           {folders.items.map((folder) => (
             <option key={folder.id} value={folder.id}>{folder.name}</option>
           ))}
@@ -83,11 +85,11 @@ export function LibraryInspector({artifact, canManage, catalog}: {
           onClick={() => void change(() => api.setPinned(projectId, id, !pinned))}
           type="button"
         >
-          {pinned ? "Unpin" : "Pin for me"}
+          {pinned ? t("Unpin") : t("Pin for me")}
         </button>
       </div>
       {error === null ? null : (
-        <p className="as-library__error" role="alert">{error.message}</p>
+        <p className="as-library__error" role="alert">{errorText(error)}</p>
       )}
     </InspectorSection>
   );
@@ -109,7 +111,7 @@ function ManageFoldersDialog({catalog, projectId}: {
       await operation();
       await folders.reload();
     } catch (caught) {
-      setError(errorFrom(caught instanceof Error ? caught : null, "The change failed."));
+      setError(errorFrom(caught instanceof Error ? caught : null, t("The change failed.")));
     } finally {
       setPending(false);
     }
@@ -117,13 +119,13 @@ function ManageFoldersDialog({catalog, projectId}: {
 
   return (
     <Dialog.Root onOpenChange={() => setError(null)}>
-      <Dialog.Trigger className="as-inspector-section__action">Manage folders</Dialog.Trigger>
+      <Dialog.Trigger className="as-inspector-section__action">{t("Manage folders")}</Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Backdrop className="as-confirm-dialog__backdrop" />
         <Dialog.Popup className="as-confirm-dialog">
-          <Dialog.Title>Folders</Dialog.Title>
+          <Dialog.Title>{t("Folders")}</Dialog.Title>
           <Dialog.Description>
-            Everyone in this installation can see folder names. A folder does not change who can read an artifact.
+            {t("Everyone in this installation can see folder names. A folder does not change who can read an artifact.")}
           </Dialog.Description>
           <form
             className="as-library-folder"
@@ -136,10 +138,10 @@ function ManageFoldersDialog({catalog, projectId}: {
             }}
           >
             <input
-              aria-label="New folder name"
+              aria-label={t("New folder name")}
               maxLength={80}
               onChange={(event) => setName(event.currentTarget.value)}
-              placeholder="New folder"
+              placeholder={t("New folder")}
               value={name}
             />
             <button
@@ -147,7 +149,7 @@ function ManageFoldersDialog({catalog, projectId}: {
               disabled={pending || name.trim() === ""}
               type="submit"
             >
-              Create
+              {t("Create")}
             </button>
           </form>
           {folders.items.map((folder) => (
@@ -165,10 +167,10 @@ function ManageFoldersDialog({catalog, projectId}: {
             />
           ))}
           {error === null ? null : (
-            <p className="as-library__error" role="alert">{error.message}</p>
+            <p className="as-library__error" role="alert">{errorText(error)}</p>
           )}
           <div className="as-confirm-dialog__actions">
-            <Dialog.Close className="as-button">Done</Dialog.Close>
+            <Dialog.Close className="as-button">{t("Done")}</Dialog.Close>
           </div>
         </Dialog.Popup>
       </Dialog.Portal>
@@ -195,23 +197,23 @@ function FolderRow({folder, onDelete, onRename, pending}: {
       }}
     >
       <input
-        aria-label={`Name of folder ${folder.name}`}
+        aria-label={t("Name of folder {name}", {name: folder.name})}
         maxLength={80}
         onChange={(event) => setName(event.currentTarget.value)}
         value={name}
       />
       <button
-        aria-label={`Rename folder ${folder.name}`}
+        aria-label={t("Rename folder {name}", {name: folder.name})}
         className="as-button"
         disabled={pending || name.trim() === "" || name === folder.name}
         type="submit"
       >
-        Rename
+        {t("Rename")}
       </button>
       <button
         aria-label={confirming
-          ? `Confirm: delete folder ${folder.name}. Its artifacts stay.`
-          : `Delete folder ${folder.name}`}
+          ? t("Confirm: delete folder {name}. Its artifacts stay.", {name: folder.name})
+          : t("Delete folder {name}", {name: folder.name})}
         className="as-button as-button--danger"
         disabled={pending}
         onBlur={() => setConfirming(false)}
@@ -221,7 +223,7 @@ function FolderRow({folder, onDelete, onRename, pending}: {
         }}
         type="button"
       >
-        {confirming ? "Confirm" : "Delete"}
+        {confirming ? t("Confirm") : t("Delete")}
       </button>
     </form>
   );
@@ -233,23 +235,23 @@ export function CatalogLibraryFilters({catalog}: {readonly catalog: ArtifactCata
   return (
     <>
       <label className="as-catalog-sort">
-        Folder
+        {t("Folder")}
         <select
-          aria-label="Filter by folder"
+          aria-label={t("Filter by folder")}
           onChange={(event) => {
             const {value} = event.currentTarget;
             setFolderFilter(value === noFolder ? null : value);
           }}
           value={folderFilter ?? noFolder}
         >
-          <option value={noFolder}>All artifacts</option>
+          <option value={noFolder}>{t("All artifacts")}</option>
           {folders.items.map(({artifactCount, id, name}) => (
             <option key={id} value={id}>{`${name} (${artifactCount})`}</option>
           ))}
         </select>
       </label>
       <label className="as-catalog-sort">
-        Only my pinned artifacts
+        {t("Only my pinned artifacts")}
         <input
           checked={pinnedOnly}
           onChange={(event) => setPinnedOnly(event.currentTarget.checked)}

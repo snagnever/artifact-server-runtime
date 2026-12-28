@@ -7,12 +7,11 @@ import {HugeiconsIcon} from "@hugeicons/react";
 import {useLayoutEffect, useRef} from "react";
 
 import type {ArtifactDetails} from "@/api/client";
-import {accessSettingLabel, formatTimestamp} from "@/lib/presentation";
+import {currentLocale, formatNumber, plural, t} from "@/language/language";
+import {accessSettingLabel, errorText, formatTimestamp} from "@/lib/presentation";
 import {AdvancedSection} from "./advanced-section.tsx";
 import {CatalogLibraryFilters} from "./review-library.tsx";
 import type {ArtifactCatalog} from "./use-artifact-catalog.ts";
-
-const catalogDate = new Intl.DateTimeFormat(undefined, {day: "numeric", month: "short"});
 
 export function CatalogBrowser({
   catalog, details, onSelect, onReveal, selectedArtifactId,
@@ -57,7 +56,7 @@ export function CatalogBrowser({
           <div className="as-search">
             <HugeiconsIcon aria-hidden="true" icon={Search01Icon} strokeWidth={1.8} />
             <input
-              aria-label="Search artifacts"
+              aria-label={t("Search artifacts")}
               onChange={(event) => setQuery(event.currentTarget.value)}
               onKeyDown={(event) => {
                 if (event.key !== "Escape" || event.nativeEvent.isComposing || query === "") return;
@@ -65,13 +64,13 @@ export function CatalogBrowser({
                 event.preventDefault();
                 setQuery("");
               }}
-              placeholder="Search artifacts…"
+              placeholder={t("Search artifacts…")}
               ref={searchInput}
               type="search"
               value={query}
             />
             {query === "" ? null : (
-              <button aria-label="Clear search" onClick={() => {
+              <button aria-label={t("Clear search")} onClick={() => {
                 setQuery("");
                 searchInput.current?.focus();
               }} type="button">
@@ -89,10 +88,10 @@ export function CatalogBrowser({
           onScroll={(event) => { scrollTop.current = event.currentTarget.scrollTop; }}
           ref={list}
         >
-          {firstLoad ? <InlineState description="Reading this project." title="Loading artifacts" /> : null}
+          {firstLoad ? <InlineState description={t("Reading this project.")} title={t("Loading artifacts")} /> : null}
           {openOutside && !firstLoad ? (
             <>
-              <p className="as-catalog-pinned">Open outside loaded results</p>
+              <p className="as-catalog-pinned">{t("Open outside loaded results")}</p>
               <CatalogRow
                 artifact={details.artifact}
                 commentCount={null}
@@ -106,14 +105,14 @@ export function CatalogBrowser({
               <div className="as-catalog-empty">
                 <InlineState
                   description={query.trim() === ""
-                    ? "No artifacts match these filters."
-                    : `No results for “${query.trim()}”.`}
-                  title="No matching artifacts"
+                    ? t("No artifacts match these filters.")
+                    : t("No results for “{query}”.", {query: query.trim()})}
+                  title={t("No matching artifacts")}
                 />
-                <button className="as-button" onClick={reset} type="button">Clear search and filters</button>
+                <button className="as-button" onClick={reset} type="button">{t("Clear search and filters")}</button>
               </div>
             ) : (
-              <InlineState description="Publish an artifact to see it here." title="No artifacts yet" />
+              <InlineState description={t("Publish an artifact to see it here.")} title={t("No artifacts yet")} />
             )
           ) : null}
           {items.map(({artifact, commentCount, description, pinned}) => (
@@ -131,15 +130,15 @@ export function CatalogBrowser({
         <div className="as-catalog-pagination">
           {error === null ? null : (
             <p role="alert">
-              <strong>{error.cursor === null ? "Catalog unavailable" : "Couldn’t load more"}</strong>
-              {error.error.message}
+              <strong>{error.cursor === null ? t("Catalog unavailable") : t("Couldn’t load more")}</strong>
+              {errorText(error.error)}
             </p>
           )}
           <span role="status">
-            {loading ? "Loading…" : more || error !== null
-              ? `${items.length} loaded`
-              : `${items.length} ${items.length === 1 ? "artifact" : "artifacts"}`}
-            {!loading && error === null && !more ? <span className="as-visually-hidden"> · End of results</span> : null}
+            {loading ? t("Loading…") : more || error !== null
+              ? t("{count} loaded", {count: formatNumber(items.length)})
+              : plural(items.length, "{count} artifact", "{count} artifacts")}
+            {!loading && error === null && !more ? <span className="as-visually-hidden"> · {t("End of results")}</span> : null}
           </span>
           {!more && error === null ? null : (
             <button
@@ -154,7 +153,7 @@ export function CatalogBrowser({
               ref={pagination}
               type="button"
             >
-              {error === null ? "Load more" : "Retry"}
+              {error === null ? t("Load more") : t("Retry")}
             </button>
           )}
         </div>
@@ -168,28 +167,28 @@ function ActiveCriteria({catalog}: {readonly catalog: ArtifactCatalog}) {
   const folder = folders.items.find(({id}) => id === folderFilter);
   const criteria = [
     ...folderFilter === null ? [] : [{
-      label: `Folder: ${folder?.name ?? "unknown"}`,
+      label: t("Folder: {name}", {name: folder?.name ?? t("unknown")}),
       remove: () => catalog.setFolderFilter(null),
     }],
-    ...pinnedOnly ? [{label: "Pinned", remove: () => catalog.setPinnedOnly(false)}] : [],
+    ...pinnedOnly ? [{label: t("Pinned"), remove: () => catalog.setPinnedOnly(false)}] : [],
     ...commentFilter === "all" ? [] : [{
-      label: commentFilter === "with" ? "With comments" : "No comments",
+      label: commentFilter === "with" ? t("With comments") : t("No comments"),
       remove: () => catalog.setCommentFilter("all"),
     }],
     ...tagFilters.map((tag) => ({
       label: tag, tag: true,
       remove: () => catalog.setTagFilters(tagFilters.filter((item) => item !== tag)),
     })),
-    ...sort === "newest" ? [] : [{label: "Most comments", remove: () => catalog.setSort("newest")}],
+    ...sort === "newest" ? [] : [{label: t("Most comments"), remove: () => catalog.setSort("newest")}],
   ];
   if (criteria.length === 0) return null;
   return (
-    <div aria-label="Active filters and sort" className="as-catalog-criteria" role="group">
+    <div aria-label={t("Active filters and sort")} className="as-catalog-criteria" role="group">
       {criteria.map((criterion) => {
-        const label = "tag" in criterion ? `tag ${criterion.label}` : criterion.label;
+        const label = "tag" in criterion ? t("tag {name}", {name: criterion.label}) : criterion.label;
         return (
           <button
-            aria-label={`Remove ${label}`}
+            aria-label={t("Remove {name}", {name: label})}
             key={label}
             onClick={(event) => {
               const target = event.currentTarget.nextElementSibling ?? event.currentTarget.previousElementSibling;
@@ -221,12 +220,12 @@ function CatalogRow({
   const isPublic = artifact.accessSetting === "public_link";
   const access = accessSettingLabel(artifact.accessSetting);
   const discussionLabel = commentCount === null
-    ? "Comment total unavailable"
-    : `${commentCount} comment${commentCount === 1 ? "" : "s"} across versions`;
+    ? t("Comment total unavailable")
+    : plural(commentCount, "{count} comment across versions", "{count} comments across versions");
   return (
     <button
       aria-current={selected ? "true" : undefined}
-      aria-label={`${artifact.name} · ${access} · ${discussionLabel}${pinned ? " · Pinned by you" : ""}`}
+      aria-label={`${artifact.name} · ${access} · ${discussionLabel}${pinned ? ` · ${t("Pinned by you")}` : ""}`}
       className="as-artifact-card"
       data-selected={selected}
       data-result={commentCount === null ? undefined : true}
@@ -237,7 +236,7 @@ function CatalogRow({
       <span className="as-artifact-card__title-row">
         <strong>{artifact.name}</strong>
         {pinned ? (
-          <span className="as-catalog-pin" title="Pinned by you">
+          <span className="as-catalog-pin" title={t("Pinned by you")}>
             <HugeiconsIcon aria-hidden="true" icon={PinIcon} size={14} strokeWidth={1.8} />
           </span>
         ) : null}
@@ -247,7 +246,7 @@ function CatalogRow({
       </span>
       <span className="as-artifact-card__meta">
         <time dateTime={artifact.createdAt} title={formatTimestamp(artifact.createdAt)}>
-          {catalogDate.format(new Date(artifact.createdAt))}
+          {new Date(artifact.createdAt).toLocaleDateString(currentLocale(), {day: "numeric", month: "short"})}
         </time>
         {commentCount === 0 ? null : (
           <span className="as-artifact-card__counts" title={discussionLabel}>
@@ -278,9 +277,11 @@ function CatalogFilters({catalog}: {readonly catalog: ArtifactCatalog}) {
       <Popover.Trigger
         render={(
           <button
-            aria-label={`Filter artifacts. ${activeFilterCount === 0 ? "No filters applied" : `${activeFilterCount} applied`}.`}
+            aria-label={activeFilterCount === 0
+              ? t("Filter artifacts. No filters applied.")
+              : t("Filter artifacts. {count} applied.", {count: activeFilterCount})}
             className="as-catalog-filter-trigger"
-            title="Filter and sort artifacts"
+            title={t("Filter and sort artifacts")}
             type="button"
           />
         )}
@@ -298,19 +299,19 @@ function CatalogFilters({catalog}: {readonly catalog: ArtifactCatalog}) {
           className="as-catalog-filter-positioner"
           sideOffset={6}
         >
-          <Popover.Popup aria-label="Filter artifacts" className="as-catalog-filter-popover">
+          <Popover.Popup aria-label={t("Filter artifacts")} className="as-catalog-filter-popover">
             <label className="as-catalog-sort">
-              Sort by
+              {t("Sort by")}
               <select
-                aria-label="Sort artifacts"
+                aria-label={t("Sort artifacts")}
                 onChange={(event) => {
                   const value = event.currentTarget.value;
                   if (value === "comments" || value === "newest") setSort(value);
                 }}
                 value={sort}
               >
-                <option value="newest">Newest first</option>
-                <option value="comments">Most comments</option>
+                <option value="newest">{t("Newest first")}</option>
+                <option value="comments">{t("Most comments")}</option>
               </select>
             </label>
             <CatalogLibraryFilters catalog={catalog} />
@@ -321,17 +322,17 @@ function CatalogFilters({catalog}: {readonly catalog: ArtifactCatalog}) {
                   onClick={catalog.clearFilters}
                   type="button"
                 >
-                  Clear filters
+                  {t("Clear filters")}
                 </button>
               </div>
             )}
             <AdvancedSection inUse={commentFilter !== "all" || tagFilters.length > 0}>
               <fieldset>
-                <legend>Comments</legend>
+                <legend>{t("Comments")}</legend>
                 {([
-                  ["all", "All artifacts"],
-                  ["with", "With comments"],
-                  ["without", "No comments"],
+                  ["all", t("All artifacts")],
+                  ["with", t("With comments")],
+                  ["without", t("No comments")],
                 ] as const).map(([value, label]) => (
                   <label className="as-catalog-filter-option" data-selected={commentFilter === value} key={value}>
                     <input
@@ -349,7 +350,7 @@ function CatalogFilters({catalog}: {readonly catalog: ArtifactCatalog}) {
                 ))}
               </fieldset>
               <fieldset>
-                <legend>Tags · match any</legend>
+                <legend>{t("Tags · match any")}</legend>
                 <button
                   aria-pressed={tagFilters.length === 0}
                   className="as-catalog-filter-option"
@@ -357,13 +358,13 @@ function CatalogFilters({catalog}: {readonly catalog: ArtifactCatalog}) {
                   onClick={() => setTagFilters([])}
                   type="button"
                 >
-                  <span>Any tag</span>
+                  <span>{t("Any tag")}</span>
                   {tagFilters.length === 0 ? (
                     <HugeiconsIcon aria-hidden="true" icon={Tick02Icon} strokeWidth={2} />
                   ) : null}
                 </button>
                 {tags.length === 0 ? (
-                  <p className="as-catalog-filter-popover__empty">No tags in the loaded catalog.</p>
+                  <p className="as-catalog-filter-popover__empty">{t("No tags in the loaded catalog.")}</p>
                 ) : tags.map((tag) => (
                   <label className="as-catalog-filter-option" data-selected={tagFilters.includes(tag)} key={tag}>
                     <input

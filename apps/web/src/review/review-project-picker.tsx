@@ -25,6 +25,8 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import {Separator} from "@/components/ui/separator";
+import {t} from "@/language/language";
+import {errorText} from "@/lib/presentation";
 import {projectSettingsHref} from "./review-routes.ts";
 
 interface ReviewProjectPickerProps {
@@ -88,7 +90,7 @@ export function ReviewProjectPicker({
       setName("");
       onSelect(project.id);
     } catch (caught) {
-      setError(caught instanceof Error ? caught : new Error("Project creation failed."));
+      setError(caught instanceof Error ? caught : new Error(t("Project creation failed.")));
     } finally {
       setCreating(false);
     }
@@ -97,10 +99,10 @@ export function ReviewProjectPicker({
   return (
     <Popover onOpenChange={changePickerOpen} open={pickerOpen}>
       <PopoverTrigger
-        aria-label={`Current project: ${selectedProject?.name ?? "none"}`}
+        aria-label={t("Current project: {name}", {name: selectedProject?.name ?? t("none")})}
         className="as-project-trigger"
       >
-        <span>{selectedProject?.name ?? "Select project"}</span>
+        <span>{selectedProject?.name ?? t("Select project")}</span>
         <HugeiconsIcon aria-hidden="true" icon={ArrowDown01Icon} strokeWidth={2} />
       </PopoverTrigger>
       <PopoverContent
@@ -112,8 +114,8 @@ export function ReviewProjectPicker({
         {pickerScreen === "projects"
           ? (
             <>
-              <PopoverTitle className="sr-only">Projects</PopoverTitle>
-              <div aria-label="Projects" className="as-project-list" role="listbox">
+              <PopoverTitle className="sr-only">{t("Projects")}</PopoverTitle>
+              <div aria-label={t("Projects")} className="as-project-list" role="listbox">
                 {orderedProjects.map((project) => {
                   const selected = project.id === selectedProjectId;
                   return (
@@ -129,7 +131,7 @@ export function ReviewProjectPicker({
                         <span>{project.name}</span>
                         {project.archivedAt === null
                           ? null
-                          : <span className="as-project-option__status">Archived</span>}
+                          : <span className="as-project-option__status">{t("Archived")}</span>}
                       </span>
                       {selected
                         ? <HugeiconsIcon aria-hidden="true" icon={Tick02Icon} strokeWidth={2} />
@@ -149,7 +151,7 @@ export function ReviewProjectPicker({
                         onClick={() => setPickerOpen(false)}
                       >
                         <HugeiconsIcon aria-hidden="true" icon={Settings02Icon} strokeWidth={2} />
-                        <span>Project settings</span>
+                        <span>{t("Project settings")}</span>
                       </a>
                     )}
                     <a
@@ -158,7 +160,7 @@ export function ReviewProjectPicker({
                       onClick={() => setPickerOpen(false)}
                     >
                       <HugeiconsIcon aria-hidden="true" icon={FolderManagementIcon} strokeWidth={2} />
-                      <span>Manage projects</span>
+                      <span>{t("Manage projects")}</span>
                     </a>
                     <button
                       className="as-project-action as-project-action--create"
@@ -166,7 +168,7 @@ export function ReviewProjectPicker({
                       type="button"
                     >
                       <HugeiconsIcon aria-hidden="true" icon={Add01Icon} strokeWidth={2} />
-                      <span>New project</span>
+                      <span>{t("New project")}</span>
                     </button>
                   </div>
                 </>
@@ -175,12 +177,12 @@ export function ReviewProjectPicker({
           )
           : (
             <form className="flex flex-col gap-4" onSubmit={(event) => void createProject(event)}>
-              <PopoverTitle className="as-visually-hidden">Create project</PopoverTitle>
+              <PopoverTitle className="as-visually-hidden">{t("Create project")}</PopoverTitle>
               {error === null
                 ? null
                 : (
                   <Alert variant="destructive">
-                    <AlertDescription>{error.message}</AlertDescription>
+                    <AlertDescription>{errorText(error)}</AlertDescription>
                   </Alert>
                 )}
               <FieldGroup>
@@ -189,7 +191,7 @@ export function ReviewProjectPicker({
                     className="as-visually-hidden"
                     htmlFor="review-new-project-name"
                   >
-                    Project name
+                    {t("Project name")}
                   </FieldLabel>
                   <Input
                     aria-invalid={error !== null}
@@ -198,11 +200,11 @@ export function ReviewProjectPicker({
                     id="review-new-project-name"
                     maxLength={120}
                     onChange={(event) => setName(event.currentTarget.value)}
-                    placeholder="Project name"
+                    placeholder={t("Project name")}
                     value={name}
                   />
                   <FieldError>
-                    {name.length > 120 ? "Use 120 characters or fewer." : null}
+                    {name.length > 120 ? t("Use 120 characters or fewer.") : null}
                   </FieldError>
                 </Field>
               </FieldGroup>
@@ -218,10 +220,10 @@ export function ReviewProjectPicker({
                   type="button"
                   variant="outline"
                 >
-                  Back
+                  {t("Back")}
                 </Button>
                 <Button disabled={creating || name.trim() === ""} size="sm" type="submit">
-                  {creating ? "Creating…" : "Create project"}
+                  {creating ? t("Creating…") : t("Create project")}
                 </Button>
               </div>
             </form>

@@ -44,7 +44,9 @@ import {
   type ReviewMode,
   type Session,
 } from "@/api/client";
-import {accessSettingLabel} from "@/lib/presentation";
+import {plural, type PlainMessage, t} from "@/language/language";
+import {useLanguage} from "@/language/use-language";
+import {accessSettingLabel, errorText} from "@/lib/presentation";
 import {scrollReader} from "@/review-frame/page-scroll";
 import {fragmentSchema} from "@/review-frame/protocol";
 import {AdvancedSection} from "./advanced-section.tsx";
@@ -109,10 +111,12 @@ const catalogMinimumWidth = 240;
 const catalogMaximumWidth = 520;
 const inspectorMinimumWidth = 240;
 const inspectorMaximumWidth = 480;
-const markdownSourceAnnotationLabel = "Comments are paused while Source is shown. Switch to Preview to comment.";
+const markdownSourceAnnotationLabel: PlainMessage = "Comments are paused while Source is shown. Switch to Preview to comment.";
 
 /** Start the artifact-first Artifact Server review application. */
 export function ReviewApp() {
+  // Each component translates its texts, so all of them render again.
+  useLanguage();
   const inSettings = isSettingsPath(window.location.pathname);
   const [ReviewSettings, setReviewSettings] = useState<typeof SettingsScreen | null>(null);
   const [session, setSession] = useState<Session | null>(null);
@@ -171,7 +175,7 @@ export function ReviewApp() {
         setError(
           caught instanceof Error
             ? caught
-            : new Error("Artifact Server could not start."),
+            : new Error(t("Artifact Server could not start.")),
         );
         setSessionState("ready");
       }
@@ -211,8 +215,8 @@ export function ReviewApp() {
   if (sessionState === "loading") {
     return (
       <ReviewGate
-        description="Checking your session and loading your projects."
-        title={inSettings ? "Opening Settings" : "Opening Review"}
+        description={t("Checking your session and loading your projects.")}
+        title={inSettings ? t("Opening Settings") : t("Opening Review")}
       />
     );
   }
@@ -222,20 +226,20 @@ export function ReviewApp() {
       <ReviewGate
         action={(
           <a className="as-button as-button--primary" href={`/auth/login?returnTo=${encodeURIComponent(returnTo)}`}>
-            Sign in
+            {t("Sign in")}
           </a>
         )}
-        description="This installation requires an authenticated browser session."
-        title="Sign in required"
+        description={t("This installation requires an authenticated browser session.")}
+        title={t("Sign in required")}
       />
     );
   }
   if (error !== null) {
     return (
       <ReviewGate
-        action={<button className="as-button" onClick={() => void bootstrap()} type="button">Try again</button>}
-        description={error.message}
-        title="Artifact Server unavailable"
+        action={<button className="as-button" onClick={() => void bootstrap()} type="button">{t("Try again")}</button>}
+        description={errorText(error)}
+        title={t("Artifact Server unavailable")}
       />
     );
   }
@@ -250,13 +254,13 @@ export function ReviewApp() {
           action={(
             <div className="as-gate__actions">
               <button className="as-button as-button--primary" onClick={() => window.location.reload()} type="button">
-                Reload settings
+                {t("Reload settings")}
               </button>
-              <a className="as-button as-button--secondary" href={href}>Back to review</a>
+              <a className="as-button as-button--secondary" href={href}>{t("Back to review")}</a>
             </div>
           )}
-          description="This page couldn’t finish loading. Reload to try again or go back to your review."
-          title="Settings unavailable"
+          description={t("This page couldn’t finish loading. Reload to try again or go back to your review.")}
+          title={t("Settings unavailable")}
         />
       );
     }
@@ -276,9 +280,9 @@ export function ReviewApp() {
   if (requested !== null && !projects.some((project) => project.id === requested)) {
     return (
       <ReviewGate
-        action={<a className="as-button as-button--primary" href="/review/settings/projects">View projects</a>}
-        description="This project does not exist or you no longer have access to it."
-        title="Project unavailable"
+        action={<a className="as-button as-button--primary" href="/review/settings/projects">{t("View projects")}</a>}
+        description={t("This project does not exist or you no longer have access to it.")}
+        title={t("Project unavailable")}
       />
     );
   }
@@ -316,19 +320,19 @@ function ArtifactLinkGate({artifactId, mode, path}: {
     };
   }, [artifactId, mode, path]);
   if (state === "opening") {
-    return <ReviewGate description="Finding the current version." title="Opening the artifact" />;
+    return <ReviewGate description={t("Finding the current version.")} title={t("Opening the artifact")} />;
   }
   return (
     <ReviewGate
       action={state === "failed" ? (
         <button className="as-button as-button--primary" onClick={() => window.location.reload()} type="button">
-          Try again
+          {t("Try again")}
         </button>
-      ) : <a className="as-button as-button--primary" href="/review">View artifacts</a>}
+      ) : <a className="as-button as-button--primary" href="/review">{t("View artifacts")}</a>}
       description={state === "failed"
-        ? "The server did not answer. Check your connection."
-        : "This artifact does not exist, or you do not have access to it. Ask the person who sent you the link."}
-      title="Artifact unavailable"
+        ? t("The server did not answer. Check your connection.")
+        : t("This artifact does not exist, or you do not have access to it. Ask the person who sent you the link.")}
+      title={t("Artifact unavailable")}
     />
   );
 }
@@ -653,7 +657,7 @@ function ArtifactReview({
         setVersions([]);
         setSelectedVersion(null);
         setDetailError(
-          caught instanceof Error ? caught : new Error("Artifact details failed."),
+          caught instanceof Error ? caught : new Error(t("Artifact details failed.")),
         );
       } finally {
         if (current) setDetailLoading(false);
@@ -727,7 +731,7 @@ function ArtifactReview({
       } catch (caught) {
         if (!current) return;
         setDetailError(
-          caught instanceof Error ? caught : new Error("Version loading failed."),
+          caught instanceof Error ? caught : new Error(t("Version loading failed.")),
         );
       }
     })();
@@ -829,7 +833,7 @@ function ArtifactReview({
     if (selectedArtifactId === null || selectedVersionId === null) return;
     const popup = window.open("about:blank", "_blank");
     if (popup === null) {
-      setDetailError(new Error("Your browser blocked the new tab. Allow pop-ups for this server and try again."));
+      setDetailError(new Error(t("Your browser blocked the new tab. Allow pop-ups for this server and try again.")));
       return;
     }
     popup.opener = null;
@@ -846,7 +850,7 @@ function ArtifactReview({
       popup.close();
       if (activeArtifact.current !== selectedArtifactId) return;
       setDetailError(
-        caught instanceof Error ? caught : new Error("Artifact opening failed."),
+        caught instanceof Error ? caught : new Error(t("Artifact opening failed.")),
       );
     } finally {
       setOpening(false);
@@ -1004,7 +1008,7 @@ function ArtifactReview({
       await showCurrentVersion("drop");
     } catch {
       if (activeArtifact.current !== selectedArtifactId) return;
-      setDetailError(new Error("The page published a new version, but Review could not open it. Reload Review."));
+      setDetailError(new Error(t("The page published a new version, but Review could not open it. Reload Review.")));
     }
   };
   const openNewVersion = async (): Promise<void> => {
@@ -1012,7 +1016,7 @@ function ArtifactReview({
     try {
       await showCurrentVersion("keep");
     } catch {
-      setDetailError(new Error("Review could not open the current version. Try again."));
+      setDetailError(new Error(t("Review could not open the current version. Try again.")));
     }
   };
   /**
@@ -1049,7 +1053,7 @@ function ArtifactReview({
     } catch (caught) {
       if (caught instanceof ApiError && caught.code === "IDENTITY_NOT_FOUND") {
         throw new Error(
-          "That person is no longer an active member, so they cannot own this artifact. Choose another member.",
+          t("That person is no longer an active member, so they cannot own this artifact. Choose another member."),
           {cause: caught},
         );
       }
@@ -1057,10 +1061,10 @@ function ArtifactReview({
         try {
           await refreshRelease();
         } catch (failure) {
-          throw new Error("The artifact changed. We couldn’t reload it. Refresh the page before changing the owner.", {cause: failure});
+          throw new Error(t("The artifact changed. We couldn’t reload it. Refresh the page before changing the owner."), {cause: failure});
         }
         throw new Error(
-          "This artifact changed while you were choosing. Review the latest version and try again.",
+          t("This artifact changed while you were choosing. Review the latest version and try again."),
           {cause: caught},
         );
       }
@@ -1138,7 +1142,7 @@ function ArtifactReview({
   }, [commentsHidden]);
   const showButtons = commentsHidden || peopleHidden || shareHidden ? (
     <button className="as-button" onClick={hiddenButtons.showAgain} type="button">
-      Show Review buttons
+      {t("Show Review buttons")}
     </button>
   ) : null;
   const share = {
@@ -1184,7 +1188,7 @@ function ArtifactReview({
         await refreshRelease();
       } catch {
         if (activeArtifact.current === selectedArtifactId) {
-          setDetailError(new Error("The release changed, but history could not refresh. Reload to check the latest activity."));
+          setDetailError(new Error(t("The release changed, but history could not refresh. Reload to check the latest activity.")));
         }
       }
       return true;
@@ -1195,17 +1199,17 @@ function ArtifactReview({
           await refreshRelease();
         } catch {
           setDetailError(new Error(
-            "The current version changed. Nothing was updated. Reload Review before trying again.",
+            t("The current version changed. Nothing was updated. Reload Review before trying again."),
           ));
           return false;
         }
         setDetailError(new Error(
-          "The current version changed. Your request was canceled. Check the updated versions before trying again.",
+          t("The current version changed. Your request was canceled. Check the updated versions before trying again."),
         ));
         return false;
       }
       setDetailError(
-        caught instanceof Error ? caught : new Error("The version could not be made current."),
+        caught instanceof Error ? caught : new Error(t("The version could not be made current.")),
       );
       return false;
     }
@@ -1252,7 +1256,7 @@ function ArtifactReview({
       setSelectedVersionId(captured.version.id);
       updateArtifact(loadedDetails.artifact);
     } catch (caught) {
-      setDetailError(caught instanceof Error ? caught : new Error("Linked artifact capture failed."));
+      setDetailError(caught instanceof Error ? caught : new Error(t("Linked artifact capture failed.")));
     } finally {
       setDetailLoading(false);
     }
@@ -1270,7 +1274,7 @@ function ArtifactReview({
       }
     } catch (caught) {
       popup?.close();
-      setDetailError(caught instanceof Error ? caught : new Error("Live artifact opening failed."));
+      setDetailError(caught instanceof Error ? caught : new Error(t("Live artifact opening failed.")));
     }
   };
   const tombstoneArtifact = async (): Promise<boolean> => {
@@ -1292,7 +1296,7 @@ function ArtifactReview({
       setVersions([]);
       return true;
     } catch (caught) {
-      setDetailError(caught instanceof Error ? caught : new Error("Artifact deletion failed."));
+      setDetailError(caught instanceof Error ? caught : new Error(t("Artifact deletion failed.")));
       return false;
     }
   };
@@ -1400,16 +1404,16 @@ function ArtifactReview({
   const covered = overlay !== null && !(overlay === "inspector" && targeting);
   const annotating = htmlAnnotateModeActive && !annotationPaused;
   const commentHint = annotationPaused
-    ? markdownSourceAnnotationLabel
+    ? t(markdownSourceAnnotationLabel)
     : annotating
-    ? "Select text or click an element to comment. Press Escape to use the page."
-    : "Comment on a part of the page";
+    ? t("Select text or click an element to comment. Press Escape to use the page.")
+    : t("Comment on a part of the page");
   const addComment = (className: string) => canToggleMode ? (
     <>
       <ReviewHint hint={commentHint}>
         <button
           aria-description={commentHint}
-          aria-label="Add comment"
+          aria-label={t("Add comment")}
           aria-pressed={annotating}
           className={className}
           data-active={annotating}
@@ -1418,15 +1422,15 @@ function ArtifactReview({
           type="button"
         >
           <HugeiconsIcon aria-hidden="true" icon={Edit02Icon} strokeWidth={1.8} />
-          <span className="as-button__label">Comment</span>
+          <span className="as-button__label">{t("Comment##the action")}</span>
         </button>
       </ReviewHint>
       <span className="as-visually-hidden" role="status">
-        {annotationPaused ? markdownSourceAnnotationLabel : annotating ? commentHint : null}
+        {annotationPaused ? t(markdownSourceAnnotationLabel) : annotating ? commentHint : null}
       </span>
     </>
   ) : null;
-  const commentsAction = focusCommentsOpen ? "Hide comments" : "Show comments";
+  const commentsAction = focusCommentsOpen ? t("Hide comments") : t("Show comments");
   const hideFocusControls = (event: ReactMouseEvent<HTMLButtonElement>): void => {
     previewPanelRef.current?.focus({preventScroll: true});
     setFocusControlsCollapsed(true);
@@ -1510,7 +1514,7 @@ function ArtifactReview({
           type="button"
         />
       ) : (
-        <a className="as-skip-link" href="#review-preview">Skip to artifact preview</a>
+        <a className="as-skip-link" href="#review-preview">{t("Skip to artifact preview")}</a>
       )}
       {leaving === null || covered ? null : <div className="as-drawer-backdrop" data-leaving />}
 
@@ -1530,12 +1534,12 @@ function ArtifactReview({
                 className="as-catalog__brand"
                 href={projectHref}
                 onClick={returnHome}
-                title="All artifacts"
+                title={t("All artifacts")}
               >
                 <ArtifactMark className="as-catalog__brand-mark" />
               </a>
               {projects.length === 1 ? (
-                <strong className="as-catalog__title">Artifacts</strong>
+                <strong className="as-catalog__title">{t("Artifacts")}</strong>
               ) : (
                 <ReviewProjectPicker
                   canCreate={canManageProjects}
@@ -1549,9 +1553,9 @@ function ArtifactReview({
             <div className="as-catalog__header-actions">
               <IconButton
                 keyShortcuts="["
-                label="Collapse artifact catalog"
+                label={t("Collapse artifact catalog")}
                 onClick={() => setCatalogOpen(false)}
-                title="Collapse artifact catalog ([)"
+                title={t("Collapse artifact catalog ([)")}
               >
                 <HugeiconsIcon icon={LayoutLeftIcon} strokeWidth={1.8} />
               </IconButton>
@@ -1573,10 +1577,10 @@ function ArtifactReview({
             <div className="as-catalog__footer-actions">
               <ThemeMenu />
               <a
-                aria-label="Open settings"
+                aria-label={t("Open settings")}
                 className="as-icon-button"
                 href="/review/settings"
-                title="Open settings"
+                title={t("Open settings")}
               >
                 <HugeiconsIcon icon={Settings02Icon} strokeWidth={1.8} />
               </a>
@@ -1603,7 +1607,7 @@ function ArtifactReview({
               >
                 <div
                   aria-hidden={barHidden}
-                  aria-label="Artifact viewer controls"
+                  aria-label={t("Artifact viewer controls")}
                   className="as-focus-controls"
                   inert={barHidden}
                   ref={focusBarRef}
@@ -1615,7 +1619,7 @@ function ArtifactReview({
                       <ReviewHint hint={shortcuts.enabled ? `${commentsAction} (])` : commentsAction}>
                         <button
                           aria-controls="review-focus-comments"
-                          aria-label={`Comments ${openCommentCount} open`}
+                          aria-label={t("Comments {count} open", {count: openCommentCount})}
                           aria-expanded={focusCommentsOpen}
                           aria-keyshortcuts={shortcuts.enabled ? "]" : undefined}
                           className="as-button as-focus-controls__button as-focus-controls__comments"
@@ -1624,7 +1628,7 @@ function ArtifactReview({
                           ref={focusCommentsButtonRef}
                           type="button"
                         >
-                          {canToggleMode ? null : "Comments"}
+                          {canToggleMode ? null : t("Comments")}
                           <span className="as-focus-controls__count">{openCommentCount > 99 ? "99+" : openCommentCount}</span>
                         </button>
                       </ReviewHint>
@@ -1647,23 +1651,23 @@ function ArtifactReview({
                   >
                     {applicationWindow.install === null ? null : (
                       <ReviewMoreItem icon={ComputerAddIcon} onSelect={() => applicationWindow.install?.()}>
-                        Install as an app
+                        {t("Install as an app")}
                       </ReviewMoreItem>
                     )}
                     <ReviewDownloadControl className="" download={download} />
                     {inApplication || !hasFileList ? null : (
                       <ReviewMoreItem disabled={selectedVersion === null} icon={File01Icon} onSelect={viewFiles}>
-                        View files
+                        {t("View files")}
                       </ReviewMoreItem>
                     )}
                     {previewKind === "html" && pageAnswered ? (
                       <ReviewMoreItem icon={SecurityCheckIcon} onSelect={() => pageData.reopenQuestion()}>
-                        Page permission
+                        {t("Page permission")}
                       </ReviewMoreItem>
                     ) : null}
                     {inApplication ? (
                       <ReviewMoreItem icon={ExternalLinkIcon} onSelect={exitFocusMode}>
-                        Open in Review
+                        {t("Open in Review")}
                       </ReviewMoreItem>
                     ) : (
                       <>
@@ -1676,7 +1680,7 @@ function ArtifactReview({
                             setInspectorTab("history");
                           }}
                         >
-                          Version history
+                          {t("Version history")}
                         </ReviewMoreItem>
                         <ReviewMoreItem
                           icon={DashboardSquare01Icon}
@@ -1686,21 +1690,21 @@ function ArtifactReview({
                             setCatalogOpen(true);
                           }}
                         >
-                          All artifacts
+                          {t("All artifacts")}
                         </ReviewMoreItem>
                       </>
                     )}
                     <ThemeChoiceField showsIcon />
                     <ReviewMoreItem icon={ViewOffSlashIcon} onSelect={hideFocusControls}>
-                      Hide this bar
+                      {t("Hide this bar")}
                     </ReviewMoreItem>
                   </ReviewMoreMenu>
                 </div>
-                <ReviewHint hint={"Show viewer controls (Command/Control + \\)"}>
+                <ReviewHint hint={t("Show viewer controls (Command/Control + \\)")}>
                   <button
                     aria-hidden={!barHidden}
                     aria-keyshortcuts="Meta+\\ Control+\\"
-                    aria-label="Show viewer controls"
+                    aria-label={t("Show viewer controls")}
                     className="as-focus-controls__restore"
                     onClick={showFocusControls}
                     ref={focusControlsRestoreRef}
@@ -1722,14 +1726,14 @@ function ArtifactReview({
                 <header className="as-focus-comments__header">
                   <div>
                     <HugeiconsIcon aria-hidden="true" icon={Comment01Icon} strokeWidth={1.8} />
-                    <h2 id="review-focus-comments-title">Comments</h2>
+                    <h2 id="review-focus-comments-title">{t("Comments")}</h2>
                     <span>{openCommentCount}</span>
                   </div>
                   <IconButton
                     keyShortcuts="] Escape"
-                    label="Close comments"
+                    label={t("Close comments")}
                     onClick={closeFocusComments}
-                    title="Close comments (] or Esc)"
+                    title={t("Close comments (] or Esc)")}
                   >
                     <HugeiconsIcon icon={Cancel01Icon} strokeWidth={1.8} />
                   </IconButton>
@@ -1755,13 +1759,13 @@ function ArtifactReview({
               {!catalogOpen ? (
                 <IconButton
                   keyShortcuts="["
-                  label="Open artifact catalog"
+                  label={t("Open artifact catalog")}
                   opens="catalog"
                   onClick={() => {
                     if (phoneScreen.matches) setInspectorOpen(false);
                     setCatalogOpen(true);
                   }}
-                  title="Open artifact catalog ([)"
+                  title={t("Open artifact catalog ([)")}
                 >
                   <HugeiconsIcon icon={LayoutLeftIcon} strokeWidth={1.8} />
                 </IconButton>
@@ -1774,7 +1778,7 @@ function ArtifactReview({
                   )}
                   {selectedVersionId === details.artifact.currentVersionId ? null : (
                     <button
-                      aria-label={`View history for v${selectedVersion.version.number}, past version`}
+                      aria-label={t("View history for v{number}, past version", {number: selectedVersion.version.number})}
                       className="as-version-switch"
                       onClick={() => {
                         if (phoneScreen.matches) setCatalogOpen(false);
@@ -1784,7 +1788,7 @@ function ArtifactReview({
                       type="button"
                     >
                       v{selectedVersion.version.number}
-                      <span>Past</span>
+                      <span>{t("Past")}</span>
                       <HugeiconsIcon aria-hidden="true" icon={ArrowDown01Icon} size={14} strokeWidth={1.8} />
                     </button>
                   )}
@@ -1818,7 +1822,7 @@ function ArtifactReview({
                 <ReviewDownloadControl className="" download={download} />
                 {hasFileList ? (
                   <ReviewMoreItem disabled={selectedVersion === null} icon={File01Icon} onSelect={viewFiles}>
-                    View files
+                    {t("View files")}
                   </ReviewMoreItem>
                 ) : null}
                 <ReviewMoreItem
@@ -1826,14 +1830,14 @@ function ArtifactReview({
                   icon={ExternalLinkIcon}
                   onSelect={() => void openRawArtifact()}
                 >
-                  Open without the bar
+                  {t("Open without the bar")}
                 </ReviewMoreItem>
                 <ReviewMoreItem
                   disabled={comments.loading || selectedVersion === null}
                   icon={RefreshIcon}
                   onSelect={() => void (commentsInspectorRef.current?.reload() ?? comments.reload())}
                 >
-                  Reload comments
+                  {t("Reload comments")}
                 </ReviewMoreItem>
               </ReviewMoreMenu>
               {!inspectorOpen ? (
@@ -1846,7 +1850,7 @@ function ArtifactReview({
                     if (phoneScreen.matches) setCatalogOpen(false);
                     setInspectorOpen(true);
                   }}
-                  title="Open inspector (])"
+                  title={t("Open inspector (])")}
                 >
                   <HugeiconsIcon icon={PanelRightIcon} strokeWidth={1.8} />
                 </IconButton>
@@ -1854,9 +1858,9 @@ function ArtifactReview({
               <IconButton
                 disabled={selectedVersionId === null}
                 keyShortcuts="F"
-                label="Back to full screen"
+                label={t("Back to full screen")}
                 onClick={enterFocusMode}
-                title="Back to full screen (F)"
+                title={t("Back to full screen (F)")}
               >
                 <HugeiconsIcon aria-hidden="true" icon={Cancel01Icon} strokeWidth={1.8} />
               </IconButton>
@@ -1873,7 +1877,7 @@ function ArtifactReview({
             inert={phone && focusMode && focusCommentsOpen && editor.active === null}
           >
             {detailError === null || selectedVersion === null ? null : (
-              <div className="as-preview-error" role="alert">{detailError.message}</div>
+              <div className="as-preview-error" role="alert">{errorText(detailError)}</div>
             )}
             {otherVersionIsCurrent ? (
               <VersionNotice
@@ -1886,7 +1890,7 @@ function ArtifactReview({
             {selectedArtifactId === null ? (
               <PreviewWelcome />
             ) : detailLoading && details === null ? (
-              <PreviewWelcome description="Loading the artifact." title="Reading artifact" />
+              <PreviewWelcome description={t("Loading the artifact.")} title={t("Reading artifact")} />
             ) : detailError !== null && selectedVersion === null ? (
               <PreviewWelcome
                 action={detailError instanceof ApiError && [403, 404, 410].includes(detailError.status) ? inApplication ? undefined : (
@@ -1900,7 +1904,7 @@ function ArtifactReview({
                     }}
                     type="button"
                   >
-                    Choose another artifact
+                    {t("Choose another artifact")}
                   </button>
                 ) : (
                   <button
@@ -1908,18 +1912,18 @@ function ArtifactReview({
                     onClick={() => setDetailAttempt((current) => current + 1)}
                     type="button"
                   >
-                    Retry
+                    {t("Retry")}
                   </button>
                 )}
-                description={detailError.message}
-                title="Review target unavailable"
+                description={errorText(detailError)}
+                title={t("Review target unavailable")}
               />
             ) : (
               <ReviewPreview
                 annotateModeActive={htmlAnnotateModeActive}
                 annotations={comments.annotations}
                 artifactId={selectedArtifactId}
-                artifactName={details?.artifact.name ?? selectedItem?.artifact.name ?? "Artifact"}
+                artifactName={details?.artifact.name ?? selectedItem?.artifact.name ?? t("Artifact")}
                 fragment={pageFragment}
                 isLight={!theme.dark}
                 pageTheme={theme.choice}
@@ -1958,7 +1962,7 @@ function ArtifactReview({
             )}
             {focusMode || selectedVersion === null ? null : (
               <div className="as-full-screen-corner">
-                <IconButton keyShortcuts="F" label="Full screen" onClick={enterFocusMode} title="Full screen (F)">
+                <IconButton keyShortcuts="F" label={t("Full screen")} onClick={enterFocusMode} title={t("Full screen (F)")}>
                   <HugeiconsIcon aria-hidden="true" icon={FullScreenIcon} strokeWidth={1.8} />
                 </IconButton>
               </div>
@@ -1975,21 +1979,21 @@ function ArtifactReview({
             side="right"
           >
             <header className="as-pane-header as-inspector__header">
-              <div aria-label="Artifact inspector" className="as-tabs" role="tablist">
+              <div aria-label={t("Artifact inspector")} className="as-tabs" role="tablist">
                 {commentsHidden && inspectorTab !== "comments" ? null : (
-                  <InspectorTabButton active={inspectorTab === "comments"} count={openCommentCount} label="Comments" onClick={() => setInspectorTab("comments")} tab="comments" />
+                  <InspectorTabButton active={inspectorTab === "comments"} count={openCommentCount} label={t("Comments")} onClick={() => setInspectorTab("comments")} tab="comments" />
                 )}
                 {hasFileList || inspectorTab === "files" ? (
-                  <InspectorTabButton active={inspectorTab === "files"} count={selectedVersion?.manifest.entries.length ?? 0} label="Files" onClick={() => setInspectorTab("files")} tab="files" />
+                  <InspectorTabButton active={inspectorTab === "files"} count={selectedVersion?.manifest.entries.length ?? 0} label={t("Files")} onClick={() => setInspectorTab("files")} tab="files" />
                 ) : null}
-                <InspectorTabButton active={inspectorTab === "history"} count={versions.length} label="History" onClick={() => setInspectorTab("history")} tab="history" />
-                <InspectorTabButton active={inspectorTab === "details"} label="Details" onClick={() => setInspectorTab("details")} tab="details" />
+                <InspectorTabButton active={inspectorTab === "history"} count={versions.length} label={t("History")} onClick={() => setInspectorTab("history")} tab="history" />
+                <InspectorTabButton active={inspectorTab === "details"} label={t("Details")} onClick={() => setInspectorTab("details")} tab="details" />
               </div>
               <IconButton
                 keyShortcuts="]"
-                label="Close inspector"
+                label={t("Close inspector")}
                 onClick={() => setInspectorOpen(false)}
-                title="Close inspector (])"
+                title={t("Close inspector (])")}
               >
                 <HugeiconsIcon icon={PanelRightIcon} strokeWidth={1.8} />
               </IconButton>
@@ -2001,10 +2005,10 @@ function ArtifactReview({
               role="tabpanel"
             >
               {selectedArtifactId === null ? (
-                <InlineState description="Choose a file from the catalog." title="Nothing selected" />
+                <InlineState description={t("Choose a file from the catalog.")} title={t("Nothing selected")} />
               ) : details === null || selectedVersion === null ? (
                 <p className="as-inspector-empty" role="status">
-                  {detailError === null ? "Loading version…" : "This version is unavailable."}
+                  {detailError === null ? t("Loading version…") : t("This version is unavailable.")}
                 </p>
               ) : inspectorTab === "details" ? (
                 <DetailsInspector
@@ -2138,8 +2142,8 @@ function InspectorTabButton({
 }
 
 function openInspectorLabel(openComments: number): string {
-  if (openComments === 0) return "Open inspector";
-  return `Open inspector, ${openComments} open ${openComments === 1 ? "comment" : "comments"}`;
+  if (openComments === 0) return t("Open inspector");
+  return plural(openComments, "Open inspector, {count} open comment", "Open inspector, {count} open comments");
 }
 
 function IconButton({
@@ -2196,8 +2200,8 @@ function IconButton({
 
 function PreviewWelcome({
   action,
-  description = "Choose an artifact from the catalog to view its current version.",
-  title = "Select an artifact",
+  description = t("Choose an artifact from the catalog to view its current version."),
+  title = t("Select an artifact"),
 }: {
   readonly action?: React.ReactNode;
   readonly description?: string;

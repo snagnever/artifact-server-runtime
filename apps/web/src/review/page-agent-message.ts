@@ -1,4 +1,5 @@
 import {api} from "@/api/client";
+import {t} from "@/language/language";
 import type {ReachableAgent} from "@/page-runtime/agent-message";
 import type {PageConfirmations} from "@/page-runtime/confirmations";
 import {PageRequestRefused} from "@/page-runtime/connection";
@@ -16,7 +17,7 @@ export function reachableAgent({displayName, evidence, id, workingDirectory}: {
   // An agent with a mailbox has no directory and does not get a text immediately.
   const isMailbox = evidence === "mailbox";
   return {
-    detail: isMailbox ? "gets it at its next check-in" : workingDirectory,
+    detail: isMailbox ? t("gets it at its next check-in") : workingDirectory,
     id,
     isMailbox,
     name: displayName,

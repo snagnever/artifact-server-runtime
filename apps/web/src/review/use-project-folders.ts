@@ -2,6 +2,7 @@ import {useCallback, useEffect, useRef, useState} from "react";
 
 import {api} from "@/api/client";
 import type {ListedFolder} from "@/api/library";
+import {t} from "@/language/language";
 
 /** The folders of the selected project. */
 export function useProjectFolders(projectId: string) {
@@ -19,7 +20,7 @@ export function useProjectFolders(projectId: string) {
       setError(null);
     } catch (caught) {
       if (request !== generation.current) return;
-      setError(caught instanceof Error ? caught : new Error("The folders did not load."));
+      setError(caught instanceof Error ? caught : new Error(t("The folders did not load.")));
     }
   }, [projectId]);
 

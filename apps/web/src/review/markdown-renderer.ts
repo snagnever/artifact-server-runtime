@@ -1,6 +1,7 @@
 import DOMPurify from "dompurify";
 import {Marked, Renderer, type Token, type Tokens} from "marked";
 
+import {formatNumber, t} from "../language/language.ts";
 import {openDiagramSandbox, type DiagramSandbox} from "./diagram-sandbox-client.ts";
 import {diagramBudgetErrorName, diagramTextLimit} from "./diagram-sandbox-protocol.ts";
 import {markdownDocumentScript, markdownDocumentStyle} from "./markdown-document-style.ts";
@@ -73,10 +74,10 @@ function diagramRenderer(signal: AbortSignal): DiagramRenderer {
     close: () => sandbox?.close(),
     render: async (text, id) => {
       signal.throwIfAborted();
-      if (text.length > diagramTextLimit) return codeFallback(text, "Diagram exceeds the preview size limit.");
+      if (text.length > diagramTextLimit) return codeFallback(text, t("Diagram exceeds the preview size limit."));
       // User configuration, event links, and custom CSS cannot cross the renderer's security boundary.
       if (/%%\s*\{|^\s*---|(?:^|[;\n])\s*(?:click|classDef|style|linkStyle)\s/imu.test(text)) {
-        return codeFallback(text, "Diagram configuration and interactive styling are disabled in preview.");
+        return codeFallback(text, t("Diagram configuration and interactive styling are disabled in preview."));
       }
       try {
         sandbox ??= openDiagramSandbox(signal);
@@ -85,7 +86,7 @@ function diagramRenderer(signal: AbortSignal): DiagramRenderer {
           sanitizeDiagram(await renderer.render(text, theme, `${id}-${theme}`))));
         signal.throwIfAborted();
         if (light === null || dark === null || light === undefined || dark === undefined) {
-          return codeFallback(text, "This diagram did not produce a valid SVG preview.");
+          return codeFallback(text, t("This diagram did not produce a valid SVG preview."));
         }
         return `<figure class="markdown-diagram">`
           + `<div class="markdown-diagram__variant" data-theme="light">${light}</div>`
@@ -93,8 +94,8 @@ function diagramRenderer(signal: AbortSignal): DiagramRenderer {
       } catch (cause) {
         signal.throwIfAborted();
         return codeFallback(text, cause instanceof Error && cause.name === diagramBudgetErrorName
-          ? "This document's diagrams exceeded the preview time limit. Its source is shown below."
-          : "This diagram could not be rendered. Its source is shown below.");
+          ? t("This document's diagrams exceeded the preview time limit. Its source is shown below.")
+          : t("This diagram could not be rendered. Its source is shown below."));
       }
     },
   };
@@ -139,7 +140,7 @@ export async function renderMarkdownDocument(source: string, options: MarkdownRe
   const {signal} = options;
   signal.throwIfAborted();
   if (new TextEncoder().encode(source).byteLength > markdownSourceByteLimit) {
-    throw new Error("Markdown preview supports files up to 1 MiB. Download this file to read it.");
+    throw new Error(t("Markdown preview supports files up to 1 MiB. Download this file to read it."));
   }
   const documentId = documentIdentity(options.entryPath, source);
   const headingIds = new Set<string>();
@@ -171,7 +172,7 @@ export async function renderMarkdownDocument(source: string, options: MarkdownRe
   };
   renderer.image = ({href, title, text}) => {
     const safeHref = resolveMarkdownReference(href, options, true);
-    if (safeHref === null) return `<span class="render-notice">${escapeHtml(text || "Image unavailable")}</span>`;
+    if (safeHref === null) return `<span class="render-notice">${escapeHtml(text || t("Image unavailable"))}</span>`;
     const titleAttribute = title === null || title === undefined ? "" : ` title="${escapeHtml(title)}"`;
     return `<img src="${escapeHtml(safeHref)}" alt="${escapeHtml(text)}"${titleAttribute} loading="lazy">`;
   };
@@ -182,7 +183,7 @@ export async function renderMarkdownDocument(source: string, options: MarkdownRe
     if (info.split(/\s/u, 1)[0]?.toLowerCase() === "mermaid") {
       diagramCount += 1;
       renderedCode.set(token, diagramCount > diagramCountLimit
-        ? codeFallback(token.text, `Additional diagrams are shown as source (preview limit: ${diagramCountLimit}).`)
+        ? codeFallback(token.text, t("Additional diagrams are shown as source (preview limit: {count}).", {count: formatNumber(diagramCountLimit)}))
         : await diagrams.render(token.text, `markdown-diagram-${documentId}-${diagramCount}`));
       return;
     }

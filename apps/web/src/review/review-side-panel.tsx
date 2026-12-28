@@ -1,6 +1,8 @@
 import {motion} from "motion/react";
 import {type ReactNode, type RefObject, useId} from "react";
 
+import {t} from "@/language/language";
+
 import {ReviewPanelEdge} from "./review-panel-edge.tsx";
 import type {ReviewPanelResize} from "./use-review-resizable-panel.ts";
 
@@ -24,11 +26,11 @@ export function ReviewSidePanel({
 }) {
   const id = useId();
   const panel = side === "left" ? "catalog" : "inspector";
-  const label = `Artifact ${panel}`;
+  const label = side === "left" ? t("Artifact catalog") : t("Artifact inspector");
   const edge = (
     <ReviewPanelEdge
       controls={id}
-      label={`${label} width`}
+      label={side === "left" ? t("Artifact catalog width") : t("Artifact inspector width")}
       onCollapse={onCollapse}
       resize={resize}
       side={side}

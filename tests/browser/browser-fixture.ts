@@ -26,6 +26,7 @@ export async function startBrowserFixture(
     readonly documentLimits?: DocumentLimits;
     readonly colorScheme?: "dark" | "light";
     readonly hasTouch?: boolean;
+    readonly locale?: string;
     readonly timezoneId?: string;
   } = {},
 ): Promise<BrowserFixture> {

@@ -3,6 +3,7 @@ import {useCallback, useDeferredValue, useEffect, useEffectEvent, useRef, useSta
 import type {ArtifactPlacement} from "@/api/library";
 import {api, type ArtifactDetails, type ArtifactPage} from "@/api/client";
 import {useCommentPoll} from "@/components/comments/comment-poll";
+import {t} from "@/language/language";
 
 import {useProjectFolders} from "./use-project-folders.ts";
 
@@ -108,7 +109,7 @@ export function useArtifactCatalog(
       if (requestGeneration === catalogRequestGenerationRef.current) {
         setListError({
           cursor,
-          error: caught instanceof Error ? caught : new Error("Artifact list failed."),
+          error: caught instanceof Error ? caught : new Error(t("Artifact list failed.")),
         });
       }
     } finally {

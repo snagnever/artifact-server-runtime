@@ -1,4 +1,5 @@
 import type {Artifact, Principal} from "@/api/client";
+import type {PlainMessage} from "@/language/language";
 
 /**
  * The browser's copy of the server's ownership rules (decision 0035, in
@@ -12,7 +13,7 @@ import type {Artifact, Principal} from "@/api/client";
  * (`src/local/create-local-application-layer.ts`), and its name in Review.
  */
 export const localAgentId = "local-api-token";
-export const localAgentName = "Local agent";
+export const localAgentName = "Local agent" satisfies PlainMessage;
 
 /** An administrator acting directly, not through a delegated API key. */
 export function isDirectAdministrator(principal: Principal): boolean {

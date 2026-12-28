@@ -8,6 +8,8 @@ import {
   useState,
 } from "react";
 
+import {t} from "@/language/language";
+
 import type {ReviewPanelResize} from "./use-review-resizable-panel.ts";
 
 const keyboardStep = 10;
@@ -95,7 +97,7 @@ export function ReviewPanelEdge({
       aria-valuemax={resize.maxWidth}
       aria-valuemin={resize.minWidth}
       aria-valuenow={Math.round(resize.width)}
-      aria-valuetext={`${Math.round(resize.width)} pixels`}
+      aria-valuetext={t("{count} pixels", {count: Math.round(resize.width)})}
       className="as-panel-edge"
       data-dragging={resize.isDragging}
       data-side={side}
@@ -104,7 +106,7 @@ export function ReviewPanelEdge({
       tabIndex={0}
     >
       <span className="as-visually-hidden" id={instructionsId}>
-        Use the left and right arrows to resize, Enter to close or Shift and Enter to reset the width.
+        {t("Use the left and right arrows to resize, Enter to close or Shift and Enter to reset the width.")}
       </span>
       <span aria-hidden="true" className="as-panel-edge__track" data-resize-track={side} />
       <div
@@ -127,7 +129,7 @@ export function ReviewPanelEdge({
               ...(cursor.y < window.innerHeight / 2 ? {top: cursor.y + 16} : {bottom: window.innerHeight - cursor.y + 16}),
             }}
           >
-            Click to close · Drag to resize<br />Shift-click to reset width
+            {t("Click to close · Drag to resize")}<br />{t("Shift-click to reset width")}
           </div>,
           document.body,
         )

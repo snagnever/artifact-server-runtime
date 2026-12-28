@@ -25,11 +25,8 @@ import {
 import {Label} from "@/components/ui/label";
 import {Popover, PopoverContent, PopoverTrigger} from "@/components/ui/popover";
 import {Textarea} from "@/components/ui/textarea";
+import {formatNumber, plural, t} from "@/language/language";
 import {errorMessage, formatRelativeTime} from "@/lib/presentation";
-
-function annotationCount(count: number): string {
-  return count === 1 ? "1 annotation" : `${count} annotations`;
-}
 
 function dispatchBatches(threadIds: readonly string[]): readonly (readonly string[])[] {
   return Array.from(
@@ -75,7 +72,7 @@ async function createDispatchBatches(
   } catch (caught) {
     return {
       dispatches: created,
-      failure: caught instanceof Error ? caught : new Error("Sending failed."),
+      failure: caught instanceof Error ? caught : new Error(t("Sending failed.")),
     };
   }
 }
@@ -135,11 +132,11 @@ export function SendToAgentControl({
   const noAgents = connected.length === 0;
   const nothingToSend = openCount === 0;
   const mainReason = nothingToSend
-    ? "Nothing open to send."
+    ? t("Nothing open to send.")
     : disconnectedName !== null
-      ? `${disconnectedName} disconnected — pick another`
+      ? t("{agent} disconnected — pick another", {agent: disconnectedName})
       : noAgents
-        ? "No agent connected — connect one to send."
+        ? t("No agent connected — connect one to send.")
         : null;
   const mainLabel = mainAgent === null
     ? disconnectedName === null || oneAgentLabel === undefined
@@ -168,7 +165,7 @@ export function SendToAgentControl({
       setAgentId(null);
       setDialogAgents(listed);
       await onRefresh();
-      return `${agent.displayName} is no longer available. Choose a connected agent.`;
+      return t("{agent} is no longer available. Choose a connected agent.", {agent: agent.displayName});
     }
     const result = await createDispatchBatches(
       projectId,
@@ -177,7 +174,7 @@ export function SendToAgentControl({
       dispatchBatches(resolved.threadIds),
       keys,
     );
-    if (result.dispatches.length === 0) throw result.failure ?? new Error("Sending failed.");
+    if (result.dispatches.length === 0) throw result.failure ?? new Error(t("Sending failed."));
     destination.remember(agent);
     const sentCount = result.dispatches.reduce((count, dispatch) => count + dispatch.threadIds.length, 0);
     const remaining = resolved.threadIds.slice(sentCount);
@@ -204,7 +201,7 @@ export function SendToAgentControl({
     try {
       const resolved = await resolveBundle();
       if (resolved.threadIds.length === 0) {
-        feedback.sendFailed("Nothing open to send.");
+        feedback.sendFailed(t("Nothing open to send."));
         return;
       }
       const issue = await dispatchTo(
@@ -215,7 +212,7 @@ export function SendToAgentControl({
       );
       if (issue !== null) feedback.sendFailed(issue);
     } catch (caught) {
-      feedback.sendFailed(caught instanceof Error ? errorMessage(caught) : "Sending failed.");
+      feedback.sendFailed(caught instanceof Error ? errorMessage(caught) : t("Sending failed."));
     } finally {
       setBusy(false);
       setQuickPending(false);
@@ -237,7 +234,7 @@ export function SendToAgentControl({
       setAgentId(preferred?.id ?? null);
       setNow(Date.now());
     } catch (caught) {
-      setError(caught instanceof Error ? errorMessage(caught) : "Couldn’t load agents.");
+      setError(caught instanceof Error ? errorMessage(caught) : t("Couldn’t load agents."));
     } finally {
       setLoading(false);
     }
@@ -280,7 +277,7 @@ export function SendToAgentControl({
       if (issue === null) changeNoteOpen(false);
       else setError(issue);
     } catch (caught) {
-      setError(caught instanceof Error ? errorMessage(caught) : "Sending failed.");
+      setError(caught instanceof Error ? errorMessage(caught) : t("Sending failed."));
     } finally {
       setBusy(false);
       setPending(false);
@@ -317,14 +314,14 @@ export function SendToAgentControl({
             />
           )}
           <span className="min-w-0 truncate">
-            {quickPending ? "Sending…" : mainLabel}
+            {quickPending ? t("Sending…") : mainLabel}
           </span>
         </Button>
         <Popover onOpenChange={setMenuOpen} open={menuOpen}>
           <PopoverTrigger
             render={(
               <Button
-                aria-label="Choose agent or send with a note"
+                aria-label={t("Choose agent or send with a note")}
                 className="as-send-to-agent__menu -ml-px px-1.5"
                 disabled={caretDisabled}
                 size={buttonSize}
@@ -335,7 +332,7 @@ export function SendToAgentControl({
           >
             <HugeiconsIcon icon={ArrowDown01Icon} strokeWidth={1.8} />
           </PopoverTrigger>
-          <PopoverContent align="end" aria-label="Send options" className="as-agent-options gap-2 p-2">
+          <PopoverContent align="end" aria-label={t("Send options")} className="as-agent-options gap-2 p-2">
             {menuAgents.length === 0 ? null : (
               <div className="grid gap-1">
                 {menuAgents.map((agent) => (
@@ -361,7 +358,7 @@ export function SendToAgentControl({
                       </span>
                     </span>
                     <span className="as-agent-options__verb">
-                      {destination.ambiguous(agent) ? "Choose" : "Send"}
+                      {destination.ambiguous(agent) ? t("Choose") : t("Send")}
                     </span>
                   </button>
                 ))}
@@ -375,7 +372,7 @@ export function SendToAgentControl({
               }}
               type="button"
             >
-              Send with a note…
+              {t("Send with a note…")}
             </button>
           </PopoverContent>
         </Popover>
@@ -384,7 +381,7 @@ export function SendToAgentControl({
         <span className="as-agent-folder" dir="auto">{folder}</span>
       )}
       {mainAgent?.capabilities?.evidence === "mailbox" && !nothingToSend && reasonDisplay !== "hidden" ? (
-        <span className="as-agent-hint">Waits for the agent’s next check-in.</span>
+        <span className="as-agent-hint">{t("Waits for the agent’s next check-in.")}</span>
       ) : null}
       {mainReason === null || reasonDisplay === "hidden" ? null : (
         <span className="text-xs text-muted-foreground" role="status">
@@ -395,9 +392,9 @@ export function SendToAgentControl({
       <Dialog onOpenChange={changeNoteOpen} open={noteOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Send with a note</DialogTitle>
+            <DialogTitle>{t("Send with a note")}</DialogTitle>
             <DialogDescription>
-              Sent comments leave Open. You can cancel until the agent receives them.
+              {t("Sent comments leave Open. You can cancel until the agent receives them.")}
             </DialogDescription>
           </DialogHeader>
 
@@ -406,16 +403,16 @@ export function SendToAgentControl({
           )}
 
           {loading ? (
-            <p className="text-sm text-muted-foreground">Reading connected agents…</p>
+            <p className="text-sm text-muted-foreground">{t("Reading connected agents…")}</p>
           ) : connectedDialogAgents.length === 0 ? (
             <p className="text-sm leading-6 text-muted-foreground">
-              No agent connected — connect one to send.
+              {t("No agent connected — connect one to send.")}
             </p>
           ) : (
             <>
               <fieldset className="grid gap-2">
                 <legend className="mb-2 text-xs font-semibold tracking-wide uppercase">
-                  Destination
+                  {t("Destination")}
                 </legend>
                 {dialogAgents.map((agent) => (
                   <label className="flex items-start gap-3 border p-3" key={agent.id}>
@@ -445,8 +442,8 @@ export function SendToAgentControl({
                       </span>
                       <span className="block text-xs text-muted-foreground">
                         {agent.connected
-                          ? "Connected"
-                          : `Not connected, last seen ${formatRelativeTime(agent.lastSeenAt, now)}`}
+                          ? t("Connected")
+                          : t("Not connected, last seen {when}", {when: formatRelativeTime(agent.lastSeenAt, now)})}
                       </span>
                     </span>
                   </label>
@@ -454,7 +451,7 @@ export function SendToAgentControl({
               </fieldset>
 
               <div className="grid gap-2">
-                <Label htmlFor={`${dialogId}-note`}>Note for the agent</Label>
+                <Label htmlFor={`${dialogId}-note`}>{t("Note for the agent")}</Label>
                 <Textarea
                   aria-describedby={noteTooLong ? `${dialogId}-note-limit` : undefined}
                   aria-invalid={noteTooLong}
@@ -464,14 +461,15 @@ export function SendToAgentControl({
                     setNote(event.currentTarget.value);
                     attemptKeys.current = [];
                   }}
-                  placeholder="What should the agent do with these comments?"
+                  placeholder={t("What should the agent do with these comments?")}
                   value={note}
                 />
                 {noteTooLong ? (
                   <p className="text-xs text-destructive" id={`${dialogId}-note-limit`}>
-                    {`A note holds at most ${maximumDispatchNoteCharacters} characters. Remove ${
-                      trimmedNote.length - maximumDispatchNoteCharacters
-                    }.`}
+                    {t("A note holds at most {maximum} characters. Remove {excess}.", {
+                      excess: formatNumber(trimmedNote.length - maximumDispatchNoteCharacters),
+                      maximum: formatNumber(maximumDispatchNoteCharacters),
+                    })}
                   </p>
                 ) : null}
               </div>
@@ -480,7 +478,7 @@ export function SendToAgentControl({
 
           <DialogFooter>
             <DialogClose render={<Button type="button" variant="ghost" />}>
-              Cancel
+              {t("Cancel")}
             </DialogClose>
             {connectedDialogAgents.length === 0 ? null : (
               <Button
@@ -489,7 +487,7 @@ export function SendToAgentControl({
                 onClick={() => void sendWithNote()}
                 type="button"
               >
-                {pending ? "Sending…" : `Send ${annotationCount(threadIds.length)}`}
+                {pending ? t("Sending…") : plural(threadIds.length, "Send {count} annotation", "Send {count} annotations")}
               </Button>
             )}
           </DialogFooter>

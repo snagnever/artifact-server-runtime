@@ -3,6 +3,8 @@ import {useEffect, useMemo, useRef, useState} from "react";
 import {api, type PublicLinkItem, type PublicLinkPage} from "@/api/client";
 import {ErrorPanel, PageHeader, StatePanel} from "@/components/product";
 import {Button} from "@/components/ui/button";
+import {formatNumber, plural, t} from "@/language/language";
+import {serverText} from "@/language/server-text";
 import {errorMessage} from "@/lib/presentation";
 import {
   linkKey,
@@ -62,7 +64,7 @@ export function PublicLinksScreen() {
         setPageIndex((index) => index + 1);
       }
     } catch (caught) {
-      setError({kind, cause: caught instanceof Error ? caught : new Error("Couldn’t load public links.")});
+      setError({kind, cause: caught instanceof Error ? caught : new Error(t("Couldn’t load public links."))});
     } finally {
       setLoading(null);
     }
@@ -118,12 +120,12 @@ export function PublicLinksScreen() {
       if (alreadyPrivate.size > 0) {
         removeItems(alreadyPrivate);
         setFailures((previous) => previous.filter(({item}) => !alreadyPrivate.has(linkKey(item))));
-        setNotice(`${alreadyPrivate.size} ${alreadyPrivate.size === 1 ? "link was" : "links were"} already private.`);
+        setNotice(plural(alreadyPrivate.size, "{count} link was already private.", "{count} links were already private."));
       }
       const changes = refreshed.filter((entry) => entry !== null);
       if (changes.length > 0) setConfirmation({changes, origin});
     } catch (caught) {
-      setError({kind: "refresh", cause: caught instanceof Error ? caught : new Error("Couldn’t check access.")});
+      setError({kind: "refresh", cause: caught instanceof Error ? caught : new Error(t("Couldn’t check access."))});
     } finally {
       setLoading(null);
     }
@@ -131,14 +133,16 @@ export function PublicLinksScreen() {
 
   if (pages.length === 0) {
     return error === null
-      ? <StatePanel title="Loading public links" description="Checking access across all projects." />
+      ? <StatePanel title={t("Loading public links")} description={t("Checking access across all projects.")} />
       : <ErrorPanel error={error.cause} onRetry={() => void load("reload")} />;
   }
 
   const empty = loaded.length === 0 && fullyLoaded;
   const summary = (
     <span aria-atomic="true" className="as-public-links__counts" role="status">
-      <strong>{selected.size} selected</strong> · {loaded.length} loaded · {visible.length} visible
+      <strong>{plural(selected.size, "{count} selected##one link", "{count} selected##links")}</strong>
+      {" · "}{plural(loaded.length, "{count} loaded##one link", "{count} loaded##links")}
+      {" · "}{plural(visible.length, "{count} visible##one link", "{count} visible##links")}
     </span>
   );
   return (
@@ -146,11 +150,11 @@ export function PublicLinksScreen() {
       <PageHeader
         actions={(
           <Button disabled={busy} onClick={() => void load("reload")} type="button" variant="outline">
-            {loading === "reload" ? "Reloading…" : "Reload"}
+            {loading === "reload" ? t("Reloading…") : t("Reload")}
           </Button>
         )}
-        description="Review opens the version shown. Open link opens the shared address, which always has the latest version."
-        title="Shared links"
+        description={t("Review opens the version shown. Open link opens the shared address, which always has the latest version.")}
+        title={t("Shared links")}
       />
       {error === null ? null : (
         <div className="as-public-links__problem" ref={problem} role="alert" tabIndex={-1}>
@@ -161,7 +165,7 @@ export function PublicLinksScreen() {
             type="button"
             variant="outline"
           >
-            Try again
+            {t("Try again")}
           </Button>
         </div>
       )}
@@ -171,15 +175,15 @@ export function PublicLinksScreen() {
           {failures.length === 0 ? null : (
             <>
               <div role="alert">
-                <h2>{failures.length} {failures.length === 1 ? "link was" : "links were"} not changed</h2>
+                <h2>{plural(failures.length, "{count} link was not changed", "{count} links were not changed")}</h2>
               </div>
-              <ul aria-label="Unchanged public links" className="as-link-dialog__list" tabIndex={0}>
+              <ul aria-label={t("Unchanged public links")} className="as-link-dialog__list" tabIndex={0}>
                 {failures.map(({item, result}) => (
                   <li key={linkKey(item)}>
                     <ReleaseName item={item} showId />
                     <p>{result.retry === "refresh_current_version"
-                      ? "The release or access changed. Retry to check the latest version."
-                      : result.error.message}</p>
+                      ? t("The release or access changed. Retry to check the latest version.")
+                      : serverText(result.error.message, result.error.code)}</p>
                   </li>
                 ))}
               </ul>
@@ -191,9 +195,9 @@ export function PublicLinksScreen() {
                   type="button"
                   variant="outline"
                 >
-                  {loading === "refresh" ? "Checking versions…" : retryable.length > maximumBulkSize
-                    ? `Retry first ${maximumBulkSize} failed`
-                    : "Retry failed"}
+                  {loading === "refresh" ? t("Checking versions…") : retryable.length > maximumBulkSize
+                    ? t("Retry first {count} failed", {count: maximumBulkSize})
+                    : t("Retry failed")}
                 </Button>
               )}
             </>
@@ -201,10 +205,10 @@ export function PublicLinksScreen() {
         </div>
       )}
       {empty ? (
-        <StatePanel title="No public links" description="No artifacts are currently public in any project." />
+        <StatePanel title={t("No public links")} description={t("No artifacts are currently public in any project.")} />
       ) : (
         <>
-          <div aria-label={`Public links, page ${pageIndex + 1}`} className="as-public-links__toolbar" ref={toolbar} role="group" tabIndex={-1}>
+          <div aria-label={t("Public links, page {number}", {number: pageIndex + 1})} className="as-public-links__toolbar" ref={toolbar} role="group" tabIndex={-1}>
             <div className="as-public-links__choose">
               {(visible.length !== loaded.length || !fullyLoaded) && (
                 <Button
@@ -213,7 +217,7 @@ export function PublicLinksScreen() {
                   type="button"
                   variant="outline"
                 >
-                  Select visible ({visible.length})
+                  {t("Select visible ({count})", {count: visible.length})}
                 </Button>
               )}
               {(visible.length !== loaded.length || fullyLoaded) && (
@@ -223,11 +227,13 @@ export function PublicLinksScreen() {
                   type="button"
                   variant="outline"
                 >
-                  {fullyLoaded ? "Select all" : "Select all loaded"} ({loaded.length})
+                  {fullyLoaded
+                    ? t("Select all ({count})", {count: loaded.length})
+                    : t("Select all loaded ({count})", {count: loaded.length})}
                 </Button>
               )}
             </div>
-            <span className="as-public-links__meta">Up to {maximumBulkSize} at a time</span>
+            <span className="as-public-links__meta">{t("Up to {count} at a time", {count: maximumBulkSize})}</span>
           </div>
           <PublicLinkInventory
             disabled={busy}
@@ -236,16 +242,16 @@ export function PublicLinksScreen() {
             onConfirm={confirm}
             selected={selected}
           />
-          <nav aria-label="Public links pagination" className="as-public-links__pagination">
+          <nav aria-label={t("Public links pagination")} className="as-public-links__pagination">
             <Button
               disabled={busy || pageIndex === 0}
               onClick={() => { setError(null); setPageIndex(pageIndex - 1); }}
               type="button"
               variant="outline"
             >
-              Previous
+              {t("Previous")}
             </Button>
-            <span>Page {pageIndex + 1}</span>
+            <span>{t("Page {number}", {number: pageIndex + 1})}</span>
             <Button
               disabled={busy || current?.nextCursor === null}
               onClick={() => {
@@ -255,12 +261,12 @@ export function PublicLinksScreen() {
               type="button"
               variant="outline"
             >
-              {loading === "next" ? "Loading…" : "Next"}
+              {loading === "next" ? t("Loading…") : t("Next")}
             </Button>
           </nav>
-          <section aria-label="Bulk selection" className="as-public-links__selection">
+          <section aria-label={t("Bulk selection")} className="as-public-links__selection">
             {summary}
-            {limitReached ? <p role="alert">Select up to {maximumBulkSize} links. Your selection hasn’t changed.</p> : null}
+            {limitReached ? <p role="alert">{t("Select up to {count} links. Your selection hasn’t changed.", {count: maximumBulkSize})}</p> : null}
             {selected.size === 0 ? null : (
               <div className="as-public-links__actions">
                 <Button
@@ -273,14 +279,14 @@ export function PublicLinksScreen() {
                   type="button"
                   variant="ghost"
                 >
-                  Clear selection
+                  {t("Clear selection")}
                 </Button>
                 <Button
                   disabled={busy}
                   onClick={(event) => confirm(loaded.filter((item) => selected.has(linkKey(item))), event.currentTarget)}
                   type="button"
                 >
-                  Make {selected.size} private
+                  {t("Make {count} private", {count: formatNumber(selected.size)})}
                 </Button>
               </div>
             )}
@@ -299,7 +305,10 @@ export function PublicLinksScreen() {
             setError(null);
             setFailures([...failures.filter(({item}) => !attempted.has(linkKey(item))), ...failed]);
             setNotice(succeeded.size === 0 ? null :
-              `${succeeded.size} public ${succeeded.size === 1 ? "link is" : "links are"} now private. ${warning}`);
+              [
+                plural(succeeded.size, "{count} public link is now private.", "{count} public links are now private."),
+                serverText(warning),
+              ].join(" "));
           }}
           origin={confirmation.origin}
         />

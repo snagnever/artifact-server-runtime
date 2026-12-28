@@ -1,5 +1,6 @@
 import {useId} from "react";
 
+import {t} from "@/language/language";
 import type {ReachableAgent} from "@/page-runtime/agent-message";
 
 /** Select the only agent. With several agents, the person must select one. */
@@ -16,9 +17,9 @@ export function AgentField({agentId, agents, select}: {
   const selectId = useId();
   return (
     <div className="as-page-data__field">
-      <label htmlFor={selectId}>Agent</label>
+      <label htmlFor={selectId}>{t("Agent")}</label>
       <select id={selectId} onChange={({target}) => select(target.value)} value={agentId}>
-        {agentId === "" ? <option disabled value="">Select an agent</option> : null}
+        {agentId === "" ? <option disabled value="">{t("Select an agent")}</option> : null}
         {agents.map(({detail, id, name}) => (
           <option key={id} value={id}>{`${name} · ${detail}`}</option>
         ))}

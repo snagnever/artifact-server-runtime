@@ -1,5 +1,6 @@
 import {z} from "zod";
 
+import {t} from "../language/language.ts";
 import {csvFile, csvText} from "../lib/csv-file.ts";
 import {visibleText} from "../lib/visible-text.ts";
 import type {DocumentValue, JsonValue, PageDocument} from "../page-runtime/protocol.ts";
@@ -31,7 +32,7 @@ function valueText(value: JsonValue | undefined): string {
 /** Show a stored value in a table. A choice has the words of its field editor. */
 export function shownText(value: JsonValue | undefined): string {
   const choice = choiceSchema.safeParse(value);
-  if (choice.success) return choice.data ? "Yes" : "No";
+  if (choice.success) return choice.data ? t("Yes") : t("No");
   return visibleText(valueText(value));
 }
 
@@ -58,7 +59,7 @@ export function recordsAsCsv(
 ): string {
   const fields = recordFields(records);
   const rows = [
-    [...fields, "Record ID", "Author ID", "Author name", "Created", "Changed"],
+    [...fields, t("Record ID"), t("Author ID"), t("Author name"), t("Created"), t("Changed")],
     ...records.map(({author, createdAt, id, updatedAt, value}) => [
       ...fields.map((field) => recordField(value, field)),
       id, author, names.get(author), createdAt, updatedAt,

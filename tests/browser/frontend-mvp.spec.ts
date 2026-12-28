@@ -818,6 +818,9 @@ test.describe("Artifact Server frontend MVP", () => {
       );
 
       await fixture.page.keyboard.press("Escape");
+      // The menu of the header stays in the document while it leaves, and the
+      // menu of the full-screen view has the same name.
+      await expect(fixture.page.getByRole("dialog", {name: "Viewer options"})).toHaveCount(0);
       await fixture.page.getByRole("button", {exact: true, name: "Full screen"}).click();
       const focusControls = fixture.page.getByRole("toolbar", {
         name: "Artifact viewer controls",

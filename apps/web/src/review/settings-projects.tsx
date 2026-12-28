@@ -20,7 +20,8 @@ import {
 } from "@/components/ui/dialog";
 import {Input} from "@/components/ui/input";
 import {Label} from "@/components/ui/label";
-import {formatBytes, formatTimestamp} from "@/lib/presentation";
+import {type PlainMessage, t} from "@/language/language";
+import {errorText, formatBytes, formatTimestamp} from "@/lib/presentation";
 import {projectSettingsHref} from "./review-routes.ts";
 
 interface ProjectSettingsSharedProps {
@@ -55,7 +56,7 @@ export function SettingsProjects({
       await onProjectsChanged();
       window.location.assign(projectSettingsHref(created.id));
     } catch (caught) {
-      setError(caught instanceof Error ? caught : new Error("Project creation failed."));
+      setError(caught instanceof Error ? caught : new Error(t("Project creation failed.")));
     } finally {
       setPending(false);
     }
@@ -75,57 +76,57 @@ export function SettingsProjects({
             }}
             open={createOpen}
           >
-            <DialogTrigger render={<Button type="button" />}>New project</DialogTrigger>
+            <DialogTrigger render={<Button type="button" />}>{t("New project")}</DialogTrigger>
             <DialogContent>
               <DialogHeader>
-                <DialogTitle>New project</DialogTitle>
+                <DialogTitle>{t("New project")}</DialogTitle>
                 <DialogDescription>
-                  Create a place for related artifacts. Every installation member can use it.
+                  {t("Create a place for related artifacts. Every installation member can use it.")}
                 </DialogDescription>
               </DialogHeader>
               {error === null ? null : (
-                <p className="text-sm text-destructive" role="alert">{error.message}</p>
+                <p className="text-sm text-destructive" role="alert">{errorText(error)}</p>
               )}
               <div className="grid gap-2">
-                <Label className="sr-only" htmlFor="settings-project-name">Project name</Label>
+                <Label className="sr-only" htmlFor="settings-project-name">{t("Project name")}</Label>
                 <Input
                   autoFocus
                   id="settings-project-name"
                   maxLength={120}
                   onChange={(event) => setName(event.currentTarget.value)}
-                  placeholder="Project name"
+                  placeholder={t("Project name")}
                   value={name}
                 />
               </div>
               <DialogFooter>
                 <Button disabled={pending} onClick={() => setCreateOpen(false)} type="button" variant="outline">
-                  Cancel
+                  {t("Cancel")}
                 </Button>
                 <Button disabled={pending || name.trim() === ""} onClick={() => void createProject()} type="button">
-                  {pending ? "Creating…" : "Create project"}
+                  {pending ? t("Creating…") : t("Create project")}
                 </Button>
               </DialogFooter>
             </DialogContent>
           </Dialog>
         ) : undefined}
-        description="Open a project’s artifacts, change its name, or archive it."
-        title="Projects"
+        description={t("Open a project’s artifacts, change its name, or archive it.")}
+        title={t("Projects")}
       />
 
       {orderedProjects.length === 0 ? (
         <StatePanel
-          description="Create a project to begin organizing artifacts in this installation."
-          title="No projects"
+          description={t("Create a project to begin organizing artifacts in this installation.")}
+          title={t("No projects")}
         />
       ) : (
         <div className="as-settings-table as-projects-table">
           <table className="w-full text-left text-sm">
             <thead className="border-b bg-muted/50 text-xs tracking-widest text-muted-foreground uppercase">
               <tr>
-                <th className="px-4 py-3 font-semibold">Project</th>
-                <th className="px-4 py-3 font-semibold">State</th>
-                <th className="px-4 py-3 font-semibold">Created</th>
-                <th className="px-4 py-3 text-right font-semibold">Actions</th>
+                <th className="px-4 py-3 font-semibold">{t("Project")}</th>
+                <th className="px-4 py-3 font-semibold">{t("State")}</th>
+                <th className="px-4 py-3 font-semibold">{t("Created")}</th>
+                <th className="px-4 py-3 text-right font-semibold">{t("Actions")}</th>
               </tr>
             </thead>
             <tbody>
@@ -141,10 +142,10 @@ export function SettingsProjects({
                   </td>
                   <td className="px-4 py-4">
                     <StatusBadge tone={project.archivedAt === null ? "primary" : "neutral"}>
-                      {project.archivedAt === null ? "Active" : "Archived"}
+                      {project.archivedAt === null ? t("Active") : t("Archived")}
                     </StatusBadge>
                   </td>
-                  <td className="px-4 py-4 text-muted-foreground"><span className="as-settings-table__label">Created </span>
+                  <td className="px-4 py-4 text-muted-foreground"><span className="as-settings-table__label">{t("Created")}{" "}</span>
                     {formatTimestamp(project.createdAt)}
                   </td>
                   <td className="px-4 py-4">
@@ -154,10 +155,10 @@ export function SettingsProjects({
                         size="sm"
                         variant="outline"
                       >
-                        Open artifacts
+                        {t("Open artifacts")}
                       </ButtonLink>
                       <ButtonLink href={projectSettingsHref(project.id)} size="sm">
-                        Settings
+                        {t("Settings")}
                       </ButtonLink>
                     </div>
                   </td>
@@ -170,6 +171,24 @@ export function SettingsProjects({
     </div>
   );
 }
+
+const gitHistoryStates = {
+  backfilling: "backfilling",
+  "budget-limited": "budget limited",
+  degraded: "degraded",
+  disabled: "disabled",
+  ready: "ready",
+  waiting: "waiting",
+} as const satisfies Record<ProjectGitHistorySetting["state"], PlainMessage>;
+
+const providerNotices = {
+  available: "Git history is currently available for this deployment.",
+  checking: "Git history is currently checking for this deployment.",
+  degraded: "Git history is currently degraded for this deployment.",
+  disabled: "Git history is currently disabled for this deployment.",
+  "migration-required": "Git history is currently migration required for this deployment.",
+  misconfigured: "Git history is currently misconfigured for this deployment.",
+} as const satisfies Record<ProjectSettingsSharedProps["gitHistory"]["providerState"], PlainMessage>;
 
 /** Manage one project's identity, lifecycle, and optional Git history. */
 export function SettingsProject({
@@ -205,7 +224,7 @@ export function SettingsProject({
         if (current) {
           setError(caught instanceof Error
             ? caught
-            : new Error("Git history status could not be loaded."));
+            : new Error(t("Git history status could not be loaded.")));
         }
       }
     })();
@@ -219,11 +238,11 @@ export function SettingsProject({
       <StatePanel
         action={(
           <ButtonLink href="/review/settings/projects" variant="outline">
-            View projects
+            {t("View projects")}
           </ButtonLink>
         )}
-        description="The project named by this settings URL is unavailable."
-        title="Project not found"
+        description={t("The project named by this settings URL is unavailable.")}
+        title={t("Project not found")}
       />
     );
   }
@@ -236,7 +255,7 @@ export function SettingsProject({
       await api.renameProject(project.id, name.trim());
       await onProjectsChanged();
     } catch (caught) {
-      setError(caught instanceof Error ? caught : new Error("Project rename failed."));
+      setError(caught instanceof Error ? caught : new Error(t("Project rename failed.")));
     } finally {
       setPending(false);
     }
@@ -253,7 +272,7 @@ export function SettingsProject({
       await onProjectsChanged();
       setArchiveOpen(false);
     } catch (caught) {
-      setError(caught instanceof Error ? caught : new Error("Project update failed."));
+      setError(caught instanceof Error ? caught : new Error(t("Project update failed.")));
     } finally {
       setPending(false);
     }
@@ -264,7 +283,7 @@ export function SettingsProject({
     try {
       setGitEstimate(await api.estimateProjectGitHistory(project.id));
     } catch (caught) {
-      setError(caught instanceof Error ? caught : new Error("Git history estimate failed."));
+      setError(caught instanceof Error ? caught : new Error(t("Git history estimate failed.")));
     } finally {
       setPending(false);
     }
@@ -276,7 +295,7 @@ export function SettingsProject({
       setGitSetting(await api.setProjectGitHistory(project.id, enabled));
       setGitEstimate(null);
     } catch (caught) {
-      setError(caught instanceof Error ? caught : new Error("Git history update failed."));
+      setError(caught instanceof Error ? caught : new Error(t("Git history update failed.")));
     } finally {
       setPending(false);
     }
@@ -290,23 +309,23 @@ export function SettingsProject({
             href={`/review?project=${encodeURIComponent(project.id)}`}
             variant="outline"
           >
-            Open artifacts
+            {t("Open artifacts")}
           </ButtonLink>
         )}
         description={project.archivedAt === null
-          ? "Manage this project's name, lifecycle, and optional history."
-          : "This project is archived. Existing artifacts and immutable versions remain readable."}
+          ? t("Manage this project's name, lifecycle, and optional history.")
+          : t("This project is archived. Existing artifacts and immutable versions remain readable.")}
         title={project.name}
       />
       {error === null ? null : <ErrorPanel error={error} />}
 
       <section className="grid gap-5 border p-5 sm:p-6" aria-labelledby="project-identity-heading">
         <div>
-          <h2 className="font-heading text-lg font-semibold" id="project-identity-heading">Project identity</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Renaming changes the label, not the stable project ID.</p>
+          <h2 className="font-heading text-lg font-semibold" id="project-identity-heading">{t("Project identity")}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">{t("Renaming changes the label, not the stable project ID.")}</p>
         </div>
         <div className="grid max-w-xl gap-2">
-          <Label htmlFor="settings-rename-project">Project name</Label>
+          <Label htmlFor="settings-rename-project">{t("Project name")}</Label>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <Input
               disabled={!canManage || pending}
@@ -320,14 +339,14 @@ export function SettingsProject({
               onClick={() => void rename()}
               type="button"
             >
-              {pending ? "Saving…" : "Save name"}
+              {pending ? t("Saving…") : t("Save name")}
             </Button>
           </div>
         </div>
         <dl className="grid gap-1 text-sm sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-4">
-          <dt className="text-muted-foreground">Project ID</dt>
+          <dt className="text-muted-foreground">{t("Project ID")}</dt>
           <dd><code className="break-all font-mono text-xs">{project.id}</code></dd>
-          <dt className="text-muted-foreground">Created</dt>
+          <dt className="text-muted-foreground">{t("Created")}</dt>
           <dd>{formatTimestamp(project.createdAt)}</dd>
         </dl>
       </section>
@@ -336,13 +355,13 @@ export function SettingsProject({
         <section className="grid gap-5 border p-5 sm:p-6" aria-labelledby="project-git-heading">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <h2 className="font-heading text-lg font-semibold" id="project-git-heading">Git history</h2>
+              <h2 className="font-heading text-lg font-semibold" id="project-git-heading">{t("Git history")}</h2>
               <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
-                Cloudflare Artifacts keeps a derived Git repository for each artifact. Artifact Server remains the source of truth.
+                {t("Cloudflare Artifacts keeps a derived Git repository for each artifact. Artifact Server remains the source of truth.")}
               </p>
             </div>
             <StatusBadge tone={gitSetting?.enabled === true ? "primary" : "neutral"}>
-              {gitSetting === null ? "Loading" : gitSetting.state.replaceAll("-", " ")}
+              {gitSetting === null ? t("Loading") : t(gitHistoryStates[gitSetting.state])}
             </StatusBadge>
           </div>
           <div>
@@ -358,12 +377,12 @@ export function SettingsProject({
               variant="outline"
             >
               {pending
-                ? "Working…"
-                : gitSetting?.enabled === true ? "Disable Git history" : "Enable Git history"}
+                ? t("Working…")
+                : gitSetting?.enabled === true ? t("Disable Git history") : t("Enable Git history")}
             </Button>
             {gitHistory.providerState === "available" ? null : (
               <p className="mt-2 text-sm text-muted-foreground">
-                Git history is currently {gitHistory.providerState.replaceAll("-", " ")} for this deployment.
+                {t(providerNotices[gitHistory.providerState])}
               </p>
             )}
           </div>
@@ -372,11 +391,11 @@ export function SettingsProject({
 
       <section className="grid gap-5 border border-destructive/40 p-5 sm:p-6" aria-labelledby="project-lifecycle-heading">
         <div>
-          <h2 className="font-heading text-lg font-semibold" id="project-lifecycle-heading">Project lifecycle</h2>
+          <h2 className="font-heading text-lg font-semibold" id="project-lifecycle-heading">{t("Project lifecycle")}</h2>
           <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
             {project.archivedAt === null
-              ? "Archiving stops new artifacts and versions. Existing reads, links, and immutable history remain."
-              : "Unarchive this project to accept new artifacts and versions again."}
+              ? t("Archiving stops new artifacts and versions. Existing reads, links, and immutable history remain.")
+              : t("Unarchive this project to accept new artifacts and versions again.")}
           </p>
         </div>
         {canManage ? (
@@ -390,20 +409,20 @@ export function SettingsProject({
                 />
               )}
             >
-              {project.archivedAt === null ? "Archive project" : "Unarchive project"}
+              {project.archivedAt === null ? t("Archive project") : t("Unarchive project")}
             </DialogTrigger>
             <DialogContent>
               <DialogHeader>
-                <DialogTitle>{project.archivedAt === null ? "Archive project?" : "Unarchive project?"}</DialogTitle>
+                <DialogTitle>{project.archivedAt === null ? t("Archive project?") : t("Unarchive project?")}</DialogTitle>
                 <DialogDescription>
                   {project.archivedAt === null
-                    ? "New publication stops. Saved artifacts, links, and immutable versions remain readable."
-                    : "This project will accept new artifacts and versions again."}
+                    ? t("New publication stops. Saved artifacts, links, and immutable versions remain readable.")
+                    : t("This project will accept new artifacts and versions again.")}
                 </DialogDescription>
               </DialogHeader>
               <DialogFooter>
                 <Button disabled={pending} onClick={() => void changeArchiveState()} type="button" variant={project.archivedAt === null ? "destructive" : "default"}>
-                  {pending ? "Working…" : project.archivedAt === null ? "Archive project" : "Unarchive project"}
+                  {pending ? t("Working…") : project.archivedAt === null ? t("Archive project") : t("Unarchive project")}
                 </Button>
               </DialogFooter>
             </DialogContent>
@@ -414,25 +433,25 @@ export function SettingsProject({
       <Dialog onOpenChange={(open) => { if (!open) setGitEstimate(null); }} open={gitEstimate !== null}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Enable Git history?</DialogTitle>
+            <DialogTitle>{t("Enable Git history?")}</DialogTitle>
             <DialogDescription>
-              Existing and future versions will be copied to derived Cloudflare Artifacts repositories.
+              {t("Existing and future versions will be copied to derived Cloudflare Artifacts repositories.")}
             </DialogDescription>
           </DialogHeader>
           {gitEstimate === null ? null : (
             <dl className="grid grid-cols-2 gap-3 border-y py-4 text-sm">
-              <dt className="text-muted-foreground">Repositories</dt>
+              <dt className="text-muted-foreground">{t("Repositories")}</dt>
               <dd>{gitEstimate.repositories}</dd>
-              <dt className="text-muted-foreground">Versions</dt>
+              <dt className="text-muted-foreground">{t("Versions")}</dt>
               <dd>{gitEstimate.versions}</dd>
-              <dt className="text-muted-foreground">Estimated copy</dt>
+              <dt className="text-muted-foreground">{t("Estimated copy")}</dt>
               <dd>{formatBytes(gitEstimate.estimatedCopiedBytes)}</dd>
             </dl>
           )}
           <DialogFooter>
-            <Button disabled={pending} onClick={() => setGitEstimate(null)} type="button" variant="outline">Cancel</Button>
+            <Button disabled={pending} onClick={() => setGitEstimate(null)} type="button" variant="outline">{t("Cancel")}</Button>
             <Button disabled={pending} onClick={() => void changeGitHistory(true)} type="button">
-              {pending ? "Enabling…" : "Enable Git history"}
+              {pending ? t("Enabling…") : t("Enable Git history")}
             </Button>
           </DialogFooter>
         </DialogContent>

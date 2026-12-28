@@ -4,6 +4,7 @@ import type {AgentDispatch, CommentReply, CommentThread} from "@/api/client";
 import {useCommentPoll} from "@/components/comments/comment-poll";
 import {loadDispatchIndex} from "@/components/dispatch/dispatch-index";
 import {dispatchIsCancelable} from "@/components/dispatch/dispatch-state";
+import {t} from "@/language/language";
 
 import {loadAllThreads, loadConversations, type ReviewCommentSession} from "./use-review-comments.ts";
 
@@ -65,7 +66,7 @@ export function useSentComments(
       });
     } catch (caught) {
       if (current === request.current) {
-        setError(caught instanceof Error ? caught : new Error("Sent comments could not be refreshed."));
+        setError(caught instanceof Error ? caught : new Error(t("Sent comments could not be refreshed.")));
       }
     } finally {
       if (current === request.current) setLoading(false);

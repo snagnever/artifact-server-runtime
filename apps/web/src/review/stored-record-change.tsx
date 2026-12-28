@@ -1,6 +1,7 @@
 import {type ReactNode, useEffect, useRef, useState} from "react";
 
 import type {StoredRecord} from "@/api/client";
+import {t} from "@/language/language";
 import type {JsonValue} from "@/page-runtime/protocol";
 import {visibleText} from "@/lib/visible-text";
 
@@ -18,7 +19,7 @@ const shortTextLength = 80;
 
 function shownValue(value: JsonValue): string {
   const text = shownText(value);
-  return text === "" ? "(empty)" : text;
+  return text === "" ? t("(empty)") : text;
 }
 
 /** Change the fields of one record, and confirm each new value before it is saved. */
@@ -35,13 +36,13 @@ export function StoredRecordEditor({onCancel, onSave, record}: {
   if (checking && "changes" in result) {
     return (
       <Confirmation
-        action="Save"
+        action={t("Save")}
         onCancel={() => setChecking(false)}
         onConfirm={() => onSave(result.value)}
-        returnLabel="Back"
-        title="Save these changes?"
+        returnLabel={t("Back")}
+        title={t("Save these changes?")}
       >
-        <p>The page and the people who use it get the new values immediately.</p>
+        <p>{t("The page and the people who use it get the new values immediately.")}</p>
         <FieldChanges changes={result.changes} />
       </Confirmation>
     );
@@ -55,7 +56,7 @@ export function StoredRecordEditor({onCancel, onSave, record}: {
         if ("changes" in result) setChecking(true);
       }}
     >
-      <FocusedHeading>Edit record</FocusedHeading>
+      <FocusedHeading>{t("Edit record")}</FocusedHeading>
       {drafts.map((draft) => (
         <FieldEditor
           draft={draft}
@@ -70,9 +71,9 @@ export function StoredRecordEditor({onCancel, onSave, record}: {
           disabled={"changes" in result && result.changes.length === 0}
           type="submit"
         >
-          Continue
+          {t("Continue")}
         </button>
-        <button className="as-button as-button--secondary" onClick={onCancel} type="button">Cancel</button>
+        <button className="as-button as-button--secondary" onClick={onCancel} type="button">{t("Cancel")}</button>
       </div>
     </form>
   );
@@ -90,8 +91,8 @@ function FieldEditor({draft: {field, kind, text}, onChange, wrong}: {
       <label>
         <span>{name}</span>
         <select onChange={(event) => onChange(event.currentTarget.value)} value={text}>
-          <option value="true">Yes</option>
-          <option value="false">No</option>
+          <option value="true">{t("Yes")}</option>
+          <option value="false">{t("No")}</option>
         </select>
       </label>
     );
@@ -120,7 +121,7 @@ function FieldEditor({draft: {field, kind, text}, onChange, wrong}: {
       )}
       {wrong ? (
         <small className="as-inspector-error" role="alert">
-          {kind === "number" ? "Write a number." : "This is not correct JSON."}
+          {kind === "number" ? t("Write a number.") : t("This is not correct JSON.")}
         </small>
       ) : null}
     </label>
@@ -149,14 +150,14 @@ export function StoredRecordDeletion({onCancel, onDelete, record}: {
 }) {
   return (
     <Confirmation
-      action="Delete record"
+      action={t("Delete record")}
       danger
       onCancel={onCancel}
       onConfirm={onDelete}
-      returnLabel="Cancel"
-      title="Delete this record?"
+      returnLabel={t("Cancel")}
+      title={t("Delete this record?")}
     >
-      <p>The page loses it for everyone. You cannot undo this.</p>
+      <p>{t("The page loses it for everyone. You cannot undo this.")}</p>
       <dl className="as-stored-data__values">
         {Object.entries(record.value).map(([field, value]) => (
           <div key={field}>
@@ -187,7 +188,7 @@ function Confirmation({action, children, danger = false, onCancel, onConfirm, re
       await onConfirm();
     } catch (cause) {
       setPending(false);
-      setError(cause instanceof Error ? cause.message : "The record was not changed.");
+      setError(cause instanceof Error ? cause.message : t("The record was not changed."));
     }
   };
   return (

@@ -5,6 +5,7 @@ import {useContext, useRef, useState} from "react";
 import {CommentComposer} from "@/components/comments/comment-composer";
 import {useCommentDraft, type DraftContext} from "@/components/comments/comment-drafts";
 import {maximumCommentBodyCharacters} from "@/components/comments/comment-limits";
+import {t} from "@/language/language";
 
 import {SingleKeyShortcuts} from "./review-shortcuts.tsx";
 
@@ -22,8 +23,8 @@ export function ReviewDraftComposer({
   const trigger = useRef<HTMLButtonElement>(null);
   const reply = context.threadId !== null;
   const shortcut = useContext(SingleKeyShortcuts) && !reply;
-  const label = reply ? "Reply" : "Add a comment";
-  const resume = reply ? "Resume reply" : "Resume draft";
+  const label = reply ? t("Reply") : t("Add a comment");
+  const resume = reply ? t("Resume reply") : t("Resume draft");
   const collapse = () => {
     setState("closed");
     window.requestAnimationFrame(() => {
@@ -52,7 +53,7 @@ export function ReviewDraftComposer({
       ) : (
         <CommentComposer
           autoFocus={state === "editing"}
-          cancelLabel={reply ? "Cancel" : "Minimize"}
+          cancelLabel={reply ? t("Cancel") : t("Minimize")}
           draftRestored={draft.restored}
           initialBody={body}
           inputId={reply ? `review-reply-${context.threadId}` : `review-new-thread-${context.versionId}`}
@@ -76,7 +77,7 @@ export function ReviewDraftComposer({
             }
             return posted;
           }}
-          submitLabel={reply ? "Post reply" : "Post comment"}
+          submitLabel={reply ? t("Post reply") : t("Post comment")}
         />
       )}
     </div>

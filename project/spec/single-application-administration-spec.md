@@ -165,6 +165,30 @@ connected AI, a link below the comments opens **Connect your AI**.
 
 [Decision 0050](decisions/0050-connect-your-ai-by-app.md) records the reasons.
 
+### Language of the interface
+
+The texts of Review, Settings, and the public viewer exist in English, Spanish, and
+Brazilian Portuguese. The page that a refused sign-in shows has the same languages.
+
+- **Auto** is the first choice. It uses the first language of the browser that the
+  interface has. If the interface has none of them, it uses English.
+- **Language** in the header of **Settings** has **Auto**, **English**,
+  **Español**, and **Português**. The change is immediate. The choice stays in the
+  storage of the browser and applies to its other tabs. It does not change the
+  account of the person.
+- Dates and numbers use the region of the browser when that region has the language
+  of the texts.
+- The browser loads the file of a language only when the person uses it. If the
+  file does not load, the texts stay in the language that they have.
+- An explanation of the server has a translation for its exact text or for its error
+  code. An explanation without a translation stays in English.
+
+These texts stay in English: the MCP tools and their guides, the WebMCP tools, the
+prompt that a person copies for an agent, the page errors that an agent reads, the
+command line, and the content of each artifact.
+
+[Decision 0054](decisions/0054-language-of-the-interface.md) records the reasons.
+
 ### Motion
 
 Review moves what appears after an action or a change of the page: menus, dialogs,

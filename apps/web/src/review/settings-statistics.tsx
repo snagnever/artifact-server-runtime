@@ -5,6 +5,7 @@ import {ErrorPanel, PageHeader, StatePanel} from "@/components/product";
 import {Button} from "@/components/ui/button";
 import {Checkbox} from "@/components/ui/checkbox";
 import {Label} from "@/components/ui/label";
+import {formatNumber, t} from "@/language/language";
 import {errorMessage, formatTimestamp} from "@/lib/presentation";
 import {saveFile} from "@/page-runtime/downloads";
 import {reviewHref} from "./review-routes.ts";
@@ -25,7 +26,7 @@ export function StatisticsScreen() {
     try {
       setLoaded(await api.installationStatistics());
     } catch (caught) {
-      setError(caught instanceof Error ? caught : new Error("The statistics could not be loaded."));
+      setError(caught instanceof Error ? caught : new Error(t("The statistics could not be loaded.")));
     }
   }, []);
   useEffect(() => { void load(); }, [load]);
@@ -38,7 +39,7 @@ export function StatisticsScreen() {
       const saved = await api.setViewerActivity(viewerActivity);
       setLoaded({...loaded, ...saved});
     } catch (caught) {
-      setSaveError(caught instanceof Error ? caught : new Error("The setting could not be saved."));
+      setSaveError(caught instanceof Error ? caught : new Error(t("The setting could not be saved.")));
     } finally {
       setPending(false);
     }
@@ -57,14 +58,14 @@ export function StatisticsScreen() {
             type="button"
             variant="outline"
           >
-            Download CSV
+            {t("Download CSV")}
           </Button>
         )}
-        description="How often people open each artifact. The owner’s own visits do not count."
-        title="Statistics"
+        description={t("How often people open each artifact. The owner’s own visits do not count.")}
+        title={t("Statistics")}
       />
       {error === null ? null : <ErrorPanel error={error} onRetry={() => void load()} />}
-      {error === null && loaded === null ? <p role="status">Loading statistics…</p> : null}
+      {error === null && loaded === null ? <p role="status">{t("Loading statistics…")}</p> : null}
       {loaded === null ? null : (
         <>
           <div className="as-viewer-activity">
@@ -77,18 +78,18 @@ export function StatisticsScreen() {
             />
             <div>
               <Label className="text-sm normal-case tracking-normal" htmlFor="viewer-activity">
-                Owners see who opened their artifacts
+                {t("Owners see who opened their artifacts")}
               </Label>
               <p id="viewer-activity-help">
-                When this is off, owners see only the numbers. The numbers continue to count.
+                {t("When this is off, owners see only the numbers. The numbers continue to count.")}
               </p>
               {saveError === null ? null : <p role="alert">{errorMessage(saveError)}</p>}
             </div>
           </div>
           {artifacts.length === 0 ? (
             <StatePanel
-              description="An artifact appears here after another person opens it."
-              title="No views yet"
+              description={t("An artifact appears here after another person opens it.")}
+              title={t("No views yet")}
             />
           ) : (
             <>
@@ -100,12 +101,12 @@ export function StatisticsScreen() {
                   type="button"
                   variant="outline"
                 >
-                  Show more ({(artifacts.length - shownRows).toLocaleString()})
+                  {t("Show more ({count})", {count: formatNumber(artifacts.length - shownRows)})}
                 </Button>
               )}
               {loaded.incomplete ? (
                 <p className="text-sm text-muted-foreground">
-                  The list has the {artifacts.length.toLocaleString()} artifacts with the most views.
+                  {t("The list has the {count} artifacts with the most views.", {count: formatNumber(artifacts.length)})}
                 </p>
               ) : null}
             </>
@@ -122,12 +123,12 @@ function StatisticsTable({artifacts}: {readonly artifacts: readonly ListedStatis
       <table className="w-full text-left text-sm">
         <thead>
           <tr>
-            <th>Artifact</th>
-            <th>Views</th>
-            <th>People</th>
-            <th>Reuses</th>
-            <th>Public link views</th>
-            <th>Last opened</th>
+            <th>{t("Artifact")}</th>
+            <th>{t("Views")}</th>
+            <th>{t("People")}</th>
+            <th>{t("Reuses")}</th>
+            <th>{t("Public link views")}</th>
+            <th>{t("Last opened")}</th>
           </tr>
         </thead>
         <tbody>
@@ -148,13 +149,13 @@ function StatisticsTable({artifacts}: {readonly artifacts: readonly ListedStatis
                 </a>
                 <div className="text-muted-foreground"><bdi>{artifact.projectName}</bdi></div>
               </td>
-              <NumberCell label="Views" value={artifact.views} />
-              <NumberCell label="People" value={artifact.people} />
-              <NumberCell label="Reuses" value={artifact.reuses} />
-              <NumberCell label="Public link views" value={artifact.publicViews} />
+              <NumberCell label={t("Views")} value={artifact.views} />
+              <NumberCell label={t("People")} value={artifact.people} />
+              <NumberCell label={t("Reuses")} value={artifact.reuses} />
+              <NumberCell label={t("Public link views")} value={artifact.publicViews} />
               <td className="text-muted-foreground">
-                <span className="as-settings-table__label">Last opened </span>
-                {artifact.lastViewedAt === null ? "Not by a member" : (
+                <span className="as-settings-table__label">{t("Last opened")}{" "}</span>
+                {artifact.lastViewedAt === null ? t("Not by a member") : (
                   <time dateTime={artifact.lastViewedAt}>{formatTimestamp(artifact.lastViewedAt)}</time>
                 )}
               </td>
@@ -170,7 +171,7 @@ function NumberCell({label, value}: {readonly label: string; readonly value: num
   return (
     <td>
       <span className="as-settings-table__label">{label} </span>
-      {value.toLocaleString()}
+      {formatNumber(value)}
     </td>
   );
 }

@@ -4,7 +4,8 @@ import {
   api, ApiError,
   type ArtifactVersion,
 } from "@/api/client";
-
+import {type PlainMessage, t} from "@/language/language";
+import {errorText} from "@/lib/presentation";
 import {dataFileKind} from "./data-file-kind.ts";
 import {connectReviewPage} from "./page-data-connection.ts";
 import {PageConfirmationRequest} from "./page-confirmation.tsx";
@@ -83,8 +84,8 @@ export function ReviewPreview({
   if (version === null) {
     return (
       <PreviewState
-        description="Loading this version."
-        title="Loading preview"
+        description={t("Loading this version.")}
+        title={t("Loading preview")}
       />
     );
   }
@@ -105,11 +106,11 @@ export function ReviewPreview({
     return (
       <TerminalPreviewState
         actions={commonActions}
-        description={`This path isn’t in v${version.version.number}. Choose another file in this version.`}
+        description={t("This path isn’t in v{number}. Choose another file in this version.", {number: version.version.number})}
         mediaType="unknown"
         path={path}
         size={null}
-        title="File not found"
+        title={t("File not found")}
       />
     );
   }
@@ -203,11 +204,11 @@ export function ReviewPreview({
   return (
     <TerminalPreviewState
       actions={commonActions}
-      description="This type of file has no preview. Download it to open it in a suitable app."
+      description={t("This type of file has no preview. Download it to open it in a suitable app.")}
       mediaType={entry.mediaType}
       path={entry.path}
       size={entry.size}
-      title="Preview not supported"
+      title={t("Preview not supported")}
     />
   );
 }
@@ -282,7 +283,7 @@ function HtmlPreview({
       } catch (cause) {
         if (!current) return;
         setError(
-          cause instanceof Error ? cause : new Error("Artifact preview failed."),
+          cause instanceof Error ? cause : new Error(t("Artifact preview failed.")),
         );
       } finally {
         if (current) setLoading(false);
@@ -296,8 +297,8 @@ function HtmlPreview({
   if (loading) {
     return (
       <PreviewState
-        description={`Reading ${entry.path} from the selected version.`}
-        title="Loading preview"
+        description={t("Reading {path} from the selected version.", {path: entry.path})}
+        title={t("Loading preview")}
       />
     );
   }
@@ -305,7 +306,7 @@ function HtmlPreview({
     return (
       <TerminalPreviewState
         actions={actions}
-        description={error?.message ?? "The HTML document could not be loaded."}
+        description={error === null ? t("The HTML document could not be loaded.") : errorText(error)}
         onRetry={canRetryPreview(error) ? () => {
           setError(null);
           setLoading(true);
@@ -314,7 +315,7 @@ function HtmlPreview({
         mediaType={entry.mediaType}
         path={entry.path}
         size={entry.size}
-        title="Preview unavailable"
+        title={t("Preview unavailable")}
       />
     );
   }
@@ -332,7 +333,7 @@ function HtmlPreview({
         pageData={binding}
         pageReport={pageReport}
         previewDocument={previewDocument}
-        title={`${version.version.artifactId} version ${version.version.number}`}
+        title={t("{artifact} version {number}", {artifact: version.version.artifactId, number: version.version.number})}
         typedFields={typedFields}
       />
     </div>
@@ -449,7 +450,7 @@ function NativeMediaPreview({
         await onProbe();
       } catch (caught) {
         if (mountedRef.current) {
-          setFailure(caught instanceof Error ? caught : new Error("The file could not be loaded."));
+          setFailure(caught instanceof Error ? caught : new Error(t("The file could not be loaded.")));
         }
       } finally {
         if (mountedRef.current) setStatus("error");
@@ -463,8 +464,12 @@ function NativeMediaPreview({
       <TerminalPreviewState
         actions={actions}
         description={failure === null
-          ? `The browser couldn’t display this ${kind}. Try again or download the original file.`
-          : `The server couldn’t deliver this ${kind}. ${failure.message}`}
+          ? kind === "image"
+            ? t("The browser couldn’t display this image. Try again or download the original file.")
+            : t("The browser couldn’t display this video. Try again or download the original file.")
+          : `${kind === "image"
+            ? t("The server couldn’t deliver this image.")
+            : t("The server couldn’t deliver this video.")} ${errorText(failure)}`}
         mediaType={entry.mediaType}
         onRetry={canRetryPreview(failure) ? () => {
           setRetry((current) => current + 1);
@@ -473,7 +478,7 @@ function NativeMediaPreview({
         } : undefined}
         path={entry.path}
         size={entry.size}
-        title={`${kind === "image" ? "Image" : "Video"} preview unavailable`}
+        title={kind === "image" ? t("Image preview unavailable") : t("Video preview unavailable")}
       />
     );
   }
@@ -483,7 +488,7 @@ function NativeMediaPreview({
       {kind === "image" ? (
         <>
           <div
-            aria-label="Image preview"
+            aria-label={t("Image preview")}
             className="as-image-viewport"
             data-actual={actualSize}
             role="region"
@@ -498,9 +503,9 @@ function NativeMediaPreview({
             />
           </div>
           {status === "ready" ? (
-            <div aria-label="Image size" className="as-image-sizing" role="group">
-              <button aria-pressed={!actualSize} onClick={() => setActualSize(false)} type="button">Fit</button>
-              <button aria-pressed={actualSize} onClick={() => setActualSize(true)} type="button">Actual size</button>
+            <div aria-label={t("Image size")} className="as-image-sizing" role="group">
+              <button aria-pressed={!actualSize} onClick={() => setActualSize(false)} type="button">{t("Fit")}</button>
+              <button aria-pressed={actualSize} onClick={() => setActualSize(true)} type="button">{t("Actual size")}</button>
             </div>
           ) : null}
         </>
@@ -520,7 +525,7 @@ function NativeMediaPreview({
       {status === "loading" ? (
         <div className="as-media-preview__loading" role="status">
           <span aria-hidden="true" className="as-preview-state__mark" />
-          <strong>Loading preview</strong>
+          <strong>{t("Loading preview")}</strong>
           <small>{entry.path}</small>
         </div>
       ) : null}
@@ -546,7 +551,7 @@ interface LazyPreviewProps {
  */
 function lazyPreview<Props extends LazyPreviewProps>(
   load: () => Promise<ComponentType<Props>>,
-  failureMessage: string,
+  failureMessage: PlainMessage,
 ): ComponentType<Props> {
   let pending: Promise<ComponentType<Props>> | undefined;
   let loaded: ComponentType<Props> | null = null;
@@ -570,7 +575,7 @@ function lazyPreview<Props extends LazyPreviewProps>(
         },
         (cause: unknown) => {
           pending = undefined;
-          if (current) setFailure(cause instanceof Error ? cause : new Error(failureMessage));
+          if (current) setFailure(cause instanceof Error ? cause : new Error(t(failureMessage)));
           return undefined;
         },
       );
@@ -584,7 +589,7 @@ function lazyPreview<Props extends LazyPreviewProps>(
       return (
         <TerminalPreviewState
           actions={props.actions}
-          description={failure.message}
+          description={errorText(failure)}
           mediaType={props.entry.mediaType}
           onRetry={() => {
             setFailure(null);
@@ -592,14 +597,14 @@ function lazyPreview<Props extends LazyPreviewProps>(
           }}
           path={props.entry.path}
           size={props.entry.size}
-          title="Preview unavailable"
+          title={t("Preview unavailable")}
         />
       );
     }
     return (
       <PreviewState
-        description={`Reading ${props.entry.path} from the selected version.`}
-        title="Loading preview"
+        description={t("Reading {path} from the selected version.", {path: props.entry.path})}
+        title={t("Loading preview")}
       />
     );
   };

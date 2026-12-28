@@ -1,6 +1,7 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
 
 import {api, ApiError, type ArtifactRuntime} from "@/api/client";
+import {t} from "@/language/language";
 
 /** What Review knows about the data of the selected artifact. */
 export interface PageDataSession {
@@ -78,7 +79,7 @@ export function usePageData(
   }, [artifactId, projectId, withdraw]);
 
   const load = useCallback(async (): Promise<ArtifactRuntime> => {
-    if (artifactId === null) throw new Error("No artifact is selected.");
+    if (artifactId === null) throw new Error(t("No artifact is selected."));
     const current = generation.current;
     const runtime = await api.artifactRuntime(projectId, artifactId);
     if (current === generation.current) {
@@ -127,11 +128,11 @@ export function usePageData(
         // The declaration changed after Review showed it. The next read shows
         // the current one, and the person answers that one.
         if (!(cause instanceof ApiError) || cause.code !== "CONSENT_REQUIRED") throw cause;
-        error = new Error("The artifact changed its data. Read the list again.");
+        error = new Error(t("The artifact changed its data. Read the list again."));
       }
       await load();
     } catch (cause) {
-      error = cause instanceof Error ? cause : new Error("Your answer was not saved.");
+      error = cause instanceof Error ? cause : new Error(t("Your answer was not saved."));
     }
     if (current === generation.current) {
       setState((previous) => ({

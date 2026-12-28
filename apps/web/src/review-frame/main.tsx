@@ -4,6 +4,8 @@ import { setStorageBackend } from "@plannotator/ui/utils/storage";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
+import { startLanguage } from "@/language/language";
+
 import { ReviewFrame } from "./review-frame.tsx";
 import "./review-frame.css";
 
@@ -37,6 +39,9 @@ const rootElement = document.querySelector("#review-root");
 if (!(rootElement instanceof HTMLElement)) {
   throw new Error("Artifact Server could not find its review root element.");
 }
+
+// The host waits for this document, so it does not wait for its two texts.
+void startLanguage();
 
 createRoot(rootElement).render(
   <StrictMode>

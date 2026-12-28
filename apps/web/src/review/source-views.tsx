@@ -1,5 +1,7 @@
 import {useId, useRef, useState, type KeyboardEvent, type ReactNode} from "react";
 
+import {t} from "@/language/language";
+
 /*
  * The views that the Markdown preview and the preview of data files share.
  * Both load them from their own lazy chunks.
@@ -98,7 +100,7 @@ export function PreviewSourceViews({
             tabIndex={sourceView ? -1 : 0}
             type="button"
           >
-            Preview
+            {t("Preview")}
           </button>
           <button
             aria-controls={sourcePanelId}
@@ -112,7 +114,7 @@ export function PreviewSourceViews({
             tabIndex={sourceView ? 0 : -1}
             type="button"
           >
-            Source
+            {t("Source")}
           </button>
         </div>
         <span className="as-markdown-preview__meta" title={meta}>{meta}</span>

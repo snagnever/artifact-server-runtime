@@ -136,6 +136,25 @@ describe("browser sign-in as a person who is not admitted", () => {
     expect(rowCount(installation, "application_sessions")).toBe(1);
   });
 
+  test("a refused browser sign-in uses the first language of the browser that the page has", async () => {
+    server = await startOidcServer(installation, provider);
+    provider.claims.email = strangerEmail;
+    provider.claims.subject = strangerSubject;
+
+    const refused = await completeInBrowser(
+      server,
+      await startStubOidcLogin(server.baseUrl, "/"),
+      {"Accept-Language": "de-DE,pt-BR;q=0.9,es;q=0.8"},
+    );
+    const page = await refused.text();
+    expect(refused.status).toBe(403);
+    expect(page).toContain("<html lang=\"pt-BR\">");
+    expect(page).toContain("Esta conta não está admitida</h1>");
+    expect(page).toContain("Entrar com outra conta</a>");
+    expect(page).not.toContain(deniedMessage);
+    expect(providerEmailOnPage(page)).toBe(strangerEmail);
+  });
+
   test("AUTH-034-F: the refusal page escapes the provider email, API clients keep JSON, and nothing is created", async () => {
     server = await startOidcServer(installation, provider);
     const hostileEmail =
@@ -270,10 +289,12 @@ async function startOidcServer(
 function completeInBrowser(
   server: RunningTestServer,
   authorization: StubOidcAuthorization,
+  headers: Readonly<Record<string, string>> = {},
 ): Promise<Response> {
   return fetchVersion(server, authorization.callbackUrl.toString(), "GET", {
     ...browserNavigationHeaders,
     Cookie: authorization.handshakeCookie,
+    ...headers,
   });
 }
 

@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import {formatNumber, t} from "@/language/language";
 
 /**
  * Bounded comment body editor.
@@ -76,7 +77,7 @@ export function CommentComposer({
         {(draftRestored || onDiscardDraft !== undefined) && trimmed !== "" ? (
           <span className="flex items-baseline gap-2">
             <span className="text-xs text-muted-foreground" data-draft-marker>
-              Draft
+              {t("Draft")}
             </span>
             {onDiscardDraft === undefined ? null : (
               <button
@@ -85,7 +86,7 @@ export function CommentComposer({
                 onClick={discardDraft}
                 type="button"
               >
-                Discard
+                {t("Discard")}
               </button>
             )}
           </span>
@@ -115,15 +116,16 @@ export function CommentComposer({
             onCancel();
           }
         }}
-        placeholder="Describe what should change and why."
+        placeholder={t("Describe what should change and why.")}
         value={body}
       />
       {tooLong
         ? (
           <p className="text-xs text-destructive" id={`${inputId}-limit`} role="alert">
-            {`A comment holds at most ${maximumCharacters} characters. Remove ${
-              trimmed.length - maximumCharacters
-            }.`}
+            {t("A comment holds at most {maximum} characters. Remove {excess}.", {
+              excess: formatNumber(trimmed.length - maximumCharacters),
+              maximum: formatNumber(maximumCharacters),
+            })}
           </p>
         )
         : null}
@@ -131,12 +133,12 @@ export function CommentComposer({
         <Button
           aria-keyshortcuts="Control+Enter Meta+Enter"
           disabled={pending || trimmed === "" || tooLong}
-          title="Post with Control or Command + Enter"
+          title={t("Post with Control or Command + Enter")}
           onClick={() => void submit()}
           size="xs"
           type="button"
         >
-          {pending ? "Saving…" : submitLabel}
+          {pending ? t("Saving…") : submitLabel}
         </Button>
         {onCancel === null || cancelLabel === null
           ? null

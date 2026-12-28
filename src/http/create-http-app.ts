@@ -1403,7 +1403,10 @@ export function createHttpApp(
       for (const [name, value] of Object.entries(signInDeniedPageHeaders)) {
         context.header(name, value);
       }
-      return context.body(signInDeniedPageHtml(outcome.denied), 403);
+      return context.body(
+        signInDeniedPageHtml(outcome.denied, context.req.header("accept-language")),
+        403,
+      );
     }
     const completed = outcome.signedIn;
     setApplicationSessionCookies(context, dependencies, completed.issued);

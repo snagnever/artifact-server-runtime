@@ -1,3 +1,4 @@
+import {t} from "../language/language.ts";
 import {csvFile, csvText} from "../lib/csv-file.ts";
 
 /** The numbers of one artifact in the file. */
@@ -16,8 +17,8 @@ export interface StatisticsRow {
 export function statisticsAsCsv(artifacts: readonly StatisticsRow[]): string {
   return csvFile([
     [
-      "Artifact", "Project", "Views", "People", "Reuses", "Public link views",
-      "Last opened by a member", "Artifact ID",
+      t("Artifact"), t("Project"), t("Views"), t("People"), t("Reuses"), t("Public link views"),
+      t("Last opened by a member"), t("Artifact ID"),
     ],
     ...artifacts.map((artifact) => [
       csvText(artifact.name),

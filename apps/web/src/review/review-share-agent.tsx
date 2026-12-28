@@ -1,4 +1,6 @@
 import type {ArtifactDetails, ArtifactVersion} from "@/api/client";
+import {t} from "@/language/language";
+
 import {CopyField} from "./copy-field.tsx";
 import claudeLogoUrl from "./assets/agents/claude.svg";
 import codexDarkLogoUrl from "./assets/agents/codex-dark.svg";
@@ -15,7 +17,7 @@ import piLightLogoUrl from "./assets/agents/pi-light.svg";
 export function AgentLogos() {
   return (
     <span
-      aria-label="Claude, Codex, Cursor, GitHub Copilot, Pi, and OpenCode"
+      aria-label={t("Claude, Codex, Cursor, GitHub Copilot, Pi, and OpenCode")}
       className="as-agent-logos"
       role="img"
     >
@@ -70,34 +72,35 @@ export function AgentReview({
   return (
     <div className="as-share-agent">
       <AgentLogos />
-      <p>Inspect the prompt, then copy it into your agent. Nothing is sent automatically.</p>
+      <p>{t("Inspect the prompt, then copy it into your agent. Nothing is sent automatically.")}</p>
       {details.artifact.accessSetting === "restricted" ? (
-        <p>Restricted files require the owner’s credentials or an administrator’s direct sign-in. Service keys cannot read them.</p>
+        <p>{t("Restricted files require the owner’s credentials or an administrator’s direct sign-in. Service keys cannot read them.")}</p>
       ) : null}
       <CopyField
-        action="Copy review prompt"
+        action={t("Copy review prompt")}
         format="prompt"
-        label="Review prompt"
+        label={t("Review prompt")}
         value={buildAgentReviewPrompt(details, selectedVersion, reviewLink, path)}
       />
       <section>
-        <h3>On this computer</h3>
-        <p>Run this in a terminal to connect your local agent and check the connection.</p>
-        <CopyField format="code" label="local connection command" value="artifactserver connect" />
+        <h3>{t("On this computer")}</h3>
+        <p>{t("Run this in a terminal to connect your local agent and check the connection.")}</p>
+        <CopyField format="code" label={t("local connection command")} value="artifactserver connect" />
       </section>
       <section>
-        <h3>Team or remote server</h3>
-        <p>Add this MCP address to your agent. Sign in through the browser or use a scoped key if prompted.</p>
-        <CopyField format="code" label="MCP server address" value={`${origin}/mcp`} />
+        <h3>{t("Team or remote server")}</h3>
+        <p>{t("Add this MCP address to your agent. Sign in through the browser or use a scoped key if prompted.")}</p>
+        <CopyField format="code" label={t("MCP server address")} value={`${origin}/mcp`} />
       </section>
       <section>
-        <h3>Without MCP</h3>
-        <p>The prompt also includes an authenticated HTTP request. Keep your key out of chat.</p>
+        <h3>{t("Without MCP")}</h3>
+        <p>{t("The prompt also includes an authenticated HTTP request. Keep your key out of chat.")}</p>
       </section>
     </div>
   );
 }
 
+/** The prompt is for an agent, so it stays in English. */
 function buildAgentReviewPrompt(
   details: ArtifactDetails,
   selectedVersion: ArtifactVersion,

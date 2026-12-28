@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { ApiError } from "@/api/client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {t} from "@/language/language";
 import { cn } from "@/lib/utils";
 import { errorMessage } from "@/lib/presentation";
 
@@ -77,17 +78,17 @@ export function ErrorPanel({
     || error.code === "PUBLISH_CONFLICT"
   );
   const title = forbidden
-    ? "Permission required"
+    ? t("Permission required")
     : conflict
-      ? "Artifact changed"
-      : "Request failed";
+      ? t("Artifact changed")
+      : t("Request failed");
   return (
     <StatePanel
       action={onRetry === undefined
         ? undefined
         : (
           <Button onClick={onRetry} type="button" variant="outline">
-            {conflict ? "Reload artifact" : "Try again"}
+            {conflict ? t("Reload artifact") : t("Try again")}
           </Button>
         )}
       description={errorMessage(error)}
