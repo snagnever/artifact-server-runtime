@@ -92,6 +92,11 @@ test("ADM-015-B: what appears in Review moves for a short time without a new siz
     await openAdvanced(details);
     await details.getByRole("button", {name: "Delete artifact"}).click();
     const dialog = page.getByRole("dialog", {name: /^Delete/u});
+    // A dialog that closes before its first frame has no motion.
+    await expect.poll(async () => {
+      seen.push(...await takeMotion(page));
+      return seen.map(({target}) => target);
+    }).toContain("as-confirm-dialog");
     await dialog.getByRole("button", {name: "Cancel"}).click();
     await expect(dialog).toHaveCount(0);
     await openHeaderMenu(page);
