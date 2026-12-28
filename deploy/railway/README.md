@@ -12,7 +12,7 @@ check, the evaluation of the file, and the start command were tested.
 
 - Railway CLI 5.42.1 or newer: `brew install railway`, or see the
   [CLI documentation](https://docs.railway.com/cli).
-- Node.js 22 or newer.
+- Node.js 24.12 or newer.
 - A Railway account with the Hobby plan, and access for the Railway GitHub App to
   the repository in `github(...)`.
 - A WorkOS environment. See [the deployment guide](../../docs/deployment.md).
@@ -24,7 +24,7 @@ check, the evaluation of the file, and the start command were tested.
 Run these commands from `deploy/railway`:
 
 ```sh
-npm ci
+npm install --no-package-lock
 cp .env.example .env
 ```
 

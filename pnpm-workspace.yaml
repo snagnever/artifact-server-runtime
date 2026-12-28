@@ -3,6 +3,7 @@ packages:
   - apps/*
   - deploy/cloudflare
   - deploy/pulumi/*
+  - deploy/railway
   - integrations/claude-channel
   - integrations/opencode
   - integrations/pi
