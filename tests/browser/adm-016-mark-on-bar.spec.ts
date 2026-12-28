@@ -30,6 +30,12 @@ async function takeMotion(page: Page): Promise<z.infer<typeof motionSchema>> {
   return motionSchema.parse(await page.evaluate("window.motionOfMark.splice(0)"));
 }
 
+/** Wait for a number of motions, then return their names and start a new record. */
+async function takeNames(page: Page, count: number): Promise<string[]> {
+  await expect.poll(() => page.evaluate("window.motionOfMark.length")).toBeGreaterThanOrEqual(count);
+  return (await takeMotion(page)).map(({name}) => name);
+}
+
 const boxOf = async (page: Page, selector: string) => {
   const box = await page.locator(selector).boundingBox();
   if (box === null) throw new Error(`${selector} has no box.`);
@@ -76,24 +82,25 @@ test.describe("The mark on the bar", () => {
     await barOf(page).getByRole("button", {name: "More"}).click();
     const menu = page.getByRole("dialog", {name: "Viewer options"});
     await expect(menu).toBeVisible();
-    await expect.poll(async () => (await takeMotion(page)).map(({name}) => name)).toEqual(["as-mark-move"]);
+    expect(await takeNames(page, 1)).toEqual(["as-mark-move"]);
     await expect.poll(async () => {
       const [edge, onMenu] = [await menu.boundingBox(), await boxOf(page, ".as-focus-mark--menu")];
       return Math.round((edge?.y ?? 0) - onMenu.y);
     }).toBe(22);
     await page.keyboard.press("Escape");
     await expect(menu).toHaveCount(0);
+    expect(await takeNames(page, 1)).toEqual(["as-mark-move"]);
     await expect.poll(() => boxOf(page, ".as-focus-controls__mark .as-focus-mark")).toEqual(mark);
-    expect((await takeMotion(page)).map(({name}) => name)).toEqual(["as-mark-move"]);
 
     // The bar that returns does not repeat the long entry.
     await barOf(page).getByRole("button", {name: "More"}).click();
     await menu.getByRole("button", {name: "Hide this bar"}).click();
     await expect(markOf(page)).toBeHidden();
-    await takeMotion(page);
+    // The mark goes to the menu, and the mark of the corner button opens.
+    expect(await takeNames(page, 2)).toEqual(["as-mark-move", "as-mark-open"]);
     await page.getByRole("button", {name: "Show viewer controls"}).click();
     await expect(markOf(page)).toBeVisible();
-    await expect.poll(async () => (await takeMotion(page)).map(({name}) => name)).toEqual(["as-mark-open"]);
+    expect(await takeNames(page, 1)).toEqual(["as-mark-open"]);
 
     await markOf(page).click();
     await expect(page.getByRole("complementary", {name: "Artifact catalog"})).toBeVisible();
