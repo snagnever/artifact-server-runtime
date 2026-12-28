@@ -10,8 +10,6 @@ names the text of each package. A license file in the package always comes first
 | --- | --- | --- |
 | `plannotator.txt` | `@plannotator/ui` 0.31.0 and `@plannotator/core` 0.24.0 | Neither package names a license. `@plannotator/opencode` 0.27.7 comes from the same repository and the same day, August 23, 2026. Its `package.json` says `MIT OR Apache-2.0`, and its README says "Copyright 2025 backnotprop". The text is the MIT License with that notice. |
 
-`@hugeicons/core-free-icons` 4.2.3 says `MIT` in its `package.json` and has no
-license file. The build uses the file of `@hugeicons/react`, from the same owner.
 `khroma` 2.1.0 has the MIT License in its `license` file and no license name in its
 `package.json`.
 

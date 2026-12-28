@@ -26,7 +26,7 @@
 
 .as-files__selected code,
 .as-file-list__identity code {
-  font: 500 0.8125rem/1.45 "Atkinson Hyperlegible Mono", monospace;
+  font: 500 0.8125rem/1.45 "IBM Plex Mono", monospace;
 }
 
 .as-files__selected code {

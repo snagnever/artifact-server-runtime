@@ -1,22 +1,22 @@
 import {
-  Camera01Icon,
-  Comment01Icon,
+  AudioLinesIcon,
+  CameraIcon,
+  CircleQuestionMarkIcon,
   DatabaseIcon,
-  Download04Icon,
-  Edit02Icon,
-  FileUploadIcon,
-  FolderLibraryIcon,
-  HelpCircleIcon,
-  Mic01Icon,
+  DownloadIcon,
+  EyeIcon,
+  FileUpIcon,
+  FoldersIcon,
+  LockIcon,
+  MessageSquareIcon,
+  MicIcon,
   PanelRightIcon,
-  SentIcon,
-  SmartPhone01Icon,
-  SpeechToTextIcon,
-  SquareLock01Icon,
+  PencilIcon,
+  SendIcon,
+  SmartphoneIcon,
   UserIcon,
-  ViewIcon,
-} from "@hugeicons/core-free-icons";
-import {HugeiconsIcon, type IconSvgElement} from "@hugeicons/react";
+} from "lucide-react";
+import {Icon, type IconDrawing} from "@/components/icon";
 import {type ReactNode, useEffect, useRef, useState} from "react";
 
 import type {ArtifactRuntime, RuntimeAccess} from "@/api/client";
@@ -69,7 +69,7 @@ const fileWriters = {
 interface PermissionItem {
   readonly brief: string;
   readonly effect: ReactNode;
-  readonly icon: IconSvgElement;
+  readonly icon: IconDrawing;
   readonly id: string;
   readonly title: string;
 }
@@ -78,25 +78,25 @@ const deviceItems = {
   camera: {
     brief: "Ask you to take a photo with the camera. The page gets only the photos you accept.",
     effect: "The page can ask you to take a photo with the camera. You take each photo in Review, and the page gets only the photos you accept. It cannot see your other photos.",
-    icon: Camera01Icon,
+    icon: CameraIcon,
     title: "Photos",
   },
   microphone: {
     brief: "Ask you to record sound with the microphone. The page gets only the recordings you accept.",
     effect: "The page can ask you to record sound with the microphone. You make each recording in Review, and the page gets only the recordings you accept.",
-    icon: Mic01Icon,
+    icon: MicIcon,
     title: "Recordings",
   },
   motion: {
     brief: "Read the movement of this device. You can stop it at any time.",
     effect: "The page can ask for the movement of this device. You can stop it at any time.",
-    icon: SmartPhone01Icon,
+    icon: SmartphoneIcon,
     title: "Movement",
   },
   speech: {
     brief: "Ask for text from your speech. Your browser can send the audio to a service of its vendor.",
     effect: "The page can ask for text from your speech. Your browser can send the audio to a service of its vendor.",
-    icon: SpeechToTextIcon,
+    icon: AudioLinesIcon,
     title: "Speech",
   },
 } as const satisfies Record<DeviceUse, Pick<PermissionItem, "icon"> & {
@@ -138,7 +138,7 @@ function projectFileItem(
         {t("The page can store what it reads, and other people can then read it there.")}
       </>
     ),
-    icon: FolderLibraryIcon,
+    icon: FoldersIcon,
     id: "project files",
     title: t("Files of other artifacts"),
   };
@@ -166,7 +166,7 @@ function capabilityItems(
     items.push({
       brief: t("Show other people that you have it open, and what you do in it."),
       effect: t("Other people who allowed this page can see that you have it open, and what the page tells them about your actions in it."),
-      icon: ViewIcon,
+      icon: EyeIcon,
       id: "presence",
       title: t("That you have the page open"),
     });
@@ -175,7 +175,7 @@ function capabilityItems(
     items.push({
       brief: t("Propose messages to an agent. You read and send each one."),
       effect: t("The page can propose a message. You read each message, select the agent, and send it yourself."),
-      icon: SentIcon,
+      icon: SendIcon,
       id: "messages",
       title: t("Messages to an agent"),
     });
@@ -184,7 +184,7 @@ function capabilityItems(
     items.push({
       brief: t("Propose questions to your agent and get the answers. You read and send each one."),
       effect: t("The page can ask a question. You read each question, select the agent, and send it yourself. The page gets the answer."),
-      icon: HelpCircleIcon,
+      icon: CircleQuestionMarkIcon,
       id: "questions",
       title: t("Questions to your agent"),
     });
@@ -194,7 +194,7 @@ function capabilityItems(
     items.push({
       brief: t("Propose comments. You read and post each one."),
       effect: t("The page can propose a comment. You read and post each comment yourself. The page cannot read comments."),
-      icon: Comment01Icon,
+      icon: MessageSquareIcon,
       id: "comments",
       title: t("Comments"),
     });
@@ -203,7 +203,7 @@ function capabilityItems(
     items.push({
       brief: t("Offer files to save. You confirm each one."),
       effect: t("The page can offer files. You confirm each file before it is saved."),
-      icon: Download04Icon,
+      icon: DownloadIcon,
       id: "downloads",
       title: t("Files to save"),
     });
@@ -216,7 +216,7 @@ function capabilityItems(
         t(fileWriters[files.write]),
         t("The page can store a file that you give to it."),
       ].join(" "),
-      icon: FileUploadIcon,
+      icon: FileUpIcon,
       id: "files",
       title: t("Files in this artifact"),
     });
@@ -225,7 +225,7 @@ function capabilityItems(
     items.push({
       brief: t("Change this artifact in your name. You read and accept each change."),
       effect: t("The page can change the files of this artifact as a new version. You read and accept each change. The version has your name as publisher."),
-      icon: Edit02Icon,
+      icon: PencilIcon,
       id: "publish",
       title: t("New versions"),
     });
@@ -272,7 +272,7 @@ function dataItems({data: {collections, personal}}: Declaration): readonly Permi
     items.push({
       brief: t("Keep data that only you can read."),
       effect: t("Only you can read and change it."),
-      icon: SquareLock01Icon,
+      icon: LockIcon,
       id: "personal area",
       title: t("Your personal area"),
     });
@@ -280,8 +280,8 @@ function dataItems({data: {collections, personal}}: Declaration): readonly Permi
   return items;
 }
 
-function PermissionIcon({icon}: {readonly icon: IconSvgElement}) {
-  return <HugeiconsIcon aria-hidden="true" icon={icon} size={18} strokeWidth={1.6} />;
+function PermissionIcon({icon}: {readonly icon: IconDrawing}) {
+  return <Icon icon={icon} size={18} />;
 }
 
 /** The short question: what the page can do, one line for each thing. */

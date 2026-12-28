@@ -1,6 +1,6 @@
 import {Dialog} from "@base-ui/react/dialog";
-import {Cancel01Icon} from "@hugeicons/core-free-icons";
-import {HugeiconsIcon} from "@hugeicons/react";
+import {XIcon} from "lucide-react";
+import {Icon} from "@/components/icon";
 import {createContext, useEffect, useEffectEvent, useRef, useState} from "react";
 
 import {t} from "@/language/language";
@@ -135,7 +135,7 @@ export function ReviewKeyboardShortcuts({
           <header>
             <Dialog.Title className="as-keyboard-shortcuts__title">{t("Keyboard shortcuts")}</Dialog.Title>
             <Dialog.Close aria-label={t("Close shortcuts")} className="as-icon-button">
-              <HugeiconsIcon aria-hidden="true" icon={Cancel01Icon} size={18} strokeWidth={1.8} />
+              <Icon icon={XIcon} size={18} />
             </Dialog.Close>
           </header>
           <div className="as-shortcut-list">

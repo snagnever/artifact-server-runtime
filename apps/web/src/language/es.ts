@@ -47,7 +47,7 @@ export const es: Translations = {
   "Loading preview": "Cargando la vista previa",
   "Loading…": "Cargando…",
   "MCP server address": "dirección del servidor MCP",
-  "Make private": "Hacer privado",
+  "Close link": "Cerrar enlace",
   "Markdown preview supports files up to 1 MiB. Download this file to read it.":
     "La vista previa de Markdown admite archivos de hasta 1 MiB. Descarga este archivo para leerlo.",
   Member: "Miembro",
@@ -494,7 +494,6 @@ export const es: Translations = {
   "File missing": "Archivo ausente",
   "In sync": "Sincronizado",
   "Linked source file": "Vinculó el archivo de origen",
-  Members: "Miembros",
   "Modified on disk": "Modificado en el disco",
   "Opened comment": "Abrió un comentario",
   "Published version": "Publicó una versión",
@@ -504,7 +503,12 @@ export const es: Translations = {
   "Replied to comment": "Respondió a un comentario",
   "Resolved comment": "Resolvió un comentario",
   "Restored version": "Restauró una versión",
-  Restricted: "Restringido",
+  Company: "Empresa",
+  Private: "Privado",
+  Public: "Público",
+  Today: "Hoy",
+  Yesterday: "Ayer",
+  "Last 7 days": "Últimos 7 días",
   "The linked file cannot be read right now. The last captured version is what everyone reads.":
     "No se puede leer el archivo vinculado ahora. Todas las personas ven la última versión capturada.",
   "The linked file is missing from disk. The last captured version is what everyone reads.":
@@ -557,7 +561,6 @@ export const es: Translations = {
   "Artifact opening failed.": "No se pudo abrir el artefacto.",
   "Artifact unavailable": "Artefacto no disponible",
   "Artifact viewer controls": "Controles de la vista del artefacto",
-  Artifacts: "Artefactos",
   "Back to full screen": "Volver a pantalla completa",
   "Back to full screen (F)": "Volver a pantalla completa (F)",
   "Checking your session and loading your projects.": "Verificando tu sesión y cargando tus proyectos.",
@@ -691,8 +694,8 @@ export const es: Translations = {
   "The member list could not be loaded.": "No se pudo cargar la lista de miembros.",
   "The new owner can manage it and choose who sees it.":
     "El nuevo propietario puede administrarlo y elegir quién puede verlo.",
-  "The new owner can manage it, and because it is restricted, only the new owner and administrators will see it. The current owner loses access at once.":
-    "El nuevo propietario puede administrar el artefacto. Como es restringido, solo el nuevo propietario y los administradores podrán verlo. El propietario actual pierde el acceso de inmediato.",
+  "The new owner can manage it, and because it is private, only the new owner and administrators will see it. The current owner loses access at once.":
+    "El nuevo propietario puede administrar el artefacto. Como es privado, solo el nuevo propietario y los administradores podrán verlo. El propietario actual pierde el acceso de inmediato.",
   "The owner could not be changed.": "No se pudo cambiar el propietario.",
   "{artifact} is owned by you.": "{artifact} es tuyo.",
   "{artifact} is owned by {owner}.": "El propietario de {artifact} es {owner}.",
@@ -1390,10 +1393,10 @@ export const es: Translations = {
     "Una versión más nueva es pública. Revisa el cambio antes de continuar.",
   "Check your connection.": "Revisa tu conexión.",
   "Couldn’t confirm the result.": "No se pudo confirmar el resultado.",
-  "Links to make private": "Enlaces que pasan a ser privados",
-  "Make {count} public link private?": "¿Hacer privado {count} enlace público?",
-  "Make {count} public links private?": "¿Hacer privados {count} enlaces públicos?",
-  "Making private…": "Haciendo privado…",
+  "Links to close": "Enlaces para cerrar",
+  "Close {count} public link?": "¿Cerrar {count} enlace público?",
+  "Close {count} public links?": "¿Cerrar {count} enlaces públicos?",
+  "Closing…": "Cerrando…",
   "Public access will stop. Signed-in members keep access. Downloaded or cached copies can’t be recalled.":
     "El acceso público termina. Los miembros con cuenta conservan el acceso. No se pueden recuperar las copias descargadas o en caché.",
   "Retry request": "Repetir solicitud",
@@ -1422,7 +1425,7 @@ export const es: Translations = {
   "Couldn’t check access.": "No se pudo verificar el acceso.",
   "Couldn’t load public links.": "No se pudieron cargar los enlaces públicos.",
   "Loading public links": "Cargando enlaces públicos",
-  "Make {count} private": "Hacer privados {count}",
+  "Close {count}": "Cerrar {count}",
   Next: "Siguiente",
   "No artifacts are currently public in any project.": "Ningún artefacto es público en ningún proyecto.",
   "No public links": "Ningún enlace público",
@@ -1444,14 +1447,14 @@ export const es: Translations = {
     "La versión o el acceso cambió. Intenta de nuevo para verificar la versión más reciente.",
   "Unchanged public links": "Enlaces públicos sin cambios",
   "Up to {count} at a time": "Hasta {count} a la vez",
-  "{count} link was already private.": "{count} enlace ya era privado.",
+  "{count} link was already closed.": "{count} enlace ya estaba cerrado.",
   "{count} link was not changed": "{count} enlace no cambió",
-  "{count} links were already private.": "{count} enlaces ya eran privados.",
+  "{count} links were already closed.": "{count} enlaces ya estaban cerrados.",
   "{count} links were not changed": "{count} enlaces no cambiaron",
   "{count} loaded##links": "{count} cargados",
   "{count} loaded##one link": "{count} cargado",
-  "{count} public link is now private.": "{count} enlace público ahora es privado.",
-  "{count} public links are now private.": "{count} enlaces públicos ahora son privados.",
+  "{count} public link is now closed.": "{count} enlace público se cerró.",
+  "{count} public links are now closed.": "{count} enlaces públicos se cerraron.",
   "{count} selected##links": "{count} seleccionados",
   "{count} selected##one link": "{count} seleccionado",
   "{count} visible##links": "{count} visibles",
@@ -1508,7 +1511,7 @@ export const es: Translations = {
     "Cualquier persona puede reenviar el enlace. El enlace no hace que un servidor local sea accesible desde internet.",
   "Anyone who can reach this server can open the page without an account. Members can also comment.":
     "Cualquier persona que llega a este servidor puede abrir la página sin cuenta. Los miembros también pueden comentar.",
-  "Anyone with the link": "Cualquier persona con el enlace",
+  "Public: anyone with the link": "Público: cualquier persona con el enlace",
   "Check who can open it and choose again.": "Revisa quién puede abrirlo y elige de nuevo.",
   "Checking the current version…": "Verificando la versión actual…",
   "Copies that people already downloaded cannot be recalled.":
@@ -1516,9 +1519,9 @@ export const es: Translations = {
   "Copy link": "Copiar enlace",
   "Link copied": "Enlace copiado",
   "Link copied.": "Enlace copiado.",
-  "Members of this server": "Miembros de este servidor",
-  "Only me": "Solo yo",
-  "Only the owner": "Solo el propietario",
+  "Company: members of this server": "Empresa: miembros de este servidor",
+  "Private: only me": "Privado: solo yo",
+  "Private: only the owner": "Privado: solo el propietario",
   "Only the owner and the server administrators can open the link.":
     "Solo el propietario y los administradores del servidor pueden abrir el enlace.",
   "Only you and the server administrators can open the link.":
@@ -1543,8 +1546,8 @@ export const es: Translations = {
   "Inspect the prompt, then copy it into your agent. Nothing is sent automatically.":
     "Lee el texto y cópialo en tu agente. Nada se envía automáticamente.",
   "On this computer": "En esta computadora",
-  "Restricted files require the owner’s credentials or an administrator’s direct sign-in. Service keys cannot read them.":
-    "Los archivos restringidos exigen las credenciales del propietario o el inicio de sesión directo de un administrador. Las claves de servicio no pueden leerlos.",
+  "Private files require the owner’s credentials or an administrator’s direct sign-in. Service keys cannot read them.":
+    "Los archivos privados exigen las credenciales del propietario o el inicio de sesión directo de un administrador. Las claves de servicio no pueden leerlos.",
   "Review prompt": "Texto para el agente",
   "Run this in a terminal to connect your local agent and check the connection.":
     "Ejecuta esto en una terminal para conectar tu agente local y verificar la conexión.",

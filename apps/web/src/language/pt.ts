@@ -51,7 +51,7 @@ export const pt = {
   "Loading preview": "Carregando a prévia",
   "Loading…": "Carregando…",
   "MCP server address": "endereço do servidor MCP",
-  "Make private": "Tornar privado",
+  "Close link": "Fechar link",
   "Markdown preview supports files up to 1 MiB. Download this file to read it.":
     "A prévia de Markdown aceita arquivos de até 1 MiB. Baixe este arquivo para ler.",
   Member: "Membro",
@@ -497,7 +497,6 @@ export const pt = {
   "File missing": "Arquivo ausente",
   "In sync": "Sincronizado",
   "Linked source file": "Vinculou o arquivo de origem",
-  Members: "Membros",
   "Modified on disk": "Modificado no disco",
   "Opened comment": "Abriu um comentário",
   "Published version": "Publicou uma versão",
@@ -507,7 +506,12 @@ export const pt = {
   "Replied to comment": "Respondeu a um comentário",
   "Resolved comment": "Resolveu um comentário",
   "Restored version": "Restaurou uma versão",
-  Restricted: "Restrito",
+  Company: "Empresa",
+  Private: "Privado",
+  Public: "Público",
+  Today: "Hoje",
+  Yesterday: "Ontem",
+  "Last 7 days": "Últimos 7 dias",
   "The linked file cannot be read right now. The last captured version is what everyone reads.":
     "Não é possível ler o arquivo vinculado agora. Todas as pessoas veem a última versão capturada.",
   "The linked file is missing from disk. The last captured version is what everyone reads.":
@@ -559,7 +563,6 @@ export const pt = {
   "Artifact opening failed.": "Não foi possível abrir o artefato.",
   "Artifact unavailable": "Artefato indisponível",
   "Artifact viewer controls": "Controles da visualização do artefato",
-  Artifacts: "Artefatos",
   "Back to full screen": "Voltar à tela cheia",
   "Back to full screen (F)": "Voltar à tela cheia (F)",
   "Checking your session and loading your projects.": "Verificando sua sessão e carregando seus projetos.",
@@ -692,8 +695,8 @@ export const pt = {
   "The member list could not be loaded.": "Não foi possível carregar a lista de membros.",
   "The new owner can manage it and choose who sees it.":
     "O novo dono pode gerenciar o artefato e escolher quem pode ver.",
-  "The new owner can manage it, and because it is restricted, only the new owner and administrators will see it. The current owner loses access at once.":
-    "O novo dono pode gerenciar o artefato. Como o artefato é restrito, só o novo dono e os administradores poderão ver. O dono atual perde o acesso imediatamente.",
+  "The new owner can manage it, and because it is private, only the new owner and administrators will see it. The current owner loses access at once.":
+    "O novo dono pode gerenciar o artefato. Como o artefato é privado, só o novo dono e os administradores poderão ver. O dono atual perde o acesso imediatamente.",
   "The owner could not be changed.": "Não foi possível mudar o dono.",
   "{artifact} is owned by you.": "{artifact} é seu.",
   "{artifact} is owned by {owner}.": "O dono de {artifact} é {owner}.",
@@ -1388,10 +1391,10 @@ export const pt = {
     "Uma versão mais nova é pública. Confira a mudança antes de continuar.",
   "Check your connection.": "Verifique sua conexão.",
   "Couldn’t confirm the result.": "Não foi possível confirmar o resultado.",
-  "Links to make private": "Links que ficam privados",
-  "Make {count} public link private?": "Tornar {count} link público privado?",
-  "Make {count} public links private?": "Tornar {count} links públicos privados?",
-  "Making private…": "Tornando privado…",
+  "Links to close": "Links para fechar",
+  "Close {count} public link?": "Fechar {count} link público?",
+  "Close {count} public links?": "Fechar {count} links públicos?",
+  "Closing…": "Fechando…",
   "Public access will stop. Signed-in members keep access. Downloaded or cached copies can’t be recalled.":
     "O acesso público para. Os membros com conta mantêm o acesso. Não é possível recolher as cópias baixadas ou em cache.",
   "Retry request": "Repetir pedido",
@@ -1420,7 +1423,7 @@ export const pt = {
   "Couldn’t check access.": "Não foi possível verificar o acesso.",
   "Couldn’t load public links.": "Não foi possível carregar os links públicos.",
   "Loading public links": "Carregando links públicos",
-  "Make {count} private": "Tornar {count} privados",
+  "Close {count}": "Fechar {count}",
   Next: "Próxima",
   "No artifacts are currently public in any project.": "Nenhum artefato é público em nenhum projeto.",
   "No public links": "Nenhum link público",
@@ -1442,14 +1445,14 @@ export const pt = {
     "A versão ou o acesso mudou. Tente de novo para verificar a versão mais recente.",
   "Unchanged public links": "Links públicos sem mudança",
   "Up to {count} at a time": "Até {count} por vez",
-  "{count} link was already private.": "{count} link já era privado.",
+  "{count} link was already closed.": "{count} link já estava fechado.",
   "{count} link was not changed": "{count} link não mudou",
-  "{count} links were already private.": "{count} links já eram privados.",
+  "{count} links were already closed.": "{count} links já estavam fechados.",
   "{count} links were not changed": "{count} links não mudaram",
   "{count} loaded##links": "{count} carregados",
   "{count} loaded##one link": "{count} carregado",
-  "{count} public link is now private.": "{count} link público agora é privado.",
-  "{count} public links are now private.": "{count} links públicos agora são privados.",
+  "{count} public link is now closed.": "{count} link público foi fechado.",
+  "{count} public links are now closed.": "{count} links públicos foram fechados.",
   "{count} selected##links": "{count} selecionados",
   "{count} selected##one link": "{count} selecionado",
   "{count} visible##links": "{count} visíveis",
@@ -1506,7 +1509,7 @@ export const pt = {
     "Qualquer pessoa pode encaminhar o link. O link não torna um servidor local acessível pela internet.",
   "Anyone who can reach this server can open the page without an account. Members can also comment.":
     "Qualquer pessoa que alcança este servidor pode abrir a página sem conta. Os membros também podem comentar.",
-  "Anyone with the link": "Qualquer pessoa com o link",
+  "Public: anyone with the link": "Público: qualquer pessoa com o link",
   "Check who can open it and choose again.": "Confira quem pode abrir e escolha de novo.",
   "Checking the current version…": "Verificando a versão atual…",
   "Copies that people already downloaded cannot be recalled.":
@@ -1514,9 +1517,9 @@ export const pt = {
   "Copy link": "Copiar link",
   "Link copied": "Link copiado",
   "Link copied.": "Link copiado.",
-  "Members of this server": "Membros deste servidor",
-  "Only me": "Só eu",
-  "Only the owner": "Só o dono",
+  "Company: members of this server": "Empresa: membros deste servidor",
+  "Private: only me": "Privado: só eu",
+  "Private: only the owner": "Privado: só o dono",
   "Only the owner and the server administrators can open the link.":
     "Só o dono e os administradores do servidor podem abrir o link.",
   "Only you and the server administrators can open the link.":
@@ -1541,8 +1544,8 @@ export const pt = {
   "Inspect the prompt, then copy it into your agent. Nothing is sent automatically.":
     "Leia o texto e copie para o seu agente. Nada é enviado automaticamente.",
   "On this computer": "Neste computador",
-  "Restricted files require the owner’s credentials or an administrator’s direct sign-in. Service keys cannot read them.":
-    "Os arquivos restritos exigem as credenciais do dono ou a entrada direta de um administrador. As chaves de serviço não podem ler esses arquivos.",
+  "Private files require the owner’s credentials or an administrator’s direct sign-in. Service keys cannot read them.":
+    "Os arquivos privados exigem as credenciais do dono ou a entrada direta de um administrador. As chaves de serviço não podem ler esses arquivos.",
   "Review prompt": "Texto para o agente",
   "Run this in a terminal to connect your local agent and check the connection.":
     "Execute isto em um terminal para conectar seu agente local e verificar a conexão.",

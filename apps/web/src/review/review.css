@@ -3,11 +3,9 @@
 @import "./review-delivery.css";
 @import "./review-files.css";
 @import "./review-stored-data.css";
-@import "@fontsource/atkinson-hyperlegible-next/latin-400.css";
-@import "@fontsource/atkinson-hyperlegible-next/latin-500.css";
-@import "@fontsource/atkinson-hyperlegible-next/latin-600.css";
-@import "@fontsource/atkinson-hyperlegible-mono/latin-400.css";
-@import "@fontsource/atkinson-hyperlegible-mono/latin-500.css";
+@import "@fontsource-variable/figtree";
+@import "@fontsource/ibm-plex-mono/latin-400.css";
+@import "@fontsource/ibm-plex-mono/latin-500.css";
 
 :root {
   --as-focus-comments-width: min(22rem, calc(100vw - 3rem));
@@ -15,41 +13,51 @@
   --as-footer-height: 2.75rem;
   --as-header-height: 3.5rem;
   --as-radius: 0.5rem;
-  --as-canvas: #19191c;
-  --as-rail: #151517;
+  /* The ground is under the lists and the panels, and the canvas is what opens over it. */
+  --as-ground: #191816;
+  --as-canvas: #1d1c1a;
+  --as-field: #242320;
   --as-surface: var(--as-canvas);
-  --as-surface-raised: #262629;
-  --as-text: #f1f1f4;
-  --as-subtle: #bcbdc5;
-  --as-muted: #a7a8b3;
-  --as-border: #343439;
-  --as-border-strong: #55555c;
+  --as-surface-raised: #2a2926;
+  --as-hover: var(--as-surface-raised);
+  --as-text: #f3f3f4;
+  --as-subtle: #c2c2c7;
+  --as-muted: #a8a8af;
+  --as-border: #373531;
+  --as-border-strong: #5e5b55;
   --as-iris: #b7afff;
   --as-iris-fold: #8b7fe0;
-  --as-iris-soft: color-mix(in oklab, var(--as-iris) 12%, transparent);
-  --as-action: #ededf1;
-  --as-on-action: #1c1c21;
+  /* The selected row, tab, page of Settings, or filter. */
+  --as-iris-soft: #2b2841;
+  --as-on-iris-soft: #cbc5ff;
+  --as-action: #b7afff;
+  --as-on-action: #1b1540;
+  --primary: var(--as-action);
+  --primary-foreground: var(--as-on-action);
   --as-love: #ff9497;
   --as-gold: var(--chart-2);
   color-scheme: dark;
-  font-family: "Atkinson Hyperlegible Next", ui-sans-serif, system-ui, sans-serif;
+  font-family: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
 }
 
 :root[data-review-theme="dawn"] {
+  --as-ground: #fbfaf7;
   --as-canvas: #fff;
-  --as-rail: #f6f6f8;
-  --as-surface-raised: #efeff3;
-  --as-text: #1c1c21;
-  --as-subtle: #565760;
-  --as-muted: #61626b;
-  --as-border: #dfdfe5;
-  --as-border-strong: #aaaab5;
+  --as-field: #fff;
+  --as-surface-raised: #f1efea;
+  --as-text: #1b1b1e;
+  --as-subtle: #55555b;
+  --as-muted: #615e59;
+  --as-border: #e7e4de;
+  --as-border-strong: #aeaaa2;
   --as-iris: #4936c3;
   --as-iris-fold: #7a69e0;
-  --as-action: #222229;
+  --as-iris-soft: #e8e5fa;
+  --as-on-iris-soft: #3f2eae;
+  --as-action: #4936c3;
   --as-on-action: #fff;
   --as-love: #ae213b;
   color-scheme: light;
@@ -58,7 +66,7 @@
 /* The first paint, before the script reads the choice of the person. */
 @media (prefers-color-scheme: light) {
   :root:not([data-review-theme]) {
-    --as-canvas: #fff;
+    --as-ground: #fbfaf7;
     color-scheme: light;
   }
 }
@@ -82,7 +90,7 @@ body,
 }
 
 body {
-  background: var(--as-canvas);
+  background: var(--as-ground);
   color: var(--as-text);
 }
 
@@ -150,7 +158,7 @@ select:focus-visible {
 }
 
 .as-app {
-  background: var(--as-canvas);
+  background: var(--as-ground);
   display: flex;
   height: 100dvh;
   min-width: 0;
@@ -222,12 +230,11 @@ select:focus-visible {
 }
 
 .as-catalog {
-  background: var(--as-rail);
+  background: var(--as-ground);
   max-width: 100vw;
-  border-right: 1px solid var(--as-border);
   display: grid;
   flex: 0 0 auto;
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto minmax(0, 1fr);
   height: 100%;
   min-height: 0;
   min-width: 0;
@@ -299,8 +306,7 @@ select:focus-visible {
 
 .as-pane-header {
   align-items: center;
-  background: var(--as-surface);
-  border-bottom: 1px solid var(--as-border);
+  background: var(--as-ground);
   display: flex;
   gap: 0.5rem;
   min-height: var(--as-header-height);
@@ -308,7 +314,6 @@ select:focus-visible {
 }
 
 .as-catalog__header {
-  background: var(--as-rail);
   justify-content: space-between;
   padding: 0.3rem 0.75rem;
 }
@@ -344,8 +349,9 @@ select:focus-visible {
 }
 
 .as-catalog__title {
-  font-size: 0.9rem;
-  font-weight: 600;
+  font-size: 0.9375rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
   padding-inline: 0.35rem;
 }
 
@@ -517,7 +523,7 @@ select:focus-visible {
 
 .as-project-option__status {
   color: var(--as-subtle);
-  font-family: "Atkinson Hyperlegible Mono", monospace;
+  font-family: "IBM Plex Mono", monospace;
   font-size: 0.65rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -531,7 +537,7 @@ select:focus-visible {
 }
 
 .as-catalog__tools {
-  padding: 1rem 0.875rem 0.75rem;
+  padding: 0.25rem 0.75rem 0.625rem;
 }
 
 .as-search-group {
@@ -565,6 +571,7 @@ select:focus-visible {
 
 .as-catalog-filter-trigger {
   align-items: center;
+  border-color: transparent;
   display: flex;
   gap: 4px;
   justify-content: center;
@@ -743,8 +750,8 @@ select:focus-visible {
 
 .as-search {
   align-items: center;
-  background: var(--as-surface-raised);
-  border: 1px solid transparent;
+  background: var(--as-field);
+  border: 1px solid var(--as-border);
   border-radius: var(--as-radius);
   display: flex;
   width: 100%;
@@ -838,10 +845,17 @@ select:focus-visible {
   margin: 0 6px;
 }
 
-.as-catalog-pinned {
-  color: var(--as-subtle);
+.as-catalog-pinned,
+.as-catalog-period > h2 {
+  color: var(--as-muted);
   font-size: 0.8125rem;
-  margin: 0 6px 6px;
+  font-weight: 500;
+  margin: 0.875rem 0.75rem 0.25rem;
+}
+
+.as-catalog__list > :first-child > h2,
+.as-catalog-pinned:first-child {
+  margin-top: 0.125rem;
 }
 
 .as-catalog__list {
@@ -853,16 +867,16 @@ select:focus-visible {
 }
 
 .as-artifact-card {
+  align-items: center;
   background: transparent;
-  border: 1px solid transparent;
+  border: 0;
   border-radius: var(--as-radius);
   color: var(--as-text);
   cursor: pointer;
-  display: grid;
-  gap: 0.25rem;
-  grid-template-columns: minmax(0, 1fr);
-  min-height: 4rem;
-  padding: 0.625rem 0.75rem;
+  display: flex;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  padding: 0.375rem 0.75rem;
   text-align: left;
   width: 100%;
 }
@@ -872,13 +886,18 @@ select:focus-visible {
 }
 
 .as-artifact-card[data-selected="true"] {
-  background: color-mix(in oklab, var(--as-surface-raised) 96%, var(--as-iris));
-  border-color: color-mix(in oklab, var(--as-iris) 10%, transparent);
+  background: var(--as-iris-soft);
+  color: var(--as-on-iris-soft);
 }
 
-.as-artifact-card__title-row > span {
+.as-access-icon {
   color: var(--as-muted);
   display: inline-flex;
+  flex: none;
+}
+
+.as-artifact-card[data-selected="true"] :is(.as-access-icon, .as-catalog-pin, time) {
+  color: inherit;
 }
 
 .as-catalog-pagination {
@@ -887,9 +906,9 @@ select:focus-visible {
   display: grid;
   font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
-  grid-template-columns: 1fr auto;
-  min-height: 40px;
-  padding-inline: 16px 8px;
+  grid-template-columns: 1fr auto auto;
+  min-height: var(--as-footer-height);
+  padding-inline: 20px 12px;
 }
 
 .as-catalog-pagination p {
@@ -931,112 +950,54 @@ select:focus-visible {
   }
 }
 
-.as-artifact-card__title-row {
-  align-items: center;
-  display: flex;
-  gap: 0.65rem;
-  justify-content: space-between;
-  min-width: 0;
-}
-
-.as-artifact-card__title-row strong {
+.as-artifact-card strong {
+  flex: 1;
   font-size: 0.9375rem;
-  font-weight: 500;
+  font-weight: 550;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.as-artifact-card__meta {
-  align-items: center;
-  color: var(--as-muted);
-  display: flex;
-  font-size: 0.8125rem;
-  gap: 0.75rem;
-  justify-content: space-between;
-  min-width: 0;
+.as-artifact-card[data-selected="true"] strong {
+  font-weight: 650;
 }
 
-.as-artifact-card__meta time {
-  overflow: hidden;
-  text-overflow: ellipsis;
+.as-artifact-card time {
+  color: var(--as-muted);
+  flex: none;
+  font-size: 0.8125rem;
   white-space: nowrap;
 }
 
 .as-artifact-card__counts {
-  align-items: center;
   color: var(--as-iris);
-  display: inline-flex;
-  flex: 0 0 auto;
-  gap: 0.25rem;
-  white-space: nowrap;
+  flex: none;
+  font-size: 0.8125rem;
+  font-weight: 550;
 }
 
 .as-mono,
 .as-tabular,
 .as-file-list code {
-  font-family: "Atkinson Hyperlegible Mono", ui-monospace, monospace;
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
 }
 
 .as-tabular,
-.as-artifact-card__meta,
+.as-artifact-card,
 .as-file-list__size {
   font-variant-numeric: tabular-nums;
 }
 
-.as-pill,
 .as-tag {
   border-radius: var(--as-radius);
   display: inline-flex;
-  font-family: "Atkinson Hyperlegible Mono", monospace;
+  font-family: "IBM Plex Mono", monospace;
   font-size: 0.64rem;
   line-height: 1;
   padding: 0.27rem 0.45rem;
   white-space: nowrap;
-}
-
-.as-pill {
-  background: var(--as-surface-raised);
-  color: var(--secondary-foreground);
-}
-
-.as-pill[data-access="public_link"] {
-  background: color-mix(in oklab, var(--as-iris) 16%, transparent);
-  color: var(--as-iris);
-}
-
-.as-app-footer {
-  align-items: center;
-  color: var(--as-muted);
-  display: flex;
-  font-size: 0.8125rem;
-  min-height: var(--as-footer-height);
-}
-
-.as-catalog__footer {
-  border-top: 1px solid var(--as-border);
-  justify-content: space-between;
-  padding: 0 0.75rem;
-}
-
-.as-catalog__footer button {
-  background: transparent;
-  border: 0;
-  color: var(--as-text);
-  cursor: pointer;
-}
-
-.as-catalog__footer button:hover:not(:disabled) {
-  text-decoration: underline;
-  text-underline-offset: 0.15em;
-}
-
-.as-catalog__footer-actions {
-  align-items: center;
-  display: flex;
-  gap: 0.125rem;
-  margin-left: auto;
 }
 
 .as-keyboard-shortcuts {
@@ -1149,7 +1110,7 @@ select:focus-visible {
   box-shadow: 0 1px 0 color-mix(in oklab, var(--as-text) 10%, transparent);
   color: var(--as-text);
   display: inline-flex;
-  font-family: "Atkinson Hyperlegible Mono", monospace;
+  font-family: "IBM Plex Mono", monospace;
   font-size: 0.8125rem;
   justify-content: center;
   min-height: 1.5rem;
@@ -1163,7 +1124,7 @@ select:focus-visible {
   min-height: 0;
   min-width: 0;
   overflow: hidden;
-  padding: 0 var(--as-gap);
+  padding: 0 var(--as-gap) 0.75rem;
   position: relative;
 }
 
@@ -1175,7 +1136,7 @@ select:focus-visible {
 
 .as-preview-panel,
 .as-inspector {
-  background: var(--as-surface);
+  background: var(--as-ground);
   min-height: 0;
   min-width: 0;
   overflow: hidden;
@@ -1510,7 +1471,7 @@ select:focus-visible {
   background: var(--as-iris-soft);
   color: var(--as-iris);
   display: inline-flex;
-  font-family: "Atkinson Hyperlegible Mono", monospace;
+  font-family: "IBM Plex Mono", monospace;
   font-size: 0.75rem;
   justify-content: center;
   min-height: 1.1rem;
@@ -1598,7 +1559,7 @@ select:focus-visible {
 .as-focus-comments__header span {
   background: var(--as-iris-soft);
   color: var(--as-iris);
-  font-family: "Atkinson Hyperlegible Mono", monospace;
+  font-family: "IBM Plex Mono", monospace;
   font-size: 0.75rem;
   min-width: 1.15rem;
   padding: 0.13rem 0.35rem;
@@ -1642,9 +1603,40 @@ select:focus-visible {
   flex: 0 0 auto;
 }
 
+.as-preview-header__text {
+  display: grid;
+  min-width: 0;
+}
+
+/* Who can open the artifact, its version, and its date, with a dot between them. */
+.as-preview-header__facts {
+  align-items: center;
+  color: var(--as-muted);
+  display: flex;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25rem;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.as-preview-header__facts > * + *::before {
+  content: "·";
+  margin-inline: 0.375rem;
+}
+
+.as-preview-header__facts > .as-version-switch {
+  margin-inline: 0.5rem 0.125rem;
+}
+
+.as-preview-header__facts > .as-version-switch::before {
+  content: none;
+}
+
 .as-preview-header h1 {
   font-size: 1rem;
-  font-weight: 600;
+  font-weight: 650;
+  letter-spacing: -0.01em;
   line-height: 1.2;
   margin: 0;
   min-width: 0;
@@ -1664,7 +1656,6 @@ select:focus-visible {
 
 .as-preview-access,
 .as-version-switch {
-  color: var(--as-muted);
   font-size: 0.8125rem;
   gap: 0.3rem;
 }
@@ -1676,7 +1667,7 @@ select:focus-visible {
   color: var(--as-iris);
   cursor: pointer;
   font-variant-numeric: tabular-nums;
-  min-height: 1.875rem;
+  min-height: 1.5rem;
   padding-inline: 0.4375rem;
 }
 
@@ -1721,10 +1712,6 @@ select:focus-visible {
 
   :is(.as-icon-button, .as-button, .as-version-switch, .as-tab) {
     transition: transform 120ms ease-out;
-  }
-
-  .as-share-icon__arrow {
-    transition: transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 
   :is(.as-icon-button, .as-button, .as-version-switch, .as-tab):active:not(:disabled) {
@@ -1792,11 +1779,11 @@ select:focus-visible {
 }
 
 .as-copy :is(input, textarea, code) {
-  background: var(--as-rail);
+  background: var(--as-ground);
   border: 1px solid var(--as-border);
   border-radius: 0.5rem;
   color: var(--as-subtle);
-  font: 0.8125rem/1.45 "Atkinson Hyperlegible Mono", monospace;
+  font: 0.8125rem/1.45 "IBM Plex Mono", monospace;
   min-height: 2.25rem;
   padding: 0.45rem 0.625rem;
   resize: vertical;
@@ -1837,11 +1824,22 @@ select:focus-visible {
 }
 
 .as-preview-panel__body {
-  background: var(--as-rail);
+  background: var(--as-surface);
   border-radius: 0.625rem;
   min-height: 0;
   overflow: hidden;
   position: relative;
+}
+
+/* The line is over the page, so it takes no space from the page. */
+.as-app:not([data-focus-mode="true"]) .as-preview-panel__body::after {
+  border: 1px solid var(--as-border);
+  border-radius: inherit;
+  content: "";
+  inset: 0;
+  pointer-events: none;
+  position: absolute;
+  z-index: 1;
 }
 
 .as-preview-panel__body:has(> .as-version-notice) {
@@ -1874,7 +1872,6 @@ select:focus-visible {
 .as-full-screen-corner .as-icon-button {
   background: var(--as-surface);
   border-color: var(--as-border);
-  box-shadow: 0 3px 14px rgb(0 0 0 / 18%);
   color: var(--as-text);
   height: 2.25rem;
   min-width: 2.25rem;
@@ -2171,8 +2168,7 @@ select:focus-visible {
 }
 
 @container preview-panel (max-width: 42rem) {
-  .as-preview-file,
-  .as-preview-access {
+  .as-preview-file {
     display: none;
   }
 
@@ -2288,6 +2284,10 @@ select:focus-visible {
   font-weight: 600;
 }
 
+.as-preview-header .as-button--secondary {
+  border-color: transparent;
+}
+
 .as-button--secondary {
   border-color: var(--as-border);
   color: var(--as-text);
@@ -2308,7 +2308,6 @@ select:focus-visible {
 }
 
 .as-inspector {
-  border-left: 1px solid var(--as-border);
   container-type: inline-size;
   display: grid;
   flex: 0 0 auto;
@@ -2355,8 +2354,8 @@ select:focus-visible {
 
 .as-tab[data-active="true"] {
   background: var(--as-iris-soft);
-  color: var(--as-iris);
-  font-weight: 600;
+  color: var(--as-on-iris-soft);
+  font-weight: 650;
 }
 
 .as-tab > span {
@@ -2393,8 +2392,7 @@ select:focus-visible {
 }
 
 .as-inspector-section {
-  border-bottom: 1px solid color-mix(in oklab, var(--as-border) 72%, transparent);
-  padding: 0.2rem 0 0.65rem;
+  padding: 0.2rem 0 1rem;
 }
 
 .as-inspector-section > header {
@@ -2409,7 +2407,6 @@ select:focus-visible {
   align-items: center;
   background: transparent;
   border: 0;
-  border-bottom: 1px solid color-mix(in oklab, var(--as-border) 72%, transparent);
   color: inherit;
   cursor: pointer;
   display: flex;
@@ -2434,7 +2431,6 @@ select:focus-visible {
 }
 
 .as-catalog-filter-popover .as-advanced__toggle {
-  border-bottom: 0;
   font-size: 0.8125rem;
   min-height: 2.25rem;
   padding: 0 0.65rem;
@@ -2451,7 +2447,7 @@ select:focus-visible {
   background: var(--as-iris-soft);
   border-radius: var(--as-radius);
   color: var(--as-subtle);
-  font-family: "Atkinson Hyperlegible Mono", monospace;
+  font-family: "IBM Plex Mono", monospace;
   font-size: 0.6rem;
   min-width: 1.15rem;
   padding: 0.13rem 0.35rem;
@@ -2643,7 +2639,7 @@ select:focus-visible {
   border: 1px solid var(--as-border);
   border-radius: var(--as-radius);
   color: var(--as-text);
-  font: 0.78rem/1.4 "Atkinson Hyperlegible Mono", monospace;
+  font: 0.78rem/1.4 "IBM Plex Mono", monospace;
   min-height: 2.3rem;
   outline: none;
   padding: 0.4rem 0.55rem;
@@ -2715,6 +2711,11 @@ select:focus-visible {
   border-color: var(--as-iris);
   outline: 1px solid var(--as-iris);
   outline-offset: 1px;
+}
+
+.as-library .as-button {
+  font-size: 0.875rem;
+  font-weight: 500;
 }
 
 .as-library-folder {
@@ -2921,8 +2922,7 @@ select:focus-visible {
 }
 
 .as-comments [data-new-thread-composer] {
-  background: var(--as-surface);
-  border-top: 1px solid var(--as-border);
+  background: var(--as-ground);
   flex: 0 0 auto;
   max-height: 72%;
   overflow: auto;
@@ -2993,8 +2993,8 @@ select:focus-visible {
 
 .as-comments__start {
   align-items: center;
-  background: var(--as-surface-raised);
-  border: 0;
+  background: var(--as-field);
+  border: 1px solid var(--as-border);
   border-radius: 9px;
   color: var(--as-subtle);
   cursor: text;
@@ -3010,7 +3010,7 @@ select:focus-visible {
 .as-comments__start kbd {
   border: 1px solid var(--as-border);
   border-radius: 4px;
-  font: 0.75rem Atkinson Hyperlegible Mono, monospace;
+  font: 0.75rem "IBM Plex Mono", monospace;
   margin-left: auto;
   padding: 2px 5px;
 }
@@ -3090,26 +3090,35 @@ select:focus-visible {
 .as-comment-card {
   background: transparent;
   border-radius: 12px;
+  column-gap: 8px;
+  display: flex;
+  flex-wrap: wrap;
   min-width: 0;
-  padding: 12px 12px 8px;
+  padding: 10px 12px 8px;
   transition: background-color 140ms ease;
 }
 
-.as-comment-card[data-selected="true"] {
-  background: color-mix(in oklab, var(--as-iris) 9%, var(--as-surface));
+.as-comment-card > * {
+  flex: 1 1 100%;
+  min-width: 0;
 }
 
+.as-comment-card[data-selected="true"] {
+  background: color-mix(in oklab, var(--as-iris-soft) 55%, transparent);
+}
+
+/* The author and the actions share a row under the comment, and use two when a name or a reply needs it. */
 .as-comment-card > header {
   align-items: center;
   display: flex;
-  flex-wrap: wrap;
+  flex: 1 1 8rem;
   font-size: 0.8125rem;
   gap: 8px;
   min-height: 28px;
 }
 
 .as-comment-card > header strong {
-  flex: 1 1 5rem;
+  flex: 0 1 auto;
   font-weight: 600;
   min-width: 0;
   overflow: hidden;
@@ -3139,7 +3148,6 @@ select:focus-visible {
 .as-comment-card__body {
   display: flex;
   flex-direction: column;
-  padding: 6px 0 0;
 }
 
 .as-comment-quote {
@@ -3235,10 +3243,15 @@ select:focus-visible {
 .as-comment-card__actions {
   align-items: center;
   display: flex;
+  flex: 0 1 auto;
   flex-wrap: wrap;
   gap: 4px;
-  justify-content: space-between;
-  margin-top: 4px;
+  justify-content: flex-end;
+  margin-left: auto;
+}
+
+.as-comment-card__actions:has(.as-comment-composer) {
+  flex-basis: 100%;
 }
 
 .as-comment-card .as-button,
@@ -3655,7 +3668,7 @@ select:focus-visible {
   border: 1px solid var(--as-border);
   border-radius: var(--as-radius);
   color: var(--as-text);
-  font: 0.75rem/1.4 "Atkinson Hyperlegible Mono", monospace;
+  font: 0.75rem/1.4 "IBM Plex Mono", monospace;
   min-height: 2.25rem;
   padding: 0.4rem 0.55rem;
   width: 100%;
@@ -3689,7 +3702,7 @@ select:focus-visible {
   border: 1px solid var(--as-border);
   border-radius: var(--as-radius);
   color: var(--as-text);
-  font: 0.75rem/1.4 "Atkinson Hyperlegible Mono", monospace;
+  font: 0.75rem/1.4 "IBM Plex Mono", monospace;
   min-height: 2.25rem;
   padding: 0.4rem 0.55rem;
   width: 100%;
@@ -3763,7 +3776,7 @@ select:focus-visible {
 }
 
 .as-activity-list dd {
-  font-family: "Atkinson Hyperlegible Mono", monospace;
+  font-family: "IBM Plex Mono", monospace;
   margin: 0;
   user-select: all;
 }
@@ -3883,7 +3896,7 @@ select:focus-visible {
 
 .as-media-preview__loading small {
   color: var(--as-subtle);
-  font-family: "Atkinson Hyperlegible Mono", monospace;
+  font-family: "IBM Plex Mono", monospace;
   font-size: 0.68rem;
   max-width: 100%;
   overflow: hidden;
@@ -3922,7 +3935,7 @@ select:focus-visible {
 }
 
 .as-preview-state__details code {
-  font-family: "Atkinson Hyperlegible Mono", monospace;
+  font-family: "IBM Plex Mono", monospace;
 }
 
 .as-preview-state__actions {
@@ -4055,10 +4068,6 @@ select:focus-visible {
     color: var(--as-text);
   }
 
-  .as-button:hover:not(:disabled) .as-share-icon__arrow {
-    transform: translate(1.5px, -1.5px);
-  }
-
   .as-button--secondary:hover:not(:disabled) {
     background: var(--as-surface-raised);
     border-color: var(--as-subtle);
@@ -4145,18 +4154,13 @@ select:focus-visible {
   .as-catalog-filter-trigger,
   .as-catalog-sort select,
   .as-catalog__more,
-  .as-catalog-filter-option,
-  .as-catalog__footer button {
+  .as-catalog-filter-option {
     min-height: 44px;
     min-width: 44px;
   }
 
-  .as-catalog__footer {
-    padding-inline: 0.325rem;
-  }
-
-  .as-catalog__footer-actions {
-    gap: 0;
+  .as-artifact-card {
+    min-height: 2.75rem;
   }
 }
 
@@ -4620,7 +4624,7 @@ select:focus-visible {
 .as-markdown-preview__meta {
   align-self: center;
   color: var(--as-muted);
-  font-family: "Atkinson Hyperlegible Mono", ui-monospace, monospace;
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
   font-size: 0.7rem;
   min-width: 0;
   overflow: hidden;
@@ -4658,7 +4662,7 @@ select:focus-visible {
 
 .as-markdown-source {
   color: var(--as-text);
-  font-family: "Atkinson Hyperlegible Mono", ui-monospace, monospace;
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
   font-size: 0.82rem;
   line-height: 1.7;
   margin: 0;

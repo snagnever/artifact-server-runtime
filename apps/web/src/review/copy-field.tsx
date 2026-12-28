@@ -1,5 +1,5 @@
-import {Copy01Icon, Link01Icon, Tick02Icon} from "@hugeicons/core-free-icons";
-import {HugeiconsIcon} from "@hugeicons/react";
+import {CheckIcon, CopyIcon, LinkIcon} from "lucide-react";
+import {Icon} from "@/components/icon";
 import {useEffect, useId, useRef, useState} from "react";
 
 import {t} from "@/language/language";
@@ -40,7 +40,7 @@ export function CopyButton({label, value}: {readonly label: string; readonly val
         title={copied ? t("Copied") : t("Copy {name}", {name: label})}
         type="button"
       >
-        <HugeiconsIcon aria-hidden="true" icon={copied ? Tick02Icon : Link01Icon} size={16} strokeWidth={1.8} />
+        <Icon icon={copied ? CheckIcon : LinkIcon} size={16} />
       </button>
       <span className="as-visually-hidden" role="status">{copied ? t("{name} copied", {name: label}) : null}</span>
     </>
@@ -120,7 +120,7 @@ function CopyValue({label, value, action, denied = false, format = "line"}: Copy
         title={copied ? success : button}
         type="button"
       >
-        <HugeiconsIcon aria-hidden="true" icon={copied ? Tick02Icon : Copy01Icon} size={16} strokeWidth={1.8} />
+        <Icon icon={copied ? CheckIcon : CopyIcon} size={16} />
         {text === undefined ? null : copied ? success : text}
       </button>
       <span className="as-visually-hidden" role="status">{copied ? t("{name} copied", {name: label}) : null}</span>

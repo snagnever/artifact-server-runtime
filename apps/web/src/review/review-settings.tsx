@@ -1,6 +1,6 @@
 import {useState} from "react";
-import {ArrowLeft01Icon} from "@hugeicons/core-free-icons";
-import {HugeiconsIcon} from "@hugeicons/react";
+import {ChevronLeftIcon} from "lucide-react";
+import {Icon} from "@/components/icon";
 
 import {api, type Project, type Session} from "@/api/client";
 import {StatePanel} from "@/components/product";
@@ -84,7 +84,7 @@ export function ReviewSettings({
             size="sm"
             variant="outline"
           >
-            <HugeiconsIcon data-icon="inline-start" icon={ArrowLeft01Icon} strokeWidth={1.8} />
+            <Icon data-icon="inline-start" icon={ChevronLeftIcon} />
             {t("Back to review")}
           </ButtonLink>
           {context === null ? null : (

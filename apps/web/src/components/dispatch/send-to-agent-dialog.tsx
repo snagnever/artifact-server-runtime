@@ -1,7 +1,7 @@
 import {useId, useRef, useState} from "react";
 
-import {ArrowDown01Icon} from "@hugeicons/core-free-icons";
-import {HugeiconsIcon} from "@hugeicons/react";
+import {ChevronDownIcon} from "lucide-react";
+import {Icon} from "@/components/icon";
 
 import {api, type AgentDispatch, type AgentPresence} from "@/api/client";
 import {bundleOf, type DispatchBundle} from "@/components/dispatch/dispatch-bundle";
@@ -330,7 +330,7 @@ export function SendToAgentControl({
               />
             )}
           >
-            <HugeiconsIcon icon={ArrowDown01Icon} strokeWidth={1.8} />
+            <Icon icon={ChevronDownIcon} />
           </PopoverTrigger>
           <PopoverContent align="end" aria-label={t("Send options")} className="as-agent-options gap-2 p-2">
             {menuAgents.length === 0 ? null : (

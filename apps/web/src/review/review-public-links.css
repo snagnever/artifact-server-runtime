@@ -61,7 +61,7 @@
 }
 
 .as-public-links th {
-  background: var(--as-rail);
+  background: var(--as-ground);
   color: var(--as-subtle);
   font-size: 0.8125rem;
   font-weight: 500;
@@ -111,7 +111,7 @@
 .as-public-links__url,
 .as-public-links__id {
   display: block;
-  font: 0.75rem/1.65 "Atkinson Hyperlegible Mono", monospace;
+  font: 0.75rem/1.65 "IBM Plex Mono", monospace;
 }
 
 .as-public-links__url {

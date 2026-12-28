@@ -251,6 +251,39 @@ for the buttons only.
 
 The reasons are in [decision 0056](./decisions/0056-the-mark-on-the-bar.md).
 
+### The look of Review
+
+Review and Settings have one ground, a warm white or a warm dark gray, and the lists,
+the header, and the comments are on it without lines between them. Violet, the color of
+the mark, is for the main button, for what is selected, and for links. The text uses
+Figtree, the font of the name in the logo.
+
+The icons are thin lines from one family, Lucide. The icon of a control moves one time
+when the pointer comes to the control, and again on a click, for 420 milliseconds or
+less. An icon that only gives information does not move, and nothing moves when the device
+asks for less motion.
+
+The catalog has one row for each artifact, and the rows are under **Today**,
+**Yesterday**, **Last 7 days**, and then each month. The periods use the time zone of the
+device. When the list is in the order of the comments, it has no periods, and each row
+shows its date.
+
+An artifact has one of three levels. The product uses the same name and the same icon for
+a level in each place:
+
+| Level | Icon | Who can open it |
+| --- | --- | --- |
+| Private | Lock | The owner and the administrators |
+| Company | Building | The members of the server |
+| Public | Globe | Anyone with the link |
+
+Each new artifact starts as **Company**, so a row of the catalog without an icon has that
+level. The accessible name of each row, the header, **Share**, and **Details** always
+have the name of the level. In **Shared links**, an administrator closes a link, and the
+artifact goes back to **Company**.
+
+The reasons are in [decision 0058](./decisions/0058-the-look-of-review.md).
+
 ### Browser tab title
 
 Review names its browser tab after what it shows, so a reviewer with several

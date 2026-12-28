@@ -289,3 +289,193 @@
     content: none;
   }
 }
+
+/*
+ * The icon of a control moves one time when the pointer comes to the control,
+ * and again on each click, because the pressed state removes the animation. An
+ * icon that only gives information does not move.
+ */
+@keyframes as-icon-away {
+  50% {
+    transform: translate(2.4px, -2.4px);
+  }
+}
+
+@keyframes as-icon-tilt {
+  40% {
+    transform: rotate(-9deg);
+  }
+
+  75% {
+    transform: rotate(4deg);
+  }
+}
+
+@keyframes as-icon-write {
+  30% {
+    transform: translate(-1.5px, 1.5px) rotate(-6deg);
+  }
+
+  65% {
+    transform: translate(1.5px, 0.5px) rotate(3deg);
+  }
+}
+
+@keyframes as-icon-look {
+  35% {
+    transform: translate(-1.6px, -1.2px);
+  }
+
+  70% {
+    transform: translate(1.2px, -1.6px);
+  }
+}
+
+@keyframes as-icon-squeeze {
+  45% {
+    transform: scaleY(0.82);
+  }
+}
+
+@keyframes as-icon-grow {
+  45% {
+    transform: scale(1.14);
+  }
+}
+
+@keyframes as-icon-hop {
+  45% {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes as-icon-fall {
+  40% {
+    transform: translateY(2.4px);
+  }
+
+  70% {
+    transform: translateY(-0.8px);
+  }
+}
+
+@keyframes as-icon-front {
+  50% {
+    transform: translate(-1.8px, -1.8px);
+  }
+}
+
+@keyframes as-icon-left {
+  45% {
+    transform: translateX(-2px);
+  }
+}
+
+@keyframes as-icon-right {
+  45% {
+    transform: translateX(2px);
+  }
+}
+
+@keyframes as-icon-turn {
+  to {
+    transform: rotate(var(--as-icon-turn));
+  }
+}
+
+@keyframes as-icon-draw {
+  from {
+    stroke-dashoffset: -24;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(a, button, [role="menuitem"]):hover:not(:active, :disabled, [aria-disabled="true"], .as-artifact-card) {
+    :is(.lucide, .lucide *, .as-share-icon__arrow) {
+      animation: 320ms var(--as-motion-curve);
+      transform-box: view-box;
+      transform-origin: 50% 50%;
+    }
+
+    .as-share-icon__arrow {
+      animation-name: as-icon-away;
+    }
+
+    :is(.lucide-message-square, .lucide-message-square-plus, .lucide-pin) {
+      animation-name: as-icon-tilt;
+    }
+
+    .lucide-pencil {
+      animation-name: as-icon-write;
+    }
+
+    :is(.lucide-search, .lucide-external-link, .lucide-send) {
+      animation-name: as-icon-look;
+    }
+
+    .lucide-funnel {
+      animation-name: as-icon-squeeze;
+    }
+
+    :is(.lucide-maximize, .lucide-layout-grid, .lucide-sun-moon, .lucide-link, .lucide-languages) {
+      animation-name: as-icon-grow;
+    }
+
+    .lucide-ellipsis circle {
+      animation-name: as-icon-hop;
+    }
+
+    .lucide-ellipsis circle:nth-child(1) {
+      animation-delay: 50ms;
+    }
+
+    .lucide-ellipsis circle:nth-child(2) {
+      animation-delay: 100ms;
+    }
+
+    .lucide-download path:not(:nth-child(2)) {
+      animation-name: as-icon-fall;
+    }
+
+    .lucide-copy rect {
+      animation-name: as-icon-front;
+    }
+
+    :is(.lucide-panel-left path, .lucide-chevron-left) {
+      animation-name: as-icon-left;
+    }
+
+    :is(.lucide-panel-right path, .lucide-chevron-right) {
+      animation-name: as-icon-right;
+    }
+
+    :is(.lucide-x, .lucide-plus, .lucide-settings, .lucide-refresh-cw, .lucide-sun, .lucide-moon, .lucide-history) {
+      animation-name: as-icon-turn;
+    }
+
+    :is(.lucide-x, .lucide-plus) {
+      --as-icon-turn: 90deg;
+    }
+
+    :is(.lucide-settings, .lucide-sun) {
+      --as-icon-turn: 45deg;
+    }
+
+    .lucide-refresh-cw {
+      --as-icon-turn: 180deg;
+    }
+
+    .lucide-check path {
+      animation-name: as-icon-draw;
+    }
+  }
+
+  /* A tick is drawn when it takes the place of another icon, and when the pointer comes to its button. */
+  .lucide-check path {
+    stroke-dasharray: 24;
+  }
+
+  .lucide-check:not(.as-comment-card *) path {
+    animation: as-icon-draw 320ms var(--as-motion-curve);
+  }
+}

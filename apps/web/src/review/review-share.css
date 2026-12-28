@@ -59,7 +59,6 @@
 
 .as-share-popover__header {
   background: var(--as-surface);
-  border-bottom: 1px solid var(--as-border);
   gap: 0.375rem;
   padding: 0.625rem 0.625rem 0.625rem 1rem;
   position: sticky;
@@ -121,8 +120,19 @@
   gap: 0.625rem;
 }
 
-.as-share-access > p {
+.as-share-access > p,
+.as-share-access__audience > p {
   margin: 0;
+}
+
+.as-share-access__audience {
+  align-items: baseline;
+  display: flex;
+  gap: 0.5rem;
+}
+
+.as-share-access__audience > .as-access-icon {
+  transform: translateY(0.125rem);
 }
 
 .as-share-access > label {
@@ -183,7 +193,6 @@
 }
 
 .as-share-advanced > :is(div, label) {
-  border-top: 1px solid var(--as-border);
   padding: 0.75rem 1rem;
 }
 

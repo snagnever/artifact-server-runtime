@@ -120,7 +120,7 @@ export function PublicLinksScreen() {
       if (alreadyPrivate.size > 0) {
         removeItems(alreadyPrivate);
         setFailures((previous) => previous.filter(({item}) => !alreadyPrivate.has(linkKey(item))));
-        setNotice(plural(alreadyPrivate.size, "{count} link was already private.", "{count} links were already private."));
+        setNotice(plural(alreadyPrivate.size, "{count} link was already closed.", "{count} links were already closed."));
       }
       const changes = refreshed.filter((entry) => entry !== null);
       if (changes.length > 0) setConfirmation({changes, origin});
@@ -286,7 +286,7 @@ export function PublicLinksScreen() {
                   onClick={(event) => confirm(loaded.filter((item) => selected.has(linkKey(item))), event.currentTarget)}
                   type="button"
                 >
-                  {t("Make {count} private", {count: formatNumber(selected.size)})}
+                  {t("Close {count}", {count: formatNumber(selected.size)})}
                 </Button>
               </div>
             )}
@@ -306,7 +306,7 @@ export function PublicLinksScreen() {
             setFailures([...failures.filter(({item}) => !attempted.has(linkKey(item))), ...failed]);
             setNotice(succeeded.size === 0 ? null :
               [
-                plural(succeeded.size, "{count} public link is now private.", "{count} public links are now private."),
+                plural(succeeded.size, "{count} public link is now closed.", "{count} public links are now closed."),
                 serverText(warning),
               ].join(" "));
           }}

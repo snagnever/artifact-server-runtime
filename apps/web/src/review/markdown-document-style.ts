@@ -19,7 +19,7 @@ export function markdownDocumentStyle(): string {
   --md-link: var(--ring, oklch(0.75 0.13 277));
   background: var(--md-background);
   color: var(--md-foreground);
-  font-family: "Atkinson Hyperlegible Next", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: "Figtree Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   font-size: 16px;
   line-height: 1.65;
   -webkit-text-size-adjust: 100%;
@@ -63,7 +63,7 @@ blockquote {
   border-left: 3px solid var(--md-border);
 }
 code, pre, kbd {
-  font-family: "Atkinson Hyperlegible Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 0.875em;
 }
 :not(pre) > code {

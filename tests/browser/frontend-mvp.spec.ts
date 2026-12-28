@@ -75,7 +75,7 @@ test.describe("Artifact Server frontend MVP", () => {
       await expect(
         fixture.page.getByRole("button", {name: /Review fixture/u}),
       ).toHaveAttribute("aria-current", "true");
-      const catalogFooter = fixture.page.locator(".as-catalog__footer");
+      const catalogFooter = fixture.page.locator(".as-catalog-pagination");
       await expect(catalogFooter).toHaveCount(1);
       await expect(fixture.page.getByRole("button", {name: /Refresh/u})).toHaveCount(0);
       await expect(catalogFooter.getByRole("button", {name: "Load more"})).toHaveCount(0);
@@ -110,7 +110,7 @@ test.describe("Artifact Server frontend MVP", () => {
       const accessRow = fixture.page.locator(".as-inspector-row").filter({
         hasText: "Who can open it",
       });
-      await expect(accessRow.getByText("Members", {exact: true})).toBeVisible();
+      await expect(accessRow.getByText("Company", {exact: true})).toBeVisible();
       await expect(accessRow.getByText("Account required", {exact: true})).toHaveCount(0);
       const reviewFrame = fixture.page.frameLocator(".as-artifact-frame");
       const preview = reviewFrame.frameLocator("iframe");
@@ -1135,7 +1135,7 @@ test.describe("Artifact Server frontend MVP", () => {
       await expect(share.getByText(/open the page without an account/u)).toBeVisible();
       await expect(share.getByRole("button", {name: /^(?:Link copied|Copy link)$/u})).toBeVisible();
       const accessRow = fixture.page.locator(".as-inspector-row").filter({hasText: "Who can open it"});
-      await expect(accessRow.getByText("Public link", {exact: true})).toBeVisible();
+      await expect(accessRow.getByText("Public", {exact: true})).toBeVisible();
       await share.getByRole("button", {name: "Close Share"}).click();
 
       await fixture.page.getByRole("button", {exact: true, name: "Full screen"}).click();
@@ -1523,18 +1523,18 @@ test.describe("Artifact Server frontend MVP", () => {
       expect(await inventory.evaluate((element) => element.scrollWidth - element.clientWidth))
         .toBe(0);
       await expect(firstRow.getByRole("link", {name: "Open"})).toBeVisible();
-      await expect(firstRow.getByRole("button", {name: "Make private"})).toBeVisible();
+      await expect(firstRow.getByRole("button", {name: "Close link"})).toBeVisible();
 
       const otherRow = fixture.page.getByRole("row").filter({
         hasText: "Cross-project public link",
       });
-      await otherRow.getByRole("button", {name: "Make private"}).click();
-      await fixture.page.getByRole("button", {name: "Make private", exact: true}).last().click();
+      await otherRow.getByRole("button", {name: "Close link"}).click();
+      await fixture.page.getByRole("button", {name: "Close link", exact: true}).last().click();
       await expect(otherRow).toHaveCount(0);
 
       await fixture.page.getByRole("checkbox", {name: "Select First public link"}).click();
       await fixture.page.getByRole("checkbox", {name: "Select Stale public link"}).click();
-      await fixture.page.getByRole("button", {name: "Make 2 private"}).click();
+      await fixture.page.getByRole("button", {name: "Close 2"}).click();
       const staleUpdate = await publishVersion(fixture.server, fixture.installation, {
         artifactId: stale.body.artifact.id,
         content: "updated after the administrator selected the row",
@@ -1542,14 +1542,14 @@ test.describe("Artifact Server frontend MVP", () => {
         idempotencyKey: "frontend-public-links-stale-update",
         projectId: "prj_default",
       });
-      await fixture.page.getByRole("button", {name: "Make private", exact: true}).last().click();
+      await fixture.page.getByRole("button", {name: "Close link", exact: true}).last().click();
 
       await expect(fixture.page.getByText("1 link was not changed")).toBeVisible();
-      await expect(fixture.page.getByText(/1 public link is now private/u)).toBeVisible();
+      await expect(fixture.page.getByText(/1 public link is now closed/u)).toBeVisible();
       await expect(fixture.page.getByText("First public link")).toHaveCount(0);
       await expect(fixture.page.getByRole("link", {name: "Stale public link"})).toBeVisible();
       const retry = fixture.page.getByRole("button", {name: "Retry failed"});
-      const confirmRetry = fixture.page.getByRole("dialog", {name: "Make 1 public link private?"});
+      const confirmRetry = fixture.page.getByRole("dialog", {name: "Close 1 public link?"});
       await retry.click();
       await expect(confirmRetry).toContainText("Version 1 → Version 2");
       await expect(confirmRetry).toContainText("Stale public link");
@@ -1561,7 +1561,7 @@ test.describe("Artifact Server frontend MVP", () => {
       await expect(confirmRetry).toContainText("Version 1 → Version 2");
       const [resubmission] = await Promise.all([
         fixture.page.waitForRequest((request) => request.url().endsWith("/public-links/make-private")),
-        confirmRetry.getByRole("button", {name: "Make private"}).click(),
+        confirmRetry.getByRole("button", {name: "Close link"}).click(),
       ]);
       expect(z.object({
         items: z.array(z.object({artifactId: z.string(), expectedCurrentVersionId: z.string()})),

@@ -14,6 +14,7 @@ import type {ArtifactCatalog} from "./use-artifact-catalog.ts";
 import {ArtifactOwner} from "./review-owner.tsx";
 import {StoredDataSection} from "./stored-data.tsx";
 import type {PageDataSession} from "./use-page-data.ts";
+import {AccessIcon} from "./review-icons.tsx";
 
 export function DetailsInspector({
   canManage,
@@ -322,7 +323,8 @@ function TombstoneArtifactControl({
 
 function AccessPill({access}: {readonly access: ArtifactDetails["artifact"]["accessSetting"]}) {
   return (
-    <span className="as-pill" data-access={access}>
+    <span className="as-preview-access">
+      <AccessIcon access={access} />
       {accessSettingLabel(access)}
     </span>
   );

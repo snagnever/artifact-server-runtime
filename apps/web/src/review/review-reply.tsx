@@ -1,7 +1,7 @@
 import {Dialog} from "@base-ui/react/dialog";
 import {Menu} from "@base-ui/react/menu";
-import {MoreHorizontalIcon} from "@hugeicons/core-free-icons";
-import {HugeiconsIcon} from "@hugeicons/react";
+import {EllipsisIcon} from "lucide-react";
+import {Icon} from "@/components/icon";
 import {useId, useRef, useState} from "react";
 
 import type {CommentReply} from "@/api/client";
@@ -72,7 +72,7 @@ export function ReviewReply({
         {canDelete && !editing ? (
           <Menu.Root>
             <Menu.Trigger aria-label={t("Actions for reply by {author}", {author})} className="as-icon-button" ref={trigger}>
-              <HugeiconsIcon aria-hidden="true" icon={MoreHorizontalIcon} size={16} strokeWidth={1.8} />
+              <Icon icon={EllipsisIcon} size={16} />
             </Menu.Trigger>
             <Menu.Portal>
               <Menu.Positioner align="end" className="as-reply-actions" sideOffset={4}>

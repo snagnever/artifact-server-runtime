@@ -68,7 +68,7 @@ test("ADM-005-B ADM-006-F: two releases with the same name stay distinct across 
     await expect(row.getByRole("checkbox")).toBeChecked();
     await expect(row).toBeInViewport({ratio: 1});
     await expect(bulk).toContainText("2 selected · 26 loaded · 25 visible");
-    const makePrivate = bulk.getByRole("button", {name: "Make 2 private"});
+    const makePrivate = bulk.getByRole("button", {name: "Close 2"});
     await expect(makePrivate).toBeInViewport({ratio: 1});
     await makePrivate.tap();
     const dialog = page.getByRole("dialog");
@@ -117,7 +117,7 @@ test("ADM-005-B ADM-005-F: 100 links can be reviewed and selected across pages, 
     await expect(last).not.toBeChecked();
     await expect(bulk.getByRole("alert")).toContainText("Select up to 100 links");
     await expect(bulk).toContainText("100 selected · 101 loaded · 1 visible");
-    await bulk.getByRole("button", {name: "Make 100 private"}).tap();
+    await bulk.getByRole("button", {name: "Close 100"}).tap();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByRole("listitem")).toHaveCount(100);
     await expect(dialog).not.toContainText("Oldest report");
@@ -157,11 +157,11 @@ test("ADM-005-B ADM-005-F: a lost response can be replayed without affecting a d
       void connection.send("Fetch.failRequest", {errorReason: "ConnectionReset", requestId});
     });
     const row = page.getByRole("row").filter({hasText: "Cliff report"});
-    await row.getByRole("button", {name: "Make private"}).click();
+    await row.getByRole("button", {name: "Close link"}).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toContainText("Cliff report");
     await expect(dialog).not.toContainText("Beach inventory");
-    await dialog.getByRole("button", {name: "Make private"}).click();
+    await dialog.getByRole("button", {name: "Close link"}).click();
     await expect(dialog.getByRole("alert")).toContainText("Couldn’t confirm the result");
     expect((await fetchVersion(server, target.body.links.version)).status).toBe(401);
     await connection.detach();

@@ -26,7 +26,7 @@ test("ADM-009-B: technical items wait in one stored Advanced section, controls w
     await expect(rail.getByRole("button", {name: /Field guide/u})).toHaveAttribute("aria-current", "true");
 
     // One project, one file, and the current version give no choice.
-    await expect(rail.getByText("Artifacts", {exact: true})).toBeVisible();
+    await expect(rail.getByText("Artifact Lib", {exact: true})).toBeVisible();
     await expect(page.getByRole("button", {name: /Current project/u})).toHaveCount(0);
     await expect(page.getByRole("tab", {name: /Files/u})).toHaveCount(0);
     await expect(page.getByRole("button", {name: /View history for v/u})).toHaveCount(0);
