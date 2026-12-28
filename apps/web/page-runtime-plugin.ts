@@ -1,6 +1,8 @@
 import {build, type BuildOptions} from "esbuild";
 import type {Plugin} from "vite";
 
+import {type BundledFiles, licenseBanner} from "./open-source-licenses-plugin.ts";
+
 const virtualModule = "virtual:page-runtime";
 const resolvedModule = "\0" + virtualModule;
 
@@ -19,6 +21,7 @@ const pageRuntime = {
  */
 const pageTest = {
   alias: {"node:crypto": sourceFile("page-test/node-crypto.ts")},
+  banner: {js: licenseBanner},
   entryPoints: [sourceFile("page-test/page-test.ts")],
   fileName: "page-test.js",
   inject: [sourceFile("page-test/node-buffer.ts")],
@@ -29,17 +32,22 @@ interface PageScript extends BuildOptions {
   readonly fileName: string;
 }
 
-async function compile({fileName, ...options}: PageScript): Promise<string> {
-  const {outputFiles} = await build({
+async function compile(
+  {fileName, ...options}: PageScript,
+  bundledFiles: BundledFiles,
+): Promise<string> {
+  const {metafile, outputFiles} = await build({
     ...options,
     bundle: true,
     format: "iife",
     legalComments: "none",
+    metafile: true,
     minify: true,
     platform: "browser",
     target: "es2022",
     write: false,
   });
+  bundledFiles.addFromEsbuild(metafile);
   const [script] = outputFiles;
   if (script === undefined) throw new Error(`The build produced no ${fileName}.`);
   return script.text;
@@ -53,18 +61,18 @@ async function compile({fileName, ...options}: PageScript): Promise<string> {
  * The review frame also imports the text of the page runtime from
  * `virtual:page-runtime`, to put it in the page that it mounts.
  */
-export function pageRuntimePlugin(): Plugin {
+export function pageRuntimePlugin(bundledFiles: BundledFiles): Plugin {
   return {
     async generateBundle() {
       const scripts = await Promise.all([pageRuntime, pageTest].map(async (script) => ({
         fileName: script.fileName,
-        source: await compile(script),
+        source: await compile(script, bundledFiles),
       })));
       for (const script of scripts) this.emitFile({...script, type: "asset"});
     },
     async load(id) {
       if (id !== resolvedModule) return null;
-      return `export default ${JSON.stringify(await compile(pageRuntime))};`;
+      return `export default ${JSON.stringify(await compile(pageRuntime, bundledFiles))};`;
     },
     name: "page-runtime",
     resolveId(id) {

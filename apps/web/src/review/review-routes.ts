@@ -8,6 +8,7 @@ export type SettingsRoute =
   | {readonly kind: "project"; readonly projectId: string}
   | {readonly kind: "mcp"}
   | {readonly kind: "help"}
+  | {readonly kind: "licenses"}
   | {readonly kind: "webmcp"}
   | {readonly kind: "members"}
   | {readonly kind: "apiKeys"}
@@ -38,6 +39,8 @@ export function parseSettingsRoute(pathname: string): SettingsRoute {
         return {kind: "mcp"};
       case "help":
         return {kind: "help"};
+      case "licenses":
+        return {kind: "licenses"};
       case "webmcp":
         return {kind: "webmcp"};
       case "members":

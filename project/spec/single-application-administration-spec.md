@@ -165,6 +165,22 @@ connected AI, a link below the comments opens **Connect your AI**.
 
 [Decision 0050](decisions/0050-connect-your-ai-by-app.md) records the reasons.
 
+### Open source licenses
+
+**Help** has a link to **Open source licenses**, at `/review/settings/licenses`. The
+screen starts with the original project: its name, a link, its copyright, and its two
+licenses. Then it lists the libraries and the fonts that a browser receives, each with
+its version, the short name of its license, and the complete text. Each person who can
+open Settings can open this screen. The texts of the licenses stay in English.
+
+Each build of the web application writes the list from the packages that it puts in the
+files, so nobody maintains it by hand. A package without a license name or a license
+file stops the build. `/licenses.txt` has the same texts without a session, because a
+person who opens a public link also receives the code. The first line of each script
+names that address.
+
+[Decision 0057](decisions/0057-open-source-licenses-in-help.md) records the reasons.
+
 ### Language of the interface
 
 The texts of Review, Settings, and the public viewer exist in English, Spanish, and

@@ -945,6 +945,13 @@ export function createHttpApp(
   app.on(["GET", "HEAD"], "/page-test.js", (context) =>
     serveWebAsset(context, dependencies, "/page-test.js", "public-file"));
 
+  // The licenses of the packages in the web build. Each person who receives the
+  // code can read them, so they need no session.
+  for (const file of ["/licenses.json", "/licenses.txt"]) {
+    app.on(["GET", "HEAD"], file, (context) =>
+      serveWebAsset(context, dependencies, file, "public-file"));
+  }
+
   app.on(
     ["GET", "HEAD"],
     "/review-frame",
