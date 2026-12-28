@@ -10,8 +10,10 @@ import {ReviewHint} from "./review-hint.tsx";
 const CloseMenu = createContext<() => void>(() => undefined);
 
 /** The ⋯ menu of the full-screen bar and of the header of Review. */
-export function ReviewMoreMenu({children, onOpenChange, open, side, triggerClassName, triggerRef}: {
+export function ReviewMoreMenu({children, mark, onOpenChange, open, side, triggerClassName, triggerRef}: {
   readonly children: ReactNode;
+  /** A decoration on the edge of the open menu. */
+  readonly mark?: ReactNode;
   readonly onOpenChange: (open: boolean) => void;
   readonly open: boolean;
   readonly side: "bottom" | "top";
@@ -30,6 +32,7 @@ export function ReviewMoreMenu({children, onOpenChange, open, side, triggerClass
           <Popover.Popup aria-label={t("Viewer options")} className="as-focus-options__menu">
             <CloseMenu value={() => onOpenChange(false)}>{children}</CloseMenu>
           </Popover.Popup>
+          {open ? mark : null}
         </Popover.Positioner>
       </Popover.Portal>
     </Popover.Root>

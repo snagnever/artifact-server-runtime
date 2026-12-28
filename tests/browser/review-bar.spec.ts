@@ -191,7 +191,8 @@ test.describe("The bar on a narrow screen", () => {
     // Comments keep the bar, and the page keeps its size and its position.
     await bar.getByRole("button", {name: "Comments 0 open"}).tap();
     await expect(page.getByRole("complementary", {name: "Comments"})).toBeVisible();
-    expect((await page.locator(".as-artifact-frame").boundingBox())?.height).toBe(640);
+    expect(await page.locator(".as-artifact-frame").boundingBox()).toMatchObject({height: 640, width: 360, x: 0});
+    expect(await page.locator(".as-focus-controls-dock").boundingBox()).toMatchObject({width: 360, x: 0});
     await page.getByRole("button", {name: "Close comments"}).tap();
     await expect(bar.getByRole("button", {name: "Comments 0 open"})).toBeFocused();
   });

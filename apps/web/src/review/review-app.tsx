@@ -53,6 +53,7 @@ import {AdvancedSection} from "./advanced-section.tsx";
 import {CatalogBrowser, InlineState} from "./review-catalog.tsx";
 import {useArtifactCatalog} from "./use-artifact-catalog.ts";
 import {ArtifactMark} from "./artifact-mark.tsx";
+import {FocusBarMark, FocusControlsDock, FocusMenuMark} from "./focus-bar-mark.tsx";
 import {mayChangeRestriction} from "./artifact-ownership.ts";
 import {useReviewComments} from "./use-review-comments.ts";
 import {dataFileKind} from "./data-file-kind.ts";
@@ -485,6 +486,7 @@ function ArtifactReview({
   const focusOptionsButtonRef = useRef<HTMLButtonElement>(null);
   const focusControlsRestoreRef = useRef<HTMLButtonElement>(null);
   const focusBarRef = useRef<HTMLDivElement>(null);
+  const focusMenuMarkRef = useRef<HTMLSpanElement>(null);
   const activePath = selectedPath ?? selectedVersion?.manifest.entryPath ?? null;
   // One file needs no list of files. A path that this version lacks does.
   const filesOfVersion = selectedVersion === null ? null
@@ -1430,6 +1432,10 @@ function ArtifactReview({
       </span>
     </>
   ) : null;
+  const showAllArtifacts = (): void => {
+    exitFocusMode();
+    setCatalogOpen(true);
+  };
   const commentsAction = focusCommentsOpen ? t("Hide comments") : t("Show comments");
   const hideFocusControls = (event: ReactMouseEvent<HTMLButtonElement>): void => {
     previewPanelRef.current?.focus({preventScroll: true});
@@ -1599,18 +1605,24 @@ function ArtifactReview({
         >
           {focusMode ? (
             <>
-              <div
-                className="as-focus-controls-dock"
-                data-collapsed={barHidden}
-                data-comments-open={focusCommentsOpen}
-                data-instant={focusControlsInstant}
+              <FocusControlsDock
+                barRef={focusBarRef}
+                collapsed={barHidden}
+                commentsOpen={focusCommentsOpen}
+                instant={focusControlsInstant}
               >
+                <FocusBarMark
+                  barHidden={barHidden}
+                  href={inApplication ? null : projectHref}
+                  menuMarkRef={focusMenuMarkRef}
+                  menuOpen={focusOptionsOpen}
+                  onSelect={showAllArtifacts}
+                />
                 <div
                   aria-hidden={barHidden}
                   aria-label={t("Artifact viewer controls")}
                   className="as-focus-controls"
                   inert={barHidden}
-                  ref={focusBarRef}
                   role="toolbar"
                 >
                   <div className="as-focus-controls__comment">
@@ -1643,6 +1655,7 @@ function ArtifactReview({
                   />
                   <ThemeToggle className="as-button as-focus-controls__icon as-focus-controls__theme" />
                   <ReviewMoreMenu
+                    mark={<FocusMenuMark markRef={focusMenuMarkRef} />}
                     onOpenChange={setFocusOptionsOpen}
                     open={focusOptionsOpen}
                     side="top"
@@ -1685,10 +1698,7 @@ function ArtifactReview({
                         <ReviewMoreItem
                           icon={DashboardSquare01Icon}
                           keyShortcuts={shortcuts.enabled ? "F" : undefined}
-                          onSelect={() => {
-                            exitFocusMode();
-                            setCatalogOpen(true);
-                          }}
+                          onSelect={showAllArtifacts}
                         >
                           {t("All artifacts")}
                         </ReviewMoreItem>
@@ -1711,10 +1721,10 @@ function ArtifactReview({
                     tabIndex={barHidden ? 0 : -1}
                     type="button"
                   >
-                    <HugeiconsIcon aria-hidden="true" icon={ArrowDown01Icon} strokeWidth={1.8} />
+                    <ArtifactMark />
                   </button>
                 </ReviewHint>
-              </div>
+              </FocusControlsDock>
               <aside
                 aria-hidden={!focusCommentsOpen}
                 aria-labelledby="review-focus-comments-title"

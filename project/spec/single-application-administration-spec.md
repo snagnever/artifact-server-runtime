@@ -193,9 +193,9 @@ command line, and the content of each artifact.
 
 Review moves what appears after an action or a change of the page: menus, dialogs,
 notices, the content of an inspector tab, **Advanced**, the page of an artifact, and a
-drawer on a narrow screen. Each motion ends in 220 milliseconds or less. It changes the
-opacity, the position, or the background color of a catalog row, and no size in each
-frame.
+drawer on a narrow screen. Each motion ends in 220 milliseconds or less, except the
+motion of the mark, which has its own limits below. It changes the opacity, the
+position, or the background color of a catalog row, and no size in each frame.
 
 In full screen on a wide window, the comments slide over the page. The page gets its
 new width one time, when the comments cover the area that it leaves. The comments stay
@@ -212,6 +212,28 @@ When the device asks for less motion, nothing moves, and each control has the sa
 result.
 
 The reasons are in [decision 0055](./decisions/0055-short-motion-in-review.md).
+
+#### The mark on the bar
+
+In full screen, the mark of the product is on the bar. It is larger than the bar and
+passes over the top edge. A click on it leads to all artifacts. In the window of an
+installed artifact, the mark is only a picture, because that window does not lead to
+the list.
+
+The mark has a longer motion than the rest of Review:
+
+- The first time that the bar appears after a load, the mark falls closed on the edge,
+  opens like a book, and the bar opens from the mark. This entry ends in less than
+  1 second. When the bar returns later, only the mark opens again.
+- When the **More** menu opens, the mark goes to the top edge of the menu in 440
+  milliseconds, and a pale shape stays in the bar. The mark returns in 300 milliseconds.
+
+The keyboard can use the bar during the entry. The button that shows the hidden bar has
+the mark. On a narrow screen with open comments, the bar is a row under the comments and
+has no mark, because the mark would cover them. A screen of 288 pixels or less has space
+for the buttons only.
+
+The reasons are in [decision 0056](./decisions/0056-the-mark-on-the-bar.md).
 
 ### Browser tab title
 
