@@ -1,9 +1,12 @@
-![Artifact Server](./docs/assets/banner.webp)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/artifact-lib-logo-dark.svg">
+  <img src="./docs/assets/artifact-lib-logo-light.svg" alt="Artifact Lib" width="360">
+</picture>
 
 # Artifact Server
 
 > [!NOTE]
-> This repository is an independent fork of [plannotator/artifact-server](https://github.com/plannotator/artifact-server). The Plannotator team does not maintain it.
+> This repository is an independent fork of [plannotator/artifact-server](https://github.com/plannotator/artifact-server). The Plannotator team does not maintain it. The product name of this fork is Artifact Lib. The code, the packages, and the commands keep the name Artifact Server.
 >
 > The fork plans to add runtime data for artifacts: a page can keep shared and personal JSON documents, and an agent can read and write the shared documents through MCP. The runtime declaration, the document storage on SQLite, Postgres, and Cloudflare D1, the HTTP routes, the MCP tools for agents, the connection of a page in Review, and the public viewer for people without an account are built. See [Page data](./docs/page-data.md).
 >
