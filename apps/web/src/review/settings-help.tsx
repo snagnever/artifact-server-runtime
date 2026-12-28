@@ -3,7 +3,7 @@ import {type PlainMessage, t} from "@/language/language";
 
 import {ShortcutList, SingleKeyChoice, useSingleKeyPreference} from "./review-shortcuts.tsx";
 
-const repository = "https://github.com/snagnever/artifact-server-runtime";
+const repository = "https://github.com/snagnever/artifactlib";
 
 const links: readonly {
   readonly description: PlainMessage;

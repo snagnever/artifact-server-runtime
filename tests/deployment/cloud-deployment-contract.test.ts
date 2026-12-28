@@ -13,7 +13,7 @@ import {
 } from "../../src/deployment/cloud-deployment-evidence.js";
 
 const digest = `sha256:${"a".repeat(64)}`;
-const imageReference = `ghcr.io/plannotator/artifact-server@${digest}`;
+const imageReference = `ghcr.io/snagnever/artifactlib@${digest}`;
 
 describe("shared cloud deployment contract", () => {
   test("normalizes the shared defaults and accepts each native provider shape", async () => {

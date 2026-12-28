@@ -11,6 +11,8 @@ application and content origins are explicit HTTPS names. A trusted reverse
 proxy must serve the two DNS names described under
 [Network access](#network-access).
 
+Artifact Lib does not publish an image yet. Build one from the source with `pnpm package:oci`, and push it to a registry of your own. The image of the original project, Artifact Server, does not contain the changes of Artifact Lib.
+
 ## Requirements
 
 - Docker with Docker Compose

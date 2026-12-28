@@ -14,6 +14,8 @@ The chart may render with other versions, but that is not a support claim.
 
 ## Required setup
 
+Artifact Lib does not publish an image yet. Build one from the source with `pnpm package:oci`, and push it to a registry of your own. The image of the original project, Artifact Server, does not contain the changes of Artifact Lib.
+
 Create one namespace Secret with the API token and Postgres URL. Add the S3 keys
 only when the deployment does not use workload identity.
 
@@ -40,7 +42,7 @@ region, released image repository and digest, and Secret reference:
 
 ```yaml
 image:
-  repository: ghcr.io/plannotator/artifact-server
+  repository: ghcr.io/snagnever/artifactlib
   digest: sha256:replace_with_release_digest
 
 configuration:

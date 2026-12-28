@@ -3,7 +3,7 @@ nameOverride: ""
 fullnameOverride: ""
 
 image:
-  repository: ghcr.io/plannotator/artifact-server
+  repository: ghcr.io/snagnever/artifactlib
   tag: "0.2.0"
   digest: ""
   allowMutableTag: false

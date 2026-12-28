@@ -65,6 +65,7 @@ RUN chmod 0444 /usr/local/share/ca-certificates/aws-rds-global-bundle.pem \
 COPY --from=build --chown=node:node /build/dist ./dist
 COPY --from=build --chown=node:node /build/node_modules ./node_modules
 COPY --from=build --chown=node:node /build/package.release.json ./package.json
+COPY --chown=node:node LICENSE-MIT LICENSE-APACHE NOTICE.md ./
 
 USER node:node
 

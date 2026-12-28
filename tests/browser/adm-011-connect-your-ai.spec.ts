@@ -50,7 +50,7 @@ test("ADM-011-B: Settings opens the steps for one AI app, and Help has the short
 
     await navigation.getByRole("link", {name: "Help"}).click();
     await expect(page.getByRole("link", {name: "Guides"}))
-      .toHaveAttribute("href", "https://github.com/snagnever/artifact-server-runtime/tree/main/docs");
+      .toHaveAttribute("href", "https://github.com/snagnever/artifactlib/tree/main/docs");
     await expect(page.getByText("Previous artifact")).toBeVisible();
     expect((await new AxeBuilder({page}).withTags(["wcag2a", "wcag2aa"]).analyze()).violations)
       .toEqual([]);

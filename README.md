@@ -10,19 +10,13 @@
 >
 > The fork plans to add runtime data for artifacts: a page can keep shared and personal JSON documents, and an agent can read and write the shared documents through MCP. The runtime declaration, the document storage on SQLite, Postgres, and Cloudflare D1, the HTTP routes, the MCP tools for agents, the connection of a page in Review, and the public viewer for people without an account are built. See [Page data](./docs/page-data.md).
 >
-> The rest of this README comes from the original project, with the name of this fork. Its download, documentation, and security links lead to the original project, not to this fork.
+> See [Credits](#credits) for the authors and [NOTICE.md](./NOTICE.md) for the changes.
 
 **The open-source, self-hostable alternative to Claude Code artifacts.**
 
 Artifact Lib gives people and agents one place to publish, review, comment on, version, and share the artifacts they create while building products. Its built-in MCP server gives agents direct access to the same work.
 
 Run it on a laptop for one developer. Deploy it for a private team on Cloudflare, one server, Kubernetes, AWS, or Google Cloud.
-
-<p align="center">
-  <a href="https://github.com/backnotprop/plannotator"><img src="./docs/images/star-plannotator.svg" alt="Artifact Server is created with Plannotator" width="395"></a>
-  &nbsp;&nbsp;&nbsp;&nbsp;
-  <a href="https://plannotator.ai/workspaces"><img src="./docs/images/plannotator-workspaces.svg" alt="Plannotator Workspaces is the planning layer for your software factory" width="395"></a>
-</p>
 
 ## Contents
 
@@ -34,6 +28,8 @@ Run it on a laptop for one developer. Deploy it for a private team on Cloudflare
 - [Usage](#usage)
 - [Security model](#security-model)
 - [Development and project records](#development-and-project-records)
+- [Credits](#credits)
+- [License](#license)
 
 ## Why Artifact Lib
 
@@ -84,7 +80,7 @@ Connect the agent and install the skill:
 
 ```sh
 artifactserver connect
-npx skills add plannotator/artifact-server
+npx skills add snagnever/artifactlib
 ```
 
 Then ask:
@@ -141,13 +137,13 @@ Azure teams deploy through the Helm chart on AKS; there is no separate Azure ins
 Local mode stores metadata in SQLite and files on disk. It grants owner access only from the same loopback origin. Running from source requires Node.js 24.12 or newer and pnpm 10.34.3.
 
 ```sh
-git clone https://github.com/plannotator/artifact-server.git
-cd artifact-server
+git clone https://github.com/snagnever/artifactlib.git
+cd artifactlib
 pnpm install
 pnpm dev
 ```
 
-Open the printed URL. You can also download the portable Node.js package from the [latest GitHub release](https://github.com/plannotator/artifact-server/releases/latest). See [Get started locally](https://artifactserver.com/docs/get-started/) for package verification and startup instructions.
+Open the printed URL. This project does not publish a package or a container image yet. To build them from the source, run `pnpm package:local` or `pnpm package:oci`. The releases of the original project do not contain the changes of Artifact Lib.
 
 ## Usage
 
@@ -161,7 +157,7 @@ Artifact Lib serves untrusted artifact content from isolated version hosts, sepa
 
 Read the [security model](./project/spec/decisions/0002-shared-identity-and-private-content.md) or [report a vulnerability](./SECURITY.md).
 
-Read about Artifact Server's [software supply-chain security](https://artifactserver.com/docs/security/).
+The original project describes its [software supply-chain security](https://artifactserver.com/docs/security/). That page is about the releases of the original project.
 
 ## Development and project records
 
@@ -191,6 +187,16 @@ The [`project`](./project) directory contains specifications, conformance eviden
 
 Public guides live in the [documentation index](./docs/README.md).
 
+## Credits
+
+Artifact Lib exists because of [Artifact Server](https://github.com/plannotator/artifact-server), created by [backnotprop](https://github.com/backnotprop) and the [Plannotator](https://github.com/backnotprop/plannotator) team, with [its contributors](https://github.com/plannotator/artifact-server/graphs/contributors). They wrote the server, the review interface, the command line, the MCP server, and the deployment packages that this project extends. The Git history of this repository keeps each original commit with its author.
+
+If you need the original product, or if you want to support its authors, go to [artifactserver.com](https://artifactserver.com).
+
+The authors of Artifact Server do not maintain, review, or endorse Artifact Lib. Send problems with Artifact Lib to this repository, not to them. The name Artifact Server appears here only to identify the original project and the parts that keep its name.
+
+Some page guides contain text adapted from Anthropic. The [notice of the guides](./skills/artifact-design/NOTICE.md) lists each source.
+
 ## License
 
 Artifact Lib, like the original project Artifact Server, is dual-licensed under either of
@@ -198,21 +204,9 @@ Artifact Lib, like the original project Artifact Server, is dual-licensed under 
 - [MIT License](./LICENSE-MIT)
 - [Apache License, Version 2.0](./LICENSE-APACHE)
 
-at your option, © 2026 backnotprop.
+at your option. The original work is © 2026 backnotprop. [NOTICE.md](./NOTICE.md) describes the changes of this project.
 
 Unless you explicitly state otherwise, any contribution intentionally
 submitted for inclusion in this project by you, as defined in the Apache-2.0
 license, shall be dual licensed as above, without any additional terms or
 conditions.
-
----
-
-<p align="center">
-  <a href="https://github.com/backnotprop/plannotator"><img src="./docs/images/star-plannotator.svg" alt="Artifact Server is created with Plannotator" width="395"></a>
-  &nbsp;&nbsp;&nbsp;&nbsp;
-  <a href="https://plannotator.ai/workspaces"><img src="./docs/images/plannotator-workspaces.svg" alt="Plannotator Workspaces is the planning layer for your software factory" width="395"></a>
-</p>
-
-<p align="center">
-  created by <a href="https://x.com/backnotprop">backnotprop</a>
-</p>
