@@ -341,6 +341,7 @@ export function ReviewDocumentFrame({
   return (
     <iframe
       className="as-artifact-frame"
+      data-opened={frameReady && previewDocument !== null}
       data-pending={previewDocument === null}
       ref={frameRef}
       src={pageData === null

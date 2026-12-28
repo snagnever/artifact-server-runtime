@@ -1,4 +1,4 @@
-import {ArrowDown01Icon, ArrowRight01Icon} from "@hugeicons/core-free-icons";
+import {ArrowRight01Icon} from "@hugeicons/core-free-icons";
 import {HugeiconsIcon} from "@hugeicons/react";
 import {type ReactNode, useId, useState} from "react";
 
@@ -33,10 +33,13 @@ export function AdvancedSection({children, inUse = false}: {
   readonly inUse?: boolean;
 }) {
   const [open, setOpen] = useState(() => inUse || readStoredChoice());
+  // A section that is open from the start does not move.
+  const [toggled, setToggled] = useState(false);
   const contentId = useId();
   const toggle = (): void => {
     storeChoice(!open);
     setOpen(!open);
+    setToggled(true);
   };
   return (
     <div className="as-advanced">
@@ -48,9 +51,9 @@ export function AdvancedSection({children, inUse = false}: {
         type="button"
       >
         {t("Advanced")}
-        <HugeiconsIcon aria-hidden="true" icon={open ? ArrowDown01Icon : ArrowRight01Icon} size={17} />
+        <HugeiconsIcon aria-hidden="true" icon={ArrowRight01Icon} size={17} />
       </button>
-      <div hidden={!open} id={contentId}>{open ? children : null}</div>
+      <div className="as-advanced__content" data-toggled={toggled} hidden={!open} id={contentId}>{open ? children : null}</div>
     </div>
   );
 }

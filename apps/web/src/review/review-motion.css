@@ -1,0 +1,189 @@
+/*
+ * The short motion of Review. It starts after an action of the person or a
+ * change of the page, ends in a quarter of a second, and changes only the
+ * opacity, the position, and the color of a row, so the browser does not
+ * calculate the layout again in each frame. Nothing moves for a person who
+ * asks the device for less motion.
+ */
+:root {
+  --as-motion-short: 120ms;
+  --as-motion-medium: 160ms;
+  --as-motion-long: 220ms;
+  --as-motion-curve: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes as-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes as-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes as-drop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes as-drawer-in {
+  from {
+    transform: var(--as-drawer-away);
+  }
+}
+
+@keyframes as-drawer-out {
+  to {
+    transform: var(--as-drawer-away);
+  }
+}
+
+@keyframes as-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+.as-advanced__toggle > svg {
+  rotate: 0deg;
+}
+
+.as-advanced__toggle[aria-expanded="true"] > svg {
+  rotate: 90deg;
+}
+
+.as-drawer-backdrop[data-leaving] {
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The page appears when it opens, and a fast load shows no text about it. */
+  .as-artifact-frame[data-opened="true"] {
+    animation: as-fade-in var(--as-motion-long) ease-out;
+  }
+
+  .as-preview-state[role="status"] {
+    animation: as-fade-in var(--as-motion-medium) ease-out 200ms both;
+  }
+
+  /* These menus move like Share. */
+  :is(.as-focus-options__menu, .as-theme-menu__popup, .as-comment-options__popup) {
+    transform-origin: var(--transform-origin);
+    transition:
+      opacity var(--as-motion-short) ease-out,
+      transform var(--as-motion-medium) var(--as-motion-curve);
+  }
+
+  :is(.as-focus-options__menu, .as-theme-menu__popup, .as-comment-options__popup):is([data-starting-style], [data-ending-style]) {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+
+  :is(.as-confirm-dialog, .as-stored-data) {
+    transition:
+      opacity var(--as-motion-short) ease-out,
+      transform var(--as-motion-medium) var(--as-motion-curve);
+  }
+
+  :is(.as-confirm-dialog, .as-stored-data):is([data-starting-style], [data-ending-style]) {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% + 6px));
+  }
+
+  .as-confirm-dialog__backdrop {
+    transition: opacity var(--as-motion-medium) ease-out;
+  }
+
+  .as-confirm-dialog__backdrop:is([data-starting-style], [data-ending-style]) {
+    opacity: 0;
+  }
+
+  .as-inspector__body > * {
+    animation: as-rise-in var(--as-motion-medium) var(--as-motion-curve);
+  }
+
+  .as-advanced__toggle > svg {
+    transition: rotate var(--as-motion-medium) var(--as-motion-curve);
+  }
+
+  .as-advanced__content[data-toggled="true"]:not([hidden]) {
+    animation: as-drop-in var(--as-motion-medium) var(--as-motion-curve);
+  }
+
+  :is(.as-page-data, .as-resolution) {
+    animation: as-drop-in var(--as-motion-medium) var(--as-motion-curve);
+  }
+
+  .as-artifact-card {
+    transition: background-color var(--as-motion-short) ease-out;
+  }
+}
+
+/*
+ * The comments slide over the page in full screen. The page gets its new width
+ * one time, when the comments cover the area that it leaves, and the comments
+ * stay visible until they are outside the window.
+ */
+@media (min-width: 68.001rem) and (prefers-reduced-motion: no-preference) {
+  .as-app[data-focus-mode="true"]:has(.as-focus-comments[data-open="true"]) .as-preview-panel__body {
+    transition: margin-right 0s var(--as-motion-long);
+  }
+
+  .as-focus-controls-dock {
+    transition: transform var(--as-motion-long) var(--as-motion-curve);
+  }
+
+  .as-focus-comments {
+    transition:
+      opacity 0s var(--as-motion-long),
+      transform var(--as-motion-long) var(--as-motion-curve);
+  }
+
+  .as-focus-comments[data-open="true"] {
+    transition:
+      opacity 0s,
+      transform var(--as-motion-long) var(--as-motion-curve);
+  }
+}
+
+/*
+ * A panel that covers the page comes from its side of the window, except a
+ * panel that is open when Review starts. The variable changes the direction
+ * without a second start of the animation when the panel becomes the comment
+ * editor.
+ */
+@media (max-width: 1180px) and (prefers-reduced-motion: no-preference) {
+  .as-app[data-drawers-move="true"] .as-panel-assembly[data-side="right"] {
+    --as-drawer-away: translateX(100%);
+    animation: as-drawer-in var(--as-motion-long) var(--as-motion-curve);
+  }
+
+  .as-app[data-drawers-move="true"] .as-panel-assembly[data-leaving="true"][data-side] {
+    animation: as-drawer-out var(--as-motion-medium) ease-in both;
+  }
+
+  .as-app[data-drawers-move="true"] .as-drawer-backdrop {
+    animation: as-fade-in var(--as-motion-medium) ease-out;
+  }
+
+  .as-app[data-drawers-move="true"] .as-drawer-backdrop[data-leaving] {
+    animation: as-fade-out var(--as-motion-medium) ease-in both;
+  }
+}
+
+@media (max-width: 720px) and (prefers-reduced-motion: no-preference) {
+  .as-app[data-drawers-move="true"] .as-panel-assembly[data-side="left"] {
+    --as-drawer-away: translateX(-100%);
+    animation: as-drawer-in var(--as-motion-long) var(--as-motion-curve);
+  }
+
+  .as-app[data-drawers-move="true"][data-targeting="true"] .as-panel-assembly[data-side="right"] {
+    --as-drawer-away: translateY(100%);
+  }
+}
