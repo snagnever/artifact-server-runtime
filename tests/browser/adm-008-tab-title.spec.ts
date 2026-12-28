@@ -35,15 +35,15 @@ test("ADM-008-B: the browser tab names the open artifact and its project, follow
     const emptyProject = z.object({project: z.object({id: z.string()})}).parse(await created.json()).project;
     await localLogin(fixture);
     await expect(page.getByRole("heading", {exact: true, name: "Harbour notes"})).toBeVisible();
-    await expect(page).toHaveTitle("Harbour notes · Default — Artifact Server");
+    await expect(page).toHaveTitle("Harbour notes · Default — Artifact Lib");
     const rail = page.getByRole("complementary", {name: "Artifact catalog"});
     await rail.getByRole("button", {name: /Tide survey/u}).click();
-    await expect(page).toHaveTitle("Tide survey · Default — Artifact Server");
+    await expect(page).toHaveTitle("Tide survey · Default — Artifact Lib");
     await rail.getByRole("button", {name: /Harbour notes/u}).click();
-    await expect(page).toHaveTitle("Harbour notes · Default — Artifact Server");
+    await expect(page).toHaveTitle("Harbour notes · Default — Artifact Lib");
     await page.goto(`${fixture.server.baseUrl}/review?project=${emptyProject.id}`);
     await expect(page.getByRole("button", {name: "Current project: Field notes"})).toBeVisible();
-    await expect(page).toHaveTitle("Field notes — Artifact Server");
+    await expect(page).toHaveTitle("Field notes — Artifact Lib");
   } finally {
     await stopBrowserFixture(fixture);
   }
@@ -66,10 +66,10 @@ test("ADM-008-F: artifact content cannot set the tab title, names stay literal, 
     await page.goto(url.href);
     const preview = page.frameLocator(".as-artifact-frame").frameLocator("iframe");
     await expect(preview.getByRole("heading", {name: "Loaded preview"})).toBeVisible();
-    await expect(page).toHaveTitle(`${name} · Default — Artifact Server`);
+    await expect(page).toHaveTitle(`${name} · Default — Artifact Lib`);
     await page.goto(`${fixture.server.baseUrl}/review?project=prj_unknown`);
     await expect(page.getByRole("heading", {name: "Project unavailable"})).toBeVisible();
-    await expect(page).toHaveTitle("Artifact Server");
+    await expect(page).toHaveTitle("Artifact Lib");
   } finally {
     await stopBrowserFixture(fixture);
   }

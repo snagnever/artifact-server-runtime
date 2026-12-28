@@ -50,7 +50,7 @@ export async function localLogin(
 ): Promise<void> {
   await fixture.page.goto(fixture.server.baseUrl);
   if (waitForApplication) {
-    await expect(fixture.page.getByRole("link", {name: "Artifact Server"})).toBeVisible();
+    await expect(fixture.page.getByRole("link", {name: "Artifact Lib"})).toBeVisible();
     await expect(fixture.page).toHaveURL(/\/review\?project=prj_default/u);
   }
 }

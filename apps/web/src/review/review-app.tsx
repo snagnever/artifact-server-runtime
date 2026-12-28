@@ -176,7 +176,7 @@ export function ReviewApp() {
         setError(
           caught instanceof Error
             ? caught
-            : new Error(t("Artifact Server could not start.")),
+            : new Error(t("Artifact Lib could not start.")),
         );
         setSessionState("ready");
       }
@@ -240,7 +240,7 @@ export function ReviewApp() {
       <ReviewGate
         action={<button className="as-button" onClick={() => void bootstrap()} type="button">{t("Try again")}</button>}
         description={errorText(error)}
-        title={t("Artifact Server unavailable")}
+        title={t("Artifact Lib unavailable")}
       />
     );
   }
@@ -1536,7 +1536,7 @@ function ArtifactReview({
           <header className="as-pane-header as-catalog__header">
             <div className="as-catalog__context">
               <a
-                aria-label="Artifact Server"
+                aria-label="Artifact Lib"
                 className="as-catalog__brand"
                 href={projectHref}
                 onClick={returnHome}
@@ -1780,7 +1780,7 @@ function ArtifactReview({
                   <HugeiconsIcon icon={LayoutLeftIcon} strokeWidth={1.8} />
                 </IconButton>
               ) : null}
-              <h1 title={details?.artifact.name}>{details?.artifact.name ?? selectedItem?.artifact.name ?? "Artifact Server"}</h1>
+              <h1 title={details?.artifact.name}>{details?.artifact.name ?? selectedItem?.artifact.name ?? "Artifact Lib"}</h1>
               {selectedVersion !== null && details !== null ? (
                 <>
                   {activePath === null || activePath === selectedVersion.manifest.entryPath ? null : (
@@ -2239,7 +2239,7 @@ function ReviewGate({
   return (
     <main className="as-gate">
       <section>
-        <p><ArtifactMark className="as-gate__mark" />Artifact Server</p>
+        <p><ArtifactMark className="as-gate__mark" />Artifact Lib</p>
         <h1>{title}</h1>
         <small>{description}</small>
         {action}
@@ -2251,7 +2251,7 @@ function ReviewGate({
 /** Name the browser tab after the open artifact and its project so Review tabs can be told apart. */
 function reviewDocumentTitle(artifactName: string | null, projectName: string | null): string {
   const place = [artifactName, projectName].filter((part) => part !== null && part !== "").join(" · ");
-  return place === "" ? "Artifact Server" : `${place} — Artifact Server`;
+  return place === "" ? "Artifact Lib" : `${place} — Artifact Lib`;
 }
 
 function reviewPreviewKind(

@@ -1023,13 +1023,13 @@ async function parseFailure(response: Response): Promise<ApiError> {
   } catch {
     return new ApiError(
       "INVALID_ERROR_RESPONSE",
-      "Artifact Server returned an unreadable error response.",
+      "Artifact Lib returned an unreadable error response.",
       response.status,
     );
   }
   return new ApiError(
     "UNEXPECTED_ERROR_RESPONSE",
-    "Artifact Server could not complete the request.",
+    "Artifact Lib could not complete the request.",
     response.status,
   );
 }
@@ -1059,7 +1059,7 @@ async function request<T>(
   if (noContentStatuses.has(response.status)) {
     throw new ApiError(
       "EMPTY_RESPONSE",
-      "Artifact Server returned no response data.",
+      "Artifact Lib returned no response data.",
       response.status,
     );
   }
@@ -1067,7 +1067,7 @@ async function request<T>(
   if (!parsed.success) {
     throw new ApiError(
       "INVALID_SUCCESS_RESPONSE",
-      "Artifact Server returned data that does not match the expected contract.",
+      "Artifact Lib returned data that does not match the expected contract.",
       response.status,
     );
   }
@@ -1112,7 +1112,7 @@ async function requestNoContent(path: string, init: RequestInit): Promise<void> 
   if (!noContentStatuses.has(response.status)) {
     throw new ApiError(
       "UNEXPECTED_RESPONSE",
-      "Artifact Server returned unexpected response data.",
+      "Artifact Lib returned unexpected response data.",
       response.status,
     );
   }

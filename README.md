@@ -3,18 +3,18 @@
   <img src="./docs/assets/artifact-lib-logo-light.svg" alt="Artifact Lib" width="360">
 </picture>
 
-# Artifact Server
+# Artifact Lib
 
 > [!NOTE]
-> This repository is an independent fork of [plannotator/artifact-server](https://github.com/plannotator/artifact-server). The Plannotator team does not maintain it. The product name of this fork is Artifact Lib. The code, the packages, and the commands keep the name Artifact Server.
+> Artifact Lib is an independent fork of [Artifact Server](https://github.com/plannotator/artifact-server), a project of the Plannotator team. That team does not maintain this fork. The code, the packages, the commands, and the MCP server keep the name Artifact Server.
 >
 > The fork plans to add runtime data for artifacts: a page can keep shared and personal JSON documents, and an agent can read and write the shared documents through MCP. The runtime declaration, the document storage on SQLite, Postgres, and Cloudflare D1, the HTTP routes, the MCP tools for agents, the connection of a page in Review, and the public viewer for people without an account are built. See [Page data](./docs/page-data.md).
 >
-> The rest of this README is the original text. Its download, documentation, and security links lead to the original project, not to this fork.
+> The rest of this README comes from the original project, with the name of this fork. Its download, documentation, and security links lead to the original project, not to this fork.
 
 **The open-source, self-hostable alternative to Claude Code artifacts.**
 
-Artifact Server gives people and agents one place to publish, review, comment on, version, and share the artifacts they create while building products. Its built-in MCP server gives agents direct access to the same work.
+Artifact Lib gives people and agents one place to publish, review, comment on, version, and share the artifacts they create while building products. Its built-in MCP server gives agents direct access to the same work.
 
 Run it on a laptop for one developer. Deploy it for a private team on Cloudflare, one server, Kubernetes, AWS, or Google Cloud.
 
@@ -26,20 +26,20 @@ Run it on a laptop for one developer. Deploy it for a private team on Cloudflare
 
 ## Contents
 
-- [Why Artifact Server](#why-artifact-server)
+- [Why Artifact Lib](#why-artifact-lib)
 - [Built for AI agents and team collaboration](#built-for-ai-agents-and-team-collaboration)
-- [Cloudflare and Artifact Server](#cloudflare-and-artifact-server)
+- [Cloudflare and Artifact Lib](#cloudflare-and-artifact-lib)
 - [Deploy it for a team](#deploy-it-for-a-team)
 - [Run it locally](#run-it-locally)
 - [Usage](#usage)
 - [Security model](#security-model)
 - [Development and project records](#development-and-project-records)
 
-## Why Artifact Server
+## Why Artifact Lib
 
 Teams now use HTML, images, and video for plans, mockups, prototypes, code reviews, and other work created during product development. That work quickly becomes disorganized, and providers try to lock it inside their platforms.
 
-Artifact Server gives teams a self-hosted place to organize and collaborate on that work. Store artifacts by project, share them, comment on them, and keep control of the files and data.
+Artifact Lib gives teams a self-hosted place to organize and collaborate on that work. Store artifacts by project, share them, comment on them, and keep control of the files and data.
 
 ## Built for AI agents and team collaboration
 
@@ -73,12 +73,12 @@ Artifact Server gives teams a self-hosted place to organize and collaborate on t
 </p>
 
 <p align="center">
-  <a href="./docs/mcp.md"><img src="./docs/assets/agent-native-mcp.svg" alt="AI agents connect to Artifact Server through its built-in MCP server" width="395"></a>
+  <a href="./docs/mcp.md"><img src="./docs/assets/agent-native-mcp.svg" alt="AI agents connect to Artifact Lib through its built-in MCP server" width="395"></a>
   &nbsp;&nbsp;
   <img src="./docs/assets/team-collaboration.svg" alt="Team members add comments to exact artifact versions" width="395">
 </p>
 
-Artifact Server includes a built-in MCP server and a portable Agent Skill. Agents publish and update versioned artifacts. Teams review, comment on, and share the same work.
+Artifact Lib includes a built-in MCP server and a portable Agent Skill. Agents publish and update versioned artifacts. Teams review, comment on, and share the same work.
 
 Connect the agent and install the skill:
 
@@ -98,12 +98,12 @@ The agent returns one link, which always opens the current version. [Read the MC
 Live session delivery is available from source for Pi and Claude Code Channels. Claude Channels require its research-preview development flag and, on managed plans, the organization policy. The OpenCode adapter is not release-qualified; live-host verification and contributions are welcome.
 
 <p align="center">
-  <a href="./integrations/pi/README.md"><img src="./docs/assets/pi-live-feedback.svg" alt="Artifact Server has native Pi support for live integrated feedback" width="268"></a>
-  <a href="./integrations/claude-channel/README.md"><img src="./docs/assets/claude-channel-feedback.svg" alt="Artifact Server supports live feedback through the Claude Code Channels research preview" width="268"></a>
+  <a href="./integrations/pi/README.md"><img src="./docs/assets/pi-live-feedback.svg" alt="Artifact Lib has native Pi support for live integrated feedback" width="268"></a>
+  <a href="./integrations/claude-channel/README.md"><img src="./docs/assets/claude-channel-feedback.svg" alt="Artifact Lib supports live feedback through the Claude Code Channels research preview" width="268"></a>
   <a href="./integrations/opencode/README.md"><img src="./docs/assets/opencode-plugin-wanted.svg" alt="OpenCode live-host verification, features, and pull requests are welcome" width="268"></a>
 </p>
 
-## Cloudflare and Artifact Server
+## Cloudflare and Artifact Lib
 
 Cloudflare is the main hosted deployment target. Cloudflare Artifacts can add private Git-backed history for selected projects. It is off by default and currently requires closed beta access.
 
@@ -111,13 +111,13 @@ Cloudflare is the main hosted deployment target. Cloudflare Artifacts can add pr
   <a href="./docs/cloudflare-artifacts.md"><img src="./docs/assets/cloudflare-artifacts-git-handoff.svg" alt="Cloudflare Artifacts provides optional Git-backed history" width="800"></a>
 </p>
 
-- [Deploy Artifact Server on Cloudflare](./deploy/cloudflare/README.md)
+- [Deploy Artifact Lib on Cloudflare](./deploy/cloudflare/README.md)
 - [Configure optional Git history](./docs/cloudflare-artifacts.md)
 - [Read the Cloudflare Artifacts documentation](https://developers.cloudflare.com/artifacts/)
 
-Cloudflare is optional. Artifact Server also runs locally, on Compose, on Kubernetes, on AWS, and on Google Cloud.
+Cloudflare is optional. Artifact Lib also runs locally, on Compose, on Kubernetes, on AWS, and on Google Cloud.
 
-[![Artifact Server supports Cloudflare, Docker Compose, Kubernetes, AWS, and Google Cloud](./docs/assets/supported-deployments.svg)](./docs/deployment.md)
+[![Artifact Lib supports Cloudflare, Docker Compose, Kubernetes, AWS, and Google Cloud](./docs/assets/supported-deployments.svg)](./docs/deployment.md)
 
 ## Deploy it for a team
 
@@ -151,13 +151,13 @@ Open the printed URL. You can also download the portable Node.js package from th
 
 ## Usage
 
-Most artifacts are published by an agent through the [Artifact Server Skill](./skills/artifact-server/SKILL.md) or [MCP](./docs/mcp.md). For direct access, use the `artifactserver` CLI to publish files and directories, connect to remote servers, and create new versions. [Read the CLI guide](./docs/cli.md).
+Most artifacts are published by an agent through the [`artifact-server` skill](./skills/artifact-server/SKILL.md) or [MCP](./docs/mcp.md). For direct access, use the `artifactserver` CLI to publish files and directories, connect to remote servers, and create new versions. [Read the CLI guide](./docs/cli.md).
 
 HTML artifacts open in Interact mode, so people can use them immediately. Select **Comment** to comment on a part of the page. To start with comments, set `--review-mode annotate` when you create an artifact, or select **Open ready to comment** in **Share** > **Advanced**. [Read about Review mode](./docs/review-mode.md).
 
 ## Security model
 
-Artifact Server serves untrusted artifact content from isolated version hosts, separate from the trusted application origin used for authentication, review, comments, API, and MCP. Private content uses version-scoped browser sessions, and untrusted paths cannot select storage locations.
+Artifact Lib serves untrusted artifact content from isolated version hosts, separate from the trusted application origin used for authentication, review, comments, API, and MCP. Private content uses version-scoped browser sessions, and untrusted paths cannot select storage locations.
 
 Read the [security model](./project/spec/decisions/0002-shared-identity-and-private-content.md) or [report a vulnerability](./SECURITY.md).
 
@@ -193,7 +193,7 @@ Public guides live in the [documentation index](./docs/README.md).
 
 ## License
 
-Artifact Server is dual-licensed under either of
+Artifact Lib, like the original project Artifact Server, is dual-licensed under either of
 
 - [MIT License](./LICENSE-MIT)
 - [Apache License, Version 2.0](./LICENSE-APACHE)

@@ -2547,7 +2547,7 @@ export function createHttpApp(
           state,
         ),
         warning: body.accessSetting !== accessSettings.publicLink
-          ? "New public requests are blocked. Copies already downloaded or cached outside Artifact Server cannot be recalled."
+          ? "New public requests are blocked. Copies already downloaded or cached outside Artifact Lib cannot be recalled."
           : null,
       });
     },
@@ -4103,7 +4103,7 @@ function publicLinkMutationResponse(
       requested: projected.length,
       succeeded,
     },
-    warning: "New public requests are blocked for successful items. Copies already downloaded or cached outside Artifact Server cannot be recalled.",
+    warning: "New public requests are blocked for successful items. Copies already downloaded or cached outside Artifact Lib cannot be recalled.",
   };
 }
 

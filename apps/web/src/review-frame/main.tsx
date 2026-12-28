@@ -37,7 +37,7 @@ setSkillCatalogTransport(() => Promise.resolve([]));
 const rootElement = document.querySelector("#review-root");
 
 if (!(rootElement instanceof HTMLElement)) {
-  throw new Error("Artifact Server could not find its review root element.");
+  throw new Error("Artifact Lib could not find its review root element.");
 }
 
 // The host waits for this document, so it does not wait for its two texts.

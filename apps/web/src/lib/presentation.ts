@@ -51,7 +51,7 @@ export function formatBytes(value: number): string {
 /** Returns a useful operator-facing message for expected API failures. */
 export function errorMessage(error: Error): string {
   if (!(error instanceof ApiError)) {
-    return t("Artifact Server could not complete the request.");
+    return t("Artifact Lib could not complete the request.");
   }
   if (error.status === 401) {
     return t("Your session expired. Sign in again to continue.");
