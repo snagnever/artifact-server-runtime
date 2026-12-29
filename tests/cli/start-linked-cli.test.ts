@@ -28,6 +28,7 @@ const sessionSchema = z.object({
       providerState: z.literal("misconfigured"),
     }).strict(),
     linkedArtifacts: z.boolean(),
+    workspaces: z.literal(false),
   }).strict(),
 }).loose();
 const linkedPublicationSchema = z.object({

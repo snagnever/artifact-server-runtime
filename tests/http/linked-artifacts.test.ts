@@ -170,6 +170,7 @@ describe("linked artifacts over the local HTTP boundary", () => {
       capabilities: z.object({
         gitHistory: z.unknown(),
         linkedArtifacts: z.boolean(),
+        workspaces: z.literal(false),
       }).strict(),
     }).loose().parse(await session.json());
     expect(sessionBody.capabilities.linkedArtifacts).toBe(false);
