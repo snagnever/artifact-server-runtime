@@ -37,7 +37,7 @@ That is a security boundary, not a second application.
 | --- | --- | --- |
 | `/review` | Browse, inspect, review, and share artifacts. | Admitted humans and authorized service principals. |
 | `/review/settings/projects` | List active and archived projects; create a project. | Admitted humans and principals with `project:manage`. |
-| `/review/settings/projects/:projectId` | Rename, archive or unarchive, and manage optional Git history for one project. | Admitted humans and principals with `project:manage`. |
+| `/review/settings/projects/:projectId` | Rename a project, change who can enter it, and archive or unarchive it. Manage its optional Git history. | Each person who enters the project. The server says which controls the person has. |
 | `/review/settings/mcp` | **Connect your AI**: show the steps for one AI app. **Advanced** has the exact MCP address, the diagnostic commands, and the agent skill. | Admitted users. |
 | `/review/settings/webmcp` | Change the WebMCP preference of this browser. | Admitted users. |
 | `/review/settings/help` | Show the keyboard shortcuts, turn single-key shortcuts on and off, and link to the guides and the source code. | Admitted users. |
@@ -288,14 +288,14 @@ a level in each place:
 
 | Level | Icon | Who can open it |
 | --- | --- | --- |
-| Private | Lock | The owner and the administrators |
-| Company | Building | The members of the server |
+| Only me | Lock | The owner and the administrators. For another person than the owner, the name is **Only the owner** |
+| Project | People | Each person who enters the project |
 | Public | Globe | Anyone with the link |
 
-Each new artifact starts as **Company**, so a row of the catalog without an icon has that
+Each new artifact starts as **Project**, so a row of the catalog without an icon has that
 level. The accessible name of each row, the bar, the header, **Share**, and **Details**
 always have the name of the level. In **Shared links**, an administrator closes a link, and the
-artifact goes back to **Company**.
+artifact goes back to **Project**.
 
 The reasons are in [decision 0058](./decisions/0058-the-look-of-review.md).
 
@@ -361,13 +361,15 @@ changes the tab title. Leaving Review restores the previous title.
 
 ### Project list
 
-The page lists active projects before archived projects. Each row shows the
-project name and state, opens the project settings route, and can return to that
-project in Review. Stable IDs stay available as secondary copyable metadata,
-not primary labels.
+The page lists the active projects, and the archived projects in a separate
+list. A search finds a project by a part of its name. Each row shows the project
+name, a lock on a closed project, and who can enter. It opens the project settings
+route, and that project in Review. The stable ID is on the settings page of the
+project.
 
-Creating a project uses the existing name contract. A successful create opens
-the new project's settings page. Failure leaves the entered name in place and
+Creating a project uses the existing name contract and asks who can enter. A new
+closed project opens its settings page, where its creator adds people. A new open
+project opens in Review. Failure leaves the entered name in place and
 shows the server error beside the action.
 
 ### One project
@@ -375,6 +377,9 @@ shows the server error beside the action.
 The page supports these existing operations:
 
 - rename the project without changing its ID;
+- close it after a confirmation that shows the number of its public links, and
+  open it;
+- add a person to a closed project, remove a person, and leave it;
 - archive it after confirmation;
 - unarchive it;
 - read its optional Git-history state;
@@ -392,8 +397,9 @@ configured but unavailable, the page shows its safe capability state and does
 not offer enablement. The UI must not expose credentials, provider coordinates,
 queue internals, or raw provider errors.
 
-Project-specific members, roles, or access-control lists are not part of this
-page. Projects use installation membership.
+The [workspace spec](./workspace-spec.md#who-changes-a-project) says who uses each
+of them. Git history stays with administrators, owners, and keys with
+`project:manage`. A project has no roles.
 
 ## Installation settings
 

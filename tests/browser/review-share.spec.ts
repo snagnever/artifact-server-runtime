@@ -207,7 +207,7 @@ test("AUTH-004-B AUTH-004-F CMT-017-F: access follows the release, recovers a re
     await access.selectOption("account_required");
     await expect(share.getByText(/cannot be recalled/u)).toBeVisible();
     await save.click();
-    await expect(share.getByText(/People signed in to this server/u)).toBeVisible();
+    await expect(share.getByText(/Each person who enters this project/u)).toBeVisible();
     await expect.poll(async () => (await fetch(first.links.artifact)).status).toBe(401);
     // Share stays open until Review has the answer of the server.
     await expect(share.getByRole("button", {name: /^(?:Copy link|Link copied)$/u})).toBeVisible();

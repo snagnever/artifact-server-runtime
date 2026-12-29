@@ -160,13 +160,10 @@ function SettingsContent({
     );
   }
   if (route.kind === "projects" || route.kind === "project") {
-    if (!(route.kind === "projects" ? canCreateProjects : canManageProjects)) {
-      return <ProjectPermissionRequired />;
-    }
+    if (!canCreateProjects) return <ProjectPermissionRequired />;
     if (route.kind === "projects") {
       return (
         <SettingsProjects
-          canManage={canManageProjects}
           onProjectsChanged={onProjectsChanged}
           projects={projects}
         />
@@ -174,11 +171,12 @@ function SettingsContent({
     }
     return (
       <SettingsProject
-        canManage={canManageProjects}
+        canManageGitHistory={canManageProjects}
         gitHistory={session.capabilities.gitHistory}
         onProjectsChanged={onProjectsChanged}
         projectId={route.projectId}
         projects={projects}
+        viewerId={viewerId}
       />
     );
   }

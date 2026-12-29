@@ -29,7 +29,7 @@ test("ADM-003-B ADM-003-F: admitted identities stay distinct, searchable and edi
     await search.fill("No such person");
     await expect(page.getByRole("heading", {name: "No matching members"})).toBeVisible();
     await admit.tap();
-    await expect(dialog).toContainText("every project on this installation");
+    await expect(dialog).toContainText("work in each project that they can enter");
     await expect(dialog).toContainText("No email will be sent");
     await expect(submit).toBeDisabled();
     await name.fill(longName);

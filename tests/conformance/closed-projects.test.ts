@@ -2,7 +2,7 @@ import {afterEach, beforeEach, describe, expect, test} from "vitest";
 import {z} from "zod";
 
 import {
-  administratorChanges,
+  projectManagement,
   conditionalProjectReads,
   projectChanges,
   projectChangeTools,
@@ -120,7 +120,7 @@ describe("closed projects", () => {
       ...projectReads(selected),
       ...conditionalProjectReads(selected),
       ...projectChanges(selected, {agentId, memberId: ben.id}),
-      ...administratorChanges(selected),
+      ...projectManagement(selected),
     ];
     await expectEachProjectTool(calls(target).map(([tool]) => tool));
 

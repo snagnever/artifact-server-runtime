@@ -125,7 +125,7 @@ function ManageFoldersDialog({catalog, projectId}: {
         <Dialog.Popup className="as-confirm-dialog">
           <Dialog.Title>{t("Folders")}</Dialog.Title>
           <Dialog.Description>
-            {t("Everyone in this installation can see folder names. A folder does not change who can read an artifact.")}
+            {t("Each person in this project can see folder names. A folder does not change who can read an artifact.")}
           </Dialog.Description>
           <form
             className="as-library-folder"

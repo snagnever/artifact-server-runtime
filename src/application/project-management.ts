@@ -15,13 +15,21 @@ import {
   ProjectSelectionRequired,
 } from "../core/errors.js";
 import {restrictedArtifactScope} from "../core/artifact-visibility.js";
-import {type Principal, principalKinds} from "../core/identity.js";
+import {
+  isDirectHumanPrincipal,
+  type Principal,
+  principalKinds,
+} from "../core/identity.js";
 import {
   type ProjectAccess,
   projectAccessModes,
   type ProjectRecord,
 } from "../core/model.js";
-import {mayEnterProject, type ProjectEntry} from "../core/project-access.js";
+import {
+  mayEnterProject,
+  mayManageProject,
+  type ProjectEntry,
+} from "../core/project-access.js";
 import type {
   CreateProject,
   IdGenerator,
@@ -29,6 +37,10 @@ import type {
   RestrictedArtifactScope,
   SetProjectArchive,
 } from "../core/ports.js";
+
+/** Explains why another person cannot open, close, or archive a project. */
+export const projectManagersOnly =
+  "Only the creator of the project, an administrator, or an owner can do this.";
 
 const projectNameSchema = Schema.Trim.check(Schema.isLengthBetween(1, 120));
 const decodeProjectName = Schema.decodeUnknownEffect(projectNameSchema);
@@ -217,7 +229,7 @@ function makeProjectManagementService(
 
   const createProject = Effect.fn("ProjectManagementService.createProject")(
     function*(command: CreateProjectCommand) {
-      yield* authorization.requireProjectCreation(command.principal);
+      yield* authorization.requireProjectNaming(command.principal);
       const name = yield* parseProjectName(command.name);
       const access = command.access ?? projectAccessModes.open;
       if (
@@ -249,9 +261,29 @@ function makeProjectManagementService(
     },
   );
 
+  /**
+   * Find a project that the principal archives. A key needs its capability. A
+   * person needs to be the creator, an administrator, or an owner.
+   */
+  const requireManagedProject = Effect.fnUntraced(
+    function*({principal, projectId}: ReadProjectCommand) {
+      if (!isDirectHumanPrincipal(principal)) {
+        yield* authorization.requireProjectManagement(principal);
+        return yield* requireProject(principal, projectId);
+      }
+      const project = yield* requireProject(principal, projectId);
+      const entry = yield* dependencies.repository.findProjectEntry(
+        projectId,
+        principal.id,
+      );
+      if (mayManageProject(principal, project, entry?.listed ?? false)) return project;
+      return yield* new AuthorizationDenied({message: projectManagersOnly});
+    },
+  );
+
   const renameProject = Effect.fn("ProjectManagementService.renameProject")(
     function*(command: RenameProjectCommand) {
-      yield* authorization.requireProjectManagement(command.principal);
+      yield* authorization.requireProjectNaming(command.principal);
       yield* requireProject(command.principal, command.projectId);
       return yield* dependencies.repository.renameProject({
         name: yield* parseProjectName(command.name),
@@ -263,8 +295,7 @@ function makeProjectManagementService(
   const setProjectArchive = Effect.fn(
     "ProjectManagementService.setProjectArchive",
   )(function*(command: ReadProjectCommand, archivedAt: string | null) {
-    yield* authorization.requireProjectManagement(command.principal);
-    const project = yield* requireProject(command.principal, command.projectId);
+    const project = yield* requireManagedProject(command);
     const alreadyInRequestedState = archivedAt === null
       ? project.archivedAt === null
       : project.archivedAt !== null;

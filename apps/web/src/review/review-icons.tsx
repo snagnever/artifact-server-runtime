@@ -1,4 +1,4 @@
-import {Building2Icon, GlobeIcon, LockIcon} from "lucide-react";
+import {GlobeIcon, LockIcon, UsersIcon} from "lucide-react";
 
 import type {AccessSetting} from "@/api/client";
 import {Icon, type IconDrawing} from "@/components/icon";
@@ -41,12 +41,12 @@ export function AutoThemeIcon() {
 }
 
 const accessIcons = {
-  account_required: Building2Icon,
+  account_required: UsersIcon,
   public_link: GlobeIcon,
   restricted: LockIcon,
 } as const satisfies Record<AccessSetting, IconDrawing>;
 
-/** A lock, a building, or a globe: who can open an artifact. The label is in the text near it. */
+/** A lock, people, or a globe: who can open an artifact. The label is in the text near it. */
 export function AccessIcon({access}: {readonly access: AccessSetting}) {
   return (
     <span className="as-access-icon" data-access={access}>
@@ -56,8 +56,8 @@ export function AccessIcon({access}: {readonly access: AccessSetting}) {
 }
 
 /** The same drawing where no text near it says who can open the artifact. */
-export function AccessMark({access}: {readonly access: AccessSetting}) {
-  const label = accessSettingLabel(access);
+export function AccessMark({access, owned}: {readonly access: AccessSetting; readonly owned: boolean}) {
+  const label = accessSettingLabel(access, owned);
   return (
     <span aria-label={label} className="as-access-mark" role="img" title={label}>
       <AccessIcon access={access} />

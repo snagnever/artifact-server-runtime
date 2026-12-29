@@ -243,10 +243,18 @@ describe("Cloudflare D1 member administration", () => {
       {creatorPrincipalId: null},
       {creatorPrincipalId: plainMember.id},
     ]});
-    // The admins manage the projects, also a project of a member.
-    const archive = `/api/v1/projects/${project.id}/archive`;
-    expect((await mutate(plainMember, archive)).status).toBe(403);
-    expect((await mutate(firstAdministrator, archive)).status).toBe(200);
+    // The creator and the admins archive a project. Another member does not.
+    const route = `/api/v1/projects/${project.id}`;
+    const byTheAdmin = await mutate(firstAdministrator, "/api/v1/projects", {name: "Of the admin"});
+    const {project: other} = z.object({project: z.object({id: z.string()})})
+      .parse(await byTheAdmin.json());
+    expect((await mutate(plainMember, `/api/v1/projects/${other.id}/archive`)).status).toBe(403);
+    expect((await mutate(firstAdministrator, `${route}/archive`)).status).toBe(200);
+    expect((await mutate(plainMember, `${route}/unarchive`)).status).toBe(200);
+    // The tests that follow need one active project.
+    expect((await mutate(plainMember, `${route}/archive`)).status).toBe(200);
+    expect((await mutate(firstAdministrator, `/api/v1/projects/${other.id}/archive`)).status)
+      .toBe(200);
   });
 
   it("lets a signed-in member rotate only their own API keys, never through an API key", async () => {

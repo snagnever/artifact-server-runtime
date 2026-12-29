@@ -107,8 +107,8 @@ export function MembersScreen({viewerId}: {viewerId: string}) {
         description={groupsDecide
           ? `${t("Your identity provider's groups decide who is a member and each member's role. Group changes apply at the next sign-in.")} ${t("An owner chooses the other owners here.")}`
           : viewerIsOwner || roster === null
-          ? t("Membership applies to every project on this installation.")
-          : `${t("Membership applies to every project on this installation.")} ${t("Only an owner can change an owner.")}`}
+          ? t("Each member can enter each open project. A closed project has its own list of people.")
+          : `${t("Each member can enter each open project. A closed project has its own list of people.")} ${t("Only an owner can change an owner.")}`}
         title={t("People")}
       />
       {error !== null ? <ErrorPanel error={error} onRetry={() => void load()} /> : null}

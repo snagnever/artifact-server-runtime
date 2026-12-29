@@ -712,6 +712,7 @@ export class ArtifactRepositoryFailure extends Schema.TaggedError<ArtifactReposi
       "createProject",
       "addProjectPerson",
       "changeProjectAccess",
+      "countProjectPublicLinks",
       "findProjectEntry",
       "listProjectPeople",
       "removeProjectPerson",

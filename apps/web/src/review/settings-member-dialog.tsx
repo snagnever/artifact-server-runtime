@@ -40,7 +40,7 @@ function accessFor(role: MembershipRole) {
     case "administrator":
       return t("Admins manage every project, member access, API keys and public links.");
   }
-  return t("Members can create projects and manage artifacts in every project on this installation.");
+  return t("Members can create projects and work in each project that they can enter.");
 }
 
 function describeRole(role: MembershipRole, person: React.ReactNode) {

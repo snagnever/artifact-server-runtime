@@ -12,6 +12,7 @@ import {ArtifactPicture} from "./artifact-picture.tsx";
 import {formatDay, groupByPeriod} from "./catalog-periods.ts";
 import {ArtifactThumbnail} from "./library-peek.tsx";
 import {type ListPicture, ListPictureChoice, useListPicture} from "./list-picture-choice.tsx";
+import {ownsArtifact} from "./artifact-ownership.ts";
 import {AccessIcon} from "./review-icons.tsx";
 import {CatalogLibraryFilters} from "./review-library.tsx";
 import type {ArtifactCatalog} from "./use-artifact-catalog.ts";
@@ -31,7 +32,7 @@ export function CatalogBrowser({
   readonly onReveal: () => void;
   readonly selectedArtifactId: string | null;
 }) {
-  const {items, query, searchInput, setQuery, constrained, loading, nextCursor, error, scrollTop} = catalog;
+  const {items, query, searchInput, setQuery, constrained, loading, nextCursor, error, scrollTop, viewer} = catalog;
   const openOutside = !constrained && details !== null && !items.some(({artifact}) => artifact.id === details.artifact.id);
   const list = useRef<HTMLDivElement>(null);
   const [picture, setPicture] = useListPicture();
@@ -71,6 +72,7 @@ export function CatalogBrowser({
       large={layout === "library"}
       onClick={() => onSelect(artifact.id, artifact.currentVersionId)}
       onPoint={() => onPoint?.(artifact.id)}
+      owned={ownsArtifact(viewer, artifact)}
       picture={picture}
       pinned={pinned}
       selected={artifact.id === selectedArtifactId}
@@ -126,6 +128,7 @@ export function CatalogBrowser({
                 commentCount={null}
                 dated
                 onClick={onReveal}
+                owned={ownsArtifact(viewer, details.artifact)}
                 picture={picture}
                 selected
               />
@@ -237,7 +240,7 @@ function ActiveCriteria({catalog}: {readonly catalog: ArtifactCatalog}) {
 }
 
 function CatalogRow({
-  artifact, commentCount, dated, description = null, icon = null, large = false, onClick, onPoint, picture, pinned = false, selected,
+  artifact, commentCount, dated, description = null, icon = null, large = false, onClick, onPoint, owned, picture, pinned = false, selected,
 }: {
   readonly artifact: ArtifactDetails["artifact"];
   readonly commentCount: number | null;
@@ -249,12 +252,13 @@ function CatalogRow({
   readonly large?: boolean;
   readonly onClick: () => void;
   readonly onPoint?: () => void;
+  readonly owned: boolean;
   readonly picture: ListPicture;
   readonly pinned?: boolean;
   readonly selected: boolean;
 }) {
   const created = formatTimestamp(artifact.createdAt);
-  const access = accessSettingLabel(artifact.accessSetting);
+  const access = accessSettingLabel(artifact.accessSetting, owned);
   const discussionLabel = commentCount === null
     ? t("Comment total unavailable")
     : plural(commentCount, "{count} comment across versions", "{count} comments across versions");
@@ -280,7 +284,7 @@ function CatalogRow({
         </span>
       ) : null}
       {large || commentCount === 0 ? null : <span className="as-artifact-card__counts">{commentCount ?? "–"}</span>}
-      {/* Most artifacts are for the company, so only the other two levels have an icon. */}
+      {/* Most artifacts are for the project, so only the other two levels have an icon. */}
       {large ? (
         <span className="as-artifact-card__facts">
           <time dateTime={artifact.createdAt}>{formatDay(artifact.createdAt)}</time>

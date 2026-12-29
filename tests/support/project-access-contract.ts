@@ -214,6 +214,25 @@ export function defineProjectAccessContract({name, openStorage}: {
         .toEqual([owner.id]);
     });
 
+    test("PRJ-009: a project counts the artifacts that a public link opens", async () => {
+      const {countPublicLinks} = connection.repository.projectAccess;
+      expect(await countPublicLinks(projectId)).toBe(0);
+      await connection.repository.changeAccessSetting({
+        accessSetting: "public_link",
+        artifactId,
+        authorizedByPrincipalId: null,
+        createdAt: now,
+        expectedAccessSetting: fixture.artifact.accessSetting,
+        expectedCurrentVersionId: fixture.artifact.currentVersionId,
+        idempotencyKey: "contract-public-link",
+        inputDigest: "contract-public-link",
+        principalId: owner.id,
+        projectId,
+      });
+      expect(await countPublicLinks(projectId)).toBe(1);
+      expect(await countPublicLinks("prj_unknown")).toBe(0);
+    });
+
     test("a new closed project has its creator in the list from the first moment", async () => {
       const {repository} = connection;
       const created = await repository.createProject({

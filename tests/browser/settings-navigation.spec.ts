@@ -45,7 +45,7 @@ test("ADM-006-B: navigating narrow Settings preserves the exact project, earlier
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
     };
     await select("projects");
-    const row = page.getByRole("row").filter({hasText: "prj_default"});
+    const row = page.getByRole("row").filter({hasText: "Default"});
     await expect(row.getByRole("link", {name: "Open artifacts"})).toBeInViewport({ratio: 1});
     await expect(row.getByRole("link", {name: "Settings", exact: true})).toBeInViewport({ratio: 1});
     await select("members");

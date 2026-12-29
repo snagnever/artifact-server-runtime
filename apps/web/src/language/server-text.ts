@@ -9,7 +9,11 @@ const knownTexts = [
   "An administrator cannot deactivate their current member.",
   "New public requests are blocked. Copies already downloaded or cached outside Artifact Lib cannot be recalled.",
   "New public requests are blocked for successful items. Copies already downloaded or cached outside Artifact Lib cannot be recalled.",
+  "Only the creator of the project, an administrator, or an owner can do this.",
   "Project names must contain between 1 and 120 characters.",
+  "The default project is always open.",
+  "The person must be an active member of this installation.",
+  "The project is open, so each member already enters it.",
   "Tags cannot contain control characters.",
 ] as const satisfies readonly PlainMessage[];
 

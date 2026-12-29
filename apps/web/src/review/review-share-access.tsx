@@ -125,9 +125,9 @@ export function ShareAccess({
             value={selection}
           >
             {mayChangeRestriction(principal, artifact) ? (
-              <option value="restricted">{owner ? t("Private: only me") : t("Private: only the owner")}</option>
+              <option value="restricted">{owner ? t("Only me") : t("Only the owner")}</option>
             ) : null}
-            <option value="account_required">{t("Company: members of this server")}</option>
+            <option value="account_required">{t("Project: each person in this project")}</option>
             <option value="public_link">{t("Public: anyone with the link")}</option>
           </select>
         </label>
@@ -182,7 +182,7 @@ function audience(setting: AccessSetting, owner: boolean): string {
     return t("Anyone who can reach this server can open the page without an account. Members can also comment.");
   }
   if (setting === "account_required") {
-    return t("People signed in to this server can open the link and comment.");
+    return t("Each person who enters this project can open the link and comment.");
   }
   return owner
     ? t("Only you and the server administrators can open the link.")
@@ -192,10 +192,10 @@ function audience(setting: AccessSetting, owner: boolean): string {
 /** What the change does that the person cannot see in the new setting. */
 function consequence(from: AccessSetting, to: AccessSetting): string {
   if (to === "restricted") {
-    return t("Other members will lose access. Any copy in the Git history mirror will be removed.");
+    return t("The other people in the project will lose access. Any copy in the Git history mirror will be removed.");
   }
   const discussion = from === "restricted"
-    ? `${t("All members will also see previous versions and comments.")} `
+    ? `${t("Each person in the project will also see previous versions and comments.")} `
     : "";
   return to === "public_link"
     ? `${discussion}${t("Anyone can forward the link. It does not make a local server reachable from the internet.")}`

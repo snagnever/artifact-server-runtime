@@ -1,6 +1,7 @@
 import type {ContentHolder} from "./artifact-visibility.js";
 import {
   administersInstallation,
+  isDirectHumanPrincipal,
   isHumanAdministrator,
   type MembershipRole,
   type Principal,
@@ -69,16 +70,18 @@ export function memberMayEnterProject(
 }
 
 /**
- * Report whether a person may open or close a project and remove other people.
- * A creator who left a closed project has no right on it.
+ * Report whether a person may open, close, archive, and unarchive a project and
+ * remove other people. A creator who left a closed project has no right on it,
+ * and a key never manages who enters.
  */
-export function mayManageProjectAccess(
+export function mayManageProject(
   principal: Principal,
   project: Pick<ProjectRecord, "access" | "creatorPrincipalId">,
   listed: boolean,
 ): boolean {
   if (isHumanAdministrator(principal)) return true;
-  return project.creatorPrincipalId === principal.id &&
+  return isDirectHumanPrincipal(principal) &&
+    project.creatorPrincipalId === principal.id &&
     (project.access === projectAccessModes.open || listed);
 }
 
@@ -122,6 +125,8 @@ export interface ProjectAccessRepository {
   /** False when the project is not closed. An open project needs no list. */
   readonly addPerson: (command: ChangeProjectPerson) => Promise<boolean>;
   readonly changeAccess: (command: ChangeProjectAccess) => Promise<void>;
+  /** Count the artifacts that a public link opens, also for a visitor. */
+  readonly countPublicLinks: (projectId: string) => Promise<number>;
   /** Null when the project does not exist. A null principal reads the access. */
   readonly findEntry: (
     projectId: string,

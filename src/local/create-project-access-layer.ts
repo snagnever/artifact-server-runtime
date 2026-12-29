@@ -37,6 +37,8 @@ export function projectAccessStorage(
       stored("addProjectPerson", () => repository.addPerson(command)),
     changeAccess: (command) =>
       stored("changeProjectAccess", () => repository.changeAccess(command)),
+    countPublicLinks: (projectId) =>
+      stored("countProjectPublicLinks", () => repository.countPublicLinks(projectId)),
     findEntry: (projectId, principalId) =>
       stored("findProjectEntry", () => repository.findEntry(projectId, principalId)),
     listPeople: (projectId) =>

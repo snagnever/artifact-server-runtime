@@ -4,6 +4,8 @@ import {
   api,
   type DeploymentCapabilities,
   type Project,
+  type ProjectAccess,
+  type ProjectAccessSummary,
   type ProjectGitHistoryEstimate,
   type ProjectGitHistorySetting,
 } from "@/api/client";
@@ -22,46 +24,47 @@ import {Input} from "@/components/ui/input";
 import {Label} from "@/components/ui/label";
 import {type PlainMessage, t} from "@/language/language";
 import {errorText, formatBytes, formatTimestamp} from "@/lib/presentation";
+import {arrangeProjects} from "./project-list.ts";
+import {ClosedProjectMark, ProjectAccessChoice} from "./project-access-choice.tsx";
 import {projectSettingsHref} from "./review-routes.ts";
+import {ProjectAccessSection} from "./settings-project-access.tsx";
 
 function projectArtifactsHref(projectId: string): string {
   return `/review?project=${encodeURIComponent(projectId)}`;
 }
 
 interface ProjectSettingsSharedProps {
-  readonly canManage: boolean;
-  readonly gitHistory: DeploymentCapabilities["gitHistory"];
   readonly onProjectsChanged: () => Promise<readonly Project[]>;
   readonly projects: readonly Project[];
 }
 
 /**
- * List every project and provide the canonical project creation surface. Each
- * person who sees it can create a project; only a manager gets its settings.
+ * List the projects that the person enters, with the archived ones apart, and
+ * provide the canonical project creation surface.
  */
 export function SettingsProjects({
-  canManage,
   onProjectsChanged,
   projects,
-}: Omit<ProjectSettingsSharedProps, "gitHistory">) {
+}: ProjectSettingsSharedProps) {
   const [createOpen, setCreateOpen] = useState(false);
   const [name, setName] = useState("");
+  const [access, setAccess] = useState<ProjectAccess>("open");
+  const [search, setSearch] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<Error | null>(null);
-  const orderedProjects = [...projects].toSorted((left, right) => {
-    if (left.archivedAt === null && right.archivedAt !== null) return -1;
-    if (left.archivedAt !== null && right.archivedAt === null) return 1;
-    return left.name.localeCompare(right.name);
-  });
+  const {active, archived} = arrangeProjects(projects, search);
 
   const createProject = async (): Promise<void> => {
     if (pending || name.trim() === "") return;
     setPending(true);
     setError(null);
     try {
-      const created = await api.createProject(name.trim());
+      const created = await api.createProject(name.trim(), access);
       await onProjectsChanged();
-      window.location.assign(canManage ? projectSettingsHref(created.id) : projectArtifactsHref(created.id));
+      // A closed project next needs its people, and an open one its artifacts.
+      window.location.assign(created.access === "closed"
+        ? projectSettingsHref(created.id)
+        : projectArtifactsHref(created.id));
     } catch (caught) {
       setError(caught instanceof Error ? caught : new Error(t("Project creation failed.")));
     } finally {
@@ -79,16 +82,17 @@ export function SettingsProjects({
               if (!open && !pending) {
                 setError(null);
                 setName("");
+                setAccess("open");
               }
             }}
             open={createOpen}
           >
             <DialogTrigger render={<Button type="button" />}>{t("New project")}</DialogTrigger>
-            <DialogContent>
+            <DialogContent className="as-management-dialog">
               <DialogHeader>
                 <DialogTitle>{t("New project")}</DialogTitle>
                 <DialogDescription>
-                  {t("Create a place for related artifacts. Every installation member can use it.")}
+                  {t("Create a place for related artifacts.")}
                 </DialogDescription>
               </DialogHeader>
               {error === null ? null : (
@@ -105,6 +109,7 @@ export function SettingsProjects({
                   value={name}
                 />
               </div>
+              <ProjectAccessChoice disabled={pending} onChange={setAccess} value={access} />
               <DialogFooter>
                 <Button disabled={pending} onClick={() => setCreateOpen(false)} type="button" variant="outline">
                   {t("Cancel")}
@@ -116,72 +121,93 @@ export function SettingsProjects({
             </DialogContent>
           </Dialog>
         )}
-        description={canManage
-          ? t("Open a project’s artifacts, change its name, or archive it.")
-          : t("Open a project’s artifacts, or create a project.")}
+        description={t("A project keeps related artifacts together. It can be an area or one piece of work.")}
         title={t("Projects")}
       />
 
-      {orderedProjects.length === 0 ? (
+      {projects.length === 0 ? (
         <StatePanel
           description={t("Create a project to begin organizing artifacts in this installation.")}
           title={t("No projects")}
         />
       ) : (
-        <div className="as-settings-table as-projects-table">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b bg-muted/50 text-xs tracking-widest text-muted-foreground uppercase">
-              <tr>
-                <th className="px-4 py-3 font-semibold">{t("Project")}</th>
-                <th className="px-4 py-3 font-semibold">{t("State")}</th>
-                <th className="px-4 py-3 font-semibold">{t("Created")}</th>
-                <th className="px-4 py-3 text-right font-semibold">{t("Actions")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {orderedProjects.map((project) => (
-                <tr className="border-b last:border-b-0" key={project.id}>
-                  <td className="px-4 py-4">
-                    <a
-                      className="font-heading font-semibold hover:underline"
-                      href={canManage ? projectSettingsHref(project.id) : projectArtifactsHref(project.id)}
-                    >
-                      {project.name}
-                    </a>
-                    <code className="mt-1 block max-w-80 truncate font-mono text-xs text-muted-foreground" title={project.id}>
-                      {project.id}
-                    </code>
-                  </td>
-                  <td className="px-4 py-4">
-                    <StatusBadge tone={project.archivedAt === null ? "primary" : "neutral"}>
-                      {project.archivedAt === null ? t("Active") : t("Archived")}
-                    </StatusBadge>
-                  </td>
-                  <td className="px-4 py-4 text-muted-foreground"><span className="as-settings-table__label">{t("Created")}{" "}</span>
-                    {formatTimestamp(project.createdAt)}
-                  </td>
-                  <td className="px-4 py-4">
-                    <div className="flex justify-end gap-2">
-                      <ButtonLink
-                        href={projectArtifactsHref(project.id)}
-                        size="sm"
-                        variant="outline"
-                      >
-                        {t("Open artifacts")}
-                      </ButtonLink>
-                      {canManage ? (
-                        <ButtonLink href={projectSettingsHref(project.id)} size="sm">
-                          {t("Settings")}
-                        </ButtonLink>
-                      ) : null}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <>
+          <div className="as-member-search">
+            <Input
+              aria-label={t("Search projects")}
+              onChange={(event) => setSearch(event.currentTarget.value)}
+              placeholder={t("Search by name")}
+              type="search"
+              value={search}
+            />
+          </div>
+          {active.length === 0 && archived.length === 0 ? (
+            <StatePanel
+              action={(
+                <Button onClick={() => setSearch("")} type="button" variant="outline">{t("Clear search")}</Button>
+              )}
+              description={t("Try another name.")}
+              title={t("No matching projects")}
+            />
+          ) : null}
+          {active.length === 0 ? null : <ProjectTable label={t("Projects")} projects={active} />}
+          {archived.length === 0 ? null : (
+            <section aria-labelledby="archived-projects-heading" className="grid gap-3">
+              <h2 className="font-heading text-lg font-semibold" id="archived-projects-heading">
+                {t("Archived projects")}
+              </h2>
+              <ProjectTable label={t("Archived projects")} projects={archived} />
+            </section>
+          )}
+        </>
       )}
+    </div>
+  );
+}
+
+function ProjectTable({label, projects}: {
+  readonly label: string;
+  readonly projects: readonly Project[];
+}) {
+  return (
+    <div className="as-settings-table as-projects-table">
+      <table aria-label={label} className="w-full text-left text-sm">
+        <thead className="border-b bg-muted/50 text-xs tracking-widest text-muted-foreground uppercase">
+          <tr>
+            <th className="px-4 py-3 font-semibold">{t("Project")}</th>
+            <th className="px-4 py-3 font-semibold">{t("Who can enter")}</th>
+            <th className="px-4 py-3 font-semibold">{t("Created")}</th>
+            <th className="px-4 py-3 text-right font-semibold">{t("Actions")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {projects.map((project) => (
+            <tr className="border-b last:border-b-0" key={project.id}>
+              <td className="px-4 py-4">
+                <a className="font-heading font-semibold hover:underline" href={projectArtifactsHref(project.id)}>
+                  {project.name}
+                </a>
+                <ClosedProjectMark project={project} />
+              </td>
+              <td className="px-4 py-4">
+                {project.access === "open" ? t("Each member") : t("People in its list")}
+              </td>
+              <td className="px-4 py-4 text-muted-foreground">
+                <span className="as-settings-table__label">{t("Created")}{" "}</span>
+                {formatTimestamp(project.createdAt)}
+              </td>
+              <td className="px-4 py-4">
+                <div className="flex justify-end gap-2">
+                  <ButtonLink href={projectArtifactsHref(project.id)} size="sm" variant="outline">
+                    {t("Open artifacts")}
+                  </ButtonLink>
+                  <ButtonLink href={projectSettingsHref(project.id)} size="sm" variant="ghost">{t("Settings")}</ButtonLink>
+                </div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
@@ -202,16 +228,25 @@ const providerNotices = {
   disabled: "Git history is currently disabled for this deployment.",
   "migration-required": "Git history is currently migration required for this deployment.",
   misconfigured: "Git history is currently misconfigured for this deployment.",
-} as const satisfies Record<ProjectSettingsSharedProps["gitHistory"]["providerState"], PlainMessage>;
+} as const satisfies Record<DeploymentCapabilities["gitHistory"]["providerState"], PlainMessage>;
 
-/** Manage one project's identity, lifecycle, and optional Git history. */
+/**
+ * Manage one project. Each person in it changes its name and adds people. The
+ * server says who also opens, closes, and archives it.
+ */
 export function SettingsProject({
-  canManage,
+  canManageGitHistory,
   gitHistory,
   onProjectsChanged,
   projectId,
   projects,
-}: ProjectSettingsSharedProps & {readonly projectId: string}) {
+  viewerId,
+}: ProjectSettingsSharedProps & {
+  readonly canManageGitHistory: boolean;
+  readonly gitHistory: DeploymentCapabilities["gitHistory"];
+  readonly projectId: string;
+  readonly viewerId: string;
+}) {
   const project = projects.find((candidate) => candidate.id === projectId) ?? null;
   const [name, setName] = useState(project?.name ?? "");
   const [archiveOpen, setArchiveOpen] = useState(false);
@@ -219,13 +254,35 @@ export function SettingsProject({
   const [error, setError] = useState<Error | null>(null);
   const [gitSetting, setGitSetting] = useState<ProjectGitHistorySetting | null>(null);
   const [gitEstimate, setGitEstimate] = useState<ProjectGitHistoryEstimate | null>(null);
+  const [summary, setSummary] = useState<ProjectAccessSummary | null>(null);
+  const found = project !== null;
 
   useEffect(() => {
     setName(project?.name ?? "");
   }, [project?.name]);
 
   useEffect(() => {
-    if (project === null || gitHistory.provider === null) {
+    if (!found) return undefined;
+    let current = true;
+    void (async (): Promise<void> => {
+      try {
+        const loaded = await api.projectAccess(projectId);
+        if (current) setSummary(loaded);
+      } catch (caught) {
+        if (current) {
+          setError(caught instanceof Error
+            ? caught
+            : new Error(t("The access of this project could not be loaded.")));
+        }
+      }
+    })();
+    return () => {
+      current = false;
+    };
+  }, [found, projectId]);
+
+  useEffect(() => {
+    if (project === null || !canManageGitHistory || gitHistory.provider === null) {
       setGitSetting(null);
       return undefined;
     }
@@ -245,7 +302,7 @@ export function SettingsProject({
     return () => {
       current = false;
     };
-  }, [gitHistory.provider, project]);
+  }, [canManageGitHistory, gitHistory.provider, project]);
 
   if (project === null) {
     return (
@@ -261,6 +318,15 @@ export function SettingsProject({
     );
   }
 
+  const accessChanged = async (): Promise<void> => {
+    const remaining = await onProjectsChanged();
+    if (!remaining.some(({id}) => id === project.id)) {
+      // The person left, and the project does not exist for them any more.
+      window.location.assign("/review/settings/projects");
+      return;
+    }
+    setSummary(await api.projectAccess(project.id));
+  };
   const rename = async (): Promise<void> => {
     if (pending || name.trim() === "") return;
     setPending(true);
@@ -327,7 +393,7 @@ export function SettingsProject({
           </ButtonLink>
         )}
         description={project.archivedAt === null
-          ? t("Manage this project's name, lifecycle, and optional history.")
+          ? t("Change the name of this project and who can enter it.")
           : t("This project is archived. Existing artifacts and immutable versions remain readable.")}
         title={project.name}
       />
@@ -342,14 +408,14 @@ export function SettingsProject({
           <Label htmlFor="settings-rename-project">{t("Project name")}</Label>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <Input
-              disabled={!canManage || pending}
+              disabled={pending}
               id="settings-rename-project"
               maxLength={120}
               onChange={(event) => setName(event.currentTarget.value)}
               value={name}
             />
             <Button
-              disabled={!canManage || pending || name.trim() === "" || name.trim() === project.name}
+              disabled={pending || name.trim() === "" || name.trim() === project.name}
               onClick={() => void rename()}
               type="button"
             >
@@ -365,7 +431,17 @@ export function SettingsProject({
         </dl>
       </section>
 
-      {gitHistory.provider === null ? null : (
+      {summary === null ? null : (
+        <ProjectAccessSection
+          deletesGitCopies={gitHistory.provider !== null}
+          onChanged={accessChanged}
+          project={project}
+          summary={summary}
+          viewerId={viewerId}
+        />
+      )}
+
+      {gitHistory.provider === null || !canManageGitHistory ? null : (
         <section className="grid gap-5 border p-5 sm:p-6" aria-labelledby="project-git-heading">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
@@ -380,9 +456,9 @@ export function SettingsProject({
           </div>
           <div>
             <Button
-              disabled={!canManage
-                || pending
+              disabled={pending
                 || gitSetting === null
+                || project.access === "closed"
                 || (!gitSetting.enabled && gitHistory.providerState !== "available")}
               onClick={() => void (gitSetting?.enabled === true
                 ? changeGitHistory(false)
@@ -394,6 +470,9 @@ export function SettingsProject({
                 ? t("Working…")
                 : gitSetting?.enabled === true ? t("Disable Git history") : t("Enable Git history")}
             </Button>
+            {project.access === "open" ? null : (
+              <p className="mt-2 text-sm text-muted-foreground">{t("Git history is off in a closed project.")}</p>
+            )}
             {gitHistory.providerState === "available" ? null : (
               <p className="mt-2 text-sm text-muted-foreground">
                 {t(providerNotices[gitHistory.providerState])}
@@ -403,16 +482,16 @@ export function SettingsProject({
         </section>
       )}
 
-      <section className="grid gap-5 border border-destructive/40 p-5 sm:p-6" aria-labelledby="project-lifecycle-heading">
-        <div>
-          <h2 className="font-heading text-lg font-semibold" id="project-lifecycle-heading">{t("Project lifecycle")}</h2>
-          <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
-            {project.archivedAt === null
-              ? t("Archiving stops new artifacts and versions. Existing reads, links, and immutable history remain.")
-              : t("Unarchive this project to accept new artifacts and versions again.")}
-          </p>
-        </div>
-        {canManage ? (
+      {summary?.manages === true ? (
+        <section className="grid gap-5 border border-destructive/40 p-5 sm:p-6" aria-labelledby="project-lifecycle-heading">
+          <div>
+            <h2 className="font-heading text-lg font-semibold" id="project-lifecycle-heading">{t("Project lifecycle")}</h2>
+            <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
+              {project.archivedAt === null
+                ? t("Archiving stops new artifacts and versions. Existing reads, links, and immutable history remain.")
+                : t("Unarchive this project to accept new artifacts and versions again.")}
+            </p>
+          </div>
           <Dialog onOpenChange={setArchiveOpen} open={archiveOpen}>
             <DialogTrigger
               render={(
@@ -425,7 +504,7 @@ export function SettingsProject({
             >
               {project.archivedAt === null ? t("Archive project") : t("Unarchive project")}
             </DialogTrigger>
-            <DialogContent>
+            <DialogContent className="as-management-dialog">
               <DialogHeader>
                 <DialogTitle>{project.archivedAt === null ? t("Archive project?") : t("Unarchive project?")}</DialogTitle>
                 <DialogDescription>
@@ -441,11 +520,11 @@ export function SettingsProject({
               </DialogFooter>
             </DialogContent>
           </Dialog>
-        ) : null}
-      </section>
+        </section>
+      ) : null}
 
       <Dialog onOpenChange={(open) => { if (!open) setGitEstimate(null); }} open={gitEstimate !== null}>
-        <DialogContent>
+        <DialogContent className="as-management-dialog">
           <DialogHeader>
             <DialogTitle>{t("Enable Git history?")}</DialogTitle>
             <DialogDescription>

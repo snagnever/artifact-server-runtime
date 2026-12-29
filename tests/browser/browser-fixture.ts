@@ -1,8 +1,10 @@
 import {expect, type Browser, type BrowserContext, type Locator, type Page} from "@playwright/test";
+import {z} from "zod";
 
 import {defaultDocumentLimits, type DocumentLimits} from "../../src/core/artifact-data.js";
 import type {Clock} from "../../src/core/ports.js";
 import {SystemClock} from "../../src/core/system.js";
+import {signInAdministrator} from "../support/agent-dispatch.js";
 import {insertMemberSession} from "../support/member-session.js";
 import {
   createTestInstallation,
@@ -11,6 +13,8 @@ import {
   type RunningTestServer,
   type TestInstallation,
 } from "../support/runtime-harness.js";
+
+const memberEnvelopeSchema = z.object({member: z.object({id: z.string()})});
 
 /** One browser test's own installation, server, and signed-in page. */
 export interface BrowserFixture {
@@ -67,6 +71,29 @@ export async function signInMember(
     {...cookie, httpOnly: true, name: "artifact_session", value: session},
     {...cookie, httpOnly: false, name: "artifact_csrf", value: csrf},
   ]);
+}
+
+/** Admit one person as the local owner does, and answer their member ID. */
+export async function admitMember(
+  {installation, server}: BrowserFixture,
+  displayName: string,
+  role: "administrator" | "member",
+): Promise<string> {
+  const cookies = await signInAdministrator(server, installation);
+  const response = await fetch(`${server.baseUrl}/api/v1/members`, {
+    body: JSON.stringify({displayName, email: `${displayName.toLowerCase()}@example.test`, role}),
+    headers: {
+      "Content-Type": "application/json",
+      Cookie: cookies.header,
+      Origin: server.baseUrl,
+      "Sec-Fetch-Mode": "cors",
+      "Sec-Fetch-Site": "same-origin",
+      "X-CSRF-Token": cookies.csrf,
+    },
+    method: "POST",
+  });
+  expect(response.status).toBe(201);
+  return memberEnvelopeSchema.parse(await response.json()).member.id;
 }
 
 /** The list that fills the window when no artifact is open. */

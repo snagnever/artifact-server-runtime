@@ -1,6 +1,6 @@
 # 0062: Workspaces, three roles, and closed projects
 
-**Status:** Accepted for specification. The three roles (ROL-001 and ROL-002) and closed projects on the server (PRJ-005 through PRJ-008) are implemented. The other parts are not.
+**Status:** Accepted for specification. The three roles (ROL-001 and ROL-002) and closed projects (PRJ-005 through PRJ-010) are implemented. The other parts are not.
 **Date:** December 29, 2026
 
 Adds ROL-001 and ROL-002, PRJ-005 through PRJ-010, and WSP-001 through WSP-008. Amends
