@@ -140,7 +140,9 @@ test.describe("Files and panels of a page", () => {
     await expect(share).toBeVisible();
     await closeShare();
     await click("Open comments");
-    await expect(page.getByRole("heading", {name: "Comments"})).toBeVisible();
+    // The comments give the page its frame again.
+    await expect(controls).toHaveCount(0);
+    await expect(page.getByRole("tab", {name: /Comments/u})).toHaveAttribute("aria-selected", "true");
   });
 
   test("RTM-015-F: no file is saved without a confirmation, a name has no path, a large file is refused, and the person can show the Review buttons again", async () => {

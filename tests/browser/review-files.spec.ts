@@ -89,7 +89,7 @@ test("PRV-004-B PRV-004-F: keyboard file search distinguishes 500 nested paths a
     const url = new URL(currentReviewLink(release));
     url.searchParams.delete("view");
     await page.goto(url.href);
-    await page.getByRole("tab", {name: "Files"}).click();
+    await page.getByRole("tab", {name: "Details"}).click();
     const search = page.getByRole("searchbox", {name: "Search file paths"});
     const results = page.getByRole("list", {name: "Version files"});
     const selected = page.getByRole("region", {name: "Selected file"});

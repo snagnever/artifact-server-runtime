@@ -76,9 +76,9 @@ test.describe("DRF-001 draft durability", () => {
       await page.waitForTimeout(mirrorSettle);
 
       // In-app version switch and back: the drafts never left.
-      await page.getByRole("tab", {name: /History/u}).click();
+      await page.getByRole("tab", {name: "Details"}).click();
       await page.getByRole("button", {name: /Version 1/u}).click();
-      await page.getByRole("tab", {name: /History/u}).click();
+      await page.getByRole("tab", {name: "Details"}).click();
       await page.getByRole("button", {name: /Version 2/u}).click();
       await page.getByRole("tab", {name: "Comments"}).click();
       await expect(page.getByLabel("Add a comment")).toHaveValue(newText);

@@ -55,6 +55,24 @@ export async function localLogin(
   }
 }
 
+/** The list that fills the window when no artifact is open. */
+export function libraryOf(page: Page): Locator {
+  return page.getByRole("region", {name: "Artifact catalog"});
+}
+
+/** Open an artifact of the library, and show the list and the comments around it. */
+export async function openInFrame(page: Page, name: RegExp | string): Promise<void> {
+  await libraryOf(page).getByRole("button", {name}).first().click();
+  await showFrame(page);
+}
+
+/** Give the page in full screen its frame. */
+export async function showFrame(page: Page): Promise<void> {
+  await page.getByRole("toolbar", {name: "Artifact viewer controls"})
+    .getByRole("button", {name: /^Comments/u}).click();
+  await expect(page.getByRole("complementary", {name: "Artifact inspector"})).toBeVisible();
+}
+
 /** Select an item in the More menu of the full-screen view. */
 export async function chooseInMore(page: Page, name: string): Promise<void> {
   await page.getByRole("toolbar", {name: "Artifact viewer controls"})

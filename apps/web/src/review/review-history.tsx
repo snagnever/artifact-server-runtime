@@ -35,7 +35,7 @@ export function VersionsInspector({
   readonly versions: readonly VersionListItem[];
 }) {
   return (
-    <InspectorSection count={versions.length} title={t("Saved versions")}>
+    <InspectorSection anchor="history" count={versions.length} title={t("History")}>
       <ol className="as-version-list">
         {versions.map(({links, version}) => (
           <li key={version.id}>

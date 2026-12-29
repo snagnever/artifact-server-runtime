@@ -10,11 +10,12 @@ import {
   useSyncExternalStore,
 } from "react";
 import {
-  ChevronDownIcon,
+  DatabaseIcon,
   ExternalLinkIcon,
   EyeOffIcon,
   FileTextIcon,
   HistoryIcon,
+  InfoIcon,
   LayoutGridIcon,
   LinkIcon,
   MaximizeIcon,
@@ -28,7 +29,7 @@ import {
   ShieldCheckIcon,
   XIcon,
 } from "lucide-react";
-import {Icon} from "@/components/icon";
+import {Icon, type IconDrawing} from "@/components/icon";
 
 import {setDraftPrincipal} from "@/components/comments/comment-drafts";
 import {useCommentPoll} from "@/components/comments/comment-poll";
@@ -42,12 +43,11 @@ import {
   type ReviewMode,
   type Session,
 } from "@/api/client";
-import {currentLocale, plural, type PlainMessage, t} from "@/language/language";
+import {plural, type PlainMessage, t} from "@/language/language";
 import {useLanguage} from "@/language/use-language";
-import {accessSettingLabel, errorText, formatTimestamp} from "@/lib/presentation";
+import {errorText} from "@/lib/presentation";
 import {scrollReader} from "@/review-frame/page-scroll";
 import {fragmentSchema} from "@/review-frame/protocol";
-import {AdvancedSection} from "./advanced-section.tsx";
 import {CatalogBrowser, InlineState} from "./review-catalog.tsx";
 import {useArtifactCatalog} from "./use-artifact-catalog.ts";
 import {ArtifactMark} from "./artifact-mark.tsx";
@@ -77,13 +77,16 @@ import {FilesInspector, reviewDownload, ReviewDownloadControl} from "./review-fi
 import {DetailsInspector} from "./review-details.tsx";
 import {ActivityInspector, VersionsInspector, type VersionListItem} from "./review-history.tsx";
 import {ReviewHint, ReviewHintProvider} from "./review-hint.tsx";
-import {AccessIcon} from "./review-icons.tsx";
+import {AccessMark} from "./review-icons.tsx";
+import {type DetailsAnchor, focusDetailsAnchor} from "./inspector-section.tsx";
+import {DataInspector, useStoredData} from "./stored-data.tsx";
 import {ReviewMoreItem, ReviewMoreMenu} from "./review-more-menu.tsx";
 import {ReviewShareControl, type ShareRequest} from "./review-share.tsx";
 import type {PageSelection} from "./review-document-frame.tsx";
 import type {PagePanel} from "@/page-runtime/protocol";
 import {anchorOfTarget, proposedAnchor} from "./page-comments.ts";
 import {useSelectionEditor} from "./review-selection.tsx";
+import {ReviewLibraryScreen} from "./review-library-screen.tsx";
 import {ReviewKeyboardShortcuts, SingleKeyShortcuts, useReviewShortcuts} from "./review-shortcuts.tsx";
 import {isInstalledWindow, useApplicationWindow} from "./use-application-window.ts";
 import {useHiddenPanelButtons, usePageActions} from "./use-page-actions.ts";
@@ -94,12 +97,12 @@ import {useBarOnScroll} from "./use-bar-on-scroll.ts";
 import {phoneScreen, useReviewPanels} from "./use-review-panels.ts";
 import {useReviewResizablePanel} from "./use-review-resizable-panel.ts";
 import {resolveArtifactEntry} from "./artifact-entry.ts";
-import {ThemeChoiceField, ThemeToggle} from "./review-theme-choice.tsx";
+import {ThemeChoiceField} from "./review-theme-choice.tsx";
 import {useReviewTheme} from "./review-theme.ts";
 import {VersionNotice} from "./version-notice.tsx";
 import {useWebmcp, type WebmcpBindings} from "./webmcp.tsx";
 
-type InspectorTab = "comments" | "details" | "files" | "history";
+type InspectorTab = "comments" | "data" | "details";
 const wideScreen = window.matchMedia("(min-width: 1360px)");
 
 function subscribeToWidth(update: () => void): () => void {
@@ -499,9 +502,9 @@ function ArtifactReview({
   );
   const targeting = editor.active !== null && inspectorTab === "comments";
   const {
-    catalog: catalogPanelRef, catalogOpen, drawersMove, inspector: inspectorPanelRef, inspectorOpen,
+    catalog: catalogPanelRef, catalogOpen, desktop, drawersMove, inspector: inspectorPanelRef, inspectorOpen,
     leaving, overlay, phone, preview: previewPanelRef, setCatalogOpen, setInspectorOpen,
-  } = useReviewPanels({startInCatalog: initialLocation.artifactId === null, focusMode, targeting});
+  } = useReviewPanels({focusMode, targeting});
   const commentsInspectorRef = useRef<ReviewCommentsInspectorHandle>(null);
   const wide = useSyncExternalStore(subscribeToWidth, () => wideScreen.matches);
   const catalogResize = useReviewResizablePanel({
@@ -515,10 +518,10 @@ function ArtifactReview({
     storageKey: "artifact-review-catalog-width",
   });
   const inspectorResize = useReviewResizablePanel({
-    defaultWidth: wide ? 352 : 340,
+    defaultWidth: 320,
     maxWidth: inspectorMaximumWidth,
     minWidth: inspectorMinimumWidth,
-    onClick: () => setInspectorOpen(false),
+    onClick: () => closeInspector(),
     onSnapClose: () => setInspectorOpen(false),
     onSnapOpen: () => setInspectorOpen(true),
     side: "right",
@@ -529,8 +532,24 @@ function ArtifactReview({
     setSelectedVersionId(versionId);
     setSelectedPath(null);
   }, []);
+  // No open artifact means the library. An installed artifact has no library.
+  const inLibrary = selectedArtifactId === null && !inApplication;
+  const lastOpenedId = useRef(selectedArtifactId);
+  const libraryRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (selectedArtifactId !== null) lastOpenedId.current = selectedArtifactId;
+  }, [selectedArtifactId]);
+  const wasInLibrary = useRef(inLibrary);
+  useEffect(() => {
+    if (wasInLibrary.current === inLibrary) return;
+    wasInLibrary.current = inLibrary;
+    const place = inLibrary
+      ? libraryRef.current?.querySelector<HTMLElement>('[data-result][aria-current="true"]')
+      : previewPanelRef.current;
+    place?.focus({preventScroll: true});
+  }, [inLibrary, previewPanelRef]);
   const catalog = useArtifactCatalog(
-    projectId, details, setSelectedArtifactId, catalogOpen && !focusMode,
+    projectId, details, inLibrary || (catalogOpen && !focusMode),
   );
   const {changeProject: changeCatalogProject, items: catalogItems} = catalog;
   const comments = useReviewComments({
@@ -774,6 +793,10 @@ function ArtifactReview({
   // Keep these entries local to browser history so copying a link still opens
   // the document. Returning to an unchanged URL must not reset the page mode.
   const openFocusComments = (): void => {
+    if (desktop && !inApplication) {
+      openPanelBesidePage("comments");
+      return;
+    }
     if (phoneScreen.matches && !focusCommentsOpen && window.history.state !== "review-comments") {
       sheetLocation.current = documentAddress();
       window.history.pushState("review-comments", "");
@@ -905,11 +928,13 @@ function ArtifactReview({
     setSelectedPath(null);
   }, []);
   /**
-   * Show an artifact of the catalog. The panels stay around it, but the catalog
-   * of a phone covers the page, so there the artifact opens in full screen.
+   * Show an artifact of a list. From the library, and from the catalog of a
+   * phone, it fills the window. The panels stay around it when the person
+   * chooses it in the catalog beside the page.
    */
   const openArtifact = useCallback((artifactId: string, versionId?: string): void => {
-    const fullScreen = phoneScreen.matches;
+    openedForSelection.current = false;
+    const fullScreen = inLibrary || phoneScreen.matches;
     const href = reviewHref({
       artifactId,
       mode: modeOverride,
@@ -918,25 +943,27 @@ function ArtifactReview({
       versionId: null,
       view: fullScreen ? "focus" : null,
     });
-    if (fullScreen) window.history.replaceState("review-catalog", "");
+    if (fullScreen && !inLibrary) window.history.replaceState("review-catalog", "");
     // A second click on the open artifact must not add a step to Back.
     if (new URL(href, window.location.origin).href !== documentAddress()) {
       window.history.pushState(null, "", href);
     }
     selectArtifact(artifactId, versionId);
     if (!fullScreen) return;
-    setCatalogOpen(false);
+    if (phoneScreen.matches) setCatalogOpen(false);
     setFocusCommentsOpen(false);
     setFocusControlsCollapsed(false);
     setFocusMode(true);
     previewPanelRef.current?.focus({preventScroll: true});
-  }, [modeOverride, previewPanelRef, projectId, selectArtifact, setCatalogOpen]);
+  }, [inLibrary, modeOverride, previewPanelRef, projectId, selectArtifact, setCatalogOpen]);
   const selectProject = (nextProjectId: string): void => {
     if (nextProjectId !== projectId) {
       changeCatalogProject();
       setSelectedArtifactId(null);
       setSelectedVersionId(null);
       setSelectedPath(null);
+      setFocusMode(false);
+      lastOpenedId.current = null;
     }
     setProjectId(nextProjectId);
   };
@@ -1087,7 +1114,11 @@ function ArtifactReview({
     editor.receive(selection);
     if (editor.isPending()) return;
     if (selection === null) {
-      if (openedForSelection.current) closeFocusComments();
+      if (openedForSelection.current) {
+        // The frame opened only for this comment, so the page fills the window again.
+        if (focusMode) closeFocusComments();
+        else enterFocusMode();
+      }
       openedForSelection.current = false;
       return;
     }
@@ -1134,6 +1165,13 @@ function ArtifactReview({
   const hiddenButtons = useHiddenPanelButtons(
     selectedArtifactId, pageData.runtime, previewKind === "html",
   );
+  const storedData = useStoredData({
+    artifactId: selectedArtifactId, projectId, session: pageData,
+    shown: focusMode || !inspectorOpen ? null : inspectorTab,
+  });
+  // The open tab stays after a person deletes the last record in its table.
+  const hasData = storedData.error !== null || (storedData.stored !== null
+    && (inspectorTab === "data" || storedData.stored.collections.length > 0));
   const {comments: commentsHidden, people: peopleHidden, share: shareHidden} = hiddenButtons;
   // The number agrees with the Comments tab, which a page can hide.
   const inspectorBadge = commentsHidden ? 0 : openCommentCount;
@@ -1141,6 +1179,10 @@ function ArtifactReview({
     // The panel must not open on a tab that has no button.
     if (commentsHidden) setInspectorTab((tab) => tab === "comments" ? "details" : tab);
   }, [commentsHidden]);
+  useEffect(() => {
+    // The next artifact can have no data, and its panel has no Data tab.
+    if (!hasData) setInspectorTab((tab) => tab === "data" ? "details" : tab);
+  }, [hasData]);
   const showButtons = commentsHidden || peopleHidden || shareHidden ? (
     <button className="as-button" onClick={hiddenButtons.showAgain} type="button">
       {t("Show Review buttons")}
@@ -1293,6 +1335,7 @@ function ArtifactReview({
       setSelectedArtifactId(null);
       setSelectedVersionId(null);
       setSelectedPath(null);
+      setFocusMode(false);
       setDetails(null);
       setVersions([]);
       return true;
@@ -1337,13 +1380,30 @@ function ArtifactReview({
     addressVersionId, fragment, inApplication, modeOverride, projectId, selectedArtifactId, selectedPath,
     setCatalogOpen,
   ]);
-  const viewFiles = (): void => {
+  /** Give the page a frame and put a panel beside it. */
+  const openPanelBesidePage = (tab: InspectorTab, anchor?: DetailsAnchor): void => {
     if (focusMode) exitFocusMode();
     if (inApplication) return;
     if (phoneScreen.matches) setCatalogOpen(false);
-    setInspectorTab("files");
+    setInspectorTab(tab);
     setInspectorOpen(true);
+    window.requestAnimationFrame(() => {
+      if (anchor !== undefined) {
+        focusDetailsAnchor(inspectorPanelRef.current, anchor);
+        return;
+      }
+      inspectorPanelRef.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+        ?.focus({preventScroll: true});
+    });
   };
+  const closeInspector = (): void => {
+    setInspectorOpen(false);
+    window.requestAnimationFrame(() => {
+      if (desktop) previewPanelRef.current?.querySelector<HTMLElement>('[data-open-panel="inspector"]')?.focus({preventScroll: true});
+    });
+  };
+  const viewFiles = (): void => openPanelBesidePage("details", "files");
+  const viewHistory = (): void => openPanelBesidePage("details", "history");
   const closeFocusComments = useCallback((): void => {
     openedForSelection.current = false;
     if (window.history.state === "review-comments" && sheetLocation.current === documentAddress()) {
@@ -1368,9 +1428,11 @@ function ArtifactReview({
         break;
       case "search":
         if (inApplication) break;
-        if (focusMode) exitFocusMode();
-        if (overlay === "inspector") setInspectorOpen(false);
-        setCatalogOpen(true);
+        if (!inLibrary) {
+          if (focusMode) exitFocusMode();
+          if (overlay === "inspector") setInspectorOpen(false);
+          setCatalogOpen(true);
+        }
         window.requestAnimationFrame(() => catalog.searchInput.current?.focus());
         break;
       case "comment":
@@ -1386,15 +1448,25 @@ function ArtifactReview({
         else if (selectedVersion !== null) enterFocusMode();
         break;
       case "inspector":
-        if (!focusMode) setInspectorOpen(!inspectorOpen);
+        if (inLibrary) break;
+        if (!focusMode) {
+          if (inspectorOpen) closeInspector();
+          else setInspectorOpen(true);
+        }
         else if (focusCommentsOpen) closeFocusComments();
         else openFocusComments();
         break;
       case "catalog":
-        if (!focusMode) setCatalogOpen(!catalogOpen);
+        if (!focusMode && !inLibrary) setCatalogOpen(!catalogOpen);
         break;
       case "previous":
       case "next": {
+        if (inLibrary) {
+          const rows = [...libraryRef.current?.querySelectorAll<HTMLElement>("[data-result]") ?? []];
+          const shown = rows.findIndex((row) => row.getAttribute("aria-current") === "true");
+          rows[shown + (command === "next" ? 1 : -1)]?.focus();
+          break;
+        }
         if (inApplication || overlay === "inspector" || focusCommentsOpen || filteredOut) break;
         const next = catalogItems[selectedIndex + (command === "next" ? 1 : -1)];
         if (next !== undefined) selectArtifact(next.artifact.id, next.artifact.currentVersionId);
@@ -1431,9 +1503,18 @@ function ArtifactReview({
       </span>
     </>
   ) : null;
-  const showAllArtifacts = (): void => {
-    exitFocusMode();
-    setCatalogOpen(true);
+  const projectHref = `/review?${new URLSearchParams({project: projectId}).toString()}`;
+  /** Show the library, without a reload of the application. */
+  const showLibrary = (): void => {
+    openedForSelection.current = false;
+    if (selectedArtifactId !== null) window.history.pushState(null, "", projectHref);
+    setSelectedArtifactId(null);
+    setSelectedVersionId(null);
+    setSelectedPath(null);
+    setDetailError(null);
+    setCatalogOpen(false);
+    setFocusCommentsOpen(false);
+    setFocusMode(false);
   };
   const commentsAction = focusCommentsOpen ? t("Hide comments") : t("Show comments");
   const hideFocusControls = (event: ReactMouseEvent<HTMLButtonElement>): void => {
@@ -1478,8 +1559,6 @@ function ArtifactReview({
     window.addEventListener("keydown", revealFocusControls);
     return () => window.removeEventListener("keydown", revealFocusControls);
   }, [focusMode, showBarAgain]);
-  const projectHref = `/review?${new URLSearchParams({project: projectId}).toString()}`;
-  /** Show the list with no open artifact, without a reload of the application. */
   const returnHome = (event: ReactMouseEvent<HTMLAnchorElement>): void => {
     if (
       event.button !== 0
@@ -1491,13 +1570,58 @@ function ArtifactReview({
       return;
     }
     event.preventDefault();
-    if (selectedArtifactId !== null) window.history.pushState(null, "", projectHref);
-    setSelectedArtifactId(null);
-    setSelectedVersionId(null);
-    setSelectedPath(null);
-    setDetailError(null);
+    showLibrary();
   };
-
+  const brandMark = (
+    <a
+      aria-label="Artifact Lib"
+      className="as-catalog__brand"
+      href={projectHref}
+      onClick={returnHome}
+      title={t("All artifacts")}
+    >
+      <ArtifactMark className="as-catalog__brand-mark" />
+    </a>
+  );
+  const brand = (
+    <div className="as-catalog__context">
+      {brandMark}
+      {projects.length === 1 ? (
+        <strong className="as-catalog__title">Artifact Lib</strong>
+      ) : (
+        <ReviewProjectPicker
+          canCreate={canManageProjects}
+          onCreate={onCreateProject}
+          onSelect={selectProject}
+          projects={projects}
+          selectedProjectId={projectId}
+        />
+      )}
+    </div>
+  );
+  const settingsLink = (
+    <a
+      aria-label={t("Open settings")}
+      className="as-icon-button"
+      href="/review/settings"
+      title={t("Open settings")}
+    >
+      <Icon icon={SettingsIcon} />
+    </a>
+  );
+  const isCurrent = selectedVersionId === currentVersionId;
+  const otherFile = activePath !== null && selectedVersion !== null && activePath !== selectedVersion.manifest.entryPath;
+  const library = (
+    <ReviewLibraryScreen
+      actions={settingsLink}
+      brand={brand}
+      catalog={catalog}
+      key={projectId}
+      lastOpenedId={lastOpenedId.current}
+      onOpen={openArtifact}
+      screenRef={libraryRef}
+    />
+  );
   const workspace = (
     <div
       className="as-app"
@@ -1533,28 +1657,7 @@ function ArtifactReview({
           side="left"
         >
           <header className="as-pane-header as-catalog__header">
-            <div className="as-catalog__context">
-              <a
-                aria-label="Artifact Lib"
-                className="as-catalog__brand"
-                href={projectHref}
-                onClick={returnHome}
-                title={t("All artifacts")}
-              >
-                <ArtifactMark className="as-catalog__brand-mark" />
-              </a>
-              {projects.length === 1 ? (
-                <strong className="as-catalog__title">Artifact Lib</strong>
-              ) : (
-                <ReviewProjectPicker
-                  canCreate={canManageProjects}
-                  onCreate={onCreateProject}
-                  onSelect={selectProject}
-                  projects={projects}
-                  selectedProjectId={projectId}
-                />
-              )}
-            </div>
+            {brand}
             <div className="as-catalog__header-actions">
               <IconButton
                 keyShortcuts="["
@@ -1568,18 +1671,10 @@ function ArtifactReview({
           </header>
 
           <CatalogBrowser
-            actions={(
-              <a
-                aria-label={t("Open settings")}
-                className="as-icon-button"
-                href="/review/settings"
-                title={t("Open settings")}
-              >
-                <Icon icon={SettingsIcon} />
-              </a>
-            )}
+            actions={settingsLink}
             catalog={catalog}
             details={details}
+            layout="panel"
             onReveal={() => {
               if (phoneScreen.matches) setCatalogOpen(false);
               previewPanelRef.current?.focus({preventScroll: true});
@@ -1611,7 +1706,7 @@ function ArtifactReview({
                   href={inApplication ? null : projectHref}
                   menuMarkRef={focusMenuMarkRef}
                   menuOpen={focusOptionsOpen}
-                  onSelect={showAllArtifacts}
+                  onSelect={showLibrary}
                 />
                 <div
                   aria-hidden={barHidden}
@@ -1620,6 +1715,10 @@ function ArtifactReview({
                   inert={barHidden}
                   role="toolbar"
                 >
+                  <div className="as-focus-controls__identity">
+                    <strong title={titleArtifactName ?? undefined}>{titleArtifactName}</strong>
+                    {details === null ? null : <AccessMark access={details.artifact.accessSetting} />}
+                  </div>
                   <div className="as-focus-controls__comment">
                     {addComment("as-button as-focus-controls__button as-focus-controls__mode")}
                     {commentsHidden && !focusCommentsOpen ? null : (
@@ -1648,7 +1747,6 @@ function ArtifactReview({
                     request={shareRequest}
                     triggerClassName="as-button as-focus-controls__button as-focus-controls__share"
                   />
-                  <ThemeToggle className="as-button as-focus-controls__icon as-focus-controls__theme" />
                   <ReviewMoreMenu
                     mark={<FocusMenuMark markRef={focusMenuMarkRef} />}
                     onOpenChange={setFocusOptionsOpen}
@@ -1681,19 +1779,17 @@ function ArtifactReview({
                       <>
                         <ReviewMoreItem
                           icon={HistoryIcon}
-                          onSelect={() => {
-                            exitFocusMode();
-                            setCatalogOpen(false);
-                            setInspectorOpen(true);
-                            setInspectorTab("history");
-                          }}
+                          onSelect={viewHistory}
                         >
                           {t("Version history")}
+                        </ReviewMoreItem>
+                        <ReviewMoreItem icon={InfoIcon} onSelect={() => openPanelBesidePage("details")}>
+                          {t("Details")}
                         </ReviewMoreItem>
                         <ReviewMoreItem
                           icon={LayoutGridIcon}
                           keyShortcuts={shortcuts.enabled ? "F" : undefined}
-                          onSelect={showAllArtifacts}
+                          onSelect={showLibrary}
                         >
                           {t("All artifacts")}
                         </ReviewMoreItem>
@@ -1761,6 +1857,7 @@ function ArtifactReview({
           ) : null}
           <header className="as-pane-header as-preview-header">
             <div className="as-preview-header__identity">
+              {catalogOpen ? null : brandMark}
               {!catalogOpen ? (
                 <IconButton
                   keyShortcuts="["
@@ -1776,43 +1873,27 @@ function ArtifactReview({
                 </IconButton>
               ) : null}
               <div className="as-preview-header__text">
-                <h1 title={details?.artifact.name}>{details?.artifact.name ?? selectedItem?.artifact.name ?? "Artifact Lib"}</h1>
-                {selectedVersion !== null && details !== null ? (
+                <div className="as-preview-header__name">
+                  <h1 title={details?.artifact.name}>{details?.artifact.name ?? selectedItem?.artifact.name ?? "Artifact Lib"}</h1>
+                  {details === null ? null : <AccessMark access={details.artifact.accessSetting} />}
+                </div>
+                {/* The current version needs no words. Another version or file does. */}
+                {selectedVersion === null || (isCurrent && !otherFile) ? null : (
                   <div className="as-preview-header__facts">
-                    <span className="as-preview-access">
-                      <AccessIcon access={details.artifact.accessSetting} />
-                      {accessSettingLabel(details.artifact.accessSetting)}
-                    </span>
-                    {selectedVersionId === details.artifact.currentVersionId ? (
-                      <span>{t("Version {number}", {number: selectedVersion.version.number})}</span>
-                    ) : (
+                    {isCurrent ? null : (
                       <button
                         aria-label={t("View history for v{number}, past version", {number: selectedVersion.version.number})}
                         className="as-version-switch"
-                        onClick={() => {
-                          if (phoneScreen.matches) setCatalogOpen(false);
-                          setInspectorTab("history");
-                          setInspectorOpen(true);
-                        }}
+                        onClick={viewHistory}
                         type="button"
                       >
-                        v{selectedVersion.version.number}
+                        {t("Version {number}", {number: selectedVersion.version.number})}
                         <span>{t("Past")}</span>
-                        <Icon icon={ChevronDownIcon} size={14} />
                       </button>
                     )}
-                    <time
-                      dateTime={selectedVersion.version.createdAt}
-                      title={formatTimestamp(selectedVersion.version.createdAt)}
-                    >
-                      {new Date(selectedVersion.version.createdAt)
-                        .toLocaleDateString(currentLocale(), {day: "numeric", month: "short"})}
-                    </time>
-                    {activePath === null || activePath === selectedVersion.manifest.entryPath ? null : (
-                      <span className="as-preview-file" title={activePath}>{activePath}</span>
-                    )}
+                    {otherFile ? <span className="as-preview-file" title={activePath}>{activePath}</span> : null}
                   </div>
-                ) : null}
+                )}
               </div>
             </div>
             <div className="as-preview-header__actions">
@@ -1824,6 +1905,15 @@ function ArtifactReview({
                 request={focusMode ? null : shareRequest}
                 triggerClassName="as-button as-button--primary"
               />
+              <IconButton
+                disabled={selectedVersionId === null}
+                keyShortcuts="F"
+                label={t("Full screen")}
+                onClick={enterFocusMode}
+                title={t("Full screen (F)")}
+              >
+                <Icon icon={MaximizeIcon} />
+              </IconButton>
               <ReviewMoreMenu
                 onOpenChange={setHeaderOptionsOpen}
                 open={headerOptionsOpen}
@@ -1867,15 +1957,6 @@ function ArtifactReview({
                   <Icon icon={PanelRightIcon} />
                 </IconButton>
               ) : null}
-              <IconButton
-                disabled={selectedVersionId === null}
-                keyShortcuts="F"
-                label={t("Back to full screen")}
-                onClick={enterFocusMode}
-                title={t("Back to full screen (F)")}
-              >
-                <Icon icon={XIcon} />
-              </IconButton>
             </div>
           </header>
 
@@ -1899,9 +1980,7 @@ function ArtifactReview({
                 shownNumber={selectedVersion.version.number}
               />
             ) : null}
-            {selectedArtifactId === null ? (
-              <PreviewWelcome />
-            ) : detailLoading && details === null ? (
+            {selectedArtifactId === null ? null : detailLoading && details === null ? (
               <PreviewWelcome description={t("Loading the artifact.")} title={t("Reading artifact")} />
             ) : detailError !== null && selectedVersion === null ? (
               <PreviewWelcome
@@ -1909,9 +1988,7 @@ function ArtifactReview({
                   <button
                     className="as-button as-button--primary"
                     onClick={() => {
-                      if (focusMode) exitFocusMode();
-                      setInspectorOpen(false);
-                      setCatalogOpen(true);
+                      showLibrary();
                       window.requestAnimationFrame(() => catalog.searchInput.current?.focus());
                     }}
                     type="button"
@@ -1972,20 +2049,13 @@ function ArtifactReview({
                 version={selectedVersion}
               />
             )}
-            {focusMode || selectedVersion === null ? null : (
-              <div className="as-full-screen-corner">
-                <IconButton keyShortcuts="F" label={t("Full screen")} onClick={enterFocusMode} title={t("Full screen (F)")}>
-                  <Icon icon={MaximizeIcon} />
-                </IconButton>
-              </div>
-            )}
           </div>
         </section>
 
         {!focusMode && (inspectorOpen || leaving === "inspector") ? (
           <ReviewSidePanel
             leaving={leaving === "inspector"}
-            onCollapse={() => setInspectorOpen(false)}
+            onCollapse={closeInspector}
             panelRef={inspectorPanelRef}
             resize={inspectorResize}
             side="right"
@@ -1993,21 +2063,20 @@ function ArtifactReview({
             <header className="as-pane-header as-inspector__header">
               <div aria-label={t("Artifact inspector")} className="as-tabs" role="tablist">
                 {commentsHidden && inspectorTab !== "comments" ? null : (
-                  <InspectorTabButton active={inspectorTab === "comments"} count={openCommentCount} label={t("Comments")} onClick={() => setInspectorTab("comments")} tab="comments" />
+                  <InspectorTabButton active={inspectorTab === "comments"} count={openCommentCount} icon={MessageSquareIcon} label={t("Comments")} onClick={() => setInspectorTab("comments")} tab="comments" />
                 )}
-                {hasFileList || inspectorTab === "files" ? (
-                  <InspectorTabButton active={inspectorTab === "files"} count={selectedVersion?.manifest.entries.length ?? 0} label={t("Files")} onClick={() => setInspectorTab("files")} tab="files" />
+                {hasData ? (
+                  <InspectorTabButton active={inspectorTab === "data"} icon={DatabaseIcon} label={t("Data")} onClick={() => setInspectorTab("data")} tab="data" />
                 ) : null}
-                <InspectorTabButton active={inspectorTab === "history"} count={versions.length} label={t("History")} onClick={() => setInspectorTab("history")} tab="history" />
-                <InspectorTabButton active={inspectorTab === "details"} label={t("Details")} onClick={() => setInspectorTab("details")} tab="details" />
+                <InspectorTabButton active={inspectorTab === "details"} icon={InfoIcon} label={t("Details")} onClick={() => setInspectorTab("details")} tab="details" />
               </div>
               <IconButton
                 keyShortcuts="]"
                 label={t("Close inspector")}
-                onClick={() => setInspectorOpen(false)}
+                onClick={closeInspector}
                 title={t("Close inspector (])")}
               >
-                <Icon icon={PanelRightIcon} />
+                <Icon icon={desktop ? PanelRightIcon : XIcon} />
               </IconButton>
             </header>
             <div
@@ -2024,9 +2093,51 @@ function ArtifactReview({
                 </p>
               ) : inspectorTab === "details" ? (
                 <DetailsInspector
+                  advanced={(
+                    <>
+                      {versions.length > 1 ? (
+                        <CompareVersions comparison={comparison} onOpen={openHistoryFile} versions={versions} />
+                      ) : null}
+                      <ActivityInspector
+                        artifactId={details.artifact.id}
+                        comments={comments}
+                        key={`${details.artifact.id} ${details.artifact.currentVersionId}`}
+                        principal={session.principal}
+                        projectId={details.artifact.projectId}
+                        versions={versions}
+                      />
+                    </>
+                  )}
                   canManage={canManageArtifacts}
                   catalog={catalog}
                   details={details}
+                  files={hasFileList ? (
+                    <FilesInspector
+                      key={selectedVersion.version.id}
+                      onSelect={(path) => {
+                        selectManifestPath(path);
+                        if (window.matchMedia("(max-width: 1180px)").matches) {
+                          setInspectorOpen(false);
+                          previewPanelRef.current?.focus({preventScroll: true});
+                        }
+                      }}
+                      selectedPath={selectedPath ?? selectedVersion.manifest.entryPath}
+                      version={selectedVersion}
+                    />
+                  ) : null}
+                  history={(
+                    <VersionsInspector
+                      canManage={canManageArtifacts}
+                      current={details.current.version}
+                      onMakeCurrent={makeVersionCurrent}
+                      onSelect={(versionId) => {
+                        acknowledgeVersion(versionId);
+                        followCommentVersion(versionId);
+                      }}
+                      selectedVersionId={selectedVersionId}
+                      versions={versions}
+                    />
+                  )}
                   linkedArtifacts={session.capabilities.linkedArtifacts}
                   onCapture={captureLinkedArtifact}
                   onOpenLive={openLinkedArtifact}
@@ -2050,46 +2161,16 @@ function ArtifactReview({
                   session={comments}
                   versionId={selectedVersionId}
                 />
-              ) : inspectorTab === "files" ? (
-                <FilesInspector
-                  key={selectedVersion.version.id}
-                  onSelect={(path) => {
-                    selectManifestPath(path);
-                    if (window.matchMedia("(max-width: 1180px)").matches) {
-                      setInspectorOpen(false);
-                      previewPanelRef.current?.focus({preventScroll: true});
-                    }
-                  }}
-                  selectedPath={selectedPath ?? selectedVersion.manifest.entryPath}
-                  version={selectedVersion}
-                />
               ) : (
-                <div className="as-inspector-stack">
-                  <VersionsInspector
-                    canManage={canManageArtifacts}
-                    current={details.current.version}
-                    onMakeCurrent={makeVersionCurrent}
-                    onSelect={(versionId) => {
-                      acknowledgeVersion(versionId);
-                      followCommentVersion(versionId);
-                    }}
-                    selectedVersionId={selectedVersionId}
-                    versions={versions}
-                  />
-                  <AdvancedSection>
-                    {versions.length > 1 ? (
-                      <CompareVersions comparison={comparison} onOpen={openHistoryFile} versions={versions} />
-                    ) : null}
-                    <ActivityInspector
-                      artifactId={details.artifact.id}
-                      comments={comments}
-                      key={`${details.artifact.id} ${details.artifact.currentVersionId}`}
-                      principal={session.principal}
-                      projectId={details.artifact.projectId}
-                      versions={versions}
-                    />
-                  </AdvancedSection>
-                </div>
+                <DataInspector
+                  artifactId={details.artifact.id}
+                  artifactName={details.artifact.name}
+                  canChange={canManageArtifacts}
+                  key={details.artifact.id}
+                  projectId={details.artifact.projectId}
+                  runtime={pageData.runtime}
+                  session={storedData}
+                />
               )}
             </div>
           </ReviewSidePanel>
@@ -2101,7 +2182,7 @@ function ArtifactReview({
     <SingleKeyShortcuts value={shortcuts.enabled}>
       <ReviewHintProvider>
         <ReviewKeyboardShortcuts shortcuts={shortcuts} />
-        {workspace}
+        {inLibrary ? library : workspace}
       </ReviewHintProvider>
     </SingleKeyShortcuts>
   );
@@ -2110,12 +2191,15 @@ function ArtifactReview({
 function InspectorTabButton({
   active,
   count,
+  icon,
   label,
   onClick,
   tab,
 }: {
   readonly active: boolean;
   readonly count?: number;
+  /** What a narrow panel shows in place of the name of a closed tab. */
+  readonly icon: IconDrawing;
   readonly label: string;
   readonly onClick: () => void;
   readonly tab: InspectorTab;
@@ -2146,7 +2230,8 @@ function InspectorTabButton({
       title={label}
       type="button"
     >
-      {label}
+      <Icon icon={icon} size={18} />
+      <span className="as-tab__name">{label}</span>
       {count === undefined || tab !== "comments" || count === 0
         ? null : <span>{count > 99 ? "99+" : count}</span>}
     </button>
@@ -2212,12 +2297,12 @@ function IconButton({
 
 function PreviewWelcome({
   action,
-  description = t("Choose an artifact from the catalog to view its current version."),
-  title = t("Select an artifact"),
+  description,
+  title,
 }: {
   readonly action?: React.ReactNode;
-  readonly description?: string;
-  readonly title?: string;
+  readonly description: string;
+  readonly title: string;
 }) {
   return (
     <div className="as-preview-welcome">

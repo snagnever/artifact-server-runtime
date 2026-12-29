@@ -83,7 +83,7 @@ The page uses the real ID, for example `shared("boards/roadmap/cards")`. Each pa
 
 ## See the stored data
 
-The owner and the administrators can see, download, change, and delete the shared documents in Review, under **Details > Page data**. See [See, download, and change the data](./page-data-operations.md#see-download-and-change-the-data).
+The owner and the administrators can see, download, change, and delete the shared documents in Review, in the **Data** tab. See [See, download, and change the data](./page-data-operations.md#see-download-and-change-the-data).
 
 ## Test the access levels
 

@@ -6,7 +6,9 @@ import {RestrictedAccessClient} from "../support/restricted-access.js";
 import {
   type BrowserFixture,
   chooseInMore,
+  libraryOf,
   localLogin,
+  openInFrame,
   startBrowserFixture,
   stopBrowserFixture,
 } from "./browser-fixture.js";
@@ -78,6 +80,7 @@ test.describe("The one link of an artifact", () => {
       await expect(bar(page)).toBeHidden();
       await expect(page).not.toHaveURL(/view=focus/u);
     };
+    await openInFrame(page, /^Tides/u);
     await showsPanelsAround("Tides");
     await birds.click();
     await showsPanelsAround("Birds");
@@ -96,17 +99,18 @@ test.describe("The one link of an artifact", () => {
     await expect(bar(page)).toBeVisible();
     await expect(catalog).toBeHidden();
     await chooseInMore(page, "All artifacts");
-    await birds.click();
-    await showsPanelsAround("Birds");
+    await libraryOf(page).getByRole("button", {name: /^Birds/u}).click();
+    await expect(heading(page)).toHaveText("Birds");
+    await expect(bar(page)).toBeVisible();
   });
 
-  test("CMT-015: the catalog of a phone covers the page, so it opens an artifact in full screen", async () => {
+  test("CMT-015: the library of a phone opens an artifact in full screen", async () => {
     const {page} = fixture;
     await publishFiles(fixture, [htmlFile("index.html", "Birds")], {name: "Birds"});
     await publishFiles(fixture, [htmlFile("index.html", "Tides")], {name: "Tides"});
     await page.setViewportSize({height: 760, width: 390});
     await localLogin(fixture);
-    const catalog = page.getByRole("complementary", {name: "Artifact catalog"});
+    const catalog = libraryOf(page);
     await catalog.getByRole("button", {name: /^Birds/u}).click();
     await expect(heading(page)).toHaveText("Birds");
     await expect(bar(page)).toBeVisible();

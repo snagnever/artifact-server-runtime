@@ -7,18 +7,25 @@ import type {ArtifactDetails} from "@/api/client";
 import {currentLocale, formatNumber, plural, t} from "@/language/language";
 import {accessSettingLabel, errorText, formatTimestamp} from "@/lib/presentation";
 import {AdvancedSection} from "./advanced-section.tsx";
-import {groupByPeriod} from "./catalog-periods.ts";
+import {ArtifactPicture} from "./artifact-picture.tsx";
+import {formatDay, groupByPeriod} from "./catalog-periods.ts";
+import {ArtifactThumbnail} from "./library-peek.tsx";
+import {type ListPicture, ListPictureChoice, useListPicture} from "./list-picture-choice.tsx";
 import {AccessIcon} from "./review-icons.tsx";
 import {CatalogLibraryFilters} from "./review-library.tsx";
 import type {ArtifactCatalog} from "./use-artifact-catalog.ts";
 
 export function CatalogBrowser({
-  actions, catalog, details, onSelect, onReveal, selectedArtifactId,
+  actions, catalog, details, layout, onPoint, onSelect, onReveal, selectedArtifactId,
 }: {
-  /** The controls at the end of the last row. */
+  /** The controls at the end of the last row, or after the search of the library. */
   readonly actions: ReactNode;
   readonly catalog: ArtifactCatalog;
   readonly details: ArtifactDetails | null;
+  /** The library fills the window. The panel is beside an open artifact. */
+  readonly layout: "library" | "panel";
+  /** The pointer or the focus came to a row. */
+  readonly onPoint?: (id: string) => void;
   readonly onSelect: (id: string, version: string) => void;
   readonly onReveal: () => void;
   readonly selectedArtifactId: string | null;
@@ -26,6 +33,7 @@ export function CatalogBrowser({
   const {items, query, searchInput, setQuery, constrained, loading, nextCursor, error, scrollTop} = catalog;
   const openOutside = !constrained && details !== null && !items.some(({artifact}) => artifact.id === details.artifact.id);
   const list = useRef<HTMLDivElement>(null);
+  const [picture, setPicture] = useListPicture();
   const nextFocus = useRef<number | null>(null);
   const pagination = useRef<HTMLButtonElement>(null);
   const periodId = useId();
@@ -58,7 +66,10 @@ export function CatalogBrowser({
       dated={dated}
       description={description}
       key={artifact.id}
+      large={layout === "library"}
       onClick={() => onSelect(artifact.id, artifact.currentVersionId)}
+      onPoint={() => onPoint?.(artifact.id)}
+      picture={picture}
       pinned={pinned}
       selected={artifact.id === selectedArtifactId}
     />
@@ -93,6 +104,8 @@ export function CatalogBrowser({
             )}
           </div>
           <CatalogFilters catalog={catalog} />
+          <ListPictureChoice onChoose={setPicture} picture={picture} />
+          {layout === "library" ? actions : null}
         </div>
         <ActiveCriteria catalog={catalog} />
       </div>
@@ -111,6 +124,7 @@ export function CatalogBrowser({
                 commentCount={null}
                 dated
                 onClick={onReveal}
+                picture={picture}
                 selected
               />
             </>
@@ -130,7 +144,7 @@ export function CatalogBrowser({
               <InlineState description={t("Publish an artifact to see it here.")} title={t("No artifacts yet")} />
             )
           ) : null}
-          {catalog.sort === "newest"
+          {catalog.sort === "newest" && layout === "panel"
             ? groupByPeriod(items, ({artifact}) => artifact.createdAt).map((period) => (
               <section aria-labelledby={`${periodId}-${period.key}`} className="as-catalog-period" key={period.key}>
                 <h2 id={`${periodId}-${period.key}`}>{period.name}</h2>
@@ -168,7 +182,7 @@ export function CatalogBrowser({
               {error === null ? t("Load more") : t("Retry")}
             </button>
           )}
-          {actions}
+          {layout === "panel" ? actions : null}
         </footer>
       </div>
     </>
@@ -221,14 +235,18 @@ function ActiveCriteria({catalog}: {readonly catalog: ArtifactCatalog}) {
 }
 
 function CatalogRow({
-  artifact, commentCount, dated, description = null, pinned = false, selected, onClick,
+  artifact, commentCount, dated, description = null, large = false, onClick, onPoint, picture, pinned = false, selected,
 }: {
   readonly artifact: ArtifactDetails["artifact"];
   readonly commentCount: number | null;
   /** Whether the row shows its date, because no period above it does. */
   readonly dated: boolean;
   readonly description?: string | null;
+  /** A row of the library has the name in large letters, with the facts under it. */
+  readonly large?: boolean;
   readonly onClick: () => void;
+  readonly onPoint?: () => void;
+  readonly picture: ListPicture;
   readonly pinned?: boolean;
   readonly selected: boolean;
 }) {
@@ -243,21 +261,30 @@ function CatalogRow({
       aria-label={`${artifact.name} · ${access} · ${discussionLabel}${pinned ? ` · ${t("Pinned by you")}` : ""}`}
       className="as-artifact-card"
       data-selected={selected}
+      data-large={large}
       data-result={commentCount === null ? undefined : true}
       onClick={onClick}
+      onFocus={onPoint}
+      onPointerEnter={onPoint}
       title={[artifact.name, description, `${access} · ${created}`, commentCount === 0 ? null : discussionLabel].filter((line) => line !== null).join("\n")}
       type="button"
     >
+      {picture === "icon" ? <ArtifactPicture artifact={artifact} /> : <ArtifactThumbnail artifact={artifact} />}
       <strong>{artifact.name}</strong>
       {pinned ? (
         <span className="as-catalog-pin">
           <Icon icon={PinIcon} size={14} />
         </span>
       ) : null}
-      {commentCount === 0 ? null : <span className="as-artifact-card__counts">{commentCount ?? "–"}</span>}
+      {large || commentCount === 0 ? null : <span className="as-artifact-card__counts">{commentCount ?? "–"}</span>}
       {/* Most artifacts are for the company, so only the other two levels have an icon. */}
+      {large ? (
+        <span className="as-artifact-card__facts">
+          <time dateTime={artifact.createdAt}>{formatDay(artifact.createdAt)}</time>
+        </span>
+      ) : null}
       {artifact.accessSetting === "account_required" ? null : <AccessIcon access={artifact.accessSetting} />}
-      {dated ? (
+      {dated && !large ? (
         <time dateTime={artifact.createdAt}>
           {new Date(artifact.createdAt).toLocaleDateString(currentLocale(), {day: "numeric", month: "short"})}
         </time>

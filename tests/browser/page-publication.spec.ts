@@ -192,7 +192,7 @@ test.describe("Publication by a page", () => {
       .filter(({action}) => action === "publish")
       .map(({byPage, principalId}) => [byPage, principalId === ana.actor.id]))
       .toEqual([[true, true], [true, true], [false, false]]);
-    await page.getByRole("tab", {name: /History/u}).click();
+    await page.getByRole("tab", {name: "Details"}).click();
     await expect(page.getByText("Published from the page")).toHaveCount(2);
   });
 

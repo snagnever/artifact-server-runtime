@@ -397,7 +397,7 @@ function usePageConnection({
   ]);
 }
 
-function documentBaseUrl(versionBaseUrl: string, entryPath: string): string {
+export function documentBaseUrl(versionBaseUrl: string, entryPath: string): string {
   const entryUrl = new URL(
     entryPath.split("/").map(encodeURIComponent).join("/"),
     versionBaseUrl,
@@ -533,7 +533,7 @@ function NativeMediaPreview({
   );
 }
 
-function mediaTypeEssence(mediaType: string): string {
+export function mediaTypeEssence(mediaType: string): string {
   return mediaType.split(";", 1)[0]?.trim().toLowerCase() ?? "";
 }
 

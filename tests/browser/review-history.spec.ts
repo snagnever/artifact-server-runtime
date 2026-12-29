@@ -23,8 +23,8 @@ test("DIF-003-B ADM-007-B: renamed files open on the indicated side, and identic
     const second = await publishFiles(fixture, [entry, moved], {previous: first});
     const third = await publishFiles(fixture, [entry, moved], {previous: second});
     await page.goto(workspace(exactReviewLink(first)));
-    await page.getByRole("tab", {name: "History"}).click();
-    const panel = page.getByRole("tabpanel", {name: "History"});
+    await page.getByRole("tab", {name: "Details"}).click();
+    const panel = page.getByRole("tabpanel", {name: "Details"});
     await openAdvanced(panel);
     const from = panel.getByRole("combobox", {name: "From"});
     const to = panel.getByRole("combobox", {name: "To"});
@@ -33,7 +33,6 @@ test("DIF-003-B ADM-007-B: renamed files open on the indicated side, and identic
     await to.selectOption(second.version.id);
     await compare.click();
     await expect(panel.getByText("1 renamed")).toBeVisible();
-    const history = page.getByRole("tab", {name: "History"});
     const openSide = async (side: string, path: string, id: string): Promise<void> => {
       const row = panel.getByRole("button").filter({hasText: side});
       await expect(row).toContainText(path);
@@ -43,8 +42,8 @@ test("DIF-003-B ADM-007-B: renamed files open on the indicated side, and identic
       const location = new URL(page.url());
       expect(location.searchParams.get("path")).toBe(path);
       expect(location.searchParams.get("version")).toBe(id);
-      await page.getByRole("tab", {name: "Files"}).click();
-      await history.click();
+      await page.getByRole("tab", {name: "Comments"}).click();
+      await page.getByRole("tab", {name: "Details"}).click();
       await expect(from).toHaveValue(first.version.id);
       await expect(to).toHaveValue(second.version.id);
     };
@@ -75,8 +74,8 @@ test("ADM-007-B ADM-007-F ART-008-B: narrow History, copyable identifiers and re
       await page.setViewportSize({width, height: 640});
       await page.goto(workspace(exactReviewLink(first)));
       await page.getByRole("button", {name: "View history for v1, past version"}).tap();
-      const history = page.getByRole("tab", {name: "History"});
-      await history.focus();
+      await expect(page.getByRole("heading", {exact: true, name: "History"})).toBeFocused();
+      await page.getByRole("tab", {name: "Details"}).focus();
       const moveTo = async (label: string): Promise<void> => {
         await page.keyboard.press("ArrowRight");
         const tab = page.getByRole("tab", {name: label});
@@ -84,13 +83,12 @@ test("ADM-007-B ADM-007-F ART-008-B: narrow History, copyable identifiers and re
         await expect(tab).toBeInViewport({ratio: 1});
         await expect(page.getByRole("tabpanel", {name: label})).toBeVisible();
       };
-      await moveTo("Details");
       await moveTo("Comments");
-      await moveTo("History");
+      await moveTo("Details");
       await page.getByRole("button", {name: "Copy link to version 1"}).tap();
       await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(exactReviewLink(first));
       // The browser keeps the section open for the next address.
-      if (width === 352) await openAdvanced(page.getByRole("tabpanel", {name: "History"}));
+      if (width === 352) await openAdvanced(page.getByRole("tabpanel", {name: "Details"}));
       const published = page.locator("summary").filter({hasText: "Published version"}).first();
       await expect(published).toContainText("Local agent");
       await published.press("Enter");
@@ -104,7 +102,7 @@ test("ADM-007-B ADM-007-F ART-008-B: narrow History, copyable identifiers and re
     await checkTabs(320);
     await page.getByRole("tab", {name: "Details"}).tap();
     const panel = page.getByRole("tabpanel", {name: "Details"});
-    await expect(panel.getByText("v1", {exact: true})).toBeVisible();
+    await expect(panel.getByRole("definition").filter({hasText: /^v1$/u})).toBeVisible();
     const copy = async (label: string, value: string): Promise<void> => {
       await panel.getByRole("button", {name: `Copy ${label}`}).click();
       await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(value);
@@ -138,7 +136,7 @@ test("ADM-007-B ADM-007-F ART-008-B: narrow History, copyable identifiers and re
     await dialog.getByRole("textbox", {name: "Artifact name"}).fill("other");
     await expect(dialog.getByRole("button", {name: "Delete artifact"})).toBeDisabled();
     await dialog.getByRole("button", {name: "Cancel"}).click();
-    await expect(panel.getByText("v1", {exact: true})).toBeVisible();
+    await expect(panel.getByRole("definition").filter({hasText: /^v1$/u})).toBeVisible();
     expect(new URL(page.url()).searchParams.get("version")).toBe(first.version.id);
   } finally {
     await stopBrowserFixture(fixture);
@@ -158,8 +156,8 @@ test("ART-010-B ADM-007-F: cancel leaves Latest intact, and successful promotion
     const latest = async () => (await fetch(first.links.artifact, {redirect: "manual"})).headers.get("location");
     await page.goto(workspace(exactReviewLink(first)));
     await expect(page.getByText("Keep this discussion")).toBeVisible();
-    await page.getByRole("tab", {name: "History"}).click();
-    const panel = page.getByRole("tabpanel", {name: "History"});
+    await page.getByRole("tab", {name: "Details"}).click();
+    const panel = page.getByRole("tabpanel", {name: "Details"});
     const trigger = panel.getByRole("button", {name: "Use this version"});
     await trigger.click();
     const confirmation = page.getByRole("dialog", {name: "Use Version 1 as the current version?"});
@@ -206,8 +204,8 @@ test("ADM-007-B: the activity list separates same-name service accounts from the
     const comment = page.getByRole("article").filter({hasText: "Observation 1"});
     await comment.getByRole("button", {name: "Resolve", exact: true}).click();
     await expect(comment).toHaveCount(0);
-    await page.getByRole("tab", {name: "History"}).click();
-    await openAdvanced(page.getByRole("tabpanel", {name: "History"}));
+    await page.getByRole("tab", {name: "Details"}).click();
+    await openAdvanced(page.getByRole("tabpanel", {name: "Details"}));
     const events = page.locator(".as-activity-list > li");
     await expect(events).toHaveCount(4);
     await expect(events.filter({hasText: "Resolved comment"}).locator("summary")).toContainText("You");

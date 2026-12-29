@@ -337,7 +337,7 @@ test.describe("Native Markdown review", () => {
       });
       await fixture.page.goto(reviewUrl(fixture, first));
       await held;
-      await fixture.page.getByRole("tab", {name: /^History/u}).click();
+      await fixture.page.getByRole("tab", {name: "Details"}).click();
       await fixture.page.getByRole("button", {name: /^Version 2/u}).click();
       const document = markdownDocument(fixture);
       await expect(document.getByRole("heading", {name: "Selected document"})).toBeVisible();

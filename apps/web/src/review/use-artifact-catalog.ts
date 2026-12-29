@@ -1,4 +1,4 @@
-import {useCallback, useDeferredValue, useEffect, useEffectEvent, useRef, useState, type Dispatch, type SetStateAction} from "react";
+import {useCallback, useDeferredValue, useEffect, useEffectEvent, useRef, useState} from "react";
 
 import type {ArtifactPlacement} from "@/api/library";
 import {api, type ArtifactDetails, type ArtifactPage} from "@/api/client";
@@ -24,7 +24,6 @@ interface CatalogFailure {
 export function useArtifactCatalog(
   projectId: string,
   details: ArtifactDetails | null,
-  setSelectedArtifactId: Dispatch<SetStateAction<string | null>>,
   visible: boolean,
 ) {
   const [items, setItems] = useState<CatalogItems>([]);
@@ -100,11 +99,6 @@ export function useArtifactCatalog(
         return [...combined.values()];
       });
       setNextCursor(page.nextCursor);
-      if (cursor === null) {
-        setSelectedArtifactId((current) => {
-          return current ?? page.artifacts[0]?.artifact.id ?? null;
-        });
-      }
     } catch (caught) {
       if (requestGeneration === catalogRequestGenerationRef.current) {
         setListError({
@@ -117,7 +111,7 @@ export function useArtifactCatalog(
         setListLoading(false);
       }
     }
-  }, [learnTags, projectId, readPage, setSelectedArtifactId]);
+  }, [learnTags, projectId, readPage]);
 
   useEffect(() => {
     setItems([]);
@@ -168,9 +162,6 @@ export function useArtifactCatalog(
     setListError((current) => current?.cursor === null ? null : current);
     setNextCursor(cursor);
     setItems((current) => JSON.stringify(current) === JSON.stringify(listed) ? current : listed);
-    if (items.length === 0) {
-      setSelectedArtifactId((current) => current ?? listed[0]?.artifact.id ?? null);
-    }
   };
   useCommentPoll(refreshQuietly, visible, catalogPollIntervalMilliseconds);
   // A catalog that opens again shows what changed while it was closed.

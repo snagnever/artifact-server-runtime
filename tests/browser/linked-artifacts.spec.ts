@@ -199,15 +199,15 @@ test.describe("Linked artifacts", () => {
       await expect(
         fixture.page.getByText("In sync", {exact: true}),
       ).toBeVisible({timeout: 30_000});
-      await expect(fixture.page.getByRole("tab", {name: "History 2"})).toBeVisible();
+      await expect(fixture.page.getByRole("button", {name: /^Version 2/u})).toBeVisible();
 
       await expect(async () => {
         expect(await versionCount(fixture, linked.artifact.id)).toBe(2);
       }).toPass();
 
       // The capture is in the artifact's own attributed history.
-      await fixture.page.getByRole("tab", {name: "History"}).click();
-      await openAdvanced(fixture.page.getByRole("tabpanel", {name: "History"}));
+      await fixture.page.getByRole("tab", {name: "Details"}).click();
+      await openAdvanced(fixture.page.getByRole("tabpanel", {name: "Details"}));
       await expect(
         fixture.page.getByText("Captured linked file", {exact: true}),
       ).toBeVisible();

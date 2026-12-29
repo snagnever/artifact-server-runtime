@@ -2,7 +2,7 @@ import {expect, type Page, test} from "@playwright/test";
 import {z} from "zod";
 
 import {currentReviewLink, publishNew} from "../support/publishing.js";
-import {type BrowserFixture, localLogin, startBrowserFixture, stopBrowserFixture} from "./browser-fixture.js";
+import {type BrowserFixture, libraryOf, localLogin, startBrowserFixture, stopBrowserFixture} from "./browser-fixture.js";
 
 const content = `<!doctype html><html lang="en"><title>Tide</title><h1>Estuary</h1></html>`;
 
@@ -71,11 +71,13 @@ test.describe("The mark on the bar", () => {
     expect(entry.map(({name}) => name).toSorted()).toEqual(["as-bar-open", "as-mark-fall", "as-mark-open"]);
     for (const {end} of entry) expect(end).toBeLessThan(1_000);
 
-    // The mark passes over the top edge of the bar and covers no button.
+    // The mark is in the row of the bar and covers no button.
     const bar = await boxOf(page, ".as-focus-controls");
     const mark = await boxOf(page, ".as-focus-controls__mark");
-    expect(mark.y).toBeLessThan(bar.y - 10);
+    expect(bar.height).toBeLessThanOrEqual(46);
+    expect(mark.y).toBeGreaterThanOrEqual(bar.y);
     expect(mark.y + mark.height).toBeLessThanOrEqual(bar.y + bar.height);
+    const drawing = await boxOf(page, ".as-focus-controls__mark .as-focus-mark");
     const comment = await barOf(page).getByRole("button").first().boundingBox();
     expect(comment?.x).toBeGreaterThan(mark.x + mark.width);
 
@@ -90,7 +92,7 @@ test.describe("The mark on the bar", () => {
     await page.keyboard.press("Escape");
     await expect(menu).toHaveCount(0);
     expect(await takeNames(page, 1)).toEqual(["as-mark-move"]);
-    await expect.poll(() => boxOf(page, ".as-focus-controls__mark .as-focus-mark")).toEqual(mark);
+    await expect.poll(() => boxOf(page, ".as-focus-controls__mark .as-focus-mark")).toEqual(drawing);
 
     // The bar that returns does not repeat the long entry.
     await barOf(page).getByRole("button", {name: "More"}).click();
@@ -103,7 +105,7 @@ test.describe("The mark on the bar", () => {
     expect(await takeNames(page, 1)).toEqual(["as-mark-open"]);
 
     await markOf(page).click();
-    await expect(page.getByRole("complementary", {name: "Artifact catalog"})).toBeVisible();
+    await expect(libraryOf(page)).toBeVisible();
     expect(new URL(page.url()).searchParams.has("view")).toBe(false);
   });
 

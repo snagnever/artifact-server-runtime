@@ -5,7 +5,6 @@ import {useId} from "react";
 
 import {type PlainMessage, t} from "@/language/language";
 
-import {ReviewHint} from "./review-hint.tsx";
 import {AutoThemeIcon} from "./review-icons.tsx";
 import {chooseTheme, type ThemeChoice, useReviewTheme} from "./review-theme.ts";
 
@@ -15,35 +14,10 @@ const choices: readonly {readonly label: PlainMessage; readonly value: ThemeChoi
   {label: "Auto", value: "auto"},
 ];
 
-/** The label of each choice, and the choice that the next click selects. */
-const steps = {
-  auto: {label: "Auto", next: "light"},
-  dark: {label: "Dark", next: "auto"},
-  light: {label: "Light", next: "dark"},
-} as const satisfies Record<ThemeChoice, {readonly label: PlainMessage; readonly next: ThemeChoice}>;
-
 function ThemeIcon({choice}: {readonly choice: ThemeChoice}) {
   return choice === "auto"
     ? <AutoThemeIcon />
     : <Icon icon={choice === "dark" ? MoonIcon : SunIcon} />;
-}
-
-/** One button that goes from light to dark to automatic. */
-export function ThemeToggle({className}: {readonly className: string}) {
-  const {choice} = useReviewTheme();
-  const {label, next} = steps[choice];
-  return (
-    <ReviewHint hint={choice === "auto" ? t("Theme: Auto (same as this device)") : t("Theme: {name}", {name: t(label)})} staysOnClick>
-      <button
-        aria-label={t("Theme: {name}", {name: t(label)})}
-        className={className}
-        onClick={() => chooseTheme(next)}
-        type="button"
-      >
-        <ThemeIcon choice={choice} />
-      </button>
-    </ReviewHint>
-  );
 }
 
 /** One choice of the theme for Review and for the page that it shows. */

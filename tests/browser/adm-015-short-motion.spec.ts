@@ -2,7 +2,7 @@ import {expect, test, type Page} from "@playwright/test";
 import {z} from "zod";
 
 import {currentReviewLink} from "../support/publishing.js";
-import {openAdvanced, openHeaderMenu, startBrowserFixture, stopBrowserFixture} from "./browser-fixture.js";
+import {libraryOf, openAdvanced, openHeaderMenu, startBrowserFixture, stopBrowserFixture} from "./browser-fixture.js";
 import {htmlFile, publishFiles} from "./review-files-fixture.js";
 
 const motionSchema = z.array(z.object({
@@ -120,7 +120,8 @@ test("ADM-015-B: what appears in Review moves for a short time without a new siz
       }
     }
 
-    // In full screen, no empty area shows between the page and the comments.
+    // Under 1,180 pixels the comments cover no frame, and no empty area shows beside the page.
+    await page.setViewportSize({height: 900, width: 1160});
     await page.goto(currentReviewLink(guide));
     await expect(page.locator(".as-artifact-frame")).toHaveAttribute("data-opened", "true");
     const opening = await slideComments(page);
@@ -128,9 +129,9 @@ test("ADM-015-B: what appears in Review moves for a short time without a new siz
     expect(new Set(opening.map(({page: right}) => right)).size).toBe(2);
     expect(opening.at(-1)?.page).toBe(opening.at(-1)?.panel);
     const closing = await slideComments(page);
-    expect(closing.filter(({opacity, panel}) => opacity < 1 && panel < 1440)).toEqual([]);
-    expect(closing.some(({panel}) => panel > 1090 && panel < 1430)).toBe(true);
-    expect(closing.at(-1)).toEqual({opacity: 0, page: 1440, panel: 1440});
+    expect(closing.filter(({opacity, panel}) => opacity < 1 && panel < 1160)).toEqual([]);
+    expect(closing.some(({panel}) => panel > 810 && panel < 1150)).toBe(true);
+    expect(closing.at(-1)).toEqual({opacity: 0, page: 1160, panel: 1160});
 
     // A drawer leaves by its side and gives the focus back.
     await page.setViewportSize({height: 900, width: 900});
@@ -172,11 +173,11 @@ test("ADM-015-F: with less motion each control has its result and nothing moves,
     await page.getByRole("tab", {name: "Details"}).click();
     await expect(page.getByRole("tabpanel", {name: "Details"})).toBeVisible();
 
-    // The list that a phone shows first is in its place from the start.
+    // The library that a phone shows first is in its place from the start.
     await recordMotion(page);
     await page.setViewportSize({height: 800, width: 390});
     await page.goto(`${fixture.server.baseUrl}/review?project=prj_default`);
-    await expect(page.getByRole("complementary", {name: "Artifact catalog"})).toBeVisible();
+    await expect(libraryOf(page)).toBeVisible();
     await page.waitForTimeout(300);
     expect((await takeMotion(page)).filter(({name}) => name.startsWith("as-drawer"))).toEqual([]);
 

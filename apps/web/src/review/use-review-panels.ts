@@ -24,16 +24,14 @@ const leaveMilliseconds = 160;
 
 /** Docked panels retain the desktop preference. A narrow viewport starts
  * with the document, and only an explicit action opens a covering panel. */
-export function useReviewPanels({startInCatalog, focusMode, targeting}: {
-  readonly startInCatalog: boolean;
+export function useReviewPanels({focusMode, targeting}: {
   readonly focusMode: boolean;
   readonly targeting: boolean;
 }) {
   const [viewport, setViewport] = useState(layout);
   const [catalogDocked, setCatalogDocked] = useState(true);
   const [inspectorDocked, setInspectorDocked] = useState(true);
-  const [drawer, setDrawer] = useState<Panel | null>(() =>
-    phoneScreen.matches && startInCatalog ? "catalog" : null);
+  const [drawer, setDrawer] = useState<Panel | null>(null);
   /** The drawer that is closed and that the person still sees for a moment. */
   const [leaving, setLeaving] = useState<Panel | null>(null);
   /** A drawer that is open from the start does not move. */
@@ -112,6 +110,6 @@ export function useReviewPanels({startInCatalog, focusMode, targeting}: {
 
   return {
     catalog, catalogOpen, drawersMove, inspector, inspectorOpen, leaving: focusMode ? null : leaving, overlay, preview,
-    phone: viewport === "phone", setCatalogOpen, setInspectorOpen,
+    desktop: viewport === "desktop", phone: viewport === "phone", setCatalogOpen, setInspectorOpen,
   };
 }

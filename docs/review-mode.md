@@ -6,33 +6,33 @@ Every artifact has a default `reviewMode`: `annotate` or `interact`. A new artif
 
 ## Review a file
 
-Open the link of an artifact. You see the current version of the page in full screen, and a bar with three controls. If you select an artifact in the catalog, it opens in the center and the panels stay around it. On a phone the catalog covers the page, so the artifact opens in full screen. A link with `version` in its address always shows that version.
+Open the link of an artifact. You see the current version of the page in full screen, and a bar with the name of the artifact and its controls. **All artifacts** shows the library: each artifact in one row, and on a wide screen the page of the row under the pointer. If you select a row, the artifact opens in full screen. The two buttons after the search change the icons of the rows to thumbnails, and your browser keeps the choice. A link with `version` in its address always shows that version.
 
-- **Comment** starts a comment on a part of the page. The number next to it opens the discussion.
+- **Comment** starts a comment on a part of the page. The number next to it opens the discussion. On a wide screen the page gets a frame, with the list on the left and the discussion on the right. If the frame opened for your comment, the page fills the window again after you post or remove the comment.
 - **Share** changes who can open the artifact and copies its link.
-- The half circle, sun, or moon changes the theme: **Auto**, **Light**, or **Dark**.
-- **More** has the download, the version history, and **All artifacts**, which opens the catalog. If the version has several files, **More** also has **View files**. If a page asked for your permission, **More** also has **Page permission**, where you can change your answer. **Hide this bar** leaves only a small button that shows the bar again.
+- **More** has **Details**, which opens the panel with the owner, the history, and the files. It also has the download, the version history, and **All artifacts**, which opens the catalog. If the version has several files, **More** also has **View files**. If a page asked for your permission, **More** also has **Page permission**, where you can change your answer. **Hide this bar** leaves only a small button that shows the bar again.
 - Keep the pointer on a control for one second to read what it does.
-- On a narrow screen the bar shows only icons, and the theme is only in **More**. The bar leaves while you scroll forward, and a small button stays in the corner. Scroll back or select the button to show the bar again. The bar stays while you comment or have a menu open.
+- On a narrow screen the bar shows only icons. The bar leaves while you scroll forward, and a small button stays in the corner. Scroll back or select the button to show the bar again. The bar stays while you comment or have a menu open.
 - **Theme** in **More** has **Light**, **Dark**, and **Auto**, which follows your device. The choice applies to Review and to the page, and stays in your browser. The catalog and Settings have the same choice. A page that its author made with only one theme does not change.
 - Review uses the language of your browser: English, Spanish, or Brazilian Portuguese. **Language** in Settings has another choice for this browser. The content of an artifact does not change.
 
-In Review with its panels, the × in the header (**Back to full screen**) and the **Full screen** button in the corner of the page both open the page without the panels.
+With the panels open, **Full screen** in the header shows the page without them. The buttons with a side panel hide or show the list and the panel. A narrow panel shows icons in place of the names of the closed tabs.
 
 To review the page:
 
 - Select **Comment**. Then select text or a page element. Check the excerpt, add another target if needed and select **Post comment**. The × next to a target removes it. If it is the only target, the editor closes and keeps your text for that target. A numbered marker opens its thread. Use **Add a comment** in the discussion for a note about the version as a whole.
 - Use **Cancel** on an unfinished reply to keep a local draft. Select **Resume reply** on that thread to continue. **Discard** removes the draft.
-- If the version has several files, choose the file you want to preview in **Files**. You can download that file or download the version as a ZIP. A version with one file has no **Files** tab.
-- In **History**, open a version or copy its link. Opening an older version leaves the current release alone, and the header then shows its number. **Use this version** makes it the version that each person sees, after a confirmation. **Advanced** has the comparison of two versions and the activity.
+- If the version has several files, choose the file you want to preview in **Details**, under **Files**. You can download that file or download the version as a ZIP. A version with one file has no **Files**.
+- In **Details**, under **History**, open a version or copy its link. Opening an older version leaves the current release alone, and the header then shows its number. Select the number to go back to **History**. **Use this version** makes it the version that each person sees, after a confirmation. **Advanced** has the comparison of two versions and the activity.
 - To send one comment to an agent, select ⋯ on the comment. The button above the list sends all open comments. After the first send, the filter has **Sent**. If no AI is connected, a link below the comments opens **Connect your AI** in **Settings**.
 - In **Details**, you see the owner, who can open the artifact, its folder, and your answer to a page that asked for your permission. **See and change** shows what the page asks for, and changes your answer. **Advanced** has the entry file, the routing, the default mode, the tags, **View as member**, and the identifiers.
 - **More** (⋯) in the header has the download, **View files**, **Open without the bar**, and **Reload comments**.
 - Drag a panel divider to change its width. Shift-click it to restore the default. With the divider focused, use the left and right arrows to resize it or **Shift+Enter** to reset it. A plain click or **Enter** closes the panel.
-- If the open page has errors, the owner of the artifact and administrators see them in **Details**: scripts that failed, files that did not load, and addresses that Review blocks. To open **Details** from the page, select **More**, then **All artifacts**. Your agent can read the errors of the current version with `artifact_get`, so you can ask it to correct the page without a copy of the message.
+- If the open page has errors, the owner of the artifact and administrators see them in **Details**: scripts that failed, files that did not load, and addresses that Review blocks. Your agent can read the errors of the current version with `artifact_get`, so you can ask it to correct the page without a copy of the message.
+- The **Data** tab shows the owner and administrators what the page keeps for everyone. It appears only if the page keeps data.
 - **Statistics** in **Details** shows the owner and administrators how many times other people opened the artifact, how many people that was, how many artifacts were made from it, and how many times a browser opened its public link. The visits of the owner do not count. The owner also sees who opened it. If you open an artifact of another person, **Details** tells you that the owner can see this. For the public link, the server stores only a total and nothing about the visitor.
 
-**Advanced** in **Details**, in **History**, and in the filter of the catalog holds the technical items. It is closed at first. If you open it, your browser opens it on each of these screens until you close it.
+**Advanced** in **Details** and in the filter of the catalog holds the technical items. It is closed at first. If you open it, your browser opens it on both screens until you close it.
 
 The catalog updates itself: each 15 seconds while it is open, and at once when you return to the tab. The project picker shows only when there is more than one project. To add a project, open **Settings**, then **Projects**.
 
@@ -40,7 +40,7 @@ Administrators see the numbers of all artifacts in **Settings**, then **Statisti
 
 Select **?** to see the keyboard shortcuts. **Help** in **Settings** has the same list, and it turns the single-key shortcuts off and on. **Help** also has links to the guides and to the source code.
 
-Select the mark of Artifact Server above the catalog to close the open artifact and go back to the list.
+Select the mark on the bar or above the list to close the open artifact and go back to the library.
 
 ## When a new version arrives
 

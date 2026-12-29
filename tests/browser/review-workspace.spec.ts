@@ -2,7 +2,7 @@ import {expect, test, type Page} from "@playwright/test";
 
 import {MutableClock} from "../support/agent-dispatch.js";
 import {currentReviewLink, publishNew, publishVersion} from "../support/publishing.js";
-import {localLogin, openAdvanced, startBrowserFixture, stopBrowserFixture} from "./browser-fixture.js";
+import {libraryOf, localLogin, openAdvanced, startBrowserFixture, stopBrowserFixture} from "./browser-fixture.js";
 import {createThreadOverApi} from "./comment-api.js";
 
 const content = '<!doctype html><html lang="en"><h1 id="title">Survey results</h1><input aria-label="Local value"></html>';
@@ -47,7 +47,7 @@ test("CMT-015-B CMT-015-F CMT-021-B PUB-013-B: touch links leave every viewer ac
       await expect(bar).toHaveCSS("height", "52px");
       // The mark takes 56 pixels, and a very narrow screen has no space for it.
       await expect(page.locator(".as-focus-controls__mark")).toBeVisible({visible: width >= 320});
-      expect((await bar.boundingBox())?.width).toBeLessThan(width >= 320 ? 250 : 200);
+      expect((await bar.boundingBox())?.width).toBeLessThan(width >= 320 ? 260 : 220);
     };
     await checkWidth(240);
     await checkWidth(320);
@@ -90,8 +90,8 @@ test("CMT-015-B CMT-015-F CMT-021-B PUB-013-B: touch links leave every viewer ac
     await bar.getByRole("button", {name: "More"}).tap();
     await page.getByRole("button", {name: "All artifacts"}).tap();
     await expect(page).not.toHaveURL(/view=focus/u);
-    await expect(page.getByRole("complementary", {name: "Artifact catalog"})).toBeVisible();
-    await expect(page).toHaveURL(new RegExp(body.artifact.id, "u"));
+    await expect(libraryOf(page)).toBeVisible();
+    await expect(page).not.toHaveURL(new RegExp(body.artifact.id, "u"));
   } finally {
     await stopBrowserFixture(fixture);
   }
@@ -172,16 +172,16 @@ test("DIF-001-B DIF-001-F DIF-004-B: comparison recovers in place, changes direc
     });
     await localLogin(fixture);
     await openInWorkspace(page, currentReviewLink(second.body));
-    await page.getByRole("tab", {name: "History"}).click();
+    await page.getByRole("tab", {name: "Details"}).click();
     const endpoint = "**/api/v1/artifacts/*/comparisons?*";
     await page.route(endpoint, (route) => route.fulfill({
       json: {error: {code: "TEMPORARILY_UNAVAILABLE", message: "Comparison interrupted."}},
       status: 503,
     }), {times: 1});
-    await openAdvanced(page.getByRole("tabpanel", {name: "History"}));
+    await openAdvanced(page.getByRole("tabpanel", {name: "Details"}));
     const compare = page.getByRole("button", {exact: true, name: "Compare"});
     await compare.click();
-    const panel = page.getByRole("tabpanel", {name: "History"});
+    const panel = page.getByRole("tabpanel", {name: "Details"});
     await expect(panel.getByRole("alert")).toContainText("Comparison interrupted.");
     const from = panel.getByRole("combobox", {name: "From"});
     const to = panel.getByRole("combobox", {name: "To"});
@@ -191,8 +191,8 @@ test("DIF-001-B DIF-001-F DIF-004-B: comparison recovers in place, changes direc
     await panel.getByRole("button", {name: /Removed.*before.html/u}).click();
     const preview = page.frameLocator(".as-artifact-frame").frameLocator("iframe");
     await expect(preview.getByText("Survey results")).toBeVisible();
+    await page.getByRole("tab", {name: "Comments"}).click();
     await page.getByRole("tab", {name: "Details"}).click();
-    await page.getByRole("tab", {name: "History"}).click();
     await panel.getByRole("button", {name: /Added.*after.html/u}).click();
     await expect(preview.getByText("New survey")).toBeVisible();
     await from.selectOption(second.body.version.id);
@@ -242,11 +242,10 @@ test("CMT-015-B: changes in panel visibility settle in one frame size and preser
     const input = frame.contentFrame().frameLocator("iframe").getByRole("textbox", {name: "Local value"});
     await input.fill("Preserve my edit");
     await expect(page.getByRole("tab", {name: "Comments 0"})).toHaveAttribute("aria-selected", "true");
-    await expect(frame).toHaveCSS("width", "668px");
+    await expect(frame).toHaveCSS("width", "688px");
     await page.setViewportSize({height: 900, width: 1440});
-    await expect(frame).toHaveCSS("width", "796px");
-    const history = page.getByRole("tab", {name: "History"});
-    await history.focus();
+    await expect(frame).toHaveCSS("width", "828px");
+    await page.getByRole("tab", {name: "Comments"}).focus();
     await page.keyboard.press("ArrowRight");
     await expect(page.getByRole("tab", {name: "Details"})).toBeFocused();
     await page.keyboard.press("Home");
@@ -265,36 +264,35 @@ test("CMT-015-B: changes in panel visibility settle in one frame size and preser
       return {observer, values};
     });
     await page.keyboard.press("[");
-    await expect(frame).toHaveCSS("width", "1056px");
-    await expect.poll(() => widths.evaluate((log) => log.values)).toEqual([1056]);
+    await expect(frame).toHaveCSS("width", "1088px");
+    await expect.poll(() => widths.evaluate((log) => log.values)).toEqual([1088]);
     await page.keyboard.press("[");
-    await expect(frame).toHaveCSS("width", "796px");
-    await expect.poll(() => widths.evaluate((log) => log.values)).toEqual([1056, 796]);
+    await expect(frame).toHaveCSS("width", "828px");
+    await expect.poll(() => widths.evaluate((log) => log.values)).toEqual([1088, 828]);
     await page.getByRole("button", {name: "Close inspector"}).click();
     await expect(frame).toHaveCSS("width", "1148px");
-    await expect.poll(() => widths.evaluate((log) => log.values)).toEqual([1056, 796, 1148]);
+    await expect.poll(() => widths.evaluate((log) => log.values)).toEqual([1088, 828, 1148]);
     await page.getByRole("button", {name: "Open inspector"}).click();
-    await expect(frame).toHaveCSS("width", "796px");
-    await expect.poll(() => widths.evaluate((log) => log.values)).toEqual([1056, 796, 1148, 796]);
+    await expect(frame).toHaveCSS("width", "828px");
+    await expect.poll(() => widths.evaluate((log) => log.values)).toEqual([1088, 828, 1148, 828]);
     await widths.evaluate((log) => log.observer.disconnect());
     await widths.dispose();
     await expect(input).toHaveValue("Preserve my edit");
-    const full = page.getByRole("button", {name: "Back to full screen"});
+    const full = page.getByRole("button", {name: "Full screen"});
     await page.getByRole("heading", {name: /long release/u}).hover();
     await full.hover();
-    await expect(page.getByRole("tooltip", {name: "Back to full screen (F)"})).toBeVisible();
+    await expect(page.getByRole("tooltip", {name: "Full screen (F)"})).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("tooltip")).toBeHidden();
     await page.emulateMedia({reducedMotion: "reduce"});
     await page.getByRole("heading", {name: /long release/u}).hover();
     await page.getByRole("button", {name: "Share"}).focus();
     await page.keyboard.press("Tab");
-    await expect(page.getByRole("button", {exact: true, name: "More"})).toBeFocused();
-    await page.keyboard.press("Tab");
     await expect(full).toBeFocused();
-    await expect(page.getByRole("tooltip", {name: "Back to full screen (F)"})).toBeVisible();
+    await expect(page.getByRole("tooltip", {name: "Full screen (F)"})).toBeVisible();
     await page.keyboard.press("Tab");
-    await expect(page.getByRole("tooltip", {name: "Back to full screen (F)"})).toBeHidden();
+    await expect(page.getByRole("button", {exact: true, name: "More"})).toBeFocused();
+    await expect(page.getByRole("tooltip", {name: "Full screen (F)"})).toBeHidden();
   } finally {
     await stopBrowserFixture(fixture);
   }
@@ -340,7 +338,7 @@ test("CMT-001-B DRF-001-B ART-010-B: posting and resolving obey the viewed versi
     await page.keyboard.press("Control+Enter");
     await expect(rail).toHaveAccessibleName(/2 comments across versions/u);
     await expect(page.getByRole("tab", {name: "Comments 2"})).toBeVisible();
-    await page.getByRole("tab", {name: "History 2"}).click();
+    await page.getByRole("tab", {name: "Details"}).click();
     await page.getByRole("button", {name: /^Version 1/u}).click();
     await expect(page.getByRole("button", {name: "View history for v1, past version"})).toBeVisible();
     await expect(page.getByRole("tab", {name: "Comments 0"})).toBeVisible();
@@ -436,27 +434,27 @@ test("CMT-015-B CMT-015-F: resetting a panel follows the responsive default with
     await catalog.press("End");
     await expect(catalog).toHaveAttribute("aria-valuenow", "520");
     await inspector.press("ArrowLeft");
-    await expect(inspector).toHaveAttribute("aria-valuenow", "350");
+    await expect(inspector).toHaveAttribute("aria-valuenow", "330");
     await catalog.press("Shift+Enter");
     await expect(catalog).toBeFocused();
     await expect(catalog).toHaveAttribute("aria-valuetext", "248 pixels");
-    await expect(inspector).toHaveAttribute("aria-valuenow", "350");
+    await expect(inspector).toHaveAttribute("aria-valuenow", "330");
     await page.setViewportSize({width: 1440, height: 900});
     await expect(catalog).toHaveAttribute("aria-valuenow", "260");
-    await expect(inspector).toHaveAttribute("aria-valuenow", "350");
+    await expect(inspector).toHaveAttribute("aria-valuenow", "330");
     const hit = inspector.locator(".as-panel-edge__hit");
     await hit.hover({position: {x: 5, y: 882}});
     const hint = page.getByRole("tooltip", {name: /Shift-click to reset width/u});
     await expect(hint).toBeInViewport({ratio: 1});
     await hit.click({modifiers: ["Shift"]});
-    await expect(inspector).toHaveAttribute("aria-valuenow", "352");
+    await expect(inspector).toHaveAttribute("aria-valuenow", "320");
     await expect(input).toHaveValue("Keep working here");
-    await expect(frame).toHaveCSS("width", "796px");
+    await expect(frame).toHaveCSS("width", "828px");
     await page.reload();
     await page.setViewportSize({width: 1280, height: 800});
     await expect(catalog).toHaveAttribute("aria-valuenow", "248");
-    await expect(inspector).toHaveAttribute("aria-valuenow", "340");
-    await expect(frame).toHaveCSS("width", "668px");
+    await expect(inspector).toHaveAttribute("aria-valuenow", "320");
+    await expect(frame).toHaveCSS("width", "688px");
   } finally {
     await stopBrowserFixture(fixture);
   }

@@ -1,7 +1,7 @@
 import {expect, test, type Page} from "@playwright/test";
 
 import {currentReviewLink, publishNew} from "../support/publishing.js";
-import {chooseInMore, chooseTheme, openAdvanced, startBrowserFixture, stopBrowserFixture} from "./browser-fixture.js";
+import {chooseInMore, chooseTheme, openAdvanced, showFrame, startBrowserFixture, stopBrowserFixture} from "./browser-fixture.js";
 import {createThreadOverApi} from "./comment-api.js";
 
 const pageHtml = `<!doctype html><html lang="en"><title>Inlet</title>
@@ -48,7 +48,7 @@ test("CMT-015-B CMT-015-F: shortcut preferences persist, fields keep their keys 
     await page.keyboard.type(keys);
     await expect(help).toHaveCount(0);
     await expect(page.getByRole("button", {name: "Add a comment"})).not.toHaveAttribute("aria-keyshortcuts", "C");
-    await expect(page.getByRole("tab", {name: "History"})).toBeVisible();
+    await expect(page.getByRole("tab", {name: "Details"})).toBeVisible();
     await expect(preview).toBeFocused();
     await expect(page).toHaveURL(url);
     // With the keys off, Help in Settings is the way to turn them on again.
@@ -310,7 +310,7 @@ test("CMT-015-B: viewer controls stay readable over black, white and patterned p
       await expect(document.getByRole("button", {name: "Saved"})).toBeVisible();
       await page.getByRole("button", {name: "Show viewer controls"}).click();
       await expect(tools).toBeInViewport({ratio: 1});
-      await chooseInMore(page, "All artifacts");
+      await showFrame(page);
       await expect(page).not.toHaveURL(/view=focus/u);
       await expect(document.getByRole("button", {name: "Saved"})).toBeVisible();
     };

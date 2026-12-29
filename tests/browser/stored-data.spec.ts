@@ -55,15 +55,15 @@ test.describe("the stored data of a page in Review", () => {
     return published;
   }
 
-  async function openDetails(published: PublishResponse): Promise<void> {
+  async function openData(published: PublishResponse): Promise<void> {
     await pages.open(published);
-    await fixture.page.getByRole("tab", {name: "Details"}).click();
+    await fixture.page.getByRole("tab", {name: "Data"}).click();
   }
 
   test("RTM-036: an administrator sees, downloads, changes, and deletes the records after a confirmation", async () => {
     const {page} = fixture;
     const published = await publishWithData();
-    await openDetails(published);
+    await openData(published);
     await expect(page.getByText("The page keeps 3 records.")).toBeVisible();
     await page.getByRole("button", {name: "See data"}).click();
     const dialog = page.getByRole("dialog", {name: "Page data"});
@@ -113,7 +113,7 @@ test.describe("the stored data of a page in Review", () => {
   test("RTM-036: a change of another person stops an old edit, and a member does not see the data", async () => {
     const {page} = fixture;
     const published = await publishWithData();
-    await openDetails(published);
+    await openData(published);
     await page.getByRole("button", {name: "See data"}).click();
     const dialog = page.getByRole("dialog", {name: "Page data"});
     await dialog.getByRole("row", {name: /Leo/u}).getByRole("button", {name: "Edit"}).click();
@@ -133,9 +133,10 @@ test.describe("the stored data of a page in Review", () => {
     await expect(dialog.getByRole("row", {name: /Leo B\./u})).toBeVisible();
 
     await pages.signIn("Cara Member", "cara@example.test");
-    await openDetails(published);
+    await pages.open(published);
+    await page.getByRole("tab", {name: "Details"}).click();
     await expect(page.getByRole("heading", {name: "Page permission"})).toBeVisible();
-    await expect(page.getByRole("heading", {name: "Page data"})).toHaveCount(0);
+    await expect(page.getByRole("tab", {name: "Data"})).toHaveCount(0);
   });
 
   test("RTM-036: a list with more than one page shows more records, and a download has all of them", async () => {
@@ -154,7 +155,7 @@ test.describe("the stored data of a page in Review", () => {
       );
       expect(response.status).toBe(200);
     }
-    await openDetails(published);
+    await openData(published);
     await page.getByRole("button", {name: "See data"}).click();
     const dialog = page.getByRole("dialog", {name: "Page data"});
     await expect(dialog.getByText("200 of 250 records.")).toBeVisible();

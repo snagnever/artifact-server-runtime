@@ -1,7 +1,7 @@
 import {expect, type Page, test} from "@playwright/test";
 
 import {publishNew} from "../support/publishing.js";
-import {type BrowserFixture, startBrowserFixture, stopBrowserFixture} from "./browser-fixture.js";
+import {type BrowserFixture, openInFrame, startBrowserFixture, stopBrowserFixture} from "./browser-fixture.js";
 
 const day = 86_400_000;
 const catalogOf = (page: Page) => page.getByRole("complementary", {name: "Artifact catalog"});
@@ -36,7 +36,7 @@ test.describe("The look of Review", () => {
     await publish("Crew list", 0, "account_required");
     ago = 0;
     await fixture.page.goto(`${fixture.server.baseUrl}/review?project=prj_default`);
-    await rowOf(fixture.page, "Harbor plan").click();
+    await openInFrame(fixture.page, /^Harbor plan/u);
     await expect(headerOf(fixture.page).getByRole("heading", {name: "Harbor plan"})).toBeVisible();
   });
 
@@ -57,7 +57,8 @@ test.describe("The look of Review", () => {
     await expect(rowOf(page, "Harbor plan")).toHaveAccessibleName(/^Harbor plan · Company ·/u);
     await expect(rowOf(page, "Harbor plan").locator("[data-access]")).toHaveCount(0);
     await expect(headerOf(page).locator("[data-access=account_required]")).toBeVisible();
-    await expect(headerOf(page)).toContainText("CompanyVersion 1");
+    await expect(headerOf(page).getByRole("img", {name: "Company"})).toBeVisible();
+    await expect(headerOf(page)).not.toContainText("Version");
 
     await catalogOf(page).getByRole("button", {name: /^Filter artifacts/u}).click();
     await page.getByRole("combobox", {name: "Sort artifacts"}).selectOption("comments");
@@ -73,7 +74,7 @@ test.describe("The look of Review", () => {
     await share.getByRole("combobox", {name: "Who can open it"}).selectOption("Private: only the owner");
     await share.getByRole("button", {name: "Save", exact: true}).click();
     await expect(headerOf(page).locator("[data-access=restricted]")).toBeVisible();
-    await expect(headerOf(page)).toContainText("Private");
+    await expect(headerOf(page).getByLabel("Private")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(rowOf(page, "Harbor plan")).toHaveAccessibleName(/^Harbor plan · Private ·/u);
     await expect(rowOf(page, "Harbor plan").locator("[data-access=restricted]")).toBeVisible();
