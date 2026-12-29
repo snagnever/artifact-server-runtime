@@ -4650,9 +4650,8 @@ select:focus-visible {
     width: 1.25rem;
   }
 
-  /* The buttons keep their accessible names. The menu has the details. */
+  /* The buttons keep their accessible names. */
   .as-focus-controls .as-button__label,
-  .as-focus-controls .as-focus-controls__details,
   .as-focus-controls .as-focus-controls__identity > strong {
     display: none;
   }

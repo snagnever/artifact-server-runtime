@@ -1747,18 +1747,6 @@ function ArtifactReview({
                     request={shareRequest}
                     triggerClassName="as-button as-focus-controls__button as-focus-controls__share"
                   />
-                  {inApplication ? null : (
-                    <ReviewHint hint={t("Details")}>
-                      <button
-                        aria-label={t("Details")}
-                        className="as-button as-focus-controls__icon as-focus-controls__details"
-                        onClick={() => openPanelBesidePage("details")}
-                        type="button"
-                      >
-                        <Icon icon={PanelRightIcon} />
-                      </button>
-                    </ReviewHint>
-                  )}
                   <ReviewMoreMenu
                     mark={<FocusMenuMark markRef={focusMenuMarkRef} />}
                     onOpenChange={setFocusOptionsOpen}

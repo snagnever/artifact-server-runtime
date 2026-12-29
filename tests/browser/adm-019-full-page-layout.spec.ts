@@ -68,6 +68,11 @@ test.describe("The layout of Review", () => {
     await expect(page.locator(".as-preview-panel__body")).toHaveCSS("height", "720px");
     await expect(barOf(page)).toContainText("Boat party");
     await expect(barOf(page).getByRole("img", {name: "Public"})).toBeVisible();
+    // Only More has Details, so the bar takes less of the page.
+    await expect(barOf(page).getByRole("button", {name: "Details"})).toHaveCount(0);
+    await chooseInMore(page, "Details");
+    await expect(page.getByRole("tab", {name: "Details"})).toHaveAttribute("aria-selected", "true");
+    await page.getByRole("button", {exact: true, name: "Full screen"}).click();
 
     await showFrame(page);
     await expect(listOf(page)).toBeVisible();

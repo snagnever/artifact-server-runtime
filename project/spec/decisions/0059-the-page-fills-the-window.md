@@ -55,6 +55,11 @@ so it loads only when its row is in view, and **Icons** is the first choice.
 An artifact almost always shows its current version, so the number gave no information. A past
 version is an exception that a person must see, and it keeps its number and **Past**.
 
+### No button for the panel in the bar
+
+The bar had an icon that opened **Details**. The owner removed it: **More** has the same
+action, and the bar takes less of the page.
+
 ### Icons in a narrow panel
 
 The names of the three tabs need 312 pixels in Portuguese. With icons for the closed tabs, the

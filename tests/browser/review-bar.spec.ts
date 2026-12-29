@@ -69,7 +69,7 @@ test.describe("The bar of the full-screen view", () => {
     await expect(share).toBeFocused();
     await expect(hint).toHaveCount(0);
     await page.keyboard.press("Tab");
-    await expect(hint).toHaveText("Details");
+    await expect(hint).toHaveText("More options");
   });
 
   test("CMT-015-B: the menu of the bar changes the theme", async () => {

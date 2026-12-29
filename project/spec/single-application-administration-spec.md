@@ -294,10 +294,10 @@ Review has three screens:
    the focus shows beside the list. That page takes no input, and it gets no data and no
    permission. The library opens no artifact by itself.
 2. **The page** fills the window when a person opens an artifact. The bar has the mark,
-   the name, the icon of the level, the comments, **Share**, **Details**, and **More**. It
+   the name, the icon of the level, the comments, **Share**, and **More**. It
    is 46 pixels high, and it is the only thing over the page.
 3. **The frame** has the list on the left, the page in the center, and one panel on the
-   right. The comments and **Details** of the bar open it. On a screen of 1,180 pixels or
+   right. The comments of the bar and **Details** in **More** open it. On a screen of 1,180 pixels or
    less, and in the window of an installed artifact, the comments open over the page.
    When a comment on a part of the page opens the frame, the page fills the window again
    after the person posts or removes that comment.

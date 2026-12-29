@@ -10,10 +10,9 @@ Open the link of an artifact. You see the current version of the page in full sc
 
 - **Comment** starts a comment on a part of the page. The number next to it opens the discussion. On a wide screen the page gets a frame, with the list on the left and the discussion on the right. If the frame opened for your comment, the page fills the window again after you post or remove the comment.
 - **Share** changes who can open the artifact and copies its link.
-- **Details** opens the panel with the owner, the history, and the files.
-- **More** has the download, the version history, and **All artifacts**, which opens the catalog. If the version has several files, **More** also has **View files**. If a page asked for your permission, **More** also has **Page permission**, where you can change your answer. **Hide this bar** leaves only a small button that shows the bar again.
+- **More** has **Details**, which opens the panel with the owner, the history, and the files. It also has the download, the version history, and **All artifacts**, which opens the catalog. If the version has several files, **More** also has **View files**. If a page asked for your permission, **More** also has **Page permission**, where you can change your answer. **Hide this bar** leaves only a small button that shows the bar again.
 - Keep the pointer on a control for one second to read what it does.
-- On a narrow screen the bar shows only icons, and **Details** is in **More**. The bar leaves while you scroll forward, and a small button stays in the corner. Scroll back or select the button to show the bar again. The bar stays while you comment or have a menu open.
+- On a narrow screen the bar shows only icons. The bar leaves while you scroll forward, and a small button stays in the corner. Scroll back or select the button to show the bar again. The bar stays while you comment or have a menu open.
 - **Theme** in **More** has **Light**, **Dark**, and **Auto**, which follows your device. The choice applies to Review and to the page, and stays in your browser. The catalog and Settings have the same choice. A page that its author made with only one theme does not change.
 - Review uses the language of your browser: English, Spanish, or Brazilian Portuguese. **Language** in Settings has another choice for this browser. The content of an artifact does not change.
 
