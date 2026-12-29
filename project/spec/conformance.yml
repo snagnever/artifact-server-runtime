@@ -6572,7 +6572,7 @@ requirements:
     owner: artifact-runtime
     source: {file: artifact-runtime-capabilities-spec.md, anchor: conformance}
     acceptance:
-      behavior: {id: RTM-038-B, description: "The confirmation of a question shows each invisible character as its code and an emoji as an emoji, and the agent gets the same text without the invisible characters."}
+      behavior: {id: RTM-038-B, description: "The confirmation of a question shows each invisible character as its code and an emoji as an emoji, and the agent gets the same text without the invisible characters. A click also accepts when the person holds the button down for some time."}
       failure: {id: RTM-038-F, description: "A click directly after the consent request or a confirmation appears or moves accepts nothing, and an early key or a key that the person holds down posts no comment."}
     deployments: *all
     status: implementing
