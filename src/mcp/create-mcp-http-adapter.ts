@@ -53,6 +53,7 @@ const principalSchema = z.object({
   membershipRole: z.enum([
     membershipRoles.administrator,
     membershipRoles.member,
+    membershipRoles.owner,
   ]),
 }).strict();
 

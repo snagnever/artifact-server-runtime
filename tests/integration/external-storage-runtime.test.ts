@@ -130,7 +130,7 @@ const sessionResponseSchema = z.object({
   principal: z.object({
     id: z.string(),
     kind: z.literal("human"),
-    membershipRole: z.literal("administrator"),
+    membershipRole: z.literal("owner"),
   }),
 });
 
@@ -373,9 +373,10 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
         const sql = yield* SqlClient;
         yield* sql.withTransaction(Effect.gen(function*() {
           // Migrations 14 (artifact owners), 15 (artifact runtime), 16
-          // (artifact documents), 20 (document batches), 21 (library), 22 (document write counts), 23 (uploaded files), 24 (collection revisions), 25 (page publications), 26 (artifact templates), 27 (page presence), 28 (comment watches), 29 (content of dispatches), 30 (page questions), 31 (Interact as the default, which changes only rows), 32 (page reports), 33 (page descriptions), 34 (design systems), 35 (generators), 36 (statistics), and 37 (page icons) follow review mode, so roll them back first.
+          // (artifact documents), 20 (document batches), 21 (library), 22 (document write counts), 23 (uploaded files), 24 (collection revisions), 25 (page publications), 26 (artifact templates), 27 (page presence), 28 (comment watches), 29 (content of dispatches), 30 (page questions), 31 (Interact as the default, which changes only rows), 32 (page reports), 33 (page descriptions), 34 (design systems), 35 (generators), 36 (statistics), 37 (page icons), and 38 (owner role) follow review mode, so roll them back first.
           yield* sql.unsafe("ALTER TABLE registered_agents DROP COLUMN principal_kind");
           yield* sql.unsafe("ALTER TABLE agent_dispatches DROP COLUMN kind, DROP COLUMN content_json");
+          yield* sql.unsafe("ALTER TABLE projects DROP COLUMN creator_principal_id");
           yield* sql.unsafe("ALTER TABLE versions DROP COLUMN published_by_page, DROP COLUMN description, DROP COLUMN search_description, DROP COLUMN icon");
           yield* sql.unsafe("DROP TABLE installation_settings, artifact_public_views, artifact_viewers, artifact_generators, project_design_systems, artifact_page_reports, comment_watch_items, comment_watches, artifact_templates, artifact_origins, artifact_pins, artifact_folder_actions, artifact_folder_items, artifact_folders");
           yield* sql.unsafe("DROP TABLE artifact_page_questions, artifact_presence, artifact_page_events, artifact_collection_revisions, artifact_files, artifact_document_write_counts, artifact_document_batches, artifact_documents, artifact_visitors, artifact_runtime_changes, artifact_runtime");
@@ -875,7 +876,7 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
     });
     expect(createdResponse.status).toBe(201);
     const created = z.object({
-      project: z.object({id: z.string(), name: z.string()}),
+      project: z.object({creatorPrincipalId: z.string(), id: z.string(), name: z.string()}),
     }).parse(await createdResponse.json()).project;
 
     const sharedKey = `project-local-idempotency-${randomUUID()}`;
@@ -929,6 +930,14 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
       .toEqual([expect.objectContaining({
         artifact: expect.objectContaining({id: projectArtifact.body.artifact.id}),
       })]);
+
+    const projects = await fetch(`${server.baseUrl}/api/v1/projects`, {
+      headers: bearerHeaders(identity.apiToken),
+    });
+    expect(await projects.json()).toMatchObject({projects: [
+      {creatorPrincipalId: null, id: defaultProjectId},
+      {creatorPrincipalId: created.creatorPrincipalId, id: created.id},
+    ]});
 
     const crossProjectRead = await fetch(
       `${server.baseUrl}/api/v1/artifacts/${projectArtifact.body.artifact.id}?projectId=${defaultProjectId}`,
@@ -1373,11 +1382,13 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
           scopedInstallation,
           "administrator-a",
           "2026-08-13T15:01:00.000Z",
+          false,
         ),
         repository.deactivateMember(
           scopedInstallation,
           "administrator-b",
           "2026-08-13T15:01:00.000Z",
+          false,
         ),
       ]);
       expect(results.map(({status}) => status).toSorted((left, right) =>
@@ -1395,6 +1406,116 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
       expect(members.filter((member) =>
         member.role === "administrator" && member.status === "active"
       )).toHaveLength(1);
+    } finally {
+      await database.close();
+    }
+  });
+
+  test("ROL-001: concurrent replicas cannot remove the last two owners, and an admin cannot change an owner", async () => {
+    const database = await PostgresDatabase.open({
+      maxConnections: 2,
+      url: Redacted.make(environment.databaseUrl),
+    }, "validate");
+    const scopedInstallation = `owner-race-${randomUUID()}`;
+    const changedAt = "2026-12-29T15:01:00.000Z";
+    try {
+      await PostgresArtifactRepository.open(database, scopedInstallation);
+      const repository = new PostgresIdentityRepository(database, scopedInstallation);
+      const admit = (id: string, role: "administrator" | "owner") =>
+        repository.admitMember({
+          createdAt: "2026-12-29T15:00:00.000Z",
+          displayName: id,
+          email: `${id}@example.test`,
+          id: `${id}-${scopedInstallation}`,
+          installationId: scopedInstallation,
+          role,
+        });
+      const [first, second] = await Promise.all([
+        admit("owner-a", "owner"),
+        admit("owner-b", "owner"),
+        admit("administrator", "administrator"),
+      ]);
+      const asAdministrator = {_tag: "IdentityConflict", message: "Only an owner can change the role or the access of an owner."};
+      await expect(repository.updateMemberRole(scopedInstallation, first.id, "member", changedAt, false))
+        .rejects.toMatchObject(asAdministrator);
+      await expect(repository.deactivateMember(scopedInstallation, first.id, changedAt, false))
+        .rejects.toMatchObject(asAdministrator);
+
+      const results = await Promise.allSettled([
+        repository.updateMemberRole(scopedInstallation, first.id, "administrator", changedAt, true),
+        repository.deactivateMember(scopedInstallation, second.id, changedAt, true),
+      ]);
+      expect(results.filter(({status}) => status === "fulfilled")).toHaveLength(1);
+      expect(results.find(({status}) => status === "rejected")).toMatchObject({
+        reason: {_tag: "IdentityConflict", message: "The installation must retain one active owner."},
+      });
+      expect((await repository.listMembers(scopedInstallation)).filter((member) =>
+        member.role === "owner" && member.status === "active"
+      )).toHaveLength(1);
+    } finally {
+      await database.close();
+    }
+  });
+
+  test("ROL-001: a Postgres upgrade gives owner to the oldest active administrator of each installation", async () => {
+    const installations = [`owner-upgrade-a-${randomUUID()}`, `owner-upgrade-b-${randomUUID()}`];
+    const database = await PostgresDatabase.open({
+      maxConnections: 2,
+      url: Redacted.make(environment.databaseUrl),
+    }, "validate");
+    try {
+      await Promise.all(installations.map(async (installation) => {
+        await PostgresArtifactRepository.open(database, installation);
+        const repository = new PostgresIdentityRepository(database, installation);
+        const admit = (id: string, day: string, role: "administrator" | "member") =>
+          repository.admitMember({
+            createdAt: `2026-01-${day}T00:00:00.000Z`,
+            displayName: id,
+            email: `${id}@example.test`,
+            id: `${id}-${installation}`,
+            installationId: installation,
+            role,
+          });
+        await Promise.all([
+          admit("left", "01", "administrator"),
+          admit("member", "02", "member"),
+          admit("oldest", "03", "administrator"),
+          admit("newer", "04", "administrator"),
+        ]);
+        await repository.deactivateMember(
+          installation,
+          `left-${installation}`,
+          "2026-01-05T00:00:00.000Z",
+          true,
+        );
+      }));
+      // The database as it was before the role owner.
+      await database.run(Effect.gen(function*() {
+        const sql = yield* SqlClient;
+        yield* sql.withTransaction(Effect.gen(function*() {
+          yield* sql.unsafe("ALTER TABLE projects DROP COLUMN creator_principal_id");
+          yield* sql.unsafe("UPDATE installation_members SET role = 'administrator' WHERE role = 'owner'");
+          yield* sql.unsafe(`ALTER TABLE installation_members
+            DROP CONSTRAINT installation_members_role_check,
+            ADD CONSTRAINT installation_members_role_check CHECK (role IN ('administrator', 'member'))`);
+          yield* sql.unsafe("DELETE FROM artifact_server_postgres_migrations WHERE name = 'owner_role'");
+        }));
+      }));
+      const applied = await runExternalCli(["migrate", "apply"], {
+        ARTIFACT_SERVER_DATABASE_URL: environment.databaseUrl,
+        ARTIFACT_SERVER_INSTALLATION_ID: installationId,
+      });
+      expect(applied.exitCode).toBe(0);
+      const upgraded = await Promise.all(installations.map((installation) =>
+        new PostgresIdentityRepository(database, installation).listMembers(installation)));
+      expect(upgraded.map((members) => Object.fromEntries(
+        members.map(({displayName, role, status}) => [displayName, `${role} ${status}`]),
+      ))).toEqual(installations.map(() => ({
+        left: "administrator inactive",
+        member: "member active",
+        newer: "administrator active",
+        oldest: "owner active",
+      })));
     } finally {
       await database.close();
     }

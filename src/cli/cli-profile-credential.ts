@@ -69,6 +69,7 @@ const principalSchema = Schema.Struct({
   membershipRole: Schema.Literals([
     membershipRoles.administrator,
     membershipRoles.member,
+    membershipRoles.owner,
   ]),
 });
 const sessionResponseSchema = Schema.Struct({

@@ -24,6 +24,10 @@ import {type PlainMessage, t} from "@/language/language";
 import {errorText, formatBytes, formatTimestamp} from "@/lib/presentation";
 import {projectSettingsHref} from "./review-routes.ts";
 
+function projectArtifactsHref(projectId: string): string {
+  return `/review?project=${encodeURIComponent(projectId)}`;
+}
+
 interface ProjectSettingsSharedProps {
   readonly canManage: boolean;
   readonly gitHistory: DeploymentCapabilities["gitHistory"];
@@ -31,12 +35,15 @@ interface ProjectSettingsSharedProps {
   readonly projects: readonly Project[];
 }
 
-/** List every project and provide the canonical project creation surface. */
+/**
+ * List every project and provide the canonical project creation surface. Each
+ * person who sees it can create a project; only a manager gets its settings.
+ */
 export function SettingsProjects({
   canManage,
   onProjectsChanged,
   projects,
-}: ProjectSettingsSharedProps) {
+}: Omit<ProjectSettingsSharedProps, "gitHistory">) {
   const [createOpen, setCreateOpen] = useState(false);
   const [name, setName] = useState("");
   const [pending, setPending] = useState(false);
@@ -54,7 +61,7 @@ export function SettingsProjects({
     try {
       const created = await api.createProject(name.trim());
       await onProjectsChanged();
-      window.location.assign(projectSettingsHref(created.id));
+      window.location.assign(canManage ? projectSettingsHref(created.id) : projectArtifactsHref(created.id));
     } catch (caught) {
       setError(caught instanceof Error ? caught : new Error(t("Project creation failed.")));
     } finally {
@@ -65,7 +72,7 @@ export function SettingsProjects({
   return (
     <div className="flex flex-col gap-8">
       <PageHeader
-        actions={canManage ? (
+        actions={(
           <Dialog
             onOpenChange={(open) => {
               setCreateOpen(open);
@@ -108,8 +115,10 @@ export function SettingsProjects({
               </DialogFooter>
             </DialogContent>
           </Dialog>
-        ) : undefined}
-        description={t("Open a project’s artifacts, change its name, or archive it.")}
+        )}
+        description={canManage
+          ? t("Open a project’s artifacts, change its name, or archive it.")
+          : t("Open a project’s artifacts, or create a project.")}
         title={t("Projects")}
       />
 
@@ -133,7 +142,10 @@ export function SettingsProjects({
               {orderedProjects.map((project) => (
                 <tr className="border-b last:border-b-0" key={project.id}>
                   <td className="px-4 py-4">
-                    <a className="font-heading font-semibold hover:underline" href={projectSettingsHref(project.id)}>
+                    <a
+                      className="font-heading font-semibold hover:underline"
+                      href={canManage ? projectSettingsHref(project.id) : projectArtifactsHref(project.id)}
+                    >
                       {project.name}
                     </a>
                     <code className="mt-1 block max-w-80 truncate font-mono text-xs text-muted-foreground" title={project.id}>
@@ -151,15 +163,17 @@ export function SettingsProjects({
                   <td className="px-4 py-4">
                     <div className="flex justify-end gap-2">
                       <ButtonLink
-                        href={`/review?project=${encodeURIComponent(project.id)}`}
+                        href={projectArtifactsHref(project.id)}
                         size="sm"
                         variant="outline"
                       >
                         {t("Open artifacts")}
                       </ButtonLink>
-                      <ButtonLink href={projectSettingsHref(project.id)} size="sm">
-                        {t("Settings")}
-                      </ButtonLink>
+                      {canManage ? (
+                        <ButtonLink href={projectSettingsHref(project.id)} size="sm">
+                          {t("Settings")}
+                        </ButtonLink>
+                      ) : null}
                     </div>
                   </td>
                 </tr>
@@ -306,7 +320,7 @@ export function SettingsProject({
       <PageHeader
         actions={(
           <ButtonLink
-            href={`/review?project=${encodeURIComponent(project.id)}`}
+            href={projectArtifactsHref(project.id)}
             variant="outline"
           >
             {t("Open artifacts")}

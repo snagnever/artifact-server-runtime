@@ -183,6 +183,7 @@ import {
   createSqliteCommentWatchRepository,
   watchedCommentStatements,
 } from "./comment-watch-statements.js";
+import {projectCreatorStatement} from "./member-role-schema.js";
 import {requiredSqliteSchemaVersion} from "./sqlite-schema.js";
 import type {
   ListPublicLinks,
@@ -440,6 +441,7 @@ const stagedUploadCommitRowSchema = z.object({
 const projectRowSchema = z.object({
   archivedAt: z.string().nullable(),
   createdAt: z.string(),
+  creatorPrincipalId: z.string().nullable(),
   id: z.string(),
   installationId: z.string(),
   name: z.string(),
@@ -679,13 +681,15 @@ export class SqliteArtifactRepository implements
     return Promise.resolve().then(() => {
       try {
         this.#database.prepare(`
-          INSERT INTO projects (id, installation_id, name, created_at, archived_at)
-          VALUES (?, ?, ?, ?, ?)
+          INSERT INTO projects (
+            id, installation_id, name, created_at, creator_principal_id, archived_at
+          ) VALUES (?, ?, ?, ?, ?, ?)
         `).run(
           command.id,
           this.#installationId,
           command.name,
           command.createdAt,
+          command.creatorPrincipalId,
           command.archivedAt,
         );
       } catch (cause) {
@@ -706,7 +710,8 @@ export class SqliteArtifactRepository implements
     return Promise.resolve().then(() => projectRowSchema.array().parse(
       this.#database.prepare(`
         SELECT id, installation_id AS installationId, name,
-          created_at AS createdAt, archived_at AS archivedAt
+          created_at AS createdAt,
+          creator_principal_id AS creatorPrincipalId, archived_at AS archivedAt
         FROM projects
         ORDER BY created_at, id
       `).all(),
@@ -2395,6 +2400,7 @@ export class SqliteArtifactRepository implements
             project.installation_id AS installationId,
             project.name AS projectName,
             project.created_at AS projectCreatedAt,
+            project.creator_principal_id AS projectCreatorPrincipalId,
             project.archived_at AS projectArchivedAt,
             version.id AS versionId,
             version.number AS versionNumber,
@@ -5507,6 +5513,7 @@ export class SqliteArtifactRepository implements
     this.#addPublishedByPageIfMissing();
     this.#addPageDescriptionIfMissing();
     this.#addPageIconIfMissing();
+    this.#addProjectCreatorIfMissing();
     this.#database.exec(artifactTemplateTableStatements.join(";\n"));
     this.#database.exec(commentWatchTableStatements.join(";\n"));
     this.#database.exec(pageReportTableStatements.join(";\n"));
@@ -6234,6 +6241,12 @@ export class SqliteArtifactRepository implements
     this.#database.exec(pageIconStatement);
   }
 
+  /** Record who created each project. An older project has no creator. */
+  #addProjectCreatorIfMissing(): void {
+    if (this.#tableColumns("projects").includes("creator_principal_id")) return;
+    this.#database.exec(projectCreatorStatement);
+  }
+
   #addPageDescriptionIfMissing(): void {
     if (this.#tableColumns("versions").includes("search_description")) return;
     this.#transaction(() => {
@@ -6261,6 +6274,7 @@ export class SqliteArtifactRepository implements
       | "content_sessions"
       | "git_history_project_settings"
       | "idempotency_records"
+      | "projects"
       | "registered_agents"
       | "staged_uploads"
       | "versions",
@@ -6455,7 +6469,8 @@ export class SqliteArtifactRepository implements
   #readProjectOrNull(projectId: string): ProjectRecord | null {
     const row = this.#database.prepare(`
       SELECT id, installation_id AS installationId, name,
-        created_at AS createdAt, archived_at AS archivedAt
+        created_at AS createdAt,
+        creator_principal_id AS creatorPrincipalId, archived_at AS archivedAt
       FROM projects
       WHERE id = ?
     `).get(projectId);

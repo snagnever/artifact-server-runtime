@@ -219,6 +219,7 @@ const stagedUploadGrantRowSchema = z.object({
 const projectRowSchema = z.object({
   archivedAt: z.string().nullable(),
   createdAt: z.string(),
+  creatorPrincipalId: z.string().nullable(),
   id: z.string(),
   installationId: z.string(),
   name: z.string(),
@@ -735,7 +736,8 @@ export function createD1ArtifactRepository(
   const readProjectOrNull = async (projectId: string): Promise<ProjectRecord | null> => {
     const row = await database.prepare(`
       SELECT id, installation_id AS installationId, name,
-        created_at AS createdAt, archived_at AS archivedAt
+        created_at AS createdAt,
+          creator_principal_id AS creatorPrincipalId, archived_at AS archivedAt
       FROM projects WHERE installation_id = ? AND id = ?
     `).bind(installationId, projectId).first<z.input<typeof projectRowSchema>>();
     return row === null ? null : projectRowSchema.parse(row);
@@ -1662,13 +1664,15 @@ export function createD1ArtifactRepository(
       }
       try {
         await database.prepare(`
-          INSERT INTO projects (id, installation_id, name, created_at, archived_at)
-          VALUES (?, ?, ?, ?, ?)
+          INSERT INTO projects (
+            id, installation_id, name, created_at, creator_principal_id, archived_at
+          ) VALUES (?, ?, ?, ?, ?, ?)
         `).bind(
           command.id,
           installationId,
           command.name,
           command.createdAt,
+          command.creatorPrincipalId,
           command.archivedAt,
         ).run();
       } catch (cause) {
@@ -1683,7 +1687,8 @@ export function createD1ArtifactRepository(
     listProjects: async () => {
       const result = await database.prepare(`
         SELECT id, installation_id AS installationId, name,
-          created_at AS createdAt, archived_at AS archivedAt
+          created_at AS createdAt,
+          creator_principal_id AS creatorPrincipalId, archived_at AS archivedAt
         FROM projects WHERE installation_id = ? ORDER BY created_at, id
       `).bind(installationId).all<z.input<typeof projectRowSchema>>();
       return result.results.map((row) => projectRowSchema.parse(row));
@@ -2757,6 +2762,7 @@ export function createD1ArtifactRepository(
           project.installation_id AS installationId,
           project.name AS projectName,
           project.created_at AS projectCreatedAt,
+          project.creator_principal_id AS projectCreatorPrincipalId,
           project.archived_at AS projectArchivedAt,
           version.id AS versionId,
           version.number AS versionNumber,

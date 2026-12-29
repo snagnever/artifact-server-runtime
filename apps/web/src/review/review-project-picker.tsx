@@ -25,6 +25,7 @@ import {projectSettingsHref} from "./review-routes.ts";
 
 interface ReviewProjectPickerProps {
   readonly canCreate: boolean;
+  readonly canManage: boolean;
   readonly onCreate: (name: string) => Promise<Project>;
   readonly onSelect: (projectId: string) => void;
   readonly projects: readonly Project[];
@@ -34,6 +35,7 @@ interface ReviewProjectPickerProps {
 /** Switch project context and provide the review application's project-creation entry point. */
 export function ReviewProjectPicker({
   canCreate,
+  canManage,
   onCreate,
   onSelect,
   projects,
@@ -138,7 +140,7 @@ export function ReviewProjectPicker({
                 <>
                   <Separator />
                   <div className="as-project-actions">
-                    {selectedProject === null ? null : (
+                    {selectedProject === null || !canManage ? null : (
                       <a
                         className="as-project-action"
                         href={projectSettingsHref(selectedProject.id)}
@@ -148,14 +150,16 @@ export function ReviewProjectPicker({
                         <span>{t("Project settings")}</span>
                       </a>
                     )}
-                    <a
-                      className="as-project-action"
-                      href="/review/settings/projects"
-                      onClick={() => setPickerOpen(false)}
-                    >
-                      <Icon icon={FolderCogIcon} />
-                      <span>{t("Manage projects")}</span>
-                    </a>
+                    {canManage ? (
+                      <a
+                        className="as-project-action"
+                        href="/review/settings/projects"
+                        onClick={() => setPickerOpen(false)}
+                      >
+                        <Icon icon={FolderCogIcon} />
+                        <span>{t("Manage projects")}</span>
+                      </a>
+                    ) : null}
                     <button
                       className="as-project-action as-project-action--create"
                       onClick={showCreateForm}

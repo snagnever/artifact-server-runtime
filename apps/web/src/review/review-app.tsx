@@ -52,7 +52,12 @@ import {CatalogBrowser, InlineState} from "./review-catalog.tsx";
 import {useArtifactCatalog} from "./use-artifact-catalog.ts";
 import {ArtifactMark} from "./artifact-mark.tsx";
 import {FocusBarMark, FocusControlsDock, FocusMenuMark} from "./focus-bar-mark.tsx";
-import {mayChangeRestriction} from "./artifact-ownership.ts";
+import {
+  isDirectAdministrator,
+  mayChangeRestriction,
+  mayCreateProject,
+  mayManageProjects,
+} from "./artifact-ownership.ts";
 import {useReviewComments} from "./use-review-comments.ts";
 import {dataFileKind} from "./data-file-kind.ts";
 import {
@@ -889,10 +894,6 @@ function ArtifactReview({
       )
       || session.principal.capabilities.includes("comment:write")
     );
-  const canManageProjects = (
-    session.principal.kind === "human"
-    && session.principal.authorizedByPrincipalId === null
-  ) || session.principal.capabilities.includes("project:manage");
   const canManageAccess = (
     (
       session.principal.kind === "human"
@@ -901,11 +902,7 @@ function ArtifactReview({
     || session.principal.capabilities.includes("artifact:manage:any")
   );
   const canManageArtifacts = selectedProject?.archivedAt === null && canManageAccess;
-  const canDeleteAnyComment = (
-    session.principal.kind === "human"
-    && session.principal.authorizedByPrincipalId === null
-    && session.principal.membershipRole === "administrator"
-  ) || session.principal.capabilities.includes("artifact:manage:any");
+  const canDeleteAnyComment = isDirectAdministrator(session.principal) || session.principal.capabilities.includes("artifact:manage:any");
   const previewKind = reviewPreviewKind(selectedVersion, selectedPath);
   // Markdown Source shows the original text, which has no annotation surface.
   const annotationPaused = previewKind === "markdown" && markdownSourceView;
@@ -1590,7 +1587,8 @@ function ArtifactReview({
         <strong className="as-catalog__title">Artifact Lib</strong>
       ) : (
         <ReviewProjectPicker
-          canCreate={canManageProjects}
+          canCreate={mayCreateProject(session.principal)}
+          canManage={mayManageProjects(session.principal)}
           onCreate={onCreateProject}
           onSelect={selectProject}
           projects={projects}

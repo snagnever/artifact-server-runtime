@@ -44,7 +44,8 @@ docker compose run --rm --no-deps artifact-server \
 
 The command prints the installation ID and data directory. It does not issue a
 browser bootstrap credential; the configured identity provider admits the
-bootstrap administrator on that person's first successful sign-in.
+bootstrap administrator as the first owner on that person's first successful
+sign-in.
 
 Start the server:
 

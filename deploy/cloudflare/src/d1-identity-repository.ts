@@ -24,10 +24,15 @@ import {
   principalCapabilities,
   principalKinds,
 } from "../../../src/core/identity.js";
+import {
+  memberChangeCondition,
+  refusedMemberChange,
+} from "../../../src/storage/member-role-schema.js";
 
 const membershipRoleSchema = z.enum([
   membershipRoles.administrator,
   membershipRoles.member,
+  membershipRoles.owner,
 ]);
 const memberStatusSchema = z.enum([
   memberStatuses.active,
@@ -177,18 +182,19 @@ export function createD1IdentityRepository(
     installationId: string,
     memberId: string,
     statement: D1PreparedStatement,
-    refusal: IdentityConflict | null,
+    refusal: ((existing: InstallationMember) => IdentityConflict) | null,
   ): Promise<InstallationMember> => {
     const row = await statement.first<z.input<typeof memberRowSchema>>();
     if (row !== null) return memberRowSchema.parse(row);
-    if (refusal === null || await findMember(installationId, memberId) === null) {
+    const existing = await findMember(installationId, memberId);
+    if (refusal === null || existing === null) {
       throw new IdentityNotFound({message: "The member does not exist."});
     }
-    throw refusal;
+    throw refusal(existing);
   };
 
   return {
-    activateMember: (installationId, memberId, updatedAt) =>
+    activateMember: (installationId, memberId, updatedAt, mayChangeOwners) =>
       // Sessions and API keys revoked by the earlier deactivation stay
       // revoked: the member signs in again and issues fresh keys.
       updateMember(
@@ -196,10 +202,12 @@ export function createD1IdentityRepository(
         memberId,
         database.prepare(`
           UPDATE installation_members SET status = ?, updated_at = ?
-          WHERE installation_id = ? AND id = ?
+          WHERE installation_id = ? AND id = ? ${
+            mayChangeOwners ? "" : `AND role <> '${membershipRoles.owner}'`
+          }
           RETURNING ${memberColumns}
         `).bind(memberStatuses.active, updatedAt, installationId, memberId),
-        null,
+        (existing) => refusedMemberChange(existing, {mayChangeOwners, role: existing.role}),
       ),
 
     admitMember: async (command: AdmitMemberRecord) => {
@@ -348,7 +356,8 @@ export function createD1IdentityRepository(
       ).run();
     },
 
-    deactivateMember: async (installationId, memberId, updatedAt) => {
+    deactivateMember: async (installationId, memberId, updatedAt, mayChangeOwners) => {
+      const change = {mayChangeOwners, role: null};
       const existing = await findMember(installationId, memberId);
       if (existing === null) {
         throw new IdentityNotFound({message: "The member does not exist."});
@@ -357,23 +366,8 @@ export function createD1IdentityRepository(
         database.prepare(`
           UPDATE installation_members
           SET status = ?, updated_at = ?
-          WHERE installation_id = ? AND id = ? AND (
-            status <> ? OR role <> ? OR (
-              SELECT COUNT(*) FROM installation_members
-              WHERE installation_id = ? AND role = ? AND status = ?
-            ) > 1
-          )
-        `).bind(
-          memberStatuses.inactive,
-          updatedAt,
-          installationId,
-          memberId,
-          memberStatuses.active,
-          membershipRoles.administrator,
-          installationId,
-          membershipRoles.administrator,
-          memberStatuses.active,
-        ),
+          WHERE installation_id = ? AND id = ? AND ${memberChangeCondition(change)}
+        `).bind(memberStatuses.inactive, updatedAt, installationId, memberId),
         database.prepare(`
           UPDATE application_sessions
           SET revoked_at = COALESCE(revoked_at, ?)
@@ -411,9 +405,10 @@ export function createD1IdentityRepository(
         ),
       ]);
       if (results[0]?.meta.changes !== 1) {
-        throw new IdentityConflict({
-          message: "The installation must retain one active administrator.",
-        });
+        throw refusedMemberChange(
+          await findMember(installationId, memberId) ?? existing,
+          change,
+        );
       }
       return {...existing, status: memberStatuses.inactive, updatedAt};
     },
@@ -592,38 +587,19 @@ export function createD1IdentityRepository(
         null,
       ),
 
-    updateMemberRole: (installationId, memberId, role, updatedAt) =>
-      // Demoting an active administrator succeeds only while another active
-      // administrator remains; the count runs inside the same statement.
-      updateMember(
+    updateMemberRole: (installationId, memberId, role, updatedAt, mayChangeOwners) => {
+      const change = {mayChangeOwners, role};
+      return updateMember(
         installationId,
         memberId,
         database.prepare(`
           UPDATE installation_members SET role = ?, updated_at = ?
-          WHERE installation_id = ? AND id = ? AND (
-            ? <> ? OR status <> ? OR role <> ? OR (
-              SELECT COUNT(*) FROM installation_members
-              WHERE installation_id = ? AND role = ? AND status = ?
-            ) > 1
-          )
+          WHERE installation_id = ? AND id = ? AND ${memberChangeCondition(change)}
           RETURNING ${memberColumns}
-        `).bind(
-          role,
-          updatedAt,
-          installationId,
-          memberId,
-          role,
-          membershipRoles.member,
-          memberStatuses.active,
-          membershipRoles.administrator,
-          installationId,
-          membershipRoles.administrator,
-          memberStatuses.active,
-        ),
-        new IdentityConflict({
-          message: "The installation must retain one active administrator.",
-        }),
-      ),
+        `).bind(role, updatedAt, installationId, memberId),
+        (existing) => refusedMemberChange(existing, change),
+      );
+    },
   };
 }
 

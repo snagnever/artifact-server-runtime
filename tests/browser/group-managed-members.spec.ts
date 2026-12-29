@@ -38,8 +38,10 @@ test.describe("members managed by identity provider groups", () => {
       await expect(page.getByRole("button", {name: "Admit member"})).toHaveCount(0);
 
       const grace = page.getByRole("row").filter({hasText: "grace@example.test"});
-      await expect(grace.getByRole("combobox")).toHaveCount(0);
-      await expect(grace.getByText("Member", {exact: true})).toBeVisible();
+      // The groups never give Owner, so an owner can choose that role only.
+      const role = grace.getByRole("combobox");
+      await expect(role.locator("option")).toHaveText(["Member", "Owner"]);
+      await expect(role).toHaveValue("member");
       const hedy = page.getByRole("row").filter({hasText: "hedy@example.test"});
       await expect(hedy.getByRole("button", {name: "Activate"})).toHaveCount(0);
       await expect(hedy.getByText("Returns at sign-in if their groups admit them"))

@@ -82,6 +82,8 @@ export const defaultProjectName = "Default";
 export interface ProjectRecord {
   readonly archivedAt: string | null;
   readonly createdAt: string;
+  /** The principal that created the project, or null for an older or built-in project. */
+  readonly creatorPrincipalId: string | null;
   readonly id: string;
   readonly installationId: string;
   readonly name: string;

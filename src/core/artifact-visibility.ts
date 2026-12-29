@@ -1,6 +1,6 @@
 import {
+  administersInstallation,
   isHumanAdministrator,
-  membershipRoles,
   principalKinds,
   type MembershipRole,
   type Principal,
@@ -96,7 +96,7 @@ export function managesAsHolder(
   if (holder.membership === null) return false;
   if (holder.membership.status !== memberStatuses.active) return false;
   return artifact.ownerPrincipalId === holder.principalId ||
-    holder.membership.role === membershipRoles.administrator;
+    administersInstallation(holder.membership.role);
 }
 
 /**

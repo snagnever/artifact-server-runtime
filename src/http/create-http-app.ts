@@ -570,14 +570,20 @@ const pageCursorTokenSchema = z.string()
   .min(1)
   .max(1_024)
   .regex(/^[A-Za-z0-9_-]+$/u);
+/** An admission gives one of these roles. An owner names another owner later. */
+const admittedRoleSchema = z.enum([
+  membershipRoles.administrator,
+  membershipRoles.member,
+]);
 const memberRoleSchema = z.enum([
   membershipRoles.administrator,
   membershipRoles.member,
+  membershipRoles.owner,
 ]);
 const admitMemberSchema = z.object({
   displayName: z.string().trim().min(1).max(200),
   email: z.email().max(320),
-  role: memberRoleSchema.default(membershipRoles.member),
+  role: admittedRoleSchema.default(membershipRoles.member),
 });
 const principalCapabilitySchema = z.enum([
   principalCapabilities.connectAgents,

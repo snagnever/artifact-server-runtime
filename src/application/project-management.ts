@@ -193,11 +193,12 @@ function makeProjectManagementService(
 
   const createProject = Effect.fn("ProjectManagementService.createProject")(
     function*(command: CreateProjectCommand) {
-      yield* authorization.requireProjectManagement(command.principal);
+      yield* authorization.requireProjectCreation(command.principal);
       const name = yield* parseProjectName(command.name);
       const project = yield* dependencies.repository.createProject({
         archivedAt: null,
         createdAt: DateTime.formatIso(yield* dependencies.clock.now),
+        creatorPrincipalId: command.principal.id,
         id: dependencies.ids.projectId(),
         installationId: dependencies.installationId,
         name,

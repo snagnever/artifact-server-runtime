@@ -12,6 +12,10 @@ import {
 import {postgresDesignSystemTableStatement} from "./design-system-schema.js";
 import {postgresArtifactStatisticsTableStatements} from "./artifact-statistics-schema.js";
 import {postgresGeneratorTableStatement} from "./generator-schema.js";
+import {
+  postgresAcceptOwnerRoleStatements,
+  projectCreatorStatement,
+} from "./member-role-schema.js";
 import {postgresPageReportTableStatement} from "./page-report-schema.js";
 import {postgresPageQuestionTableStatements} from
   "./postgres-page-question-repository.js";
@@ -1207,6 +1211,13 @@ const addArtifactStatistics = Effect.gen(function*() {
   }
 });
 
+/** Add the role owner, name the first owner, and record who creates a project. */
+const addOwnerRole = Effect.gen(function*() {
+  const sql = yield* SqlClient;
+  for (const statement of postgresAcceptOwnerRoleStatements) yield* sql.unsafe(statement);
+  yield* sql.unsafe(projectCreatorStatement);
+});
+
 const migrationLoader = Migrator.fromRecord({
   "0001_initial_shared_schema": initialSchema,
   "0002_project_scoped_artifacts": addProjectScope,
@@ -1245,10 +1256,11 @@ const migrationLoader = Migrator.fromRecord({
   "0035_generators": addGenerators,
   "0036_artifact_statistics": addArtifactStatistics,
   "0037_page_icons": addPageIcons,
+  "0038_owner_role": addOwnerRole,
 });
 
 /** Schema revision required by this Artifact Server build. */
-export const requiredPostgresSchemaVersion = 37;
+export const requiredPostgresSchemaVersion = 38;
 
 /** Migration compatibility observed without changing Postgres. */
 export interface PostgresMigrationStatus {
@@ -1414,6 +1426,9 @@ export const readPostgresMigrationStatus = Effect.gen(function*() {
   }, {
     migration_id: 37,
     name: "page_icons",
+  }, {
+    migration_id: 38,
+    name: "owner_role",
   }] as const;
   const observedRequiredHistory = rows.filter(
     (row) => row.migration_id <= requiredPostgresSchemaVersion,

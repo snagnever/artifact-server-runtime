@@ -39,7 +39,9 @@ import {
   membershipSources,
 } from "../core/group-role-policy.js";
 import {
+  type AssignedRole,
   isHumanAdministrator,
+  isHumanOwner,
   isInteractiveSessionPrincipal,
   membershipRoles,
   principalCapabilities,
@@ -58,9 +60,10 @@ export interface InstallationIdentityRepository {
     installationId: string,
     memberId: string,
     updatedAt: string,
+    mayChangeOwners: boolean,
   ) => Effect.Effect<
     InstallationMember,
-    IdentityNotFound | IdentityRepositoryFailure
+    IdentityConflict | IdentityNotFound | IdentityRepositoryFailure
   >;
   readonly admitMember: (
     command: {
@@ -110,6 +113,7 @@ export interface InstallationIdentityRepository {
     installationId: string,
     memberId: string,
     updatedAt: string,
+    mayChangeOwners: boolean,
   ) => Effect.Effect<
     InstallationMember,
     IdentityConflict | IdentityNotFound | IdentityRepositoryFailure
@@ -187,6 +191,7 @@ export interface InstallationIdentityRepository {
     memberId: string,
     role: MembershipRole,
     updatedAt: string,
+    mayChangeOwners: boolean,
   ) => Effect.Effect<
     InstallationMember,
     IdentityConflict | IdentityNotFound | IdentityRepositoryFailure
@@ -239,7 +244,8 @@ export interface AdmitMemberCommand {
   readonly displayName: string;
   readonly email: string;
   readonly principal: Principal;
-  readonly role: MembershipRole;
+  /** An owner names another owner with a change of role, never at admission. */
+  readonly role: AssignedRole;
 }
 
 /** One person a member directory says should be an active member. */
@@ -247,7 +253,7 @@ export interface DirectoryMemberEntry {
   readonly displayName: string;
   /** Already normalized with {@link normalizeMemberEmail}. */
   readonly email: string;
-  readonly role: MembershipRole;
+  readonly role: AssignedRole;
 }
 
 /** What one directory reconciliation changed. */
@@ -257,7 +263,8 @@ export interface DirectoryReconciliation {
   readonly reactivated: number;
   /**
    * Members the directory would demote or remove that stay as they are: the
-   * last active administrator, or the local-owner administrator.
+   * last active owner, the last active administrator of an installation
+   * without an owner, or the local owner.
    */
   readonly retained: number;
   readonly roleChanged: number;
@@ -386,8 +393,8 @@ export interface InstallationAccessOperations {
   /**
    * Make the installation's human members match the given directory entries:
    * admit, restore, or re-role each entry, and deactivate every other active
-   * member. The last active administrator and the local-owner administrator
-   * stay as they are. Only an installation with issuer group roles may do
+   * member. A listed owner keeps that role. The last active owner and the local
+   * owner stay as they are. Only an installation with issuer group roles may do
    * this, and an empty entry list is refused so a failed read can never
    * empty it.
    */
@@ -430,6 +437,14 @@ export class InstallationAccessService extends Context.Service<
     );
 }
 
+/** Whether one of these members is an active owner. */
+function hasActiveOwner(members: readonly InstallationMember[]): boolean {
+  return members.some((member) =>
+    member.status === memberStatuses.active &&
+    member.role === membershipRoles.owner
+  );
+}
+
 function makeInstallationAccessService(
   dependencies: InstallationAccessDependencies,
 ): InstallationAccessOperations {
@@ -460,6 +475,28 @@ function makeInstallationAccessService(
   const isProtectedOwner = (member: InstallationMember): boolean =>
     protectedOwnerEmail !== null && member.email === protectedOwnerEmail;
 
+  const bootstrapEmail = normalizeMemberEmail(
+    dependencies.bootstrapAdministratorEmail,
+  );
+
+  /**
+   * The role a person has when a group grants them one. An active owner stays
+   * owner. The configuration, not the group, names the first owner: the initial
+   * administrator, while the installation has no active owner.
+   */
+  const roleWithGroups = (
+    granted: AssignedRole,
+    email: string,
+    active: InstallationMember | null,
+    ownerExists: boolean,
+  ): MembershipRole => {
+    if (active?.role === membershipRoles.owner) return membershipRoles.owner;
+    return granted === membershipRoles.administrator &&
+        email === bootstrapEmail && !ownerExists
+      ? membershipRoles.owner
+      : granted;
+  };
+
   /** Refuse a manual membership decision that the issuer's groups own. */
   const refuseWhileGroupsDecide = (
     decision: string,
@@ -472,9 +509,9 @@ function makeInstallationAccessService(
       }));
 
   /**
-   * Give one active member the role its groups grant. The last active
-   * administrator and the local-owner administrator keep their role, so a
-   * refused demotion leaves the member unchanged.
+   * Give one active member the role its groups grant. The local owner keeps
+   * their role, and so does the last active administrator of an installation
+   * without an owner, so a refused demotion leaves the member unchanged.
    */
   const applyGroupMemberRole = Effect.fn(
     "InstallationAccessService.applyGroupMemberRole",
@@ -487,6 +524,7 @@ function makeInstallationAccessService(
       member.id,
       role,
       now,
+      true,
     ).pipe(
       Effect.map((changed) => ({changed: true, member: changed})),
       Effect.catchTag("IdentityConflict", () =>
@@ -496,7 +534,7 @@ function makeInstallationAccessService(
 
   /**
    * Deactivate one member no configured group admits. Answers false when the
-   * last-administrator or local-owner rule keeps the member active.
+   * last-owner or local-owner rule keeps the member active.
    */
   const removeGroupMember = Effect.fn(
     "InstallationAccessService.removeGroupMember",
@@ -506,6 +544,7 @@ function makeInstallationAccessService(
       dependencies.installationId,
       member.id,
       now,
+      true,
     ).pipe(
       Effect.as(true),
       Effect.catchTag("IdentityConflict", () => Effect.succeed(false)),
@@ -514,8 +553,8 @@ function makeInstallationAccessService(
 
   /**
    * Restore a deactivated member with the role its groups grant. The role
-   * changes first, while the member is inactive and so outside the count the
-   * last-administrator rule protects.
+   * changes first, while the member is inactive and so outside the count that
+   * the last-owner rule protects. A group never gives back the role owner.
    */
   const restoreGroupMember = Effect.fn(
     "InstallationAccessService.restoreGroupMember",
@@ -526,12 +565,14 @@ function makeInstallationAccessService(
         member.id,
         role,
         now,
+        true,
       );
     }
     return yield* dependencies.repository.activateMember(
       dependencies.installationId,
       member.id,
       now,
+      true,
     );
   });
 
@@ -617,16 +658,30 @@ function makeInstallationAccessService(
         email,
         id: dependencies.ids.memberId(),
         installationId: dependencies.installationId,
-        role: membershipRoles.administrator,
+        role: membershipRoles.owner,
       });
     }
-    if (member.role !== membershipRoles.administrator) {
+    if (member.role === membershipRoles.member) {
       return yield* Effect.fail(new IdentityConflict({
         message: "The configured local administrator is not an administrator.",
       }));
     }
+    // A migration can give the role owner to an older administrator.
+    if (member.role === membershipRoles.administrator) {
+      member = yield* dependencies.repository.updateMemberRole(
+        dependencies.installationId,
+        member.id,
+        membershipRoles.owner,
+        dependencies.clock.now().toISOString(),
+        true,
+      );
+      clearAuthenticationCaches();
+    }
     return yield* issueSession(member);
-  });
+  }, Effect.catchTag("IdentityNotFound", () =>
+    Effect.fail(new IdentityConflict({
+      message: "The configured local administrator is not an active member.",
+    }))));
 
   const loginWithLocalBrowserToken = Effect.fn(
     "InstallationAccessService.loginWithLocalBrowserToken",
@@ -668,9 +723,9 @@ function makeInstallationAccessService(
           "The login provider did not report this person's groups, so they cannot be admitted.",
       }));
     }
-    const role = groupMembershipRole(policy, identity.groups);
+    const granted = groupMembershipRole(policy, identity.groups);
     const now = dependencies.clock.now().toISOString();
-    if (role === null) {
+    if (granted === null) {
       if (active !== null) {
         if (!(yield* removeGroupMember(active, now))) return active;
         clearAuthenticationCaches();
@@ -679,6 +734,16 @@ function makeInstallationAccessService(
         message: "This person is not in a group admitted to Artifact Lib.",
       }));
     }
+    // Only the initial administrator can become owner here, so nobody else
+    // pays for a read of the members at each sign-in.
+    const role = roleWithGroups(
+      granted,
+      email,
+      active,
+      email !== bootstrapEmail || hasActiveOwner(
+        yield* dependencies.repository.listMembers(dependencies.installationId),
+      ),
+    );
     if (active !== null) {
       const applied = yield* applyGroupMemberRole(active, role, now);
       if (applied.changed) clearAuthenticationCaches();
@@ -811,7 +876,7 @@ function makeInstallationAccessService(
         email,
         id: dependencies.ids.memberId(),
         installationId: dependencies.installationId,
-        role: bootstrap ? membershipRoles.administrator : membershipRoles.member,
+        role: bootstrap ? membershipRoles.owner : membershipRoles.member,
       });
       member = yield* bootstrap || policy === null ? admission : admission.pipe(
         Effect.catchTag("IdentityConflict", (conflict) => Effect.gen(function*() {
@@ -958,6 +1023,42 @@ function makeInstallationAccessService(
     return yield* dependencies.repository.listMembers(dependencies.installationId);
   });
 
+  /**
+   * Report whether this change takes or gives the role or the access of an
+   * owner, which needs an owner. The session can come from a cache of another
+   * replica, so the role of the caller is read again.
+   */
+  const requireOwnerForOwners = Effect.fn(
+    "InstallationAccessService.requireOwnerForOwners",
+  )(function*(
+    principal: Principal,
+    memberId: string,
+    role: MembershipRole | null,
+  ) {
+    const target = yield* dependencies.repository.findMember(
+      dependencies.installationId,
+      memberId,
+    );
+    if (role !== membershipRoles.owner && target?.role !== membershipRoles.owner) {
+      return false;
+    }
+    const caller = isHumanOwner(principal)
+      ? yield* dependencies.repository.findMember(
+        dependencies.installationId,
+        principal.id,
+      )
+      : null;
+    if (
+      caller?.status !== memberStatuses.active ||
+      caller.role !== membershipRoles.owner
+    ) {
+      return yield* Effect.fail(new AuthorizationDenied({
+        message: "Only an owner can change the role or the access of an owner.",
+      }));
+    }
+    return true;
+  });
+
   // Local-owner mode keeps its stable administrator: no other administrator
   // may deactivate it or change its role.
   const refuseProtectedBootstrapAdministrator = Effect.fn(
@@ -989,10 +1090,12 @@ function makeInstallationAccessService(
       memberId,
       "The local-owner administrator cannot be deactivated.",
     );
+    const mayChangeOwners = yield* requireOwnerForOwners(principal, memberId, null);
     const member = yield* dependencies.repository.deactivateMember(
       dependencies.installationId,
       memberId,
       dependencies.clock.now().toISOString(),
+      mayChangeOwners,
     );
     // Session entries are keyed by token digest, not member, so this rare
     // administrative mutation clears the whole cache instead of indexing it.
@@ -1006,10 +1109,12 @@ function makeInstallationAccessService(
   )(function*(principal: Principal, memberId: string) {
     yield* requireAdministrator(principal, dependencies.installationId);
     yield* refuseWhileGroupsDecide("Reactivation");
+    const mayChangeOwners = yield* requireOwnerForOwners(principal, memberId, null);
     const member = yield* dependencies.repository.activateMember(
       dependencies.installationId,
       memberId,
       dependencies.clock.now().toISOString(),
+      mayChangeOwners,
     );
     // Session entries are keyed by token digest, not member, so this rare
     // administrative mutation clears the whole cache instead of indexing it.
@@ -1039,7 +1144,6 @@ function makeInstallationAccessService(
     "InstallationAccessService.updateMemberRole",
   )(function*(principal: Principal, memberId: string, role: MembershipRole) {
     yield* requireAdministrator(principal, dependencies.installationId);
-    yield* refuseWhileGroupsDecide("A member's role");
     if (principal.id === memberId) {
       return yield* Effect.fail(new IdentityConflict({
         message: "An administrator cannot change their own role.",
@@ -1049,11 +1153,15 @@ function makeInstallationAccessService(
       memberId,
       "The local-owner administrator role cannot be changed.",
     );
+    const mayChangeOwners = yield* requireOwnerForOwners(principal, memberId, role);
+    // No group gives the role owner, so an owner decides it on every installation.
+    if (!mayChangeOwners) yield* refuseWhileGroupsDecide("A member's role");
     const member = yield* dependencies.repository.updateMemberRole(
       dependencies.installationId,
       memberId,
       role,
       dependencies.clock.now().toISOString(),
+      mayChangeOwners,
     );
     // Role changes must take effect on in-flight sessions; clear the whole
     // cache instead of indexing it (same rationale as deactivation).
@@ -1249,6 +1357,7 @@ function makeInstallationAccessService(
       dependencies.installationId,
     );
     const byEmail = new Map(members.map((member) => [member.email, member]));
+    const ownerExists = hasActiveOwner(members);
     let admitted = 0;
     let deactivated = 0;
     let reactivated = 0;
@@ -1256,13 +1365,19 @@ function makeInstallationAccessService(
     let roleChanged = 0;
     let unchanged = 0;
     const demotions: InstallationMember[] = [];
-    // Admissions, restorations, and promotions run first, so a new
-    // administrator exists before anyone the last-administrator rule
-    // protects is demoted or removed.
+    // Admissions, restorations, and promotions run first, so a new owner or
+    // administrator exists before anyone the last-owner rule protects is
+    // demoted or removed.
     for (const entry of [...desired.values()].toSorted((left, right) =>
       left.email.localeCompare(right.email)
     )) {
       const member = byEmail.get(entry.email);
+      const role = roleWithGroups(
+        entry.role,
+        entry.email,
+        member?.status === memberStatuses.active ? member : null,
+        ownerExists,
+      );
       if (member === undefined) {
         yield* dependencies.repository.admitMember({
           createdAt: now,
@@ -1270,16 +1385,16 @@ function makeInstallationAccessService(
           email: entry.email,
           id: dependencies.ids.memberId(),
           installationId: dependencies.installationId,
-          role: entry.role,
+          role,
         });
         admitted += 1;
       } else if (member.status !== memberStatuses.active) {
-        yield* restoreGroupMember(member, entry.role, now);
+        yield* restoreGroupMember(member, role, now);
         reactivated += 1;
-      } else if (member.role === entry.role) {
+      } else if (member.role === role) {
         unchanged += 1;
-      } else if (entry.role === membershipRoles.administrator) {
-        yield* applyGroupMemberRole(member, entry.role, now);
+      } else if (role !== membershipRoles.member) {
+        yield* applyGroupMemberRole(member, role, now);
         roleChanged += 1;
       } else {
         demotions.push(member);

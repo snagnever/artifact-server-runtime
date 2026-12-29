@@ -27,11 +27,16 @@ import {
   principalCapabilities,
   principalKinds,
 } from "../core/identity.js";
+import {
+  memberChangeCondition,
+  refusedMemberChange,
+} from "./member-role-schema.js";
 import type {PostgresDatabase} from "./postgres-database.js";
 
 const membershipRoleSchema = z.enum([
   membershipRoles.administrator,
   membershipRoles.member,
+  membershipRoles.owner,
 ]);
 const memberStatusSchema = z.enum([
   memberStatuses.active,
@@ -288,6 +293,7 @@ export class PostgresIdentityRepository implements BootstrapManagedApiKeyReposit
     installationId: string,
     memberId: string,
     updatedAt: string,
+    mayChangeOwners: boolean,
   ): Promise<InstallationMember> {
     this.#assertInstallationScope(installationId);
     return this.#database.run(Effect.gen({self: this}, function*() {
@@ -300,28 +306,14 @@ export class PostgresIdentityRepository implements BootstrapManagedApiKeyReposit
         if (existing === null) {
           return yield* new IdentityNotFound({message: "The member does not exist."});
         }
-        if (
-          existing.status === memberStatuses.active &&
-          existing.role === membershipRoles.administrator
-        ) {
-          const rows = yield* sql.unsafe<object>(
-            `SELECT COUNT(*) AS count FROM installation_members
-             WHERE installation_id = $1 AND role = $2 AND status = $3`,
-            [
-              installationId,
-              membershipRoles.administrator,
-              memberStatuses.active,
-            ],
-          );
-          if (countRowSchema.parse(rows[0]).count <= 1) {
-            return yield* new IdentityConflict({
-              message: "The installation must retain one active administrator.",
-            });
-          }
-        }
-        yield* sql`UPDATE installation_members
-          SET status = ${memberStatuses.inactive}, updated_at = ${updatedAt}
-          WHERE installation_id = ${installationId} AND id = ${memberId}`;
+        const change = {mayChangeOwners, role: null};
+        const changed = yield* sql.unsafe<object>(
+          `UPDATE installation_members SET status = $1, updated_at = $2
+           WHERE installation_id = $3 AND id = $4 AND ${memberChangeCondition(change)}
+           RETURNING id`,
+          [memberStatuses.inactive, updatedAt, installationId, memberId],
+        );
+        if (changed.length !== 1) return yield* refusedMemberChange(existing, change);
         yield* sql`UPDATE application_sessions
           SET revoked_at = COALESCE(revoked_at, ${updatedAt})
           WHERE installation_id = ${installationId} AND member_id = ${memberId}`;
@@ -339,6 +331,7 @@ export class PostgresIdentityRepository implements BootstrapManagedApiKeyReposit
     installationId: string,
     memberId: string,
     updatedAt: string,
+    mayChangeOwners: boolean,
   ): Promise<InstallationMember> {
     this.#assertInstallationScope(installationId);
     return this.#database.run(Effect.gen({self: this}, function*() {
@@ -350,6 +343,12 @@ export class PostgresIdentityRepository implements BootstrapManagedApiKeyReposit
         const existing = yield* this.#findMember(installationId, memberId, true);
         if (existing === null) {
           return yield* new IdentityNotFound({message: "The member does not exist."});
+        }
+        if (existing.role === membershipRoles.owner && !mayChangeOwners) {
+          return yield* refusedMemberChange(existing, {
+            mayChangeOwners,
+            role: existing.role,
+          });
         }
         yield* sql`UPDATE installation_members
           SET status = ${memberStatuses.active}, updated_at = ${updatedAt}
@@ -391,6 +390,7 @@ export class PostgresIdentityRepository implements BootstrapManagedApiKeyReposit
     memberId: string,
     role: InstallationMember["role"],
     updatedAt: string,
+    mayChangeOwners: boolean,
   ): Promise<InstallationMember> {
     this.#assertInstallationScope(installationId);
     return this.#database.run(Effect.gen({self: this}, function*() {
@@ -403,29 +403,14 @@ export class PostgresIdentityRepository implements BootstrapManagedApiKeyReposit
         if (existing === null) {
           return yield* new IdentityNotFound({message: "The member does not exist."});
         }
-        if (
-          existing.status === memberStatuses.active &&
-          existing.role === membershipRoles.administrator &&
-          role === membershipRoles.member
-        ) {
-          const rows = yield* sql.unsafe<object>(
-            `SELECT COUNT(*) AS count FROM installation_members
-             WHERE installation_id = $1 AND role = $2 AND status = $3`,
-            [
-              installationId,
-              membershipRoles.administrator,
-              memberStatuses.active,
-            ],
-          );
-          if (countRowSchema.parse(rows[0]).count <= 1) {
-            return yield* new IdentityConflict({
-              message: "The installation must retain one active administrator.",
-            });
-          }
-        }
-        yield* sql`UPDATE installation_members
-          SET role = ${role}, updated_at = ${updatedAt}
-          WHERE installation_id = ${installationId} AND id = ${memberId}`;
+        const change = {mayChangeOwners, role};
+        const changed = yield* sql.unsafe<object>(
+          `UPDATE installation_members SET role = $1, updated_at = $2
+           WHERE installation_id = $3 AND id = $4 AND ${memberChangeCondition(change)}
+           RETURNING id`,
+          [role, updatedAt, installationId, memberId],
+        );
+        if (changed.length !== 1) return yield* refusedMemberChange(existing, change);
         return {...existing, role, updatedAt};
       }));
     }));

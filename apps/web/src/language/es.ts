@@ -6,7 +6,7 @@ export const es: Translations = {
   "API keys": "Claves de API",
   Actions: "Acciones",
   "Add a comment": "Agregar un comentario",
-  Administrator: "Administrador",
+  Admin: "Admin",
   Advanced: "Avanzado",
   Agent: "Agente",
   "All artifacts": "Todos los artefactos",
@@ -1258,8 +1258,8 @@ export const es: Translations = {
 
   // Settings member dialog
   "Activate member": "Activar miembro",
-  "Administrators manage every project, member access, API keys and public links.":
-    "Los administradores administran todos los proyectos, el acceso de los miembros, las claves de API y los enlaces públicos.",
+  "Admins manage every project, member access, API keys and public links.":
+    "Los admins administran todos los proyectos, el acceso de los miembros, las claves de API y los enlaces públicos.",
   "Change role": "Cambiar rol",
   "Change the display name for {person}.": "Cambia el nombre visible de {person}.",
   "Couldn’t update this member. Try again.": "No se pudo actualizar este miembro. Intenta de nuevo.",
@@ -1267,13 +1267,16 @@ export const es: Translations = {
   "Display name": "Nombre visible",
   "If their identity provider groups still admit them, their next sign-in restores access. Remove them from those groups to keep them out.":
     "Si los grupos del proveedor de identidad todavía admiten a esta persona, el próximo inicio de sesión restaura el acceso. Quítala de esos grupos para impedir el acceso.",
-  "Members can manage artifacts in every project on this installation.":
-    "Los miembros pueden administrar los artefactos de todos los proyectos de esta instalación.",
+  "Members can create projects and manage artifacts in every project on this installation.":
+    "Los miembros pueden crear proyectos y administrar los artefactos de todos los proyectos de esta instalación.",
+  "Owners can do everything that an admin can, and they choose the other owners.":
+    "Los propietarios pueden hacer todo lo que puede un admin, y eligen a los otros propietarios.",
   "Rename member": "Renombrar miembro",
   "Use the email this person signs in with. No email will be sent.":
     "Usa el correo electrónico con el que esta persona inicia sesión. No se enviará ningún correo.",
   "{person} will become a member.": "{person} será miembro.",
-  "{person} will become an administrator.": "{person} será administrador.",
+  "{person} will become an admin.": "{person} será admin.",
+  "{person} will become an owner.": "{person} será propietario.",
   "{person} will lose access to all projects and the API. Their artifacts, comments and attribution will remain.":
     "{person} perderá el acceso a todos los proyectos y a la API. Sus artefactos, comentarios y autoría se conservan.",
 
@@ -1283,8 +1286,8 @@ export const es: Translations = {
   "Admit member": "Admitir miembro",
   Admitted: "Admitido",
   "Admitted {name} as a member.": "Se admitió a {name} como miembro.",
-  "Admitted {name} as an administrator.": "Se admitió a {name} como administrador.",
-  "At least one administrator must stay active.": "Al menos un administrador debe seguir activo.",
+  "Admitted {name} as an admin.": "Se admitió a {name} como admin.",
+  "An owner chooses the other owners here.": "Un propietario elige aquí a los otros propietarios.",
   "Changed the display name to {name}.": "El nombre visible ahora es {name}.",
   Deactivate: "Desactivar",
   "Member list failed.": "No se pudo cargar la lista de miembros.",
@@ -1292,6 +1295,7 @@ export const es: Translations = {
     "Un miembro tiene acceso a todos los proyectos de esta instalación.",
   "No matching members": "Ningún miembro encontrado",
   "No members": "Ningún miembro",
+  "Only an owner can change an owner.": "Solo un propietario puede cambiar a un propietario.",
   "Returns at sign-in if their groups admit them":
     "Vuelve en el próximo inicio de sesión si sus grupos todavía lo admiten",
   "Role for {name} ({email})": "Rol de {name} ({email})",
@@ -1305,7 +1309,8 @@ export const es: Translations = {
   "{count} member": "{count} miembro",
   "{count} members": "{count} miembros",
   "{name} is now a member.": "{name} ahora es miembro.",
-  "{name} is now an administrator.": "{name} ahora es administrador.",
+  "{name} is now an admin.": "{name} ahora es admin.",
+  "{name} is now an owner.": "{name} ahora es propietario.",
   "{name} was deactivated.": "Se desactivó a {name}.",
   "{shown} of {count} member": "{shown} de {count} miembro",
   "{shown} of {count} members": "{shown} de {count} miembros",
@@ -1353,6 +1358,7 @@ export const es: Translations = {
   "No projects": "Ningún proyecto",
   "Open a project’s artifacts, change its name, or archive it.":
     "Abre los artefactos de un proyecto, cambia su nombre o archívalo.",
+  "Open a project’s artifacts, or create a project.": "Abre los artefactos de un proyecto o crea un proyecto.",
   "Open artifacts": "Abrir artefactos",
   "Project identity": "Identidad del proyecto",
   "Project lifecycle": "Ciclo de vida del proyecto",

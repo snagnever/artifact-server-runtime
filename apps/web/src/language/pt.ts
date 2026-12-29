@@ -10,7 +10,7 @@ export const pt = {
   "API keys": "Chaves de API",
   Actions: "Ações",
   "Add a comment": "Adicionar um comentário",
-  Administrator: "Administrador",
+  Admin: "Admin",
   Advanced: "Avançado",
   Agent: "Agente",
   "All artifacts": "Todos os artefatos",
@@ -1256,8 +1256,8 @@ export const pt = {
 
   // Settings member dialog
   "Activate member": "Ativar membro",
-  "Administrators manage every project, member access, API keys and public links.":
-    "Os administradores gerenciam todos os projetos, o acesso dos membros, as chaves de API e os links públicos.",
+  "Admins manage every project, member access, API keys and public links.":
+    "Os admins gerenciam todos os projetos, o acesso dos membros, as chaves de API e os links públicos.",
   "Change role": "Mudar papel",
   "Change the display name for {person}.": "Mude o nome de exibição de {person}.",
   "Couldn’t update this member. Try again.": "Não foi possível atualizar este membro. Tente de novo.",
@@ -1265,13 +1265,16 @@ export const pt = {
   "Display name": "Nome de exibição",
   "If their identity provider groups still admit them, their next sign-in restores access. Remove them from those groups to keep them out.":
     "Se os grupos do provedor de identidade ainda admitem essa pessoa, a próxima entrada restaura o acesso. Remova a pessoa desses grupos para impedir o acesso.",
-  "Members can manage artifacts in every project on this installation.":
-    "Os membros podem gerenciar os artefatos de todos os projetos desta instalação.",
+  "Members can create projects and manage artifacts in every project on this installation.":
+    "Os membros podem criar projetos e gerenciar os artefatos de todos os projetos desta instalação.",
+  "Owners can do everything that an admin can, and they choose the other owners.":
+    "Os donos podem fazer tudo o que um admin pode, e escolhem os outros donos.",
   "Rename member": "Renomear membro",
   "Use the email this person signs in with. No email will be sent.":
     "Use o e-mail com que esta pessoa entra. Nenhum e-mail será enviado.",
   "{person} will become a member.": "{person} vai ser membro.",
-  "{person} will become an administrator.": "{person} vai ser administrador.",
+  "{person} will become an admin.": "{person} vai ser admin.",
+  "{person} will become an owner.": "{person} vai ser dono.",
   "{person} will lose access to all projects and the API. Their artifacts, comments and attribution will remain.":
     "{person} vai perder o acesso a todos os projetos e à API. Os artefatos, os comentários e a autoria dessa pessoa continuam.",
 
@@ -1281,8 +1284,8 @@ export const pt = {
   "Admit member": "Admitir membro",
   Admitted: "Admitido",
   "Admitted {name} as a member.": "{name} foi admitido como membro.",
-  "Admitted {name} as an administrator.": "{name} foi admitido como administrador.",
-  "At least one administrator must stay active.": "Pelo menos um administrador precisa continuar ativo.",
+  "Admitted {name} as an admin.": "{name} foi admitido como admin.",
+  "An owner chooses the other owners here.": "Um dono escolhe os outros donos aqui.",
   "Changed the display name to {name}.": "O nome de exibição agora é {name}.",
   Deactivate: "Desativar",
   "Member list failed.": "Não foi possível carregar a lista de membros.",
@@ -1290,6 +1293,7 @@ export const pt = {
     "Um membro tem acesso a todos os projetos desta instalação.",
   "No matching members": "Nenhum membro encontrado",
   "No members": "Nenhum membro",
+  "Only an owner can change an owner.": "Só um dono pode mudar um dono.",
   "Returns at sign-in if their groups admit them":
     "Volta na próxima entrada se os grupos ainda admitem a pessoa",
   "Role for {name} ({email})": "Papel de {name} ({email})",
@@ -1303,7 +1307,8 @@ export const pt = {
   "{count} member": "{count} membro",
   "{count} members": "{count} membros",
   "{name} is now a member.": "{name} agora é membro.",
-  "{name} is now an administrator.": "{name} agora é administrador.",
+  "{name} is now an admin.": "{name} agora é admin.",
+  "{name} is now an owner.": "{name} agora é dono.",
   "{name} was deactivated.": "{name} foi desativado.",
   "{shown} of {count} member": "{shown} de {count} membro",
   "{shown} of {count} members": "{shown} de {count} membros",
@@ -1351,6 +1356,7 @@ export const pt = {
   "No projects": "Nenhum projeto",
   "Open a project’s artifacts, change its name, or archive it.":
     "Abra os artefatos de um projeto, mude o nome dele ou arquive o projeto.",
+  "Open a project’s artifacts, or create a project.": "Abra os artefatos de um projeto ou crie um projeto.",
   "Open artifacts": "Abrir artefatos",
   "Project identity": "Identidade do projeto",
   "Project lifecycle": "Ciclo de vida do projeto",

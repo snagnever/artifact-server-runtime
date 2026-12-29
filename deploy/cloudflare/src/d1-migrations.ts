@@ -33,6 +33,11 @@ import {generatorTableStatements} from "../../../src/storage/generator-schema.js
 import {pageReportTableStatements} from "../../../src/storage/page-report-schema.js";
 import {agentPrincipalKindStatement, pageQuestionTableStatements} from
   "../../../src/storage/page-question-statements.js";
+import {
+  acceptOwnerRoleStatements,
+  acceptsOwnerRole,
+  projectCreatorStatement,
+} from "../../../src/storage/member-role-schema.js";
 import {publishedByPageStatement} from "../../../src/storage/page-publication-schema.js";
 import {openUnchosenArtifactsInInteractStatement} from "../../../src/storage/review-mode-default.js";
 import {
@@ -48,7 +53,7 @@ import {commentWatchTableStatements} from
 const interactDefaultVersion = 29;
 
 /** D1 schema revision required by the Cloudflare runtime. */
-export const requiredD1SchemaVersion = 35;
+export const requiredD1SchemaVersion = 36;
 
 /** SQL literal list of every action kind the ledger accepts. */
 const actionKindList = [
@@ -208,7 +213,7 @@ const schemaSql = `
     installation_id TEXT NOT NULL,
     email TEXT NOT NULL,
     display_name TEXT NOT NULL,
-    role TEXT NOT NULL CHECK (role IN ('administrator', 'member')),
+    role TEXT NOT NULL CHECK (role IN ('owner', 'administrator', 'member')),
     status TEXT NOT NULL CHECK (status IN ('active', 'inactive')),
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
@@ -710,6 +715,8 @@ export async function migrateD1(
     await addPublishedByPageIfMissing(database);
     await addPageDescriptionIfMissing(database);
     await addPageIconIfMissing(database);
+    await acceptOwnerRoleIfNeeded(database);
+    await addProjectCreatorIfMissing(database);
     await addAgentDispatchContentIfMissing(database);
     await addAgentPrincipalKindIfMissing(database);
     // A later run would also change an artifact that was published for comments.
@@ -1064,6 +1071,26 @@ async function addPageIconIfMissing(database: D1Database): Promise<void> {
     .all<{name: string}>();
   if (hasColumn(columns, "icon")) return;
   await database.prepare(pageIconStatement).run();
+}
+
+/** Let a role be owner, and name the first owner of an older installation. */
+async function acceptOwnerRoleIfNeeded(database: D1Database): Promise<void> {
+  const sql = await database.prepare(
+    "SELECT sql FROM sqlite_schema WHERE type = 'table' AND name = 'installation_members'",
+  ).first<string>("sql");
+  if (sql === null || acceptsOwnerRole(sql)) return;
+  await database.batch(
+    acceptOwnerRoleStatements.map((statement) => database.prepare(statement)),
+  );
+}
+
+/** Record who created each project. An older project has no creator. */
+async function addProjectCreatorIfMissing(database: D1Database): Promise<void> {
+  const columns = await database
+    .prepare("PRAGMA table_info(projects)")
+    .all<{name: string}>();
+  if (hasColumn(columns, "creator_principal_id")) return;
+  await database.prepare(projectCreatorStatement).run();
 }
 
 /** Let a dispatch carry the message of a page in place of comment threads. */

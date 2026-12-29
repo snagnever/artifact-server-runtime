@@ -38,7 +38,7 @@ const sessionResponseSchema = z.object({
   principal: z.object({
     id: z.string(),
     kind: z.literal("human"),
-    membershipRole: z.literal("administrator"),
+    membershipRole: z.literal("owner"),
   }),
 });
 const memberListSchema = z.object({
@@ -215,7 +215,7 @@ describe.sequential("Keycloak generic OIDC browser login", () => {
       displayName: "Ada Lovelace",
       email: admittedEmail,
       id: principal.id,
-      role: "administrator",
+      role: "owner",
       status: "active",
     }]);
     expect(externalIdentities(application.dataDirectory)).toEqual([{

@@ -27,6 +27,7 @@ export const publicLinkInventoryRowSchema = z.object({
   ownerPrincipalId: z.string().nullable(),
   projectArchivedAt: z.string().nullable(),
   projectCreatedAt: z.string(),
+  projectCreatorPrincipalId: z.string().nullable(),
   projectId: z.string(),
   projectName: z.string(),
   publishedByPage: z.coerce.boolean(),
@@ -68,6 +69,7 @@ export function publicLinkPageFromRows(
       project: {
         archivedAt: row.projectArchivedAt,
         createdAt: row.projectCreatedAt,
+        creatorPrincipalId: row.projectCreatorPrincipalId,
         id: row.projectId,
         installationId: row.installationId,
         name: row.projectName,

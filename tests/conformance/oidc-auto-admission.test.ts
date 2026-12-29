@@ -24,7 +24,7 @@ import {
 const administratorEmail = "administrator@example.test";
 const clientSecret = "oidc-admission-test-client-secret";
 const sessionSchema = z.object({
-  principal: z.object({id: z.string(), membershipRole: z.enum(["administrator", "member"])}),
+  principal: z.object({id: z.string(), membershipRole: z.enum(["administrator", "member", "owner"])}),
 });
 const memberSchema = z.object({member: z.object({id: z.string()})});
 const countSchema = z.object({total: z.number()});
@@ -131,7 +131,7 @@ describe("OIDC automatic browser admission", () => {
     expect(rowCount(installation, "installation_members")).toBe(0);
     const cookies = await bootstrap(running);
     const session = await fetch(`${running.baseUrl}/api/v1/session`, {headers: {Cookie: cookies.header}});
-    expect(sessionSchema.parse(await session.json()).principal.membershipRole).toBe("administrator");
+    expect(sessionSchema.parse(await session.json()).principal.membershipRole).toBe("owner");
   });
 
   test.each([

@@ -206,7 +206,7 @@ The local principal keeps the current stable identity:
 
 - display name: `Local administrator`;
 - email: `local-administrator@artifactserver.invalid`;
-- role: `administrator`;
+- role: `owner`;
 - principal kind: `human`;
 - installation: the current installation ID.
 
@@ -333,7 +333,7 @@ The existing OIDC and WorkOS flows remain authoritative:
 1. The provider verifies the external identity.
 2. Artifact Server requires a usable email under the provider-specific rules.
 3. With no members, only the verified bootstrap-administrator email can create
-   the first member. That member receives the administrator role.
+   the first member. That member receives the owner role.
 4. After the first member exists, an administrator must admit each teammate by
    normalized email and choose `administrator` or `member`.
 5. A teammate's first successful provider callback binds the provider and
@@ -379,9 +379,8 @@ remain durable.
 
 An administrator cannot deactivate the member represented by their current
 session. The service also refuses any operation that would leave the
-installation without an active administrator. An administrator who wants to
-leave must first admit another administrator and have that administrator
-perform the deactivation. Local-owner mode never permits deactivation of its
+installation without an active owner. An owner who wants to leave must first
+name another owner and have that owner perform the deactivation. Local-owner mode never permits deactivation of its
 stable local administrator.
 
 The first-release administration surface remains email-based admission. It

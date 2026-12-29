@@ -1,4 +1,4 @@
-import {membershipRoles, type MembershipRole} from "./identity.js";
+import {type AssignedRole, membershipRoles} from "./identity.js";
 
 /**
  * Issuer group names that admit people to one installation and set their role.
@@ -24,13 +24,13 @@ export type MembershipSource =
 /**
  * Return the role a person's reported issuer groups grant, or null when no
  * configured group admits them. An administrator group outranks a member
- * group. A provider that did not report groups at all is not an empty list:
+ * group. No group grants the owner role. A provider that did not report groups at all is not an empty list:
  * callers must handle that case before asking for a role.
  */
 export function groupMembershipRole(
   policy: GroupRolePolicy,
   groups: readonly string[],
-): MembershipRole | null {
+): AssignedRole | null {
   if (groups.some((group) => policy.administratorGroups.includes(group))) {
     return membershipRoles.administrator;
   }

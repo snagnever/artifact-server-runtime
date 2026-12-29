@@ -43,7 +43,7 @@ describe("status-inclusive admission lookups", () => {
     expect(active).toMatchObject({id: "member-one", status: "active"});
 
     await repository.deactivateMember(
-      "installation-one", "member-one", "2026-10-09T01:00:00.000Z",
+      "installation-one", "member-one", "2026-10-09T01:00:00.000Z", false,
     );
     const inactive = await repository.findMemberByEmail(
       "installation-one", "member@example.test",
@@ -65,7 +65,7 @@ describe("status-inclusive admission lookups", () => {
     expect(active).toMatchObject({id: "member-one", status: "active"});
 
     await repository.deactivateMember(
-      "installation-one", "member-one", "2026-10-09T01:00:00.000Z",
+      "installation-one", "member-one", "2026-10-09T01:00:00.000Z", false,
     );
     await repository.bindExternalIdentity({
       boundAt: "2026-10-09T02:00:00.000Z",

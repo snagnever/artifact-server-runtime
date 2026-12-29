@@ -96,7 +96,7 @@ Automatic admission follows these rules:
    claim or `false` gets the same refusal page as any unadmitted person. A string
    such as `"true"` is a malformed token and fails the login.
 2. A new person always gets the member role. Automatic admission never grants
-   administrator. An administrator can change the role later.
+   Admin or Owner. An administrator can change the role later.
 3. A deactivated member stays refused. Automatic admission never reactivates a
    member, also when the issuer sends a changed email for the same subject.
 4. Existing members keep their role and sign in as before.
@@ -290,18 +290,22 @@ Admitting or restoring someone also needs the provider to send
 
 Deactivation also ends the person's sessions and revokes their personal API
 keys. Someone deactivated this way returns as the same member when they rejoin
-a group. The bootstrap administrator email admits no one under the policy.
+a group. The bootstrap administrator email admits no one under the policy, but
+it names the first owner: that person becomes the owner at a sign-in with an
+administrator group, while the installation has no active owner.
 
 A missing claim is not an empty list: a token without the claim tells the
 server nothing about groups, so it changes nothing. Make sure the claim reaches
 every token you want to change access.
 
-Two rules always win over the groups:
+Three rules always win over the groups:
 
-- The last active administrator is never demoted or deactivated by groups.
-  They keep their role and can still sign in. Add someone else to the
-  administrator group, let them sign in once, and the next sign-in of the
-  former administrator applies their groups.
+- No group gives or takes the role Owner. An active owner keeps it while a
+  configured group lists them, also a member group.
+- The last active owner is never deactivated by groups. They can still sign in.
+  Name another owner in **Settings → People** first, and the next sign-in of the
+  former owner applies their groups. An installation without an owner keeps its
+  last active administrator in the same way.
 - In local-owner mode, the local administrator never changes.
 
 The groups are the only source of admission, role, and reactivation. In
@@ -362,8 +366,8 @@ human members match it:
   changed where they differ;
 - every other active member is deactivated, which ends their sessions and
   revokes their personal API keys. Service API keys are not touched;
-- the last active administrator and the local-owner administrator are never
-  demoted or deactivated. The pass counts them as `retained`.
+- the last active owner and the local owner are never deactivated, and a listed
+  owner keeps the role. The pass counts them as `retained`.
 
 The pass reads the whole directory before it writes anything, and it stops with
 a non-zero exit and changes nothing when:
