@@ -67,6 +67,8 @@ export const errorCodes = {
   uploadIncomplete: "UPLOAD_INCOMPLETE",
   uploadNotFound: "UPLOAD_NOT_FOUND",
   versionNotFound: "VERSION_NOT_FOUND",
+  workspaceNotFound: "WORKSPACE_NOT_FOUND",
+  workspaceUnavailable: "WORKSPACE_UNAVAILABLE",
 } as const;
 
 /** One stable error code exposed by an Artifact Server protocol. */

@@ -1,0 +1,349 @@
+import {Cause, Effect, Fiber, ManagedRuntime, type Redacted, Schedule} from
+  "effect";
+
+import type {BrowserAccess} from "../core/browser-access.js";
+import {type ErrorCode, errorCodes} from "../core/errors.js";
+import {
+  readWorkspaceHost,
+  type Workspace,
+  workspaceOrigin,
+  workspaceStatuses,
+} from "../core/workspace.js";
+import type {RuntimeLifecycle, RuntimeLifecycleState} from
+  "../lifecycle/runtime-readiness.js";
+import {
+  defaultStagingCleanupPolicy,
+  type StagingCleanupPolicy,
+} from "../lifecycle/staging-cleanup.js";
+import {structuredLoggingLayer} from "../observability/application-observability.js";
+import {
+  PostgresDatabase,
+  type PostgresAuthentication,
+} from "../storage/postgres-database.js";
+import {PostgresWorkspaceCatalog} from "../storage/postgres-workspace-catalog.js";
+import {
+  createInstallationRuntime,
+  type ExternalStorageRuntime,
+  externalStorageReadiness,
+  type InstallationRuntimeConfig,
+} from "./create-external-storage-runtime.js";
+
+/** Login and MCP settings that belong to the origin of one workspace. */
+export type WorkspaceAuthentication = Pick<
+  InstallationRuntimeConfig,
+  | "externalMcpOAuthVerifier"
+  | "interactiveIdentityProvider"
+  | "mcpOAuthResource"
+>;
+
+/** Configuration of one process that serves many workspaces. */
+export interface WorkspaceServiceConfig extends Required<Pick<
+  InstallationRuntimeConfig,
+  | "completedRequestLogSampleRate"
+  | "contentDomain"
+  | "documentLimits"
+  | "objectStorage"
+  | "serviceVersion"
+  | "sessionLifetimeMilliseconds"
+>> {
+  readonly browserAccess: Extract<BrowserAccess, {readonly mode: "private_team"}>;
+  /** How long a process can use an old answer of the catalog. */
+  readonly catalogCacheMilliseconds?: number;
+  readonly createAuthentication: (workspace: {
+    readonly applicationOrigin: string;
+  }) => Promise<WorkspaceAuthentication>;
+  readonly databaseAuthentication?: PostgresAuthentication;
+  readonly databaseUrl: Redacted.Redacted;
+  /** The parent origin. The workspace `acme` is at `acme.` below its host. */
+  readonly origin: string;
+  /** The maximum for all workspaces of this process together. */
+  readonly postgresMaxConnections?: number;
+  readonly runtimeLifecycle: RuntimeLifecycle;
+  readonly stagingCleanupPolicy?: StagingCleanupPolicy;
+  /** How long the start or one cleanup of a workspace can take. */
+  readonly workspaceDeadlineMilliseconds?: number;
+}
+
+/** What one pass of the background work did in the workspaces with work. */
+export interface WorkspaceCleanupReport {
+  readonly completed: number;
+  readonly failed: readonly string[];
+}
+
+/** One process that serves each workspace of the catalog at its own host. */
+export interface WorkspaceService {
+  /** Remove the expired uploads of each workspace that has some. */
+  cleanupStaging(limit: number): Promise<WorkspaceCleanupReport>;
+  close(): Promise<void>;
+  readonly fetch: (request: Request) => Promise<Response>;
+}
+
+const maximumCatalogAnswers = 10_000;
+const simultaneousWorkspaceCleanups = 4;
+
+/** Connect to the shared providers and serve the workspaces of the catalog. */
+export async function createWorkspaceService(
+  config: WorkspaceServiceConfig,
+): Promise<WorkspaceService> {
+  const cleanupPolicy = config.stagingCleanupPolicy ?? defaultStagingCleanupPolicy;
+  const deadline = config.workspaceDeadlineMilliseconds ?? 30_000;
+  const domains = {
+    content: config.contentDomain,
+    workspaces: new URL(config.origin).hostname,
+  };
+  const database = await PostgresDatabase.open({
+    applicationName: "artifact-server:workspaces",
+    authentication: config.databaseAuthentication,
+    maxConnections: config.postgresMaxConnections ?? 10,
+    url: config.databaseUrl,
+  }, "validate");
+  const probeStorage = config.objectStorage.create("workspace-service-readiness");
+  const observability = ManagedRuntime.make(structuredLoggingLayer);
+  const catalog = new PostgresWorkspaceCatalog(database);
+  const answers = new CatalogAnswers(config.catalogCacheMilliseconds ?? 10_000);
+  const runtimes = new Map<string, Promise<ExternalStorageRuntime>>();
+  let closed = false;
+
+  const startRuntime = async (
+    workspace: Workspace,
+  ): Promise<ExternalStorageRuntime> => {
+    const applicationOrigin = workspaceOrigin(config.origin, workspace.name);
+    const authentication = await config.createAuthentication({applicationOrigin});
+    return createInstallationRuntime({
+      ...authentication,
+      apiToken: null,
+      applicationOrigin,
+      bootstrapAdministratorEmail: workspace.ownerEmail,
+      browserAccess: config.browserAccess,
+      completedRequestLogSampleRate: config.completedRequestLogSampleRate,
+      contentDomain: config.contentDomain,
+      documentLimits: config.documentLimits,
+      installationId: workspace.installationId,
+      logAnnotations: {workspace: workspace.name},
+      objectStorage: config.objectStorage,
+      runtimeLifecycle: config.runtimeLifecycle,
+      serviceVersion: config.serviceVersion,
+      sessionLifetimeMilliseconds: config.sessionLifetimeMilliseconds,
+      // One loop of the service does this work for each workspace.
+      stagingCleanupPolicy: {...cleanupPolicy, schedule: "external"},
+    }, {close: () => Promise.resolve(), database});
+  };
+
+  /** Get the runtime of a workspace. A failed start runs again at the next use. */
+  const runtimeOf = (workspace: Workspace): Promise<ExternalStorageRuntime> => {
+    if (closed) return Promise.reject(new Error("The service is closed."));
+    const {installationId} = workspace;
+    const current = runtimes.get(installationId);
+    if (current !== undefined) return current;
+    const start = startRuntime(workspace);
+    const started = beforeDeadline(start, deadline, "The start of the workspace");
+    runtimes.set(installationId, started);
+    started.catch((cause: unknown) => {
+      if (runtimes.get(installationId) === started) runtimes.delete(installationId);
+      // A start that ends after its deadline has no user, so close it.
+      start.then((late) => late.close(), () => undefined).catch(() => undefined);
+      report("The start of a workspace failed.", workspace, cause);
+    });
+    return started;
+  };
+
+  const report = (message: string, workspace: Workspace, cause: unknown): void => {
+    observability.runFork(Effect.logError(message).pipe(Effect.annotateLogs({
+      failure: cause instanceof Error ? cause.message : String(cause),
+      installation_id: workspace.installationId,
+      workspace: workspace.name,
+    })));
+  };
+
+  const cleanWorkspace = async (workspace: Workspace, limit: number) => {
+    try {
+      const runtime = await runtimeOf(workspace);
+      const {failed} = await beforeDeadline(
+        runtime.cleanupStaging(limit),
+        deadline,
+        "The cleanup of the workspace",
+      );
+      if (failed > 0) throw new Error(`${failed} expired uploads remain.`);
+      return null;
+    } catch (cause) {
+      report("The upload cleanup of a workspace failed.", workspace, cause);
+      return workspace.name;
+    }
+  };
+
+  const closeRemovedWorkspaces = async (active: ReadonlySet<string>) => {
+    const removed = [...runtimes].filter(([id]) => !active.has(id));
+    for (const [id] of removed) runtimes.delete(id);
+    await Promise.allSettled(removed.map(async ([, runtime]) =>
+      (await runtime).close()
+    ));
+  };
+
+  const cleanupStaging = async (limit: number): Promise<WorkspaceCleanupReport> => {
+    const known = await catalog.list();
+    await closeRemovedWorkspaces(new Set(
+      known.filter(({status}) => status === workspaceStatuses.active)
+        .map(({installationId}) => installationId),
+    ));
+    // A workspace without expired uploads does not start for this work.
+    const waiting = await catalog.listWithExpiredUploads(new Date());
+    const failures = await Effect.runPromise(Effect.forEach(
+      waiting,
+      (workspace) => Effect.promise(() => cleanWorkspace(workspace, limit)),
+      {concurrency: simultaneousWorkspaceCleanups},
+    ));
+    const failed = failures.filter((name) => name !== null);
+    return {completed: waiting.length - failed.length, failed};
+  };
+
+  const cleanupLoop = cleanupPolicy.schedule === "background"
+    ? observability.runFork(Effect.repeat(
+      Effect.tryPromise(() => cleanupStaging(cleanupPolicy.batchSize)).pipe(
+        Effect.catchCause((cause) =>
+          Effect.logError("The background work of the workspaces failed.").pipe(
+            Effect.annotateLogs({failure: Cause.pretty(cause)}),
+          )),
+      ),
+      Schedule.spaced(cleanupPolicy.intervalMilliseconds),
+    ))
+    : null;
+
+  const serviceResponse = async (request: Request): Promise<Response> => {
+    const {pathname} = new URL(request.url);
+    if (request.method !== "GET" && request.method !== "HEAD") return unknownAddress();
+    if (pathname === "/health") return fixedAnswer(200, {status: "ok"});
+    if (pathname !== "/ready") return unknownAddress();
+    const lifecycle = config.runtimeLifecycle.current();
+    if (lifecycle !== "ready") {
+      return fixedAnswer(503, {lifecycle, status: "not_ready"});
+    }
+    const readiness = await externalStorageReadiness(database, probeStorage);
+    return fixedAnswer(
+      readiness.status === "ready" ? 200 : 503,
+      {...readiness, lifecycle},
+    );
+  };
+
+  return {
+    cleanupStaging,
+    close: async () => {
+      closed = true;
+      if (cleanupLoop !== null) {
+        await observability.runPromise(Fiber.interrupt(cleanupLoop));
+      }
+      await closeRemovedWorkspaces(new Set());
+      await observability.dispose();
+      await Promise.all([probeStorage.close(), database.close()]);
+    },
+    fetch: async (request) => {
+      const host = readWorkspaceHost(new URL(request.url).hostname, domains);
+      if (host.kind === "service") return serviceResponse(request);
+      if (host.kind === "unknown") return unknownAddress();
+      let runtime: ExternalStorageRuntime;
+      try {
+        const workspace = await (host.kind === "content"
+          ? answers.read(`content:${host.token}`, () =>
+            catalog.findByContentToken(host.token))
+          : answers.read(`name:${host.name}`, () => catalog.findByName(host.name)));
+        if (workspace === null) return unknownAddress();
+        runtime = await runtimeOf(workspace);
+      } catch {
+        return unavailable();
+      }
+      return runtime.app.fetch(request);
+    },
+  };
+}
+
+/** Answers of the catalog for a short time, so each request does not read it. */
+class CatalogAnswers {
+  readonly #answers = new Map<string, {
+    readonly answer: Promise<Workspace | null>;
+    readonly expiresAt: number;
+  }>();
+  readonly #lifetime: number;
+
+  constructor(lifetimeMilliseconds: number) {
+    this.#lifetime = lifetimeMilliseconds;
+  }
+
+  read(
+    key: string,
+    load: () => Promise<Workspace | null>,
+  ): Promise<Workspace | null> {
+    const now = performance.now();
+    const known = this.#answers.get(key);
+    if (known !== undefined && known.expiresAt > now) return known.answer;
+    const answer = load();
+    this.#answers.delete(key);
+    this.#answers.set(key, {answer, expiresAt: now + this.#lifetime});
+    answer.catch(() => {
+      if (this.#answers.get(key)?.answer === answer) this.#answers.delete(key);
+    });
+    // The oldest answer leaves first, so invented hosts cannot fill the memory.
+    if (this.#answers.size > maximumCatalogAnswers) {
+      const [oldest] = this.#answers.keys();
+      if (oldest !== undefined) this.#answers.delete(oldest);
+    }
+    return answer;
+  }
+}
+
+async function beforeDeadline<Value>(
+  work: Promise<Value>,
+  milliseconds: number,
+  subject: string,
+): Promise<Value> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      work,
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(
+          () => reject(new Error(`${subject} took more than ${milliseconds} ms.`)),
+          milliseconds,
+        );
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** The one answer for a host that nobody uses, also after a removal. */
+function unknownAddress(): Response {
+  return fixedAnswer(404, {
+    error: {
+      code: errorCodes.workspaceNotFound,
+      message: "This address does not exist.",
+    },
+  });
+}
+
+function unavailable(): Response {
+  return fixedAnswer(503, {
+    error: {
+      code: errorCodes.workspaceUnavailable,
+      message: "This workspace is not available now. Try again in a moment.",
+    },
+  }, {"Retry-After": "5"});
+}
+
+type FixedAnswerBody =
+  | {readonly error: {readonly code: ErrorCode; readonly message: string}}
+  | {readonly lifecycle?: RuntimeLifecycleState; readonly status: string};
+
+function fixedAnswer(
+  status: number,
+  body: FixedAnswerBody,
+  headers: Readonly<Record<string, string>> = {},
+): Response {
+  return Response.json(body, {
+    headers: {
+      ...headers,
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+    },
+    status,
+  });
+}

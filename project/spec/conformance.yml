@@ -2168,7 +2168,8 @@ requirements:
       behavior: {id: WSP-001-B, description: "One process serves 100 workspaces from one Postgres database, each at its own host in the browser, over HTTP, and through MCP, and each sees only its own data."}
       failure: {id: WSP-001-F, description: "A header, a query, a body, a path, a token, or a cookie of another workspace does not change the workspace; a credential of one workspace fails in another as an unknown credential; an unknown host gets one fixed answer; a reserved, invalid, or used name creates no workspace."}
     deployments: *workspace_service
-    status: specified
+    status: implementing
+    proof_gap: WSP-001-B and WSP-001-F pass against Postgres and S3-compatible storage with requests that carry the public host, as a proxy sends them. A check with Chromium and two workspaces passed once by hand. Live deployments have no evidence.
     depends_on: [AUTH-017, PRJ-001]
     evidence: []
 
@@ -2181,7 +2182,8 @@ requirements:
       behavior: {id: WSP-002-B, description: "Public and private pages of two workspaces open on the same content domain with the rules of the content host that apply today."}
       failure: {id: WSP-002-F, description: "A content session of one workspace opens no page of another, and an unknown token and a token of a removed workspace get the same answer."}
     deployments: *workspace_service
-    status: specified
+    status: implementing
+    proof_gap: WSP-002-B and WSP-002-F pass against Postgres and S3-compatible storage. Live deployments have no evidence.
     depends_on: [WSP-001, AUTH-010]
     evidence: []
 
@@ -2194,7 +2196,8 @@ requirements:
       behavior: {id: WSP-003-B, description: "With 100 workspaces, the number of connections stays below the configured maximum, and the cleanup of uploads completes for each workspace."}
       failure: {id: WSP-003-F, description: "A workspace whose start or background work fails does not stop the requests or the work of the others, and the failure is reported with its workspace."}
     deployments: *workspace_service
-    status: specified
+    status: implementing
+    proof_gap: WSP-003-B and WSP-003-F pass against Postgres and S3-compatible storage with 100 workspaces in one process. The load of many people at the same time is not measured.
     depends_on: [WSP-001]
     evidence: []
 
@@ -2259,7 +2262,8 @@ requirements:
       behavior: {id: WSP-008-B, description: "An existing installation on SQLite, Postgres, and D1 starts on the new version without new configuration and keeps its address, members, keys, and links."}
       failure: {id: WSP-008-F, description: "Without the configuration of the workspace service, no route for sign-up, accounts, or change of workspace exists, and the configuration on SQLite or D1 stops the start with a clear message."}
     deployments: *all
-    status: specified
+    status: implementing
+    proof_gap: WSP-008-B passes on Postgres with the migration of the catalog. SQLite and D1 have no migration, and their existing tests start without new configuration. WSP-008-F passes on SQLite, on the Postgres configuration, and on the Cloudflare deployment input. Live deployments have no evidence.
     depends_on: [WSP-001, PRJ-004]
     evidence: []
 

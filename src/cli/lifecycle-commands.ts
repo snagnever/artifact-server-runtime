@@ -497,7 +497,7 @@ type OidcServerAuthentication = (
 ) & Pick<OidcConfiguration, "externalIdentityAdmissionPolicy">;
 
 /** MCP OAuth needs the issuer at startup; browser login must survive it being down. */
-async function oidcAuthenticationOrBrowserOnly(
+export async function oidcAuthenticationOrBrowserOnly(
   oidc: OidcConfiguration,
 ): Promise<OidcServerAuthentication> {
   const admission = oidc.externalIdentityAdmissionPolicy === undefined
@@ -575,7 +575,8 @@ function externalMaintenanceConfig(
   };
 }
 
-function missingPrivateTeamIdentityProvider(): never {
+/** Stop a team server that has no browser login. */
+export function missingPrivateTeamIdentityProvider(): never {
   throw new Error(
     "A private-team server requires exactly one OIDC or WorkOS browser-login provider.",
   );
@@ -636,13 +637,15 @@ function dataOption(): Option {
     .default(".artifact-server");
 }
 
-function hostOption(): Option {
+/** The address where a server listens. */
+export function hostOption(): Option {
   return new Option("--host <hostname>", "HTTP bind hostname")
     .default("127.0.0.1")
     .env("ARTIFACT_SERVER_HOST");
 }
 
-function portOption(): Option {
+/** The port where a server listens. */
+export function portOption(): Option {
   return new Option("--port <number>", "HTTP port")
     .default("8787")
     .env("ARTIFACT_SERVER_PORT");

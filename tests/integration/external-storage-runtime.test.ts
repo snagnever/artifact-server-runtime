@@ -376,6 +376,8 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
           // (artifact documents), 20 (document batches), 21 (library), 22 (document write counts), 23 (uploaded files), 24 (collection revisions), 25 (page publications), 26 (artifact templates), 27 (page presence), 28 (comment watches), 29 (content of dispatches), 30 (page questions), 31 (Interact as the default, which changes only rows), 32 (page reports), 33 (page descriptions), 34 (design systems), 35 (generators), 36 (statistics), 37 (page icons), 38 (chosen icons), 39 (owner role), and 40 (access of projects) follow review mode, so roll them back first.
           yield* sql.unsafe("ALTER TABLE registered_agents DROP COLUMN principal_kind");
           yield* sql.unsafe("ALTER TABLE agent_dispatches DROP COLUMN kind, DROP COLUMN content_json");
+          yield* sql.unsafe("DROP TABLE workspaces");
+          yield* sql.unsafe("DROP INDEX versions_content_token, content_sessions_token_digest");
           yield* sql.unsafe("DROP TABLE project_people, project_access_actions");
           yield* sql.unsafe("ALTER TABLE projects DROP COLUMN creator_principal_id, DROP COLUMN access");
           yield* sql.unsafe("ALTER TABLE versions DROP COLUMN published_by_page, DROP COLUMN description, DROP COLUMN search_description, DROP COLUMN icon");
@@ -774,6 +776,8 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
           "DROP TABLE git_history_repositories",
           "DROP TABLE git_history_provider_identity",
           "DROP TABLE git_history_project_settings",
+          "DROP TABLE workspaces",
+          "DROP INDEX versions_content_token, content_sessions_token_digest",
           "DROP TABLE project_people, project_access_actions",
           "DROP TABLE projects",
           `ALTER TABLE artifacts ADD CONSTRAINT artifacts_current_version_fk
@@ -1497,13 +1501,15 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
       await database.run(Effect.gen(function*() {
         const sql = yield* SqlClient;
         yield* sql.withTransaction(Effect.gen(function*() {
+          yield* sql.unsafe("DROP TABLE workspaces");
+          yield* sql.unsafe("DROP INDEX versions_content_token, content_sessions_token_digest");
           yield* sql.unsafe("DROP TABLE project_people, project_access_actions");
           yield* sql.unsafe("ALTER TABLE projects DROP COLUMN creator_principal_id, DROP COLUMN access");
           yield* sql.unsafe("UPDATE installation_members SET role = 'administrator' WHERE role = 'owner'");
           yield* sql.unsafe(`ALTER TABLE installation_members
             DROP CONSTRAINT installation_members_role_check,
             ADD CONSTRAINT installation_members_role_check CHECK (role IN ('administrator', 'member'))`);
-          yield* sql.unsafe("DELETE FROM artifact_server_postgres_migrations WHERE name IN ('owner_role', 'project_access')");
+          yield* sql.unsafe("DELETE FROM artifact_server_postgres_migrations WHERE name IN ('owner_role', 'project_access', 'workspaces')");
         }));
       }));
       const applied = await runExternalCli(["migrate", "apply"], {

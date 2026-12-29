@@ -7,6 +7,7 @@ import {
 import {
   CLOUDFLARE_COMPATIBILITY_DATE,
   parseCloudflareDeploymentInput,
+  workspaceServiceRefusal,
 } from "../src/deployment-input.js";
 import {
   validDeploymentInput,
@@ -36,6 +37,15 @@ describe("Cloudflare deployment boundary", () => {
 
     expect(CLOUDFLARE_COMPATIBILITY_DATE).toBe("2026-08-15");
     expect(result._tag).toBe("Failure");
+  });
+
+  it("refuses the setting of the workspace service with its reason", async () => {
+    await expect(Effect.runPromise(
+      parseCloudflareDeploymentInput({
+        ...validDeploymentInput,
+        workspacesOrigin: "https://artifacts.example.com",
+      }),
+    )).rejects.toThrow(workspaceServiceRefusal);
   });
 
   it("rejects local state for the shared entrypoint", async () => {

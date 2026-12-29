@@ -1,0 +1,53 @@
+# Operate the workspace service
+
+One process can serve many customers from one Postgres database and one object store. Each customer is a **workspace** with its own address, such as `acme.example.com`. A standalone installation does not need this page and does not change.
+
+This is the first part of a hosted service. An operator creates each workspace with a command. Sign-up, one login for many workspaces, invitations by email, and row-level security do not exist yet. Do not open the service to the public before row-level security exists (`WSP-004`).
+
+## Prepare the addresses
+
+1. Choose the parent origin of the workspaces, for example `https://example.com`. The workspace `acme` is at `https://acme.example.com`.
+2. Choose a content domain with a different registrable domain, for example `pages.example.net`. All workspaces use it.
+3. Point `*.example.com` and `*.pages.example.net` to the service, and get a wildcard certificate for each one.
+4. Configure the proxy to keep the `Host` header and to set `X-Forwarded-Proto: https`. The host selects the workspace. The service uses no other header, query, path, or token for this.
+5. Register the address `/auth/callback` of each workspace at the identity provider. All workspaces use one client.
+
+## Configure the service
+
+| Variable | Value |
+| --- | --- |
+| `ARTIFACT_SERVER_WORKSPACES_ORIGIN` | The parent origin, for example `https://example.com` |
+| `ARTIFACT_SERVER_CONTENT_DOMAIN` | The content domain of all workspaces |
+| `ARTIFACT_SERVER_DATABASE_URL` or `_FILE` | One Postgres database |
+| `ARTIFACT_SERVER_POSTGRES_MAX_CONNECTIONS` | The maximum for all workspaces of one process together. The default is 10. |
+| `ARTIFACT_SERVER_OIDC_*` or `ARTIFACT_SERVER_WORKOS_*` | One login provider |
+
+The variables of the object store, the limits, and the session are the same as in a standalone installation. Each limit applies to each workspace.
+
+The service refuses the settings of one installation: `ARTIFACT_SERVER_ORIGIN`, `ARTIFACT_SERVER_INSTALLATION_ID`, `ARTIFACT_SERVER_API_TOKEN`, and `ARTIFACT_SERVER_BOOTSTRAP_ADMIN_EMAIL`. It also refuses automatic admission, issuer groups, a directory, and Git history. A standalone server refuses `ARTIFACT_SERVER_WORKSPACES_ORIGIN`.
+
+## Start the service
+
+```sh
+artifactserver migrate apply
+artifactserver start-workspaces --host 0.0.0.0 --port 8787
+```
+
+`/health` and `/ready` answer only at a host that is not below one of the two domains, such as the IP address of the container. Configure the health check to use this address.
+
+## Manage the workspaces
+
+```sh
+artifactserver workspace create acme --owner-email owner@acme.example
+artifactserver workspace list
+artifactserver workspace remove acme
+artifactserver workspace restore acme
+```
+
+A name has 3 to 40 lowercase letters, digits, and hyphens. The service keeps names such as `www`, `app`, and `api`. The person with the address of the owner becomes the first owner at the first login. This person adds the other members in **Settings**.
+
+`remove` closes the address and the pages of the workspace. It deletes no data, and `restore` opens them again. A running process can use the previous state for 10 seconds.
+
+## Find a failure
+
+A workspace that does not start answers with status 503. The other workspaces continue. Each log line of a workspace has the field `workspace`. A failure of a start or of the cleanup of uploads also has the field `failure`.

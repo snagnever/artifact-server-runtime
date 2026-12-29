@@ -95,6 +95,7 @@ export interface WorkerEnvironment {
   readonly ARTIFACT_SERVER_WORKOS_API_KEY?: string;
   readonly ARTIFACT_SERVER_WORKOS_CLIENT_ID?: string;
   readonly ARTIFACT_SERVER_WORKOS_ISSUER?: string;
+  readonly ARTIFACT_SERVER_WORKSPACES_ORIGIN?: string;
 }
 
 interface CloudflareRuntime {
@@ -496,6 +497,11 @@ function prepareRequest(
 }
 
 function validateEnvironment(environment: WorkerEnvironment): void {
+  if ((environment.ARTIFACT_SERVER_WORKSPACES_ORIGIN ?? "") !== "") {
+    throw new Error(
+      "ARTIFACT_SERVER_WORKSPACES_ORIGIN needs Postgres and object storage. A Cloudflare installation uses D1 and has one workspace.",
+    );
+  }
   if (environment.ARTIFACT_SERVER_API_TOKEN.length < 32) {
     throw new Error("ARTIFACT_SERVER_API_TOKEN must contain at least 32 characters.");
   }
