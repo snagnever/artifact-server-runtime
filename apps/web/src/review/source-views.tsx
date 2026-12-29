@@ -2,6 +2,8 @@ import {useId, useRef, useState, type KeyboardEvent, type ReactNode} from "react
 
 import {t} from "@/language/language";
 
+import {useTabMarker} from "./use-tab-marker.ts";
+
 /*
  * The views that the Markdown preview and the preview of data files share.
  * Both load them from their own lazy chunks.
@@ -66,6 +68,7 @@ export function PreviewSourceViews({
   readonly sourceView: boolean;
 }) {
   const ids = useId();
+  const tabsRef = useRef<HTMLDivElement | null>(null);
   const sourceTabRef = useRef<HTMLButtonElement | null>(null);
   const previewTabRef = useRef<HTMLButtonElement | null>(null);
   const previewTabId = `${ids}-preview-tab`;
@@ -79,6 +82,7 @@ export function PreviewSourceViews({
     onViewChange(showSource);
     (showSource ? sourceTabRef : previewTabRef).current?.focus();
   };
+  useTabMarker(tabsRef, sourceView ? "source" : "preview");
   return (
     <div className="as-markdown-preview" data-view={sourceView ? "source" : "preview"}>
       <div className="as-markdown-preview__toolbar">
@@ -86,6 +90,7 @@ export function PreviewSourceViews({
           aria-label={label}
           className="as-tabs as-markdown-preview__tabs"
           onKeyDown={onTabKeyDown}
+          ref={tabsRef}
           role="tablist"
         >
           <button

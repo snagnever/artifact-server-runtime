@@ -3452,6 +3452,20 @@ requirements:
     depends_on: [ADM-018, ADM-016, CMT-015]
     evidence: []
 
+  - id: ADM-020
+    kind: behavior
+    behavior: A comment that leaves the list fades while the others slide to their new places, a comment that comes back fades in, and the mark of the open tab slides from the last tab, with one new layout and for 220 milliseconds or less.
+    owner: web-application
+    source: {file: single-application-administration-spec.md, anchor: comments-and-tabs-that-change}
+    acceptance:
+      behavior: {id: ADM-020-B, description: "Resolve the second of three comments and observe that it fades, that the third comment passes between its two places while the list changes its height one time, and that the third comment has the focus; use Undo and observe the comment in its place with the focus; and open Details and Comments and observe that the mark of the tab slides."}
+      failure: {id: ADM-020-F, description: "A change that the server refuses and another filter move no comment; Undo while the comment leaves shows it one time and it takes input; and with less motion on the device the comment leaves and the tab opens without motion."}
+    deployments: *all
+    status: implementing
+    proof_gap: Local Chromium browser tests prove the motion, its properties, and the choice of the device. Other browsers, the cost on a Mac or a phone, durable evidence, and team-deployment runs remain unrecorded.
+    depends_on: [ADM-015, CMT-005]
+    evidence: []
+
   - id: DSP-001
     kind: behavior
     behavior: An agent registers itself with one upsert on its connection key within its own principal, listing derives whether it is connected from its claim polling, and a stale agent row is removed without touching dispatch history.

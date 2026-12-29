@@ -108,6 +108,11 @@
     animation: as-rise-in var(--as-motion-medium) var(--as-motion-curve);
   }
 
+  /* The text of an empty list appears while the last comment leaves. */
+  .as-inspector-empty:has(+ .as-comment-list > [data-leaving]) {
+    animation: as-fade-in 140ms ease-out 80ms backwards;
+  }
+
   .as-advanced__toggle > svg {
     transition: rotate var(--as-motion-medium) var(--as-motion-curve);
   }
