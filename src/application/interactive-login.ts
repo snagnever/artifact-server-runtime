@@ -44,7 +44,7 @@ export interface InteractiveIdentityProvider {
     code: string,
     codeVerifier: string,
     nonce: string | null,
-  ) => Effect.Effect<ExternalIdentity, IdentityProviderFailure>;
+  ) => Effect.Effect<ExternalIdentity, IdentityProviderFailure | LoginAttemptRejected>;
   readonly name: string;
   readonly start: (
     request: InteractiveAuthorizationRequest,

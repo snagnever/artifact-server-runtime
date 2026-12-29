@@ -2223,7 +2223,8 @@ requirements:
       behavior: {id: WSP-005-B, description: "A person signs up, names a workspace, becomes its owner, gets the project General, and publishes an artifact; the same account belongs to a second workspace with another role."}
       failure: {id: WSP-005-F, description: "An unverified address gets no account; a repeated sign-up creates no second account or workspace; a person reaches no workspace without a membership; a workspace that failed during its creation is not left without an owner; the deactivation in one workspace does not change another."}
     deployments: *workspace_service
-    status: specified
+    status: implementing
+    proof_gap: WSP-005-B and WSP-005-F pass against Postgres and S3-compatible storage with an OpenID Connect provider of the test. Live deployments and a real provider have no evidence.
     depends_on: [WSP-001, ROL-001, AUTH-019]
     evidence: []
 

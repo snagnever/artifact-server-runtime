@@ -7,10 +7,19 @@ import {z} from "zod";
 
 import {isPreviewLeaseToken} from "../application/content-access.js";
 import {
+  type Account,
+  accountIdentityProviderName,
+  maximumCreatedWorkspaces,
+} from "../core/account.js";
+import {membershipRoles} from "../core/identity.js";
+import {memberStatuses} from "../core/installation-identity.js";
+import {defaultProjectId} from "../core/model.js";
+import {
   type Workspace,
   workspaceNameProblem,
   workspaceStatuses,
   type WorkspaceStatus,
+  workspaceTitle,
 } from "../core/workspace.js";
 import type {PostgresDatabase} from "./postgres-database.js";
 
@@ -20,20 +29,37 @@ const workspaceRowSchema = z.object({
   name: z.string(),
   ownerEmail: z.string(),
   status: z.enum([workspaceStatuses.active, workspaceStatuses.removed]),
+  title: z.string(),
 });
 
 const workspaceColumns = `workspace.installation_id AS "installationId",
   workspace.name, workspace.owner_email AS "ownerEmail", workspace.status,
-  workspace.created_at AS "createdAt"`;
+  workspace.title, workspace.created_at AS "createdAt"`;
 
 /** The catalog refused a change of a workspace. */
 export class WorkspaceCatalogError extends Schema.TaggedError<WorkspaceCatalogError>()(
   "WorkspaceCatalogError",
   {
     message: Schema.String,
-    reason: Schema.Literals(["invalid", "not_found", "reserved", "used"]),
+    reason: Schema.Literals([
+      "invalid",
+      "limit",
+      "not_found",
+      "reserved",
+      "title",
+      "used",
+    ]),
   },
 ) {}
+
+/** The name of the project that each new workspace has. */
+const firstProjectName = "General";
+
+/** The account that creates a workspace and becomes its first owner. */
+export interface WorkspaceFounder {
+  readonly account: Account;
+  readonly memberId: string;
+}
 
 /**
  * The trusted list of the workspaces that one service serves. It is above the
@@ -46,11 +72,18 @@ export class PostgresWorkspaceCatalog {
     this.#database = database;
   }
 
-  /** Create one workspace and its empty installation. */
+  /**
+   * Create one workspace, its installation, and its first project. With a
+   * founder, the same transaction also creates the owner, so a failure leaves
+   * no workspace without an owner. A founder who repeats the command gets the
+   * workspace of the first time.
+   */
   async create(command: {
+    readonly founder?: WorkspaceFounder;
     readonly name: string;
     readonly now: Date;
     readonly ownerEmail: string;
+    readonly title?: string;
   }): Promise<Workspace> {
     const problem = workspaceNameProblem(command.name);
     if (problem !== null) {
@@ -61,26 +94,46 @@ export class PostgresWorkspaceCatalog {
         reason: problem,
       });
     }
+    const title = workspaceTitle(command.title ?? command.name);
+    if (title === null) {
+      throw new WorkspaceCatalogError({
+        message: "A workspace title has 1 to 60 characters.",
+        reason: "title",
+      });
+    }
     const createdAt = command.now.toISOString();
+    const founder = command.founder ?? null;
     const workspace: Workspace = {
       createdAt,
       installationId: `wsp_${randomUUID()}`,
       name: command.name,
       ownerEmail: command.ownerEmail.trim().toLowerCase(),
       status: workspaceStatuses.active,
+      title,
     };
     try {
-      await this.#database.run(Effect.gen(function*() {
+      return await this.#database.run(Effect.gen(function*() {
         const sql = yield* SqlClient;
-        yield* sql.withTransaction(Effect.gen(function*() {
+        return yield* sql.withTransaction(Effect.gen(function*() {
+          if (founder !== null) {
+            const repeated = yield* repeatedCreation(founder.account.id, workspace.name);
+            if (repeated !== null) return repeated;
+          }
           yield* sql`INSERT INTO artifact_installations (id, created_at)
             VALUES (${workspace.installationId}, ${createdAt})`;
           yield* sql`INSERT INTO workspaces (
-            installation_id, name, owner_email, status, created_at, updated_at
+            installation_id, name, title, owner_email, status,
+            creator_account_id, created_at, updated_at
           ) VALUES (
-            ${workspace.installationId}, ${workspace.name}, ${workspace.ownerEmail},
-            ${workspace.status}, ${createdAt}, ${createdAt}
+            ${workspace.installationId}, ${workspace.name}, ${title},
+            ${workspace.ownerEmail}, ${workspace.status},
+            ${founder === null ? null : founder.account.id}, ${createdAt}, ${createdAt}
           )`;
+          yield* sql`INSERT INTO projects (installation_id, id, name, created_at)
+            VALUES (${workspace.installationId}, ${defaultProjectId},
+              ${firstProjectName}, ${createdAt})`;
+          if (founder !== null) yield* insertOwner(workspace, founder);
+          return workspace;
         }));
       }));
     } catch (cause) {
@@ -92,7 +145,6 @@ export class PostgresWorkspaceCatalog {
       }
       throw cause;
     }
-    return workspace;
   }
 
   /** Read each workspace in the order of its name. */
@@ -181,3 +233,49 @@ export class PostgresWorkspaceCatalog {
     }));
   }
 }
+
+/**
+ * Find the workspace of a repeated command, and refuse one account that created
+ * too many. The lock on the account puts two commands of one person in order.
+ */
+const repeatedCreation = Effect.fn("PostgresWorkspaceCatalog.repeatedCreation")(
+  function*(accountId: string, name: string) {
+    const sql = yield* SqlClient;
+    yield* sql`SELECT id FROM accounts WHERE id = ${accountId} FOR UPDATE`;
+    const rows = yield* sql.unsafe<object>(
+      `SELECT ${workspaceColumns} FROM workspaces AS workspace WHERE workspace.creator_account_id = $1`,
+      [accountId],
+    );
+    const created = z.array(workspaceRowSchema).parse(rows);
+    const repeated = created.find((workspace) =>
+      workspace.name === name && workspace.status === workspaceStatuses.active);
+    if (repeated !== undefined) return repeated;
+    if (created.length >= maximumCreatedWorkspaces) {
+      return yield* new WorkspaceCatalogError({
+        message: `One account creates a maximum of ${maximumCreatedWorkspaces} workspaces.`,
+        reason: "limit",
+      });
+    }
+    return null;
+  },
+);
+
+/** Make the founder the owner, with the login of the account. */
+const insertOwner = Effect.fn("PostgresWorkspaceCatalog.insertOwner")(
+  function*(workspace: Workspace, {account, memberId}: WorkspaceFounder) {
+    const sql = yield* SqlClient;
+    yield* sql`INSERT INTO installation_members (
+      installation_id, id, email, display_name, role, status, created_at, updated_at
+    ) VALUES (
+      ${workspace.installationId}, ${memberId}, ${account.email},
+      ${account.displayName}, ${membershipRoles.owner}, ${memberStatuses.active},
+      ${workspace.createdAt}, ${workspace.createdAt}
+    )`;
+    yield* sql`INSERT INTO external_identities (
+      installation_id, provider, subject, member_id, email, bound_at
+    ) VALUES (
+      ${workspace.installationId}, ${accountIdentityProviderName}, ${account.id},
+      ${memberId}, ${account.email}, ${workspace.createdAt}
+    )`;
+  },
+);

@@ -86,6 +86,9 @@ const systemErrorSchema = Schema.Struct({code: Schema.optional(Schema.String)});
 /** The setting that turns one process into the service for many workspaces. */
 export const workspacesOriginField = "ARTIFACT_SERVER_WORKSPACES_ORIGIN";
 
+/** The setting that lets each person with a verified address create a workspace. */
+export const signUpField = "ARTIFACT_SERVER_SIGN_UP";
+
 /** Runtime mode selected by one lifecycle command. */
 export type DeploymentMode = "compact" | "external-storage";
 
@@ -162,6 +165,8 @@ export type WorkspaceServiceConfiguration = Omit<
   | "gitHistory"
   | "installationId"
 > & {
+  /** False when only the operator creates a workspace. This is the default. */
+  readonly signUp: boolean;
   /** The parent origin of the workspaces, such as `https://example.com`. */
   readonly workspacesOrigin: string;
 };
@@ -427,6 +432,10 @@ export const parseWorkspaceServiceConfiguration = Effect.fn(
     workspacesOriginField,
   );
   yield* assertLinkedFilesAreLocalOnly(yield* parseLinkedFilesMode(environment));
+  const signUp = environment[signUpField] ?? "";
+  if (!["", "closed", "open"].includes(signUp)) {
+    return yield* invalidValue(signUpField, `${signUpField} must be open or closed.`);
+  }
   const objectStorage = yield* parseObjectStorage(environment);
   const database = yield* parseDatabase(environment);
   return {
@@ -435,6 +444,7 @@ export const parseWorkspaceServiceConfiguration = Effect.fn(
     databaseAuthentication: database.authentication,
     databaseUrl: database.url,
     objectStorage: objectStorage.factory,
+    signUp: signUp === "open",
     workspacesOrigin: applicationOrigin,
   };
 });

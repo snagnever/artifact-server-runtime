@@ -1,3 +1,10 @@
+import {
+  escapeHtml,
+  serverPageBrand,
+  serverPageHtml,
+  textsForBrowser,
+} from "./server-page.js";
+
 /** What the browser that just signed in may be told about a refused login. */
 export interface SignInDeniedPage {
   /** Product explanation from the admission decision. */
@@ -10,28 +17,6 @@ export interface SignInDeniedPage {
 
 /** Query value `/auth/login` accepts to ask the provider for account choice. */
 export const selectAccountPrompt = "select_account";
-
-/**
- * Self-contained styles mirroring the application's sign-in gate (`.as-gate`
- * in apps/web/src/review/review.css) with its theme tokens resolved, so the
- * page matches the "Sign in required" gate without loading application assets.
- */
-const pageStyles = [
-  ":root{color-scheme:dark;--canvas:#191816;--text:#f3f3f4;--subtle:#c2c2c7;--border:#373531;--iris:#b7afff;--action:#b7afff;--on-action:#1b1540}",
-  "@media (prefers-color-scheme:light){:root{color-scheme:light;--canvas:#fbfaf7;--text:#1b1b1e;--subtle:#55555b;--border:#e7e4de;--iris:#4936c3;--action:#4936c3;--on-action:#fff}}",
-  "*{box-sizing:border-box}",
-  "body{margin:0;background:var(--canvas);color:var(--text);font-family:ui-sans-serif,system-ui,sans-serif;-webkit-font-smoothing:antialiased}",
-  "main{align-items:center;display:flex;justify-content:center;min-height:100dvh;padding:1rem}",
-  "section{background:var(--canvas);border:1px solid var(--border);border-radius:0.75rem;max-width:28rem;padding:2rem;width:100%}",
-  ".mark{align-items:center;background:var(--action);color:var(--on-action);display:flex;font-family:ui-monospace,monospace;font-weight:600;height:2.5rem;justify-content:center;width:2.5rem}",
-  ".eyebrow{color:var(--iris);font-family:ui-monospace,monospace;font-size:0.7rem;letter-spacing:0.08em;margin:1.25rem 0 0;text-transform:uppercase}",
-  "h1{font-size:1.4rem;margin:0.55rem 0 0}",
-  "small{color:var(--subtle);display:block;font-size:0.82rem;line-height:1.5;margin:0.55rem 0 0}",
-  "small:last-of-type{margin-bottom:1.25rem}",
-  "strong{color:var(--text);font-weight:600;overflow-wrap:anywhere}",
-  ".button{align-items:center;background:var(--action);color:var(--on-action);border-radius:0.5rem;display:inline-flex;font-size:0.875rem;font-weight:600;justify-content:center;min-height:2.15rem;padding:0.35rem 0.7rem;text-decoration:none}",
-  ".button:focus-visible{outline:2px solid var(--iris);outline-offset:2px}",
-].join("");
 
 /** Response headers for the refused-login document; it loads nothing else. */
 export const signInDeniedPageHeaders = {
@@ -96,19 +81,6 @@ const translations: ReadonlyMap<string, SignInDeniedTexts> = new Map([
 ]);
 
 /**
- * The first language of the browser that the page has, or English. Browsers
- * send their languages in the order that the person prefers.
- */
-function textsFor(acceptLanguage: string | undefined): SignInDeniedTexts {
-  for (const range of (acceptLanguage ?? "").split(",")) {
-    const language = range.trim().split(/[-;]/u, 1)[0]?.toLowerCase() ?? "";
-    const texts = translations.get(language);
-    if (texts !== undefined) return texts;
-  }
-  return english;
-}
-
-/**
  * Render the page a browser sees when its provider account is not admitted.
  * The account-switch link starts a fresh login that asks the provider to let
  * the person choose another account instead of reusing the current session.
@@ -117,54 +89,24 @@ export function signInDeniedPageHtml(
   page: SignInDeniedPage,
   acceptLanguage: string | undefined,
 ): string {
-  const texts = textsFor(acceptLanguage);
+  const texts = textsForBrowser(translations, english, acceptLanguage);
   const email = `<strong data-provider-email>${escapeHtml(page.providerEmail)}</strong>`;
   const message = texts.messages.get(page.message) ?? page.message;
   const switchAccount = new URLSearchParams({
     prompt: selectAccountPrompt,
     returnTo: page.returnTo,
   });
-  return [
-    "<!doctype html>",
-    `<html lang="${texts.tag}">`,
-    "<head>",
-    '<meta charset="utf-8">',
-    '<meta name="viewport" content="width=device-width, initial-scale=1">',
-    '<meta name="robots" content="noindex, nofollow">',
-    `<title>${texts.title} · Artifact Lib</title>`,
-    `<style>${pageStyles}</style>`,
-    "</head>",
-    "<body>",
-    "<main>",
-    '<section aria-labelledby="sign-in-denied-title">',
-    '<span aria-hidden="true" class="mark">A</span>',
-    '<p class="eyebrow">Artifact Lib</p>',
-    `<h1 id="sign-in-denied-title">${texts.title}</h1>`,
-    `<small>${texts.account.replace("{email}", () => email)}</small>`,
-    `<small>${escapeHtml(message)} ${texts.help}</small>`,
-    `<a class="button" href="/auth/login?${escapeHtml(switchAccount.toString())}">${texts.action}</a>`,
-    "</section>",
-    "</main>",
-    "</body>",
-    "</html>",
-  ].join("");
-}
-
-function escapeHtml(value: string): string {
-  return value.replace(/["&'<>]/gu, htmlEntity);
-}
-
-function htmlEntity(character: string): string {
-  switch (character) {
-    case '"':
-      return "&quot;";
-    case "&":
-      return "&amp;";
-    case "'":
-      return "&#39;";
-    case "<":
-      return "&lt;";
-    default:
-      return "&gt;";
-  }
+  return serverPageHtml({
+    content: [
+      '<section aria-labelledby="sign-in-denied-title">',
+      serverPageBrand,
+      `<h1 id="sign-in-denied-title">${texts.title}</h1>`,
+      `<small>${texts.account.replace("{email}", () => email)}</small>`,
+      `<small>${escapeHtml(message)} ${texts.help}</small>`,
+      `<a class="button" href="/auth/login?${escapeHtml(switchAccount.toString())}">${texts.action}</a>`,
+      "</section>",
+    ],
+    tag: texts.tag,
+    title: texts.title,
+  });
 }

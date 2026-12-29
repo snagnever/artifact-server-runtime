@@ -4,6 +4,7 @@ import {
   readWorkspaceHost,
   workspaceNameProblem,
   workspaceOrigin,
+  workspaceTitle,
 } from "../../src/core/workspace.js";
 
 const domains = {content: "pages.example.net", workspaces: "example.com"};
@@ -39,6 +40,9 @@ describe("the address of a workspace", () => {
     ["example.com", {kind: "unknown"}],
     ["pages.example.net", {kind: "unknown"}],
     ["www.example.com", {kind: "unknown"}],
+    ["account.example.com", {kind: "account"}],
+    ["accounts.example.com", {kind: "unknown"}],
+    ["account.pages.example.net", {kind: "content", token: "account"}],
     ["a.acme.example.com", {kind: "unknown"}],
     ["acme.example.com.", {kind: "service"}],
     ["acmeexample.com", {kind: "service"}],
@@ -46,6 +50,17 @@ describe("the address of a workspace", () => {
     ["10.0.0.4", {kind: "service"}],
   ])("reads the host %s", (hostname, expected) => {
     expect(readWorkspaceHost(hostname, domains)).toEqual(expected);
+  });
+
+  test.each([
+    ["Acme", "Acme"],
+    ["  Acme \n  Research ", "Acme Research"],
+    ["", null],
+    ["   ", null],
+    ["a".repeat(61), null],
+    ["Acme\u202E", null],
+  ])("reads the title %j", (value, expected) => {
+    expect(workspaceTitle(value)).toBe(expected);
   });
 
   test("reads a content domain that is below the domain of the workspaces", () => {

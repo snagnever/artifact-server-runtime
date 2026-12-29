@@ -1,3 +1,5 @@
+import {accountHostName} from "./account.js";
+
 /** The states of a workspace in the catalog of the workspace service. */
 export const workspaceStatuses = {
   active: "active",
@@ -16,6 +18,8 @@ export interface Workspace {
   /** The person with this address becomes the first owner at the first login. */
   readonly ownerEmail: string;
   readonly status: WorkspaceStatus;
+  /** The name that people read, such as `Acme`. */
+  readonly title: string;
 }
 
 /** Names that the service keeps for itself, also for a later version. */
@@ -69,8 +73,20 @@ export function workspaceNameProblem(name: string): WorkspaceNameProblem | null 
   return reservedWorkspaceNames.has(name) ? "reserved" : null;
 }
 
+const maximumTitleLength = 60;
+
+/** Clean the title of a workspace, or return null when it is not a title. */
+export function workspaceTitle(value: string): string | null {
+  const title = value.replace(/\s+/gu, " ").trim();
+  return title === "" || title.length > maximumTitleLength ||
+      /\p{Cc}|\p{Cf}/u.test(title)
+    ? null
+    : title;
+}
+
 /** What the host of a request names in the workspace service. */
 export type WorkspaceHost =
+  | {readonly kind: "account"}
   | {readonly kind: "content"; readonly token: string}
   | {readonly kind: "service"}
   | {readonly kind: "unknown"}
@@ -78,8 +94,8 @@ export type WorkspaceHost =
 
 /**
  * Read the host of a request. Only the host selects a workspace. A host below
- * one of the two domains is a workspace or a page, or it is unknown. Each other
- * host, such as the IP address that a health check uses, is the service itself.
+ * one of the two domains is the accounts, a workspace, a page, or unknown. Each
+ * other host, such as the IP address of a health check, is the service itself.
  */
 export function readWorkspaceHost(
   hostname: string,
@@ -92,6 +108,7 @@ export function readWorkspaceHost(
   }
   const name = labelBelow(host, domains.workspaces);
   if (name === null) return {kind: "service"};
+  if (name === accountHostName) return {kind: "account"};
   return workspaceNameProblem(name) === null
     ? {kind: "workspace", name}
     : {kind: "unknown"};
