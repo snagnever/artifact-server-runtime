@@ -93,3 +93,143 @@
   max-height: 12rem;
   min-height: 4.25rem;
 }
+
+/* An existing comment, and the list of the open comments. */
+.as-page-comment__top {
+  align-items: center;
+  display: flex;
+  gap: 2px;
+  min-width: 0;
+}
+
+.as-page-comment__top > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The card opens with the focus, and its edge shows where it is. */
+.as-page-comment > .as-comment-card:focus-visible {
+  outline: none;
+}
+
+.as-page-comment > .as-comment-card {
+  border-radius: 13px;
+  padding: 8px 8px 8px 12px;
+}
+
+.as-page-comment > .as-comment-card .as-page-comment__top > header {
+  align-items: center;
+  display: flex;
+  font-size: 0.8125rem;
+  gap: 8px;
+}
+
+.as-page-comment__top > header strong {
+  font-weight: 600;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.as-page-comment__top > header :is(time, [data-state="resolved"]) {
+  color: var(--as-subtle);
+  flex: none;
+  font-size: 0.75rem;
+}
+
+.as-page-comment > .as-comment-card :is(.as-comment-card__body, .as-comment-card__conversation) {
+  margin-right: 4px;
+}
+
+.as-page-comment > .as-comment-card .as-comment-card__actions {
+  margin-top: 4px;
+}
+
+.as-page-comments {
+  outline: none;
+  padding: 8px;
+}
+
+.as-page-comments h2 {
+  font-size: 0.875rem;
+  font-weight: 600;
+  margin: 0;
+  padding-left: 8px;
+}
+
+.as-page-comments > .as-inspector-empty {
+  margin: 0;
+  padding: 8px;
+}
+
+.as-page-comments ol {
+  list-style: none;
+  margin: 4px 0;
+  max-height: min(19rem, 45vh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0;
+}
+
+.as-page-comments li > button {
+  align-items: flex-start;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  color: var(--as-text);
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px;
+  text-align: start;
+  width: 100%;
+}
+
+.as-page-comments li > button:hover {
+  background: var(--as-surface-raised);
+}
+
+.as-page-comments li > button:focus-visible {
+  outline: 2px solid var(--as-iris);
+  outline-offset: -2px;
+}
+
+.as-page-comments li > button > svg {
+  color: var(--as-subtle);
+  flex: none;
+  margin: 2px;
+}
+
+.as-page-comments__text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.as-page-comments__body {
+  display: -webkit-box;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.as-page-comments small {
+  color: var(--as-subtle);
+  font-size: 0.75rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.as-page-comments__add {
+  background: transparent;
+  border: 0;
+  color: var(--as-iris);
+  font-size: 0.875rem;
+}

@@ -105,6 +105,7 @@ test.describe("A new comment in full screen", () => {
 
     await barOf(page).getByRole("button", {name: /^Comments/u}).click();
     await expect(cardOf(page)).toHaveCount(0);
+    await page.getByRole("button", {name: "Open the comments panel"}).click();
     await expect(panelOf(page)).toBeVisible();
     await expect(note).toHaveValue("Add a map.");
     await page.getByRole("button", {name: "Post comment"}).click();

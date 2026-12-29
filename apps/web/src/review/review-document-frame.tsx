@@ -61,6 +61,8 @@ export interface ReviewFrameBindings {
   /** The choice of the person, which the page also gets. */
   readonly pageTheme: ThemeChoice;
   readonly onAnnotateModeChange: (active: boolean) => void;
+  /** The mark of a comment is now at this place in the window, or is not visible. */
+  readonly onMarkPlace: (threadId: string, box: PageBox | null) => void;
   readonly onPageScroll: (direction: ScrollDirection) => void;
   readonly onSelectAnnotation: (threadId: string | null) => void;
   readonly onSelectionChange: (selection: PageSelection | null) => void;
@@ -144,6 +146,7 @@ export function ReviewDocumentFrame({
     annotations,
     isLight,
     onAnnotateModeChange,
+    onMarkPlace,
     onPageScroll,
     onSelectAnnotation,
     onSelectionChange,
@@ -161,6 +164,11 @@ export function ReviewDocumentFrame({
   const active = annotateModeActive && !suspended;
   const entryPath = previewDocument?.entryPath ?? null;
 
+  /** The window has the frame at some distance from its edges. */
+  const boxInWindow = useCallback((box: PageBox): PageBox => {
+    const place = frameRef.current?.getBoundingClientRect();
+    return {...box, left: box.left + (place?.left ?? 0), top: box.top + (place?.top ?? 0)};
+  }, []);
   const postToFrame = useCallback((
     message: HostMessage,
     transfer: Transferable[] = [],
@@ -198,6 +206,10 @@ export function ReviewDocumentFrame({
         )) onSelectAnnotation(message.threadId);
         return;
       }
+      if (message.type === "as-review-mark-place") {
+        onMarkPlace(message.threadId, message.box === null ? null : boxInWindow(message.box));
+        return;
+      }
       if (message.type === "as-review-unanchored") {
         onUnanchoredChange(message.threadIds);
         return;
@@ -225,8 +237,7 @@ export function ReviewDocumentFrame({
         return;
       }
       if (message.type === "as-review-selection-place") {
-        const {left, top} = frameRef.current.getBoundingClientRect();
-        onSelectionPlace({...message.box, left: left + message.box.left, top: top + message.box.top});
+        onSelectionPlace(boxInWindow(message.box));
         return;
       }
       const selection = message.selection;
@@ -242,10 +253,12 @@ export function ReviewDocumentFrame({
     return () => window.removeEventListener("message", onMessage);
   }, [
     annotations,
+    boxInWindow,
     entryPath,
     fragment,
     linkRelay,
     onAnnotateModeChange,
+    onMarkPlace,
     onOpenLink,
     onPageScroll,
     onSelectAnnotation,

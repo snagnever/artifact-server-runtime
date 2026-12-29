@@ -1,26 +1,26 @@
 import {type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState} from "react";
 
-import {t} from "@/language/language";
 import {errorText} from "@/lib/presentation";
 
-import {type CardSide, placeCard, type SelectionPlace} from "./page-comment-place.ts";
-
-/** The bar of the full-screen view, with its mark and its distance from the edge. */
-const barHeight = 82;
+import {barHeight, type CardSide, placeCard, type PagePlace} from "./page-comment-place.ts";
 
 /**
- * The editor of a new comment over the page in full screen. The page keeps its
- * size and its scroll. The card goes beside the selected part of the page, and a
- * comment without a selection goes above the bar.
+ * A card of the comments over the page in full screen. The page keeps its size
+ * and its scroll. The card goes beside a part of the page, or above the bar when
+ * it has no such part.
  */
-export function PageCommentCard({barHidden, cardRef, children, error, onClosed, place}: {
+export function PageCommentCard({barHidden, cardRef, children, error, id, label, onClosed, place, takesFocus}: {
   readonly barHidden: boolean;
   readonly cardRef: RefObject<HTMLElement | null>;
   readonly children: ReactNode;
   readonly error: Error | null;
+  readonly id: string;
+  readonly label: string;
   /** The card left with the focus of the person. */
   readonly onClosed: () => void;
-  readonly place: SelectionPlace;
+  readonly place: PagePlace;
+  /** The card has no field that takes the focus. */
+  readonly takesFocus: boolean;
 }) {
   // An error from before this card belongs to another comment.
   const [earlierError] = useState(error);
@@ -53,7 +53,7 @@ export function PageCommentCard({barHidden, cardRef, children, error, onClosed, 
     let size = `${page.clientWidth} ${page.clientHeight}`;
     const observer = new ResizeObserver(() => {
       const now = `${page.clientWidth} ${page.clientHeight}`;
-      if (now === size) {
+      if (now === size || place.followsSize) {
         move();
         return;
       }
@@ -75,6 +75,10 @@ export function PageCommentCard({barHidden, cardRef, children, error, onClosed, 
     };
   }, [barHidden, cardRef, place]);
 
+  useEffect(() => {
+    if (takesFocus) cardRef.current?.querySelector<HTMLElement>('[tabindex="-1"]')?.focus({preventScroll: true});
+  }, [cardRef, takesFocus]);
+
   const closed = useRef(onClosed);
   useEffect(() => {
     closed.current = onClosed;
@@ -86,7 +90,7 @@ export function PageCommentCard({barHidden, cardRef, children, error, onClosed, 
   }, []);
 
   return (
-    <section aria-label={t("New comment")} className="as-comments as-page-comment" ref={cardRef}>
+    <section aria-label={label} className="as-comments as-page-comment" id={id} ref={cardRef}>
       {error === null || error === earlierError ? null : (
         <p className="as-comments__error" role="alert">{errorText(error)}</p>
       )}

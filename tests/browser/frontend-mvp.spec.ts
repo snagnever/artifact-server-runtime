@@ -451,6 +451,7 @@ test.describe("Artifact Server frontend MVP", () => {
       await expect(focusComments).toBeHidden();
       await fixture.page.locator(".as-preview-panel").focus();
       await fixture.page.keyboard.press("]");
+      await fixture.page.getByRole("button", {name: "Open the comments panel"}).click();
       await expect(focusComments).toBeVisible();
       await expect(focusComments.getByRole("article").filter({
         hasText: "Make the release status easier to scan.",

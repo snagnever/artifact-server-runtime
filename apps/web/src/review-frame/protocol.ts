@@ -91,7 +91,7 @@ const selectionSchema = z.object({
 
 export type ReviewSelection = z.infer<typeof selectionSchema>;
 
-/** A box in the window. The page chooses it, so it only moves the editor. */
+/** A box in the window. The page chooses it, so it only moves a card of Review. */
 export const pageBoxSchema = z.object({
   height: z.number().min(0),
   left: z.number(),
@@ -257,6 +257,13 @@ export const frameMessageSchema = z.discriminatedUnion("type", [
     /** Where the selected part is in the review frame. */
     box: pageBoxSchema,
     type: z.literal("as-review-selection-place"),
+    v: versionSchema,
+  }).strict(),
+  z.object({
+    /** Where the mark of the selected comment is, or null when it is not visible. */
+    box: pageBoxSchema.nullable(),
+    threadId: z.string().min(1),
+    type: z.literal("as-review-mark-place"),
     v: versionSchema,
   }).strict(),
   z.object({
