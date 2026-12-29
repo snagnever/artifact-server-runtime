@@ -107,10 +107,12 @@ The oldest active administrator becomes the owner, and the other administrators 
 An owner can name more owners. The groups of an identity provider give the roles Admin and
 Member, and never Owner.
 
-### Folders leave the screen
+### Folders stay, without an access rule
 
-A project is already the group. A folder adds a fifth level with no access rule. The data of
-the folders stays in the database, so a later version can show them again.
+A folder is an optional group in a project, as today. It has no list of people and no level, so
+it does not change who sees an artifact. The proposal first removed the folders from the
+screen. The owner of this product kept them. An access rule for a folder needs its own
+decision.
 
 ### One kind of project
 
@@ -143,6 +145,7 @@ database. Roles and closed projects work on each database.
 
 ## Not part of this decision
 
+- An access rule for a folder.
 - A role that only reads, a guest from outside, and groups of people.
 - Automatic admission by the domain of an email address in the hosted service.
 - Another topology, such as an area that groups projects, or an organization with many

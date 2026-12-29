@@ -280,12 +280,12 @@ requirements:
 
   - id: PRJ-010
     kind: behavior
-    behavior: The interface names the levels of an artifact Only me, Project, and Public and shows no folders, and the API values and the stored folders do not change.
+    behavior: The interface names the levels of an artifact Only me, Project, and Public, the API values do not change, and folders stay without an access rule.
     owner: web-application
     source: {file: workspace-spec.md, anchor: levels-of-an-artifact}
     acceptance:
-      behavior: {id: PRJ-010-B, description: "In English, Portuguese, and Spanish, a person selects each level and the server stores the same API value as before; an artifact that was in a folder appears in the list of its project."}
-      failure: {id: PRJ-010-F, description: "The change of the screen deletes and moves no folder, artifact, or pin, and an upgrade does not change who can read an artifact."}
+      behavior: {id: PRJ-010-B, description: "In English, Portuguese, and Spanish, a person selects each level and the server stores the same API value as before; each person in a closed project sees its folders and moves artifacts between them."}
+      failure: {id: PRJ-010-F, description: "A folder offers no access setting, a move to a folder does not change who can read an artifact, and an upgrade changes no folder, pin, or reader."}
     deployments: *all
     status: specified
     depends_on: [PRJ-005, VIS-006, AGT-006]

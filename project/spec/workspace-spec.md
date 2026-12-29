@@ -97,7 +97,7 @@ A project is `open` or `closed`. A new project is `open` unless its creator sele
 - A project has no type. The interface does not ask if it is a work or an area.
 - The settings of a project have the access and the list of people. They say that admins and owners also enter.
 - **New project** is visible only to a person whom the server lets create one.
-- Review shows no folders. The server keeps the folders and their artifacts. The pull request of this change revises `AGT-006` and the folder tools.
+- Folders stay as [the agent tools spec](./agent-tools-spec.md) and `AGT-006` define them. A folder is optional and has no access rule. Each person in the project can use it, and a person who cannot enter a closed project does not see its folders.
 - Each text exists in English, Portuguese, and Spanish.
 
 ## Many workspaces in one process
