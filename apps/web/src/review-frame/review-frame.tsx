@@ -20,6 +20,7 @@ import {setThemePrefix} from "./page-theme.ts";
 import {
   fragmentSchema,
   hostMessageSchema,
+  pageBoxSchema,
   pageConnectSchema,
   reviewAnchorFrom,
   reviewLinkSchema,
@@ -68,6 +69,12 @@ const pageScrollSchema = z.object({
   direction: scrollDirectionSchema,
   type: z.literal(scrollMessageType),
 }).strict();
+
+/** What the viewer reports when the person selects a part of the page, and after each scroll. */
+const selectionPlaceSchema = z.object({
+  rect: pageBoxSchema,
+  type: z.enum(["plannotator-bridge-selection", "plannotator-bridge-selection-rect"]),
+});
 
 /** An error that a page reports from its opaque sandbox. */
 const pageErrorMessageSchema = z.object({
@@ -295,6 +302,17 @@ export function ReviewFrame(): React.ReactNode {
       const scrolled = pageScrollSchema.safeParse(event.data);
       if (scrolled.success) {
         send({direction: scrolled.data.direction, type: "as-review-page-scroll", v: reviewProtocolVersion});
+        return;
+      }
+      const placed = selectionPlaceSchema.safeParse(event.data);
+      if (placed.success) {
+        const page = document.querySelector("iframe")?.getBoundingClientRect();
+        const {rect} = placed.data;
+        send({
+          box: {...rect, left: rect.left + (page?.left ?? 0), top: rect.top + (page?.top ?? 0)},
+          type: "as-review-selection-place",
+          v: reviewProtocolVersion,
+        });
         return;
       }
       const parsed = pageFragmentSchema.safeParse(event.data);

@@ -83,6 +83,9 @@ const urlStringSchema = Schema.String.check(
 );
 const systemErrorSchema = Schema.Struct({code: Schema.optional(Schema.String)});
 
+/** The setting that turns one process into the service for many workspaces. */
+export const workspacesOriginField = "ARTIFACT_SERVER_WORKSPACES_ORIGIN";
+
 /** Runtime mode selected by one lifecycle command. */
 export type DeploymentMode = "compact" | "external-storage";
 
@@ -147,6 +150,21 @@ export interface ExternalStorageRuntimeConfiguration {
   readonly shutdownDeadlineMilliseconds: number;
   readonly stagingCleanupPolicy: StagingCleanupPolicy;
 }
+
+/** Parsed configuration of one process that serves many workspaces. */
+export type WorkspaceServiceConfiguration = Omit<
+  ExternalStorageRuntimeConfiguration,
+  | "apiToken"
+  | "applicationOrigin"
+  | "bootstrapAdministratorEmail"
+  | "credentialSources"
+  | "deploymentMode"
+  | "gitHistory"
+  | "installationId"
+> & {
+  /** The parent origin of the workspaces, such as `https://example.com`. */
+  readonly workspacesOrigin: string;
+};
 
 /** Minimum external-storage configuration required by migration commands. */
 export interface ExternalMigrationConfiguration {
@@ -228,11 +246,14 @@ export const parseExternalMigrationConfiguration = Effect.fn(
       databaseUrl.source,
     ),
     databaseUrl: databaseUrl.value,
-    installationId: yield* parseRequiredEnvironment(
-      "ARTIFACT_SERVER_INSTALLATION_ID",
-      environment["ARTIFACT_SERVER_INSTALLATION_ID"],
-      installationIdSchema,
-    ),
+    // This ID only names the connection. The workspace service has many.
+    installationId: (environment[workspacesOriginField] ?? "") === ""
+      ? yield* parseRequiredEnvironment(
+        "ARTIFACT_SERVER_INSTALLATION_ID",
+        environment["ARTIFACT_SERVER_INSTALLATION_ID"],
+        installationIdSchema,
+      )
+      : "workspaces",
   };
 });
 
@@ -245,6 +266,7 @@ export const parseCompactRuntimeConfiguration = Effect.fn(
   readonly hostname: string;
   readonly port: string;
 }): Effect.fn.Return<CompactRuntimeConfiguration, RuntimeConfigurationError> {
+  yield* refuseWorkspaceService(input.environment);
   const installation = yield* readCompactInstallation(input.dataDirectory).pipe(
     Effect.mapError((error) => new RuntimeConfigurationError({
       field: "ARTIFACT_SERVER_DATA",
@@ -301,29 +323,25 @@ export const parseCompactRuntimeConfiguration = Effect.fn(
   };
 });
 
-/** Parse external-storage configuration and secret files without connecting. */
-export const parseExternalStorageRuntimeConfiguration = Effect.fn(
-  "parseExternalStorageRuntimeConfiguration",
-)(function*(input: {
+interface ExternalStorageServiceInput {
   readonly environment: NodeJS.ProcessEnv;
   readonly hostname: string;
   readonly port: string;
-}): Effect.fn.Return<
+}
+
+/** Parse external-storage configuration and secret files without connecting. */
+export const parseExternalStorageRuntimeConfiguration = Effect.fn(
+  "parseExternalStorageRuntimeConfiguration",
+)(function*(input: ExternalStorageServiceInput): Effect.fn.Return<
   ExternalStorageRuntimeConfiguration,
   RuntimeConfigurationError
 > {
   const environment = input.environment;
-  const applicationOrigin = yield* parseRequiredEnvironment(
+  yield* refuseWorkspaceService(environment);
+  const {applicationOrigin, contentDomain} = yield* parseOrigins(
+    environment,
     "ARTIFACT_SERVER_ORIGIN",
-    environment["ARTIFACT_SERVER_ORIGIN"],
-    urlStringSchema,
   );
-  const contentDomain = yield* parseRequiredEnvironment(
-    "ARTIFACT_SERVER_CONTENT_DOMAIN",
-    environment["ARTIFACT_SERVER_CONTENT_DOMAIN"],
-    hostnameSchema,
-  );
-  yield* assertBrowserIsolation(applicationOrigin, contentDomain);
   yield* assertLinkedFilesAreLocalOnly(yield* parseLinkedFilesMode(environment));
   const configuredObjectStorage = yield* parseObjectStorage(environment);
   const apiToken = yield* readSecret(
@@ -331,17 +349,9 @@ export const parseExternalStorageRuntimeConfiguration = Effect.fn(
     "ARTIFACT_SERVER_API_TOKEN",
     bearerCredentialSchema,
   );
-  const databaseUrl = yield* readSecret(
-    environment,
-    "ARTIFACT_SERVER_DATABASE_URL",
-    postgresUrlSchema,
-  );
-  yield* assertPostgresUrl(Redacted.value(databaseUrl.value));
-  const databaseAuthentication = yield* parseDatabaseAuthentication(
-    environment,
-    Redacted.value(databaseUrl.value),
-  );
+  const database = yield* parseDatabase(environment);
   return {
+    ...yield* parseServiceLimits(input),
     apiToken: apiToken.value,
     applicationOrigin,
     bootstrapAdministratorEmail: yield* parseRequiredEnvironment(
@@ -349,30 +359,165 @@ export const parseExternalStorageRuntimeConfiguration = Effect.fn(
       environment["ARTIFACT_SERVER_BOOTSTRAP_ADMIN_EMAIL"],
       emailSchema,
     ),
-    completedRequestLogSampleRate: yield* parseSampleRate(environment),
     contentDomain,
     credentialSources: {
       apiToken: apiToken.source,
-      database: databaseCredentialSource(
-        databaseAuthentication,
-        databaseUrl.source,
-      ),
+      database: database.credentialSource,
       objectStorageAccessKey: configuredObjectStorage.accessKeySource,
       objectStorageSecret: configuredObjectStorage.secretSource,
     },
-    databaseAuthentication,
-    databaseUrl: databaseUrl.value,
+    databaseAuthentication: database.authentication,
+    databaseUrl: database.url,
     deploymentMode: "external-storage",
-    documentLimits: yield* parseDocumentLimits(environment),
     gitHistory: yield* loadNodeGitHistoryConfiguration(environment),
-    hostname: yield* parseHostname(input.hostname),
     installationId: yield* parseRequiredEnvironment(
       "ARTIFACT_SERVER_INSTALLATION_ID",
       environment["ARTIFACT_SERVER_INSTALLATION_ID"],
       installationIdSchema,
     ),
     objectStorage: configuredObjectStorage.factory,
-    port: yield* parsePort(input.port),
+  };
+});
+
+/**
+ * Settings that name one installation, or that admit people to it. In the
+ * workspace service each of them would apply to every customer at once.
+ */
+const standaloneSettings = [
+  "ARTIFACT_SERVER_API_TOKEN",
+  "ARTIFACT_SERVER_API_TOKEN_FILE",
+  "ARTIFACT_SERVER_BOOTSTRAP_ADMIN_EMAIL",
+  "ARTIFACT_SERVER_INSTALLATION_ID",
+  "ARTIFACT_SERVER_ORIGIN",
+] as const;
+const standaloneSettingPrefixes = [
+  "ARTIFACT_SERVER_CLOUDFLARE_ARTIFACTS_",
+  "ARTIFACT_SERVER_GIT_HISTORY_",
+  "ARTIFACT_SERVER_OIDC_ADMINISTRATOR_GROUPS",
+  "ARTIFACT_SERVER_OIDC_ALLOWED_EMAIL_DOMAINS",
+  "ARTIFACT_SERVER_OIDC_AUTO_ADMIT",
+  "ARTIFACT_SERVER_OIDC_DIRECTORY_",
+  "ARTIFACT_SERVER_OIDC_GROUPS_CLAIM",
+  // A token must name the host of one workspace.
+  "ARTIFACT_SERVER_OIDC_MCP_AUDIENCE",
+  "ARTIFACT_SERVER_OIDC_MEMBER_GROUPS",
+] as const;
+
+/** Parse the configuration of the workspace service without connecting. */
+export const parseWorkspaceServiceConfiguration = Effect.fn(
+  "parseWorkspaceServiceConfiguration",
+)(function*(input: ExternalStorageServiceInput): Effect.fn.Return<
+  WorkspaceServiceConfiguration,
+  RuntimeConfigurationError
+> {
+  const environment = input.environment;
+  const standalone = Object.keys(environment).toSorted().find((name) =>
+    environment[name] !== undefined && environment[name] !== "" && (
+      standaloneSettings.some((setting) => setting === name) ||
+      standaloneSettingPrefixes.some((prefix) => name.startsWith(prefix))
+    ));
+  if (standalone !== undefined) {
+    return yield* invalidValue(
+      standalone,
+      `${standalone} is a setting of a standalone installation. Remove it from the workspace service.`,
+    );
+  }
+  const {applicationOrigin, contentDomain} = yield* parseOrigins(
+    environment,
+    workspacesOriginField,
+  );
+  yield* assertLinkedFilesAreLocalOnly(yield* parseLinkedFilesMode(environment));
+  const objectStorage = yield* parseObjectStorage(environment);
+  const database = yield* parseDatabase(environment);
+  return {
+    ...yield* parseServiceLimits(input),
+    contentDomain,
+    databaseAuthentication: database.authentication,
+    databaseUrl: database.url,
+    objectStorage: objectStorage.factory,
+    workspacesOrigin: applicationOrigin,
+  };
+});
+
+/** Stop a standalone server that has the setting of the workspace service. */
+export function refuseWorkspaceService(
+  environment: NodeJS.ProcessEnv,
+): Effect.Effect<void, RuntimeConfigurationError> {
+  const value = environment[workspacesOriginField];
+  return value === undefined || value === "" ? Effect.void : invalidValue(
+    workspacesOriginField,
+    `${workspacesOriginField} needs the command start-workspaces, with Postgres and object storage. A standalone installation has one workspace.`,
+  );
+}
+
+const parseOrigins = Effect.fn("parseOrigins")(function*(
+  environment: NodeJS.ProcessEnv,
+  originField: string,
+): Effect.fn.Return<{
+  readonly applicationOrigin: string;
+  readonly contentDomain: string;
+}, RuntimeConfigurationError> {
+  const applicationOrigin = yield* parseRequiredEnvironment(
+    originField,
+    environment[originField],
+    urlStringSchema,
+  );
+  const contentDomain = yield* parseRequiredEnvironment(
+    "ARTIFACT_SERVER_CONTENT_DOMAIN",
+    environment["ARTIFACT_SERVER_CONTENT_DOMAIN"],
+    hostnameSchema,
+  );
+  yield* assertBrowserIsolation(applicationOrigin, contentDomain, originField);
+  return {applicationOrigin, contentDomain};
+});
+
+const parseDatabase = Effect.fn("parseDatabase")(function*(
+  environment: NodeJS.ProcessEnv,
+): Effect.fn.Return<{
+  readonly authentication: DatabaseAuthentication;
+  readonly credentialSource: CredentialSource;
+  readonly url: Redacted.Redacted;
+}, RuntimeConfigurationError> {
+  const databaseUrl = yield* readSecret(
+    environment,
+    "ARTIFACT_SERVER_DATABASE_URL",
+    postgresUrlSchema,
+  );
+  yield* assertPostgresUrl(Redacted.value(databaseUrl.value));
+  const authentication = yield* parseDatabaseAuthentication(
+    environment,
+    Redacted.value(databaseUrl.value),
+  );
+  return {
+    authentication,
+    credentialSource: databaseCredentialSource(authentication, databaseUrl.source),
+    url: databaseUrl.value,
+  };
+});
+
+/** The settings of one process that name no installation. */
+const parseServiceLimits = Effect.fn("parseServiceLimits")(function*(
+  {environment, hostname, port}: ExternalStorageServiceInput,
+): Effect.fn.Return<
+  Pick<
+    ExternalStorageRuntimeConfiguration,
+    | "completedRequestLogSampleRate"
+    | "documentLimits"
+    | "hostname"
+    | "port"
+    | "postgresMaxConnections"
+    | "readinessWithdrawalMilliseconds"
+    | "sessionLifetimeMilliseconds"
+    | "shutdownDeadlineMilliseconds"
+    | "stagingCleanupPolicy"
+  >,
+  RuntimeConfigurationError
+> {
+  return {
+    completedRequestLogSampleRate: yield* parseSampleRate(environment),
+    documentLimits: yield* parseDocumentLimits(environment),
+    hostname: yield* parseHostname(hostname),
+    port: yield* parsePort(port),
     postgresMaxConnections: yield* parsePostgresMaxConnections(environment),
     readinessWithdrawalMilliseconds: yield* parseMilliseconds(
       environment,
@@ -1046,13 +1191,14 @@ function assertHttpsServiceUrl(
 function assertBrowserIsolation(
   applicationOrigin: string,
   contentDomain: string,
+  originField = "ARTIFACT_SERVER_ORIGIN",
 ): Effect.Effect<void, RuntimeConfigurationError> {
   let origin: URL;
   try {
     origin = new URL(applicationOrigin);
   } catch {
     return invalidValue(
-      "ARTIFACT_SERVER_ORIGIN",
+      originField,
       "The application origin must be an absolute HTTP or HTTPS URL.",
       "invalid_origin",
     );
@@ -1062,14 +1208,14 @@ function assertBrowserIsolation(
     origin.pathname !== "/" || origin.search !== "" || origin.hash !== ""
   ) {
     return invalidValue(
-      "ARTIFACT_SERVER_ORIGIN",
+      originField,
       "The application origin cannot contain credentials, a path, query, or fragment.",
       "invalid_origin",
     );
   }
   if (origin.protocol !== "https:") {
     return invalidValue(
-      "ARTIFACT_SERVER_ORIGIN",
+      originField,
       "Compact and external-storage application origins must use HTTPS.",
       "invalid_origin",
     );

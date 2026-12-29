@@ -20,6 +20,10 @@ export const cloudflareDeploymentDocumentConfig = Config.schema(
   "ARTIFACT_SERVER_CLOUDFLARE_CONFIG",
 );
 
+/** The workspace service needs one Postgres database for all workspaces. */
+export const workspaceServiceRefusal =
+  "The workspace service needs Postgres and object storage. A Cloudflare installation uses D1 and has one workspace, so remove the workspaces origin.";
+
 const configurationError = (message: string) =>
   new Config.ConfigError(
     new Schema.SchemaError(
@@ -35,6 +39,9 @@ export const parseCloudflareDeploymentInput = Effect.fn(
   CloudflareCloudDeploymentInput,
   Config.ConfigError
 > {
+  if ("workspacesOrigin" in document) {
+    return yield* Effect.fail(configurationError(workspaceServiceRefusal));
+  }
   const input = yield* parseCloudDeploymentInput(document).pipe(
     Effect.mapError(() =>
       configurationError(

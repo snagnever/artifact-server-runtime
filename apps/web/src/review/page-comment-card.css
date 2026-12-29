@@ -1,0 +1,95 @@
+/* The editor of a new comment, over the page in full screen. */
+.as-comments.as-page-comment {
+  background: var(--as-surface);
+  border-radius: 13px;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 20%), 0 0 0 1px var(--as-border);
+  display: flex;
+  flex-direction: column;
+  height: auto;
+  left: 0;
+  min-height: 0;
+  max-height: calc(100% - 1.5rem);
+  overflow: auto;
+  position: absolute;
+  top: 0;
+  width: 20rem;
+  z-index: 22;
+}
+
+.as-comments.as-page-comment [data-new-thread-composer] {
+  background: none;
+  border: 0;
+  flex: 0 1 auto;
+  max-height: none;
+  padding: 10px 12px 12px;
+}
+
+.as-comments.as-page-comment .as-comments__error {
+  border: 0;
+  padding: 0.75rem 0.75rem 0;
+}
+
+/* One row has the target and the action that adds another one. */
+.as-comments.as-page-comment .as-selection {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.as-comments.as-page-comment .as-selection > * {
+  grid-column: 1 / -1;
+}
+
+.as-comments.as-page-comment .as-selection > .as-selection__context {
+  align-self: start;
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.as-comments.as-page-comment .as-selection__context > span:first-child {
+  display: none;
+}
+
+.as-comments.as-page-comment .as-selection > ul {
+  grid-column: 1;
+  grid-row: 1;
+  margin: 0 0.5rem 0.5rem 0;
+  max-height: 6rem;
+}
+
+/* The draft is beside the buttons, so the card keeps its height after the first word. */
+.as-comments.as-page-comment .as-comment-composer {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.as-comments.as-page-comment .as-comment-composer > * {
+  grid-column: 1 / -1;
+}
+
+.as-comments.as-page-comment :is(.as-comment-composer__label, [data-draft-marker]) {
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  width: 1px;
+}
+
+.as-comments.as-page-comment .as-comment-composer > .as-comment-composer__actions {
+  flex-wrap: nowrap;
+  grid-column: 1;
+}
+
+.as-comments.as-page-comment .as-comment-composer > .as-comment-composer__header {
+  align-self: center;
+  grid-column: 2;
+  grid-row: 2;
+}
+
+.as-comments.as-page-comment .as-comment-composer > p {
+  grid-row: 3;
+}
+
+.as-comments.as-page-comment .as-comment-composer__input {
+  height: auto;
+  max-height: 12rem;
+  min-height: 4.25rem;
+}

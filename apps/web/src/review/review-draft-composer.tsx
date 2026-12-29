@@ -12,20 +12,29 @@ import {SingleKeyShortcuts} from "./review-shortcuts.tsx";
 /** Whole-version notes and replies share recovery behavior, never storage keys. */
 export function ReviewDraftComposer({
   context,
+  onClose,
   submit,
 }: {
   readonly context: DraftContext;
+  /** The composer is alone in a card. It starts open, and the card leaves with it. */
+  readonly onClose?: () => void;
   readonly submit: (value: string, key: string) => Promise<boolean>;
 }) {
   const draft = useCommentDraft(context);
   const [body, setBody] = useState(draft.initialBody);
-  const [state, setState] = useState<"closed" | "editing" | "restored">(draft.restored ? "restored" : "closed");
+  const [state, setState] = useState<"closed" | "editing" | "restored">(
+    onClose !== undefined ? "editing" : draft.restored ? "restored" : "closed",
+  );
   const trigger = useRef<HTMLButtonElement>(null);
   const reply = context.threadId !== null;
   const shortcut = useContext(SingleKeyShortcuts) && !reply;
   const label = reply ? t("Reply") : t("Add a comment");
   const resume = reply ? t("Resume reply") : t("Resume draft");
   const collapse = () => {
+    if (onClose !== undefined) {
+      onClose();
+      return;
+    }
     setState("closed");
     window.requestAnimationFrame(() => {
       if (document.activeElement === document.body) trigger.current?.focus({preventScroll: true});
@@ -53,7 +62,7 @@ export function ReviewDraftComposer({
       ) : (
         <CommentComposer
           autoFocus={state === "editing"}
-          cancelLabel={reply ? t("Cancel") : t("Minimize")}
+          cancelLabel={reply || onClose !== undefined ? t("Cancel") : t("Minimize")}
           draftRestored={draft.restored}
           initialBody={body}
           inputId={reply ? `review-reply-${context.threadId}` : `review-new-thread-${context.versionId}`}

@@ -91,6 +91,16 @@ const selectionSchema = z.object({
 
 export type ReviewSelection = z.infer<typeof selectionSchema>;
 
+/** A box in the window. The page chooses it, so it only moves the editor. */
+export const pageBoxSchema = z.object({
+  height: z.number().min(0),
+  left: z.number(),
+  top: z.number(),
+  width: z.number().min(0),
+}).strict();
+
+export type PageBox = z.infer<typeof pageBoxSchema>;
+
 /** The `#name` of an address with its first character, or an empty text. */
 export const fragmentSchema = z.string().max(2_000).regex(/^(?:#\S*)?$/u);
 
@@ -241,6 +251,12 @@ export const frameMessageSchema = z.discriminatedUnion("type", [
   z.object({
     selection: selectionSchema.nullable(),
     type: z.literal("as-review-selection"),
+    v: versionSchema,
+  }).strict(),
+  z.object({
+    /** Where the selected part is in the review frame. */
+    box: pageBoxSchema,
+    type: z.literal("as-review-selection-place"),
     v: versionSchema,
   }).strict(),
   z.object({

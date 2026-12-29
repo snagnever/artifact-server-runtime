@@ -51,6 +51,7 @@ export const es: Translations = {
   "Markdown preview supports files up to 1 MiB. Download this file to read it.":
     "La vista previa de Markdown admite archivos de hasta 1 MiB. Descarga este archivo para leerlo.",
   Member: "Miembro",
+  "New comment": "Nuevo comentario",
   "New project": "Proyecto nuevo",
   No: "No",
   "Open in Review": "Abrir en Review",

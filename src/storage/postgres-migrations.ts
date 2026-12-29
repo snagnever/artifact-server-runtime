@@ -1242,6 +1242,28 @@ const addProjectAccess = Effect.gen(function*() {
   }
 });
 
+/**
+ * The list of workspaces of the workspace service. A standalone installation
+ * keeps this table empty. The indexes find the installation of a content host.
+ */
+const addWorkspaces = Effect.gen(function*() {
+  const sql = yield* SqlClient;
+  for (const statement of [
+    `CREATE TABLE workspaces (
+      installation_id TEXT PRIMARY KEY REFERENCES artifact_installations(id),
+      name TEXT NOT NULL UNIQUE,
+      owner_email TEXT NOT NULL,
+      status TEXT NOT NULL CHECK (status IN ('active', 'removed')),
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`,
+    "CREATE INDEX versions_content_token ON versions (content_token)",
+    "CREATE INDEX content_sessions_token_digest ON content_sessions (token_digest)",
+  ]) {
+    yield* sql.unsafe(statement);
+  }
+});
+
 const migrationLoader = Migrator.fromRecord({
   "0001_initial_shared_schema": initialSchema,
   "0002_project_scoped_artifacts": addProjectScope,
@@ -1283,10 +1305,11 @@ const migrationLoader = Migrator.fromRecord({
   "0038_chosen_icons": addChosenIcons,
   "0039_owner_role": addOwnerRole,
   "0040_project_access": addProjectAccess,
+  "0041_workspaces": addWorkspaces,
 });
 
 /** Schema revision required by this Artifact Server build. */
-export const requiredPostgresSchemaVersion = 40;
+export const requiredPostgresSchemaVersion = 41;
 
 /** Migration compatibility observed without changing Postgres. */
 export interface PostgresMigrationStatus {
@@ -1461,6 +1484,9 @@ export const readPostgresMigrationStatus = Effect.gen(function*() {
   }, {
     migration_id: 40,
     name: "project_access",
+  }, {
+    migration_id: 41,
+    name: "workspaces",
   }] as const;
   const observedRequiredHistory = rows.filter(
     (row) => row.migration_id <= requiredPostgresSchemaVersion,

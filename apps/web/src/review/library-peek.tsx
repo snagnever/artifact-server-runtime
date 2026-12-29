@@ -32,6 +32,7 @@ const pictureBindings: Omit<ReviewFrameBindings, "isLight" | "pageTheme"> = {
   onPageScroll: nothing,
   onSelectAnnotation: nothing,
   onSelectionChange: nothing,
+  onSelectionPlace: nothing,
   onUnanchoredChange: nothing,
   readOnly: true,
   selectedThreadId: null,

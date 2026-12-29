@@ -1,5 +1,6 @@
 @import "../theme-tokens.css";
 @import "./review-share.css";
+@import "./page-comment-card.css";
 @import "./review-delivery.css";
 @import "./review-files.css";
 @import "./review-stored-data.css";

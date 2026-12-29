@@ -1,6 +1,6 @@
 # Workspaces, roles, and closed projects
 
-**Status:** The roles (ROL-001 and ROL-002) and the closed projects (PRJ-005 through PRJ-010) are implemented. The parts of the hosted service (WSP-001 through WSP-008) are specified, not implemented. The [conformance ledger](./conformance.yml) has the status of each requirement.
+**Status:** The roles (ROL-001 and ROL-002) and the closed projects (PRJ-005 through PRJ-010) are implemented. Many workspaces in one process (WSP-001, WSP-002, WSP-003, and WSP-008) are implemented. The other parts of the hosted service (WSP-004 through WSP-007) are specified, not implemented. The [conformance ledger](./conformance.yml) has the status of each requirement.
 **Owner:** Authorization and projects
 **Companion documents:** [Decision 0062](./decisions/0062-workspaces-roles-and-closed-projects.md), [Decision 0035](./decisions/0035-artifact-owner-and-restricted-access.md), [Administration spec](./single-application-administration-spec.md), [Conformance ledger](./conformance.yml)
 
@@ -134,7 +134,9 @@ This part is only for the hosted service, on Postgres. Without its configuration
 
 - Each workspace has one address, such as `acme.example.com`. The name has 3 to 40 lowercase letters, digits, and hyphens. It starts and ends with a letter or a digit. A list keeps names such as `www`, `app`, and `api` for the service.
 - The host of the request selects the workspace, through the catalog. No header, query, body, path, or token selects it.
-- An unknown host gives one fixed answer without data. A credential of one workspace is an unknown credential in another.
+- An unknown host gives one fixed answer without data. A host outside the two domains of the service, such as the IP address of a container, gives only the health and the readiness of the process.
+- An operator creates, removes, and restores a workspace with a command until the sign-up exists. A removal closes the address and the pages, and deletes no data.
+- A credential of one workspace is an unknown credential in another.
 - The address of MCP is `/mcp` on the host of the workspace. A token is valid only for that host.
 
 ### Published pages
@@ -146,7 +148,7 @@ This part is only for the hosted service, on Postgres. Without its configuration
 ### Shared work
 
 - All workspaces use one pool of connections with a fixed maximum.
-- Background work, such as the cleanup of uploads, runs for each workspace. A failure in one does not stop the others.
+- Background work, such as the cleanup of uploads, runs for each workspace that has work. A failure in one does not stop the others.
 - A failure at the start of one workspace does not stop the process.
 
 ### Second barrier

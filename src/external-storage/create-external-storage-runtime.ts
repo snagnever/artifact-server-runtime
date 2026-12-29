@@ -1,4 +1,4 @@
-import {Effect, Layer, ManagedRuntime, type Redacted} from "effect";
+import {Effect, Layer, ManagedRuntime, type Redacted, References} from "effect";
 
 import type {ApplicationRuntime} from "../application/application-runtime.js";
 import type {
@@ -85,8 +85,19 @@ import {CloudflareArtifactsGitHistoryProvider} from
   "../git-history/cloudflare-artifacts-git-history-provider.js";
 
 /** Configuration for one stateless Artifact Server process. */
-export interface ExternalStorageRuntimeConfig {
+export interface ExternalStorageRuntimeConfig
+  extends InstallationRuntimeConfig {
   readonly apiToken: Redacted.Redacted;
+  /** Defaults to password authentication through the database URL. */
+  readonly databaseAuthentication?: PostgresAuthentication;
+  readonly databaseUrl: Redacted.Redacted;
+  readonly postgresMaxConnections?: number;
+}
+
+/** Configuration for one installation on a database that is already open. */
+export interface InstallationRuntimeConfig {
+  /** The first managed key. A workspace of the workspace service has none. */
+  readonly apiToken: Redacted.Redacted | null;
   readonly apiOAuthResource?: ApiOAuthResourceConfiguration;
   readonly applicationOrigin?: string;
   readonly bootstrapAdministratorEmail: string;
@@ -95,9 +106,6 @@ export interface ExternalStorageRuntimeConfig {
   readonly clock?: Clock;
   readonly completedRequestLogSampleRate?: number;
   readonly contentDomain: string;
-  /** Defaults to password authentication through the database URL. */
-  readonly databaseAuthentication?: PostgresAuthentication;
-  readonly databaseUrl: Redacted.Redacted;
   /** Limits for the documents of each artifact; absent keeps the defaults. */
   readonly documentLimits?: DocumentLimits;
   readonly externalApiBearerVerifier?: BearerCredentialVerifier;
@@ -113,9 +121,10 @@ export interface ExternalStorageRuntimeConfig {
   readonly installationId: string;
   readonly interactiveIdentityProvider?: InteractiveIdentityProvider;
   readonly localBootstrapCredential?: Redacted.Redacted;
+  /** Fields that each log line of this runtime has. */
+  readonly logAnnotations?: Readonly<Record<string, string>>;
   readonly mcpOAuthResource?: McpOAuthResourceConfiguration;
   readonly objectStorage: ObjectStorageProviderFactory;
-  readonly postgresMaxConnections?: number;
   readonly runtimeLifecycle?: RuntimeLifecycle;
   readonly serviceVersion?: string;
   readonly sessionLifetimeMilliseconds?: number;
@@ -138,6 +147,30 @@ export interface ExternalStorageRuntime {
 export async function createExternalStorageRuntime(
   config: ExternalStorageRuntimeConfig,
 ): Promise<ExternalStorageRuntime> {
+  const database = await PostgresDatabase.open({
+    applicationName: `artifact-server:${config.installationId}`,
+    authentication: config.databaseAuthentication,
+    maxConnections: config.postgresMaxConnections ?? 10,
+    url: config.databaseUrl,
+  }, "validate");
+  return createInstallationRuntime(config, {
+    close: () => database.close(),
+    database,
+  });
+}
+
+/**
+ * Build one installation on an open database. `close` runs when the runtime
+ * closes and when its start fails; the workspace service keeps the database
+ * open for the other workspaces.
+ */
+export async function createInstallationRuntime(
+  config: InstallationRuntimeConfig,
+  {close: closeDatabase, database}: {
+    readonly close: () => Promise<void>;
+    readonly database: PostgresDatabase;
+  },
+): Promise<ExternalStorageRuntime> {
   const runtimeClock = config.clock ?? new SystemClock();
   const stagingCleanupPolicy = config.stagingCleanupPolicy ??
     defaultStagingCleanupPolicy;
@@ -145,12 +178,6 @@ export async function createExternalStorageRuntime(
   let applicationGitHistory = fixedGitHistoryCapabilityReader(
     gitHistory.capability,
   );
-  const database = await PostgresDatabase.open({
-    applicationName: `artifact-server:${config.installationId}`,
-    authentication: config.databaseAuthentication,
-    maxConnections: config.postgresMaxConnections ?? 10,
-    url: config.databaseUrl,
-  }, "validate");
   let objectStorage: ObjectStorageProvider | null = null;
   let applicationRuntime: ApplicationRuntime | null = null;
   let gitHistoryMonitor: GitHistoryCapabilityMonitor | null = null;
@@ -185,12 +212,14 @@ export async function createExternalStorageRuntime(
         database,
         config.installationId,
       );
-    await ensureBootstrapManagedApiKey({
-      credential: config.apiToken,
-      installationId: config.installationId,
-      now: runtimeClock.now(),
-      repository: identityRepository,
-    });
+    if (config.apiToken !== null) {
+      await ensureBootstrapManagedApiKey({
+        credential: config.apiToken,
+        installationId: config.installationId,
+        now: runtimeClock.now(),
+        repository: identityRepository,
+      });
+    }
     const {blobs, staging} = connectedObjectStorage;
     const applicationAdapters: Parameters<typeof createApplicationLayer>[0] = {
       apiToken: null,
@@ -235,7 +264,7 @@ export async function createExternalStorageRuntime(
     const resources = Layer.effectDiscard(Effect.acquireRelease(
       Effect.void,
       () => Effect.promise(async () => {
-        await Promise.all([connectedObjectStorage.close(), database.close()]);
+        await Promise.all([connectedObjectStorage.close(), closeDatabase()]);
       }),
     ));
     const telemetry = otlpLayer({
@@ -243,8 +272,12 @@ export async function createExternalStorageRuntime(
       installationId: config.installationId,
       serviceVersion: config.serviceVersion ?? "0.0.0",
     }).pipe(Layer.provideMerge(structuredLoggingLayer));
+    const logAnnotations = Layer.succeed(
+      References.CurrentLogAnnotations,
+      config.logAnnotations ?? {},
+    );
     applicationRuntime = ManagedRuntime.make(
-      Layer.mergeAll(applicationLayer, resources, telemetry),
+      Layer.mergeAll(applicationLayer, resources, telemetry, logAnnotations),
     );
     await applicationRuntime.context();
     const readyRuntime = applicationRuntime;
@@ -323,7 +356,7 @@ export async function createExternalStorageRuntime(
     if (applicationRuntime === null) {
       await Promise.all([
         objectStorage?.close() ?? Promise.resolve(),
-        database.close(),
+        closeDatabase(),
       ]);
     } else {
       await applicationRuntime.dispose();
@@ -332,7 +365,8 @@ export async function createExternalStorageRuntime(
   }
 }
 
-async function externalStorageReadiness(
+/** Probe the database, its schema, and the object storage of one process. */
+export async function externalStorageReadiness(
   database: PostgresDatabase,
   objectStorage: ObjectStorageProvider,
 ) {
