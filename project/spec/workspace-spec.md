@@ -1,0 +1,171 @@
+# Workspaces, roles, and closed projects
+
+**Status:** Specified, not implemented. The [conformance ledger](./conformance.yml) has the status of each requirement.
+**Owner:** Authorization and projects
+**Companion documents:** [Decision 0062](./decisions/0062-workspaces-roles-and-closed-projects.md), [Decision 0035](./decisions/0035-artifact-owner-and-restricted-access.md), [Administration spec](./single-application-administration-spec.md), [Conformance ledger](./conformance.yml)
+
+## Outcome
+
+A person signs in once and sees the workspaces that they belong to. In a workspace, they see the open projects and the closed projects that name them. Three rules answer who can see an artifact: the role in the workspace, the access of the project, and the level of the artifact.
+
+A standalone installation has the same roles and projects. It has one workspace, no sign-up, and no switcher.
+
+## Terms
+
+| Term | Meaning | In the code of today |
+| --- | --- | --- |
+| Account | The login of one person in the hosted service | Does not exist |
+| Workspace | The customer: a company, a team, or one person | Installation |
+| Member | The relation between a person and a workspace, with one role | Installation member |
+| Project | An area of a workspace | Project |
+| Person in a project | A member that the list of a closed project names | Does not exist |
+
+The code keeps the name `installation` for the boundary of the data. The interface shows **Workspace**.
+
+## Roles
+
+| Action | Member | Admin | Owner |
+| --- | --- | --- | --- |
+| Create a project and publish artifacts | Yes | Yes | Yes |
+| Enter an open project | Yes | Yes | Yes |
+| Enter a closed project | Only with an invitation | Yes | Yes |
+| Admit and remove people, and change Member and Admin | No | Yes | Yes |
+| Give and take the role Owner | No | No | Yes |
+| Billing and deletion of the workspace | No | No | Yes |
+
+- An owner has each right of an admin. An admin has each right that `administrator` has today, except the rows of the owner.
+- A workspace has at least one active owner. The server refuses each change that would leave none, also when two changes arrive at the same time.
+- The groups of an identity provider set Admin and Member. They never give Owner. They never take it from the last owner.
+- The local owner of a local installation has the role Owner.
+- The migration gives Owner to the oldest active administrator. Each other administrator becomes Admin.
+- A service principal has no role.
+
+## Access of a project
+
+A project is `open` or `closed`. A new project is `open` unless its creator selects `closed`. The default project is always `open`.
+
+| Caller | Open project | Closed project |
+| --- | --- | --- |
+| Owner or admin, directly in the browser or with an MCP login | Enters | Enters |
+| Member in the list of the project | Enters | Enters |
+| Member outside the list | Enters | The project does not exist |
+| Key of a person, also of an admin | Enters | Enters only if the list names this person |
+| Service key and installation token | Enters, with its capabilities | The project does not exist |
+| Person without a login | Only public links | Only public links |
+
+- A person who enters a project reads and changes each artifact in it, except the artifacts with **Only me**.
+- "Does not exist" means the status and the body of an unknown ID, on each HTTP route, MCP tool, and mutation. An idempotent replay follows the same rule.
+- Lists, search, tag filters, counts, folders, pins, statistics, comments, dispatches, templates, the design system, generators, and page data follow the rule. The filter is in the query, so that pages of a list stay complete.
+- A page in a closed project can name only people who can enter the project.
+- A content session, a preview lease, and a live session check the holder again on each read. A person who leaves the list loses the open page at the next read.
+- The Git history mirror receives nothing from a closed project. Closing a project deletes the copies that the provider has.
+- An artifact cannot move to another project, as today.
+
+### Who changes a project
+
+| Action | Person in the project | Creator, admin, or owner |
+| --- | --- | --- |
+| Rename | Yes | Yes |
+| Add a member of the workspace to a closed project | Yes | Yes |
+| Leave a closed project | Yes | Yes |
+| Remove another person | No | Yes |
+| Open, close, archive, and unarchive | No | Yes |
+
+- In an open project, each member is a person in the project.
+- The project records its creator. An existing project has no creator, so admins and owners manage its access.
+- A creator who left the project or the workspace has no right on it.
+- Closing a project puts its creator and the person who closes it in the list.
+- A deactivated member stays in the list but does not enter. The person enters again after a reactivation.
+- Each change of the access and of the list is an action in the audit record, with the person who made it.
+
+## Levels of an artifact
+
+| Interface | API value | Who reads it |
+| --- | --- | --- |
+| **Only me** | `restricted` | The owner of the artifact, admins, and owners of the workspace |
+| **Project** (default) | `account_required` | Each person who enters the project |
+| **Public** | `public_link` | Each person with the link |
+
+- The API values do not change.
+- The rule of the project comes first. The owner of an **Only me** artifact who leaves a closed project does not see it.
+- A public link in a closed project opens only that artifact. It shows no name of the project, no list, and no other artifact.
+- Before a person closes a project, the interface shows the number of its public links. The links stay open.
+
+## Interface
+
+- The list of projects shows a mark on a closed project.
+- The settings of a project have the access and the list of people. They say that admins and owners also enter.
+- **New project** is visible only to a person whom the server lets create one.
+- Review shows no folders. The server keeps the folders and their artifacts. The pull request of this change revises `AGT-006` and the folder tools.
+- Each text exists in English, Portuguese, and Spanish.
+
+## Many workspaces in one process
+
+This part is only for the hosted service, on Postgres. Without its configuration, the server is a standalone installation and does not change.
+
+### Address
+
+- Each workspace has one address, such as `acme.example.com`. The name has 3 to 40 lowercase letters, digits, and hyphens. It starts and ends with a letter or a digit. A list keeps names such as `www`, `app`, and `api` for the service.
+- The host of the request selects the workspace, through the catalog. No header, query, body, path, or token selects it.
+- An unknown host gives one fixed answer without data. A credential of one workspace is an unknown credential in another.
+- The address of MCP is `/mcp` on the host of the workspace. A token is valid only for that host.
+
+### Published pages
+
+- All workspaces can use one content domain. A trusted record gives the workspace of a content token.
+- An unknown token and a token of a removed workspace have the same answer.
+- The current rules of the content host do not change.
+
+### Shared work
+
+- All workspaces use one pool of connections with a fixed maximum.
+- Background work, such as the cleanup of uploads, runs for each workspace. A failure in one does not stop the others.
+- A failure at the start of one workspace does not stop the process.
+
+### Second barrier
+
+- Each table with `installation_id` has row-level security. The policy compares the column with a value that the server sets for each transaction.
+- A query without this value returns no row and changes no row.
+- The database role of the server does not own the tables and cannot bypass the policies. Migrations use another role.
+- The filters of the repositories stay. The policy does not replace them.
+
+## Accounts
+
+- An account has one verified email address and one or more logins. A person with an unverified address gets no account.
+- An account can belong to many workspaces, with a different role in each.
+- A person who signs up without an invitation creates one workspace, becomes its owner, and gets the project **General**.
+- A person who accepts an invitation goes directly to that workspace. The service creates no other workspace.
+- The list of workspaces shows only the workspaces of the account. A workspace that the person cannot enter gives the answer of an unknown one after the login.
+
+### Change of workspace
+
+- Each workspace has its own session, and its cookie is valid only for its host.
+- The account host gives a code that works once, for a maximum of 60 seconds, for one account and one workspace host. The workspace changes it for its own session.
+- The change does not ask for the login again. The server checks the membership at each change.
+- The switcher is visible only with two or more workspaces.
+- A sign-out ends the session of the account and of each workspace in that browser.
+
+### Invitations
+
+- An admin or an owner invites one email address as Member or Admin. An owner can change the role later.
+- An invitation is valid for 7 days and works once. The server stores only a digest of its secret.
+- The verified address of the account must be the address of the invitation. A forwarded invitation gives no access.
+- An admin can cancel an invitation. A person who already belongs to the workspace gets no second membership.
+- The answer to the person who invites does not tell if the address already has an account.
+
+## Order of the pull requests
+
+| Plan PR | Content | Requirements |
+| --- | --- | --- |
+| 43 | Owner, Admin, and Member, and projects of members | `ROL-001`, `ROL-002` |
+| 44 | Closed projects on the server | `PRJ-005`, `PRJ-006`, `PRJ-007`, `PRJ-008` |
+| 45 | Closed projects on the screen | `PRJ-009`, `PRJ-010` |
+| 46 | Many workspaces in one process | `WSP-001`, `WSP-002`, `WSP-003`, `WSP-008` |
+| 47 | Account and sign-up | `WSP-005` |
+| 48 | Change of workspace | `WSP-006` |
+| 49 | Second barrier in the database | `WSP-004` |
+| 50 | Invitations | `WSP-007` |
+
+## Conformance
+
+The [conformance ledger](./conformance.yml) has the normal test and the hostile test of each requirement.
