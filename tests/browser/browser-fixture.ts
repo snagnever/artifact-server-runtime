@@ -110,8 +110,8 @@ export async function openInFrame(page: Page, name: RegExp | string): Promise<vo
 /** Give the page in full screen its frame, with the comments. The bar has no button for zero comments. */
 export async function showFrame(page: Page): Promise<void> {
   await chooseInMore(page, "Details");
-  await page.getByRole("complementary", {name: "Artifact inspector"})
-    .getByRole("tab", {name: /^Comments/u}).click();
+  const panel = page.getByRole("complementary", {name: "Artifact inspector"});
+  await panel.getByRole("tab", {name: /^Comments/u}).click();
 }
 
 /** Select an item in the More menu of the full-screen view. */

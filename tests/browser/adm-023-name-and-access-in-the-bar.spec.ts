@@ -101,6 +101,13 @@ test.describe("The name and the access in the bar", () => {
     await expect(barOf(page).getByRole("button", {name: "Add comment"})).toBeVisible();
     await expect(barOf(page).getByRole("button", {name: /^Comments/u})).toHaveCount(0);
     await expect(barOf(page)).not.toContainText("0");
+    // Without the button, the key opens the empty list, and the focus returns to the bar.
+    await page.locator(".as-preview-panel").focus();
+    await page.keyboard.press("]");
+    await expect(page.getByRole("region", {exact: true, name: "Comments"})).toBeVisible();
+    await page.keyboard.press("]");
+    await expect(page.getByRole("region", {exact: true, name: "Comments"})).toHaveCount(0);
+    await expect(barOf(page).getByRole("button", {name: "More"})).toBeFocused();
     await createThreadOverApi(fixture, {
       artifactId: guide.artifact.id, body: "Add a map.", idempotencyKey: "a-comment-for-the-bar", versionId: guide.version.id,
     });

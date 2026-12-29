@@ -10,7 +10,7 @@ Open the link of an artifact. You see the current version of the page in full sc
 
 - Select the name of the artifact to change it. Press **Enter** to save, or **Escape** to keep the old name. The link stays the same.
 - The icon next to the name shows who can open the artifact. Select it to change this.
-- **Comment** starts a comment on a part of the page. If comments are open, their number is next to it and opens the discussion. **Details** in **More** also leads to the comments. On a wide screen the page gets a frame, with the list on the left and the discussion on the right. If the frame opened for your comment, the page fills the window again after you post or remove the comment.
+- **Comment** starts a comment on a part of the page. On a wide screen, the comment has a small card beside the selected part, and the page does not move. If comments are open, their number is next to **Comment** and opens a small list of them, and a row goes to its comment. The panel button of the list opens the complete discussion beside the page, with the resolved comments and the send to an agent. **Details** in **More** also leads to the comments. On a narrow screen, the comments open at the bottom of the page.
 - **Share** changes who can open the artifact and copies its link.
 - **More** has **Details**, which opens the panel with the owner, the history, and the files. It also has the download, the version history, and **All artifacts**, which opens the catalog. If the version has several files, **More** also has **View files**. **Hide this bar** leaves only a small button that shows the bar again.
 - Keep the pointer on a control for one second to read what it does.
@@ -22,7 +22,7 @@ With the panels open, **Full screen** in the header shows the page without them.
 
 To review the page:
 
-- Select **Comment**. Then select text or a page element. Check the excerpt, add another target if needed and select **Post comment**. The × next to a target removes it. If it is the only target, the editor closes and keeps your text for that target. A numbered marker opens its thread. Use **Add a comment** in the discussion for a note about the version as a whole.
+- Select **Comment**. Then select text or a page element. Check the excerpt, add another target if needed and select **Post comment**. The × next to a target removes it. If it is the only target, the editor closes and keeps your text for that target. A numbered marker opens its thread, where you can reply and resolve. Use **Add a comment** in the discussion for a note about the version as a whole.
 - Use **Cancel** on an unfinished reply to keep a local draft. Select **Resume reply** on that thread to continue. **Discard** removes the draft.
 - If the version has several files, choose the file you want to preview in **Details**, under **Files**. You can download that file or download the version as a ZIP. A version with one file has no **Files**.
 - In **Details**, under **History**, open a version or copy its link. Opening an older version leaves the current release alone, and the header then shows its number. Select the number to go back to **History**. **Use this version** makes it the version that each person sees, after a confirmation. **Advanced** has the comparison of two versions and the activity.

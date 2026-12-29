@@ -54,8 +54,8 @@ async function takeMotion(page: Page): Promise<z.infer<typeof motionSchema>> {
   return motionSchema.parse(await page.evaluate("window.motionOfReview.splice(0)"));
 }
 
-/** Click the button of the comments and read the page and the panel in each frame. */
-async function slideComments(page: Page): Promise<z.infer<typeof slideSchema>> {
+/** Click a button that moves the comments and read the page and the panel in each frame. */
+async function slideComments(page: Page, button: string): Promise<z.infer<typeof slideSchema>> {
   return slideSchema.parse(await page.evaluate(`new Promise((resolve) => {
     const panel = document.querySelector(".as-focus-comments");
     const frame = document.querySelector(".as-artifact-frame");
@@ -70,7 +70,7 @@ async function slideComments(page: Page): Promise<z.infer<typeof slideSchema>> {
       if (performance.now() - start < 500) requestAnimationFrame(read);
       else resolve(seen);
     }
-    document.querySelector(".as-focus-controls [aria-controls='review-focus-comments']").click();
+    document.querySelector("${button}").click();
     requestAnimationFrame(read);
   })`));
 }
@@ -128,11 +128,14 @@ test("ADM-015-B: what appears in Review moves for a short time without a new siz
     await page.setViewportSize({height: 900, width: 1160});
     await page.goto(currentReviewLink(guide));
     await expect(page.locator(".as-artifact-frame")).toHaveAttribute("data-opened", "true");
-    const opening = await slideComments(page);
+    const comments = page.getByRole("button", {name: "Comments 1 open"});
+    await comments.click();
+    const opening = await slideComments(page, "[aria-label='Open the comments panel']");
     expect(opening.filter(({page: right, panel}) => right < panel)).toEqual([]);
     expect(new Set(opening.map(({page: right}) => right)).size).toBe(2);
     expect(opening.at(-1)?.page).toBe(opening.at(-1)?.panel);
-    const closing = await slideComments(page);
+    await expect(comments).toHaveAttribute("aria-expanded", "true");
+    const closing = await slideComments(page, "[aria-label='Close comments']");
     expect(closing.filter(({opacity, panel}) => opacity < 1 && panel < 1160)).toEqual([]);
     expect(closing.some(({panel}) => panel > 810 && panel < 1150)).toBe(true);
     expect(closing.at(-1)).toEqual({opacity: 0, page: 1160, panel: 1160});

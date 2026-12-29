@@ -386,6 +386,7 @@ test("DRF-001-B DRF-001-F: separate drafts for textless parts of an illustration
     const comments = page.getByRole("button", {name: "Comments 1 open"});
     await expect(comments).toHaveAttribute("aria-expanded", "false");
     await comments.tap();
+    await page.getByRole("button", {name: "Open the comments panel"}).tap();
     await expect(page.getByRole("article").filter({hasText: "The second boat needs a label."})).toBeVisible();
     const threads = await listThreadsOverApi(fixture, body.artifact.id);
     expect(threads).toHaveLength(1);

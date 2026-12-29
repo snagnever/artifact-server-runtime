@@ -28,12 +28,12 @@ import {useDispatchUndo} from "@/components/dispatch/dispatch-toast";
 import {PresenceAvatar} from "@/components/dispatch/presence-avatar";
 import {SendToAgentControl} from "@/components/dispatch/send-to-agent-dialog";
 import {useAgentDestination} from "@/components/dispatch/use-agent-destination";
-import {currentLocale, formatNumber, plural, t} from "@/language/language";
+import {formatNumber, plural, t} from "@/language/language";
 import {Text} from "@/language/text";
 import {errorText, formatTimestamp} from "@/lib/presentation";
 import {reviewAnchorSchema} from "@/review-frame/protocol";
 
-import {ReviewReply} from "./review-reply.tsx";
+import {CommentHeader, CommentReplies} from "./review-comment-parts.tsx";
 import {ReviewDraftComposer} from "./review-draft-composer.tsx";
 import {SelectionComposer, selectionExcerpt, type SelectionEditor} from "./review-selection.tsx";
 import {useCommentListMotion, useRoomForNotice} from "./use-comment-list-motion.ts";
@@ -84,8 +84,6 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
   readonly canDeleteAny: boolean;
   readonly canDispatch: boolean;
   readonly editor: SelectionEditor;
-  /** The card over the page has the editor, so the list shows none. */
-  readonly editorElsewhere?: boolean;
   readonly canComment: boolean;
   readonly principalId: string;
   readonly session: ReviewCommentSession;
@@ -95,7 +93,6 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
   canDispatch,
   canComment,
   editor,
-  editorElsewhere = false,
   principalId,
   session,
   versionId,
@@ -410,7 +407,6 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
             const lost = view !== "sent" && thread.state === "open" && target !== null
               && session.activePath === thread.path && unanchored.has(thread.id);
             const number = numbering.get(thread.id);
-            const updated = new Date(thread.updatedAt);
             return (
               <li data-comment={`${thread.id} ${thread.state}`} data-leaving={leaving ? "true" : undefined} inert={leaving} key={thread.id}>
                 <article
@@ -460,18 +456,7 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
 
                     </footer>
                   </div>
-                  <header>
-                    <span aria-hidden="true" className="as-comment-initials">
-                      {thread.author.displayName.trim().split(/\s+/u).slice(0, 2).map((word) => word[0]).join("").toUpperCase()}
-                    </span>
-                    <strong title={thread.author.displayName}>{thread.author.displayName}</strong>
-                    <time dateTime={thread.updatedAt} title={formatTimestamp(thread.updatedAt)}>
-                      {updated.toLocaleTimeString(currentLocale(), {hour: "numeric", minute: "2-digit"})}
-                    </time>
-                    <span className={thread.state === "open" ? "as-visually-hidden" : undefined} data-state={thread.state}>
-                      {thread.state === "open" ? t("open##a comment that is not resolved") : t("resolved##a comment")}
-                    </span>
-                  </header>
+                  <CommentHeader thread={thread} />
                   {showReceipt ? (
                     <DispatchReceipt
                       agent={recipient}
@@ -480,37 +465,22 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
                       hasReplies={replies.length > 0}
                     />
                   ) : null}
-                  {replies.length === 0 ? null : (
-                    <section
-                      aria-label={plural(replies.length, "{count} reply", "{count} replies")}
-                      className="as-comment-card__conversation"
-                    >
-                      <p className="as-comment-card__conversation-label">
-                        {plural(replies.length, "{count} reply", "{count} replies")}
-                      </p>
-                      <ol className="as-comment-replies">
-                        {replies.map((reply) => (
-                          <ReviewReply
-                            canDeleteAny={canDeleteAny}
-                            canMutate={canComment}
-                            key={reply.id}
-                            onDelete={async (item) => {
-                              const removed = await session.deleteReply(item);
-                              if (removed && view === "sent") await loadSent();
-                              return removed;
-                            }}
-                            onUpdate={async (item, body) => {
-                              const updatedReply = await session.updateReply(item, body);
-                              if (updatedReply && view === "sent") await loadSent();
-                              return updatedReply;
-                            }}
-                            principalId={principalId}
-                            reply={reply}
-                          />
-                        ))}
-                      </ol>
-                    </section>
-                  )}
+                  <CommentReplies
+                    canDeleteAny={canDeleteAny}
+                    canMutate={canComment}
+                    onDelete={async (item) => {
+                      const removed = await session.deleteReply(item);
+                      if (removed && view === "sent") await loadSent();
+                      return removed;
+                    }}
+                    onUpdate={async (item, body) => {
+                      const updatedReply = await session.updateReply(item, body);
+                      if (updatedReply && view === "sent") await loadSent();
+                      return updatedReply;
+                    }}
+                    principalId={principalId}
+                    replies={replies}
+                  />
                   <div className="as-comment-card__actions">
                     {view !== "sent" && canComment && thread.state === "open"
                         && session.artifactId !== null ? (
@@ -592,7 +562,7 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
           </p>
         ) : null}
       </div>
-      {editorElsewhere ? null : canComment && editor.active !== null ? (
+      {canComment && editor.active !== null ? (
         <SelectionComposer
           draft={editor.active}
           editor={editor}
