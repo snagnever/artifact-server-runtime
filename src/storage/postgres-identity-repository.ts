@@ -431,11 +431,11 @@ export class PostgresIdentityRepository implements BootstrapManagedApiKeyReposit
       const sql = yield* SqlClient;
       yield* sql`INSERT INTO application_sessions (
         installation_id, id, member_id, token_digest, csrf_digest,
-        created_at, expires_at, revoked_at
+        created_at, expires_at, revoked_at, account_session_digest
       ) VALUES (
         ${command.installationId}, ${command.id}, ${command.memberId},
         ${command.tokenDigest}, ${command.csrfDigest}, ${command.createdAt},
-        ${command.expiresAt}, NULL
+        ${command.expiresAt}, NULL, ${command.accountSessionDigest ?? null}
       )`;
     }));
     const session = await this.findApplicationSession(

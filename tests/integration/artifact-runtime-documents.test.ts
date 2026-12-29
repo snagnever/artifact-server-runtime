@@ -172,6 +172,7 @@ test("RTM-003: a Postgres database from before the document tables keeps its dec
     await storage.execute(`DO $$ BEGIN
       ${dropUploadedFiles}
       ALTER TABLE agent_dispatches DROP COLUMN kind, DROP COLUMN content_json;
+      ALTER TABLE application_sessions DROP COLUMN account_session_digest;
       DROP TABLE workspace_entry_codes, account_sessions, account_login_attempts, account_logins, workspaces, accounts;
       DROP INDEX versions_content_token, content_sessions_token_digest, installation_members_email;
       DROP TABLE project_people, project_access_actions;
@@ -222,6 +223,7 @@ test("RTM-004: a visitor of a Postgres database from before the consent columns 
     await storage.execute(`DO $$ BEGIN
       ${dropUploadedFiles}
       ALTER TABLE agent_dispatches DROP COLUMN kind, DROP COLUMN content_json;
+      ALTER TABLE application_sessions DROP COLUMN account_session_digest;
       DROP TABLE workspace_entry_codes, account_sessions, account_login_attempts, account_logins, workspaces, accounts;
       DROP INDEX versions_content_token, content_sessions_token_digest, installation_members_email;
       DROP TABLE project_people, project_access_actions;
@@ -267,6 +269,7 @@ test("RTM-005: a document of a Postgres database from before the last write key 
     await storage.execute(`DO $$ BEGIN
       ${dropUploadedFiles}
       ALTER TABLE agent_dispatches DROP COLUMN kind, DROP COLUMN content_json;
+      ALTER TABLE application_sessions DROP COLUMN account_session_digest;
       DROP TABLE workspace_entry_codes, account_sessions, account_login_attempts, account_logins, workspaces, accounts;
       DROP INDEX versions_content_token, content_sessions_token_digest, installation_members_email;
       DROP TABLE project_people, project_access_actions;

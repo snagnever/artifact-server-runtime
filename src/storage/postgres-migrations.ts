@@ -1319,6 +1319,31 @@ const addAccounts = Effect.gen(function*() {
   }
 });
 
+/** Let the end of an account session end the sessions that it gave. */
+const addAccountSessionLinks = Effect.gen(function*() {
+  const sql = yield* SqlClient;
+  for (const statement of [
+    `ALTER TABLE application_sessions ADD COLUMN account_session_digest TEXT
+      REFERENCES account_sessions(token_digest) ON DELETE CASCADE`,
+    `CREATE INDEX application_sessions_account ON application_sessions (account_session_digest)
+      WHERE account_session_digest IS NOT NULL`,
+    // A code lives for one minute, so the old ones have no value.
+    "DROP TABLE workspace_entry_codes",
+    `CREATE TABLE workspace_entry_codes (
+      code_digest TEXT PRIMARY KEY,
+      account_session_digest TEXT NOT NULL
+        REFERENCES account_sessions(token_digest) ON DELETE CASCADE,
+      installation_id TEXT NOT NULL REFERENCES workspaces(installation_id),
+      code_challenge TEXT NOT NULL,
+      expires_at TEXT NOT NULL
+    )`,
+    "CREATE INDEX workspace_entry_codes_expiry ON workspace_entry_codes (expires_at)",
+    "CREATE INDEX workspace_entry_codes_session ON workspace_entry_codes (account_session_digest)",
+  ]) {
+    yield* sql.unsafe(statement);
+  }
+});
+
 const migrationLoader = Migrator.fromRecord({
   "0001_initial_shared_schema": initialSchema,
   "0002_project_scoped_artifacts": addProjectScope,
@@ -1362,10 +1387,11 @@ const migrationLoader = Migrator.fromRecord({
   "0040_project_access": addProjectAccess,
   "0041_workspaces": addWorkspaces,
   "0042_accounts": addAccounts,
+  "0043_account_session_links": addAccountSessionLinks,
 });
 
 /** Schema revision required by this Artifact Server build. */
-export const requiredPostgresSchemaVersion = 42;
+export const requiredPostgresSchemaVersion = 43;
 
 /** Migration compatibility observed without changing Postgres. */
 export interface PostgresMigrationStatus {
@@ -1546,6 +1572,9 @@ export const readPostgresMigrationStatus = Effect.gen(function*() {
   }, {
     migration_id: 42,
     name: "accounts",
+  }, {
+    migration_id: 43,
+    name: "account_session_links",
   }] as const;
   const observedRequiredHistory = rows.filter(
     (row) => row.migration_id <= requiredPostgresSchemaVersion,

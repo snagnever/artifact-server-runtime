@@ -25,6 +25,7 @@ import {
   InstallationAccessService,
 } from "../application/installation-access.js";
 import { InteractiveLoginService } from "../application/interactive-login.js";
+import type {WorkspaceAccess} from "../application/workspace-access.js";
 import { ProjectManagementService } from "../application/project-management.js";
 import {ProjectGitHistoryService} from
   "../application/project-git-history.js";
@@ -671,6 +672,8 @@ export interface HttpAppDependencies {
   readonly runtimeLifecycle?: RuntimeLifecycle;
   readonly trustedApplicationOrigin: string | null;
   readonly webAssets?: WebAssetStore;
+  /** Present only in a workspace of the workspace service. */
+  readonly workspaceAccess?: WorkspaceAccess;
 }
 
 /** RFC 9728 metadata for the separately audience-bound HTTP API resource. */
@@ -1449,6 +1452,7 @@ export function createHttpApp(
       capabilities: {
         gitHistory: gitHistory.read(),
         linkedArtifacts: dependencies.linkedArtifacts === true,
+        workspaces: dependencies.workspaceAccess !== undefined,
       },
       principal: context.get("principal"),
     }));
@@ -1456,6 +1460,7 @@ export function createHttpApp(
   app.post("/api/v1/session/logout", async (context) => {
     const sessionToken = context.get("sessionToken");
     if (sessionToken !== null) {
+      await dependencies.workspaceAccess?.signOut(sessionToken);
       await runHttpApplicationEffect(
         context,
         dependencies,
@@ -1469,6 +1474,20 @@ export function createHttpApp(
     clearApplicationSessionCookies(context, dependencies);
     return context.body(null, 204);
   });
+
+  const {workspaceAccess} = dependencies;
+  if (workspaceAccess !== undefined) {
+    app.get("/api/v1/workspaces", async (context) => {
+      const sessionToken = context.get("sessionToken");
+      if (sessionToken === null) {
+        throw new AuthorizationDenied({
+          message: "Only a person with a login lists their workspaces.",
+        });
+      }
+      context.header("Cache-Control", "private, no-store");
+      return context.json(await workspaceAccess.list(sessionToken));
+    });
+  }
 
   app.get("/api/v1/members", async (context) => {
     const listed = await runHttpApplicationEffect(

@@ -1,6 +1,6 @@
 # Workspaces, roles, and closed projects
 
-**Status:** The roles (ROL-001 and ROL-002) and the closed projects (PRJ-005 through PRJ-010) are implemented. Many workspaces in one process (WSP-001, WSP-002, WSP-003, and WSP-008) and the accounts with the sign-up (WSP-005) are implemented. The other parts of the hosted service (WSP-004, WSP-006, and WSP-007) are specified, not implemented. The [conformance ledger](./conformance.yml) has the status of each requirement.
+**Status:** The roles (ROL-001 and ROL-002) and the closed projects (PRJ-005 through PRJ-010) are implemented. Many workspaces in one process (WSP-001, WSP-002, WSP-003, and WSP-008) the accounts with the sign-up (WSP-005), and the change of workspace (WSP-006) are implemented. The other parts of the hosted service (WSP-004 and WSP-007) are specified, not implemented. The [conformance ledger](./conformance.yml) has the status of each requirement.
 **Owner:** Authorization and projects
 **Companion documents:** [Decision 0062](./decisions/0062-workspaces-roles-and-closed-projects.md), [Decision 0035](./decisions/0035-artifact-owner-and-restricted-access.md), [Administration spec](./single-application-administration-spec.md), [Conformance ledger](./conformance.yml)
 
@@ -176,6 +176,8 @@ This part is only for the hosted service, on Postgres. Without its configuration
 - Each workspace has its own session, and its cookie is valid only for its host.
 - The account host gives a code that works once, for a maximum of 60 seconds, for one account and one workspace host. The workspace changes it for its own session.
 - The change does not ask for the login again. The server checks the membership at each change.
+- The session of a workspace depends on the session of the account that gave the code. It does not live longer, and the end of the account session removes it.
+- `GET /api/v1/workspaces` gives the list of the menu to a person with a login. A key gets no list, and a standalone installation does not have this route.
 - The switcher is visible only with two or more workspaces.
 - A sign-out ends the session of the account and of each workspace in that browser.
 

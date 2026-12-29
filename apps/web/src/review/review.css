@@ -402,6 +402,11 @@ select:focus-visible {
   outline-offset: -2px;
 }
 
+/* A project trigger can follow, so the workspace keeps only its own width. */
+.as-workspace-trigger {
+  flex: 0 1 auto;
+}
+
 .as-project-popover {
   background: var(--as-surface);
   border: 1px solid var(--as-border);
@@ -487,6 +492,12 @@ select:focus-visible {
   gap: 0.15rem;
 }
 
+ul.as-project-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
 .as-project-option {
   align-items: center;
   background: transparent;
@@ -500,6 +511,7 @@ select:focus-visible {
   min-height: 2.4rem;
   padding: 0.45rem 0.55rem;
   text-align: left;
+  text-decoration: none;
   width: 100%;
 }
 

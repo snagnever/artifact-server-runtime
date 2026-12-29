@@ -4,8 +4,15 @@ import type {InteractiveIdentityProvider} from
   "../application/interactive-login.js";
 import {type Account, accountIdentityProviderName} from "../core/account.js";
 import {IdentityProviderFailure, LoginAttemptRejected} from "../core/errors.js";
+import type {LoginSession} from "../core/installation-identity.js";
 import {randomBase64Url} from "../core/random.js";
 import {pkceChallenge} from "./pkce.js";
+
+/** The person of one code, and the login session that gave the code. */
+export interface AccountEntry {
+  readonly account: Account;
+  readonly loginSession: LoginSession;
+}
 
 export interface AccountIdentityProviderConfig {
   /** The origin of the accounts, such as `https://account.example.com`. */
@@ -14,7 +21,7 @@ export interface AccountIdentityProviderConfig {
   readonly redeem: (
     code: string,
     codeChallenge: string,
-  ) => Promise<Account | null>;
+  ) => Promise<AccountEntry | null>;
   readonly workspaceName: string;
 }
 
@@ -25,23 +32,25 @@ export function createAccountIdentityProvider(
   return {
     complete: Effect.fn("AccountIdentityProvider.complete")(
       function*(code: string, codeVerifier: string) {
-        const account = yield* Effect.tryPromise({
+        const entry = yield* Effect.tryPromise({
           catch: () => new IdentityProviderFailure({
             message: "The accounts are not available now.",
           }),
           try: async () => redeem(code, await pkceChallenge(codeVerifier)),
         });
-        if (account === null) {
+        if (entry === null) {
           return yield* new LoginAttemptRejected({
             message: "This login code is not valid. Start the login again.",
           });
         }
+        const {account, loginSession} = entry;
         return {
           displayName: account.displayName,
           email: account.email,
           emailVerified: true,
           emailVerifiedAsserted: true,
           groups: null,
+          loginSession,
           provider: accountIdentityProviderName,
           subject: account.id,
         };
