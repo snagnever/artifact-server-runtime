@@ -131,6 +131,7 @@ describe("artifact runtime persistence", () => {
         ALTER TABLE versions DROP COLUMN published_by_page;
         ALTER TABLE versions DROP COLUMN description;
         ALTER TABLE versions DROP COLUMN search_description;
+        ALTER TABLE versions DROP COLUMN icon;
         PRAGMA user_version = 15;
       `);
     } finally {database.close();}

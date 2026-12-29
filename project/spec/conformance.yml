@@ -6230,6 +6230,20 @@ requirements:
     depends_on: [AGT-006]
     evidence: []
 
+  - id: RTM-039
+    kind: behavior
+    behavior: The list of artifacts shows the icon that the entry page of the current version declares.
+    owner: artifact-runtime
+    source: {file: artifact-page-behavior-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: RTM-039-B, description: "MCP and HTTP return the icon of an artifact, the result follows a new version and a restored version, the library and the list of Review draw it, and the tools and the guide name each icon of the list."}
+      failure: {id: RTM-039-F, description: "An unknown name, a Markdown document, a page without an icon, and a tag in a comment, a script, or a template give no icon, the publication succeeds, and Review shows the first letter of the name."}
+    deployments: *all
+    status: implementing
+    proof_gap: RTM-039-B and RTM-039-F pass against a local server and in Chromium, and the storage contract passes on SQLite, D1, and Postgres. Live deployments have no evidence.
+    depends_on: [RTM-032, ADM-019]
+    evidence: []
+
   - id: RTM-033
     kind: behavior
     behavior: A project has one artifact as its design system, and the guide for pages names it to each agent that can read it.

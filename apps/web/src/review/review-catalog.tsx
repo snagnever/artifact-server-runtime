@@ -7,6 +7,7 @@ import type {ArtifactDetails} from "@/api/client";
 import {currentLocale, formatNumber, plural, t} from "@/language/language";
 import {accessSettingLabel, errorText, formatTimestamp} from "@/lib/presentation";
 import {AdvancedSection} from "./advanced-section.tsx";
+import type {ArtifactIcon} from "../../../../src/core/artifact-icon.js";
 import {ArtifactPicture} from "./artifact-picture.tsx";
 import {formatDay, groupByPeriod} from "./catalog-periods.ts";
 import {ArtifactThumbnail} from "./library-peek.tsx";
@@ -59,12 +60,13 @@ export function CatalogBrowser({
     catalog.clearSearchAndFilters();
     searchInput.current?.focus();
   };
-  const row = ({artifact, commentCount, description, pinned}: (typeof items)[number], dated: boolean) => (
+  const row = ({artifact, commentCount, description, icon, pinned}: (typeof items)[number], dated: boolean) => (
     <CatalogRow
       artifact={artifact}
       commentCount={commentCount}
       dated={dated}
       description={description}
+      icon={icon}
       key={artifact.id}
       large={layout === "library"}
       onClick={() => onSelect(artifact.id, artifact.currentVersionId)}
@@ -235,13 +237,14 @@ function ActiveCriteria({catalog}: {readonly catalog: ArtifactCatalog}) {
 }
 
 function CatalogRow({
-  artifact, commentCount, dated, description = null, large = false, onClick, onPoint, picture, pinned = false, selected,
+  artifact, commentCount, dated, description = null, icon = null, large = false, onClick, onPoint, picture, pinned = false, selected,
 }: {
   readonly artifact: ArtifactDetails["artifact"];
   readonly commentCount: number | null;
   /** Whether the row shows its date, because no period above it does. */
   readonly dated: boolean;
   readonly description?: string | null;
+  readonly icon?: ArtifactIcon | null;
   /** A row of the library has the name in large letters, with the facts under it. */
   readonly large?: boolean;
   readonly onClick: () => void;
@@ -269,7 +272,7 @@ function CatalogRow({
       title={[artifact.name, description, `${access} · ${created}`, commentCount === 0 ? null : discussionLabel].filter((line) => line !== null).join("\n")}
       type="button"
     >
-      {picture === "icon" ? <ArtifactPicture artifact={artifact} /> : <ArtifactThumbnail artifact={artifact} />}
+      {picture === "icon" ? <ArtifactPicture artifact={artifact} icon={icon} /> : <ArtifactThumbnail artifact={artifact} icon={icon} />}
       <strong>{artifact.name}</strong>
       {pinned ? (
         <span className="as-catalog-pin">

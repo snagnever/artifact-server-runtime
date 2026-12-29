@@ -6,7 +6,7 @@ Every artifact has a default `reviewMode`: `annotate` or `interact`. A new artif
 
 ## Review a file
 
-Open the link of an artifact. You see the current version of the page in full screen, and a bar with the name of the artifact and its controls. **All artifacts** shows the library: each artifact in one row, and on a wide screen the page of the row under the pointer. If you select a row, the artifact opens in full screen. The two buttons after the search change the icons of the rows to thumbnails, and your browser keeps the choice. A link with `version` in its address always shows that version.
+Open the link of an artifact. You see the current version of the page in full screen, and a bar with the name of the artifact and its controls. **All artifacts** shows the library: each artifact in one row, and on a wide screen the page of the row under the pointer. The icon of a row shows the subject that the agent selected for the page. An artifact without an icon shows the first letter of its name. If you select a row, the artifact opens in full screen. The two buttons after the search change the icons of the rows to thumbnails, and your browser keeps the choice. A link with `version` in its address always shows that version.
 
 - **Comment** starts a comment on a part of the page. The number next to it opens the discussion. On a wide screen the page gets a frame, with the list on the left and the discussion on the right. If the frame opened for your comment, the page fills the window again after you post or remove the comment.
 - **Share** changes who can open the artifact and copies its link.

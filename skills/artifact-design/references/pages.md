@@ -89,7 +89,7 @@ Each function can fail or be refused. Show a message in the page for each error,
 
 ## Content
 
-- Give each page a `<meta name="description" content="...">` with one sentence about its subject. `artifact_list` returns the description and searches it, so another agent can find the page later.
+- Give each page a `<meta name="description" content="...">` with one sentence about its subject. `artifact_list` returns and searches it. Also give it a `<meta name="artifact-icon" content="...">`: the guide without a topic has the names.
 - Put the text of the page in the HTML. If the page filters or changes a list, a script can write the list from one JSON block. A reviewer can then select it for a comment, and an agent can change it with `artifact_edit_text`.
 - Show all content without an animation or a scroll event that must first occur.
 - Do not put credentials, private addresses, or personal data in the page. A public contact that the user gives you for the page is permitted. Each person with the link can read its source.

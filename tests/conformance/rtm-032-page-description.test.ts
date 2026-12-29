@@ -1,7 +1,7 @@
 import {afterEach, beforeEach, expect, test} from "vitest";
 import {z} from "zod";
 
-import {pageDescription} from "../../src/application/page-description.js";
+import {pageHead} from "../../src/application/page-head.js";
 import {type KeyActor, type RequestBody, RestrictedAccessClient} from "../support/restricted-access.js";
 import {
   createTestInstallation,
@@ -18,6 +18,7 @@ const publishedSchema = z.object({
   artifact: z.object({currentVersionId: z.string(), id: z.string()}).loose(),
 }).loose();
 
+const pageDescription = (html: string) => pageHead(html).description;
 const meta = (content: string) => `<meta name="description" content="${content}">`;
 const page = (description: string) =>
   `<!doctype html><title>Plan</title>${meta(description)}<h1>Plan</h1>`;

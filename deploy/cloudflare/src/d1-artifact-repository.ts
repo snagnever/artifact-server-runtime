@@ -24,6 +24,7 @@ import {
   UploadNotFound,
   VersionNotFound,
 } from "../../../src/core/errors.js";
+import {artifactIcons} from "../../../src/core/artifact-icon.js";
 import {principalKinds} from "../../../src/core/identity.js";
 import type {
   ProjectGitHistoryProgress,
@@ -339,6 +340,7 @@ const searchDescription = (description: string | null): string | null =>
 const artifactListRowSchema = artifactRowSchema.extend({
   commentCount: z.coerce.number().int().nonnegative(),
   description: z.string().nullable(),
+  icon: z.enum(artifactIcons).nullable().catch(null),
   folderId: z.string().nullable(),
   pinned: z.literal([0, 1]).transform((value) => value === 1),
   versionCount: z.coerce.number().int().positive(),
@@ -1121,8 +1123,8 @@ export function createD1ArtifactRepository(
       INSERT INTO versions (
         id, project_id, artifact_id, number, manifest_digest, entry_path,
         routing_mode, content_token, publisher_principal_id,
-        published_by_page, created_at, description, search_description
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        published_by_page, created_at, description, search_description, icon
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).bind(
       command.versionId,
       command.projectId,
@@ -1137,6 +1139,7 @@ export function createD1ArtifactRepository(
       command.createdAt,
       command.description ?? null,
       searchDescription(command.description ?? null),
+      command.icon ?? null,
     ),
     ...insertRowsStatements(
       "manifest_entries",
@@ -2665,6 +2668,10 @@ export function createD1ArtifactRepository(
               SELECT description FROM versions
               WHERE versions.id = artifacts.current_version_id
             ) AS description,
+            (
+              SELECT icon FROM versions
+              WHERE versions.id = artifacts.current_version_id
+            ) AS icon,
             (
               SELECT folder_id FROM artifact_folder_items
               WHERE artifact_folder_items.artifact_id = artifacts.id

@@ -106,6 +106,32 @@ A person asks for a page by its subject, and the name often does not contain it.
 - `artifact_list` and `GET /api/v1/artifacts` return `description`. Their search, and the search of the library in Review, find a part of it without regard to case. The access rules of the list do not change.
 - A Markdown document has no description. A version from before this function has none, and no migration reads the old files.
 
+## The icon of a page
+
+A person finds an artifact in the list faster by its subject than by the first letter of its
+name. The agent that writes the page knows the subject, so the page declares the icon:
+
+```html
+<meta name="artifact-icon" content="receipt">
+```
+
+- The server reads the icon in the same operation as the description, with the same limits. The
+  first `meta` element with this name counts.
+- The name is one of a fixed list in `src/core/artifact-icon.ts`. Case and spaces around it do
+  not matter. With another name, the publication succeeds and the version has no icon.
+- The icon belongs to the version, so a restored version has its own icon again.
+- `artifact_list` and `GET /api/v1/artifacts` return `icon`, or `null`.
+- The library and the list of Review draw the icon on a color that the ID of the artifact
+  selects. Without an icon, they show the first letter of the name on the same hue.
+- A Markdown document, another file, and a version from before this function have no icon. No
+  migration reads the old files.
+- An open artifact that is not in the loaded results shows its letter, because only the list
+  returns the icon.
+- `artifact_publish_text` and `artifact_guide` give the names to the agent.
+
+The icon of an installed window does not change: it is `app-icon.png` or the letter.
+[Decision 0060](./decisions/0060-the-icon-of-a-page.md) has the reasons.
+
 ## The design system of a project
 
 The design system of a person is usually in a repository, and an agent in another application cannot read it. A project can have one artifact that shows how its pages look, and each agent that uses the server finds it.
@@ -151,3 +177,4 @@ The page guides tell an agent to give each page both themes and no theme button 
 | `RTM-032` | Return and search the description that a page declares. |
 | `RTM-033` | Give each agent the design system of the project. |
 | `RTM-035` | Use one choice of the theme for Review and for the page. |
+| `RTM-039` | Show the icon that a page declares in the lists. |

@@ -23,8 +23,9 @@ import {agentDispatchContentStatements} from "../../../src/storage/agent-dispatc
 import {pagePresenceTableStatements} from "../../../src/storage/page-presence-schema.js";
 import {
   pageDescriptionStatement,
+  pageIconStatement,
   pageSearchDescriptionStatement,
-} from "../../../src/storage/page-description-schema.js";
+} from "../../../src/storage/page-head-schema.js";
 import {designSystemTableStatements} from "../../../src/storage/design-system-schema.js";
 import {artifactStatisticsTableStatements} from
   "../../../src/storage/artifact-statistics-schema.js";
@@ -47,7 +48,7 @@ import {commentWatchTableStatements} from
 const interactDefaultVersion = 29;
 
 /** D1 schema revision required by the Cloudflare runtime. */
-export const requiredD1SchemaVersion = 34;
+export const requiredD1SchemaVersion = 35;
 
 /** SQL literal list of every action kind the ledger accepts. */
 const actionKindList = [
@@ -708,6 +709,7 @@ export async function migrateD1(
     );
     await addPublishedByPageIfMissing(database);
     await addPageDescriptionIfMissing(database);
+    await addPageIconIfMissing(database);
     await addAgentDispatchContentIfMissing(database);
     await addAgentPrincipalKindIfMissing(database);
     // A later run would also change an artifact that was published for comments.
@@ -1053,6 +1055,15 @@ async function addPageDescriptionIfMissing(database: D1Database): Promise<void> 
     database.prepare(pageDescriptionStatement),
     database.prepare(pageSearchDescriptionStatement),
   ]);
+}
+
+/** Keep the icon that the entry page of each version declares. */
+async function addPageIconIfMissing(database: D1Database): Promise<void> {
+  const columns = await database
+    .prepare("PRAGMA table_info(versions)")
+    .all<{name: string}>();
+  if (hasColumn(columns, "icon")) return;
+  await database.prepare(pageIconStatement).run();
 }
 
 /** Let a dispatch carry the message of a page in place of comment threads. */

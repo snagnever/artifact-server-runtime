@@ -6,8 +6,9 @@ import {agentDispatchContentStatements} from "./agent-dispatch-content.js";
 import {agentPrincipalKindStatement} from "./page-question-statements.js";
 import {
   pageDescriptionStatement,
+  pageIconStatement,
   pageSearchDescriptionStatement,
-} from "./page-description-schema.js";
+} from "./page-head-schema.js";
 import {postgresDesignSystemTableStatement} from "./design-system-schema.js";
 import {postgresArtifactStatisticsTableStatements} from "./artifact-statistics-schema.js";
 import {postgresGeneratorTableStatement} from "./generator-schema.js";
@@ -1180,6 +1181,12 @@ const addPageDescriptions = Effect.gen(function*() {
   yield* sql.unsafe(pageSearchDescriptionStatement);
 });
 
+/** Add the icon that the entry page of each version declares. */
+const addPageIcons = Effect.gen(function*() {
+  const sql = yield* SqlClient;
+  yield* sql.unsafe(pageIconStatement);
+});
+
 /** Add the artifact that shows how the pages of a project look. */
 const addDesignSystems = Effect.gen(function*() {
   const sql = yield* SqlClient;
@@ -1237,10 +1244,11 @@ const migrationLoader = Migrator.fromRecord({
   "0034_design_systems": addDesignSystems,
   "0035_generators": addGenerators,
   "0036_artifact_statistics": addArtifactStatistics,
+  "0037_page_icons": addPageIcons,
 });
 
 /** Schema revision required by this Artifact Server build. */
-export const requiredPostgresSchemaVersion = 36;
+export const requiredPostgresSchemaVersion = 37;
 
 /** Migration compatibility observed without changing Postgres. */
 export interface PostgresMigrationStatus {
@@ -1403,6 +1411,9 @@ export const readPostgresMigrationStatus = Effect.gen(function*() {
   }, {
     migration_id: 36,
     name: "artifact_statistics",
+  }, {
+    migration_id: 37,
+    name: "page_icons",
   }] as const;
   const observedRequiredHistory = rows.filter(
     (row) => row.migration_id <= requiredPostgresSchemaVersion,

@@ -40,6 +40,7 @@ import {
 import {ArtifactTemplateService} from "../application/artifact-template.js";
 import {ArtifactStatisticsService} from "../application/artifact-statistics.js";
 import {PageReportService} from "../application/page-reports.js";
+import {artifactIcons} from "../core/artifact-icon.js";
 import {withoutHiddenText} from "../core/hidden-text.js";
 import {pageErrorKinds} from "../core/page-report.js";
 import {ArtifactRuntimeService} from "../application/artifact-runtime.js";
@@ -1204,7 +1205,7 @@ export function createArtifactMcpServer(
     {
       title: "List artifacts",
       description:
-        "Find artifacts visible to the caller, newest first. Each result has its folderId and your pinned state. query finds a part of the name, a part of the description, or a complete tag, without regard to case, and does not search the content. The page declares its description in <meta name=\"description\" content=\"...\">. browserUrl is its link. tag, folderId, and pinned filter the list, and all filters apply together. To continue, send nextCursor as cursor with the same filters.",
+        "Find artifacts visible to the caller, newest first. Each result has its folderId and your pinned state. query finds a part of the name, a part of the description, or a complete tag, without regard to case, and does not search the content. The page declares its description in <meta name=\"description\" content=\"...\">, and icon in <meta name=\"artifact-icon\" content=\"...\">. browserUrl is its link. tag, folderId, and pinned filter the list, and all filters apply together. To continue, send nextCursor as cursor with the same filters.",
       inputSchema: z.object({
         cursor: z.string().max(1_024).nullable().default(null),
         folderId: folderIdSchema.nullable().default(null).describe(
@@ -1226,6 +1227,7 @@ export function createArtifactMcpServer(
           currentVersionId: z.string(),
           description: z.string().nullable(),
           folderId: z.string().nullable(),
+          icon: z.enum(artifactIcons).nullable(),
           id: z.string(),
           name: z.string(),
           pinned: z.boolean(),
@@ -1261,6 +1263,7 @@ export function createArtifactMcpServer(
           currentVersionId: artifact.currentVersionId,
           description: artifact.description,
           folderId: artifact.folderId,
+          icon: artifact.icon,
           id: artifact.id,
           name: artifact.name,
           pinned: artifact.pinned,

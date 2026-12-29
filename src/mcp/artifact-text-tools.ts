@@ -4,6 +4,7 @@ import {
   ArtifactTextService,
   type TextPublicationTarget,
 } from "../application/artifact-text.js";
+import {artifactIcons} from "../core/artifact-icon.js";
 import {InvalidFileInput} from "../core/errors.js";
 import {defaultReviewMode} from "../core/model.js";
 import {
@@ -70,7 +71,9 @@ export function registerArtifactTextTools(context: ToolGroupContext): void {
         ),
         expectedCurrentVersionId: expectedVersionSchema.nullable().default(null)
           .describe("Required with artifactId: the current version ID from artifact_get."),
-        files: z.array(textFileSchema).min(1).max(maximumTextPublicationFiles),
+        files: z.array(textFileSchema).min(1).max(maximumTextPublicationFiles).describe(
+          `In the head of an HTML page, <meta name="artifact-icon" content="..."> selects the icon that people see in the list. Use the name nearest to the subject: ${artifactIcons.join(", ")}.`,
+        ),
         idempotencyKey: retryKeySchema,
         keepOtherFiles: z.boolean().default(true).describe(
           "Only with artifactId: keep each file of the current version that the call does not name.",
