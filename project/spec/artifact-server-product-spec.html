@@ -2020,7 +2020,10 @@
               On a team server, an administrator controls who can sign in through invitations or
               the configured company login, which can be WorkOS AuthKit or any OpenID Connect
               provider the team already runs. The product has no public self-sign-up and does not host
-              several organizations inside one installation.
+              several organizations inside one installation. Decision 0062 specifies a hosted service
+              above the installations, where each installation is one workspace and has its own address.
+              It also specifies closed projects, which only the people in their list, administrators,
+              and owners can enter. Neither part is implemented yet.
             </p>
             <p>
               The installation is the trust boundary for every artifact except a restricted one.
@@ -3909,7 +3912,7 @@ artifact_delete</code></pre>
                 <li>Media conversion, thumbnails, ZIP extraction, server-side document or Markdown conversion, syntax highlighting for standalone source files, custom PDF viewing, or specialized binary comparisons in the first release. Review renders declared Markdown files in the browser (see <a href="#markdown-preview">Read Markdown as a document</a>).</li>
                 <li>Fetching arbitrary source URLs from the server.</li>
                 <li>Add-ons that run inside Artifact Server.</li>
-                <li>A separate Artifact Server-managed member list for every project or artifact. Projects use installation membership. Plannotator may authorize a narrow delegated request before sending it.</li>
+                <li>A separate Artifact Server-managed member list for every project or artifact. Projects use installation membership. The one exception is the list of people of a closed project (decision 0062). Plannotator may authorize a narrow delegated request before sending it.</li>
                 <li>Automatic firewall changes or a general-purpose tunnel into a customer's network. An optional connector may expose only the paired Artifact Server service.</li>
               </ul>
             </article>
@@ -4056,7 +4059,7 @@ artifact_delete</code></pre>
             <article class="decision-item"><p>Git handoff is an optional private copy that is off by default and never selected automatically. Configuring Cloudflare Artifacts makes it available but copies nothing until an administrator estimates and enables selected projects or explicitly selects all projects. Each artifact has its own repository. The normal object store remains authoritative, and Git failure or a copy budget never blocks or loses a saved version.</p></article>
             <article class="decision-item"><p>Account required, public link, and restricted are the read settings. A public link opens only the current version; history and comparisons still require an account. A restricted artifact is visible to and manageable by only its owner and administrators, never has a public link, and never leaves the server through Git history; one application-layer gate applies the rule to every read (decision 0035). Every admitted human member may manage the other project artifacts; services require explicit capabilities.</p></article>
             <article class="decision-item"><p>One installation represents one person, team, or company and contains projects. Every artifact belongs to one project. A new installation creates a default project. There is no organization switcher or separate Artifact Store object.</p></article>
-            <article class="decision-item"><p>Projects use installation membership and have no separate member list or access-control list in the first release. Project identity is enforced by storage, authorization, HTTP, MCP, browser sessions, audit, backup, and restore.</p></article>
+            <article class="decision-item"><p>Projects use installation membership and have no separate member list or access-control list in the first release. Decision 0062 adds one documented exception, the closed project. Project identity is enforced by storage, authorization, HTTP, MCP, browser sessions, audit, backup, and restore.</p></article>
             <article class="decision-item"><p>One Artifact Server installation may connect to one Plannotator organization. Each Plannotator project pairs with one Artifact Server project. Workspaces reference project artifacts and versions; they do not own artifact storage.</p></article>
             <article class="decision-item"><p>Plannotator checks project or workspace access and sends a short-lived, audience-restricted request. A workspace reference may open one exact version but cannot list or mutate the project artifact library. Artifact Server verifies the request and creates its own one-use browser address and read-only content session. User accounts and browser login cookies are not copied.</p></article>
             <article class="decision-item"><p>An explicit review address may add a credential-free review bridge to HTML responses for that session. Normal responses and stored versions remain unchanged. Plannotator stores every comment and review record.</p></article>

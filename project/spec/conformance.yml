@@ -1,6 +1,6 @@
 version: 1
 product: Artifact Server
-updated: "2026-12-26"
+updated: "2026-12-29"
 evidence_root: "../.."
 
 source:
@@ -21,6 +21,10 @@ deployment_sets:
     [kubernetes, cloudflare, aws, gcp]
   hosted: &hosted
     [cloudflare]
+  # One service with many workspaces on Postgres (decision 0062). It is a
+  # separate deployment, so a standalone installation does not need its proof.
+  workspace_service: &workspace_service
+    [workspace_service]
   direct_clouds: &direct_clouds
     [aws, gcp]
   plannotator_capable: &plannotator_capable
@@ -142,7 +146,7 @@ requirements:
 
   - id: PRJ-001
     kind: behavior
-    behavior: One installation represents one person, team, or company and contains projects; a new installation creates one default project without adding an organization switcher or Artifact Store object.
+    behavior: One installation represents one person, team, or company and contains projects; a new installation creates one default project without adding an organization switcher or Artifact Store object. Only the workspace service (WSP-001) adds a switcher, above the installations.
     owner: project-core
     source: {file: artifact-server-product-spec.html, anchor: artifact}
     acceptance:
@@ -170,12 +174,12 @@ requirements:
 
   - id: PRJ-003
     kind: behavior
-    behavior: Projects use installation membership and have no separate member list or access-control list; archiving stops new artifacts and versions while preserving existing reads and immutable history.
+    behavior: Projects use installation membership and have no separate member list or access-control list, except the documented list of people of a closed project (PRJ-005); archiving stops new artifacts and versions while preserving existing reads and immutable history.
     owner: project-core
     source: {file: artifact-server-product-spec.html, anchor: artifact}
     acceptance:
       behavior: {id: PRJ-003-B, description: "Read account-required artifacts through installation membership, archive a project, retain existing reads and comparisons, and reject new artifacts and versions."}
-      failure: {id: PRJ-003-F, description: "Project creation cannot add a hidden member list or ACL, and archive cannot delete, retarget, or alter an existing artifact, version, link, manifest, or action record."}
+      failure: {id: PRJ-003-F, description: "Project creation cannot add a hidden member list or ACL that the project does not show as closed, and archive cannot delete, retarget, or alter an existing artifact, version, link, manifest, or action record."}
     deployments: *all
     status: implementing
     proof_gap: The archive test uses a public artifact and proves write rejection plus retained reads, but it does not prove installation-membership access, absence of a project ACL, retained comparisons, or unchanged links, manifests, and action records.
@@ -207,6 +211,84 @@ requirements:
     deployments: *all
     status: specified
     depends_on: [AUTH-008, MCP-009]
+    evidence: []
+
+  - id: PRJ-005
+    kind: security
+    behavior: A project is open or closed. A closed project and each artifact in it exist only for the members in its list, for administrators, and for owners. The gate of VIS-002 applies the rule, and each other caller gets the answer of an unknown project or artifact.
+    owner: project-core
+    source: {file: workspace-spec.md, anchor: access-of-a-project}
+    acceptance:
+      behavior: {id: PRJ-005-B, description: "A listed member, an admin, and an owner read and change a closed project and its artifacts through each HTTP route and each MCP tool, in lists, search, counts, comments, dispatches, templates, and page data; an open project stays available to each member; a public link of an artifact in a closed project opens for a person without a login."}
+      failure: {id: PRJ-005-F, description: "A member outside the list gets the status and the body of an unknown ID for the project and for each artifact, comment, folder, dispatch, and version in it, for each read and each mutation, also in an idempotent replay; no list, search, count, statistic, or list of people reveals the project; the public link reveals no name of the project and no other artifact."}
+    deployments: *all
+    status: specified
+    depends_on: [PRJ-002, PRJ-003, VIS-002, ROL-001]
+    evidence: []
+
+  - id: PRJ-006
+    kind: security
+    behavior: A content session, a preview lease, and a live session for an artifact in a closed project check on each read that the holder can still enter the project.
+    owner: content-delivery
+    source: {file: workspace-spec.md, anchor: access-of-a-project}
+    acceptance:
+      behavior: {id: PRJ-006-B, description: "A listed member keeps an open page, its data, and its live updates in a closed project while they stay in the list."}
+      failure: {id: PRJ-006-F, description: "After the project closes or a person leaves the list, the open page, the preview, the live updates, and the page data of a person outside the list stop at the next read, also when the row of the session is put back."}
+    deployments: *all
+    status: specified
+    depends_on: [PRJ-005, VIS-003]
+    evidence: []
+
+  - id: PRJ-007
+    kind: security
+    behavior: A key does not carry the general access of an administrator. The key of a person enters only the closed projects that name this person, and a service principal and the installation token enter none.
+    owner: authorization
+    source: {file: workspace-spec.md, anchor: access-of-a-project}
+    acceptance:
+      behavior: {id: PRJ-007-B, description: "The key of a listed member and the key of a listed admin read and publish in the closed project with their capabilities."}
+      failure: {id: PRJ-007-F, description: "The key of an admin outside the list, a service key with each capability, and the installation token get the answer of an unknown project from each HTTP route and each MCP tool."}
+    deployments: *all
+    status: specified
+    depends_on: [PRJ-005, AUTH-009]
+    evidence: []
+
+  - id: PRJ-008
+    kind: security
+    behavior: The Git history mirror receives nothing from a closed project, and closing a project deletes the repositories that the provider has for its artifacts.
+    owner: git-history
+    source: {file: workspace-spec.md, anchor: access-of-a-project}
+    acceptance:
+      behavior: {id: PRJ-008-B, description: "An open project with Git history is mirrored; after it closes, the provider repositories are deleted, the estimate leaves the project out, and the interface shows that Git history is off."}
+      failure: {id: PRJ-008-F, description: "A new version, a restore, a queued job, a retry, and a backfill push nothing from a closed project, a closed project cannot enable Git history, and a clone request answers as for an unknown artifact."}
+    deployments: *all
+    status: specified
+    depends_on: [PRJ-005, VIS-004]
+    evidence: []
+
+  - id: PRJ-009
+    kind: behavior
+    behavior: Each person in a project renames it and adds members of the workspace. Only its creator, administrators, and owners open, close, archive, and unarchive it and remove other people. The project settings show these controls as the server applies them.
+    owner: web-application
+    source: {file: workspace-spec.md, anchor: who-changes-a-project}
+    acceptance:
+      behavior: {id: PRJ-009-B, description: "A member creates a closed project, adds another member, and that member sees the project and its artifacts; the list shows the active projects, marks the closed ones, and finds a project by a part of its name; the settings show the list of people and say that admins and owners also enter; before a project closes, the interface shows the number of its public links; the audit record names each change and its author."}
+      failure: {id: PRJ-009-F, description: "A person who did not create the project cannot open, close, or archive it or remove another person; the default project cannot close; a person outside the workspace, a deactivated member, and a service principal cannot be added; a creator who left the list has no right on the project; a refused change keeps the entered values."}
+    deployments: *all
+    status: specified
+    depends_on: [PRJ-005, ADM-002]
+    evidence: []
+
+  - id: PRJ-010
+    kind: behavior
+    behavior: The interface names the levels of an artifact Only me, Project, and Public, the API values do not change, and folders stay without an access rule.
+    owner: web-application
+    source: {file: workspace-spec.md, anchor: levels-of-an-artifact}
+    acceptance:
+      behavior: {id: PRJ-010-B, description: "In English, Portuguese, and Spanish, a person selects each level and the server stores the same API value as before; each person in a closed project sees its folders and moves artifacts between them."}
+      failure: {id: PRJ-010-F, description: "A folder offers no access setting, a move to a folder does not change who can read an artifact, and an upgrade changes no folder, pin, or reader."}
+    deployments: *all
+    status: specified
+    depends_on: [PRJ-005, VIS-006, AGT-006]
     evidence: []
 
   - id: ART-001
@@ -1286,7 +1368,7 @@ requirements:
 
   - id: AUTH-001
     kind: behavior
-    behavior: A standalone installation represents one person, team, or company and has no public self-sign-up or organization switcher; all projects use that installation membership group.
+    behavior: A standalone installation represents one person, team, or company and has no public self-sign-up or organization switcher; all projects use that installation membership group, except a closed project (PRJ-005). Only the workspace service has sign-up and a switcher (WSP-005, WSP-006).
     owner: authorization
     source: {file: artifact-server-product-spec.html, anchor: sharing}
     acceptance:
@@ -1304,7 +1386,7 @@ requirements:
 
   - id: AUTH-002
     kind: behavior
-    behavior: Account required is the default read setting and permits every admitted standalone installation member to read the artifact; an artifact its owner or an administrator made restricted (VIS-002) is readable only by its owner and administrators.
+    behavior: Account required is the default read setting and permits every admitted standalone installation member to read the artifact; an artifact its owner or an administrator made restricted (VIS-002) is readable only by its owner and administrators, and an artifact in a closed project is readable only by the people who can enter the project (PRJ-005).
     owner: authorization
     source: {file: artifact-server-product-spec.html, anchor: sharing}
     acceptance:
@@ -1420,7 +1502,7 @@ requirements:
 
   - id: AUTH-008
     kind: security
-    behavior: Every admitted human member can manage artifacts in the installation's projects, except restricted artifacts, which only their owner and administrators manage (VIS-002); service principals act only within explicit capabilities.
+    behavior: Every admitted human member can manage artifacts in the installation's projects, except restricted artifacts, which only their owner and administrators manage (VIS-002), and artifacts in a closed project that the member cannot enter (PRJ-005); service principals act only within explicit capabilities.
     owner: authorization
     source: {file: artifact-server-product-spec.html, anchor: sharing}
     acceptance:
@@ -2041,6 +2123,136 @@ requirements:
     status: implementing
     proof_gap: VIS-006-B and VIS-006-F run in Chromium against the local SQLite server. Review is the same bundle on every deployment, but no deployment evidence is recorded.
     depends_on: [VIS-002, VIS-005, CMT-015]
+    evidence: []
+
+  - id: ROL-001
+    kind: security
+    behavior: Each human member has one role in the workspace, Owner, Admin, or Member, and the workspace always has at least one active owner.
+    owner: authorization
+    source: {file: workspace-spec.md, anchor: roles}
+    acceptance:
+      behavior: {id: ROL-001-B, description: "An owner names another owner and changes roles; an admin admits and removes people and changes Member and Admin; an upgrade gives Owner to the oldest active administrator and Admin to the others, and each person keeps their access; the groups of an identity provider set Admin and Member."}
+      failure: {id: ROL-001-F, description: "An admin cannot give or take the role Owner or remove an owner; the last active owner cannot leave, lose the role, or be deactivated, also with two changes at the same time and through the groups of an identity provider; a group never gives Owner; a key cannot change a role."}
+    deployments: *all
+    status: specified
+    depends_on: [AUTH-028, AUTH-032, AUTH-042]
+    evidence: []
+
+  - id: ROL-002
+    kind: behavior
+    behavior: Each active member can create a project in the browser, over HTTP, and through MCP, and the project records its creator.
+    owner: project-core
+    source: {file: workspace-spec.md, anchor: roles}
+    acceptance:
+      behavior: {id: ROL-002-B, description: "A member creates a project from New project and publishes in it, and the project names this member as its creator."}
+      failure: {id: ROL-002-F, description: "A service principal without project:manage and a deactivated member cannot create a project, and the interface shows New project and the project settings only for actions that the server accepts from this person."}
+    deployments: *all
+    status: specified
+    depends_on: [ROL-001, PRJ-001, ADM-002]
+    evidence: []
+
+  - id: WSP-001
+    kind: security
+    behavior: One process serves many workspaces, and the host of the request selects the workspace through a trusted catalog. A workspace is one installation.
+    owner: operations
+    source: {file: workspace-spec.md, anchor: address}
+    acceptance:
+      behavior: {id: WSP-001-B, description: "One process serves 100 workspaces from one Postgres database, each at its own host in the browser, over HTTP, and through MCP, and each sees only its own data."}
+      failure: {id: WSP-001-F, description: "A header, a query, a body, a path, a token, or a cookie of another workspace does not change the workspace; a credential of one workspace fails in another as an unknown credential; an unknown host gets one fixed answer; a reserved, invalid, or used name creates no workspace."}
+    deployments: *workspace_service
+    status: specified
+    depends_on: [AUTH-017, PRJ-001]
+    evidence: []
+
+  - id: WSP-002
+    kind: security
+    behavior: All workspaces can publish on one content domain, and a trusted record gives the workspace of a content token.
+    owner: content-delivery
+    source: {file: workspace-spec.md, anchor: published-pages}
+    acceptance:
+      behavior: {id: WSP-002-B, description: "Public and private pages of two workspaces open on the same content domain with the rules of the content host that apply today."}
+      failure: {id: WSP-002-F, description: "A content session of one workspace opens no page of another, and an unknown token and a token of a removed workspace get the same answer."}
+    deployments: *workspace_service
+    status: specified
+    depends_on: [WSP-001, AUTH-010]
+    evidence: []
+
+  - id: WSP-003
+    kind: behavior
+    behavior: All workspaces share one bounded pool of database connections, and background work runs for each workspace.
+    owner: operations
+    source: {file: workspace-spec.md, anchor: shared-work}
+    acceptance:
+      behavior: {id: WSP-003-B, description: "With 100 workspaces, the number of connections stays below the configured maximum, and the cleanup of uploads completes for each workspace."}
+      failure: {id: WSP-003-F, description: "A workspace whose start or background work fails does not stop the requests or the work of the others, and the failure is reported with its workspace."}
+    deployments: *workspace_service
+    status: specified
+    depends_on: [WSP-001]
+    evidence: []
+
+  - id: WSP-004
+    kind: security
+    behavior: Row-level security limits each table with an installation ID to the workspace of the current transaction, in addition to the filters of the repositories.
+    owner: database-adapters
+    source: {file: workspace-spec.md, anchor: second-barrier}
+    acceptance:
+      behavior: {id: WSP-004-B, description: "Each operation of the product passes its tests with the policies on and with a database role that cannot bypass them."}
+      failure: {id: WSP-004-F, description: "A query without a workspace returns and changes no row; a query without its repository filter reads no row of another workspace; a new table with an installation ID and without a policy fails a check; a value of one transaction does not reach the next one on the same connection."}
+    deployments: *workspace_service
+    status: specified
+    depends_on: [WSP-001, SEC-002]
+    evidence: []
+
+  - id: WSP-005
+    kind: security
+    behavior: An account is the login of one person with one verified email address, and it can belong to many workspaces with one role in each.
+    owner: authorization
+    source: {file: workspace-spec.md, anchor: accounts}
+    acceptance:
+      behavior: {id: WSP-005-B, description: "A person signs up, names a workspace, becomes its owner, gets the project General, and publishes an artifact; the same account belongs to a second workspace with another role."}
+      failure: {id: WSP-005-F, description: "An unverified address gets no account; a repeated sign-up creates no second account or workspace; a person reaches no workspace without a membership; a workspace that failed during its creation is not left without an owner; the deactivation in one workspace does not change another."}
+    deployments: *workspace_service
+    status: specified
+    depends_on: [WSP-001, ROL-001, AUTH-019]
+    evidence: []
+
+  - id: WSP-006
+    kind: security
+    behavior: A person changes between their workspaces without another login, and each workspace keeps its own session.
+    owner: authorization
+    source: {file: workspace-spec.md, anchor: change-of-workspace}
+    acceptance:
+      behavior: {id: WSP-006-B, description: "A person with two workspaces selects the other one in the menu and works there with the role of that workspace; a person with one workspace sees no switcher; a sign-out ends each session of that browser."}
+      failure: {id: WSP-006-F, description: "A code that is used, old, or for another account or host gives no session; the menu names no workspace of other people; a person who was removed from a workspace cannot change to it; a session cookie of one host is not valid on another."}
+    deployments: *workspace_service
+    status: specified
+    depends_on: [WSP-005]
+    evidence: []
+
+  - id: WSP-007
+    kind: security
+    behavior: An admin or an owner invites one email address to the workspace as Member or Admin, with an invitation that works once and for 7 days.
+    owner: authorization
+    source: {file: workspace-spec.md, anchor: invitations}
+    acceptance:
+      behavior: {id: WSP-007-B, description: "The invited person accepts, with a new or an existing account, and goes directly to the workspace with the role of the invitation; no other workspace is created."}
+      failure: {id: WSP-007-F, description: "An invitation that is old, used, cancelled, or for another verified address gives no access; a member cannot invite, and nobody invites an owner; the server stores no secret of an invitation in plain text; the answer does not tell if the address has an account."}
+    deployments: *workspace_service
+    status: specified
+    depends_on: [WSP-005]
+    evidence: []
+
+  - id: WSP-008
+    kind: release_gate
+    behavior: A standalone installation does not change. It has one workspace, no sign-up, no catalog, and no switcher.
+    owner: deployment
+    source: {file: workspace-spec.md, anchor: many-workspaces-in-one-process}
+    acceptance:
+      behavior: {id: WSP-008-B, description: "An existing installation on SQLite, Postgres, and D1 starts on the new version without new configuration and keeps its address, members, keys, and links."}
+      failure: {id: WSP-008-F, description: "Without the configuration of the workspace service, no route for sign-up, accounts, or change of workspace exists, and the configuration on SQLite or D1 stops the start with a clear message."}
+    deployments: *all
+    status: specified
+    depends_on: [WSP-001, PRJ-004]
     evidence: []
 
   - id: SEC-001
@@ -2963,7 +3175,7 @@ requirements:
     source: {file: single-application-administration-spec.md, anchor: project-settings}
     acceptance:
       behavior: {id: ADM-002-B, description: "Create and rename a project, archive and unarchive it, return to it in Review, and—when an optional Git provider is available—review an estimate before enabling and later disabling Git history while the displayed state follows the server result."}
-      failure: {id: ADM-002-F, description: "A failed create or rename preserves the entered name, archive cannot erase reads or immutable history, unavailable Git cannot be enabled, enablement without estimate confirmation is refused, and the interface never invents project ACLs or exposes provider secrets and internals."}
+      failure: {id: ADM-002-F, description: "A failed create or rename preserves the entered name, archive cannot erase reads or immutable history, unavailable Git cannot be enabled, enablement without estimate confirmation is refused, and the interface never shows a project access rule that the server does not apply or exposes provider secrets and internals."}
     deployments: *all
     status: behavior_verified
     proof_gap: Local browser evidence proves project lifecycle behavior and the absent-provider boundary. A configured provider's estimate and enable-disable browser flow, plus team deployments, remain unrecorded.
@@ -4825,12 +5037,12 @@ requirements:
 
   - id: SCP-008
     kind: constraint
-    behavior: Standalone access uses one installation membership group and does not add a separate member list or ACL for each project or artifact.
+    behavior: Standalone access uses one installation membership group and does not add a separate member list or ACL for each project or artifact, except the list of people of a closed project (PRJ-005).
     owner: authorization
     source: {file: artifact-server-product-spec.html, anchor: scope}
     acceptance:
-      behavior: {id: SCP-008-B, description: "Confirm that admitted human members can read and manage artifacts in every project while service mutations require explicit capabilities."}
-      failure: {id: SCP-008-F, description: "A project or artifact cannot create an undocumented reader ACL or inherit Plannotator workspace membership; the only documented artifact reader rule is the opt-in restricted setting of VIS-002 (owner and administrators)."}
+      behavior: {id: SCP-008-B, description: "Confirm that admitted human members can read and manage artifacts in every open project while service mutations require explicit capabilities."}
+      failure: {id: SCP-008-F, description: "A project or artifact cannot create an undocumented reader ACL or inherit Plannotator workspace membership; the only documented reader rules are the opt-in restricted setting of VIS-002 (owner and administrators) and the closed project of PRJ-005."}
     deployments: *all
     status: specified
     depends_on: [PRJ-003, AUTH-001, AUTH-006, PLN-004]
