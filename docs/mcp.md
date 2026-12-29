@@ -59,17 +59,20 @@ When the agent publishes a new version, it first reads the current version ID. I
 
 For a new artifact, `artifact_commit_upload` accepts `target.reviewMode` as `interact` (the default) or `annotate`. Use `annotate` only when a click must start a comment. A new version keeps the existing artifact default. To change that default later, use `artifact_set_review_mode` with `artifactId`, `reviewMode`, `expectedCurrentVersionId`, an `idempotencyKey`, and an optional `projectId`. See [Review mode](./review-mode.md) for link overrides and the HTTP equivalent.
 
+To publish a page together with its stored data, send the declaration of a new artifact as `target.runtime`, or as `runtime` of `artifact_publish_text`. The caller needs the same rights as for `artifact_set_runtime`. For an artifact that exists, use `artifact_set_runtime`.
+
 ### Read the page guides
 
 `artifact_guide` returns short guides for an agent that writes an HTML page. The agent reads only the topics that it needs:
 
 | Topic | Content |
 | --- | --- |
+| `simple` | All that a small page with one job needs: a complete example with stored data, the local test, and the publication. |
 | `pages` | What a page can load, and what Review blocks. |
 | `libraries` | How to use Google Fonts, and which script hosts and JavaScript libraries work. |
 | `design` | The design language: principles, a work and a reading register, scales, the character of a page, and accessibility. The design system of the project has priority. |
 | `layouts` | The order of the content for nine types of page, the form of each content, the states, and the words. |
-| `kit` | A base style sheet to copy, for text, tables, rows, states, and controls. |
+| `kit` | The variables and the classes of the base style sheet that the server delivers, for text, tables, rows, states, and controls. |
 | `themes` | Six sets of colors and type, for light and dark. |
 | `charts` | Form, title, and colors of a chart. |
 | `diagrams` | When to draw a diagram, and how to make it in SVG. |

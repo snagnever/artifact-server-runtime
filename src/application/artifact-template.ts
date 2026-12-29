@@ -328,14 +328,14 @@ function makeArtifactTemplateService(
       principal,
       projectId: project.id,
       reviewMode: template.reviewMode,
+      runtime: declaration === null || declarationHash === null
+        ? null
+        : {declaration, declarationHash},
       source: {kind: "stored_files"},
       tags: template.tags,
       template: {
         artifactId: templateArtifactId,
         inputDigest,
-        runtime: declaration === null || declarationHash === null
-          ? null
-          : {declaration, declarationHash},
         versionId: version.id,
       },
     });

@@ -45,7 +45,7 @@ The declaration belongs to the artifact. New versions and restores do not change
 
 ### Change contract
 
-`PUT /api/v1/artifacts/:artifactId/runtime` accepts `{declaration, expectedCurrentVersionId}` and the standard idempotency-key header. A `null` declaration removes it. MCP `artifact_set_runtime` accepts the same fields plus `artifactId`, `idempotencyKey`, and optional `projectId`.
+`PUT /api/v1/artifacts/:artifactId/runtime` accepts `{declaration, expectedCurrentVersionId}` and the standard idempotency-key header. A `null` declaration removes it. MCP `artifact_set_runtime` accepts the same fields plus `artifactId`, `idempotencyKey`, and optional `projectId`. A new artifact can also get its declaration from the tool that publishes it, see [Publish with a declaration](./agent-tools-spec.md#publish-with-a-declaration).
 
 Only a manager can change the declaration. A stale expected current-version ID or a reused key with different input fails without a change. An exact retry returns the original result. A successful change records a `change_runtime` action.
 
@@ -328,6 +328,16 @@ Each version origin and preview lease delivers a stylesheet at `/.artifactserver
 - `licenses.txt` in the same directory has the license of each family.
 - The path accepts only a file name of this directory. No other file of the application is available there.
 
+### Base style sheet of the pages
+
+Each version origin and preview lease delivers the base style sheet of the page guides at `/.artifactserver/kit/1.css`. A page names it in a `link` element, so an agent does not write these rules again in each page.
+
+- The style sheet is the same for every artifact, needs no session, and loads no other file.
+- The content of a published file does not change, because pages depend on it. A change of the kit is a new file, such as `2.css`, and the server keeps the old one.
+- The review frame puts the text of the style sheet in the page, as it does with the runtime script. The built-in browser of Claude Desktop cancels requests of a page to a local server. A page with its own content policy, and a `link` element with `media`, `disabled`, or `onload`, keep the address.
+- The application origin delivers the same file at `/page-kit/1.css`. An agent downloads it for a test on its own computer.
+- A copy of a page outside the server does not have the style sheet.
+
 ## Public viewer
 
 `/view/:artifactId` on the application origin shows the current version of an artifact with a public link. It needs no account. For a person without a session, the links `/artifacts/:artifactId` and `/review/:artifactId` open the viewer if a person without an account can use a part of the declaration, or if a part needs a sign-in. Otherwise the two links open the version address, which has no bridge. An artifact without a public link gets the answer for an unknown artifact.
@@ -379,5 +389,6 @@ The Cloudflare recovery check reads the documents in pages. `RTM-004` adds the c
 | `RTM-027` | Let a page load scripts, styles, and fonts from a fixed list of public hosts. |
 | `RTM-034` | Deliver a set of fonts on each content host. |
 | `RTM-036` | Let a manager see, download, change, and delete the shared documents in Review. |
+| `RTM-041` | Deliver the base style sheet of the page guides on each content host. |
 
-`RTM-001`, `RTM-002`, `RTM-004`, and `RTM-005` have passing behavior and failure tests on a local installation. `RTM-006`, `RTM-007`, `RTM-027`, and `RTM-034` have passing browser tests in Chromium on a local installation. `RTM-003` has passing tests on SQLite, a Postgres server, and the local D1 of the Workers runtime. `RTM-002`, `RTM-003`, `RTM-004`, `RTM-005`, `RTM-006`, `RTM-007`, `RTM-027`, and `RTM-034` have the status `implementing`, because live deployments have no evidence.
+`RTM-001`, `RTM-002`, `RTM-004`, and `RTM-005` have passing behavior and failure tests on a local installation. `RTM-006`, `RTM-007`, `RTM-027`, `RTM-034`, and `RTM-041` have passing browser tests in Chromium on a local installation. `RTM-003` has passing tests on SQLite, a Postgres server, and the local D1 of the Workers runtime. `RTM-002`, `RTM-003`, `RTM-004`, `RTM-005`, `RTM-006`, `RTM-007`, `RTM-027`, `RTM-034`, and `RTM-041` have the status `implementing`, because live deployments have no evidence.

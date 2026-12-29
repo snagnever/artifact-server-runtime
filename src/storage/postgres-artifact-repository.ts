@@ -1421,22 +1421,23 @@ export class PostgresArtifactRepository implements
             AND id = ${command.artifactId}`;
         if (command.template !== undefined) {
           const {template} = command;
-          const {declarationHash, declarationJson} = runtimeColumns(template);
           yield* sql`INSERT INTO artifact_origins (
             installation_id, artifact_id, template_artifact_id, template_version_id
           ) VALUES (
             ${installationId}, ${command.artifactId}, ${template.artifactId},
             ${template.versionId}
           )`;
-          if (template.runtime !== null) {
-            yield* sql`INSERT INTO artifact_runtime (
-              installation_id, project_id, artifact_id, declaration_json,
-              declaration_hash, updated_at
-            ) VALUES (
-              ${installationId}, ${command.projectId}, ${command.artifactId},
-              ${declarationJson}, ${declarationHash}, ${command.createdAt}
-            )`;
-          }
+        }
+        const {runtime = null} = command;
+        if (runtime !== null) {
+          const {declarationHash, declarationJson} = runtimeColumns({runtime});
+          yield* sql`INSERT INTO artifact_runtime (
+            installation_id, project_id, artifact_id, declaration_json,
+            declaration_hash, updated_at
+          ) VALUES (
+            ${installationId}, ${command.projectId}, ${command.artifactId},
+            ${declarationJson}, ${declarationHash}, ${command.createdAt}
+          )`;
         }
         yield* this.#insertAction(command, "publish", command.versionId);
         yield* this.#insertIdempotency({

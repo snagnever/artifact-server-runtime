@@ -1,5 +1,4 @@
 import type {FolderChangeAuthor} from "./artifact-library.js";
-import type {HashedRuntimeDeclaration} from "./artifact-runtime.js";
 import type {RestrictedArtifactScope} from "./ports.js";
 
 /** The largest number of templates in one project. */
@@ -24,10 +23,9 @@ export interface TemplateOrigin {
   readonly versionId: string;
 }
 
-/** What a new artifact gets from its template beside the files. */
+/** The template version that a new artifact starts from. */
 export interface TemplateSource {
   readonly artifactId: string;
-  readonly runtime: HashedRuntimeDeclaration | null;
   readonly versionId: string;
 }
 

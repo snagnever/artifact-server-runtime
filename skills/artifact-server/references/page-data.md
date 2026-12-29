@@ -16,9 +16,10 @@ file, follow the server.
    `index.html` to a new directory, and change it there.
 2. Publish the directory with review mode `interact`, so that clicks reach the
    page. Publish only the files of the page, not `declaration.json`.
-3. Call `artifact_set_runtime` immediately after the publication. Send the
-   declaration, the current version ID, and a new idempotency key. The page has
-   no data before this call.
+3. Send the declaration as `runtime` in the call that publishes the new artifact.
+   For an artifact that exists, call `artifact_set_runtime` with the
+   declaration, the current version ID, and a new idempotency key. A page has no
+   data without a declaration.
 4. Store initial documents with `data_batch`, if the page needs them. If they are
    JSON files on this machine, use `artifactserver data import <directory>
    --artifact <id> --collection <name>`.

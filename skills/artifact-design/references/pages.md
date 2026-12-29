@@ -50,8 +50,7 @@ A page can keep votes, answers, tasks, or notes on the server:
 
 1. Call `artifact_capabilities` and read `artifactRuntime.bridge`. It has the complete script interface and its rules.
 2. Load `<script src="/.artifactserver/runtime.js"></script>` before your script.
-3. Publish the page. Keep the default review mode `interact`.
-4. Call `artifact_set_runtime` immediately after the publication.
+3. Publish the page with the declaration in `runtime`. Keep the default review mode `interact`. For an artifact that exists, use `artifact_set_runtime`.
 
 To show the changes of other people, use `watch`, not a timer.
 

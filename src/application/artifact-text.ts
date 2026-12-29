@@ -1,12 +1,13 @@
 import {createHash} from "node:crypto";
 
-import {Context, Effect, Layer} from "effect";
+import {Context, Effect, Layer, type Schema} from "effect";
 
 import {
   type BlobStorageFailure,
   FileNotEditable,
   FileNotFound,
   InvalidFileInput,
+  type InvalidRuntimeDeclaration,
   type TextNotFound,
   type TextNotUnique,
 } from "../core/errors.js";
@@ -42,6 +43,7 @@ import {
   type PublishArtifactFailure,
   PublishArtifactService,
 } from "./publish-artifact.js";
+import {parseInitialRuntime} from "./runtime-declaration.js";
 import {
   makeVersionBases,
   prepareFromBase,
@@ -69,6 +71,8 @@ export type TextPublicationTarget =
     readonly kind: "new_artifact";
     readonly name: string;
     readonly reviewMode: ReviewMode;
+    /** The unvalidated declaration that the artifact starts with, or null. */
+    readonly runtime: Schema.Json;
     readonly tags: readonly string[];
   }
   | {
@@ -124,6 +128,7 @@ export type ArtifactTextFailure =
   | FileNotEditable
   | FileNotFound
   | InvalidFileInput
+  | InvalidRuntimeDeclaration
   | ProjectManagementFailure
   | PublishArtifactFailure
   | TextNotFound
@@ -205,6 +210,11 @@ function makeArtifactTextService(
           name: target.name,
           projectId: project.id,
           reviewMode: target.reviewMode,
+          runtime: yield* parseInitialRuntime(
+            authorization,
+            command.principal,
+            target.runtime,
+          ),
           tags: target.tags,
         });
       }

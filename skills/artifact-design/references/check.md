@@ -4,6 +4,8 @@ Correct HTML can still look wrong. The first version almost always has defects, 
 
 Test a page with data or capabilities before the publication. `artifactRuntime.bridge.test` in `artifact_capabilities` has a script that simulates the person, the documents, and the answers in your browser, and that blocks what Review blocks. With it, check the first visit, a refusal, a failure, and the change of another person.
 
+**If the exact files passed that test with images in both themes and at 400 px, do not repeat it.** Open the published link one time, look at one image, and read the console. Do the complete check for a page that you did not test, and after a change.
+
 ## With a browser
 
 1. Publish the page and open its link, `links.artifact`. If Review asks you to sign in, use `artifact_open` and open its `browserUrl`. The address works one time: keep the same browser context, or call `artifact_open` again. It opens the raw page, which does not have the limits of Review and has no stored data. Do not give this address to the user. `links.version` also needs a sign-in.

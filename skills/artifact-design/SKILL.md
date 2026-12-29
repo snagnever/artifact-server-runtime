@@ -14,18 +14,20 @@ Read only the guides that you need:
 
 | Guide | Read it |
 | --- | --- |
+| [simple](references/simple.md) | For a small page with one job, such as a shared list, a poll, a sign-up sheet, or a short text. It is sufficient alone: it has a complete example with stored data, the local test, and the publication. |
 | [pages](references/pages.md) | Before you write any page. It says what a page can load and what Review blocks. |
 | [libraries](references/libraries.md) | Before you use a web font or a JavaScript library. It says how to use Google Fonts, and which hosts and libraries work. |
 | [design](references/design.md) | Before you write or restyle any page. It is the design language: two registers, scales, codes and categories, and the character of a page. |
 | [layouts](references/layouts.md) | Before you decide the order and the form of the content. It has nine types of page, the states, and the words. |
-| [kit](references/kit.md) | Before you write CSS, if the project has no design system. It has the base style sheet and its use. |
+| [kit](references/kit.md) | Before you write CSS, if the project has no design system. It has the base style sheet that the server delivers, and its use. |
 | [themes](references/themes.md) | If the user has no design system and the subject suggests no colors. |
 | [charts](references/charts.md) | Before you draw a chart or a dashboard. |
 | [diagrams](references/diagrams.md) | Before you draw a flow, a structure, or a sequence. |
 | [check](references/check.md) | Before you publish a page with data or capabilities, and for each page before you give its link to the user. |
 
-For a usual page without a design system of the project, read `pages`, `design`,
-`layouts`, and `kit`, then `check`. For a small correction, read none of them.
+For a small page, read only `simple`. For a larger page without a design system of
+the project, read `pages`, `design`, `layouts`, and `kit`, then `check`. For a small
+correction, read none of them.
 
 To publish the page, use the `artifact-server` skill or the MCP tools of
 Artifact Server.

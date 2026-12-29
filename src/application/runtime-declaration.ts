@@ -19,7 +19,9 @@ import {
   collectionNamePattern,
   declaredPathPattern,
 } from "../core/collection-path.js";
-import {InvalidRuntimeDeclaration} from "../core/errors.js";
+import {type AuthorizationDenied, InvalidRuntimeDeclaration} from "../core/errors.js";
+import type {Principal} from "../core/identity.js";
+import type {AuthorizationOperations} from "./authorization.js";
 
 /** The most shared collections one declaration can name. */
 export const maximumRuntimeCollections = 50;
@@ -199,6 +201,25 @@ export const parseRuntimeDeclaration = Effect.fn("parseRuntimeDeclaration")(
         .update(JSON.stringify(declaration))
         .digest("hex"),
     };
+  },
+);
+
+/**
+ * Validate the declaration that a new artifact starts with. The creator owns
+ * the artifact, so the creator needs only the right to manage artifacts.
+ */
+export const parseInitialRuntime = Effect.fn("parseInitialRuntime")(
+  function*(
+    authorization: Pick<AuthorizationOperations, "requireArtifactManagement">,
+    principal: Principal,
+    candidate: Schema.Json,
+  ): Effect.fn.Return<
+    HashedRuntimeDeclaration | null,
+    AuthorizationDenied | InvalidRuntimeDeclaration
+  > {
+    if (candidate === null) return null;
+    yield* authorization.requireArtifactManagement(principal);
+    return yield* parseRuntimeDeclaration(candidate);
   },
 );
 

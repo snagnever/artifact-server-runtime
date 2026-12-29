@@ -157,6 +157,8 @@ export type PublicationSource =
 
 export interface CommitNewArtifact {
   readonly reviewMode?: ReviewMode;
+  /** The declaration that the artifact starts with, or null. */
+  readonly runtime?: HashedRuntimeDeclaration | null;
   readonly accessSetting: AccessSetting;
   readonly artifactId: string;
   /** The icon chosen for the artifact, which goes before the icon of its page. */

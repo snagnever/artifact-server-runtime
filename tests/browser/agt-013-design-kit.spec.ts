@@ -1,6 +1,5 @@
 import {expect, test} from "@playwright/test";
 
-import {guideText} from "../../src/mcp/artifact-guide-tool.js";
 import {
   type BrowserFixture,
   startBrowserFixture,
@@ -8,11 +7,9 @@ import {
 } from "./browser-fixture.js";
 import {htmlPage, PageDataFixture} from "./page-data-fixture.js";
 
-const kitStyles = (guideText("kit") ?? "").split("```css\n")[1]?.split("```")[0] ?? "";
-
 /** A work page with each arrangement of the kit, and one rule of its own. */
 const workPage = `<head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<title>Loans</title><style>${kitStyles} h1 { letter-spacing: 1px; }</style></head>
+<title>Loans</title><link rel="stylesheet" href="/.artifactserver/kit/1.css"><style>h1 { letter-spacing: 1px; }</style></head>
 <body class="work"><header class="cluster"><h1>Loans</h1></header>
 <div class="bar"><div class="segments"><button type="button" aria-pressed="true">List</button>
 <button type="button" aria-pressed="false">Table</button></div>

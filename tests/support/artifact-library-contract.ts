@@ -264,9 +264,10 @@ export function defineArtifactLibraryContract({name, openStorage}: {
         name: "From a template",
         principalId: owner.id,
         projectId,
+        runtime,
         source: {kind: "stored_files"},
         tags: [],
-        template: {artifactId, runtime, versionId: currentVersionId},
+        template: {artifactId, versionId: currentVersionId},
         versionId: "ver_from_template",
       } as const;
       expect(await repository.commitNewArtifact(commit)).toMatchObject({replayed: false});

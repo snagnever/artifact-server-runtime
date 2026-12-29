@@ -68,6 +68,9 @@ export const publishedVersionSchema = artifactStateSchema.extend({
     version: z.url().describe("The raw content of this version, for your own check."),
   }).strict(),
   nextStep: z.string().optional().describe("What to do before you give the link to the user."),
+  runtimeDeclared: z.literal(true).optional().describe(
+    "The artifact has the declaration that you sent, so its page can use the data.",
+  ),
 }).strict();
 
 /** The result of each tool that publishes a version. */
@@ -75,8 +78,9 @@ export function publishedVersionProjection(
   applicationUrl: URL,
   contentDomain: string,
   published: PublishedVersion,
+  runtimeDeclared = false,
 ) {
-  return {
+  const result = {
     artifact: published.artifact,
     links: {
       artifact: artifactBrowserUrl(applicationUrl, published.artifact.id),
@@ -90,6 +94,7 @@ export function publishedVersionProjection(
     replayed: published.replayed,
     version: published.version,
   };
+  return runtimeDeclared ? {...result, runtimeDeclared: true as const} : result;
 }
 
 /** The one link that a person needs after a publication. */
@@ -97,10 +102,12 @@ export function publicationSummary(published: {
   readonly artifact: {readonly name: string};
   readonly links: {readonly artifact: string};
   readonly nextStep?: string;
+  readonly runtimeDeclared?: true;
 }): string {
   return [
     `Published ${JSON.stringify(published.artifact.name)}.`,
     `Link: ${published.links.artifact}`,
+    ...(published.runtimeDeclared === true ? ["The declaration is active."] : []),
     ...(published.nextStep === undefined ? [] : [`Next step: ${published.nextStep}`]),
   ].join("\n");
 }

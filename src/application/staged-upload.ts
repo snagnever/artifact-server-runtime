@@ -1,4 +1,4 @@
-import { Context, DateTime, Effect, Layer, type Redacted } from "effect";
+import { Context, DateTime, Effect, Layer, type Redacted, type Schema } from "effect";
 
 import {
   type ArtifactRepositoryFailure,
@@ -6,6 +6,7 @@ import {
   type AuthorizationDenied,
   StagingStorageFailure,
   type InvalidFileInput,
+  type InvalidRuntimeDeclaration,
   ProjectArchived,
   UploadClosed,
   UploadExpired,
@@ -46,6 +47,7 @@ import {
   type AuthorizationOperations,
   AuthorizationService,
 } from "./authorization.js";
+import {parseInitialRuntime} from "./runtime-declaration.js";
 import {
   type ProjectManagementFailure,
   ProjectManagementService,
@@ -109,6 +111,8 @@ export type CommitStagedUploadTarget =
     readonly kind: "new_artifact";
     readonly name: string;
     readonly reviewMode?: ReviewMode;
+    /** The unvalidated declaration that the artifact starts with. */
+    readonly runtime?: Schema.Json;
     readonly tags?: readonly string[];
   }
   | {
@@ -199,6 +203,7 @@ export interface StagedUploadDependencies {
 export type StagedUploadFailure =
   | AuthenticationRequired
   | InvalidFileInput
+  | InvalidRuntimeDeclaration
   | ManifestFailure
   | UploadNotFound
   | UploadClosed
@@ -581,6 +586,11 @@ function makeStagedUploadService(
             source,
             tags: command.target.tags ?? [],
             reviewMode: command.target.reviewMode ?? defaultReviewMode,
+            runtime: yield* parseInitialRuntime(
+              authorization,
+              command.principal,
+              command.target.runtime ?? null,
+            ),
             }));
         case "new_version": {
           const prepared = command.target.keepOtherFiles === true

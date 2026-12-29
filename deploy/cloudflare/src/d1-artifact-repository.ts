@@ -172,7 +172,7 @@ import {
   newProjectAccessStatements,
   projectAccessSchema,
 } from "../../../src/storage/project-access-statements.js";
-import {templateCommitStatements} from
+import {newArtifactStatements} from
   "../../../src/storage/artifact-template-statements.js";
 import {
   createSqliteCommentWatchRepository,
@@ -2480,7 +2480,7 @@ export function createD1ArtifactRepository(
           ...command.tags.map((tag) => database.prepare(`
             INSERT INTO artifact_tags (artifact_id, tag) VALUES (?, ?)
           `).bind(command.artifactId, tag)),
-          ...templateCommitStatements(command).map(({sql, values}) =>
+          ...newArtifactStatements(command).map(({sql, values}) =>
             database.prepare(sql).bind(...values)
           ),
           actionStatement(command, command.versionId, artifactActionKinds.publish),
