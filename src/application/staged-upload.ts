@@ -124,6 +124,8 @@ export type CommitStagedUploadTarget =
 
 /** Input for committing a complete staged upload. */
 export interface CommitStagedUploadCommand {
+  /** A name of the icon list or an SVG. Null keeps the present icon. */
+  readonly icon?: string | null;
   readonly idempotencyKey: string;
   readonly principal: Principal;
   readonly projectId?: string | null;
@@ -566,6 +568,7 @@ function makeStagedUploadService(
             publish.publishPreparedNew({
             accessSetting: command.target.accessSetting,
             files,
+            icon: command.icon ?? null,
             idempotencyKey: command.idempotencyKey,
             manifest: upload.manifest,
             name: command.target.name,
@@ -589,6 +592,7 @@ function makeStagedUploadService(
             ...prepared,
             artifactId: command.target.artifactId,
             expectedCurrentVersionId: command.target.expectedCurrentVersionId,
+            icon: command.icon ?? null,
             idempotencyKey: command.idempotencyKey,
             principal: command.principal,
             projectId: project.id,

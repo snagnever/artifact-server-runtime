@@ -13,6 +13,7 @@ import {
   maximumTextPublicationBytes,
   maximumTextPublicationFiles,
 } from "../core/publishing-limits.js";
+import {iconInputSchema} from "./artifact-icon-tool.js";
 import {
   artifactIdSchema,
   expectedVersionSchema,
@@ -74,6 +75,7 @@ export function registerArtifactTextTools(context: ToolGroupContext): void {
         files: z.array(textFileSchema).min(1).max(maximumTextPublicationFiles).describe(
           `In the head of an HTML page, <meta name="artifact-icon" content="..."> selects the icon that people see in the list. Use the name nearest to the subject: ${artifactIcons.join(", ")}.`,
         ),
+        icon: iconInputSchema.default(null),
         idempotencyKey: retryKeySchema,
         keepOtherFiles: z.boolean().default(true).describe(
           "Only with artifactId: keep each file of the current version that the call does not name.",
@@ -107,6 +109,7 @@ export function registerArtifactTextTools(context: ToolGroupContext): void {
           texts.publishText({
             entryPath: input.entryPath,
             files: input.files,
+            icon: input.icon,
             idempotencyKey: input.idempotencyKey,
             principal,
             projectId: input.projectId,

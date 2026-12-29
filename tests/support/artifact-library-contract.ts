@@ -285,7 +285,48 @@ export function defineArtifactLibraryContract({name, openStorage}: {
           sort: "newest",
           tags: [],
         })).items.map(({description, icon, id: found}) => ({description, icon, id: found}));
-      expect(await search("100% ökostrom")).toEqual([{description: commit.description, icon: "leaf", id}]);
+      expect(await search("100% ökostrom")).toEqual([{description: commit.description, icon: {kind: "name", name: "leaf"}, id}]);
+      const iconOf = async (found: string) =>
+        (await search("from a template")).find((item) => item.id === found)?.icon ?? null;
+      const drawing = {
+        kind: "drawing",
+        marks: [{attributes: {cx: "12", cy: "12", r: "9"}, element: "circle"}],
+      } as const;
+      await library.setIcon({artifactId: id, icon: drawing, projectId: "prj_other"});
+      expect(await iconOf(id)).toEqual({kind: "name", name: "leaf"});
+      await library.setIcon({artifactId: id, icon: drawing, projectId});
+      expect(await iconOf(id)).toEqual(drawing);
+      const next = {
+        artifactId: id,
+        authorizedByPrincipalId: null,
+        createdAt: now,
+        icon: "leaf",
+        inputDigest: "digest",
+        manifest,
+        principalId: owner.id,
+        projectId,
+        source: {kind: "stored_files"},
+      } as const;
+      await repository.commitVersion({
+        ...next,
+        contentToken: "content-that-keeps-the-icon",
+        expectedCurrentVersionId: "ver_from_template",
+        idempotencyKey: "version-that-keeps-the-icon",
+        versionId: "ver_keeps_icon",
+      });
+      expect(await iconOf(id)).toEqual(drawing);
+      const chosenIcon = {kind: "name", name: "plane"} as const;
+      await repository.commitVersion({
+        ...next,
+        chosenIcon,
+        contentToken: "content-with-an-icon",
+        expectedCurrentVersionId: "ver_keeps_icon",
+        idempotencyKey: "version-with-an-icon",
+        versionId: "ver_with_icon",
+      });
+      expect(await iconOf(id)).toEqual(chosenIcon);
+      await library.setIcon({artifactId: id, icon: null, projectId});
+      expect(await iconOf(id)).toEqual({kind: "name", name: "leaf"});
       expect(await search("Ökostrom")).toEqual([]);
       expect(await search("from a template")).toHaveLength(1);
       expect(await repository.findRuntime(projectId, id))
@@ -298,6 +339,7 @@ export function defineArtifactLibraryContract({name, openStorage}: {
       const copy = {
         ...commit,
         artifactId: "art_of_reader",
+        chosenIcon: drawing,
         contentToken: "content-of-reader",
         idempotencyKey: "create-of-reader",
         principalId: reader.id,
@@ -305,6 +347,7 @@ export function defineArtifactLibraryContract({name, openStorage}: {
       };
       await repository.commitNewArtifact(copy);
       expect((await library.findStatistics(artifactId)).reuses).toBe(1);
+      expect(await iconOf("art_of_reader")).toEqual(drawing);
 
       expect([await mark(null), await mark(null)]).toEqual([true, true]);
       expect(await library.findTemplate(artifactId)).toBeNull();

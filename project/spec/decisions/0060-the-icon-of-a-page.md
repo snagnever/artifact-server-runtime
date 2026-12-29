@@ -3,7 +3,8 @@
 **Status:** Accepted
 **Date:** December 29, 2026
 
-Adds RTM-039. Follows [decision 0059](./0059-the-page-fills-the-window.md). The contract is in the
+Adds RTM-039. Follows [decision 0059](./0059-the-page-fills-the-window.md).
+[Decision 0061](./0061-an-agent-draws-an-icon.md) adds an icon from a parameter of the tools. The contract is in the
 [page behavior spec](../artifact-page-behavior-spec.md#the-icon-of-a-page).
 
 ## Decision

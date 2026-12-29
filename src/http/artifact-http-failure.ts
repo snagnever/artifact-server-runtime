@@ -80,6 +80,7 @@ function singleFailureResponse(
       return {code: errorCodes.contentNotPublic, message: failure.message, status: 401};
     case "InvalidArtifactName":
     case "InvalidProjectName":
+    case "InvalidArtifactIcon":
     case "InvalidArtifactTags":
     case "InvalidIdempotencyKey":
     case "InvalidPagination":

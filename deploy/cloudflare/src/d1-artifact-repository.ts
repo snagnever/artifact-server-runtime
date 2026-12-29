@@ -24,7 +24,8 @@ import {
   UploadNotFound,
   VersionNotFound,
 } from "../../../src/core/errors.js";
-import {artifactIcons} from "../../../src/core/artifact-icon.js";
+import {chosenIconColumn, iconColumnSchema} from
+  "../../../src/storage/artifact-library-row.js";
 import {principalKinds} from "../../../src/core/identity.js";
 import type {
   ProjectGitHistoryProgress,
@@ -340,7 +341,7 @@ const searchDescription = (description: string | null): string | null =>
 const artifactListRowSchema = artifactRowSchema.extend({
   commentCount: z.coerce.number().int().nonnegative(),
   description: z.string().nullable(),
-  icon: z.enum(artifactIcons).nullable().catch(null),
+  icon: iconColumnSchema,
   folderId: z.string().nullable(),
   pinned: z.literal([0, 1]).transform((value) => value === 1),
   versionCount: z.coerce.number().int().positive(),
@@ -2425,8 +2426,8 @@ export function createD1ArtifactRepository(
             INSERT INTO artifacts (
               id, project_id, name, search_name, access_setting, restricted,
               review_mode, owner_principal_id, current_version_id, created_at,
-              deleted_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, NULL)
+              deleted_at, chosen_icon
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, NULL, ?)
           `).bind(
             command.artifactId,
             command.projectId,
@@ -2437,6 +2438,7 @@ export function createD1ArtifactRepository(
             command.reviewMode ?? defaultReviewMode,
             command.principalId,
             command.createdAt,
+            chosenIconColumn(command.chosenIcon),
           ),
           ...versionStatements(command, 1),
           database.prepare(`
@@ -2495,10 +2497,12 @@ export function createD1ArtifactRepository(
       try {
         await database.batch([
           database.prepare(`
-            UPDATE artifacts SET current_version_id = ?
+            UPDATE artifacts
+            SET current_version_id = ?, chosen_icon = COALESCE(?, chosen_icon)
             WHERE project_id = ? AND id = ? AND current_version_id = ? AND deleted_at IS NULL
           `).bind(
             command.versionId,
+            chosenIconColumn(command.chosenIcon),
             command.projectId,
             command.artifactId,
             command.expectedCurrentVersionId,
@@ -2668,10 +2672,10 @@ export function createD1ArtifactRepository(
               SELECT description FROM versions
               WHERE versions.id = artifacts.current_version_id
             ) AS description,
-            (
+            COALESCE(chosen_icon, (
               SELECT icon FROM versions
               WHERE versions.id = artifacts.current_version_id
-            ) AS icon,
+            )) AS icon,
             (
               SELECT folder_id FROM artifact_folder_items
               WHERE artifact_folder_items.artifact_id = artifacts.id

@@ -3,7 +3,7 @@ import {useEffect, useRef, useState} from "react";
 import {api, type ArtifactDetails, type ArtifactVersion} from "@/api/client";
 import {t} from "@/language/language";
 
-import type {ArtifactIcon} from "../../../../src/core/artifact-icon.js";
+import type {ArtifactPicture as PictureIcon} from "../../../../src/core/drawn-icon.js";
 import {ArtifactPicture} from "./artifact-picture.tsx";
 import {
   ReviewDocumentFrame,
@@ -84,7 +84,7 @@ function usePeek({currentVersionId, id, projectId}: ArtifactDetails["artifact"],
 
 function PeekedPage({artifact, icon, peek}: {
   readonly artifact: ArtifactDetails["artifact"];
-  readonly icon: ArtifactIcon | null;
+  readonly icon: PictureIcon | null;
   readonly peek: Peek;
 }) {
   const theme = useReviewTheme();
@@ -106,7 +106,7 @@ function PeekedPage({artifact, icon, peek}: {
  */
 export function LibraryPeek({artifact, icon, onOpen}: {
   readonly artifact: ArtifactDetails["artifact"];
-  readonly icon: ArtifactIcon | null;
+  readonly icon: PictureIcon | null;
   readonly onOpen: () => void;
 }) {
   // The former page stays until the next one is ready, so the area does not flash.
@@ -134,7 +134,7 @@ export function LibraryPeek({artifact, icon, onOpen}: {
  */
 export function ArtifactThumbnail({artifact, icon}: {
   readonly artifact: ArtifactDetails["artifact"];
-  readonly icon: ArtifactIcon | null;
+  readonly icon: PictureIcon | null;
 }) {
   const place = useRef<HTMLSpanElement>(null);
   const [seen, setSeen] = useState(false);

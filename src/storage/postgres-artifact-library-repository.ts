@@ -12,6 +12,7 @@ import type {
   ListedFolder,
   MoveArtifact,
   RenameFolder,
+  SetArtifactIcon,
   SetArtifactPin,
 } from "../core/artifact-library.js";
 import type {
@@ -32,6 +33,7 @@ import type {SavedGenerator, SaveGenerator} from "../core/generator.js";
 import type {PageReport, SavePageReport} from "../core/page-report.js";
 import type {RestrictedArtifactScope} from "../core/ports.js";
 import {
+  chosenIconColumn,
   folderNameOutcome,
   folderRowSchema,
   listedFolderRowSchema,
@@ -654,6 +656,15 @@ export class PostgresArtifactLibraryRepository
       folderId,
       name,
       "not_found",
+    );
+  }
+
+  async setIcon({artifactId, icon, projectId}: SetArtifactIcon): Promise<void> {
+    await this.#query(
+      `UPDATE artifacts SET chosen_icon = $4::text
+       WHERE installation_id = $1 AND project_id = $2 AND id = $3
+         AND deleted_at IS NULL`,
+      [this.#installationId, projectId, artifactId, chosenIconColumn(icon)],
     );
   }
 

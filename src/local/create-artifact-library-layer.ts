@@ -38,6 +38,8 @@ export function createArtifactLibraryLayer(
         storageEffect("moveArtifact", () => library.moveArtifact(command)),
       renameFolder: (command) =>
         storageEffect("renameFolder", () => library.renameFolder(command)),
+      setIcon: (command) =>
+        storageEffect("setArtifactIcon", () => library.setIcon(command)),
       setPin: (command) =>
         storageEffect("setArtifactPin", () => library.setPin(command)),
     },

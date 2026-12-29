@@ -9,6 +9,7 @@ import {
   AuthorizationDenied,
   type BlobStorageFailure,
   type IdempotencyConflict,
+  type InvalidArtifactIcon,
   InvalidArtifactName,
   type InvalidArtifactTags,
   type InvalidIdempotencyKey,
@@ -20,6 +21,7 @@ import {
   type UploadIncomplete,
   type UploadNotFound,
 } from "../core/errors.js";
+import {type ArtifactPicture, iconText} from "../core/drawn-icon.js";
 import type {TemplateSource} from "../core/artifact-template.js";
 import type { Principal } from "../core/identity.js";
 import {
@@ -45,6 +47,7 @@ import {
 } from "./authorization.js";
 import {ArtifactVisibilityService} from "./artifact-visibility.js";
 import type { ApplicationClock } from "./application-clock.js";
+import {parseChosenIcon} from "./artifact-icons.js";
 import {readPageHead, type StoredRangeReader} from "./page-head.js";
 import { parseIdempotencyKey } from "./idempotency-key.js";
 import { parseArtifactTags } from "./artifact-tags.js";
@@ -76,6 +79,8 @@ export type PublicationFile = PublicationFileSource | StoredPublicationFile;
 export interface PublishPreparedNewArtifactCommand {
   readonly accessSetting: AccessSetting;
   readonly files: readonly PublicationFile[];
+  /** A name of the icon list or an SVG, which goes before the icon of the page. */
+  readonly icon?: string | null;
   readonly idempotencyKey: string;
   readonly manifest: CanonicalManifest;
   readonly name: string;
@@ -93,6 +98,8 @@ export interface PublishPreparedVersionCommand {
   readonly artifactId: string;
   readonly expectedCurrentVersionId: string;
   readonly files: readonly PublicationFile[];
+  /** A new icon for the artifact, as a name of the icon list or an SVG. Null keeps the present one. */
+  readonly icon?: string | null;
   readonly idempotencyKey: string;
   readonly manifest: CanonicalManifest;
   readonly principal: Principal;
@@ -153,6 +160,7 @@ export interface PublishArtifactDependencies {
 
 /** Expected failures produced by the publication application service. */
 export type PublishArtifactFailure =
+  | InvalidArtifactIcon
   | InvalidArtifactName
   | InvalidArtifactTags
   | InvalidIdempotencyKey
@@ -267,10 +275,12 @@ function makePublishArtifactService(
     );
     const idempotencyKey = yield* parseIdempotencyKey(command.idempotencyKey);
     const tags = yield* parseArtifactTags(command.tags ?? []);
+    const chosenIcon = yield* parseChosenIcon(command.icon);
     const reviewMode = command.reviewMode ?? defaultReviewMode;
     // The template can change before a retry, so its caller gives the digest.
     const inputDigest = command.template?.inputDigest ?? newArtifactInputDigest({
       accessSetting: command.accessSetting,
+      chosenIcon,
       manifest: command.manifest,
       name,
       principalId: command.principal.id,
@@ -303,6 +313,7 @@ function makePublishArtifactService(
     return yield* dependencies.repository.commitNewArtifact({
       accessSetting: command.accessSetting,
       artifactId: dependencies.ids.artifactId(),
+      chosenIcon,
       contentToken: dependencies.ids.contentToken(),
       createdAt,
       description,
@@ -336,8 +347,10 @@ function makePublishArtifactService(
       command.principal,
     );
     const idempotencyKey = yield* parseIdempotencyKey(command.idempotencyKey);
+    const chosenIcon = yield* parseChosenIcon(command.icon);
     const inputDigest = artifactVersionInputDigest({
       artifactId: command.artifactId,
+      chosenIcon,
       expectedCurrentVersionId: command.expectedCurrentVersionId,
       manifest: command.manifest,
       principalId: command.principal.id,
@@ -367,6 +380,7 @@ function makePublishArtifactService(
 
     return yield* dependencies.repository.commitVersion({
       artifactId: command.artifactId,
+      chosenIcon,
       contentToken: dependencies.ids.contentToken(),
       createdAt,
       description,
@@ -391,6 +405,7 @@ function makePublishArtifactService(
 
 interface NewArtifactDigestInput {
   readonly accessSetting: AccessSetting;
+  readonly chosenIcon: ArtifactPicture | null;
   readonly manifest: CanonicalManifest;
   readonly name: string;
   readonly principalId: string;
@@ -401,6 +416,7 @@ interface NewArtifactDigestInput {
 
 interface ArtifactVersionDigestInput {
   readonly artifactId: string;
+  readonly chosenIcon: ArtifactPicture | null;
   readonly expectedCurrentVersionId: string;
   readonly manifest: CanonicalManifest;
   readonly principalId: string;
@@ -418,11 +434,18 @@ function newArtifactInputDigest(input: NewArtifactDigestInput): string {
   };
   // The default mode is not in the digest, so a retry without a mode still
   // matches a request from before the default changed to Interact.
-  const canonicalInput = JSON.stringify(input.reviewMode === defaultReviewMode
-    ? value
-    : {...value, reviewMode: input.reviewMode});
+  const canonicalInput = JSON.stringify({
+    ...input.reviewMode === defaultReviewMode
+      ? value
+      : {...value, reviewMode: input.reviewMode},
+    ...iconDigestInput(input.chosenIcon),
+  });
   return createHash("sha256").update(canonicalInput).digest("hex");
 }
+
+/** Without a chosen icon, a retry still matches a request from before this option. */
+const iconDigestInput = (icon: ArtifactPicture | null) =>
+  icon === null ? {} : {icon: iconText(icon)};
 
 function artifactVersionInputDigest(input: ArtifactVersionDigestInput): string {
   const canonicalInput = JSON.stringify({
@@ -431,6 +454,7 @@ function artifactVersionInputDigest(input: ArtifactVersionDigestInput): string {
     manifestDigest: input.manifest.digest,
     principalId: input.principalId,
     projectId: input.projectId,
+    ...iconDigestInput(input.chosenIcon),
   });
   return createHash("sha256").update(canonicalInput).digest("hex");
 }
