@@ -507,7 +507,7 @@ A failed promise has an error with one of these codes in `code`:
 
 | Code | Cause |
 | --- | --- |
-| `consent_required` | The person did not allow the data. The person can change the answer in **Details**, with **See and change**. In the full-screen view, the person opens **More** and selects **Page permission**. |
+| `consent_required` | The person did not allow the data. The person can change the answer in **Details**, with **See and change**. In the full-screen view, **Details** is in **More**. |
 | `declined` | The person refused the confirmation, or refused the last 3 confirmations. |
 | `unavailable` | The page is not in Review or in the public viewer, the artifact has no declaration, the preview in Review opened another page, or the artifact is not available any more. |
 | `not_declared` | The declaration does not name the collection, the personal area, the capability, or the topic. |

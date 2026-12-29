@@ -343,6 +343,28 @@ pixels, and its smallest width is 240 pixels.
 
 The reasons are in [decision 0059](./decisions/0059-the-page-fills-the-window.md).
 
+#### The name and the access in the bar
+
+A click on the name of the open artifact changes it to a field in the same place, in the
+bar and in the header. **Enter**, or a click at another place, saves the new name.
+**Escape** and an empty field keep the old name. When the server refuses the name, the
+field stays open with the text and shows the reason. A person who cannot change the
+artifact sees the name without the field. A new name creates no version, changes no link,
+and adds no item to the activity. The HTTP call is
+`PUT /api/v1/artifacts/:artifactId/name` with `{"name": "…"}`.
+
+The icon of the level is a button next to the name. It opens **Share** beside the icon,
+with the focus on **Who can open it**. It has the same rules as **Share**. The bar of a
+narrow screen has no name, and it keeps the icon. When a page hides the people panel, the
+icon stays and is not a button.
+
+The bar shows the number of open comments only when it is not zero. A bar without
+**Comment**, for example for an image, keeps the button **Comments** without a number.
+
+The answer to the permission question of a page is only in **Details**.
+
+The reasons are in [decision 0067](./decisions/0067-the-bar-changes-the-name-and-the-access.md).
+
 #### A new comment in full screen
 
 On a window wider than 68 rem, a new comment opens a small card over the page. The list

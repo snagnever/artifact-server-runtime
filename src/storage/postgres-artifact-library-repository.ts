@@ -11,6 +11,7 @@ import type {
   FolderNameOutcome,
   ListedFolder,
   MoveArtifact,
+  RenameArtifact,
   RenameFolder,
   SetArtifactIcon,
   SetArtifactPin,
@@ -628,6 +629,17 @@ export class PostgresArtifactLibraryRepository
       [this.#installationId, projectId, artifactId, chosenAt],
     );
     return saved.length === 1;
+  }
+
+  async renameArtifact(
+    {artifactId, name, projectId, searchName}: RenameArtifact,
+  ): Promise<void> {
+    await this.#query(
+      `UPDATE artifacts SET name = $4, search_name = $5
+       WHERE installation_id = $1 AND project_id = $2 AND id = $3
+         AND deleted_at IS NULL`,
+      [this.#installationId, projectId, artifactId, name, searchName],
+    );
   }
 
   async renameFolder(command: RenameFolder): Promise<FolderNameOutcome> {

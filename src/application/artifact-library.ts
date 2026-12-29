@@ -23,6 +23,7 @@ import {
   FolderNameTaken,
   FolderNotFound,
   type InvalidArtifactIcon,
+  type InvalidArtifactName,
   InvalidFolderName,
   LibraryLimitReached,
 } from "../core/errors.js";
@@ -40,6 +41,7 @@ import {
   type ProjectManagementFailure,
   ProjectManagementService,
 } from "./project-management.js";
+import {parseArtifactName} from "./publish-artifact.js";
 
 const whitespace = /\s+/gu;
 // eslint-disable-next-line no-control-regex
@@ -95,6 +97,7 @@ export type ArtifactLibraryFailure =
   | FolderNameTaken
   | FolderNotFound
   | InvalidArtifactIcon
+  | InvalidArtifactName
   | InvalidFolderName
   | LibraryLimitReached
   | ProjectManagementFailure;
@@ -112,6 +115,10 @@ interface ArtifactLibraryOperations {
   readonly listFolders: (
     command: LibraryCommand,
   ) => Effect.Effect<readonly ListedFolder[], ArtifactLibraryFailure>;
+  /** Change the name of the artifact, and answer the stored name. */
+  readonly renameArtifact: (
+    command: LibraryArtifactCommand & {readonly name: string},
+  ) => Effect.Effect<string, ArtifactLibraryFailure>;
   readonly renameFolder: (
     command: FolderCommand & {readonly name: string},
   ) => Effect.Effect<ArtifactFolder, ArtifactLibraryFailure>;
@@ -128,7 +135,7 @@ interface ArtifactLibraryOperations {
   ) => Effect.Effect<ArtifactPlacement, ArtifactLibraryFailure>;
 }
 
-/** Owns folders, pins, and chosen icons. None of them changes who can read an artifact. */
+/** Owns folders, pins, chosen icons, and new names. None of them changes who can read an artifact. */
 export class ArtifactLibraryService extends Context.Service<
   ArtifactLibraryService,
   ArtifactLibraryOperations
@@ -201,6 +208,21 @@ function makeArtifactLibraryService(
         maximumFolders: maximumProjectFolders,
         nameKey: normalizeArtifactSearchText(name),
       }));
+    },
+  );
+
+  const renameArtifact = Effect.fn("ArtifactLibraryService.renameArtifact")(
+    function*(command: LibraryArtifactCommand & {readonly name: string}) {
+      const artifact = yield* requireArtifact(command);
+      yield* authorization.requireArtifactManagement(command.principal);
+      const name = yield* parseArtifactName(command.name);
+      yield* storage.renameArtifact({
+        artifactId: artifact.id,
+        name,
+        projectId: artifact.projectId,
+        searchName: normalizeArtifactSearchText(name),
+      });
+      return name;
     },
   );
 
@@ -305,6 +327,7 @@ function makeArtifactLibraryService(
     deleteFolder,
     getPlacement,
     listFolders,
+    renameArtifact,
     renameFolder,
     setFolder,
     setIcon,

@@ -242,4 +242,39 @@ describe("artifact library", () => {
     expect(await folders(reader, {projectId})).toHaveLength(1);
     expect(await refusal(reader, "folder_delete", {folderId: folder.id, projectId})).toBe("AUTHORIZATION_DENIED");
   });
+
+  test("ADM-023-B: a new name creates no version, and the list, the search, and the next version have it", async () => {
+    const artifact = await publish("Harbor guide");
+    const path = `/api/v1/artifacts/${artifact.id}/name?projectId=${artifact.projectId}`;
+    const renamed = await client.api(ben, "PUT", path, {name: "  Maré São Paulo "});
+    expect(renamed.status).toBe(200);
+    expect(await renamed.json()).toEqual({artifactId: artifact.id, name: "Maré São Paulo"});
+
+    expect(await client.read(ana, artifact.id)).toMatchObject({
+      currentVersionId: artifact.currentVersionId, name: "Maré São Paulo",
+    });
+    expect(await namesOf(ana, {query: "MARÉ SÃO"})).toEqual(["Maré São Paulo"]);
+    expect(await namesOf(ana, {query: "harbor"})).toEqual([]);
+    await publishVersion(server, {...installation, apiToken: ana.token}, {
+      artifactId: artifact.id,
+      content: "<!doctype html><title>Second</title>",
+      expectedCurrentVersionId: artifact.currentVersionId,
+      idempotencyKey: `publish-${crypto.randomUUID()}`,
+    });
+    expect((await client.read(ana, artifact.id)).name).toBe("Maré São Paulo");
+  });
+
+  test("ADM-023-F: the server refuses a name without letters, a long name, and a person who cannot change the artifact", async () => {
+    const secret = await publish("Secret", "restricted");
+    const rename = async (actor: Actor, name: string) =>
+      (await client.api(
+        actor, "PUT", `/api/v1/artifacts/${secret.id}/name?projectId=${secret.projectId}`, {name},
+      )).status;
+    expect(await rename(ana, "   ")).toBe(422);
+    expect(await rename(ana, "x".repeat(201))).toBe(422);
+    expect(await rename(ben, "Mine")).toBe(404);
+    const reader = await client.issueKey(ana.memberId, "Reader", ["artifact:read"]);
+    expect(await rename(reader, "Mine")).toBe(403);
+    expect((await client.read(ana, secret.id)).name).toBe("Secret");
+  });
 });

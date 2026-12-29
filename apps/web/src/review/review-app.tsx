@@ -1,6 +1,7 @@
 import {
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
+  type RefObject,
   useCallback,
   useContext,
   useEffect,
@@ -27,7 +28,6 @@ import {
   PencilIcon,
   RefreshCwIcon,
   SettingsIcon,
-  ShieldCheckIcon,
   XIcon,
 } from "lucide-react";
 import {Icon, type IconDrawing} from "@/components/icon";
@@ -52,6 +52,7 @@ import {scrollReader} from "@/review-frame/page-scroll";
 import {fragmentSchema} from "@/review-frame/protocol";
 import {CatalogBrowser, InlineState} from "./review-catalog.tsx";
 import {useArtifactCatalog} from "./use-artifact-catalog.ts";
+import {ArtifactName} from "./artifact-name.tsx";
 import {ArtifactMark} from "./artifact-mark.tsx";
 import {FocusBarMark, FocusControlsDock, FocusMenuMark} from "./focus-bar-mark.tsx";
 import {
@@ -84,7 +85,7 @@ import {FilesInspector, reviewDownload, ReviewDownloadControl} from "./review-fi
 import {DetailsInspector} from "./review-details.tsx";
 import {ActivityInspector, VersionsInspector, type VersionListItem} from "./review-history.tsx";
 import {ReviewHint, ReviewHintProvider} from "./review-hint.tsx";
-import {AccessMark} from "./review-icons.tsx";
+import {AccessButton, AccessMark} from "./review-icons.tsx";
 import {type DetailsAnchor, focusDetailsAnchor} from "./inspector-section.tsx";
 import {DataInspector, useStoredData} from "./stored-data.tsx";
 import {ReviewMoreItem, ReviewMoreMenu} from "./review-more-menu.tsx";
@@ -504,6 +505,8 @@ function ArtifactReview({
   }, [details, modeOverride, projectId, reviewModeContext, selectedArtifactId]);
   const openedForSelection = useRef(false);
   const focusCommentsButtonRef = useRef<HTMLButtonElement>(null);
+  const focusAccessRef = useRef<HTMLButtonElement>(null);
+  const headerAccessRef = useRef<HTMLButtonElement>(null);
   const focusOptionsButtonRef = useRef<HTMLButtonElement>(null);
   const focusControlsRestoreRef = useRef<HTMLButtonElement>(null);
   const focusBarRef = useRef<HTMLDivElement>(null);
@@ -600,21 +603,11 @@ function ArtifactReview({
   useRecordedView(projectId, details?.artifact.id ?? null);
   const [typedFields] = useState(() => new PageTypedFields());
   const checkingVersion = useRef(false);
-  const pageAnswered = pageData.runtime?.consent === "granted"
-    || pageData.runtime?.consent === "refused";
-  const {reopened: pageQuestionReopened} = pageData;
-  useEffect(() => {
-    if (!pageQuestionReopened) return undefined;
-    return () => {
-      // The closed question had the focus. Give it back to the menu button.
-      window.requestAnimationFrame(() => {
-        if (document.activeElement === document.body) {
-          focusOptionsButtonRef.current?.focus({preventScroll: true});
-        }
-      });
-    };
-  }, [pageQuestionReopened]);
   const applicationWindow = useApplicationWindow(inApplication ? details?.artifact ?? null : null);
+  /** Move the focus to the comments in the bar, or to More when no comment is open. */
+  const focusBar = useCallback((): void => {
+    (focusCommentsButtonRef.current ?? focusOptionsButtonRef.current)?.focus({preventScroll: true});
+  }, []);
   const [shareRequest, setShareRequest] = useState<ShareRequest | null>(null);
   const clearShareRequest = useCallback(() => setShareRequest(null), []);
   const openCommentCount = comments.threads.filter(
@@ -862,7 +855,7 @@ function ArtifactReview({
       setFocusCommentsOpen(event.state === "review-comments");
       if (event.state !== "review-comments") {
         openedForSelection.current = false;
-        focusCommentsButtonRef.current?.focus({preventScroll: true});
+        focusBar();
       }
       return;
     }
@@ -1034,6 +1027,15 @@ function ArtifactReview({
       crypto.randomUUID(),
     );
     updateArtifact(changed.artifact);
+  };
+  const renameArtifact = async (name: string): Promise<void> => {
+    if (details === null) return;
+    const {artifact} = details;
+    const stored = await api.renameArtifact(artifact.projectId, artifact.id, name);
+    setDetails((current) => current?.artifact.id === artifact.id
+      ? {...current, artifact: {...current.artifact, name: stored}}
+      : current);
+    catalog.renameArtifact(artifact.id, stored);
   };
   const updateArtifact = (artifact: ArtifactDetails["artifact"]): void => {
     setDetails((current) => current?.artifact.id === artifact.id
@@ -1250,6 +1252,29 @@ function ArtifactReview({
     selectedVersion,
     supportsMode: previewKind === "html" || previewKind === "markdown",
   };
+  const artifactName = titleArtifactName === null ? null : (
+    <ArtifactName
+      key={selectedArtifactId}
+      name={titleArtifactName}
+      onRename={details !== null && canManageArtifacts ? renameArtifact : null}
+    />
+  );
+  /** The icon stays without its action when the page hides the people panel. */
+  const accessControl = (anchor: RefObject<HTMLButtonElement | null>) => details === null ? null
+    : peopleHidden ? <AccessMark access={details.artifact.accessSetting} owned={owned} /> : (
+      <AccessButton
+        access={details.artifact.accessSetting}
+        anchor={anchor}
+        canChange={canManageAccess}
+        disabled={selectedVersion === null}
+        onOpen={() => setShareRequest("access")}
+        owned={owned}
+      />
+    );
+  // Comment and the number are one control, and a number of zero says nothing.
+  // Without Comment, this button is the only way in the bar to the discussion.
+  const showsCommentsButton = (focusCommentsOpen || !commentsHidden)
+    && (openCommentCount > 0 || !canToggleMode);
   const makeVersionCurrent = async (
     versionId: string,
     expectedCurrentVersionId: string,
@@ -1458,9 +1483,9 @@ function ArtifactReview({
     } else {
       setFocusCommentsOpen(false);
     }
-    const trigger = barHidden ? focusControlsRestoreRef : focusCommentsButtonRef;
-    trigger.current?.focus({preventScroll: true});
-  }, [barHidden]);
+    if (barHidden) focusControlsRestoreRef.current?.focus({preventScroll: true});
+    else focusBar();
+  }, [barHidden, focusBar]);
   const shortcuts = useReviewShortcuts((command) => {
     switch (command) {
       case "close":
@@ -1577,7 +1602,7 @@ function ArtifactReview({
   const showFocusControls = (): void => {
     showBarAgain();
     setFocusControlsCollapsed(false);
-    window.requestAnimationFrame(() => focusCommentsButtonRef.current?.focus({preventScroll: true}));
+    window.requestAnimationFrame(focusBar);
   };
   useEffect(() => {
     if (!focusMode) return undefined;
@@ -1600,13 +1625,13 @@ function ArtifactReview({
       setFocusControlsCollapsed(false);
       showBarAgain();
       window.requestAnimationFrame(() => {
-        focusCommentsButtonRef.current?.focus({preventScroll: true});
+        focusBar();
         window.requestAnimationFrame(() => setFocusControlsInstant(false));
       });
     };
     window.addEventListener("keydown", revealFocusControls);
     return () => window.removeEventListener("keydown", revealFocusControls);
-  }, [focusMode, showBarAgain]);
+  }, [focusBar, focusMode, showBarAgain]);
   const returnHome = (event: ReactMouseEvent<HTMLAnchorElement>): void => {
     if (
       event.button !== 0
@@ -1764,16 +1789,16 @@ function ArtifactReview({
                   role="toolbar"
                 >
                   <div className="as-focus-controls__identity">
-                    <strong title={titleArtifactName ?? undefined}>{titleArtifactName}</strong>
-                    {details === null ? null : <AccessMark access={details.artifact.accessSetting} owned={owned} />}
+                    <strong>{artifactName}</strong>
+                    {accessControl(focusAccessRef)}
                   </div>
                   <div className="as-focus-controls__comment">
                     {addComment("as-button as-focus-controls__button as-focus-controls__mode")}
-                    {commentsHidden && !focusCommentsOpen ? null : (
+                    {showsCommentsButton ? (
                       <ReviewHint hint={shortcuts.enabled ? `${commentsAction} (])` : commentsAction}>
                         <button
                           aria-controls="review-focus-comments"
-                          aria-label={t("Comments {count} open", {count: openCommentCount})}
+                          aria-label={openCommentCount === 0 ? t("Comments") : t("Comments {count} open", {count: openCommentCount})}
                           aria-expanded={focusCommentsOpen}
                           aria-keyshortcuts={shortcuts.enabled ? "]" : undefined}
                           className="as-button as-focus-controls__button as-focus-controls__comments"
@@ -1783,14 +1808,17 @@ function ArtifactReview({
                           type="button"
                         >
                           {canToggleMode ? null : t("Comments")}
-                          <span className="as-focus-controls__count">{openCommentCount > 99 ? "99+" : openCommentCount}</span>
+                          {openCommentCount === 0 ? null : (
+                            <span className="as-focus-controls__count">{openCommentCount > 99 ? "99+" : openCommentCount}</span>
+                          )}
                         </button>
                       </ReviewHint>
-                    )}
+                    ) : null}
                   </div>
                   {showButtons}
                   <ReviewShareControl
                     {...share}
+                    accessAnchor={focusAccessRef}
                     key={`focus-share-${selectedVersionId}-${selectedPath}`}
                     request={shareRequest}
                     triggerClassName="as-button as-focus-controls__button as-focus-controls__share"
@@ -1814,11 +1842,6 @@ function ArtifactReview({
                         {t("View files")}
                       </ReviewMoreItem>
                     )}
-                    {previewKind === "html" && pageAnswered ? (
-                      <ReviewMoreItem icon={ShieldCheckIcon} onSelect={() => pageData.reopenQuestion()}>
-                        {t("Page permission")}
-                      </ReviewMoreItem>
-                    ) : null}
                     {inApplication ? (
                       <ReviewMoreItem icon={ExternalLinkIcon} onSelect={exitFocusMode}>
                         {t("Open in Review")}
@@ -1903,7 +1926,7 @@ function ArtifactReview({
                   <div>
                     <Icon icon={MessageSquareIcon} />
                     <h2 id="review-focus-comments-title">{t("Comments")}</h2>
-                    <span>{openCommentCount}</span>
+                    {openCommentCount === 0 ? null : <span>{openCommentCount}</span>}
                   </div>
                   <IconButton
                     keyShortcuts="] Escape"
@@ -1950,8 +1973,8 @@ function ArtifactReview({
               ) : null}
               <div className="as-preview-header__text">
                 <div className="as-preview-header__name">
-                  <h1 title={details?.artifact.name}>{details?.artifact.name ?? selectedItem?.artifact.name ?? "Artifact Lib"}</h1>
-                  {details === null ? null : <AccessMark access={details.artifact.accessSetting} owned={owned} />}
+                  <h1>{artifactName ?? "Artifact Lib"}</h1>
+                  {accessControl(headerAccessRef)}
                 </div>
                 {/* The current version needs no words. Another version or file does. */}
                 {selectedVersion === null || (isCurrent && !otherFile) ? null : (
@@ -1977,6 +2000,7 @@ function ArtifactReview({
               {showButtons}
               <ReviewShareControl
                 {...share}
+                accessAnchor={headerAccessRef}
                 key={`header-share-${selectedVersionId}-${selectedPath}`}
                 request={focusMode ? null : shareRequest}
                 triggerClassName="as-button as-button--primary"

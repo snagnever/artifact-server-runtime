@@ -2,7 +2,7 @@ import {AxeBuilder} from "@axe-core/playwright";
 import {expect, test, type Locator, type Page} from "@playwright/test";
 
 import {currentReviewLink, publishNew} from "../support/publishing.js";
-import {type BrowserFixture, startBrowserFixture, stopBrowserFixture} from "./browser-fixture.js";
+import {type BrowserFixture, showFrame, startBrowserFixture, stopBrowserFixture} from "./browser-fixture.js";
 import {listThreadsOverApi} from "./comment-api.js";
 
 const guide = `<!doctype html><html lang="en"><title>Tide</title>
@@ -103,7 +103,7 @@ test.describe("A new comment in full screen", () => {
     await page.keyboard.press("c");
     await expect(note).toHaveValue("Add a map.");
 
-    await barOf(page).getByRole("button", {name: /^Comments/u}).click();
+    await showFrame(page);
     await expect(cardOf(page)).toHaveCount(0);
     await expect(panelOf(page)).toBeVisible();
     await expect(note).toHaveValue("Add a map.");

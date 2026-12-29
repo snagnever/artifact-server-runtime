@@ -15,13 +15,15 @@ const folderRoute = `${foldersRoute}/:folderId` as const;
 const identifierSchema = z.string().min(1).max(200);
 // The library service is the single authority for the rules of a name.
 const folderNameSchema = z.object({name: z.string().max(1_000)}).strict();
+// Publication and this route have the same rules for the name of an artifact.
+const artifactNameSchema = z.object({name: z.string().max(1_000)}).strict();
 const setFolderSchema = z.object({folderId: identifierSchema.nullable()}).strict();
 const setPinnedSchema = z.object({pinned: z.boolean()}).strict();
 
 const placementResponse = (artifactId: string, {folder, pinned}: ArtifactPlacement) =>
   ({artifactId, folder, pinned});
 
-/** Add the routes for folders and pinned artifacts. */
+/** Add the routes for folders, pinned artifacts, and the names of artifacts. */
 export function registerArtifactLibraryRoutes(
   app: Hono<HttpEnvironment>,
   {boundedJsonBody, run, target}: PageCapabilityRouteContext,
@@ -90,6 +92,16 @@ export function registerArtifactLibraryRoutes(
         library.setFolder({...target(context), folderId})
       )),
     ));
+  });
+
+  app.put("/api/v1/artifacts/:artifactId/name", boundedJsonBody, async (context) => {
+    const {name} = artifactNameSchema.parse(await context.req.json());
+    return context.json({
+      artifactId: context.req.param("artifactId"),
+      name: await run(context, ArtifactLibraryService.use((library) =>
+        library.renameArtifact({...target(context), name})
+      )),
+    });
   });
 
   app.put("/api/v1/artifacts/:artifactId/pin", boundedJsonBody, async (context) => {

@@ -121,7 +121,7 @@ test.describe("The mark on the bar", () => {
     await more.click();
     await expect(page.locator(".as-focus-mark--menu")).toBeInViewport({ratio: 1});
     await page.keyboard.press("Escape");
-    await barOf(page).getByRole("button", {name: /^Comments/u}).click();
+    await page.keyboard.press("]");
     await expect(page.getByRole("complementary", {name: "Comments"})).toBeVisible();
     await expect(markOf(page)).toBeHidden();
     await expect(more).toBeInViewport({ratio: 1});

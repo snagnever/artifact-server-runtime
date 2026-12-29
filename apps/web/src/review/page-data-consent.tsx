@@ -17,7 +17,7 @@ import {
   UserIcon,
 } from "lucide-react";
 import {Icon, type IconDrawing} from "@/components/icon";
-import {type ReactNode, useEffect, useRef, useState} from "react";
+import {type ReactNode, useEffect, useState} from "react";
 
 import type {ArtifactRuntime, RuntimeAccess} from "@/api/client";
 import {plural, type PlainMessage, t} from "@/language/language";
@@ -345,8 +345,8 @@ const answers = {
 
 /** Ask the person, outside the preview, whether the page can use documents. */
 export function PageDataRequest({session}: {readonly session: PageDataSession}) {
-  const {asking, reopened, runtime} = session;
-  if ((!asking && !reopened) || runtime === null || runtime.declaration === null) return null;
+  const {asking, runtime} = session;
+  if (!asking || runtime === null || runtime.declaration === null) return null;
   return (
     <PageDataQuestion
       declaration={runtime.declaration}
@@ -362,30 +362,17 @@ function PageDataQuestion({declaration, runtime, session}: {
   readonly runtime: ArtifactRuntime;
   readonly session: PageDataSession;
 }) {
-  const {answer, closeQuestion, error, pending, reopened} = session;
-  const answered = runtime.consent === "granted" || runtime.consent === "refused";
-  const [shareEmail, setShareEmail] = useState(runtime.consent === "granted" && runtime.emailGranted);
+  const {answer, error, pending} = session;
+  const [shareEmail, setShareEmail] = useState(false);
   const [detailed, setDetailed] = useState(false);
-  const heading = useRef<HTMLHeadingElement>(null);
-
-  useEffect(() => {
-    if (!reopened) return undefined;
-    // The menu that opened the question first returns the focus to its button.
-    const frame = window.requestAnimationFrame(() => {
-      heading.current?.focus({preventScroll: true});
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [reopened]);
-
   const {capabilities} = declaration;
   const asksCapability = Object.keys(capabilities).length > 0;
   const asksEmail = capabilities.profile?.email === true;
   return (
     <section aria-label={t("Data request")} className="as-page-data">
-      <h2 ref={heading} tabIndex={-1}>
+      <h2>
         {asksCapability ? t("This page asks for your permission") : t("This page wants to use stored data")}
       </h2>
-      {answered ? <p>{t(answers[runtime.consent])}</p> : null}
       <p>{detailed ? t("If you allow it, the page can use:") : t("If you allow it, the page can:")}</p>
       {detailed ? (
         <PermissionDetails declaration={declaration} projectFiles={runtime.projectFiles} />
@@ -426,15 +413,7 @@ function PageDataQuestion({declaration, runtime, session}: {
         >
           {detailed ? t("Hide details") : t("See details")}
         </button>
-        {reopened ? (
-          <button className="as-button" disabled={pending} onClick={closeQuestion} type="button">
-            {t("Close")}
-          </button>
-        ) : detailed ? (
-          <small>
-            {t("You can change this answer in Details. In full screen, open More, then Page permission.")}
-          </small>
-        ) : null}
+        {detailed ? <small>{t("You can change this answer later in Details.")}</small> : null}
       </div>
     </section>
   );
@@ -459,7 +438,7 @@ export function MemberViewNotice(
 
 /** Show the declared data and let the person change the answer. */
 export function PageDataInspector({session}: {readonly session: PageDataSession}) {
-  const {answer, asking, error, load, pending, reopened, runtime} = session;
+  const {answer, asking, error, load, pending, runtime} = session;
   const [loadError, setLoadError] = useState<Error | null>(null);
   const [detailed, setDetailed] = useState(false);
 
@@ -513,7 +492,7 @@ export function PageDataInspector({session}: {readonly session: PageDataSession}
           {t("Give the page my email address")}
         </label>
       ) : null}
-      {error === null || asking || reopened ? null : (
+      {error === null || asking ? null : (
         <p className="as-inspector-error" role="alert">{errorText(error)}</p>
       )}
       {!detailed || consent === "not_required" ? null : (

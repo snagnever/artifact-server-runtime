@@ -72,6 +72,15 @@ export interface MoveArtifact {
   readonly projectId: string;
 }
 
+/** Values used to change the name of one artifact. */
+export interface RenameArtifact {
+  readonly artifactId: string;
+  readonly name: string;
+  readonly projectId: string;
+  /** The name that a search compares, without its differences of case. */
+  readonly searchName: string;
+}
+
 /** Values used to choose the icon of one artifact. */
 export interface SetArtifactIcon {
   readonly artifactId: string;
@@ -122,6 +131,7 @@ export interface ArtifactLibraryRepository
   ): Promise<readonly ListedFolder[]>;
   /** False if the project has no such folder. */
   moveArtifact(command: MoveArtifact): Promise<boolean>;
+  renameArtifact(command: RenameArtifact): Promise<void>;
   renameFolder(command: RenameFolder): Promise<FolderNameOutcome>;
   setIcon(command: SetArtifactIcon): Promise<void>;
   /** False if the person has the maximum number of pins. */

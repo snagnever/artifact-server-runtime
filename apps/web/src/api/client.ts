@@ -1392,6 +1392,12 @@ export const api = {
     placementSchema,
     `/api/v1/artifacts/${encodeURIComponent(artifactId)}/library?${projectQuery(projectId)}`,
   ),
+  /** Change the name of one artifact, and answer the stored name. */
+  renameArtifact: (projectId: string, artifactId: string, name: string) => request(
+    z.object({artifactId: z.string(), name: z.string()}),
+    `/api/v1/artifacts/${encodeURIComponent(artifactId)}/name?${projectQuery(projectId)}`,
+    {body: JSON.stringify({name}), headers: mutationHeaders(), method: "PUT"},
+  ).then((renamed) => renamed.name),
   setFolder: (projectId: string, artifactId: string, folderId: string | null) => request(
     placementSchema,
     `/api/v1/artifacts/${encodeURIComponent(artifactId)}/folder?${projectQuery(projectId)}`,

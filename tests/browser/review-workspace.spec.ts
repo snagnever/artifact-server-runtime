@@ -22,6 +22,9 @@ test("CMT-015-B CMT-015-F CMT-021-B PUB-013-B: touch links leave every viewer ac
       content,
       idempotencyKey: "workspace-touch-review",
     });
+    await createThreadOverApi(fixture, {
+      artifactId: body.artifact.id, body: "Add a map.", idempotencyKey: crypto.randomUUID(), versionId: body.version.id,
+    });
     await page.goto(body.links.review);
     const bar = page.getByRole("toolbar", {name: "Artifact viewer controls"});
     await expect(bar.getByRole("button", {name: "Add comment"})).toBeVisible();
@@ -30,7 +33,7 @@ test("CMT-015-B CMT-015-F CMT-021-B PUB-013-B: touch links leave every viewer ac
     const checkWidth = async (width: number): Promise<void> => {
       await page.setViewportSize({height: 844, width});
       const targets = bar.getByRole("button");
-      await expect(targets).toHaveCount(4);
+      await expect(targets).toHaveCount(5);
       await Promise.all((await targets.all()).map(async (target) => {
         await expect(target).toBeInViewport({ratio: 1});
         // Read the browser's own dimensions. Subtracting rounded screen
@@ -47,7 +50,7 @@ test("CMT-015-B CMT-015-F CMT-021-B PUB-013-B: touch links leave every viewer ac
       await expect(bar).toHaveCSS("height", "52px");
       // The mark takes 56 pixels, and a very narrow screen has no space for it.
       await expect(page.locator(".as-focus-controls__mark")).toBeVisible({visible: width >= 320});
-      expect((await bar.boundingBox())?.width).toBeLessThan(width >= 320 ? 260 : 220);
+      expect((await bar.boundingBox())?.width).toBeLessThan(width >= 320 ? 300 : 241);
     };
     await checkWidth(240);
     await checkWidth(320);
@@ -250,7 +253,7 @@ test("CMT-015-B: changes in panel visibility settle in one frame size and preser
     await expect(page.getByRole("tab", {name: "Details"})).toBeFocused();
     await page.keyboard.press("Home");
     await expect(page.getByRole("tab", {name: "Comments"})).toBeFocused();
-    await page.getByRole("heading", {name: /long release/u}).click();
+    await page.locator(".as-preview-panel").focus();
     const widths = await frame.evaluateHandle(async (element) => {
       const values: number[] = [];
       const observer = new ResizeObserver(([entry]) => {
