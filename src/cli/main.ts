@@ -20,6 +20,7 @@ import {
   parseDocumentLimits,
   parseLinkRoots,
   parseLinkedFilesMode,
+  refuseWorkspaceService,
 } from "../lifecycle/runtime-configuration.js";
 import {loadNodeGitHistoryConfiguration} from
   "../git-history/node-git-history-configuration.js";
@@ -28,6 +29,7 @@ import {defaultCompletedRequestLogSampleRate} from
 import {runCliEffect} from "./run-cli-effect.js";
 import {localOwnerBrowserAccess} from "../core/browser-access.js";
 import {configureLifecycleCommands} from "./lifecycle-commands.js";
+import {configureWorkspaceCommands} from "./workspace-commands.js";
 import {configureCliAuthCommands} from "./cli-auth-commands.js";
 import {configureDataCommands} from "./data-import-command.js";
 import {configureGeneratorCommands} from "./generator-commands.js";
@@ -90,6 +92,7 @@ configureGeneratorCommands(program, {
 configureOpenManagementCommand(program, defaultUserDataDirectory);
 configureDirectLocalStart(program);
 configureLifecycleCommands(program, {build: productBuild});
+configureWorkspaceCommands(program, productBuild.productVersion);
 configureMcpOnboardingCommands(program, {
   defaultDataDirectory: defaultUserDataDirectory,
   productVersion: packageMetadata.version,
@@ -117,6 +120,7 @@ function configureDirectLocalStart(programToConfigure: Command): void {
     )
     .addOption(new Option("--managed").hideHelp().default(false))
     .action(async (options: StartOptions) => {
+      await runCliEffect(refuseWorkspaceService(process.env));
       const port = parsePort(options.port, options.managed);
       const dataDirectory = path.resolve(options.data);
       const apiToken = await loadOrCreateLocalCredential(

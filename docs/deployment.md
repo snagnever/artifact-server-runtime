@@ -13,6 +13,8 @@ Artifact Server supports local, single-server, Kubernetes, and managed-cloud dep
 | AWS | ECS, RDS, and S3 | [AWS Pulumi](../deploy/pulumi/aws/README.md) |
 | Google Cloud | Cloud Run, Cloud SQL, and Cloud Storage | [Google Cloud Pulumi](../deploy/pulumi/gcp/README.md) |
 
+One process can also serve many separate customers from one PostgreSQL database. See [Operate the workspace service](./workspace-service.md).
+
 ## Configure the shared boundaries
 
 Each remote deployment needs these boundaries:
