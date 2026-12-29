@@ -172,16 +172,16 @@ test("DIF-001-B DIF-001-F DIF-004-B: comparison recovers in place, changes direc
     });
     await localLogin(fixture);
     await openInWorkspace(page, currentReviewLink(second.body));
-    await page.getByRole("tab", {name: "History"}).click();
+    await page.getByRole("tab", {name: "Details"}).click();
     const endpoint = "**/api/v1/artifacts/*/comparisons?*";
     await page.route(endpoint, (route) => route.fulfill({
       json: {error: {code: "TEMPORARILY_UNAVAILABLE", message: "Comparison interrupted."}},
       status: 503,
     }), {times: 1});
-    await openAdvanced(page.getByRole("tabpanel", {name: "History"}));
+    await openAdvanced(page.getByRole("tabpanel", {name: "Details"}));
     const compare = page.getByRole("button", {exact: true, name: "Compare"});
     await compare.click();
-    const panel = page.getByRole("tabpanel", {name: "History"});
+    const panel = page.getByRole("tabpanel", {name: "Details"});
     await expect(panel.getByRole("alert")).toContainText("Comparison interrupted.");
     const from = panel.getByRole("combobox", {name: "From"});
     const to = panel.getByRole("combobox", {name: "To"});
@@ -192,7 +192,7 @@ test("DIF-001-B DIF-001-F DIF-004-B: comparison recovers in place, changes direc
     const preview = page.frameLocator(".as-artifact-frame").frameLocator("iframe");
     await expect(preview.getByText("Survey results")).toBeVisible();
     await page.getByRole("tab", {name: "Details"}).click();
-    await page.getByRole("tab", {name: "History"}).click();
+    await page.getByRole("tab", {name: "Details"}).click();
     await panel.getByRole("button", {name: /Added.*after.html/u}).click();
     await expect(preview.getByText("New survey")).toBeVisible();
     await from.selectOption(second.body.version.id);
@@ -245,7 +245,7 @@ test("CMT-015-B: changes in panel visibility settle in one frame size and preser
     await expect(frame).toHaveCSS("width", "668px");
     await page.setViewportSize({height: 900, width: 1440});
     await expect(frame).toHaveCSS("width", "796px");
-    const history = page.getByRole("tab", {name: "History"});
+    const history = page.getByRole("tab", {name: "Details"});
     await history.focus();
     await page.keyboard.press("ArrowRight");
     await expect(page.getByRole("tab", {name: "Details"})).toBeFocused();
@@ -279,10 +279,10 @@ test("CMT-015-B: changes in panel visibility settle in one frame size and preser
     await widths.evaluate((log) => log.observer.disconnect());
     await widths.dispose();
     await expect(input).toHaveValue("Preserve my edit");
-    const full = page.getByRole("button", {name: "Back to full screen"});
+    const full = page.getByRole("button", {name: "Full screen"});
     await page.getByRole("heading", {name: /long release/u}).hover();
     await full.hover();
-    await expect(page.getByRole("tooltip", {name: "Back to full screen (F)"})).toBeVisible();
+    await expect(page.getByRole("tooltip", {name: "Full screen (F)"})).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("tooltip")).toBeHidden();
     await page.emulateMedia({reducedMotion: "reduce"});
@@ -292,9 +292,9 @@ test("CMT-015-B: changes in panel visibility settle in one frame size and preser
     await expect(page.getByRole("button", {exact: true, name: "More"})).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(full).toBeFocused();
-    await expect(page.getByRole("tooltip", {name: "Back to full screen (F)"})).toBeVisible();
+    await expect(page.getByRole("tooltip", {name: "Full screen (F)"})).toBeVisible();
     await page.keyboard.press("Tab");
-    await expect(page.getByRole("tooltip", {name: "Back to full screen (F)"})).toBeHidden();
+    await expect(page.getByRole("tooltip", {name: "Full screen (F)"})).toBeHidden();
   } finally {
     await stopBrowserFixture(fixture);
   }

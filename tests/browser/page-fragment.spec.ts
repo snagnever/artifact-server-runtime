@@ -119,7 +119,7 @@ test.describe("The name of a view in the address", () => {
     await chooseInMore(page, "All artifacts");
     await expect(tab).toHaveText("costs");
     expect(fragmentOf(page)).toBe("#costs");
-    await page.getByRole("tab", {name: /^Files/u}).click();
+    await page.getByRole("tab", {name: "Details"}).click();
     await page.locator(".as-file-list button").filter({hasText: "other.html"}).click();
     await expect(tab).toHaveText("other ");
     expect(fragmentOf(page)).toBe("");

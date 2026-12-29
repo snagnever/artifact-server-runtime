@@ -90,26 +90,24 @@ the controls for that work, and keeps the technical items one step away on the
 same screen:
 
 - **Details** shows the owner, the creation time, who can open the artifact, the
-  folder and the pin, the statistics, the data and permissions of the page, a
-  linked source, page errors when there are some, and the deletion. **Advanced** holds the entry file,
-  the routing, the default mode, the tags, **View as member**, and the
+  versions under **History**, the files under **Files**, the folder and the pin, the
+  statistics, the permissions of the page, a linked source, page errors when there are
+  some, and the deletion. **Advanced** holds the comparison of versions, the activity,
+  the entry file, the routing, the default mode, the tags, **View as member**, and the
   identifiers.
-- **History** shows the versions. **Advanced** holds the comparison and the
-  activity.
 - The catalog filter shows the sort order, the folder, and the pinned artifacts.
   **Advanced** holds the comment filter and the tag filter. It opens by itself
   while one of these filters is active.
 
 **Advanced** is closed at first. The browser stores the last choice, and the
-choice applies to these three screens. A browser that refuses storage keeps
+choice applies to these two screens. A browser that refuses storage keeps
 **Advanced** usable. **Advanced** in Share has its own state and starts closed.
 
 Review does not show the same control twice in one view. The preview has no
 footer: a **More** menu in the header holds the download, the files, the artifact
 without the bar, and the reload of comments. The keys J and K go to the next and
-the previous artifact. The version number is in the header only for a past
-version. The **Files** tab and **View files** are absent when a version has one
-file and that file is open.
+the previous artifact. The version number in the header opens **History**. **Files**
+and **View files** are absent when a version has one file and that file is open.
 
 These items never move into **Advanced**: who can open an artifact, a permission
 that a page asks for, the notice about a different version, and the deletion.
@@ -231,14 +229,14 @@ The reasons are in [decision 0055](./decisions/0055-short-motion-in-review.md).
 
 #### The mark on the bar
 
-In full screen, the mark of the product is on the bar. It is larger than the bar and
-passes over the top edge. A click on it leads to all artifacts. In the window of an
+In full screen, the mark of the product is the first control of the bar. A click on it
+leads to all artifacts. In the window of an
 installed artifact, the mark is only a picture, because that window does not lead to
 the list.
 
 The mark has a longer motion than the rest of Review:
 
-- The first time that the bar appears after a load, the mark falls closed on the edge,
+- The first time that the bar appears after a load, the mark falls closed on the bar,
   opens like a book, and the bar opens from the mark. This entry ends in less than
   1 second. When the bar returns later, only the mark opens again.
 - When the **More** menu opens, the mark goes to the top edge of the menu in 440
@@ -278,11 +276,44 @@ a level in each place:
 | Public | Globe | Anyone with the link |
 
 Each new artifact starts as **Company**, so a row of the catalog without an icon has that
-level. The accessible name of each row, the header, **Share**, and **Details** always
-have the name of the level. In **Shared links**, an administrator closes a link, and the
+level. The accessible name of each row, the bar, the header, **Share**, and **Details**
+always have the name of the level. In **Shared links**, an administrator closes a link, and the
 artifact goes back to **Company**.
 
 The reasons are in [decision 0058](./decisions/0058-the-look-of-review.md).
+
+### The layout of Review
+
+Review has three screens:
+
+1. **The library** fills the window when no artifact is open. Each artifact has one row,
+   with its picture, its name in large letters, and its date. The picture is the first
+   letter of the name on a color that the ID selects, as in the icon of an installed
+   artifact. From a width of 1,000 pixels, the page of the artifact under the pointer or
+   the focus shows beside the list. That page takes no input, and it gets no data and no
+   permission. The library opens no artifact by itself.
+2. **The page** fills the window when a person opens an artifact. The bar has the mark,
+   the name, the icon of the level, the comments, **Share**, **Details**, and **More**. It
+   is 46 pixels high, and it is the only thing over the page.
+3. **The frame** has the list on the left, the page in the center, and one panel on the
+   right. The comments and **Details** of the bar open it. On a screen of 1,180 pixels or
+   less, and in the window of an installed artifact, the comments open over the page.
+
+In the frame, a person can drag the edge of the list and of the panel, and can hide each
+of them. **Full screen** returns to the page.
+
+The panel has three tabs in this order:
+
+| Tab | Content |
+| --- | --- |
+| **Comments** | The discussion of the version |
+| **Data** | The shared documents of the page. The tab is absent when the page keeps none, and for a person who cannot read them. |
+| **Details** | The artifact, and under it **History** and **Files** |
+
+The version number in the header and **Version history** in **More** go directly to
+**History**. **View files** goes directly to **Files**.
+
+The reasons are in [decision 0059](./decisions/0059-the-page-fills-the-window.md).
 
 ### Browser tab title
 

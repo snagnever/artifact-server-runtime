@@ -48,7 +48,7 @@ test("CMT-015-B CMT-015-F: shortcut preferences persist, fields keep their keys 
     await page.keyboard.type(keys);
     await expect(help).toHaveCount(0);
     await expect(page.getByRole("button", {name: "Add a comment"})).not.toHaveAttribute("aria-keyshortcuts", "C");
-    await expect(page.getByRole("tab", {name: "History"})).toBeVisible();
+    await expect(page.getByRole("tab", {name: "Details"})).toBeVisible();
     await expect(preview).toBeFocused();
     await expect(page).toHaveURL(url);
     // With the keys off, Help in Settings is the way to turn them on again.

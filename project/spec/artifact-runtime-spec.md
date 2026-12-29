@@ -191,7 +191,7 @@ The routes ignore each credential, so a signed-in person gets the same answers. 
 
 ### Stored data in Review
 
-Review shows the shared documents to the owner and the administrators in **Details**, under **Page data**. These routes serve the table:
+Review shows the shared documents to the owner and the administrators in the **Data** tab. The tab is absent when the page keeps none. These routes serve the table:
 
 | Route | Use |
 | --- | --- |

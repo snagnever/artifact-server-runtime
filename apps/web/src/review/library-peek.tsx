@@ -1,4 +1,4 @@
-import {useEffect, useState} from "react";
+import {useEffect, useRef, useState} from "react";
 
 import {api, type ArtifactDetails, type ArtifactVersion} from "@/api/client";
 import {t} from "@/language/language";
@@ -13,7 +13,7 @@ import {
 import {documentBaseUrl, mediaTypeEssence} from "./review-preview.tsx";
 import {useReviewTheme} from "./review-theme.ts";
 
-/** How long the pointer stays on a row before its page loads. */
+/** How long a row stays chosen or in view before its page loads. */
 const restMilliseconds = 180;
 
 type Peek =
@@ -56,19 +56,11 @@ async function readPeek(projectId: string, {version, manifest}: ArtifactVersion)
   };
 }
 
-/**
- * Show the start of the page of one artifact beside the list. The page gets no
- * connection to its data, so it asks nothing and counts no opening.
- */
-export function LibraryPeek({artifact, onOpen, projectId}: {
-  readonly artifact: ArtifactDetails["artifact"];
-  readonly onOpen: () => void;
-  readonly projectId: string;
-}) {
-  const theme = useReviewTheme();
-  const {currentVersionId, id} = artifact;
+/** Read the page of an artifact after a delay. Null until the page is ready. */
+function usePeek({currentVersionId, id, projectId}: ArtifactDetails["artifact"], wanted: boolean): Peek | null {
   const [peek, setPeek] = useState<Peek | null>(null);
   useEffect(() => {
+    if (!wanted) return undefined;
     let current = true;
     const timer = window.setTimeout(() => {
       void (async () => {
@@ -85,20 +77,41 @@ export function LibraryPeek({artifact, onOpen, projectId}: {
       current = false;
       window.clearTimeout(timer);
     };
-  }, [currentVersionId, id, projectId]);
+  }, [currentVersionId, id, projectId, wanted]);
+  return peek;
+}
 
+function PeekedPage({artifact, peek}: {
+  readonly artifact: ArtifactDetails["artifact"];
+  readonly peek: Peek;
+}) {
+  const theme = useReviewTheme();
+  if (peek.kind === "none") return <ArtifactPicture artifact={artifact} />;
+  if (peek.kind === "image") return <img alt="" src={peek.source} />;
+  return (
+    <ReviewDocumentFrame
+      bindings={{...pictureBindings, isLight: !theme.dark, pageTheme: theme.choice}}
+      key={peek.versionId}
+      previewDocument={peek.document}
+      title={t("Preview of {name}", {name: artifact.name})}
+    />
+  );
+}
+
+/**
+ * Show the start of the page of one artifact beside the list. The page gets no
+ * connection to its data, so it asks nothing and counts no opening.
+ */
+export function LibraryPeek({artifact, onOpen}: {
+  readonly artifact: ArtifactDetails["artifact"];
+  readonly onOpen: () => void;
+}) {
   // The former page stays until the next one is ready, so the area does not flash.
+  const peek = usePeek(artifact, true);
   return (
     <div className="as-home__peek">
       <div className="as-home__page" inert>
-        {peek === null ? null : peek.kind === "page" ? (
-          <ReviewDocumentFrame
-            bindings={{...pictureBindings, isLight: !theme.dark, pageTheme: theme.choice}}
-            key={peek.versionId}
-            previewDocument={peek.document}
-            title={t("Preview of {name}", {name: artifact.name})}
-          />
-        ) : peek.kind === "image" ? <img alt="" src={peek.source} /> : <ArtifactPicture artifact={artifact} />}
+        {peek === null ? null : <PeekedPage artifact={artifact} peek={peek} />}
       </div>
       {/* The row of the list does the same for the keyboard. */}
       <button
@@ -109,5 +122,30 @@ export function LibraryPeek({artifact, onOpen, projectId}: {
         type="button"
       />
     </div>
+  );
+}
+
+/**
+ * The page of an artifact as a small picture in its row. The server creates no
+ * pictures, so the page loads when the row comes into view.
+ */
+export function ArtifactThumbnail({artifact}: {readonly artifact: ArtifactDetails["artifact"]}) {
+  const place = useRef<HTMLSpanElement>(null);
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    if (place.current === null) return undefined;
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some(({isIntersecting}) => isIntersecting)) return;
+      setSeen(true);
+      observer.disconnect();
+    });
+    observer.observe(place.current);
+    return () => observer.disconnect();
+  }, []);
+  const peek = usePeek(artifact, seen);
+  return (
+    <span aria-hidden="true" className="as-thumbnail" data-kind={peek?.kind} inert ref={place}>
+      {peek === null ? null : <PeekedPage artifact={artifact} peek={peek} />}
+    </span>
   );
 }

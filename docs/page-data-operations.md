@@ -20,8 +20,8 @@ Review asks each person before a page uses the data. A page receives a random vi
 
 The owner and the administrators can use the shared documents in Review:
 
-1. Open the artifact, and open **Details**.
-2. Under **Page data**, select **See data**. The section appears only if the page keeps shared documents.
+1. Open the artifact, select **Details** in the bar, and open the **Data** tab. The tab appears only if the page keeps shared documents. It shows the first documents of each list.
+2. Select **See data** for the complete table.
 3. Select a list if the page has more than one.
 
 | Goal | Action |

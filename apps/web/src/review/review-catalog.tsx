@@ -9,6 +9,8 @@ import {accessSettingLabel, errorText, formatTimestamp} from "@/lib/presentation
 import {AdvancedSection} from "./advanced-section.tsx";
 import {ArtifactPicture} from "./artifact-picture.tsx";
 import {formatDay, groupByPeriod} from "./catalog-periods.ts";
+import {ArtifactThumbnail} from "./library-peek.tsx";
+import {type ListPicture, ListPictureChoice, useListPicture} from "./list-picture-choice.tsx";
 import {AccessIcon} from "./review-icons.tsx";
 import {CatalogLibraryFilters} from "./review-library.tsx";
 import type {ArtifactCatalog} from "./use-artifact-catalog.ts";
@@ -31,6 +33,7 @@ export function CatalogBrowser({
   const {items, query, searchInput, setQuery, constrained, loading, nextCursor, error, scrollTop} = catalog;
   const openOutside = !constrained && details !== null && !items.some(({artifact}) => artifact.id === details.artifact.id);
   const list = useRef<HTMLDivElement>(null);
+  const [picture, setPicture] = useListPicture();
   const nextFocus = useRef<number | null>(null);
   const pagination = useRef<HTMLButtonElement>(null);
   const periodId = useId();
@@ -66,6 +69,7 @@ export function CatalogBrowser({
       large={layout === "library"}
       onClick={() => onSelect(artifact.id, artifact.currentVersionId)}
       onPoint={() => onPoint?.(artifact.id)}
+      picture={picture}
       pinned={pinned}
       selected={artifact.id === selectedArtifactId}
     />
@@ -100,6 +104,7 @@ export function CatalogBrowser({
             )}
           </div>
           <CatalogFilters catalog={catalog} />
+          <ListPictureChoice onChoose={setPicture} picture={picture} />
           {layout === "library" ? actions : null}
         </div>
         <ActiveCriteria catalog={catalog} />
@@ -119,6 +124,7 @@ export function CatalogBrowser({
                 commentCount={null}
                 dated
                 onClick={onReveal}
+                picture={picture}
                 selected
               />
             </>
@@ -229,7 +235,7 @@ function ActiveCriteria({catalog}: {readonly catalog: ArtifactCatalog}) {
 }
 
 function CatalogRow({
-  artifact, commentCount, dated, description = null, large = false, onClick, onPoint, pinned = false, selected,
+  artifact, commentCount, dated, description = null, large = false, onClick, onPoint, picture, pinned = false, selected,
 }: {
   readonly artifact: ArtifactDetails["artifact"];
   readonly commentCount: number | null;
@@ -240,6 +246,7 @@ function CatalogRow({
   readonly large?: boolean;
   readonly onClick: () => void;
   readonly onPoint?: () => void;
+  readonly picture: ListPicture;
   readonly pinned?: boolean;
   readonly selected: boolean;
 }) {
@@ -262,7 +269,7 @@ function CatalogRow({
       title={[artifact.name, description, `${access} · ${created}`, commentCount === 0 ? null : discussionLabel].filter((line) => line !== null).join("\n")}
       type="button"
     >
-      <ArtifactPicture artifact={artifact} />
+      {picture === "icon" ? <ArtifactPicture artifact={artifact} /> : <ArtifactThumbnail artifact={artifact} />}
       <strong>{artifact.name}</strong>
       {pinned ? (
         <span className="as-catalog-pin">

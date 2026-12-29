@@ -305,30 +305,32 @@ Comments and version navigation open deliberately, dock beside the artifact on
 wide screens, and overlay it on narrow screens. Focus mode removes both the bar
 and side surfaces and shows three controls: **Comment** with the number of open
 comments, **Share**, and **More**. The **More** menu has the way back to the
-catalog, **All artifacts**. One icon repeats the choice of the theme from that
-menu. A person can hide the controls in the menu. One visible button then shows
+catalog, **All artifacts**, and the choice of the theme. A person can hide the controls in the menu. One visible button then shows
 them again.
 On a screen of 68 rem or less the controls show only their icons, in one row that
-covers a small part of the page, and the theme is only in the menu. The controls
+covers a small part of the page. The controls
 leave while the person scrolls the page forward, and the same button takes their
 place. They return when the person scrolls back, reaches the start of the page, or
 selects the button. They stay for two seconds after the button, while the person
 comments, and while a menu of the controls is open. The page reports only the
 direction of its scroll, and a page cannot hide the button.
+The bar also has the name of the artifact, the icon of its level of access, and
+**Details**. On a screen wider than 1,180 pixels, the comments and **Details** leave
+focus mode and open the inspector beside the page.
 Outside focus mode, while the inspector is closed, the button that opens it shows
 the number of open comments of the version, the same number as the **Comments**
 tab. Without an open comment, or while the page hides the **Comments** tab, the
 button shows no number. The button that closes the inspector shows no number,
 because the tab is next to it.
-Two buttons outside focus mode open it: the close icon of the header, **Back to
-full screen**, and **Full screen** in the corner of the artifact. The state is URL-backed as `view=focus`. The link of an
+**Full screen** in the header opens focus mode again. The state is URL-backed as `view=focus`. The link of an
 artifact opens the current version directly in this
 mode, so refresh, browser history, team sign-in, and shared review handoffs
 preserve the same artifact and commenting surface. A link that also names a
 version preserves that version.
-A selection in the catalog opens the current version in the center. The catalog,
-the header, and the inspector stay in their state. On a phone the catalog covers
-the page, so a selection there opens focus mode. In both cases Back returns to
+A selection in the library opens the current version in focus mode. A selection in
+the catalog beside the page opens it in the center, and the catalog, the header, and
+the inspector stay in their state. On a phone the catalog covers the page, so a
+selection there opens focus mode. In both cases Back returns to
 the view before the selection.
 The first shell slice adds no product-specific keyboard shortcuts; normal
 browser focus and button semantics remain intact.

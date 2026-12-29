@@ -7,7 +7,7 @@ import {LibraryPeek} from "./library-peek.tsx";
 import {useWideLibrary} from "./use-wide-library.ts";
 
 /** The start of Review: each artifact in large letters, and the page of one of them beside the list. */
-export function ReviewLibraryScreen({actions, brand, catalog, lastOpenedId, onOpen, projectId, screenRef}: {
+export function ReviewLibraryScreen({actions, brand, catalog, lastOpenedId, onOpen, screenRef}: {
   readonly actions: ReactNode;
   /** The mark, and the name of the product or the choice of the project. */
   readonly brand: ReactNode;
@@ -15,7 +15,6 @@ export function ReviewLibraryScreen({actions, brand, catalog, lastOpenedId, onOp
   /** The artifact that the person came back from. */
   readonly lastOpenedId: string | null;
   readonly onOpen: (id: string, version: string) => void;
-  readonly projectId: string;
   readonly screenRef: RefObject<HTMLElement | null>;
 }) {
   const [pointedId, setPointedId] = useState(lastOpenedId);
@@ -40,7 +39,6 @@ export function ReviewLibraryScreen({actions, brand, catalog, lastOpenedId, onOp
         <LibraryPeek
           artifact={shown.artifact}
           onOpen={() => onOpen(shown.artifact.id, shown.artifact.currentVersionId)}
-          projectId={projectId}
         />
       ) : null}
     </main>

@@ -97,7 +97,7 @@ test.describe("The bar of the full-screen view", () => {
 
   test("CMT-015-B: the close icon of Review and the button on the page both go back to full screen", async () => {
     const {page} = fixture;
-    const back = page.getByRole("button", {name: "Back to full screen"});
+    const back = page.getByRole("button", {name: "Full screen"});
     const corner = page.locator(".as-preview-panel__body").getByRole("button", {exact: true, name: "Full screen"});
     for (const button of [back, corner]) {
       // eslint-disable-next-line no-await-in-loop

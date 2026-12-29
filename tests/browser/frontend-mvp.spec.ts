@@ -1050,7 +1050,7 @@ test.describe("Artifact Server frontend MVP", () => {
       await fixture.page.getByRole("tab", {name: "Details"}).click();
       const headerActions = fixture.page.locator(".as-preview-header__actions");
       const headerShare = headerActions.getByRole("button", {exact: true, name: "Share"});
-      const fullScreen = headerActions.getByRole("button", {name: "Back to full screen"});
+      const fullScreen = headerActions.getByRole("button", {name: "Full screen"});
       await expect(headerShare).toBeVisible();
       // The header re-renders while the preview settles, so a one-shot pair
       // of boundingBox reads can straddle a detach; poll until both boxes
@@ -1364,14 +1364,14 @@ test.describe("Artifact Server frontend MVP", () => {
       await fixture.page.getByRole("button", {name: "Save tags"}).click();
       await expect(fixture.page.getByText("approved", {exact: true})).toBeVisible();
 
-      await fixture.page.getByRole("tab", {name: "History"}).click();
+      await fixture.page.getByRole("tab", {name: "Details"}).click();
       await fixture.page.getByRole("button", {name: "Compare"}).click();
       await expect(fixture.page.getByRole("heading", {name: "Changed files"})).toBeVisible();
       await expect(
-        fixture.page.getByRole("tabpanel", {name: "History"}).getByText("payload.txt", {exact: true}),
+        fixture.page.getByRole("tabpanel", {name: "Details"}).getByText("payload.txt", {exact: true}),
       ).toBeVisible();
 
-      await fixture.page.getByRole("tab", {name: "History"}).click();
+      await fixture.page.getByRole("tab", {name: "Details"}).click();
       await fixture.page.getByRole("button", {name: "Use this version"}).click();
       await fixture.page.getByRole("button", {name: "Use this version", exact: true}).last().click();
       await expect(fixture.page.getByText("current", {exact: true})).toBeVisible();
@@ -1386,7 +1386,7 @@ test.describe("Artifact Server frontend MVP", () => {
         status: 503,
       }), {times: 1});
       await fixture.page.getByRole("button", {name: "Load more"}).click();
-      await expect(fixture.page.getByRole("tabpanel", {name: "History"})
+      await expect(fixture.page.getByRole("tabpanel", {name: "Details"})
         .getByRole("alert")).toContainText("Activity unavailable");
       await expect(fixture.page.locator(".as-activity-list > li")).toHaveCount(50);
       await fixture.page.getByRole("button", {name: "Retry activity"}).click();

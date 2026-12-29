@@ -50,7 +50,7 @@ test("ADM-009-B: technical items wait in one stored Advanced section, controls w
     // The browser keeps the choice for each screen.
     await page.reload();
     await page.getByRole("tab", {name: /History/u}).click();
-    const history = page.getByRole("tabpanel", {name: "History"});
+    const history = page.getByRole("tabpanel", {name: "Details"});
     await expect(history.getByRole("heading", {name: "Artifact activity"})).toBeVisible();
     await rail.getByRole("button", {name: /Filter artifacts/u}).click();
     const filters = page.getByRole("dialog", {name: "Filter artifacts"});

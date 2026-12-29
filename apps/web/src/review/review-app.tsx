@@ -10,6 +10,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import {
+  DatabaseIcon,
   ExternalLinkIcon,
   EyeOffIcon,
   FileTextIcon,
@@ -28,7 +29,7 @@ import {
   ShieldCheckIcon,
   XIcon,
 } from "lucide-react";
-import {Icon} from "@/components/icon";
+import {Icon, type IconDrawing} from "@/components/icon";
 
 import {setDraftPrincipal} from "@/components/comments/comment-drafts";
 import {useCommentPoll} from "@/components/comments/comment-poll";
@@ -42,9 +43,9 @@ import {
   type ReviewMode,
   type Session,
 } from "@/api/client";
-import {currentLocale, plural, type PlainMessage, t} from "@/language/language";
+import {plural, type PlainMessage, t} from "@/language/language";
 import {useLanguage} from "@/language/use-language";
-import {errorText, formatTimestamp} from "@/lib/presentation";
+import {errorText} from "@/lib/presentation";
 import {scrollReader} from "@/review-frame/page-scroll";
 import {fragmentSchema} from "@/review-frame/protocol";
 import {CatalogBrowser, InlineState} from "./review-catalog.tsx";
@@ -517,7 +518,7 @@ function ArtifactReview({
     storageKey: "artifact-review-catalog-width",
   });
   const inspectorResize = useReviewResizablePanel({
-    defaultWidth: wide ? 352 : 340,
+    defaultWidth: 320,
     maxWidth: inspectorMaximumWidth,
     minWidth: inspectorMinimumWidth,
     onClick: () => closeInspector(),
@@ -1607,6 +1608,7 @@ function ArtifactReview({
     </a>
   );
   const isCurrent = selectedVersionId === currentVersionId;
+  const otherFile = activePath !== null && selectedVersion !== null && activePath !== selectedVersion.manifest.entryPath;
   const library = (
     <ReviewLibraryScreen
       actions={settingsLink}
@@ -1615,7 +1617,6 @@ function ArtifactReview({
       key={projectId}
       lastOpenedId={lastOpenedId.current}
       onOpen={openArtifact}
-      projectId={projectId}
       screenRef={libraryRef}
     />
   );
@@ -1882,35 +1883,27 @@ function ArtifactReview({
                 </IconButton>
               ) : null}
               <div className="as-preview-header__text">
-                <h1 title={details?.artifact.name}>{details?.artifact.name ?? selectedItem?.artifact.name ?? "Artifact Lib"}</h1>
-                {selectedVersion !== null && details !== null ? (
+                <div className="as-preview-header__name">
+                  <h1 title={details?.artifact.name}>{details?.artifact.name ?? selectedItem?.artifact.name ?? "Artifact Lib"}</h1>
+                  {details === null ? null : <AccessMark access={details.artifact.accessSetting} />}
+                </div>
+                {/* The current version needs no words. Another version or file does. */}
+                {selectedVersion === null || (isCurrent && !otherFile) ? null : (
                   <div className="as-preview-header__facts">
-                    <AccessMark access={details.artifact.accessSetting} />
-                    <button
-                      aria-label={isCurrent
-                        ? undefined
-                        : t("View history for v{number}, past version", {number: selectedVersion.version.number})}
-                      className="as-version-switch"
-                      data-past={!isCurrent}
-                      onClick={viewHistory}
-                      title={t("Version history")}
-                      type="button"
-                    >
-                      {t("Version {number}", {number: selectedVersion.version.number})}
-                      {isCurrent ? null : <span>{t("Past")}</span>}
-                    </button>
-                    <time
-                      dateTime={selectedVersion.version.createdAt}
-                      title={formatTimestamp(selectedVersion.version.createdAt)}
-                    >
-                      {new Date(selectedVersion.version.createdAt)
-                        .toLocaleDateString(currentLocale(), {day: "numeric", month: "short"})}
-                    </time>
-                    {activePath === null || activePath === selectedVersion.manifest.entryPath ? null : (
-                      <span className="as-preview-file" title={activePath}>{activePath}</span>
+                    {isCurrent ? null : (
+                      <button
+                        aria-label={t("View history for v{number}, past version", {number: selectedVersion.version.number})}
+                        className="as-version-switch"
+                        onClick={viewHistory}
+                        type="button"
+                      >
+                        {t("Version {number}", {number: selectedVersion.version.number})}
+                        <span>{t("Past")}</span>
+                      </button>
                     )}
+                    {otherFile ? <span className="as-preview-file" title={activePath}>{activePath}</span> : null}
                   </div>
-                ) : null}
+                )}
               </div>
             </div>
             <div className="as-preview-header__actions">
@@ -2080,12 +2073,12 @@ function ArtifactReview({
             <header className="as-pane-header as-inspector__header">
               <div aria-label={t("Artifact inspector")} className="as-tabs" role="tablist">
                 {commentsHidden && inspectorTab !== "comments" ? null : (
-                  <InspectorTabButton active={inspectorTab === "comments"} count={openCommentCount} label={t("Comments")} onClick={() => setInspectorTab("comments")} tab="comments" />
+                  <InspectorTabButton active={inspectorTab === "comments"} count={openCommentCount} icon={MessageSquareIcon} label={t("Comments")} onClick={() => setInspectorTab("comments")} tab="comments" />
                 )}
                 {hasData ? (
-                  <InspectorTabButton active={inspectorTab === "data"} label={t("Data")} onClick={() => setInspectorTab("data")} tab="data" />
+                  <InspectorTabButton active={inspectorTab === "data"} icon={DatabaseIcon} label={t("Data")} onClick={() => setInspectorTab("data")} tab="data" />
                 ) : null}
-                <InspectorTabButton active={inspectorTab === "details"} label={t("Details")} onClick={() => setInspectorTab("details")} tab="details" />
+                <InspectorTabButton active={inspectorTab === "details"} icon={InfoIcon} label={t("Details")} onClick={() => setInspectorTab("details")} tab="details" />
               </div>
               <IconButton
                 keyShortcuts="]"
@@ -2208,12 +2201,15 @@ function ArtifactReview({
 function InspectorTabButton({
   active,
   count,
+  icon,
   label,
   onClick,
   tab,
 }: {
   readonly active: boolean;
   readonly count?: number;
+  /** What a narrow panel shows in place of the name of a closed tab. */
+  readonly icon: IconDrawing;
   readonly label: string;
   readonly onClick: () => void;
   readonly tab: InspectorTab;
@@ -2244,7 +2240,8 @@ function InspectorTabButton({
       title={label}
       type="button"
     >
-      {label}
+      <Icon icon={icon} size={18} />
+      <span className="as-tab__name">{label}</span>
       {count === undefined || tab !== "comments" || count === 0
         ? null : <span>{count > 99 ? "99+" : count}</span>}
     </button>

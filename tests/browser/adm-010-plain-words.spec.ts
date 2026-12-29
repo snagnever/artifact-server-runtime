@@ -96,8 +96,8 @@ test.describe("ADM-010: words for a person who is not technical", () => {
     await page.getByRole("tab", {name: "Comments"}).click();
     await expect(page.getByRole("combobox", {name: "Comment filter"}).locator("option"))
       .toHaveText(["Open (0)", "All (0)", "Resolved (0)"]);
-    await page.getByRole("tab", {name: "History"}).click();
-    const history = page.getByRole("tabpanel", {name: "History"});
+    await page.getByRole("tab", {name: "Details"}).click();
+    const history = page.getByRole("tabpanel", {name: "Details"});
     await openAdvanced(history);
     const action = history.locator("summary").filter({hasText: "Published version"});
     await expect(action).toContainText("Local agent");
