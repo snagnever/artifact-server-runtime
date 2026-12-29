@@ -190,7 +190,7 @@ describe("mentions in comments", () => {
   const claim = async (actor: KeyActor, agentName: string) =>
     (await inbox(actor, {agentName, operation: "claim"})).claimed;
   const nudge = async (actor: KeyActor) =>
-    (await people.client.mcp(actor, "project_list", {})).texts.at(-1) ?? "";
+    (await people.client.mcpTexts(actor, "project_list", {})).at(-1) ?? "";
 
   test("CMT-024-B: a comment that mentions @claude waits, tells Claude on its next tool call, and reaches it with the text, the passage, and the thread, which stays open", async () => {
     expect(await nudge(ana.key)).not.toContain("mentions");
