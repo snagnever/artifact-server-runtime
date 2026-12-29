@@ -40,7 +40,8 @@ the subject of the page and not to its form:
 ```
 
 Use one of these names. With another name, the list shows the first letter of the
-artifact.
+artifact. If no name fits the subject, draw an icon: send a small SVG as `icon` to
+`artifact_publish_text`, `artifact_commit_upload`, or `artifact_set_icon`.
 
 `book-open`, `briefcase`, `bug`, `building`, `calculator`, `calendar`, `camera`, `car`,
 `chart-column`, `clock`, `cloud`, `code`, `cpu`, `database`, `dumbbell`, `file-text`,

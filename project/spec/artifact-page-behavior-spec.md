@@ -129,6 +129,35 @@ name. The agent that writes the page knows the subject, so the page declares the
   returns the icon.
 - `artifact_publish_text` and `artifact_guide` give the names to the agent.
 
+### An icon that an agent chooses
+
+An agent can also choose the icon of the artifact itself. This works for a Markdown document, for
+another file, and for an artifact from before the icons.
+
+- `artifact_publish_text` and `artifact_commit_upload` accept `icon`. `artifact_set_icon` changes it
+  later and creates no version.
+- The value is a name of the list, or an SVG that the agent draws. This icon goes before the icon of
+  the page.
+- The icon belongs to the artifact, so new versions and restores keep it. `artifact_set_icon` with
+  `icon: null` removes it, and the icon of the page counts again.
+- An SVG has at most 4,000 characters and `viewBox="0 0 24 24"`. It has only `circle`, `ellipse`,
+  `line`, `path`, `polygon`, `polyline`, and `rect`, with their geometry, `fill`, `fill-rule`,
+  `stroke`, and opacity. The only colors are `none` and `currentColor`.
+- The server refuses each other element, attribute, or value with `INVALID_INPUT`, and the message
+  names the problem. A refused publication stores nothing.
+- The server stores a short form that it writes from the values it read, not the text of the agent.
+  Review reads this form with the same check and builds the picture from the values. It never puts
+  the markup in the page.
+- Review sets the width of the lines and the color, so an icon has the look of the others in both
+  themes.
+- A person or a service principal that can change the tags of an artifact can also change its icon.
+  The change creates no action record.
+- `GET /api/v1/artifacts` returns `icon` as a name or as the short SVG. `artifact_list` returns
+  `drawing` in place of an SVG, because the text of each icon would make a list long.
+- An artifact from a template gets the icon that the page declares, and not the chosen one.
+
+[Decision 0061](./decisions/0061-an-agent-draws-an-icon.md) has the reasons.
+
 The icon of an installed window does not change: it is `app-icon.png` or the letter.
 [Decision 0060](./decisions/0060-the-icon-of-a-page.md) has the reasons.
 
@@ -178,3 +207,4 @@ The page guides tell an agent to give each page both themes and no theme button 
 | `RTM-033` | Give each agent the design system of the project. |
 | `RTM-035` | Use one choice of the theme for Review and for the page. |
 | `RTM-039` | Show the icon that a page declares in the lists. |
+| `RTM-040` | Let an agent choose or draw the icon of an artifact. |

@@ -223,6 +223,7 @@ describe("modern MCP HTTP", () => {
       "folder_delete",
       "artifact_set_folder",
       "artifact_set_pinned",
+      "artifact_set_icon",
       "file_upload",
       "file_list",
       "file_read",

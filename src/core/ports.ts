@@ -1,4 +1,5 @@
 import type {ArtifactIcon} from "./artifact-icon.js";
+import type {ArtifactPicture} from "./drawn-icon.js";
 import type {PrincipalKind} from "./identity.js";
 import type {PageQuestionRepository} from "./page-questions.js";
 import type {PageEvent, PresenceEntry, StoredPageEvent} from "./page-presence.js";
@@ -157,6 +158,8 @@ export interface CommitNewArtifact {
   readonly reviewMode?: ReviewMode;
   readonly accessSetting: AccessSetting;
   readonly artifactId: string;
+  /** The icon chosen for the artifact, which goes before the icon of its page. */
+  readonly chosenIcon?: ArtifactPicture | null;
   readonly contentToken: string;
   readonly createdAt: string;
   /** The description that the entry page declares, or null. */
@@ -179,6 +182,8 @@ export interface CommitNewArtifact {
 
 export interface CommitArtifactVersion {
   readonly artifactId: string;
+  /** A new icon for the artifact, which goes before the icon of its page. Null keeps the present one. */
+  readonly chosenIcon?: ArtifactPicture | null;
   readonly contentToken: string;
   readonly createdAt: string;
   /** The description that the entry page declares, or null. */

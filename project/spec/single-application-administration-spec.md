@@ -292,7 +292,7 @@ Review has three screens:
 
 1. **The library** fills the window when no artifact is open. Each artifact has one row,
    with its picture, its name in large letters, and its date. The picture is the
-   [icon that the page declares](./artifact-page-behavior-spec.md#the-icon-of-a-page), or
+   [icon that the agent chose or that the page declares](./artifact-page-behavior-spec.md#the-icon-of-a-page), or
    the first letter of the name, on a color that the ID selects. From a width of 1,000 pixels, the page of the artifact under the pointer or
    the focus shows beside the list. That page takes no input, and it gets no data and no
    permission. The library opens no artifact by itself.

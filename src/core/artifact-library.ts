@@ -1,6 +1,7 @@
 import type {ArtifactStatisticsRepository} from "./artifact-statistics.js";
 import type {ArtifactTemplateRepository} from "./artifact-template.js";
 import type {DesignSystemRepository} from "./design-system.js";
+import type {ArtifactPicture} from "./drawn-icon.js";
 import type {GeneratorRepository} from "./generator.js";
 import type {PageReportRepository} from "./page-report.js";
 import type {RestrictedArtifactScope} from "./ports.js";
@@ -71,6 +72,14 @@ export interface MoveArtifact {
   readonly projectId: string;
 }
 
+/** Values used to choose the icon of one artifact. */
+export interface SetArtifactIcon {
+  readonly artifactId: string;
+  /** Null removes the choice, so the icon of the page counts again. */
+  readonly icon: ArtifactPicture | null;
+  readonly projectId: string;
+}
+
 /** Values used to pin one artifact for one person, or to remove the pin. */
 export interface SetArtifactPin {
   readonly artifactId: string;
@@ -114,6 +123,7 @@ export interface ArtifactLibraryRepository
   /** False if the project has no such folder. */
   moveArtifact(command: MoveArtifact): Promise<boolean>;
   renameFolder(command: RenameFolder): Promise<FolderNameOutcome>;
+  setIcon(command: SetArtifactIcon): Promise<void>;
   /** False if the person has the maximum number of pins. */
   setPin(command: SetArtifactPin): Promise<boolean>;
 }

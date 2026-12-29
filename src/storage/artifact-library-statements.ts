@@ -5,6 +5,7 @@ import type {
 } from "../core/artifact-library.js";
 import {artifactActionKinds} from "../core/model.js";
 import {
+  chosenIconColumn,
   folderNameOutcome,
   folderRowSchema,
   listedFolderRowSchema,
@@ -260,6 +261,16 @@ export function createSqliteArtifactLibraryRepository(
         name,
         "not_found",
       );
+    },
+
+    setIcon: async ({artifactId, icon, projectId}) => {
+      await batch([statement(
+        `UPDATE artifacts SET chosen_icon = ?
+         WHERE id = ? AND project_id = ? AND deleted_at IS NULL`,
+        chosenIconColumn(icon),
+        artifactId,
+        projectId,
+      )]);
     },
 
     setPin: async ({

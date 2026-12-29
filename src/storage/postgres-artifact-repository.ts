@@ -115,7 +115,7 @@ import type {
   UpdateCommentReply,
   UpdateCommentThread,
 } from "../core/ports.js";
-import {artifactIcons} from "../core/artifact-icon.js";
+import {chosenIconColumn, iconColumnSchema} from "./artifact-library-row.js";
 import {principalKinds, type PrincipalKind} from "../core/identity.js";
 import type {
   ProjectGitHistoryProgress,
@@ -279,7 +279,7 @@ const artifactRowSchema = z.object({
 const artifactListRowSchema = artifactRowSchema.extend({
   commentCount: z.coerce.number().int().nonnegative(),
   description: z.string().nullable(),
-  icon: z.enum(artifactIcons).nullable().catch(null),
+  icon: iconColumnSchema,
   folderId: z.string().nullable(),
   pinned: z.boolean(),
   versionCount: z.coerce.number().int().positive(),
@@ -1358,13 +1358,13 @@ export class PostgresArtifactRepository implements
         yield* sql`INSERT INTO artifacts (
           installation_id, project_id, id, name, search_name, access_setting,
           restricted, review_mode, owner_principal_id, current_version_id,
-          created_at, deleted_at
+          created_at, deleted_at, chosen_icon
         ) VALUES (
           ${installationId}, ${command.projectId}, ${command.artifactId}, ${command.name},
           ${normalizeArtifactSearchText(command.name)}, ${stored.accessSetting},
           ${stored.restricted}, ${command.reviewMode ?? defaultReviewMode},
           ${command.principalId}, NULL,
-          ${command.createdAt}, NULL
+          ${command.createdAt}, NULL, ${chosenIconColumn(command.chosenIcon)}
         )`;
         yield* this.#replaceTags(command.artifactId, command.tags);
         yield* this.#insertVersion(
@@ -1492,7 +1492,8 @@ export class PostgresArtifactRepository implements
           command,
         );
         const updated = yield* sql`UPDATE artifacts
-          SET current_version_id = ${command.versionId}
+          SET current_version_id = ${command.versionId},
+            chosen_icon = COALESCE(${chosenIconColumn(command.chosenIcon)}::text, chosen_icon)
           WHERE installation_id = ${installationId}
             AND project_id = ${command.projectId}
             AND id = ${command.artifactId}
@@ -2083,11 +2084,11 @@ export class PostgresArtifactRepository implements
               WHERE versions.installation_id = artifacts.installation_id
                 AND versions.id = artifacts.current_version_id
             ) AS description,
-            (
+            COALESCE(chosen_icon, (
               SELECT icon FROM versions
               WHERE versions.installation_id = artifacts.installation_id
                 AND versions.id = artifacts.current_version_id
-            ) AS icon,
+            )) AS icon,
             (
               SELECT folder_id FROM artifact_folder_items
               WHERE artifact_folder_items.installation_id = artifacts.installation_id

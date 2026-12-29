@@ -9,7 +9,7 @@ import {
   type QueryOptions,
 } from "@/page-runtime/protocol";
 
-import {type ArtifactIcon, artifactIcons} from "../../../../src/core/artifact-icon.js";
+import {type ArtifactPicture, iconFromText} from "../../../../src/core/drawn-icon.js";
 import {folderEnvelopeSchema, listedFolderSchema, placementSchema} from "./library.ts";
 
 const accessSettingSchema = z.enum(["account_required", "public_link", "restricted"]);
@@ -325,8 +325,8 @@ export interface ArtifactPage {
     /** The description that the page declares. */
     readonly description: string | null;
     readonly folderId: string | null;
-    /** The icon that the page declares. */
-    readonly icon: ArtifactIcon | null;
+    /** The icon that an agent chose, or that the page declares. */
+    readonly icon: ArtifactPicture | null;
     readonly links: {
       readonly artifact: string;
       readonly management: string;
@@ -425,7 +425,7 @@ const artifactPageSchema: z.ZodType<ArtifactPage> = z.object({
     commentCount: z.number().int().nonnegative(),
     description: z.string().nullable(),
     folderId: z.string().nullable(),
-    icon: z.enum(artifactIcons).nullable().catch(null),
+    icon: z.string().nullable().transform(iconFromText),
     links: z.object({ artifact: z.url(), management: z.url() }),
     pinned: z.boolean(),
     versionCount: z.number().int().positive(),

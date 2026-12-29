@@ -84,6 +84,8 @@ export interface PublishTextCommand {
   /** Null keeps the entry file, or selects index.html or the only file. */
   readonly entryPath: string | null;
   readonly files: readonly TextFileInput[];
+  /** A name of the icon list or an SVG. Null keeps the present icon. */
+  readonly icon?: string | null;
   readonly idempotencyKey: string;
   readonly principal: Principal;
   readonly projectId: string | null;
@@ -181,6 +183,7 @@ function makeArtifactTextService(
     ): Effect.fn.Return<PublishedVersion, ArtifactTextFailure> {
       const {target} = command;
       const common = {
+        icon: command.icon ?? null,
         idempotencyKey: command.idempotencyKey,
         principal: command.principal,
         source: {kind: command.source === "page" ? "page" : "stored_files"},

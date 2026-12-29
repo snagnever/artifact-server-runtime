@@ -1,6 +1,6 @@
 import {Predicate} from "effect";
 
-import type {ArtifactIcon} from "./artifact-icon.js";
+import type {ArtifactPicture} from "./drawn-icon.js";
 import type {PrincipalKind} from "./identity.js";
 
 export const accessSettings = {
@@ -162,8 +162,8 @@ export interface ArtifactListItem extends ArtifactRecord {
   readonly commentCount: number;
   /** The description that the current version declares, or null. */
   readonly description: string | null;
-  /** The icon that the current version declares, or null. */
-  readonly icon: ArtifactIcon | null;
+  /** The icon chosen for the artifact, or else the icon that the current version declares. */
+  readonly icon: ArtifactPicture | null;
   /** The folder of the artifact, or null. */
   readonly folderId: string | null;
   /** Whether the reader pinned the artifact. */

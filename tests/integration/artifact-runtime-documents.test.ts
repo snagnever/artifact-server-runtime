@@ -41,6 +41,7 @@ const refused = (results: readonly z.infer<typeof resultsSchema>[], tag: string)
 /** Statements for a database from before the uploaded files, the publications, the presence, and the questions of a page. */
 const dropUploadedFiles = `
       ALTER TABLE versions DROP COLUMN published_by_page, DROP COLUMN description, DROP COLUMN search_description, DROP COLUMN icon;
+      ALTER TABLE artifacts DROP COLUMN chosen_icon;
       ALTER TABLE registered_agents DROP COLUMN principal_kind;
       DROP TABLE artifact_page_questions, artifact_presence, artifact_page_events;
       DROP TABLE artifact_files;

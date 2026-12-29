@@ -94,6 +94,7 @@ import {
   isArtifactServerFailure,
   VersionNotFound,
 } from "../core/errors.js";
+import {iconText} from "../core/drawn-icon.js";
 import {
   documentScopes,
   type SelectableRole,
@@ -4048,7 +4049,7 @@ function artifactPageResponse(
       commentCount,
       description,
       folderId,
-      icon,
+      icon: icon === null ? null : iconText(icon),
       links: {
         artifact: artifactBrowserUrl(requestUrl, artifact.id),
         management: new URL(

@@ -4,6 +4,7 @@ import type {
   ArtifactFolder,
   FolderNameOutcome,
 } from "../core/artifact-library.js";
+import {type ArtifactPicture, iconFromText, iconText} from "../core/drawn-icon.js";
 
 /** One folder row of every database. */
 export const folderRowSchema = z.object({
@@ -17,6 +18,13 @@ export const folderRowSchema = z.object({
 export const listedFolderRowSchema = folderRowSchema.extend({
   artifactCount: z.coerce.number().int().nonnegative(),
 });
+
+/** The icon of one listed artifact, as a name or as its SVG. */
+export const iconColumnSchema = z.string().nullable().transform(iconFromText);
+
+/** The value of the column for a chosen icon. */
+export const chosenIconColumn = (icon: ArtifactPicture | null | undefined): string | null =>
+  icon === null || icon === undefined ? null : iconText(icon);
 
 /** The pin state of one artifact. SQLite has no boolean type. */
 export const pinnedRowSchema = z.object({

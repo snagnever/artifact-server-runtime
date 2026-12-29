@@ -7,7 +7,7 @@ import type {ArtifactDetails} from "@/api/client";
 import {currentLocale, formatNumber, plural, t} from "@/language/language";
 import {accessSettingLabel, errorText, formatTimestamp} from "@/lib/presentation";
 import {AdvancedSection} from "./advanced-section.tsx";
-import type {ArtifactIcon} from "../../../../src/core/artifact-icon.js";
+import type {ArtifactPicture as PictureIcon} from "../../../../src/core/drawn-icon.js";
 import {ArtifactPicture} from "./artifact-picture.tsx";
 import {formatDay, groupByPeriod} from "./catalog-periods.ts";
 import {ArtifactThumbnail} from "./library-peek.tsx";
@@ -244,7 +244,7 @@ function CatalogRow({
   /** Whether the row shows its date, because no period above it does. */
   readonly dated: boolean;
   readonly description?: string | null;
-  readonly icon?: ArtifactIcon | null;
+  readonly icon?: PictureIcon | null;
   /** A row of the library has the name in large letters, with the facts under it. */
   readonly large?: boolean;
   readonly onClick: () => void;

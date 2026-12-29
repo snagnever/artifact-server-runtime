@@ -22,7 +22,6 @@ import {
   ProjectArchived,
   ProjectNotFound,
 } from "../core/errors.js";
-import {artifactIcons} from "../core/artifact-icon.js";
 import {principalKinds} from "../core/identity.js";
 import type {
   ProjectGitHistoryProgress,
@@ -167,10 +166,12 @@ import type {SqliteBatch} from "./sqlite-statement.js";
 import {actionByPageSql, publishedByPageStatement} from "./page-publication-schema.js";
 import {artifactTemplateTableStatements} from "./artifact-template-schema.js";
 import {openUnchosenArtifactsInInteractStatement} from "./review-mode-default.js";
+import {chosenIconColumn, iconColumnSchema} from "./artifact-library-row.js";
 import {templateCommitStatements} from "./artifact-template-statements.js";
 import type {WatchedComment} from "./comment-watch-row.js";
 import {commentWatchTableStatements} from "./comment-watch-schema.js";
 import {
+  chosenIconStatement,
   pageDescriptionStatement,
   pageIconStatement,
   pageSearchDescriptionStatement,
@@ -349,7 +350,7 @@ const artifactRowSchema = z.object({
 const artifactListRowSchema = artifactRowSchema.extend({
   commentCount: z.number().int().nonnegative(),
   description: z.string().nullable(),
-  icon: z.enum(artifactIcons).nullable().catch(null),
+  icon: iconColumnSchema,
   folderId: z.string().nullable(),
   pinned: z.literal([0, 1]).transform((value) => value === 1),
   versionCount: z.number().int().positive(),
@@ -1443,8 +1444,8 @@ export class SqliteArtifactRepository implements
           id, project_id, name, search_name, access_setting, restricted,
           review_mode, owner_principal_id, current_version_id, created_at,
           deleted_at, source_path, source_fingerprint, source_status,
-          source_verified_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, NULL, ?, ?, ?, ?)`,
+          source_verified_at, chosen_icon
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, NULL, ?, ?, ?, ?, ?)`,
       )
       .run(
         command.artifactId,
@@ -1460,6 +1461,7 @@ export class SqliteArtifactRepository implements
         binding === null ? null : binding.fingerprint,
         binding === null ? null : sourceFreshnessStates.inSync,
         binding === null ? null : binding.verifiedAt,
+        chosenIconColumn(command.chosenIcon),
       );
 
     this.#replaceTags(command.artifactId, command.tags);
@@ -1574,11 +1576,12 @@ export class SqliteArtifactRepository implements
     const update = this.#database
       .prepare(
         `UPDATE artifacts
-         SET current_version_id = ?
+         SET current_version_id = ?, chosen_icon = COALESCE(?, chosen_icon)
          WHERE project_id = ? AND id = ? AND current_version_id = ? AND deleted_at IS NULL`,
       )
       .run(
         command.versionId,
+        chosenIconColumn(command.chosenIcon),
         command.projectId,
         command.artifactId,
         command.expectedCurrentVersionId,
@@ -2304,10 +2307,10 @@ export class SqliteArtifactRepository implements
                 SELECT description FROM versions
                 WHERE versions.id = artifacts.current_version_id
               ) AS description,
-              (
+              COALESCE(chosen_icon, (
                 SELECT icon FROM versions
                 WHERE versions.id = artifacts.current_version_id
-              ) AS icon,
+              )) AS icon,
               (
                 SELECT folder_id FROM artifact_folder_items
                 WHERE artifact_folder_items.artifact_id = artifacts.id
@@ -5513,6 +5516,7 @@ export class SqliteArtifactRepository implements
     this.#addPublishedByPageIfMissing();
     this.#addPageDescriptionIfMissing();
     this.#addPageIconIfMissing();
+    this.#addChosenIconIfMissing();
     this.#addProjectCreatorIfMissing();
     this.#database.exec(artifactTemplateTableStatements.join(";\n"));
     this.#database.exec(commentWatchTableStatements.join(";\n"));
@@ -6239,6 +6243,11 @@ export class SqliteArtifactRepository implements
   #addPageIconIfMissing(): void {
     if (this.#tableColumns("versions").includes("icon")) return;
     this.#database.exec(pageIconStatement);
+  }
+
+  #addChosenIconIfMissing(): void {
+    if (this.#tableColumns("artifacts").includes("chosen_icon")) return;
+    this.#database.exec(chosenIconStatement);
   }
 
   /** Record who created each project. An older project has no creator. */

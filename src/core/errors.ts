@@ -245,6 +245,12 @@ export class InvalidFolderName extends Schema.TaggedError<InvalidFolderName>()(
   messageField,
 ) {}
 
+/** An icon is not a name of the list and not a drawing that the server accepts. */
+export class InvalidArtifactIcon extends Schema.TaggedError<InvalidArtifactIcon>()(
+  "InvalidArtifactIcon",
+  messageField,
+) {}
+
 /** The artifact is not a template. */
 export class TemplateNotFound extends Schema.TaggedError<TemplateNotFound>()(
   "TemplateNotFound",
@@ -656,6 +662,7 @@ export class ArtifactRepositoryFailure extends Schema.TaggedError<ArtifactReposi
       "watchArtifact",
       "moveArtifact",
       "renameFolder",
+      "setArtifactIcon",
       "setArtifactPin",
       "listUploadedFiles",
       "reserveUploadedFile",
@@ -827,6 +834,7 @@ const artifactServerFailureSchema = Schema.Union([
   FileAlreadyExists,
   FolderNameTaken,
   FolderNotFound,
+  InvalidArtifactIcon,
   InvalidFolderName,
   InvalidTemplateDescription,
   TemplateNotFound,
