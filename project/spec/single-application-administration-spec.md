@@ -228,6 +228,19 @@ result.
 
 The reasons are in [decision 0055](./decisions/0055-short-motion-in-review.md).
 
+#### Comments and tabs that change
+
+A comment leaves the list when a person or an agent resolves it or sends it. It fades, and
+the other comments slide to their new places. The list gets its new layout one time. The
+comment that leaves takes no input, and the focus goes to the next comment at once. A
+comment that comes to a list with comments fades in, and the notice about a resolved
+comment slides the comments down. A first load, another filter, and another version show
+the list without motion.
+
+The mark of the open tab slides from the last tab, under the names of the tabs.
+
+The reasons are in [decision 0063](./decisions/0063-lists-and-tabs-show-the-change.md).
+
 #### The mark on the bar
 
 In full screen, the mark of the product is the first control of the bar. A click on it

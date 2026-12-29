@@ -1,5 +1,6 @@
 import {
   type MouseEvent as ReactMouseEvent,
+  type ReactNode,
   useCallback,
   useContext,
   useEffect,
@@ -96,6 +97,7 @@ import {usePageData} from "./use-page-data.ts";
 import {useBarOnScroll} from "./use-bar-on-scroll.ts";
 import {phoneScreen, useReviewPanels} from "./use-review-panels.ts";
 import {useReviewResizablePanel} from "./use-review-resizable-panel.ts";
+import {useTabMarker} from "./use-tab-marker.ts";
 import {resolveArtifactEntry} from "./artifact-entry.ts";
 import {ThemeChoiceField} from "./review-theme-choice.tsx";
 import {useReviewTheme} from "./review-theme.ts";
@@ -2061,7 +2063,7 @@ function ArtifactReview({
             side="right"
           >
             <header className="as-pane-header as-inspector__header">
-              <div aria-label={t("Artifact inspector")} className="as-tabs" role="tablist">
+              <InspectorTabs active={inspectorTab}>
                 {commentsHidden && inspectorTab !== "comments" ? null : (
                   <InspectorTabButton active={inspectorTab === "comments"} count={openCommentCount} icon={MessageSquareIcon} label={t("Comments")} onClick={() => setInspectorTab("comments")} tab="comments" />
                 )}
@@ -2069,7 +2071,7 @@ function ArtifactReview({
                   <InspectorTabButton active={inspectorTab === "data"} icon={DatabaseIcon} label={t("Data")} onClick={() => setInspectorTab("data")} tab="data" />
                 ) : null}
                 <InspectorTabButton active={inspectorTab === "details"} icon={InfoIcon} label={t("Details")} onClick={() => setInspectorTab("details")} tab="details" />
-              </div>
+              </InspectorTabs>
               <IconButton
                 keyShortcuts="]"
                 label={t("Close inspector")}
@@ -2185,6 +2187,19 @@ function ArtifactReview({
         {inLibrary ? library : workspace}
       </ReviewHintProvider>
     </SingleKeyShortcuts>
+  );
+}
+
+function InspectorTabs({active, children}: {
+  readonly active: InspectorTab;
+  readonly children: ReactNode;
+}) {
+  const tabs = useRef<HTMLDivElement>(null);
+  useTabMarker(tabs, active);
+  return (
+    <div aria-label={t("Artifact inspector")} className="as-tabs" ref={tabs} role="tablist">
+      {children}
+    </div>
   );
 }
 

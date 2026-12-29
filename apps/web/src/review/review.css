@@ -2077,11 +2077,11 @@ select:focus-visible {
     transform: scale(0.97);
   }
 
-  :is(.as-icon-button, .as-button, .as-version-switch, .as-tab) {
+  :is(.as-icon-button, .as-button, .as-version-switch) {
     transition: transform 120ms ease-out;
   }
 
-  :is(.as-icon-button, .as-button, .as-version-switch, .as-tab):active:not(:disabled) {
+  :is(.as-icon-button, .as-button, .as-version-switch):active:not(:disabled) {
     transform: scale(0.97);
     transition-duration: 55ms;
   }
@@ -2681,7 +2681,9 @@ select:focus-visible {
   flex: 1;
   flex-wrap: wrap;
   gap: 2px;
+  isolation: isolate;
   min-width: 0;
+  position: relative;
 }
 
 .as-tab {
@@ -2701,12 +2703,22 @@ select:focus-visible {
   min-height: 36px;
   overflow-wrap: anywhere;
   padding: 4px;
+  position: relative;
 }
 
 .as-tab[data-active="true"] {
-  background: var(--as-iris-soft);
   color: var(--as-on-iris-soft);
   font-weight: 650;
+}
+
+/* The mark of the open tab is under the names of all tabs, because it slides. */
+.as-tab[data-active="true"]::before {
+  background: var(--as-iris-soft);
+  border-radius: inherit;
+  content: "";
+  inset: 0;
+  position: absolute;
+  z-index: -1;
 }
 
 .as-tab > span:not(.as-tab__name) {
@@ -3450,6 +3462,13 @@ select:focus-visible {
   list-style: none;
   margin: 0;
   padding: 4px 8px 16px;
+  position: relative;
+}
+
+/* A comment that leaves is over the others, which take its place. */
+.as-comment-list > li[data-leaving] {
+  inset-inline: 8px;
+  position: absolute;
 }
 
 .as-comment-card {

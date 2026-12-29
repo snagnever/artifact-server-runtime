@@ -35,6 +35,7 @@ import {reviewAnchorSchema} from "@/review-frame/protocol";
 import {ReviewReply} from "./review-reply.tsx";
 import {ReviewDraftComposer} from "./review-draft-composer.tsx";
 import {SelectionComposer, selectionExcerpt, type SelectionEditor} from "./review-selection.tsx";
+import {useCommentListMotion, useRoomForNotice} from "./use-comment-list-motion.ts";
 import {useCommentViewport} from "./use-comment-viewport.ts";
 import type {ReviewCommentSession} from "./use-review-comments.ts";
 import {useSentComments} from "./use-sent-comments.ts";
@@ -182,6 +183,9 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
       : view === "open"
         ? openThreads
         : resolvedThreads;
+  const conversation = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLOListElement>(null);
+  const listed = useCommentListMotion(list, visibleThreads, view);
   const visibleReplies = view === "sent" ? sentReplies : session.repliesByThread;
   const loadingVisible = view === "sent" ? sentLoading : session.loading;
   const visibleError = view === "sent" ? sentError : session.loadError;
@@ -203,6 +207,7 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
   const undoAvailable = resolved !== null && canComment && view !== "sent" &&
     session.threads.some((item) => item.id === resolved.id && item.state === "resolved" &&
       item.updatedAt === resolved.updatedAt);
+  useRoomForNotice(conversation, undoAvailable);
 
   const changeState = async (thread: CommentThread, undo = false): Promise<void> => {
     if (changing !== null) return;
@@ -218,7 +223,7 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
     // Preserve focus if the user moved elsewhere while saving.
     window.requestAnimationFrame(() => {
       if (document.activeElement !== document.body && document.activeElement !== origin) return;
-      const cards = Array.from(commentsRoot.current?.querySelectorAll("article") ?? []);
+      const cards = Array.from(commentsRoot.current?.querySelectorAll<HTMLElement>("li:not([data-leaving]) > article") ?? []);
       const card = cards.find((item) => item.dataset["thread"] === updated.id)
         ?? cards.find((item) => item.dataset["thread"] === neighbor?.id);
       (card ?? filter.current)?.focus();
@@ -338,7 +343,7 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
           </button>
         </p>
       )}
-      <div className="as-comments__conversation">
+      <div className="as-comments__conversation" ref={conversation}>
         {editor.notice === null ? null : <p className="as-inspector-empty" role="status">{editor.notice}</p>}
         {view === "sent" && sentThreads.length > 0 ? (
           <p className="as-comments__read-only">{t("Sent comments stay out of Open while held for delivery.")}</p>
@@ -372,8 +377,9 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
                   : view === "open" ? t("No open comments on this version.") : t("No resolved comments on this version.")}
           </p>
         ) : null}
-        <ol className="as-comment-list">
-          {visibleThreads.map((thread) => {
+        <ol className="as-comment-list" ref={list}>
+          {[...listed.threads, ...listed.leaving].map((thread) => {
+            const leaving = listed.leaving.includes(thread);
             const receipt = receipts.get(thread.id);
             const sentDispatch = view === "sent" ? receipt : undefined;
             const recipient = receipt && agents?.find(({id}) => id === receipt.agentId);
@@ -386,7 +392,7 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
             const number = numbering.get(thread.id);
             const updated = new Date(thread.updatedAt);
             return (
-              <li key={thread.id}>
+              <li data-comment={`${thread.id} ${thread.state}`} data-leaving={leaving ? "true" : undefined} inert={leaving} key={thread.id}>
                 <article
                   aria-current={session.selectedThreadId === thread.id ? "true" : undefined}
                   className="as-comment-card"
