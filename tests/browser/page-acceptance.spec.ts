@@ -42,6 +42,9 @@ const inboxSchema = z.object({
 /** The settling time of the application, less the time of a few frames. */
 const minimumWait = 750;
 
+/** How long a person can hold the button of a mouse down in one click. */
+const heldMilliseconds = 150;
+
 /**
  * Click a button and press the key of the comment field in each frame, from
  * the first one that has the button to the first one in which it works. Returns
@@ -145,5 +148,21 @@ test.describe("Acceptance of what a page asks for", () => {
     await expect(result).toHaveText('Save "declined"');
     await field.press("Control+Enter");
     await expect(result).toHaveText('Propose {"stored":true}');
+  });
+
+  test("RTM-038-B: a click accepts also when the person holds the button down for some time", async () => {
+    const {page} = fixture;
+    await pages.signIn("Ana", "ana@example.test");
+    const preview = await pages.open(await pages.publish([actionPage], declaration));
+    const request = page.getByRole("region", {name: "Data request"});
+    const allow = request.getByRole("button", {exact: true, name: "Allow"});
+
+    await preview.getByRole("button", {name: "Save"}).click();
+    // The button becomes smaller while the person holds it down.
+    await allow.click({delay: heldMilliseconds});
+    await expect(request).toHaveCount(0);
+    await page.getByRole("region", {name: "Confirmation"})
+      .getByRole("button", {name: "Save file"}).click({delay: heldMilliseconds});
+    await expect(preview.locator("#result")).toHaveText('Save {"name":"a.txt","size":4}');
   });
 });

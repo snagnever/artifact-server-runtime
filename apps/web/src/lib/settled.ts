@@ -8,16 +8,16 @@ export const settlingMilliseconds = 800;
  * leaves the document, or with the returned function.
  */
 export function watchSettled(
-  element: Element,
+  element: HTMLElement,
   report: (settled: boolean) => void,
 ): () => void {
-  let place: DOMRect | null = null;
+  let place: Place | null = null;
   let since = 0;
   let settled = false;
   let frame = 0;
   const check = (now: number): void => {
     if (!element.isConnected) return;
-    const current = element.getBoundingClientRect();
+    const current = placeOf(element);
     if (place === null || !samePlace(place, current)) {
       place = current;
       since = now;
@@ -33,6 +33,21 @@ export function watchSettled(
   return () => window.cancelAnimationFrame(frame);
 }
 
-function samePlace(left: DOMRect, right: DOMRect): boolean {
-  return left.x === right.x && left.y === right.y && left.width === right.width;
+type Place = readonly [x: number, y: number, width: number];
+
+/**
+ * Where the element is, without its own transform. A button becomes smaller
+ * while a person holds it down, and that is not a move of the question.
+ */
+function placeOf(element: HTMLElement): Place {
+  const around = element.parentElement?.getBoundingClientRect();
+  return [
+    (around?.x ?? 0) + element.offsetLeft,
+    (around?.y ?? 0) + element.offsetTop,
+    element.offsetWidth,
+  ];
+}
+
+function samePlace(left: Place, right: Place): boolean {
+  return left.every((value, index) => value === right[index]);
 }
