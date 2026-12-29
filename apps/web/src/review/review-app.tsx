@@ -998,6 +998,7 @@ function ArtifactReview({
     setDetailError(null);
     setSelectedArtifactId(artifactId);
     setSelectedVersionId(versionId ?? null);
+    setRequestedThread(null);
     setSelectedPath(null);
   }, []);
   /**

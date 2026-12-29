@@ -56,9 +56,6 @@ test.describe("Mentions in comments", () => {
     const {page, server} = fixture;
     const {artifact} = report;
     await page.goto(`${server.baseUrl}/review?project=${artifact.projectId}&artifact=${artifact.id}`);
-    if (await panelOf(page).count() === 0) {
-      await page.getByRole("button", {name: /^Open inspector/u}).click();
-    }
     await panelOf(page).getByRole("button", {name: "Add a comment"}).click();
     const field = page.getByRole("textbox", {name: "Add a comment"});
     await expect(field).toBeFocused();
