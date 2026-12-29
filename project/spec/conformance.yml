@@ -3484,12 +3484,26 @@ requirements:
     owner: web-application
     source: {file: single-application-administration-spec.md, anchor: a-new-comment-in-full-screen}
     acceptance:
-      behavior: {id: ADM-021-B, description: "Select a heading in full screen and observe the card below it with the focus, no list, no panel, and the page in the complete width; scroll and observe the card with the heading; post and observe the page in full screen with one open comment; and press C, observe the card above the bar, open the comments, and observe the same draft in the panel."}
+      behavior: {id: ADM-021-B, description: "Select a heading in full screen and observe the card below it with the focus, no list, no panel, and the page in the complete width; scroll and observe the card with the heading; post and observe the page in full screen with one open comment; and press C, observe the card above the bar, open the panel from the list of comments, and observe the same draft."}
       failure: {id: ADM-021-F, description: "A refused comment keeps its text and its targets in the card and shows the reason; a page that reports a false place cannot move the card out of the window; and a narrow window or the end of full screen shows the same draft in one editor."}
     deployments: *all
     status: implementing
     proof_gap: Local Chromium browser tests prove the card, its place, and its draft. Other browsers, an on-screen keyboard on a large tablet, durable evidence, and team-deployment runs remain unrecorded.
     depends_on: [ADM-019, CMT-001, DRF-001]
+    evidence: []
+
+  - id: ADM-022
+    kind: behavior
+    behavior: In full screen on a wide window, the mark of a comment opens a small card with that comment, and the number of comments opens a small list, while the page, the closed list of artifacts, and the closed panel do not change.
+    owner: web-application
+    source: {file: single-application-administration-spec.md, anchor: existing-comments-in-full-screen}
+    acceptance:
+      behavior: {id: ADM-022-B, description: "Click a mark and observe the card beside it with the comment and its reply, no panel, and the page in the complete width; scroll and change the window and observe the card with the mark; reply, resolve, and reopen in the card; and open the list from the bar, choose a comment outside the window with the keyboard, observe the page at its mark with its card, and open the panel from the list."}
+      failure: {id: ADM-022-F, description: "A refused change shows the reason in the card; a page that reports a false place cannot move the card out of the window; and a narrow window or the end of full screen shows the same comment with the same draft of a reply."}
+    deployments: *all
+    status: implementing
+    proof_gap: Local Chromium browser tests prove the card, its place, the list, and the draft of a reply. Other browsers, an on-screen keyboard on a large tablet, durable evidence, and team-deployment runs remain unrecorded.
+    depends_on: [ADM-019, ADM-021, CMT-005, DRF-001]
     evidence: []
 
   - id: DSP-001

@@ -29,6 +29,7 @@ const pictureBindings: Omit<ReviewFrameBindings, "isLight" | "pageTheme"> = {
   annotateModeActive: false,
   annotations: [],
   onAnnotateModeChange: nothing,
+  onMarkPlace: nothing,
   onPageScroll: nothing,
   onSelectAnnotation: nothing,
   onSelectionChange: nothing,

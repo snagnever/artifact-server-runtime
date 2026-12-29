@@ -15,7 +15,8 @@ The contract is in the
    has its card above the bar.
 3. The card has only what a new comment needs: the targets, the text, and the buttons.
 4. The number of comments in the bar still opens the frame, because the person asks for
-   the discussion.
+   the discussion. [Decision 0066](./0066-small-cards-for-existing-comments.md) replaces
+   this rule.
 
 ## Why
 
