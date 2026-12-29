@@ -121,6 +121,10 @@
     animation: as-drop-in var(--as-motion-medium) var(--as-motion-curve);
   }
 
+  .as-page-comment {
+    animation: as-rise-in var(--as-motion-medium) var(--as-motion-curve);
+  }
+
   :is(.as-page-data, .as-resolution) {
     animation: as-drop-in var(--as-motion-medium) var(--as-motion-curve);
   }

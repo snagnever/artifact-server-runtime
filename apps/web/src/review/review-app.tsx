@@ -91,8 +91,12 @@ import {ReviewMoreItem, ReviewMoreMenu} from "./review-more-menu.tsx";
 import {ReviewShareControl, type ShareRequest} from "./review-share.tsx";
 import type {PageSelection} from "./review-document-frame.tsx";
 import type {PagePanel} from "@/page-runtime/protocol";
+import type {PageBox} from "@/review-frame/protocol";
+import {PageCommentCard} from "./page-comment-card.tsx";
+import {SelectionPlace} from "./page-comment-place.ts";
 import {anchorOfTarget, proposedAnchor} from "./page-comments.ts";
-import {useSelectionEditor} from "./review-selection.tsx";
+import {ReviewDraftComposer} from "./review-draft-composer.tsx";
+import {SelectionComposer, useSelectionEditor} from "./review-selection.tsx";
 import {ReviewLibraryScreen} from "./review-library-screen.tsx";
 import {ReviewKeyboardShortcuts, SingleKeyShortcuts, useReviewShortcuts} from "./review-shortcuts.tsx";
 import {isInstalledWindow, useApplicationWindow} from "./use-application-window.ts";
@@ -111,11 +115,18 @@ import {VersionNotice} from "./version-notice.tsx";
 import {useWebmcp, type WebmcpBindings} from "./webmcp.tsx";
 
 type InspectorTab = "comments" | "data" | "details";
+/** From this width, a new comment in full screen has a card. Below it, a sheet. */
+const cardScreen = window.matchMedia("(min-width: 68.001rem)");
 const wideScreen = window.matchMedia("(min-width: 1360px)");
 
 function subscribeToWidth(update: () => void): () => void {
   wideScreen.addEventListener("change", update);
   return () => wideScreen.removeEventListener("change", update);
+}
+
+function subscribeToCardWidth(update: () => void): () => void {
+  cardScreen.addEventListener("change", update);
+  return () => cardScreen.removeEventListener("change", update);
 }
 
 const catalogMinimumWidth = 240;
@@ -514,6 +525,14 @@ function ArtifactReview({
     leaving, overlay, phone, preview: previewPanelRef, setCatalogOpen, setInspectorOpen,
   } = useReviewPanels({focusMode, targeting});
   const commentsInspectorRef = useRef<ReviewCommentsInspectorHandle>(null);
+  // In full screen, a new comment gets a card over the page and no panel.
+  const cardFits = useSyncExternalStore(subscribeToCardWidth, () => cardScreen.matches);
+  const [selectionPlace] = useState(() => new SelectionPlace());
+  const placeSelection = useCallback((box: PageBox) => selectionPlace.set(box), [selectionPlace]);
+  const [noteVersionId, setNoteVersionId] = useState<string | null>(null);
+  const commentCardRef = useRef<HTMLElement>(null);
+  const writesNote = noteVersionId !== null && noteVersionId === selectedVersionId;
+  const cardOpen = focusMode && cardFits && !focusCommentsOpen && (editor.active !== null || writesNote);
   const wide = useSyncExternalStore(subscribeToWidth, () => wideScreen.matches);
   const catalogResize = useReviewResizablePanel({
     defaultWidth: wide ? 260 : 248,
@@ -801,6 +820,7 @@ function ArtifactReview({
   // Keep these entries local to browser history so copying a link still opens
   // the document. Returning to an unchanged URL must not reset the page mode.
   const openFocusComments = (): void => {
+    setNoteVersionId(null);
     if (desktop && !inApplication) {
       openPanelBesidePage("comments");
       return;
@@ -810,6 +830,27 @@ function ArtifactReview({
       window.history.pushState("review-comments", "");
     }
     setFocusCommentsOpen(true);
+  };
+  const leaveCard = useEffectEvent((): void => {
+    if (!focusMode || focusCommentsOpen || (editor.active === null && !writesNote)) return;
+    if (editor.active !== null) openedForSelection.current = true;
+    openFocusComments();
+  });
+  useEffect(() => {
+    // The person rotated a tablet. The sheet continues with the same draft.
+    if (!cardFits) leaveCard();
+  }, [cardFits]);
+  const composeNote = (): void => {
+    if (focusMode && cardFits && !focusCommentsOpen) {
+      if (editor.active === null) {
+        selectionPlace.set(null);
+        setNoteVersionId(selectedVersionId);
+      }
+      window.requestAnimationFrame(() => commentCardRef.current?.querySelector("textarea")?.focus());
+      return;
+    }
+    openPagePanel("comments");
+    window.requestAnimationFrame(() => commentsInspectorRef.current?.compose());
   };
   const shownAddress = useRef<string | null>(null);
   useEffect(() => {
@@ -854,6 +895,8 @@ function ArtifactReview({
       ?? (restored.artifactId === selectedArtifactId ? currentVersionId : null));
     setSelectedPath(restored.path);
     setFocusMode(restored.view === "focus");
+    // The card over the page had this comment. The panel continues with it.
+    if (cardOpen && restored.view !== "focus" && editor.active !== null) setInspectorOpen(true);
   });
   useEffect(() => {
     const restore = (event: PopStateEvent) => restoreReview(event);
@@ -1116,15 +1159,16 @@ function ArtifactReview({
     if (editor.isPending()) return;
     if (selection === null) {
       if (openedForSelection.current) {
-        // The frame opened only for this comment, so the page fills the window again.
+        // The sheet opened only for this comment, so the page returns.
         if (focusMode) closeFocusComments();
-        else enterFocusMode();
       }
       openedForSelection.current = false;
       return;
     }
     setInspectorTab("comments");
+    setNoteVersionId(null);
     if (focusMode) {
+      if (cardFits && !focusCommentsOpen) return;
       if (!focusCommentsOpen) openedForSelection.current = true;
       openFocusComments();
     } else {
@@ -1137,11 +1181,12 @@ function ArtifactReview({
     allowed: canComment && activePath !== null,
     open: (target) => {
       if (target === null) {
-        openPagePanel("comments");
-        window.requestAnimationFrame(() => commentsInspectorRef.current?.compose());
+        composeNote();
         return;
       }
       if (activePath === null) return;
+      // The page names the target and not its place.
+      selectionPlace.set(null);
       // The selections of the preview have positive numbers.
       pageSelections.current -= 1;
       showSelection({
@@ -1375,6 +1420,7 @@ function ArtifactReview({
     if (phoneScreen.matches) setCatalogOpen(false);
     window.history.pushState(null, "", href);
     setFocusCommentsOpen(false);
+    setNoteVersionId(null);
     setFocusControlsCollapsed(false);
     setFocusMode(false);
   }, [
@@ -1419,6 +1465,7 @@ function ArtifactReview({
     switch (command) {
       case "close":
         if (editor.active !== null) editor.close(editor.active);
+        else if (cardOpen) setNoteVersionId(null);
         else if (focusMode && focusCommentsOpen) closeFocusComments();
         else if (overlay === "inspector") setInspectorOpen(false);
         else if (overlay === "catalog") setCatalogOpen(false);
@@ -1438,15 +1485,15 @@ function ArtifactReview({
         break;
       case "comment":
         if (!canComment || selectedVersion === null) break;
-        setInspectorTab("comments");
-        if (focusMode) openFocusComments();
-        else setInspectorOpen(true);
-        window.requestAnimationFrame(() => commentsInspectorRef.current?.compose());
+        composeNote();
         break;
       case "focus":
         if (inApplication) break;
-        if (focusMode) exitFocusMode();
-        else if (selectedVersion !== null) enterFocusMode();
+        if (focusMode) {
+          exitFocusMode();
+          // The card over the page had this comment. The panel continues with it.
+          if (editor.active !== null) setInspectorOpen(true);
+        } else if (selectedVersion !== null) enterFocusMode();
         break;
       case "inspector":
         if (inLibrary) break;
@@ -1817,6 +1864,33 @@ function ArtifactReview({
                   </button>
                 </ReviewHint>
               </FocusControlsDock>
+              {cardOpen && canComment && selectedArtifactId !== null && selectedVersionId !== null ? (
+                <PageCommentCard
+                  barHidden={barHidden}
+                  cardRef={commentCardRef}
+                  error={comments.error}
+                  onClosed={() => previewPanelRef.current?.focus({preventScroll: true})}
+                  place={selectionPlace}
+                >
+                  {editor.active === null ? (
+                    <ReviewDraftComposer
+                      context={{
+                        artifactId: selectedArtifactId, principalId: session.principal.id,
+                        threadId: null, versionId: selectedVersionId,
+                      }}
+                      onClose={() => setNoteVersionId(null)}
+                      submit={(body, key) => comments.submit(body, null, null, key)}
+                    />
+                  ) : (
+                    <SelectionComposer
+                      draft={editor.active}
+                      editor={editor}
+                      key={editor.active.context.threadId}
+                      session={comments}
+                    />
+                  )}
+                </PageCommentCard>
+              ) : null}
               <aside
                 aria-hidden={!focusCommentsOpen}
                 aria-labelledby="review-focus-comments-title"
@@ -1844,6 +1918,7 @@ function ArtifactReview({
                   <ReviewCommentsInspector
                     key={selectedVersionId}
                     editor={editor}
+                    editorElsewhere={cardOpen}
                     canComment={canComment}
                     canDeleteAny={canDeleteAnyComment}
                     canDispatch={canManageArtifacts}
@@ -2036,6 +2111,7 @@ function ArtifactReview({
                   }
                 }}
                 onSelectionChange={showSelection}
+                onSelectionPlace={placeSelection}
                 selectionRequest={comments.selectionRequest}
                 onUnanchoredChange={comments.updateUnanchored}
                 opening={opening}

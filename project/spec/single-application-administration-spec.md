@@ -315,8 +315,7 @@ Review has three screens:
 3. **The frame** has the list on the left, the page in the center, and one panel on the
    right. The comments of the bar and **Details** in **More** open it. On a screen of 1,180 pixels or
    less, and in the window of an installed artifact, the comments open over the page.
-   When a comment on a part of the page opens the frame, the page fills the window again
-   after the person posts or removes that comment.
+   A new comment opens [a card](#a-new-comment-in-full-screen) and not the frame.
 
 The library and the list of the frame have the same search, filter, and choice of the
 picture: **Icons** or **Thumbnails**. A thumbnail is the page itself in a small size. It
@@ -343,6 +342,28 @@ pixels, and its smallest width is 240 pixels.
 **History**. **View files** goes directly to **Files**.
 
 The reasons are in [decision 0059](./decisions/0059-the-page-fills-the-window.md).
+
+#### A new comment in full screen
+
+On a window wider than 68 rem, a new comment opens a small card over the page. The list
+and the panel stay closed, and the page keeps its size and its scroll. The card has the
+targets, the text, **Post comment**, **Cancel**, and **Discard** when it has text.
+
+The card is below the selected part of the page, or above it, or at its side, where it has
+room. It goes with that part when the person scrolls. The card is above the bar for a
+comment on the complete version, for a part that leaves no room at its sides, and after a
+change of the window size. It always stays inside the window, also when the page reports a
+false place.
+
+The card closes after the person posts, cancels, or discards the comment, and the page
+continues in full screen. When the server refuses the comment, the card shows the reason
+and keeps the text and the targets.
+
+On a screen of 68 rem or less, the same editor is a sheet at the bottom of the page. The
+sheet and the panel continue with the text of the card when the person rotates a tablet,
+opens the comments, or leaves full screen.
+
+The reasons are in [decision 0064](./decisions/0064-a-card-for-a-new-comment.md).
 
 ### Browser tab title
 
