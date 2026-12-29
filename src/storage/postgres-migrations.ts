@@ -5,6 +5,7 @@ import {SqlClient} from "effect/unstable/sql/SqlClient";
 import {agentDispatchContentStatements} from "./agent-dispatch-content.js";
 import {agentPrincipalKindStatement} from "./page-question-statements.js";
 import {
+  chosenIconStatement,
   pageDescriptionStatement,
   pageIconStatement,
   pageSearchDescriptionStatement,
@@ -1187,6 +1188,12 @@ const addPageIcons = Effect.gen(function*() {
   yield* sql.unsafe(pageIconStatement);
 });
 
+/** Add the icon that an agent chose for an artifact. */
+const addChosenIcons = Effect.gen(function*() {
+  const sql = yield* SqlClient;
+  yield* sql.unsafe(chosenIconStatement);
+});
+
 /** Add the artifact that shows how the pages of a project look. */
 const addDesignSystems = Effect.gen(function*() {
   const sql = yield* SqlClient;
@@ -1245,10 +1252,11 @@ const migrationLoader = Migrator.fromRecord({
   "0035_generators": addGenerators,
   "0036_artifact_statistics": addArtifactStatistics,
   "0037_page_icons": addPageIcons,
+  "0038_chosen_icons": addChosenIcons,
 });
 
 /** Schema revision required by this Artifact Server build. */
-export const requiredPostgresSchemaVersion = 37;
+export const requiredPostgresSchemaVersion = 38;
 
 /** Migration compatibility observed without changing Postgres. */
 export interface PostgresMigrationStatus {
@@ -1414,6 +1422,9 @@ export const readPostgresMigrationStatus = Effect.gen(function*() {
   }, {
     migration_id: 37,
     name: "page_icons",
+  }, {
+    migration_id: 38,
+    name: "chosen_icons",
   }] as const;
   const observedRequiredHistory = rows.filter(
     (row) => row.migration_id <= requiredPostgresSchemaVersion,

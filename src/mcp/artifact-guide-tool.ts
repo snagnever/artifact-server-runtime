@@ -14,7 +14,7 @@ const topics = artifactGuides.map(({topic}) => topic);
 const topicList = [
   "Read only the topics that you need:",
   ...artifactGuides.map(({readWhen, topic}) => `- ${topic}: ${readWhen}`),
-  `The icon of a page in the list is <meta name="artifact-icon" content="..."> with the name nearest to the subject: ${artifactIcons.join(", ")}.`,
+  `The icon of a page in the list is <meta name="artifact-icon" content="..."> with the name nearest to the subject: ${artifactIcons.join(", ")}. If no name fits, draw an SVG and send it as icon to artifact_publish_text, artifact_commit_upload, or artifact_set_icon.`,
   "Order of priority: the request of the user, the design system of their project, then the design language of these guides. Write the page in the language of the user.",
 ].join("\n");
 

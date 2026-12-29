@@ -340,6 +340,7 @@ Start with a small, explicit tool surface:
 | `folder_list`, `folder_create`, `folder_rename`, `folder_delete` | List and change the folders of a project. A folder has no access rule, and its deletion deletes no artifact. |
 | `artifact_set_folder` | Put an artifact in one folder or in no folder, without creating a version. |
 | `artifact_set_pinned` | Pin an artifact for the current principal only. |
+| `artifact_set_icon` | Choose the icon of an artifact in the list, as a name or as a small SVG, without creating a version. |
 | `template_list`, `template_get` | List the templates of a project, or read one with its files and its runtime declaration. |
 | `artifact_create_from_template` | Create an independent artifact from the current version of a template. |
 | `project_set_design_system` | Choose the artifact that shows how the pages of a project look, or remove the choice. |

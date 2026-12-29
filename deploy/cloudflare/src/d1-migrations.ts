@@ -22,6 +22,7 @@ import {artifactLibraryTableStatements} from
 import {agentDispatchContentStatements} from "../../../src/storage/agent-dispatch-content.js";
 import {pagePresenceTableStatements} from "../../../src/storage/page-presence-schema.js";
 import {
+  chosenIconStatement,
   pageDescriptionStatement,
   pageIconStatement,
   pageSearchDescriptionStatement,
@@ -48,7 +49,7 @@ import {commentWatchTableStatements} from
 const interactDefaultVersion = 29;
 
 /** D1 schema revision required by the Cloudflare runtime. */
-export const requiredD1SchemaVersion = 35;
+export const requiredD1SchemaVersion = 36;
 
 /** SQL literal list of every action kind the ledger accepts. */
 const actionKindList = [
@@ -710,6 +711,7 @@ export async function migrateD1(
     await addPublishedByPageIfMissing(database);
     await addPageDescriptionIfMissing(database);
     await addPageIconIfMissing(database);
+    await addChosenIconIfMissing(database);
     await addAgentDispatchContentIfMissing(database);
     await addAgentPrincipalKindIfMissing(database);
     // A later run would also change an artifact that was published for comments.
@@ -1064,6 +1066,15 @@ async function addPageIconIfMissing(database: D1Database): Promise<void> {
     .all<{name: string}>();
   if (hasColumn(columns, "icon")) return;
   await database.prepare(pageIconStatement).run();
+}
+
+/** Keep the icon that an agent chose for an artifact. */
+async function addChosenIconIfMissing(database: D1Database): Promise<void> {
+  const columns = await database
+    .prepare("PRAGMA table_info(artifacts)")
+    .all<{name: string}>();
+  if (hasColumn(columns, "chosen_icon")) return;
+  await database.prepare(chosenIconStatement).run();
 }
 
 /** Let a dispatch carry the message of a page in place of comment threads. */

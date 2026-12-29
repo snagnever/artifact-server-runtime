@@ -167,6 +167,16 @@ A page also declares the icon that people see in the list of Review, and each re
 
 The name is one of these: `book-open`, `briefcase`, `bug`, `building`, `calculator`, `calendar`, `camera`, `car`, `chart-column`, `clock`, `cloud`, `code`, `cpu`, `database`, `dumbbell`, `file-text`, `film`, `flask-conical`, `gamepad-2`, `gift`, `globe`, `graduation-cap`, `handshake`, `heart-pulse`, `house`, `leaf`, `lightbulb`, `list-checks`, `mail`, `map`, `megaphone`, `message-circle`, `music`, `newspaper`, `package`, `palette`, `paw-print`, `plane`, `presentation`, `receipt`, `rocket`, `scale`, `server`, `shield`, `shopping-cart`, `target`, `terminal`, `trophy`, `truck`, `users`, `utensils`, `vote`, `wallet`, `wrench`. With another name, or without the element, `icon` is `null` and the list shows the first letter of the name of the artifact.
 
+An agent can also choose the icon of the artifact itself, for example for a Markdown document. Send `icon` to `artifact_publish_text` or `artifact_commit_upload`, or call `artifact_set_icon` for an artifact that exists. The value is a name of the list, or an SVG that the agent draws:
+
+```html
+<svg viewBox="0 0 24 24"><path d="M12 2l7 8-7 9-7-9z"/><circle cx="12" cy="10" r="1.5"/></svg>
+```
+
+This icon goes before the icon of the page, and new versions keep it. `artifact_set_icon` with `icon: null` removes it. `artifact_list` returns `drawing` as the `icon` of an artifact with an SVG.
+
+An SVG has at most 4,000 characters, `viewBox="0 0 24 24"`, and only the elements `circle`, `ellipse`, `line`, `path`, `polygon`, `polyline`, and `rect`. Review draws them as lines without a fill, in the color of the row. For a solid shape, put `fill="currentColor" stroke="none"` on it. Another color, a group, a style, a transform, a text, or a reference fails with `INVALID_INPUT`, and the message names the problem.
+
 To read the next page, send `nextCursor` as `cursor` with the same filters. The cursor of another search fails with `INVALID_INPUT`.
 
 | Tool | Use |
@@ -177,6 +187,7 @@ To read the next page, send `nextCursor` as `cursor` with the same filters. The 
 | `folder_delete` | Delete a folder. Its artifacts stay and are then in no folder. |
 | `artifact_set_folder` | Put an artifact in a folder, or in no folder with `folderId: null`. |
 | `artifact_set_pinned` | Pin an artifact for the caller, or remove the pin. |
+| `artifact_set_icon` | Choose or draw the icon of an artifact, or remove the choice with `icon: null`. |
 
 An artifact is in at most one folder. A folder does not change who can read an artifact, and each member can see its name. Other people do not see your pins. A change of folders needs `artifact:publish:any`. In Review, open **Details** to change the folder or the pin under **Folder**, and use the filter of the catalog to select a folder or the pinned artifacts.
 
@@ -321,7 +332,7 @@ of the artifact, and so is `artifact_open.reviewUrl` without `versionId`. With
 | Artifacts | `artifact_list`, `artifact_get`, `artifact_open`, `artifact_version_list`, `artifact_diff` |
 | Publication | `artifact_create_upload`, `artifact_commit_upload`, `artifact_publish_text`, `artifact_edit_text`, `artifact_copy_files` |
 | Generator of a page | `artifact_generator_save`, `artifact_generator_get`, `artifact_generator_read_file`, `artifact_generator_delete` |
-| Management | `artifact_set_visibility`, `artifact_set_tags`, `artifact_set_folder`, `artifact_set_pinned`, `artifact_set_review_mode`, `artifact_set_runtime`, `artifact_restore_version`, `artifact_delete` |
+| Management | `artifact_set_visibility`, `artifact_set_tags`, `artifact_set_folder`, `artifact_set_pinned`, `artifact_set_icon`, `artifact_set_review_mode`, `artifact_set_runtime`, `artifact_restore_version`, `artifact_delete` |
 | Documents | `data_list`, `data_get`, `data_query`, `data_write`, `data_batch`, `data_replace_text`, `data_delete`, `data_rules`, `data_usage`, `data_whoami`, `data_profiles` |
 | Uploaded files | `file_upload`, `file_list`, `file_read`, `file_copy`, `file_delete` |
 | Comments | `comment_list`, `comment_get`, `comment_create`, `comment_reply`, `comment_update`, `comment_resolve`, `comment_delete` |

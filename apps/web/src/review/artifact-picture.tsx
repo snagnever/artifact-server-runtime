@@ -54,10 +54,11 @@ import {
   WalletIcon,
   WrenchIcon,
 } from "lucide-react";
-import type {CSSProperties} from "react";
+import {createElement, type CSSProperties} from "react";
 
 import {Icon, type IconDrawing} from "@/components/icon";
 import type {ArtifactIcon} from "../../../../src/core/artifact-icon.js";
+import type {ArtifactPicture as PictureIcon, IconMark} from "../../../../src/core/drawn-icon.js";
 
 /** The drawing of each icon that a page can choose. */
 const drawings = {
@@ -129,18 +130,38 @@ function letterOf(name: string): string {
   return /[\p{L}\p{N}]\p{M}*/u.exec(name)?.[0].toLocaleUpperCase("en") ?? "•";
 }
 
+/** React names the attributes of SVG without a hyphen. */
+const reactName = (name: string) =>
+  name.replaceAll(/-([a-z])/gu, (_, letter: string) => letter.toUpperCase());
+
+/** An icon that an agent drew. It has only the attributes that `readIcon` accepts. */
+function Drawing({marks}: {readonly marks: readonly IconMark[]}) {
+  return (
+    <svg fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.6} viewBox="0 0 24 24">
+      {marks.map(({attributes, element}, index) => createElement(element, {
+        ...Object.fromEntries(Object.entries(attributes).map(([name, value]) => [reactName(name), value])),
+        key: index,
+      }))}
+    </svg>
+  );
+}
+
+function IconOf({icon}: {readonly icon: PictureIcon}) {
+  return icon.kind === "name" ? <Icon icon={drawings[icon.name]} /> : <Drawing marks={icon.marks} />;
+}
+
 /**
- * The picture of an artifact in a list: the icon that its page chose, or the
+ * The picture of an artifact in a list: its icon, or the
  * first letter of its name. The name is in the text near it.
  */
 export function ArtifactPicture({artifact, icon}: {
   readonly artifact: {readonly id: string; readonly name: string};
-  readonly icon: ArtifactIcon | null;
+  readonly icon: PictureIcon | null;
 }) {
   const hue: CSSProperties & Record<"--as-picture-hue", number> = {"--as-picture-hue": hueOf(artifact.id)};
   return (
     <span aria-hidden="true" className="as-picture" style={hue}>
-      {icon === null ? letterOf(artifact.name) : <Icon icon={drawings[icon]} />}
+      {icon === null ? letterOf(artifact.name) : <IconOf icon={icon} />}
     </span>
   );
 }

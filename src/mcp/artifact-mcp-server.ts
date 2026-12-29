@@ -40,7 +40,6 @@ import {
 import {ArtifactTemplateService} from "../application/artifact-template.js";
 import {ArtifactStatisticsService} from "../application/artifact-statistics.js";
 import {PageReportService} from "../application/page-reports.js";
-import {artifactIcons} from "../core/artifact-icon.js";
 import {withoutHiddenText} from "../core/hidden-text.js";
 import {pageErrorKinds} from "../core/page-report.js";
 import {ArtifactRuntimeService} from "../application/artifact-runtime.js";
@@ -140,6 +139,12 @@ import {
   versionBrowserUrl,
   versionFileBrowserUrl,
 } from "../http/artifact-http-links.js";
+import {
+  iconInputSchema,
+  listedIcon,
+  listedIconSchema,
+  registerArtifactIconTool,
+} from "./artifact-icon-tool.js";
 import {
   accessSettingSchema,
   artifactIdSchema,
@@ -1205,7 +1210,7 @@ export function createArtifactMcpServer(
     {
       title: "List artifacts",
       description:
-        "Find artifacts visible to the caller, newest first. Each result has its folderId and your pinned state. query finds a part of the name, a part of the description, or a complete tag, without regard to case, and does not search the content. The page declares its description in <meta name=\"description\" content=\"...\">, and icon in <meta name=\"artifact-icon\" content=\"...\">. browserUrl is its link. tag, folderId, and pinned filter the list, and all filters apply together. To continue, send nextCursor as cursor with the same filters.",
+        "Find artifacts visible to the caller, newest first. Each result has its folderId and your pinned state. query finds a part of the name, a part of the description, or a complete tag, without regard to case, and does not search the content. The page declares its description in <meta name=\"description\" content=\"...\">, and icon in <meta name=\"artifact-icon\" content=\"...\">. artifact_set_icon chooses another icon, and icon is drawing for an SVG. browserUrl is its link. tag, folderId, and pinned filter the list, and all filters apply together. To continue, send nextCursor as cursor with the same filters.",
       inputSchema: z.object({
         cursor: z.string().max(1_024).nullable().default(null),
         folderId: folderIdSchema.nullable().default(null).describe(
@@ -1227,7 +1232,7 @@ export function createArtifactMcpServer(
           currentVersionId: z.string(),
           description: z.string().nullable(),
           folderId: z.string().nullable(),
-          icon: z.enum(artifactIcons).nullable(),
+          icon: listedIconSchema,
           id: z.string(),
           name: z.string(),
           pinned: z.boolean(),
@@ -1263,7 +1268,7 @@ export function createArtifactMcpServer(
           currentVersionId: artifact.currentVersionId,
           description: artifact.description,
           folderId: artifact.folderId,
-          icon: artifact.icon,
+          icon: listedIcon(artifact.icon),
           id: artifact.id,
           name: artifact.name,
           pinned: artifact.pinned,
@@ -1642,6 +1647,7 @@ export function createArtifactMcpServer(
       description:
         "After every upload-plan URL has received its exact file bytes, commit the upload as a new artifact or an optimistic new version. Returns a durable review URL that always opens the current version; give that URL to the user first. links.version opens the raw content. Retrying the same idempotency key and input returns the original result.",
       inputSchema: z.object({
+        icon: iconInputSchema.default(null),
         idempotencyKey: idempotencyKeySchema,
         projectId: optionalProjectIdSchema,
         target: z.discriminatedUnion("kind", [
@@ -1670,11 +1676,12 @@ export function createArtifactMcpServer(
       outputSchema: publishedVersionSchema,
       annotations: idempotentWriteAnnotations,
     },
-    async ({idempotencyKey, projectId, target, uploadId}) => toolResult(async () => {
+    async ({icon, idempotencyKey, projectId, target, uploadId}) => toolResult(async () => {
       const published = await runMcpApplicationEffect(
         dependencies,
         StagedUploadService.use((uploads) =>
           uploads.commitUpload({
+            icon,
             idempotencyKey,
             principal: identity.principal,
             projectId,
@@ -1706,6 +1713,7 @@ export function createArtifactMcpServer(
   registerGeneratorTools(toolGroup);
   registerArtifactDataTools(toolGroup);
   registerArtifactLibraryTools(toolGroup);
+  registerArtifactIconTool(toolGroup);
   registerUploadedFileTools(toolGroup);
   registerArtifactTemplateTools(toolGroup, {
     manifest: manifestProjectionSchema,

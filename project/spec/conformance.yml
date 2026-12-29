@@ -6244,6 +6244,20 @@ requirements:
     depends_on: [RTM-032, ADM-019]
     evidence: []
 
+  - id: RTM-040
+    kind: behavior
+    behavior: An agent chooses the icon of an artifact, as a name of the list or as an SVG that it draws, when it publishes or later without a new version.
+    owner: artifact-runtime
+    source: {file: artifact-page-behavior-spec.md, anchor: conformance}
+    acceptance:
+      behavior: {id: RTM-040-B, description: "artifact_publish_text, artifact_commit_upload, and artifact_set_icon accept an icon, a Markdown document can have one, later versions keep it, its removal returns to the icon of the page, and Review draws it in the color of the row in both themes."}
+      failure: {id: RTM-040-F, description: "An unknown name, and an SVG with another element, attribute, color, reference, or size, change nothing and the error names the problem. A person who cannot read the artifact cannot change its icon, and a damaged stored icon gives the letter."}
+    deployments: *all
+    status: implementing
+    proof_gap: RTM-040-B and RTM-040-F pass against a local server and in Chromium, and the storage contract passes on SQLite, D1, and Postgres. Live deployments have no evidence.
+    depends_on: [RTM-039]
+    evidence: []
+
   - id: RTM-033
     kind: behavior
     behavior: A project has one artifact as its design system, and the guide for pages names it to each agent that can read it.

@@ -13,6 +13,7 @@ import {
 import type {ArtifactStatisticsRepository} from "../core/artifact-statistics.js";
 import type {ArtifactTemplateRepository} from "../core/artifact-template.js";
 import type {DesignSystemRepository} from "../core/design-system.js";
+import type {ArtifactPicture} from "../core/drawn-icon.js";
 import type {GeneratorRepository} from "../core/generator.js";
 import type {PageReportRepository} from "../core/page-report.js";
 import {
@@ -21,12 +22,14 @@ import {
   type AuthorizationDenied,
   FolderNameTaken,
   FolderNotFound,
+  type InvalidArtifactIcon,
   InvalidFolderName,
   LibraryLimitReached,
 } from "../core/errors.js";
 import type {Principal} from "../core/identity.js";
 import type {IdGenerator} from "../core/ports.js";
 import type {ApplicationClock} from "./application-clock.js";
+import {parseChosenIcon} from "./artifact-icons.js";
 import {normalizeArtifactSearchText} from "./artifact-tags.js";
 import {ArtifactVisibilityService} from "./artifact-visibility.js";
 import {
@@ -91,6 +94,7 @@ export type ArtifactLibraryFailure =
   | AuthorizationDenied
   | FolderNameTaken
   | FolderNotFound
+  | InvalidArtifactIcon
   | InvalidFolderName
   | LibraryLimitReached
   | ProjectManagementFailure;
@@ -115,12 +119,16 @@ interface ArtifactLibraryOperations {
   readonly setFolder: (
     command: LibraryArtifactCommand & {readonly folderId: string | null},
   ) => Effect.Effect<ArtifactPlacement, ArtifactLibraryFailure>;
+  /** Choose a name of the icon list or an SVG for the artifact, or remove the choice with null. */
+  readonly setIcon: (
+    command: LibraryArtifactCommand & {readonly icon: string | null},
+  ) => Effect.Effect<ArtifactPicture | null, ArtifactLibraryFailure>;
   readonly setPinned: (
     command: LibraryArtifactCommand & {readonly pinned: boolean},
   ) => Effect.Effect<ArtifactPlacement, ArtifactLibraryFailure>;
 }
 
-/** Owns folders and pins. Neither one changes who can read an artifact. */
+/** Owns folders, pins, and chosen icons. None of them changes who can read an artifact. */
 export class ArtifactLibraryService extends Context.Service<
   ArtifactLibraryService,
   ArtifactLibraryOperations
@@ -254,6 +262,20 @@ function makeArtifactLibraryService(
     },
   );
 
+  const setIcon = Effect.fn("ArtifactLibraryService.setIcon")(
+    function*(command: LibraryArtifactCommand & {readonly icon: string | null}) {
+      const artifact = yield* requireArtifact(command);
+      yield* authorization.requireArtifactManagement(command.principal);
+      const icon = yield* parseChosenIcon(command.icon);
+      yield* storage.setIcon({
+        artifactId: artifact.id,
+        icon,
+        projectId: artifact.projectId,
+      });
+      return icon;
+    },
+  );
+
   const setPinned = Effect.fn("ArtifactLibraryService.setPinned")(
     function*(command: LibraryArtifactCommand & {readonly pinned: boolean}) {
       const {pinned, principal} = command;
@@ -285,6 +307,7 @@ function makeArtifactLibraryService(
     listFolders,
     renameFolder,
     setFolder,
+    setIcon,
     setPinned,
   });
 }
