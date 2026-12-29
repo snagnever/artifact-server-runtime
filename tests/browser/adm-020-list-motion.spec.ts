@@ -158,7 +158,14 @@ test("ADM-020-F: a refused change, another filter, and less motion move no comme
       [...card.querySelectorAll("button")].find((button) => button.textContent === "Resolve").click();
       (function wait() {
         if (undo() === undefined) requestAnimationFrame(wait);
-        else { undo().focus(); undo().click(); resolve(); }
+        else {
+          const button = undo();
+          button.focus();
+          button.click();
+          // Some versions of Chromium take the focus from the disabled button before the next frame callback.
+          queueMicrotask(() => button.blur());
+          resolve();
+        }
       })();
     })`);
     await expect(second).toBeFocused();

@@ -120,6 +120,7 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
   const filter = useRef<HTMLSelectElement>(null);
   const [changing, setChanging] = useState<string | null>(null);
   const [resolved, setResolved] = useState<CommentThread | null>(null);
+  const focusFrame = useRef(0);
   /** The last comment that changed its state, for the focus after the change. */
   const [changed, setChanged] = useState<{
     readonly neighbor: string | undefined;
@@ -218,6 +219,8 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
 
   const changeState = async (thread: CommentThread, undo = false): Promise<void> => {
     if (changing !== null) return;
+    // A new change replaces the focus of the last one.
+    window.cancelAnimationFrame(focusFrame.current);
     const origin = document.activeElement;
     const index = visibleThreads.findIndex(({id}) => id === thread.id);
     const neighbor = visibleThreads[index + 1] ?? visibleThreads[index - 1];
@@ -233,7 +236,7 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
   // The effect runs after the list has the change. A frame alone can come before it.
   useLayoutEffect(() => {
     if (changed === null) return undefined;
-    const frame = window.requestAnimationFrame(() => {
+    focusFrame.current = window.requestAnimationFrame(() => {
       // Preserve focus if the user moved elsewhere while saving.
       if (document.activeElement !== document.body && document.activeElement !== changed.origin) return;
       const cards = Array.from(commentsRoot.current?.querySelectorAll<HTMLElement>("li:not([data-leaving]) > article") ?? []);
@@ -241,7 +244,7 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
         ?? cards.find((item) => item.dataset["thread"] === changed.neighbor);
       (card ?? filter.current)?.focus();
     });
-    return () => window.cancelAnimationFrame(frame);
+    return () => window.cancelAnimationFrame(focusFrame.current);
   }, [changed]);
 
   return (
