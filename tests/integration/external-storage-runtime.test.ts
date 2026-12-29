@@ -1694,6 +1694,56 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
     }
   });
 
+  test("AUTH-037: two first sign-ins of one person at the same time both succeed", async () => {
+    const signInInstallation = "external-storage-parallel-sign-in";
+    // The first start creates the installation.
+    await startInProcessExternalStorageServer(environment, {
+      apiToken: managedTestKey("parallel-sign-in"),
+      installationId: signInInstallation,
+    });
+    const database = await PostgresDatabase.open({
+      maxConnections: 8,
+      url: Redacted.make(environment.databaseUrl),
+    }, "validate");
+    try {
+      const repository = new PostgresIdentityRepository(database, signInInstallation);
+      const boundAt = "2026-01-01T00:00:00.000Z";
+      const people = Array.from({length: 60}, (_, index) => ({
+        email: `parallel-${index}@example.test`,
+        memberId: `usr_parallel_${index}`,
+      }));
+      // One person at a time: the eight connections must start together.
+      await Effect.runPromise(Effect.forEach(people, ({email, memberId}) => Effect.promise(async () => {
+        await repository.admitMember({
+          createdAt: boundAt,
+          displayName: email,
+          email,
+          id: memberId,
+          installationId: signInInstallation,
+          role: "member",
+        });
+        const sameSubject = {boundAt, email, memberId, provider: "oidc:parallel", subject: memberId};
+        await Promise.all(Array.from({length: 8}, () =>
+          repository.bindExternalIdentity(sameSubject)
+        ));
+      })));
+      const [first, second] = people;
+      if (first === undefined || second === undefined) throw new Error("No people.");
+      // A subject stays with its member, and a member keeps one subject.
+      await expect(repository.bindExternalIdentity({
+        ...second, boundAt, provider: "oidc:parallel", subject: first.memberId,
+      })).rejects.toMatchObject({_tag: "IdentityConflict"});
+      await expect(repository.bindExternalIdentity({
+        ...first, boundAt, provider: "oidc:parallel", subject: "another-subject",
+      })).rejects.toMatchObject({_tag: "IdentityConflict"});
+      expect(await repository.findMemberByExternalIdentity(
+        signInInstallation, "oidc:parallel", first.memberId,
+      )).toMatchObject({id: first.memberId});
+    } finally {
+      await database.close();
+    }
+  });
+
   test("AUTH-009-B AUTH-009-F: sessions, managed keys, and staged uploads cross process boundaries", async () => {
     expect.hasAssertions();
     const externalStorageIdentity = {
