@@ -146,4 +146,4 @@ The server fonts do not load in this test. Without a browser, read the source ag
 
 ## 3. Publish
 
-Send `page/index.html` with `artifact_create_upload` and `artifact_commit_upload`, without `.artifactserver`. Put the declaration in `target.runtime`. Without files on disk, use `artifact_publish_text` with `runtime`. Then open `links.artifact` one time: it is sufficient to see that the page is there. If Review asks you to sign in, skip this look. Give this link to the user, and say what you tested.
+Send `page/index.html` with `artifact_create_upload` and `artifact_commit_upload`, without `.artifactserver`. Put the declaration in `target.runtime`. Without files on disk, use `artifact_publish_text` with `runtime`. Then open `links.artifact` one time: it is sufficient to see that the page is there. Skip this look if you have no browser tool or if Review asks you to sign in. Review keeps a connection open, so do not wait for an idle network. Give this link to the user, and say what you tested.
