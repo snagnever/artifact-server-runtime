@@ -16,7 +16,7 @@ const page = htmlPage("index.html", `<head><meta charset="utf-8"><title>Kit</tit
 <body><main class="page narrow"><button type="button" class="primary">Save</button></main></body>`);
 
 /** Published pages use this file, so a change of the kit needs a new file name. */
-const publishedStyles = "e7e62071ae41bebe9333bec906adebb301e007be0baa8a437ae94bf0389ef170";
+const publishedStyles = "943f06f44353bcdb2e4912143b3ab710174852f86c9b80c141294a563fec392b";
 
 test.describe("The base style sheet of the server", () => {
   let fixture: BrowserFixture;

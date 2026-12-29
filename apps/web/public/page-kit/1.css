@@ -96,6 +96,7 @@
     flex: none; margin: 0; padding: 0; vertical-align: -4px; accent-color: var(--fill); }
   .check { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
   .check > input { margin-top: 2px; }
+  .check > :not(input) { min-width: 0; overflow-wrap: anywhere; }
   button:disabled { opacity: 0.5; cursor: default; }
   .quiet { background: transparent; border-color: transparent; font-weight: 400;
     color: var(--muted); }

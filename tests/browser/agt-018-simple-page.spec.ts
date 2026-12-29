@@ -110,6 +110,8 @@ test.describe("The example of the guide simple", () => {
     await expect(page.getByRole("alert")).toHaveText("The last change was not saved.");
     await expect(page.getByRole("checkbox", {name: "Rice"})).not.toBeChecked();
 
+    await page.evaluate("artifactServerTest.configure({failures: {}})");
+    await add(page, "w".repeat(80));
     await page.setViewportSize({height: 800, width: 400});
     expect(await page.evaluate("document.documentElement.scrollWidth <= innerWidth")).toBe(true);
     expect(errors).toEqual([]);
