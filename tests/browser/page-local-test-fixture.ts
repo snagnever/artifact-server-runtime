@@ -47,5 +47,6 @@ export class LocalPageServer {
 
 function mediaTypeOf(path: string): string {
   if (path.endsWith(".js")) return "text/javascript; charset=utf-8";
+  if (path.endsWith(".css")) return "text/css; charset=utf-8";
   return path.endsWith(".json") ? "application/json" : "text/html; charset=utf-8";
 }

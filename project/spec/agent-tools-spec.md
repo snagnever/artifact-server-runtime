@@ -26,6 +26,7 @@ The server does not write file text, search text, or comment text to a log, a tr
 | `keepOtherFiles` | Boolean, `true` by default. The new version keeps each file of the current version that the call does not name. |
 | `remove` | Up to 50 paths of the current version that the new version does not keep. |
 | `name`, `projectId`, `tags`, `reviewMode`, `entryPath`, `routingMode` | The meaning and the limits of `artifact_create_upload`. |
+| `runtime` | Optional, and only for a new artifact: the [runtime declaration](./artifact-runtime-spec.md) that the artifact starts with. |
 | `idempotencyKey` | Required. |
 
 - The text of all files together has a maximum of 1 MiB in UTF-8. A larger publication uses the upload plan.
@@ -37,6 +38,16 @@ The server does not write file text, search text, or comment text to a log, a tr
 - `remove` names only files of the current version that the call does not publish.
 - `name`, `tags`, and `reviewMode` are only for a new artifact. The access setting of a new artifact is `account_required`.
 - The result has the fields of `artifact_commit_upload`.
+
+### Publish with a declaration
+
+`runtime` of `artifact_publish_text` and `target.runtime` of `artifact_commit_upload` give a new artifact its declaration (`AGT-019`).
+
+- The version and the declaration are stored in one transaction. A page never opens without its declaration, and a refused declaration publishes nothing.
+- The caller needs the right to create an artifact and the right of `artifact_set_runtime`. A key without `artifact:manage:any` can publish only without `runtime`.
+- The idempotency input includes the hash of the declaration. A call without `runtime` has the same input as before this option.
+- The result has `runtimeDeclared: true`.
+- A new version refuses `runtime`, because the declaration belongs to the artifact and not to a version. `artifact_set_runtime` changes it.
 
 The server calculates the size and the SHA-256 fingerprint of each file. It stores the new bytes in the blob store and then commits the version through the same service as an upload. No staged upload exists for the version. A version from text and a version from an upload with the same files have the same manifest digest.
 
@@ -242,7 +253,8 @@ A client puts the instructions of the server in the context of each conversation
 
 `artifact_guide` returns a guide for an agent that writes an HTML page. Its input is an optional `topic`. Without a topic, the result is the list of topics with the reason to read each one.
 
-- The topics are `pages` (what a page can load and what Review blocks), `libraries` (web fonts and JavaScript libraries), `design` (the design language), `layouts` (the order and the form of the content), `kit` (a base style sheet), `themes`, `charts`, `diagrams`, and `check` (how to look at the published page).
+- The topic `simple` is for a small page with one job. It is sufficient alone: it has a complete page with stored data, the necessary rules, the commands of the local test, and the publication (`AGT-018`). `artifact_guide` puts the address of the server before it, because the commands need it.
+- The other topics are for a larger page: `pages` (what a page can load and what Review blocks), `libraries` (web fonts and JavaScript libraries), `design` (the design language), `layouts` (the order and the form of the content), `kit` (a base style sheet), `themes`, `charts`, `diagrams`, and `check` (how to look at the published page).
 - The source of the texts is the skill in `skills/artifact-design/`. `pnpm build:guides` writes them into `src/mcp/artifact-guide-content.ts`, because the Cloudflare Worker has no file system. A test fails if the two differ.
 - One guide has at most 8 KiB. The result is the text of the guide, without structured content, so a client does not get it twice.
 - A guide describes this server. It does not tell an agent to use a function that Review blocks. A browser test checks each blocked function that the guide `pages` names. The guide `libraries` names the permitted hosts, and a test compares its list with the policy of the server.
@@ -255,6 +267,7 @@ An agent sees the topic `check` only if it opens it. For this reason, the public
 
 - The results of `artifact_publish_text`, `artifact_edit_text`, and `artifact_commit_upload` have `nextStep` when the entry file of the version is an HTML page. Other tools and other files have no `nextStep`.
 - After a publication, `nextStep` asks for one look at the page in a browser before the link goes to the user. After an edit, it asks for a look only at a change of appearance or behavior.
+- If the same files passed the local test with images of both themes and of a narrow screen, one look at the published page is sufficient.
 - An agent without a browser does the source check and tells the user that it did not see the page.
 - The server cannot confirm that the agent did the check.
 
@@ -262,7 +275,7 @@ An agent sees the topic `check` only if it opens it. For this reason, the public
 
 The guides separate the fixed part of a page from its character.
 
-- The fixed part has the principles, the scales, the layouts, and the behavior of controls and states. The guide `kit` has it as one style sheet that an agent copies into the page. The server does not add the style sheet to a page.
+- The fixed part has the principles, the scales, the layouts, and the behavior of controls and states. The kit has it as one style sheet that the server delivers to a page that names it (`RTM-041`, see [Artifact runtime data](./artifact-runtime-spec.md#base-style-sheet-of-the-pages)). The guide `kit` has its variables and classes. The server does not add the style sheet to another page.
 - A page has one of two registers: work, which is dense and full of controls, or reading.
 - The character has the ground, the accent, the voice, the edge, and the line. The agent takes it from the subject, so two pages do not look the same.
 - The style sheet is in the cascade layer `kit`. A rule of the page wins without `!important`.
@@ -313,5 +326,7 @@ The colors in the guides `themes` and `charts` must pass this check. A test read
 | `AGT-015` | Keep the other files of a page in an upload, and publish source code as text. | After the plan |
 | `AGT-016` | Keep the generator of a page in a private area of its artifact. | After the plan |
 | `AGT-017` | Check the files and the images of a generator before the server stores them. | After the plan |
+| `AGT-018` | Give an agent one guide that is sufficient for a small page. | After the plan |
+| `AGT-019` | Publish a new artifact with its declaration in one call. | After the plan |
 
 `artifact_capabilities` lists a tool only after its pull request adds it. An agent then does not plan with a tool that the server does not have.

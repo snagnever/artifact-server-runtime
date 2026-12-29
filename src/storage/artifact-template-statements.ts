@@ -15,22 +15,21 @@ import {
   statement,
 } from "./sqlite-statement.js";
 
-/** Store what a new artifact gets from its template, in its transaction. */
-export function templateCommitStatements(
-  {artifactId, createdAt, projectId, template}: CommitNewArtifact,
+/** Store the template and the declaration of a new artifact, in its transaction. */
+export function newArtifactStatements(
+  {artifactId, createdAt, projectId, runtime = null, template}: CommitNewArtifact,
 ): readonly SqliteStatement[] {
-  if (template === undefined) return [];
-  const {declarationHash, declarationJson} = runtimeColumns(template);
+  const {declarationHash, declarationJson} = runtimeColumns({runtime});
   return [
-    statement(
+    ...template === undefined ? [] : [statement(
       `INSERT INTO artifact_origins (
          artifact_id, template_artifact_id, template_version_id
        ) VALUES (?, ?, ?)`,
       artifactId,
       template.artifactId,
       template.versionId,
-    ),
-    ...template.runtime === null ? [] : [statement(
+    )],
+    ...runtime === null ? [] : [statement(
       `INSERT INTO artifact_runtime (
          artifact_id, project_id, declaration_json, declaration_hash, updated_at
        ) VALUES (?, ?, ?, ?, ?)`,

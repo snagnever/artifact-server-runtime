@@ -1,5 +1,7 @@
 import pageRuntime from "virtual:page-runtime";
 
+import pageKit from "../../public/page-kit/1.css?raw";
+
 import { connectionKeyMetaName } from "@/page-runtime/protocol";
 
 import {installBrowserFunctions} from "./browser-functions.ts";
@@ -24,6 +26,8 @@ const absoluteHttpUrl = /^https?:\/\/[^\s"'<>]+$/u;
 const doctypeTag = /<!doctype\b[^>]*>/iu;
 /** Where every content host delivers the page runtime. */
 const pageRuntimePath = "/.artifactserver/runtime.js";
+/** Where every content host delivers the base style sheet of the page guides. */
+const pageKitPath = "/.artifactserver/kit/1.css";
 const resourceUrlAttributes = [
   ["[src]", "src"],
   ["link[href]", "href"],
@@ -92,7 +96,7 @@ function withResolvedDocumentResources(
   for (const link of parsed.querySelectorAll<HTMLLinkElement>('link[rel~="stylesheet" i][href]')) {
     if (link.href.startsWith(`${new URL(baseHref).origin}/`)) link.crossOrigin = "anonymous";
   }
-  embedPageRuntime(parsed, baseHref);
+  embedServerFiles(parsed, baseHref);
   showScriptErrors(parsed, baseHref);
   for (const code of [
     `(${installFragmentLinks.toString()})();`,
@@ -123,22 +127,32 @@ function scriptValue(value: string | readonly TypedField[]): string {
 }
 
 /**
- * Put the text of the page runtime in the element that names its address.
+ * Put the page runtime and the base style sheet in the elements that name their
+ * addresses.
  *
  * The built-in browser of Claude Desktop cancels each request that an opaque
  * frame sends to the local computer. A page there got no script, so it had no
- * documents. The address keeps the script of the server for a page that Review
+ * documents. The addresses keep the files of the server for a page that Review
  * does not mount, and for the two pages that need a file: one with its own
  * content policy, which can refuse inline code, and one that waits for the
  * `load` event of the element.
  */
-function embedPageRuntime(parsed: Document, baseHref: string): void {
+function embedServerFiles(parsed: Document, baseHref: string): void {
   if (parsed.querySelector('meta[http-equiv="content-security-policy" i]') !== null) return;
   const address = new URL(pageRuntimePath, baseHref).href;
   for (const script of parsed.querySelectorAll("script[src]:not([onload])")) {
     if (script.getAttribute("src") !== address) continue;
     script.removeAttribute("src");
     script.textContent = pageRuntime;
+  }
+  const kitAddress = new URL(pageKitPath, baseHref).href;
+  for (const link of parsed.querySelectorAll<HTMLLinkElement>(
+    'link[rel="stylesheet" i][href]:not([onload], [media], [disabled])',
+  )) {
+    if (link.getAttribute("href") !== kitAddress) continue;
+    const style = parsed.createElement("style");
+    style.textContent = pageKit;
+    link.replaceWith(style);
   }
 }
 

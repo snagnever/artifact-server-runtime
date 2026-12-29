@@ -177,7 +177,7 @@ import {actionByPageSql, publishedByPageStatement} from "./page-publication-sche
 import {artifactTemplateTableStatements} from "./artifact-template-schema.js";
 import {openUnchosenArtifactsInInteractStatement} from "./review-mode-default.js";
 import {chosenIconColumn, iconColumnSchema} from "./artifact-library-row.js";
-import {templateCommitStatements} from "./artifact-template-statements.js";
+import {newArtifactStatements} from "./artifact-template-statements.js";
 import type {WatchedComment} from "./comment-watch-row.js";
 import {commentWatchTableStatements} from "./comment-watch-schema.js";
 import {
@@ -1512,7 +1512,7 @@ export class SqliteArtifactRepository implements
     this.#database
       .prepare("UPDATE artifacts SET current_version_id = ? WHERE id = ?")
       .run(command.versionId, command.artifactId);
-    for (const {sql, values} of templateCommitStatements(command)) {
+    for (const {sql, values} of newArtifactStatements(command)) {
       this.#database.prepare(sql).run(...values);
     }
     this.#insertAction(

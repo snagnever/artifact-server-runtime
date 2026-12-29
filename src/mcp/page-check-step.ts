@@ -11,7 +11,7 @@ const nextSteps = {
   edit:
     `If this edit changes how the page looks or works, look at the changed part once in a browser before you give the link to the user. The topic check of artifact_guide has the steps. ${withoutBrowser} A correction of text only needs no check.`,
   publish:
-    `Look at this page in a browser before you give the link to the user: 1280 px and 400 px wide, light and dark theme, and each control. The topic check of artifact_guide has the steps. Correct the defects in one new version, and look again at what you changed. ${withoutBrowser}`,
+    `Look at this page in a browser before you give the link to the user: 1280 px and 400 px wide, light and dark theme, and each control. The topic check of artifact_guide has the steps. Correct the defects in one new version, and look again at what you changed. If the same files passed the local test with these settings, open the link once and look at one image only. ${withoutBrowser}`,
 };
 
 /** Add the check of the page to the result, if the version opens an HTML page. */

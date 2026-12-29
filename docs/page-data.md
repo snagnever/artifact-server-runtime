@@ -13,7 +13,7 @@ For a complete page, see the [poll example](../skills/artifact-server/assets/pol
    ```
 
 2. Publish the artifact.
-3. Declare the data. Use the MCP tool `artifact_set_runtime`, or `PUT /api/v1/artifacts/:artifactId/runtime`:
+3. Declare the data. An agent can send the declaration of a new artifact in `runtime` when it publishes the page. For an artifact that exists, use the MCP tool `artifact_set_runtime`, or `PUT /api/v1/artifacts/:artifactId/runtime`:
 
    ```json
    {
@@ -100,6 +100,8 @@ The script `/page-test.js` of the server takes the place of `runtime.js` in a te
    curl --fail --output page/.artifactserver/runtime.js "https://artifacts.example.com/page-test.js"
    ```
 
+   If the page uses the [base style sheet](#base-style-sheet-of-the-server), also save `https://artifacts.example.com/page-kit/1.css` as `page/.artifactserver/kit/1.css`.
+
 2. Write `page/.artifactserver/test.json`. Only `declaration` is necessary.
 
    ```json
@@ -119,10 +121,10 @@ The script `/page-test.js` of the server takes the place of `runtime.js` in a te
    }
    ```
 
-3. Serve the directory, and open `http://127.0.0.1:8000`:
+3. Serve the directory on a free port, and open the address that the command prints:
 
    ```sh
-   python3 -m http.server 8000 --bind 127.0.0.1 --directory page
+   python3 -u -m http.server 0 --bind 127.0.0.1 --directory page
    ```
 
 4. Read the console of the browser. A message that starts with `Page test` names a wrong setting, or a function that does not work in Review.
@@ -549,6 +551,16 @@ Each page can use eight font families that the server delivers from its own cont
 ```
 
 The families are Archivo, Barlow Condensed, Courier Prime, Fraunces, IBM Plex Mono, IBM Plex Sans, Nunito Sans, and Source Serif 4. Each one has the SIL Open Font License 1.1. The license texts are at `/.artifactserver/fonts/licenses.txt`. The built-in browser of Claude Desktop does not load these files from a local server. See [Connect each AI app](./mcp-clients.md).
+
+### Base style sheet of the server
+
+Each page can use the base style sheet of the page guides. It has styles for text, tables, rows, states, and controls, in a light and a dark theme:
+
+```html
+<link rel="stylesheet" href="/.artifactserver/kit/1.css">
+```
+
+The rules of the page win over it. The content of `1.css` never changes. The guide [`kit`](../skills/artifact-design/references/kit.md) has the variables and the classes. A copy of the page outside the server does not have this style sheet.
 
 Review connects the first page that it opens. If the page navigates to another page, or reloads itself, the new page has no connection. Open the artifact again to connect.
 

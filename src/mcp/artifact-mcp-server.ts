@@ -55,20 +55,8 @@ import {
   maximumQueryConditions,
   maximumQueryFieldKeys,
 } from "../application/document-query.js";
-import {
-  eventTopicPattern,
-  maximumEventTopics,
-  maximumProjectFileArtifacts,
-  maximumRuntimeCollections,
-  runtimeArtifactId,
-} from "../application/runtime-declaration.js";
+import {maximumRuntimeCollections} from "../application/runtime-declaration.js";
 import {documentScopes} from "../core/artifact-data.js";
-import {
-  runtimeDeviceUses,
-  runtimePanels,
-  runtimeReadLevels,
-  runtimeWriteLevels,
-} from "../core/artifact-runtime.js";
 import {CompareArtifactService} from "../application/compare-artifact.js";
 import {ContentAccessService} from "../application/content-access.js";
 import {
@@ -222,6 +210,11 @@ import {
 } from "./dispatch-bundle-message.js";
 import {pageNotice, renderPageMessage} from "./page-message-text.js";
 import {
+  initialRuntimeSchema,
+  runtimeDeclarationSchema,
+  runtimeProjectionSchema,
+} from "./runtime-declaration-schema.js";
+import {
   appendToolResultNudge,
   composeToolResultNudge,
   nudgeFreeTools,
@@ -236,94 +229,6 @@ const declaredFileSchema = z.object({
   path: z.string().min(1).max(1_024),
   sha256: z.string().regex(/^[a-f0-9]{64}$/u),
   size: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
-}).strict();
-const runtimeCollectionSchema = z.object({
-  read: z.enum(runtimeReadLevels).describe(
-    "Who can read the documents or the files: anyone who can open the artifact (public), any signed-in reader (member), or the artifact's managers, which are its owner and administrators (manager).",
-  ),
-  write: z.enum(runtimeWriteLevels).describe(
-    "Who can write documents, or upload and delete files: any signed-in reader (member), any signed-in reader but only for the documents and files that they created (author; a manager can delete but not change the ones of other people), or the artifact's managers (manager).",
-  ),
-}).strict();
-const runtimeDataSchema = z.object({
-  collections: z.record(z.string(), runtimeCollectionSchema).describe(
-    `At most ${maximumRuntimeCollections} shared collections by name. A name starts with a lowercase letter and has up to 64 lowercase letters, digits, "_", and "-". Version 2 also accepts a nested path of 2 or 3 names with a name in braces between them, such as boards/{board}/cards. The braces match the ID of each document. A rule does not apply to the paths below it.`,
-  ),
-  personal: z.boolean().exactOptional().describe(
-    "Whether each signed-in reader has a personal area. The default is false.",
-  ),
-}).strict();
-const runtimeCapabilitiesSchema = z.object({
-  device: z.object({
-    use: z.array(z.enum(runtimeDeviceUses)).min(1).max(4).describe(
-      "The functions that the page uses: camera for photos, microphone for recordings, speech for text from speech, and motion for movement.",
-    ),
-  }).strict().exactOptional().describe(
-    "Review uses the device for the page, and the page gets only the results that the person accepted.",
-  ),
-  publish: z.object({}).strict().exactOptional().describe(
-    "The page publishes a new version of its own artifact, and the person accepts each change in Review.",
-  ),
-  questions: z.object({}).strict().exactOptional().describe(
-    "The page asks an agent of the person a question and gets the answer. The person confirms each question and selects the agent.",
-  ),
-  projectFiles: z.object({
-    artifacts: z.array(z.string().regex(runtimeArtifactId))
-      .min(1).max(maximumProjectFileArtifacts).describe(
-        "The IDs of the other artifacts. They must be in the same project.",
-      ),
-  }).strict().exactOptional().describe(
-    "The page reads the files of the current versions of these artifacts. Each person reads only the artifacts that the person can open.",
-  ),
-  comments: z.object({}).strict().exactOptional().describe(
-    "The page opens the comment field of Review or proposes a comment, and the person posts each one. The page cannot read comments.",
-  ),
-  downloads: z.object({}).strict().exactOptional().describe(
-    "The page offers files, and the person confirms each one before Review saves it.",
-  ),
-  files: runtimeCollectionSchema.exactOptional().describe(
-    "The artifact keeps uploaded files, such as photos, outside its versions. read and write have the same levels as a collection, for files instead of documents.",
-  ),
-  interface: z.object({
-    hide: z.array(z.enum(runtimePanels)).max(3).exactOptional().describe(
-      "The panels whose Review buttons are hidden, because the page draws its own. The person can show them again. The default is an empty list.",
-    ),
-  }).strict().exactOptional().describe(
-    "The page opens the share, comments, and people panels of Review.",
-  ),
-  presence: z.object({
-    agent: z.boolean().exactOptional().describe(
-      "Whether the page can also propose a message that the person sends to an agent. The default is false.",
-    ),
-    topics: z.array(z.string().regex(eventTopicPattern)).max(maximumEventTopics).exactOptional()
-      .describe("The names of the events that the page sends, for example [\"cursor\"]. The default is an empty list."),
-  }).strict().exactOptional().describe(
-    "The open pages of the artifact show who has the page open and exchange temporary events.",
-  ),
-  profile: z.object({
-    email: z.boolean().exactOptional().describe(
-      "Whether Review also asks each person for the email address. The default is false.",
-    ),
-  }).strict().exactOptional().describe(
-    "The page gets the name and the role of the person, and finds the names of other people who accepted the declaration.",
-  ),
-}).strict();
-const runtimeDeclarationSchema = z.discriminatedUnion("version", [
-  z.object({
-    data: runtimeDataSchema,
-    version: z.literal(1).describe("Version 1 has data only. Use version 2 to name capabilities."),
-  }).strict(),
-  z.object({
-    capabilities: runtimeCapabilitiesSchema.exactOptional().describe(
-      "The capabilities that the page uses. Name only the ones that it needs, because Review lists each one to each person. artifact_capabilities describes them in artifactRuntime.capabilities.",
-    ),
-    data: runtimeDataSchema.exactOptional(),
-    version: z.literal(2),
-  }).strict(),
-]);
-const runtimeProjectionSchema = z.object({
-  declaration: runtimeDeclarationSchema.nullable(),
-  declarationHash: z.string().nullable(),
 }).strict();
 const statisticsSchema = z.object({
   lastViewedAt: z.string().nullable(),
@@ -916,7 +821,7 @@ export function createArtifactMcpServer(
     {
       title: "Artifact Server capabilities",
       description:
-        "Read this installation's publishing workflow, limits, sharing modes, and optional local capabilities before choosing another tool.",
+        "Read this installation's publishing workflow, limits, sharing modes, the complete script interface of a page with stored data, and optional local capabilities. The result is long. For a small page with a shared list or a poll, read only the topic simple of artifact_guide.",
       inputSchema: z.object({}).strict(),
       outputSchema: z.object({
         artifactRuntime: z.object({
@@ -1670,6 +1575,7 @@ export function createArtifactMcpServer(
             reviewMode: z.enum(["annotate", "interact"]).default(defaultReviewMode).describe(
               "The default is interact: the page is ready for use. Use annotate only when the user wants a click on the page to start a comment.",
             ),
+            runtime: initialRuntimeSchema,
             tags: z.array(tagSchema).max(20).default([]),
           }).strict(),
           z.object({
@@ -1704,6 +1610,7 @@ export function createArtifactMcpServer(
         applicationUrl,
         dependencies.contentDomain,
         published,
+        target.kind === "new_artifact" && target.runtime !== null,
       ), "publish");
     }, publicationSummary),
   );
@@ -3230,7 +3137,7 @@ function capabilities(
         ],
         rules: [
           "Load the script before the script of the page. It works in Review and in the public viewer, for an artifact with a runtime declaration.",
-          "A person without an account can read collections with read access public. Give the artifact a public link and share links.artifact, which opens the public viewer for them. There, whoami works, and list, query, get, and watch work for public collections; query fails with too_large for a large collection. Each other request for documents, and each capability with publicViewer false, fails with access_denied, so show the controls that write only if visitorId is not null. links.version opens the page without documents. Call artifact_set_runtime immediately after you publish, because a page without a declaration gets unavailable.",
+          "A person without an account can read collections with read access public. Give the artifact a public link and share links.artifact, which opens the public viewer for them. There, whoami works, and list, query, get, and watch work for public collections; query fails with too_large for a large collection. Each other request for documents, and each capability with publicViewer false, fails with access_denied, so show the controls that write only if visitorId is not null. links.version opens the page without documents. A page without a declaration gets unavailable, so send the declaration as runtime when you publish a new artifact, or call artifact_set_runtime immediately after you publish.",
           "Every value is a JSON object. A failed promise has the reason in error.code: consent_required, declined, unavailable, not_declared, access_denied, not_found, conflict, quota_exceeded, rate_limited, limit_reached, too_large, file_refused, invalid_request, or failed.",
           "Use watch instead of a timer to show the changes of other people. A page can have 20 watches at the same time, and one more fails with limit_reached. A change usually arrives in 1 to 3 seconds, and in the public viewer in about 10 seconds.",
           "Review asks each person one time for the whole declaration, at the first request for documents or for a capability, and the request waits for the answer. A capability with a confirmation then also asks for each action. After a refusal, requests fail with consent_required until the person allows the data in the Details panel of Review, so show a message for that code, and a button that calls again. A review link opens in full screen, and the person must first leave it to see Details.",
@@ -3271,11 +3178,11 @@ function capabilities(
       storedFiles: storedFileCapability.value,
       textFiles: textFileCapability.value,
       workflow: [
-        "For a small page that you write yourself, call artifact_publish_text instead of the steps below. If the page uses documents or capabilities, then call artifact_set_runtime. For files that exist, continue.",
+        "For a small page that you write yourself, call artifact_publish_text instead of the steps below. If the page uses documents or capabilities, send its declaration as runtime. For files that exist, continue.",
         "Inspect one actual file or finished directory on the client.",
         "Call artifact_create_upload with portable file metadata.",
         "Upload each exact file to its returned uploadUrl with Authorization: Bearer <uploadGrant.token>.",
-        "Call artifact_commit_upload with an idempotency key and optimistic version when updating.",
+        "Call artifact_commit_upload with an idempotency key, the declaration of a new artifact as target.runtime if its page uses documents, and the optimistic version when updating.",
         "Inspect the returned immutable version and browser links.",
       ],
     },

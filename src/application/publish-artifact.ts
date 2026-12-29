@@ -22,6 +22,7 @@ import {
   type UploadNotFound,
 } from "../core/errors.js";
 import {type ArtifactPicture, iconText} from "../core/drawn-icon.js";
+import type {HashedRuntimeDeclaration} from "../core/artifact-runtime.js";
 import type {TemplateSource} from "../core/artifact-template.js";
 import type { Principal } from "../core/identity.js";
 import {
@@ -87,6 +88,8 @@ export interface PublishPreparedNewArtifactCommand {
   readonly principal: Principal;
   readonly projectId: string;
   readonly reviewMode?: ReviewMode;
+  /** The checked declaration that the artifact starts with. */
+  readonly runtime?: HashedRuntimeDeclaration | null;
   readonly source: PublicationSource;
   readonly tags?: readonly string[];
   /** The template of the artifact, with the digest of the call that names it. */
@@ -277,6 +280,7 @@ function makePublishArtifactService(
     const tags = yield* parseArtifactTags(command.tags ?? []);
     const chosenIcon = yield* parseChosenIcon(command.icon);
     const reviewMode = command.reviewMode ?? defaultReviewMode;
+    const runtime = command.runtime ?? null;
     // The template can change before a retry, so its caller gives the digest.
     const inputDigest = command.template?.inputDigest ?? newArtifactInputDigest({
       accessSetting: command.accessSetting,
@@ -286,6 +290,7 @@ function makePublishArtifactService(
       principalId: command.principal.id,
       projectId: command.projectId,
       reviewMode,
+      runtime,
       tags,
     });
     const replayed = yield* visibility.findReplayedPublication(
@@ -327,6 +332,7 @@ function makePublishArtifactService(
       authorizedByPrincipalId: command.principal.authorizedByPrincipalId,
       source: command.source,
       reviewMode,
+      runtime,
       tags,
       template: command.template,
       versionId: dependencies.ids.versionId(),
@@ -411,6 +417,7 @@ interface NewArtifactDigestInput {
   readonly principalId: string;
   readonly projectId: string;
   readonly reviewMode: ReviewMode;
+  readonly runtime: HashedRuntimeDeclaration | null;
   readonly tags: readonly string[];
 }
 
@@ -439,6 +446,7 @@ function newArtifactInputDigest(input: NewArtifactDigestInput): string {
       ? value
       : {...value, reviewMode: input.reviewMode},
     ...iconDigestInput(input.chosenIcon),
+    ...runtimeDigestInput(input.runtime),
   });
   return createHash("sha256").update(canonicalInput).digest("hex");
 }
@@ -446,6 +454,10 @@ function newArtifactInputDigest(input: NewArtifactDigestInput): string {
 /** Without a chosen icon, a retry still matches a request from before this option. */
 const iconDigestInput = (icon: ArtifactPicture | null) =>
   icon === null ? {} : {icon: iconText(icon)};
+
+/** Without a declaration, a retry still matches a request from before this option. */
+const runtimeDigestInput = (runtime: HashedRuntimeDeclaration | null) =>
+  runtime === null ? {} : {runtime: runtime.declarationHash};
 
 function artifactVersionInputDigest(input: ArtifactVersionDigestInput): string {
   const canonicalInput = JSON.stringify({

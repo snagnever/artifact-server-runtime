@@ -1,15 +1,25 @@
+import {readFile} from "node:fs/promises";
+
 import {describe, expect, test} from "vitest";
 
 import {checkPalette} from "../../src/core/palette.js";
 import {guideText} from "../../src/mcp/artifact-guide-tool.js";
 
-const kitStyles = (guideText("kit") ?? "").split("```css\n")[1]?.split("```")[0] ?? "";
+const kitGuide = guideText("kit") ?? "";
+const kitStyles = (await readFile(
+  new URL("../../apps/web/public/page-kit/1.css", import.meta.url),
+  "utf8",
+)).replace(/^\/\*.+\*\/\n/u, "");
 
 const darkStart = kitStyles.indexOf("@media (prefers-color-scheme: dark)");
 const modes = {
   dark: kitStyles.slice(darkStart, kitStyles.indexOf(".work {")),
   light: kitStyles.slice(0, darkStart),
 };
+
+/** Each variable in a text, with its value. */
+const values = (text: string) =>
+  [...text.matchAll(/(--[a-z-]+: [^;]+);/gu)].map(([, value]) => value);
 
 /** The value of one color variable of the style sheet in one mode. */
 const kitColor = (mode: "dark" | "light", name: string) =>
@@ -56,6 +66,16 @@ describe("design kit", () => {
     const used = [...kitStyles.matchAll(/var\((--[a-z-]+)\)/gu)].map(([, name]) => name);
     expect(used.length).toBeGreaterThan(0);
     expect(used.filter((name) => !defined.has(name))).toEqual([]);
+
+    // An agent does not read the style sheet, so the guide must agree with it.
+    const documented = values(kitGuide.split("```css\n")[1]?.split("```")[0] ?? "");
+    expect(documented.length).toBeGreaterThan(20);
+    expect(documented.filter((value) => !values(kitStyles).includes(value))).toEqual([]);
+    const classes = [...(guideText("simple") ?? "").matchAll(/`\.([a-z]+)`/gu), ...kitGuide.matchAll(/`\.([a-z]+)`/gu)]
+      .map(([, name = ""]) => name)
+      .filter((name) => name !== "artifactserver");
+    expect(classes.length).toBeGreaterThan(20);
+    expect(classes.filter((name) => !new RegExp(`\\.${name}\\b`, "u").test(kitStyles))).toEqual([]);
 
     // The first brace opens the layer, and only the last one closes it.
     expect(kitStyles.startsWith("@layer kit {")).toBe(true);

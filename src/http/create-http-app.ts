@@ -894,6 +894,10 @@ export function createHttpApp(
       if (fontFile !== undefined && isReadMethod(context.req.method)) {
         return serveWebAsset(context, dependencies, `/page-fonts/${fontFile}`, "page-font");
       }
+      const kitFile = pageKitPathPattern.exec(requestUrl.pathname)?.[1];
+      if (kitFile !== undefined && isReadMethod(context.req.method)) {
+        return serveWebAsset(context, dependencies, `/page-kit/${kitFile}`, "page-style");
+      }
       const fileId = requestedFileId(requestUrl.pathname);
       if (
         fileId !== null && isReadMethod(context.req.method) &&
@@ -957,6 +961,10 @@ export function createHttpApp(
   // contains no data, so it needs no session.
   app.on(["GET", "HEAD"], "/page-test.js", (context) =>
     serveWebAsset(context, dependencies, "/page-test.js", "public-file"));
+
+  // The base style sheet of the pages, for the same test.
+  app.on(["GET", "HEAD"], "/page-kit/:file{[0-9]+\\.css}", (context) =>
+    serveWebAsset(context, dependencies, `/page-kit/${context.req.param("file")}`, "public-file"));
 
   // The licenses of the packages in the web build. Each person who receives the
   // code can read them, so they need no session.
@@ -5306,6 +5314,9 @@ const pageRuntimePath = "/.artifactserver/runtime.js";
 /** Where every content host delivers the fonts of the server and their stylesheet. */
 const pageFontPathPattern = /^\/\.artifactserver\/fonts\/([a-z0-9-]+\.(?:css|txt|woff2))$/u;
 
+/** Where every content host delivers the base style sheet of the page guides. */
+const pageKitPathPattern = /^\/\.artifactserver\/kit\/(\d+\.css)$/u;
+
 function isReadMethod(method: string): boolean {
   return method === "GET" || method === "HEAD";
 }
@@ -5320,6 +5331,7 @@ type WebAssetKind =
   | "application-shell"
   | "page-font"
   | "page-runtime"
+  | "page-style"
   | "public-file"
   | "public-viewer"
   | "review-frame"
@@ -5349,9 +5361,9 @@ async function serveWebAsset(
     // this public renderer as ES modules, which browsers fetch with CORS.
     headers.set("Access-Control-Allow-Origin", "*");
   }
-  if (kind === "page-runtime" || kind === "page-font") {
+  if (kind === "page-runtime" || kind === "page-font" || kind === "page-style") {
     // A page in Review has an opaque origin. It loads each font with CORS, and
-    // it can load the script with a `crossorigin` attribute.
+    // it can load the script and the styles with a `crossorigin` attribute.
     headers.set("Access-Control-Allow-Origin", "*");
     headers.set("Cross-Origin-Resource-Policy", "cross-origin");
   }

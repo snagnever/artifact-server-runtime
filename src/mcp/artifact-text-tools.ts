@@ -26,6 +26,7 @@ import {
   tagSchema,
 } from "./artifact-tool-schemas.js";
 import {withPageCheck} from "./page-check-step.js";
+import {initialRuntimeSchema} from "./runtime-declaration-schema.js";
 import type {ToolGroupContext} from "./tool-group.js";
 import {idempotentWriteAnnotations, toolResult} from "./tool-results.js";
 
@@ -93,6 +94,7 @@ export function registerArtifactTextTools(context: ToolGroupContext): void {
         routingMode: z.enum(["static", "spa"]).nullable().default(null).describe(
           "Use spa for a page that handles its own paths. By default, a new version keeps the mode, and a new artifact uses static.",
         ),
+        runtime: initialRuntimeSchema,
         tags: z.array(tagSchema).max(20).nullable().default(null).describe(
           "Only for a new artifact.",
         ),
@@ -118,6 +120,7 @@ export function registerArtifactTextTools(context: ToolGroupContext): void {
             target,
           })
         )),
+        input.runtime !== null,
       ), "publish");
     }, publicationSummary),
   );
@@ -161,6 +164,7 @@ interface TextTargetFields {
   readonly name: string | null;
   readonly remove: readonly string[];
   readonly reviewMode: "annotate" | "interact" | null;
+  readonly runtime: z.infer<typeof initialRuntimeSchema>;
   readonly tags: readonly string[] | null;
 }
 
@@ -180,6 +184,7 @@ function textPublicationTarget(fields: TextTargetFields): TextPublicationTarget 
       kind: "new_artifact",
       name: fields.name,
       reviewMode: fields.reviewMode ?? defaultReviewMode,
+      runtime: fields.runtime,
       tags: fields.tags ?? [],
     };
   }
@@ -193,6 +198,12 @@ function textPublicationTarget(fields: TextTargetFields): TextPublicationTarget 
     throw new InvalidFileInput({
       message:
         "name, reviewMode, and tags are only for a new artifact. A new version keeps them.",
+    });
+  }
+  if (fields.runtime !== null) {
+    throw new InvalidFileInput({
+      message:
+        "runtime is only for a new artifact. A new version keeps the declaration, and artifact_set_runtime changes it.",
     });
   }
   return {

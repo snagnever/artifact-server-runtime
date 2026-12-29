@@ -58,7 +58,11 @@ describe("page guides", () => {
     await Promise.all(artifactGuides.map(async ({readWhen, topic}) => {
       expect(list).toContain(`- ${topic}: ${readWhen}`);
       const source = await readFile(new URL(`references/${topic}.md`, skillRoot), "utf8");
-      expect(await read({topic})).toBe(source);
+      // The guide with commands starts with the address that they need.
+      const address = topic === "simple"
+        ? `SERVER in the commands of this guide is ${new URL(server.baseUrl).origin}\n\n`
+        : "";
+      expect(await read({topic})).toBe(`${address}${source}`);
       expect(Buffer.byteLength(source)).toBeLessThanOrEqual(maximumGuideBytes);
     }));
     // After a change of a guide, `pnpm build:guides` writes the module again.
