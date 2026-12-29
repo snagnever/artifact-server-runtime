@@ -1,13 +1,9 @@
 import {AxeBuilder} from "@axe-core/playwright";
-import {expect, test, type BrowserContext} from "@playwright/test";
+import {expect, test} from "@playwright/test";
 import {z} from "zod";
 
 import {signInAdministrator} from "../support/agent-dispatch.js";
-import {
-  insertMemberSession,
-  type MemberSessionCookies,
-} from "../support/member-session.js";
-import {startBrowserFixture, stopBrowserFixture} from "./browser-fixture.js";
+import {signInMember, startBrowserFixture, stopBrowserFixture} from "./browser-fixture.js";
 
 const issuedKeySchema = z.object({
   apiKey: z.object({id: z.string()}),
@@ -59,10 +55,7 @@ test.describe("member API keys", () => {
       const adaKey = await issue("Ada laptop", adaId);
       await issue("Release bot");
 
-      await useMemberSession(fixture.context, baseUrl, insertMemberSession(
-        fixture.installation,
-        adaId,
-      ));
+      await signInMember(fixture, adaId);
       const page = fixture.page;
       await page.goto(`${baseUrl}/review/settings/api-keys`);
       await expect(page.getByRole("heading", {exact: true, name: "API keys"})).toBeVisible();
@@ -97,10 +90,7 @@ test.describe("member API keys", () => {
       expect(accessibility.violations).toEqual([]);
 
       await fixture.context.clearCookies();
-      await useMemberSession(fixture.context, baseUrl, insertMemberSession(
-        fixture.installation,
-        graceId,
-      ));
+      await signInMember(fixture, graceId);
       await page.goto(`${baseUrl}/review/settings/api-keys`);
       await expect(page.getByText("No API keys issued to you")).toBeVisible();
       await expect(page.getByText(/An administrator issues API keys\./u)).toBeVisible();
@@ -110,14 +100,3 @@ test.describe("member API keys", () => {
     }
   });
 });
-
-async function useMemberSession(
-  context: BrowserContext,
-  baseUrl: string,
-  cookies: MemberSessionCookies,
-): Promise<void> {
-  await context.addCookies([
-    {httpOnly: true, name: "artifact_session", sameSite: "Lax", url: baseUrl, value: cookies.session},
-    {httpOnly: false, name: "artifact_csrf", sameSite: "Lax", url: baseUrl, value: cookies.csrf},
-  ]);
-}

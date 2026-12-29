@@ -418,6 +418,7 @@ const stagedUploadCommitRowSchema = z.object({
 const projectRowSchema = z.object({
   archivedAt: z.string().nullable(),
   createdAt: z.string(),
+  creatorPrincipalId: z.string().nullable(),
   id: z.string(),
   installationId: z.string(),
   name: z.string(),
@@ -634,13 +635,14 @@ export class PostgresArtifactRepository implements
     const rows = await this.#database.run(Effect.gen(function*() {
       const sql = yield* SqlClient;
       return yield* sql`INSERT INTO projects (
-          installation_id, id, name, created_at, archived_at
+          installation_id, id, name, created_at, creator_principal_id, archived_at
         ) VALUES (
           ${installationId}, ${command.id}, ${command.name},
-          ${command.createdAt}, ${command.archivedAt}
+          ${command.createdAt}, ${command.creatorPrincipalId}, ${command.archivedAt}
         ) ON CONFLICT (installation_id, id) DO NOTHING
         RETURNING installation_id AS "installationId", id, name,
-          created_at AS "createdAt", archived_at AS "archivedAt"`;
+          created_at AS "createdAt",
+          creator_principal_id AS "creatorPrincipalId", archived_at AS "archivedAt"`;
     }));
     const project = projectRowSchema.nullable().parse(rows[0] ?? null);
     if (project === null) {
@@ -659,7 +661,8 @@ export class PostgresArtifactRepository implements
       const sql = yield* SqlClient;
       const rows = yield* sql.unsafe<object>(
         `SELECT installation_id AS "installationId", id, name,
-          created_at AS "createdAt", archived_at AS "archivedAt"
+          created_at AS "createdAt",
+          creator_principal_id AS "creatorPrincipalId", archived_at AS "archivedAt"
          FROM projects
          WHERE installation_id = $1
          ORDER BY created_at, id`,
@@ -1286,7 +1289,8 @@ export class PostgresArtifactRepository implements
       return yield* sql`UPDATE projects SET name = ${command.name}
         WHERE installation_id = ${installationId} AND id = ${command.projectId}
         RETURNING installation_id AS "installationId", id, name,
-          created_at AS "createdAt", archived_at AS "archivedAt"`;
+          created_at AS "createdAt",
+          creator_principal_id AS "creatorPrincipalId", archived_at AS "archivedAt"`;
     }));
     const project = projectRowSchema.nullable().parse(rows[0] ?? null);
     if (project === null) {
@@ -1302,7 +1306,8 @@ export class PostgresArtifactRepository implements
       return yield* sql`UPDATE projects SET archived_at = ${command.archivedAt}
         WHERE installation_id = ${installationId} AND id = ${command.projectId}
         RETURNING installation_id AS "installationId", id, name,
-          created_at AS "createdAt", archived_at AS "archivedAt"`;
+          created_at AS "createdAt",
+          creator_principal_id AS "creatorPrincipalId", archived_at AS "archivedAt"`;
     }));
     const project = projectRowSchema.nullable().parse(rows[0] ?? null);
     if (project === null) {
@@ -2163,6 +2168,7 @@ export class PostgresArtifactRepository implements
           project.installation_id AS "installationId",
           project.name AS "projectName",
           project.created_at AS "projectCreatedAt",
+          project.creator_principal_id AS "projectCreatorPrincipalId",
           project.archived_at AS "projectArchivedAt",
           version.id AS "versionId",
           version.number AS "versionNumber",
@@ -3839,7 +3845,8 @@ export class PostgresArtifactRepository implements
       const sql = yield* SqlClient;
       const rows = yield* sql.unsafe<object>(
         `SELECT installation_id AS "installationId", id, name,
-          created_at AS "createdAt", archived_at AS "archivedAt"
+          created_at AS "createdAt",
+          creator_principal_id AS "creatorPrincipalId", archived_at AS "archivedAt"
          FROM projects
          WHERE installation_id = $1 AND id = $2`,
         [installationId, projectId],

@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState} from "react";
 
-import {api, type InstallationMember} from "@/api/client";
+import {api, type InstallationMember, type MembershipRole} from "@/api/client";
 import {Button} from "@/components/ui/button";
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/components/ui/dialog";
 import {Input} from "@/components/ui/input";
@@ -10,12 +10,20 @@ import {type PlainMessage, t} from "@/language/language";
 import {Text} from "@/language/text";
 import {errorMessage} from "@/lib/presentation";
 
-type MemberRole = InstallationMember["role"];
+/** An admission gives one of these. An owner chooses another owner later. */
+type AdmittedRole = Exclude<MembershipRole, "owner">;
+
+/** The name of each role on the screen. */
+export const memberRoleLabels = {
+  administrator: "Admin",
+  member: "Member",
+  owner: "Owner",
+} as const satisfies Record<MembershipRole, PlainMessage>;
 
 export type MemberAction =
   | {readonly kind: "admit"}
   | {readonly kind: "activate" | "deactivate" | "rename"; readonly member: InstallationMember}
-  | {readonly kind: "role"; readonly member: InstallationMember; readonly role: MemberRole};
+  | {readonly kind: "role"; readonly member: InstallationMember; readonly role: MembershipRole};
 
 const actionLabels = {
   admit: "Admit member",
@@ -25,10 +33,24 @@ const actionLabels = {
   role: "Change role",
 } as const satisfies Record<MemberAction["kind"], PlainMessage>;
 
-function accessFor(role: MemberRole) {
-  return role === "administrator"
-    ? t("Administrators manage every project, member access, API keys and public links.")
-    : t("Members can manage artifacts in every project on this installation.");
+function accessFor(role: MembershipRole) {
+  switch (role) {
+    case "owner":
+      return t("Owners can do everything that an admin can, and they choose the other owners.");
+    case "administrator":
+      return t("Admins manage every project, member access, API keys and public links.");
+  }
+  return t("Members can create projects and manage artifacts in every project on this installation.");
+}
+
+function describeRole(role: MembershipRole, person: React.ReactNode) {
+  switch (role) {
+    case "owner":
+      return <Text message="{person} will become an owner." values={{person}} />;
+    case "administrator":
+      return <Text message="{person} will become an admin." values={{person}} />;
+  }
+  return <Text message="{person} will become a member." values={{person}} />;
 }
 
 function describeAction(action: MemberAction, groupsDecide: boolean) {
@@ -54,15 +76,13 @@ function describeAction(action: MemberAction, groupsDecide: boolean) {
   }
   return (
     <>
-      {action.role === "administrator"
-        ? <Text message="{person} will become an administrator." values={{person: identity}} />
-        : <Text message="{person} will become a member." values={{person: identity}} />}{" "}
+      {describeRole(action.role, identity)}{" "}
       {accessFor(action.role)}
     </>
   );
 }
 
-function saveMember(action: MemberAction, name: string, email: string, role: MemberRole) {
+function saveMember(action: MemberAction, name: string, email: string, role: AdmittedRole) {
   switch (action.kind) {
     case "admit":
       return api.admitMember(name.trim(), email.trim(), role);
@@ -88,7 +108,7 @@ export function MemberDialog({action, groupsDecide, onClose, onSaved, origin}: {
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState(action.kind === "rename" ? action.member.displayName : "");
   const [email, setEmail] = useState("");
-  const [role, setRole] = useState<MemberRole>("member");
+  const [role, setRole] = useState<AdmittedRole>("member");
   const savedId = useRef<string | null>(null);
   const problem = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
@@ -175,8 +195,8 @@ export function MemberDialog({action, groupsDecide, onClose, onSaved, origin}: {
                   onChange={(event) => setRole(event.currentTarget.value === "administrator" ? "administrator" : "member")}
                   value={role}
                 >
-                  <NativeSelectOption value="member">{t("Member")}</NativeSelectOption>
-                  <NativeSelectOption value="administrator">{t("Administrator")}</NativeSelectOption>
+                  <NativeSelectOption value="member">{t(memberRoleLabels.member)}</NativeSelectOption>
+                  <NativeSelectOption value="administrator">{t(memberRoleLabels.administrator)}</NativeSelectOption>
                 </NativeSelect>
                 <p className="text-sm text-muted-foreground" id="member-access">{accessFor(role)}</p>
               </div>

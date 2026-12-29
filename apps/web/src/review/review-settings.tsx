@@ -8,6 +8,12 @@ import {Button, ButtonLink} from "@/components/ui/button";
 import {NativeSelect, NativeSelectOptGroup, NativeSelectOption} from "@/components/ui/native-select";
 import {t} from "@/language/language";
 
+import {
+  isDirectAdministrator,
+  isDirectHuman,
+  mayCreateProject,
+  mayManageProjects,
+} from "./artifact-ownership.ts";
 import {ArtifactMark} from "./artifact-mark.tsx";
 import {forgetReview, parseSettingsRoute, reviewDestination, type SettingsRoute} from "./review-routes.ts";
 import {LanguageMenu} from "./review-language-choice.tsx";
@@ -38,15 +44,12 @@ export function ReviewSettings({
 }: ReviewSettingsProps) {
   const route = parseSettingsRoute(window.location.pathname);
   const principal = session.principal;
-  const directHuman = principal.kind === "human"
-    && principal.authorizedByPrincipalId === null;
-  const canManageProjects = directHuman
-    || principal.capabilities.includes("project:manage");
-  const administrator = directHuman
-    && principal.membershipRole === "administrator";
+  const canCreateProjects = mayCreateProject(principal);
+  const canManageProjects = mayManageProjects(principal);
+  const administrator = isDirectAdministrator(principal);
   // Members rotate their own keys only from a browser session; the server
   // refuses the same request from any API key or bearer token.
-  const ownApiKeys = directHuman
+  const ownApiKeys = isDirectHuman(principal)
     && !administrator
     && session.authenticationMethod === "session";
   const {href, context} = reviewDestination(principal.id, projects);
@@ -65,7 +68,7 @@ export function ReviewSettings({
       setLeaving(false);
     }
   };
-  const groups = settingsGroups({administrator, canManageProjects, ownApiKeys});
+  const groups = settingsGroups({administrator, canCreateProjects, ownApiKeys});
 
   return (
     <div className="as-settings">
@@ -107,6 +110,7 @@ export function ReviewSettings({
         <main className="as-settings__content" id="main-content">
           <SettingsContent
             administrator={administrator}
+            canCreateProjects={canCreateProjects}
             canManageProjects={canManageProjects}
             onProjectsChanged={onProjectsChanged}
             ownApiKeys={ownApiKeys}
@@ -123,6 +127,7 @@ export function ReviewSettings({
 
 function SettingsContent({
   administrator,
+  canCreateProjects,
   canManageProjects,
   onProjectsChanged,
   ownApiKeys,
@@ -132,6 +137,7 @@ function SettingsContent({
   viewerId,
 }: {
   readonly administrator: boolean;
+  readonly canCreateProjects: boolean;
   readonly canManageProjects: boolean;
   readonly onProjectsChanged: () => Promise<readonly Project[]>;
   readonly ownApiKeys: boolean;
@@ -154,12 +160,13 @@ function SettingsContent({
     );
   }
   if (route.kind === "projects" || route.kind === "project") {
-    if (!canManageProjects) return <ProjectPermissionRequired />;
+    if (!(route.kind === "projects" ? canCreateProjects : canManageProjects)) {
+      return <ProjectPermissionRequired />;
+    }
     if (route.kind === "projects") {
       return (
         <SettingsProjects
           canManage={canManageProjects}
-          gitHistory={session.capabilities.gitHistory}
           onProjectsChanged={onProjectsChanged}
           projects={projects}
         />
@@ -206,10 +213,10 @@ interface SettingsGroup {
 }
 
 function settingsGroups({
-  administrator, canManageProjects, ownApiKeys,
+  administrator, canCreateProjects, ownApiKeys,
 }: {
   readonly administrator: boolean;
-  readonly canManageProjects: boolean;
+  readonly canCreateProjects: boolean;
   readonly ownApiKeys: boolean;
 }): readonly SettingsGroup[] {
   const keys = {label: t("API keys"), href: "/review/settings/api-keys", route: "apiKeys"} as const;
@@ -223,7 +230,7 @@ function settingsGroups({
           {label: t("Shared links"), href: "/review/settings/public-links", route: "publicLinks"},
           {label: t("Statistics"), href: "/review/settings/statistics", route: "statistics"},
         ] as const : []),
-        ...(canManageProjects
+        ...(canCreateProjects
           ? [{label: t("Projects"), href: "/review/settings/projects", route: "projects"}] as const
           : []),
         {label: t("Help"), href: "/review/settings/help", route: "help"},

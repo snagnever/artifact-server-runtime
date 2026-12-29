@@ -58,6 +58,9 @@ export interface AuthorizationOperations {
   readonly requireProjectAccess: (
     principal: Principal,
   ) => Effect.Effect<void, AuthorizationDenied>;
+  readonly requireProjectCreation: (
+    principal: Principal,
+  ) => Effect.Effect<void, AuthorizationDenied>;
   readonly requireProjectManagement: (
     principal: Principal,
   ) => Effect.Effect<void, AuthorizationDenied>;
@@ -269,6 +272,19 @@ function makeAuthorizationService(
     yield* denied();
   });
 
+  const requireProjectCreation = Effect.fn(
+    "AuthorizationService.requireProjectCreation",
+  )(function*(principal: Principal) {
+    yield* requireInstallation(principal);
+    if (
+      isDirectHumanPrincipal(principal) ||
+      hasCapability(principal, principalCapabilities.manageProjects)
+    ) {
+      return;
+    }
+    yield* denied();
+  });
+
   const requireProjectManagement = Effect.fn(
     "AuthorizationService.requireProjectManagement",
   )(function*(principal: Principal) {
@@ -309,6 +325,7 @@ function makeAuthorizationService(
     requireContentSession,
     requirePublicationPreparation,
     requireProjectAccess,
+    requireProjectCreation,
     requireProjectManagement,
     requireVersionPublication,
   });

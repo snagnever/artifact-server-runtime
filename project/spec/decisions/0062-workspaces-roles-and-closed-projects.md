@@ -1,6 +1,6 @@
 # 0062: Workspaces, three roles, and closed projects
 
-**Status:** Accepted for specification. No part is implemented yet.
+**Status:** Accepted for specification. The three roles (ROL-001 and ROL-002) are implemented. The other parts are not.
 **Date:** December 29, 2026
 
 Adds ROL-001 and ROL-002, PRJ-005 through PRJ-010, and WSP-001 through WSP-008. Amends
@@ -105,7 +105,11 @@ role.
 
 The oldest active administrator becomes the owner, and the other administrators become admins.
 An owner can name more owners. The groups of an identity provider give the roles Admin and
-Member, and never Owner.
+Member, and never Owner. An owner who is in a member group stays an owner: the group says who
+belongs to the workspace, and only an owner decides who owns it.
+
+The configured initial administrator is the first owner of a new installation. The operator of
+the server writes this address, so the first owner does not depend on who signs in first.
 
 ### Folders stay, without an access rule
 

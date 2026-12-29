@@ -3,7 +3,7 @@ title: Members, roles, and API keys
 description: Change a member's role, and issue, rotate, or revoke the API keys that scripts and agents use.
 ---
 
-Open **Settings** at the bottom of the artifact catalog in Review. On a small screen, open the catalog first. Administrators can manage **People** and **API keys**. Other members see only their own keys.
+Open **Settings** at the bottom of the artifact catalog in Review. On a small screen, open the catalog first. Owners and admins can manage **People** and **API keys**. Other members see only their own keys.
 
 ## Roles
 
@@ -11,14 +11,19 @@ Each admitted person has one role:
 
 | Role | What the person can do |
 | --- | --- |
-| **Member** | Publish, review, and comment on artifacts. Manage projects. Connect agents. Rotate their own API keys. |
-| **Administrator** | Everything a member can do. Also admit and deactivate members, change roles, manage API keys, and make public links private. |
+| **Member** | Create projects. Publish, review, and comment on artifacts. Connect agents. Rotate their own API keys. |
+| **Admin** | Everything a member can do. Also rename, archive, and configure projects, admit and deactivate people, change **Member** and **Admin**, manage API keys, and make public links private. |
+| **Owner** | Everything an admin can do. Also give and take the role **Owner**. Only an owner can change or deactivate another owner. |
 
-There is one member group for each installation. There is no role for each project.
+There is one member group for each installation. There is no role for each project. A project records the person who created it.
+
+An installation always keeps at least one active owner. Give the role to two people: if the only owner leaves, nobody else can name a new one. The person with the configured initial administrator email is the first owner. An installation from before this role gets its oldest active administrator as the owner, and the other administrators keep their rights as admins.
+
+The API, the command line, and these pages also use the word administrator. It means an admin or an owner. The value of the role **Admin** in the API is `administrator`.
 
 Administrators also see artifacts that their owners restricted, and can give such an artifact to another member when its owner leaves. See [Restricted artifacts](/docs/restricted-artifacts/).
 
-If your installation uses [identity provider groups](/docs/identity-provider-groups/), the groups decide who is a member and each member's role. Then you cannot admit members, change roles, or activate members in Settings.
+If your installation uses [identity provider groups](/docs/identity-provider-groups/), the groups decide who is a member and who is an admin. Then you cannot admit members, change these two roles, or activate members in Settings. Only an owner gives and takes the role **Owner**, there also.
 
 ## Admit members automatically with OIDC
 
@@ -27,7 +32,7 @@ By default, an administrator admits each person. An installation that signs peop
 Set `ARTIFACT_SERVER_OIDC_AUTO_ADMIT=true`. With Helm, set `identity.oidcAutoAdmit: true`. These rules apply:
 
 - The provider's ID token must carry `email_verified` as the boolean `true`. If the claim is absent or `false`, the person sees the same refusal page as any person who is not admitted.
-- A new person always gets the **Member** role. Automatic admission never grants **Administrator**.
+- A new person always gets the **Member** role. Automatic admission never grants **Admin** or **Owner**.
 - A deactivated member stays refused. Automatic admission never reactivates a member.
 - The bootstrap administrator must sign in first.
 - Only browser sign-in admits automatically. An MCP client connects after the person has signed in once in the browser.
@@ -42,7 +47,7 @@ Automatic admission cannot be combined with [identity provider groups](/docs/ide
 
 1. Open **Settings → People**.
 2. Find the person by name or email.
-3. In the **Role** menu, select **Member** or **Administrator**.
+3. In the **Role** menu, select **Member** or **Admin**. An owner can also select **Owner**.
 4. Check the email address and the access the person will have, then select **Change role**.
 
 The change takes effect immediately, also in browser sessions that are already open.
@@ -50,8 +55,10 @@ The change takes effect immediately, also in browser sessions that are already o
 These rules apply:
 
 - You cannot change your own role. Another administrator must do it.
-- You cannot demote the last active administrator.
-- In local-owner mode, the role of the local administrator cannot change.
+- You cannot demote or deactivate the last active owner.
+- An admin cannot change or deactivate an owner.
+- You cannot admit a person as an owner. Admit them first, then change the role.
+- In local-owner mode, the role of the local administrator is **Owner** and cannot change.
 
 ## Issue an API key
 

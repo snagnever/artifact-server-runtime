@@ -36,7 +36,7 @@ const sessionResponseSchema = z.object({
   principal: z.object({
     id: z.string(),
     kind: z.literal("human"),
-    membershipRole: z.literal("administrator"),
+    membershipRole: z.enum(["administrator", "owner"]),
   }),
 });
 const issuedKeySchema = z.object({
@@ -48,7 +48,7 @@ const issuedKeySchema = z.object({
 });
 const memberSchema = z.object({
   id: z.string(),
-  role: z.enum(["administrator", "member"]),
+  role: z.enum(["administrator", "member", "owner"]),
   status: z.enum(["active", "inactive"]),
 });
 const errorResponseSchema = z.object({
@@ -777,6 +777,15 @@ describe("installation identity and access", () => {
     const replacementAdministrator = z.object({
       member: z.object({email: z.string(), id: z.string()}),
     }).parse(await replacementAdministratorResponse.json()).member;
+    // Only an owner can deactivate the first owner, so the replacement is one.
+    expect((await fetch(
+      `${server.baseUrl}/api/v1/members/${replacementAdministrator.id}/role`,
+      {
+        body: JSON.stringify({role: "owner"}),
+        headers: browserMutationHeaders(server.baseUrl, cookies),
+        method: "POST",
+      },
+    )).status).toBe(200);
     provider.identity = {
       ...provider.identity,
       email: replacementAdministrator.email,
@@ -1364,7 +1373,7 @@ describe("installation identity and access", () => {
     }).parse(await (await fetch(`${server.baseUrl}/api/v1/members`, {
       headers: {Cookie: cookies.header},
     })).json()).members.find(({id}) => id === viewer.id));
-    expect(ownerRow).toMatchObject({role: "administrator", status: "active"});
+    expect(ownerRow).toMatchObject({role: "owner", status: "active"});
 
     // Another replica demotes the local owner directly in shared storage.
     // This process still holds the owner's warmed session, so only the

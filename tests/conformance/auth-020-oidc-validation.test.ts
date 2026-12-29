@@ -35,7 +35,7 @@ const failureSchema = z.object({
   error: z.object({code: z.string(), message: z.string()}),
 });
 const sessionResponseSchema = z.object({
-  principal: z.object({id: z.string(), membershipRole: z.literal("administrator")}),
+  principal: z.object({id: z.string(), membershipRole: z.literal("owner")}),
 });
 
 describe("OIDC id_token validation", () => {

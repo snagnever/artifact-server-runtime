@@ -58,7 +58,7 @@ test("ADM-003-B ADM-003-F: admitted identities stay distinct, searchable and edi
     await email.fill(administrator);
     await submit.tap();
     await expect(dialog).toBeHidden();
-    await expect(other.getByRole("status")).toHaveText("Admitted Mara as an administrator.");
+    await expect(other.getByRole("status")).toHaveText("Admitted Mara as an admin.");
     await expect(page.getByRole("row").filter({hasText: "Mara"})).toHaveCount(2);
 
     const roster = await new AxeBuilder({page}).withTags(["wcag2a", "wcag2aa"]).analyze();

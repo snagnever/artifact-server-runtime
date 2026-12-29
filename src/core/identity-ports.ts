@@ -38,10 +38,12 @@ export interface CreateApplicationSessionRecord {
 
 /** Persistent identity operations required by the Node application composition. */
 export interface IdentityRepository {
+  /** `mayChangeOwners` lets the caller give access back to an owner. */
   activateMember(
     installationId: string,
     memberId: string,
     updatedAt: string,
+    mayChangeOwners: boolean,
   ): Promise<InstallationMember>;
   admitMember(command: AdmitMemberRecord): Promise<InstallationMember>;
   bindExternalIdentity(command: BindExternalIdentityRecord): Promise<void>;
@@ -55,10 +57,12 @@ export interface IdentityRepository {
     command: CreateApplicationSessionRecord,
   ): Promise<ApplicationSession>;
   createLoginAttempt(attempt: LoginAttempt): Promise<void>;
+  /** Refuse to leave the installation without an active owner. */
   deactivateMember(
     installationId: string,
     memberId: string,
     updatedAt: string,
+    mayChangeOwners: boolean,
   ): Promise<InstallationMember>;
   findActiveMemberByEmail(
     installationId: string,
@@ -118,11 +122,13 @@ export interface IdentityRepository {
     displayName: string,
     updatedAt: string,
   ): Promise<InstallationMember>;
+  /** Refuse to leave the installation without an active owner. */
   updateMemberRole(
     installationId: string,
     memberId: string,
     role: InstallationMember["role"],
     updatedAt: string,
+    mayChangeOwners: boolean,
   ): Promise<InstallationMember>;
 }
 

@@ -14,7 +14,7 @@ import {folderEnvelopeSchema, listedFolderSchema, placementSchema} from "./libra
 
 const accessSettingSchema = z.enum(["account_required", "public_link", "restricted"]);
 const reviewModeSchema = z.enum(["annotate", "interact"]);
-const membershipRoleSchema = z.enum(["administrator", "member"]);
+const membershipRoleSchema = z.enum(["administrator", "member", "owner"]);
 const principalKindSchema = z.enum(["human", "service"]);
 const capabilitySchema = z.enum([
   "agent:connect",
@@ -214,6 +214,7 @@ export type PrincipalCapability = z.infer<typeof capabilitySchema>;
 export type Principal = z.infer<typeof principalSchema>;
 export type Session = z.infer<typeof sessionSchema>;
 export type AccessContext = z.infer<typeof accessContextSchema>;
+export type MembershipRole = z.infer<typeof membershipRoleSchema>;
 export type Project = z.infer<typeof projectSchema>;
 export type ProjectGitHistorySetting = z.infer<typeof projectGitHistorySettingSchema>;
 export type ProjectGitHistoryEstimate = z.infer<typeof projectGitHistoryEstimateSchema>;
@@ -1756,7 +1757,7 @@ export const api = {
       method: "PATCH",
     },
   ).then(({ member }) => member),
-  setMemberRole: (memberId: string, role: "administrator" | "member") => request(
+  setMemberRole: (memberId: string, role: MembershipRole) => request(
     z.object({ member: memberSchema }),
     `/api/v1/members/${encodeURIComponent(memberId)}/role`,
     {

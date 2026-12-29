@@ -1,11 +1,11 @@
 import {AxeBuilder} from "@axe-core/playwright";
-import {expect, test, type BrowserContext, type Page} from "@playwright/test";
+import {expect, test, type Page} from "@playwright/test";
 
-import {insertMemberSession} from "../support/member-session.js";
 import {publishVersion} from "../support/publishing.js";
 import {RestrictedAccessClient} from "../support/restricted-access.js";
 import {
   localLogin,
+  signInMember,
   startBrowserFixture,
   stopBrowserFixture,
   type BrowserFixture,
@@ -153,24 +153,6 @@ test.describe("Review owner controls", () => {
 function requiredMemberId(memberId: string | null): string {
   if (memberId === null) throw new Error("The actor is not a member.");
   return memberId;
-}
-
-async function signInMember(fixture: BrowserFixture, memberId: string): Promise<void> {
-  await useMemberSession(fixture.context, fixture.server.baseUrl, insertMemberSession(
-    fixture.installation,
-    memberId,
-  ));
-}
-
-async function useMemberSession(
-  context: BrowserContext,
-  baseUrl: string,
-  cookies: {readonly csrf: string; readonly session: string},
-): Promise<void> {
-  await context.addCookies([
-    {httpOnly: true, name: "artifact_session", sameSite: "Lax", url: baseUrl, value: cookies.session},
-    {httpOnly: false, name: "artifact_csrf", sameSite: "Lax", url: baseUrl, value: cookies.csrf},
-  ]);
 }
 
 async function openArtifact(fixture: BrowserFixture, artifactId: string): Promise<void> {

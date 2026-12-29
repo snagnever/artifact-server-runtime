@@ -3,6 +3,7 @@ import {expect, type Browser, type BrowserContext, type Locator, type Page} from
 import {defaultDocumentLimits, type DocumentLimits} from "../../src/core/artifact-data.js";
 import type {Clock} from "../../src/core/ports.js";
 import {SystemClock} from "../../src/core/system.js";
+import {insertMemberSession} from "../support/member-session.js";
 import {
   createTestInstallation,
   removeTestInstallation,
@@ -53,6 +54,19 @@ export async function localLogin(
     await expect(fixture.page.getByRole("link", {name: "Artifact Lib"})).toBeVisible();
     await expect(fixture.page).toHaveURL(/\/review\?project=prj_default/u);
   }
+}
+
+/** Replace the session of the browser with one of this member. */
+export async function signInMember(
+  {context, installation, server}: BrowserFixture,
+  memberId: string,
+): Promise<void> {
+  const {csrf, session} = insertMemberSession(installation, memberId);
+  const cookie = {sameSite: "Lax", url: server.baseUrl} as const;
+  await context.addCookies([
+    {...cookie, httpOnly: true, name: "artifact_session", value: session},
+    {...cookie, httpOnly: false, name: "artifact_csrf", value: csrf},
+  ]);
 }
 
 /** The list that fills the window when no artifact is open. */

@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState} from "react";
 
-import {api, type InstallationMember} from "@/api/client";
+import {api, type InstallationMember, type MembershipRole} from "@/api/client";
 import {ErrorPanel, PageHeader, StatePanel, StatusBadge} from "@/components/product";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
@@ -8,7 +8,7 @@ import {NativeSelect, NativeSelectOption} from "@/components/ui/native-select";
 import {formatNumber, plural, t} from "@/language/language";
 import {Text} from "@/language/text";
 import {formatTimestamp} from "@/lib/presentation";
-import {MemberDialog, type MemberAction} from "./settings-member-dialog.tsx";
+import {MemberDialog, type MemberAction, memberRoleLabels} from "./settings-member-dialog.tsx";
 
 type Roster = Awaited<ReturnType<typeof api.members>>;
 type OpenDialog = (action: MemberAction, origin: HTMLElement) => void;
@@ -18,7 +18,7 @@ function changedMember(action: MemberAction, member: InstallationMember) {
   switch (action.kind) {
     case "admit":
       return member.role === "administrator"
-        ? <Text message="Admitted {name} as an administrator." values={{name}} />
+        ? <Text message="Admitted {name} as an admin." values={{name}} />
         : <Text message="Admitted {name} as a member." values={{name}} />;
     case "activate":
       return <Text message="{person} can sign in again." values={{person: name}} />;
@@ -27,9 +27,31 @@ function changedMember(action: MemberAction, member: InstallationMember) {
     case "rename":
       return <Text message="Changed the display name to {name}." values={{name}} />;
   }
-  return action.role === "administrator"
-    ? <Text message="{name} is now an administrator." values={{name}} />
-    : <Text message="{name} is now a member." values={{name}} />;
+  switch (action.role) {
+    case "owner":
+      return <Text message="{name} is now an owner." values={{name}} />;
+    case "administrator":
+      return <Text message="{name} is now an admin." values={{name}} />;
+  }
+  return <Text message="{name} is now a member." values={{name}} />;
+}
+
+/**
+ * The roles that the viewer can give to a member, or none. Only an owner
+ * changes an owner. A group gives each role except owner, so an owner decides
+ * that one when the groups decide the others.
+ */
+function selectableRoles(
+  member: InstallationMember,
+  viewerIsOwner: boolean,
+  groupsDecide: boolean,
+): readonly MembershipRole[] {
+  if (groupsDecide) {
+    if (!viewerIsOwner) return [];
+    return member.role === "owner" ? ["administrator", "owner"] : [member.role, "owner"];
+  }
+  if (viewerIsOwner) return ["member", "administrator", "owner"];
+  return member.role === "owner" ? [] : ["member", "administrator"];
 }
 
 /** Render admission controls only after the server identifies who manages membership. */
@@ -52,7 +74,7 @@ export function MembersScreen({viewerId}: {viewerId: string}) {
 
   const groupsDecide = roster?.membershipSource === "issuer-groups";
   const members = roster?.members ?? [];
-  const administrators = members.filter((member) => member.status === "active" && member.role === "administrator");
+  const viewerIsOwner = members.some((member) => member.id === viewerId && member.role === "owner");
   const term = filter.trim().toLowerCase();
   const matches = (member: InstallationMember) => member.displayName.toLowerCase().includes(term)
     || member.email.toLowerCase().includes(term);
@@ -83,8 +105,10 @@ export function MembersScreen({viewerId}: {viewerId: string}) {
           </Button>
         )}
         description={groupsDecide
-          ? t("Your identity provider's groups decide who is a member and each member's role. Group changes apply at the next sign-in.")
-          : t("Membership applies to every project on this installation.")}
+          ? `${t("Your identity provider's groups decide who is a member and each member's role. Group changes apply at the next sign-in.")} ${t("An owner chooses the other owners here.")}`
+          : viewerIsOwner || roster === null
+          ? t("Membership applies to every project on this installation.")
+          : `${t("Membership applies to every project on this installation.")} ${t("Only an owner can change an owner.")}`}
         title={t("People")}
       />
       {error !== null ? <ErrorPanel error={error} onRetry={() => void load()} /> : null}
@@ -134,12 +158,12 @@ export function MembersScreen({viewerId}: {viewerId: string}) {
                   {visible.map((member) => (
                     <MemberRow
                       groupsDecide={groupsDecide}
-                      isLastAdministrator={administrators.length === 1 && administrators[0]?.id === member.id}
                       isSelf={member.id === viewerId}
                       key={member.id}
                       member={member}
                       notice={notice?.id === member.id ? notice.text : null}
                       open={open}
+                      viewerIsOwner={viewerIsOwner}
                     />
                   ))}
                 </tbody>
@@ -162,29 +186,34 @@ export function MembersScreen({viewerId}: {viewerId: string}) {
   );
 }
 
-function MemberRow({groupsDecide, isLastAdministrator, isSelf, member, notice, open}: {
+function MemberRow({groupsDecide, isSelf, member, notice, open, viewerIsOwner}: {
   readonly groupsDecide: boolean;
-  readonly isLastAdministrator: boolean;
   readonly isSelf: boolean;
   readonly member: InstallationMember;
   readonly notice: React.ReactNode;
   readonly open: OpenDialog;
+  readonly viewerIsOwner: boolean;
 }) {
   const active = member.status === "active";
-  const fixed = isSelf || isLastAdministrator;
-  const role = active && !fixed && !groupsDecide ? (
+  // The server refuses each change of an owner from someone who is not an owner.
+  const protectedOwner = member.role === "owner" && !viewerIsOwner;
+  const fixed = isSelf || protectedOwner;
+  const roles = active && !fixed ? selectableRoles(member, viewerIsOwner, groupsDecide) : [];
+  const role = roles.length > 0 ? (
     <NativeSelect
       aria-label={t("Role for {name} ({email})", {email: member.email, name: member.displayName})}
       className="w-40"
-      onChange={(event) => open({
-        kind: "role", member, role: event.currentTarget.value === "administrator" ? "administrator" : "member",
-      }, event.currentTarget)}
+      onChange={(event) => {
+        const next = roles.find((candidate) => candidate === event.currentTarget.value);
+        if (next !== undefined) open({kind: "role", member, role: next}, event.currentTarget);
+      }}
       value={member.role}
     >
-      <NativeSelectOption value="member">{t("Member")}</NativeSelectOption>
-      <NativeSelectOption value="administrator">{t("Administrator")}</NativeSelectOption>
+      {roles.map((option) => (
+        <NativeSelectOption key={option} value={option}>{t(memberRoleLabels[option])}</NativeSelectOption>
+      ))}
     </NativeSelect>
-  ) : <span>{member.role === "administrator" ? t("Administrator") : t("Member")}</span>;
+  ) : <span>{t(memberRoleLabels[member.role])}</span>;
   return (
     <tr
       className="border-b last:border-b-0"
@@ -200,7 +229,6 @@ function MemberRow({groupsDecide, isLastAdministrator, isSelf, member, notice, o
       </td>
       <td>
         <span className="as-settings-table__label">{t("Role")}{" "}</span>{role}
-        {isLastAdministrator && !isSelf ? <p>{t("At least one administrator must stay active.")}</p> : null}
       </td>
       <td>
         <StatusBadge tone={active ? "primary" : "neutral"}>{active ? t("active##a member") : t("inactive##a member")}</StatusBadge>
@@ -221,7 +249,7 @@ function MemberRow({groupsDecide, isLastAdministrator, isSelf, member, notice, o
               {t("Deactivate")}
             </Button>
           ) : null}
-          {active || groupsDecide ? null : (
+          {active || groupsDecide || protectedOwner ? null : (
             <Button onClick={(event) => open({kind: "activate", member}, event.currentTarget)} type="button" variant="outline">
               {t("Activate")}
             </Button>

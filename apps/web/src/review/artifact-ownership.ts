@@ -15,11 +15,25 @@ import type {PlainMessage} from "@/language/language";
 export const localAgentId = "local-api-token";
 export const localAgentName = "Local agent" satisfies PlainMessage;
 
-/** An administrator acting directly, not through a delegated API key. */
+/** A person acting directly, not through a delegated API key. */
+export function isDirectHuman(principal: Principal): boolean {
+  return principal.kind === "human" && principal.authorizedByPrincipalId === null;
+}
+
+/** An administrator or an owner acting directly. */
 export function isDirectAdministrator(principal: Principal): boolean {
-  return principal.kind === "human"
-    && principal.authorizedByPrincipalId === null
-    && principal.membershipRole === "administrator";
+  return isDirectHuman(principal)
+    && (principal.membershipRole === "owner" || principal.membershipRole === "administrator");
+}
+
+/** Whether the server lets the principal create a project. */
+export function mayCreateProject(principal: Principal): boolean {
+  return isDirectHuman(principal) || principal.capabilities.includes("project:manage");
+}
+
+/** Whether the server lets the principal rename, archive, and configure a project. */
+export function mayManageProjects(principal: Principal): boolean {
+  return isDirectAdministrator(principal) || principal.capabilities.includes("project:manage");
 }
 
 /** A person, through any of their own credentials, who owns the artifact. */

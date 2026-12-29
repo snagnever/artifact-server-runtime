@@ -448,6 +448,7 @@ const profileNotice =
 const projectProjectionSchema = z.object({
   archivedAt: z.string().nullable(),
   createdAt: z.string(),
+  creatorPrincipalId: z.string().nullable(),
   id: z.string(),
   name: z.string(),
 }).strict();
@@ -3326,6 +3327,7 @@ function projectProjection(project: ProjectRecord) {
   return {
     archivedAt: project.archivedAt,
     createdAt: project.createdAt,
+    creatorPrincipalId: project.creatorPrincipalId,
     id: project.id,
     name: project.name,
   };

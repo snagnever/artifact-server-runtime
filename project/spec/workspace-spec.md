@@ -1,6 +1,6 @@
 # Workspaces, roles, and closed projects
 
-**Status:** Specified, not implemented. The [conformance ledger](./conformance.yml) has the status of each requirement.
+**Status:** The roles (ROL-001 and ROL-002) are implemented. The other parts are specified, not implemented. The [conformance ledger](./conformance.yml) has the status of each requirement.
 **Owner:** Authorization and projects
 **Companion documents:** [Decision 0062](./decisions/0062-workspaces-roles-and-closed-projects.md), [Decision 0035](./decisions/0035-artifact-owner-and-restricted-access.md), [Administration spec](./single-application-administration-spec.md), [Conformance ledger](./conformance.yml)
 
@@ -35,10 +35,18 @@ The code keeps the name `installation` for the boundary of the data. The interfa
 
 - An owner has each right of an admin. An admin has each right that `administrator` has today, except the rows of the owner.
 - A workspace has at least one active owner. The server refuses each change that would leave none, also when two changes arrive at the same time.
-- The groups of an identity provider set Admin and Member. They never give Owner. They never take it from the last owner.
+- The groups of an identity provider set Admin and Member. They never give Owner. An active owner keeps the role while one of the configured groups names them. Without a group, an owner is deactivated, except the last active owner. A deactivated owner who returns to a group gets the role of the group.
+- An owner gives and takes the role Owner, also when groups set the other roles.
+- The configured initial administrator becomes the first owner at their first login. With groups, this needs an administrator group and an installation without an active owner.
+- An admission gives Admin or Member. An owner names another owner with a change of role. Nobody changes their own role.
+- Without an active owner, one active administrator stays. This state is possible only when groups admitted each person.
+- If the only owner leaves, nobody else can name an owner. The documentation recommends two owners.
+- The API and the databases use the values `owner`, `administrator`, and `member`. The screen shows **Owner**, **Admin**, and **Member**.
 - The local owner of a local installation has the role Owner.
 - The migration gives Owner to the oldest active administrator. Each other administrator becomes Admin.
 - A service principal has no role.
+- A key creates a project only with the capability `project:manage`, also the key of a member.
+- Until plan PR 45, the rename, the archive, and the settings of a project stay with admins, owners, and keys with `project:manage`.
 
 ## Access of a project
 

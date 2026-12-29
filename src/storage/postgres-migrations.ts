@@ -13,6 +13,10 @@ import {
 import {postgresDesignSystemTableStatement} from "./design-system-schema.js";
 import {postgresArtifactStatisticsTableStatements} from "./artifact-statistics-schema.js";
 import {postgresGeneratorTableStatement} from "./generator-schema.js";
+import {
+  postgresAcceptOwnerRoleStatements,
+  projectCreatorStatement,
+} from "./member-role-schema.js";
 import {postgresPageReportTableStatement} from "./page-report-schema.js";
 import {postgresPageQuestionTableStatements} from
   "./postgres-page-question-repository.js";
@@ -1191,6 +1195,10 @@ const addPageIcons = Effect.gen(function*() {
 /** Add the icon that an agent chose for an artifact. */
 const addChosenIcons = Effect.gen(function*() {
   const sql = yield* SqlClient;
+  // One transaction applies all pending migrations. Migrations 14 and 31 can
+  // change the same artifact, and Postgres refuses to alter a table with
+  // deferred checks. This statement completes those checks first.
+  yield* sql.unsafe("SET CONSTRAINTS ALL IMMEDIATE");
   yield* sql.unsafe(chosenIconStatement);
 });
 
@@ -1212,6 +1220,13 @@ const addArtifactStatistics = Effect.gen(function*() {
   for (const statement of postgresArtifactStatisticsTableStatements) {
     yield* sql.unsafe(statement);
   }
+});
+
+/** Add the role owner, name the first owner, and record who creates a project. */
+const addOwnerRole = Effect.gen(function*() {
+  const sql = yield* SqlClient;
+  for (const statement of postgresAcceptOwnerRoleStatements) yield* sql.unsafe(statement);
+  yield* sql.unsafe(projectCreatorStatement);
 });
 
 const migrationLoader = Migrator.fromRecord({
@@ -1253,10 +1268,11 @@ const migrationLoader = Migrator.fromRecord({
   "0036_artifact_statistics": addArtifactStatistics,
   "0037_page_icons": addPageIcons,
   "0038_chosen_icons": addChosenIcons,
+  "0039_owner_role": addOwnerRole,
 });
 
 /** Schema revision required by this Artifact Server build. */
-export const requiredPostgresSchemaVersion = 38;
+export const requiredPostgresSchemaVersion = 39;
 
 /** Migration compatibility observed without changing Postgres. */
 export interface PostgresMigrationStatus {
@@ -1425,6 +1441,9 @@ export const readPostgresMigrationStatus = Effect.gen(function*() {
   }, {
     migration_id: 38,
     name: "chosen_icons",
+  }, {
+    migration_id: 39,
+    name: "owner_role",
   }] as const;
   const observedRequiredHistory = rows.filter(
     (row) => row.migration_id <= requiredPostgresSchemaVersion,

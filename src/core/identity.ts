@@ -8,15 +8,24 @@ export const principalKinds = {
 export type PrincipalKind =
   (typeof principalKinds)[keyof typeof principalKinds];
 
-/** Standalone installation membership roles. */
+/** Installation membership roles. An owner has each right of an administrator. */
 export const membershipRoles = {
   administrator: "administrator",
   member: "member",
+  owner: "owner",
 } as const;
 
-/** One standalone installation membership role. */
+/** One installation membership role. */
 export type MembershipRole =
   (typeof membershipRoles)[keyof typeof membershipRoles];
+
+/** The roles that a group of an identity provider or an admission can give. */
+export type AssignedRole = Exclude<MembershipRole, typeof membershipRoles.owner>;
+
+/** Determine whether a role has the rights of an administrator. */
+export function administersInstallation(role: MembershipRole): boolean {
+  return role === membershipRoles.owner || role === membershipRoles.administrator;
+}
 
 /** Explicit capabilities assignable to API keys and service principals. */
 export const principalCapabilities = {
@@ -76,10 +85,16 @@ export function hasCapability(
   return principal.capabilities.includes(capability);
 }
 
-/** Determine whether a human principal administers the standalone installation. */
+/** Determine whether a person, an owner included, administers the installation. */
 export function isHumanAdministrator(principal: Principal): boolean {
   return isDirectHumanPrincipal(principal) &&
-    principal.membershipRole === membershipRoles.administrator;
+    administersInstallation(principal.membershipRole);
+}
+
+/** Determine whether a person owns the installation. */
+export function isHumanOwner(principal: Principal): boolean {
+  return isDirectHumanPrincipal(principal) &&
+    principal.membershipRole === membershipRoles.owner;
 }
 
 /** Determine whether a principal is a person acting without a delegated key. */

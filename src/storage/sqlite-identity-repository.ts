@@ -20,6 +20,12 @@ import {
   principalCapabilities,
   principalKinds,
 } from "../core/identity.js";
+import {
+  acceptOwnerRoleStatements,
+  acceptsOwnerRole,
+  memberChangeCondition,
+  refusedMemberChange,
+} from "./member-role-schema.js";
 import {requiredSqliteSchemaVersion} from "./sqlite-schema.js";
 import type {
   AdmitMemberRecord,
@@ -31,6 +37,7 @@ import type {
 const membershipRoleSchema = z.enum([
   membershipRoles.administrator,
   membershipRoles.member,
+  membershipRoles.owner,
 ]);
 const memberStatusSchema = z.enum([
   memberStatuses.active,
@@ -332,6 +339,7 @@ export class SqliteIdentityRepository implements BootstrapManagedApiKeyRepositor
     installationId: string,
     memberId: string,
     updatedAt: string,
+    mayChangeOwners: boolean,
   ): Promise<InstallationMember> {
     this.#database.exec("BEGIN IMMEDIATE;");
     try {
@@ -339,32 +347,13 @@ export class SqliteIdentityRepository implements BootstrapManagedApiKeyRepositor
       if (existing === null) {
         throw new IdentityNotFound({message: "The member does not exist."});
       }
-      if (
-        existing.status === memberStatuses.active &&
-        existing.role === membershipRoles.administrator
-      ) {
-        const activeAdministratorCount = countRowSchema.parse(
-          this.#database.prepare(`
-          SELECT COUNT(*) AS count
-          FROM installation_members
-          WHERE installation_id = ? AND role = ? AND status = ?
-          `).get(
-            installationId,
-            membershipRoles.administrator,
-            memberStatuses.active,
-          ),
-        );
-        if (activeAdministratorCount.count <= 1) {
-          throw new IdentityConflict({
-            message: "The installation must retain one active administrator.",
-          });
-        }
-      }
-      this.#database.prepare(`
+      const change = {mayChangeOwners, role: null};
+      const result = this.#database.prepare(`
         UPDATE installation_members
         SET status = ?, updated_at = ?
-        WHERE installation_id = ? AND id = ?
+        WHERE installation_id = ? AND id = ? AND ${memberChangeCondition(change)}
       `).run(memberStatuses.inactive, updatedAt, installationId, memberId);
+      if (result.changes !== 1) throw refusedMemberChange(existing, change);
       this.#database.prepare(`
         UPDATE application_sessions
         SET revoked_at = COALESCE(revoked_at, ?)
@@ -388,12 +377,16 @@ export class SqliteIdentityRepository implements BootstrapManagedApiKeyRepositor
     installationId: string,
     memberId: string,
     updatedAt: string,
+    mayChangeOwners: boolean,
   ): Promise<InstallationMember> {
     this.#database.exec("BEGIN IMMEDIATE;");
     try {
       const existing = this.#findMember(installationId, memberId);
       if (existing === null) {
         throw new IdentityNotFound({message: "The member does not exist."});
+      }
+      if (existing.role === membershipRoles.owner && !mayChangeOwners) {
+        throw refusedMemberChange(existing, {mayChangeOwners, role: existing.role});
       }
       this.#database.prepare(`
         UPDATE installation_members
@@ -440,6 +433,7 @@ export class SqliteIdentityRepository implements BootstrapManagedApiKeyRepositor
     memberId: string,
     role: InstallationMember["role"],
     updatedAt: string,
+    mayChangeOwners: boolean,
   ): Promise<InstallationMember> {
     this.#database.exec("BEGIN IMMEDIATE;");
     try {
@@ -447,33 +441,13 @@ export class SqliteIdentityRepository implements BootstrapManagedApiKeyRepositor
       if (existing === null) {
         throw new IdentityNotFound({message: "The member does not exist."});
       }
-      if (
-        existing.status === memberStatuses.active &&
-        existing.role === membershipRoles.administrator &&
-        role === membershipRoles.member
-      ) {
-        const activeAdministratorCount = countRowSchema.parse(
-          this.#database.prepare(`
-          SELECT COUNT(*) AS count
-          FROM installation_members
-          WHERE installation_id = ? AND role = ? AND status = ?
-          `).get(
-            installationId,
-            membershipRoles.administrator,
-            memberStatuses.active,
-          ),
-        );
-        if (activeAdministratorCount.count <= 1) {
-          throw new IdentityConflict({
-            message: "The installation must retain one active administrator.",
-          });
-        }
-      }
-      this.#database.prepare(`
+      const change = {mayChangeOwners, role};
+      const result = this.#database.prepare(`
         UPDATE installation_members
         SET role = ?, updated_at = ?
-        WHERE installation_id = ? AND id = ?
+        WHERE installation_id = ? AND id = ? AND ${memberChangeCondition(change)}
       `).run(role, updatedAt, installationId, memberId);
+      if (result.changes !== 1) throw refusedMemberChange(existing, change);
       this.#database.exec("COMMIT;");
       return {...existing, role, updatedAt};
     } catch (cause) {
@@ -812,7 +786,7 @@ export class SqliteIdentityRepository implements BootstrapManagedApiKeyRepositor
         installation_id TEXT NOT NULL,
         email TEXT NOT NULL,
         display_name TEXT NOT NULL,
-        role TEXT NOT NULL CHECK (role IN ('administrator', 'member')),
+        role TEXT NOT NULL CHECK (role IN ('owner', 'administrator', 'member')),
         status TEXT NOT NULL CHECK (status IN ('active', 'inactive')),
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
@@ -888,7 +862,25 @@ export class SqliteIdentityRepository implements BootstrapManagedApiKeyRepositor
       ) STRICT;
     `);
     this.#addLoginAttemptNonceIfMissing();
+    this.#acceptOwnerRoleIfNeeded();
     this.#database.exec(`PRAGMA user_version = ${requiredSqliteSchemaVersion};`);
+  }
+
+  /** Another process can migrate the same file, so the check is in the transaction. */
+  #acceptOwnerRoleIfNeeded(): void {
+    this.#database.exec("BEGIN IMMEDIATE;");
+    try {
+      const row = this.#database.prepare(
+        "SELECT sql FROM sqlite_schema WHERE type = 'table' AND name = 'installation_members'",
+      ).get();
+      if (!acceptsOwnerRole(z.object({sql: z.string()}).parse(row).sql)) {
+        for (const statement of acceptOwnerRoleStatements) this.#database.exec(statement);
+      }
+      this.#database.exec("COMMIT;");
+    } catch (cause) {
+      this.#database.exec("ROLLBACK;");
+      throw cause;
+    }
   }
 
   #addLoginAttemptNonceIfMissing(): void {

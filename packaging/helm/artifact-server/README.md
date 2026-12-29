@@ -291,7 +291,8 @@ identity:
 Every sign-in and every MCP token then admits the person with the role their
 groups grant, changes that role when the groups change, and deactivates the
 member when no listed group remains. A token without the groups claim changes
-nothing, and the last active administrator is never demoted or deactivated.
+nothing. No group gives the role Owner, and the last active owner is never
+deactivated.
 Settings then refuses manual admission, role changes, and reactivation. The
 values are unset by default, and the
 chart rejects them without an OIDC issuer and client, a claim name without a

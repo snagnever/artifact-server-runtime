@@ -940,13 +940,14 @@ export function createApplicationLayer(
     localLoginAttemptLifetimeMilliseconds: 60 * 1_000,
     protectBootstrapAdministrator: adapters.protectBootstrapAdministrator,
     repository: {
-      activateMember: (installationId, memberId, updatedAt) =>
-        identityEffectWithNotFound(
+      activateMember: (installationId, memberId, updatedAt, mayChangeOwners) =>
+        identityEffectWithConflictOrNotFound(
           "activateMember",
           () => identityRepository.activateMember(
             installationId,
             memberId,
             updatedAt,
+            mayChangeOwners,
           ),
         ),
       admitMember: (command) => identityEffectWithConflict(
@@ -978,13 +979,14 @@ export function createApplicationLayer(
         "createLoginAttempt",
         () => identityRepository.createLoginAttempt(attempt),
       ),
-      deactivateMember: (installationId, memberId, updatedAt) =>
+      deactivateMember: (installationId, memberId, updatedAt, mayChangeOwners) =>
         identityEffectWithConflictOrNotFound(
           "deactivateMember",
           () => identityRepository.deactivateMember(
             installationId,
             memberId,
             updatedAt,
+            mayChangeOwners,
           ),
         ),
       updateMemberDisplayName: (installationId, memberId, displayName, updatedAt) =>
@@ -997,7 +999,7 @@ export function createApplicationLayer(
             updatedAt,
           ),
         ),
-      updateMemberRole: (installationId, memberId, role, updatedAt) =>
+      updateMemberRole: (installationId, memberId, role, updatedAt, mayChangeOwners) =>
         identityEffectWithConflictOrNotFound(
           "updateMemberRole",
           () => identityRepository.updateMemberRole(
@@ -1005,6 +1007,7 @@ export function createApplicationLayer(
             memberId,
             role,
             updatedAt,
+            mayChangeOwners,
           ),
         ),
       findActiveMemberByEmail: (installationId, email) => identityEffect(

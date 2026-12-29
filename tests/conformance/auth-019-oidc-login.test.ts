@@ -34,7 +34,7 @@ const sessionResponseSchema = z.object({
   principal: z.object({
     id: z.string(),
     kind: z.literal("human"),
-    membershipRole: z.literal("administrator"),
+    membershipRole: z.literal("owner"),
   }),
 });
 const memberListSchema = z.object({
@@ -129,7 +129,7 @@ describe("generic OIDC browser login", () => {
       displayName: "Ada Lovelace",
       email: administratorEmail,
       id: principal.id,
-      role: "administrator",
+      role: "owner",
       status: "active",
     }]);
     expect(externalIdentities(installation)).toEqual([{

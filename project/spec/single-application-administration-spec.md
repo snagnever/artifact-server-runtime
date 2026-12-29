@@ -62,7 +62,10 @@ The project picker adds two quiet actions after the project list:
 - **Project settings** opens the selected project's settings route.
 - **Manage projects** opens the project list.
 
-The existing **New project** action remains in the picker.
+They appear only for a person who can manage projects. The existing **New
+project** action remains in the picker for each member. **Projects** in the
+settings has it too, because Review shows no picker for one project. A member
+sees the list there without the project settings.
 
 A compact settings entry in the Review header opens the settings shell. It
 does not add a permanent sidebar to Review. Installation-administration links
@@ -393,7 +396,9 @@ An administrator can:
 - deactivate an active member after confirmation.
 
 The server continues to prevent self-deactivation, deactivation of the last
-active administrator, and local-owner administrator deactivation. Durable
+active owner, and local-owner deactivation. Only an owner changes the role or
+the access of an owner, and the page shows an admin no control for them. See
+the [roles of a workspace](./workspace-spec.md#roles). Durable
 artifacts, comments, actions, and attribution remain after deactivation.
 
 Role editing and member deletion are out of scope.

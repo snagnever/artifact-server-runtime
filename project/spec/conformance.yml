@@ -2134,7 +2134,8 @@ requirements:
       behavior: {id: ROL-001-B, description: "An owner names another owner and changes roles; an admin admits and removes people and changes Member and Admin; an upgrade gives Owner to the oldest active administrator and Admin to the others, and each person keeps their access; the groups of an identity provider set Admin and Member."}
       failure: {id: ROL-001-F, description: "An admin cannot give or take the role Owner or remove an owner; the last active owner cannot leave, lose the role, or be deactivated, also with two changes at the same time and through the groups of an identity provider; a group never gives Owner; a key cannot change a role."}
     deployments: *all
-    status: specified
+    status: implementing
+    proof_gap: ROL-001-B and ROL-001-F pass against a local server and in Chromium, and the concurrent changes and the upgrade pass on SQLite, D1, and Postgres. Live deployments have no evidence.
     depends_on: [AUTH-028, AUTH-032, AUTH-042]
     evidence: []
 
@@ -2147,7 +2148,8 @@ requirements:
       behavior: {id: ROL-002-B, description: "A member creates a project from New project and publishes in it, and the project names this member as its creator."}
       failure: {id: ROL-002-F, description: "A service principal without project:manage and a deactivated member cannot create a project, and the interface shows New project and the project settings only for actions that the server accepts from this person."}
     deployments: *all
-    status: specified
+    status: implementing
+    proof_gap: ROL-002-B and ROL-002-F pass against a local server and in Chromium, and the creator of a project passes on SQLite, D1, and Postgres. Live deployments have no evidence.
     depends_on: [ROL-001, PRJ-001, ADM-002]
     evidence: []
 

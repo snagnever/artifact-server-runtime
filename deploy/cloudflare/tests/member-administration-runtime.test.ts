@@ -18,7 +18,7 @@ const memberSchema = z.object({
   displayName: z.string(),
   email: z.string(),
   id: z.string(),
-  role: z.enum(["administrator", "member"]),
+  role: z.enum(["administrator", "member", "owner"]),
   status: z.enum(["active", "inactive"]),
 }).loose();
 const memberEnvelopeSchema = z.object({member: memberSchema});
@@ -58,6 +58,8 @@ const firstAdministrator = seededMember("member_cf_first_administrator");
 const secondAdministrator = seededMember("member_cf_second_administrator");
 const reactivatedMember = seededMember("member_cf_reactivated");
 const plainMember = seededMember("member_cf_plain");
+const firstOwner = seededMember("member_cf_first_owner");
+const secondOwner = seededMember("member_cf_second_owner");
 
 let d1File: string;
 let persistPath: string;
@@ -200,6 +202,53 @@ describe("Cloudflare D1 member administration", () => {
     expect(administrators.map(({id}) => id)).toEqual([firstAdministrator.id]);
   });
 
+  it("ROL-001: an admin cannot change an owner, and the last owner stays when two changes arrive together", async () => {
+    // No owner exists yet: the seeded people came after the migration.
+    seedOwners(d1File);
+    const refused = await Promise.all([
+      mutate(firstAdministrator, `/api/v1/members/${plainMember.id}/role`, {role: "owner"}),
+      mutate(firstAdministrator, `/api/v1/members/${firstOwner.id}/role`, {role: "member"}),
+      mutate(firstAdministrator, `/api/v1/members/${firstOwner.id}/deactivate`),
+    ]);
+    expect(refused.map(({status}) => status)).toEqual([403, 403, 403]);
+
+    const named = await mutate(firstOwner, `/api/v1/members/${plainMember.id}/role`, {role: "owner"});
+    expect(named.status).toBe(200);
+    expect(memberEnvelopeSchema.parse(await named.json()).member.role).toBe("owner");
+    expect((await mutate(firstOwner, `/api/v1/members/${plainMember.id}/role`, {role: "member"}))
+      .status).toBe(200);
+
+    const answers = await Promise.all([
+      mutate(firstOwner, `/api/v1/members/${secondOwner.id}/role`, {role: "member"}),
+      mutate(secondOwner, `/api/v1/members/${firstOwner.id}/deactivate`),
+    ]);
+    expect(answers.filter(({status}) => status === 200)).toHaveLength(1);
+    const owners = (await listMembers(firstAdministrator)).filter(({role, status}) =>
+      role === "owner" && status === "active"
+    );
+    expect(owners).toHaveLength(1);
+  });
+
+  it("ROL-002: a member creates a project that names them", async () => {
+    const created = await mutate(plainMember, "/api/v1/projects", {name: "Contract review"});
+    expect(created.status).toBe(201);
+    const {project} = z.object({
+      project: z.object({creatorPrincipalId: z.string(), id: z.string()}),
+    }).parse(await created.json());
+    expect(project.creatorPrincipalId).toBe(plainMember.id);
+    const listed = await worker.fetch(`${origin}/api/v1/projects`, {
+      headers: {Cookie: sessionCookie(plainMember)},
+    });
+    expect(await listed.json()).toMatchObject({projects: [
+      {creatorPrincipalId: null},
+      {creatorPrincipalId: plainMember.id},
+    ]});
+    // The admins manage the projects, also a project of a member.
+    const archive = `/api/v1/projects/${project.id}/archive`;
+    expect((await mutate(plainMember, archive)).status).toBe(403);
+    expect((await mutate(firstAdministrator, archive)).status).toBe(200);
+  });
+
   it("lets a signed-in member rotate only their own API keys, never through an API key", async () => {
     const issue = async (body: Record<string, string>) => {
       const response = await mutate(firstAdministrator, "/api/v1/api-keys", {
@@ -247,6 +296,55 @@ describe("Cloudflare D1 member administration", () => {
         serviceKey.apiKey.id,
       ].toSorted());
   });
+});
+
+describe("Cloudflare D1 upgrade to the role owner", () => {
+  it("ROL-001: the oldest active administrator becomes owner, and sessions and keys keep their person", async () => {
+    await worker.stop();
+    const database = new DatabaseSync(d1File);
+    try {
+      const before = foreignKeyProblems(database);
+      // The database as it was before the role owner.
+      database.exec(`
+        PRAGMA foreign_keys = OFF;
+        ALTER TABLE projects DROP COLUMN creator_principal_id;
+        CREATE TABLE older_members (
+          id TEXT PRIMARY KEY, installation_id TEXT NOT NULL, email TEXT NOT NULL,
+          display_name TEXT NOT NULL,
+          role TEXT NOT NULL CHECK (role IN ('administrator', 'member')),
+          status TEXT NOT NULL CHECK (status IN ('active', 'inactive')),
+          created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+          UNIQUE (installation_id, email)
+        );
+        INSERT INTO older_members SELECT id, installation_id, email, display_name,
+          replace(role, 'owner', 'member'), status, created_at, updated_at
+          FROM installation_members;
+        DROP TABLE installation_members;
+        ALTER TABLE older_members RENAME TO installation_members;
+        UPDATE installation_members SET role = 'administrator', created_at = '2025-12-01T00:00:00.000Z'
+          WHERE id = '${secondAdministrator.id}';
+        UPDATE artifact_server_schema SET version = version - 1 WHERE component = 'runtime';
+      `);
+      expect(foreignKeyProblems(database)).toEqual(before);
+    } finally {
+      database.close();
+    }
+
+    worker = await startWorker(persistPath);
+    expect(await sessionStatus(firstAdministrator)).toBe(200);
+    expect(await sessionStatus(plainMember)).toBe(200);
+    const members = await listMembers(secondAdministrator);
+    expect(members.filter(({role}) => role === "owner").map(({id}) => id))
+      .toEqual([secondAdministrator.id]);
+    expect(members.find(({id}) => id === firstAdministrator.id)?.role).toBe("administrator");
+    expect((await listApiKeys(plainMember)).length).toBeGreaterThan(0);
+    const upgraded = new DatabaseSync(d1File, {readOnly: true});
+    try {
+      expect(foreignKeyProblems(upgraded)).toEqual([]);
+    } finally {
+      upgraded.close();
+    }
+  }, 60_000);
 });
 
 describe("Cloudflare D1 restricted artifacts", () => {
@@ -363,6 +461,10 @@ describe("Cloudflare D1 restricted artifacts", () => {
   }, 90_000);
 });
 
+function foreignKeyProblems(database: DatabaseSync) {
+  return database.prepare("PRAGMA foreign_key_check").all();
+}
+
 function savedRestriction(database: DatabaseSync, idempotencyKey: string): number {
   return z.object({restricted: z.number()}).parse(database.prepare(
     "SELECT restricted FROM idempotency_records WHERE idempotency_key = ?",
@@ -450,7 +552,30 @@ function seededMember(id: string): SeededMember {
   };
 }
 
+type SeededRow = readonly [
+  member: SeededMember,
+  email: string,
+  displayName: string,
+  role: "administrator" | "member" | "owner",
+];
+
 function seedMembers(databaseFile: string): void {
+  insertMembers(databaseFile, [
+    [firstAdministrator, "administrator@example.test", "First administrator", "administrator"],
+    [secondAdministrator, "second-administrator@example.test", "Second administrator", "administrator"],
+    [reactivatedMember, "reactivated@example.test", "Reactivated member", "member"],
+    [plainMember, "plain@example.test", "Plain member", "member"],
+  ]);
+}
+
+function seedOwners(databaseFile: string): void {
+  insertMembers(databaseFile, [
+    [firstOwner, "first-owner@example.test", "First owner", "owner"],
+    [secondOwner, "second-owner@example.test", "Second owner", "owner"],
+  ]);
+}
+
+function insertMembers(databaseFile: string, members: readonly SeededRow[]): void {
   const database = new DatabaseSync(databaseFile);
   try {
     const insertMember = database.prepare(`
@@ -465,12 +590,6 @@ function seedMembers(databaseFile: string): void {
         created_at, expires_at, revoked_at
       ) VALUES (?, ?, ?, ?, ?, ?, '2099-01-01T00:00:00.000Z', NULL)
     `);
-    const members = [
-      [firstAdministrator, "administrator@example.test", "First administrator", "administrator"],
-      [secondAdministrator, "second-administrator@example.test", "Second administrator", "administrator"],
-      [reactivatedMember, "reactivated@example.test", "Reactivated member", "member"],
-      [plainMember, "plain@example.test", "Plain member", "member"],
-    ] as const;
     for (const [member, email, displayName, role] of members) {
       insertMember.run(
         member.id,

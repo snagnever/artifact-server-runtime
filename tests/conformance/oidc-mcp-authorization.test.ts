@@ -401,7 +401,7 @@ describe("generic OIDC MCP authorization", () => {
       .status).toBe(200);
     expect(members(installation)).toEqual([expect.objectContaining({
       email: userEmail,
-      role: "administrator",
+      role: "owner",
       status: "active",
     })]);
   });
@@ -412,7 +412,7 @@ describe("generic OIDC MCP authorization", () => {
       await server.stop();
       const authorizationServer = await loadOidcAuthorizationServer(issuer);
       server = await startTestServer(installation, {
-        bootstrapAdministratorEmail: userEmail,
+        bootstrapAdministratorEmail: secondAdministratorEmail,
         // Group roles come with a private-team installation; a local-owner
         // one would keep its stable administrator out of group mapping.
         browserAccess: privateTeamBrowserAccess(browserLoginKinds.oidc),
@@ -459,6 +459,23 @@ describe("generic OIDC MCP authorization", () => {
       expect((await mcpDiscovery(await issueToken({groups: [memberGroup]})))
         .status).toBe(200);
       expect(person(installation)).toEqual([{...admitted, role: "member"}]);
+    });
+
+    test("ROL-002: a member with an MCP login creates a project", async () => {
+      expect.hasAssertions();
+      const token = await issueToken({groups: [memberGroup]});
+      const created = await mcpRequest(token, "tools/call", "project_create", {
+        name: "Contract review",
+      });
+      expect(created.status).toBe(200);
+      const [admitted] = person(installation);
+      expect(admitted).toMatchObject({role: "member"});
+      expect(await created.json()).toMatchObject({
+        result: {structuredContent: {project: {
+          creatorPrincipalId: admitted?.id,
+          name: "Contract review",
+        }}},
+      });
     });
 
     test("a person in no admitted group is refused and their membership deactivated", async () => {
@@ -533,12 +550,14 @@ describe("generic OIDC MCP authorization", () => {
       expect.hasAssertions();
       // Without a policy this verified bootstrap email would become the first
       // administrator of the empty installation.
-      expect((await mcpDiscovery(await issueToken({}))).status).toBe(401);
-      expect((await mcpDiscovery(await issueToken({groups: []}))).status)
+      const email = secondAdministratorEmail;
+      expect((await mcpDiscovery(await issueToken({email}))).status).toBe(401);
+      expect((await mcpDiscovery(await issueToken({email, groups: []}))).status)
         .toBe(401);
       expect(members(installation)).toEqual([]);
       // Verified email is still required before any group counts.
       expect((await mcpDiscovery(await issueToken({
+        email,
         emailVerified: false,
         groups: [administratorGroup],
       }))).status).toBe(401);
@@ -646,24 +665,36 @@ describe("generic OIDC MCP authorization", () => {
   }
 
   function mcpDiscovery(token: string | null): Promise<Response> {
+    return mcpRequest(token, "server/discover");
+  }
+
+  function mcpRequest(
+    token: string | null,
+    method: string,
+    tool?: string,
+    toolArguments?: Readonly<Record<string, string>>,
+  ): Promise<Response> {
     const headers = new Headers({
       Accept: "application/json, text/event-stream",
       "Content-Type": "application/json",
       "MCP-Protocol-Version": protocolVersion,
-      "Mcp-Method": "server/discover",
+      "Mcp-Method": method,
     });
+    if (tool !== undefined) headers.set("Mcp-Name", tool);
     if (token !== null) headers.set("Authorization", `Bearer ${token}`);
+    const call = tool === undefined ? null : {arguments: toolArguments, name: tool};
     return fetch(`${server.baseUrl}/mcp`, {
       body: JSON.stringify({
         id: crypto.randomUUID(),
         jsonrpc: "2.0",
-        method: "server/discover",
+        method,
         params: {
           _meta: {
             [CLIENT_CAPABILITIES_META_KEY]: {},
             [CLIENT_INFO_META_KEY]: {name: "oidc-auth-test", version: "1"},
             [PROTOCOL_VERSION_META_KEY]: protocolVersion,
           },
+          ...call,
         },
       }),
       headers,
