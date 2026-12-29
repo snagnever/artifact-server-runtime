@@ -151,6 +151,8 @@ export const es: Translations = {
   "Publish an artifact to see it here.": "Publica un artefacto para verlo aquí.",
   "Reading this project.": "Leyendo este proyecto.",
   "Remove {name}": "Quitar {name}",
+  "Open {name}": "Abrir {name}",
+  "Preview of {name}": "Vista previa de {name}",
   "Search artifacts…": "Buscar artefactos…",
   "Sort artifacts": "Ordenar artefactos",
   "Sort by": "Ordenar por",
@@ -465,7 +467,6 @@ export const es: Translations = {
   "No activity recorded.": "Ninguna actividad registrada.",
   "Published from the page": "Publicado por la página",
   "Retry activity": "Recargar actividad",
-  "Saved versions": "Versiones guardadas",
   Timestamp: "Fecha y hora",
   "Use Version {number} as the current version?": "¿Usar la versión {number} como versión actual?",
   "Use this version": "Usar esta versión",
@@ -561,12 +562,8 @@ export const es: Translations = {
   "Artifact opening failed.": "No se pudo abrir el artefacto.",
   "Artifact unavailable": "Artefacto no disponible",
   "Artifact viewer controls": "Controles de la vista del artefacto",
-  "Back to full screen": "Volver a pantalla completa",
-  "Back to full screen (F)": "Volver a pantalla completa (F)",
   "Checking your session and loading your projects.": "Verificando tu sesión y cargando tus proyectos.",
   "Choose a file from the catalog.": "Elige un archivo del catálogo.",
-  "Choose an artifact from the catalog to view its current version.":
-    "Elige un artefacto del catálogo para ver su versión actual.",
   "Choose another artifact": "Elegir otro artefacto",
   "Close comments": "Cerrar comentarios",
   "Close comments (] or Esc)": "Cerrar comentarios (] o Esc)",
@@ -610,7 +607,6 @@ export const es: Translations = {
   "Review could not open the current version. Try again.":
     "Review no pudo abrir la versión actual. Intenta de nuevo.",
   "Review target unavailable": "Contenido no disponible",
-  "Select an artifact": "Selecciona un artefacto",
   "Select text or click an element to comment. Press Escape to use the page.":
     "Selecciona un texto o haz clic en un elemento para comentar. Presiona Escape para usar la página.",
   "Settings unavailable": "Configuración no disponible",
@@ -1593,6 +1589,8 @@ export const es: Translations = {
   "Personal data is not here: only the person who wrote it can see it.":
     "Los datos personales no están aquí: solo la persona que los escribió puede verlos.",
   Records: "Registros",
+  Data: "Datos",
+  "The table has {records} more.": "La tabla tiene {records} más.",
   "See data": "Ver datos",
   "Show more": "Mostrar más",
   "The data could not be read.": "No se pudieron leer los datos.",
@@ -1639,8 +1637,6 @@ export const es: Translations = {
   Dark: "Oscuro",
   Light: "Claro",
   Theme: "Tema",
-  "Theme: Auto (same as this device)": "Tema: Automático (igual al de este dispositivo)",
-  "Theme: {name}": "Tema: {name}",
   "Use the theme of this device": "Usar el tema de este dispositivo",
 
   // Use artifact catalog

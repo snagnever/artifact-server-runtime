@@ -9,7 +9,7 @@ import type {DocumentValue, JsonValue, PageDocument} from "../page-runtime/proto
 export const maximumColumns = 20;
 
 /** List the fields of the records, in the order of their first use. */
-export function recordFields(records: readonly PageDocument[]): string[] {
+export function recordFields(records: readonly Pick<PageDocument, "value">[]): string[] {
   return [...new Set(records.flatMap(({value}) => Object.keys(value)))];
 }
 

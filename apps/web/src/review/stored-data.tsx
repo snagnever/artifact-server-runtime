@@ -68,65 +68,186 @@ async function readNames(
   }
 }
 
+/** The data that the page keeps, for the owner and the administrators. */
+export interface StoredDataSession {
+  readonly error: string | null;
+  readonly load: () => Promise<StoredData>;
+  /** Null before the first answer, and for a person who cannot read the data. */
+  readonly stored: StoredData | null;
+}
+
+/** Read what the page keeps each time that the panel shows another part. */
+export function useStoredData({artifactId, projectId, session, shown}: {
+  readonly artifactId: string | null;
+  readonly projectId: string;
+  readonly session: PageDataSession;
+  /** The part of the panel that is open, or null for a closed panel. */
+  readonly shown: string | null;
+}): StoredDataSession {
+  const {asMember, load: loadRuntime, runtime} = session;
+  const [stored, setStored] = useState<StoredData | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const manages = runtime?.viewer.manager === true && !asMember;
+  // Only the data of the open artifact can go in the panel.
+  const openArtifact = useRef(artifactId);
+
+  useEffect(() => {
+    openArtifact.current = artifactId;
+    setStored(null);
+    setError(null);
+  }, [artifactId]);
+
+  const load = useCallback(async (): Promise<StoredData> => {
+    if (artifactId === null) throw new Error(t("The data could not be read."));
+    const next = await api.storedData({artifactId, projectId});
+    if (openArtifact.current === artifactId) {
+      setStored(next);
+      setError(null);
+    }
+    return next;
+  }, [artifactId, projectId]);
+
+  const unread = artifactId !== null && shown !== null && runtime === null;
+  useEffect(() => {
+    // Details shows the failure of this read, with the permission of the page.
+    if (unread) loadRuntime().catch(() => undefined);
+  }, [loadRuntime, unread]);
+
+  useEffect(() => {
+    if (!manages || artifactId === null || shown === null) return;
+    load().catch((cause: unknown) => {
+      if (openArtifact.current === artifactId) setError(failureText(cause));
+    });
+  }, [artifactId, load, manages, shown]);
+
+  return {error, load, stored: manages ? stored : null};
+}
+
+/** The most records that the panel shows for one list. The table has all of them. */
+const recordsInPanel = 12;
+
 /** Show the owner and the administrators the data that the page keeps. */
-export function StoredDataSection({artifactId, artifactName, canChange, projectId, session}: {
+export function DataInspector({artifactId, artifactName, canChange, projectId, runtime, session}: {
   readonly artifactId: string;
   readonly artifactName: string;
   /** False in an archived project, which accepts no change. */
   readonly canChange: boolean;
   readonly projectId: string;
-  readonly session: PageDataSession;
+  readonly runtime: ArtifactRuntime | null;
+  readonly session: StoredDataSession;
 }) {
-  const {asMember, runtime} = session;
-  const [stored, setStored] = useState<StoredData | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const {error, load, stored} = session;
   const [open, setOpen] = useState(false);
-  const manages = runtime?.viewer.manager === true && !asMember;
-
-  const load = useCallback(async (): Promise<StoredData> => {
-    const next = await api.storedData({artifactId, projectId});
-    setStored(next);
-    setError(null);
-    return next;
-  }, [artifactId, projectId]);
-
-  useEffect(() => {
-    if (!manages) return;
-    load().catch((cause: unknown) => setError(failureText(cause)));
-  }, [load, manages]);
-
-  if (!manages) return null;
   if (error !== null) {
     return (
-      <InspectorSection title={t("Page data")}>
-        <p className="as-inspector-error" role="alert">{error}</p>
-      </InspectorSection>
+      <div className="as-inspector-stack">
+        <InspectorSection title={t("Page data")}>
+          <p className="as-inspector-error" role="alert">{error}</p>
+        </InspectorSection>
+      </div>
     );
   }
-  // An open dialog stays after the deletion of the last record.
-  if (stored === null || (stored.collections.length === 0 && !open)) return null;
+  if (stored === null || runtime === null) {
+    return <p className="as-inspector-empty" role="status">{t("Loading data…")}</p>;
+  }
   const total = stored.collections.reduce((sum, {documentCount}) => sum + documentCount, 0);
   return (
-    <InspectorSection title={t("Page data")}>
-      <p className="as-inspector-empty">{t("The page keeps {records}.", {records: recordCount(total)})}</p>
-      <Dialog.Root onOpenChange={setOpen} open={open}>
-        <div className="as-inspector-actions">
-          <Dialog.Trigger className="as-button as-button--secondary">{t("See data")}</Dialog.Trigger>
-        </div>
-        <Dialog.Portal>
-          <Dialog.Backdrop className="as-confirm-dialog__backdrop" />
-          <Dialog.Popup className="as-stored-data">
-            <StoredDataTable
-              artifactName={artifactName}
-              canChange={canChange}
-              onReload={load}
-              runtime={runtime}
-              stored={stored}
-              target={{artifactId, projectId}}
-            />
-          </Dialog.Popup>
-        </Dialog.Portal>
-      </Dialog.Root>
+    <div className="as-inspector-stack">
+      <InspectorSection title={t("Page data")}>
+        <p className="as-inspector-empty">
+          {total === 0 ? t("The page keeps no data.") : t("The page keeps {records}.", {records: recordCount(total)})}
+        </p>
+        <Dialog.Root
+          onOpenChange={(next) => {
+            setOpen(next);
+            // The table can change or delete the records that the panel shows.
+            if (!next) load().catch(() => undefined);
+          }}
+          open={open}
+        >
+          <div className="as-inspector-actions">
+            <Dialog.Trigger className="as-button as-button--secondary">{t("See data")}</Dialog.Trigger>
+          </div>
+          <Dialog.Portal>
+            <Dialog.Backdrop className="as-confirm-dialog__backdrop" />
+            <Dialog.Popup className="as-stored-data">
+              <StoredDataTable
+                artifactName={artifactName}
+                canChange={canChange}
+                onReload={load}
+                runtime={runtime}
+                stored={stored}
+                target={{artifactId, projectId}}
+              />
+            </Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>
+      </InspectorSection>
+      {stored.collections.map((collection) => (
+        <CollectionSummary
+          artifactId={artifactId}
+          collection={collection}
+          key={collection.collection}
+          projectId={projectId}
+          stored={stored}
+        />
+      ))}
+    </div>
+  );
+}
+
+/** The first records of one list: the first field, then the next fields in one line. */
+function CollectionSummary({artifactId, collection: {collection, documentCount}, projectId, stored}: {
+  readonly artifactId: string;
+  readonly collection: StoredCollection;
+  readonly projectId: string;
+  /** A new answer of the server reads the records again. */
+  readonly stored: StoredData;
+}) {
+  const [records, setRecords] = useState<readonly StoredRecord[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let current = true;
+    const read = async (): Promise<void> => {
+      try {
+        const {documents} = await api.storedRecords({artifactId, projectId}, collection, null);
+        if (!current) return;
+        setRecords(documents);
+        setError(null);
+      } catch (cause) {
+        if (current) setError(failureText(cause));
+      }
+    };
+    void read();
+    return () => {
+      current = false;
+    };
+  }, [artifactId, collection, projectId, stored]);
+  return (
+    <InspectorSection count={documentCount} title={visibleText(collection)}>
+      {error === null ? null : <p className="as-inspector-error" role="alert">{error}</p>}
+      {records === null ? null : (
+        <ul className="as-data-records">
+          {records.slice(0, recordsInPanel).map(({id, value}) => {
+            const [first, ...rest] = recordFields([{value}])
+              .map((field) => ({field: visibleText(field), text: shownText(recordField(value, field))}))
+              .filter(({text}) => text !== "");
+            return (
+              <li key={id}>
+                <strong>{first?.text ?? id}</strong>
+                {rest.length === 0 ? null : (
+                  <span>{rest.map(({field, text}) => `${field}: ${text}`).join(" · ")}</span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {records === null || documentCount <= recordsInPanel ? null : (
+        <p className="as-inspector-empty">
+          {t("The table has {records} more.", {records: recordCount(documentCount - recordsInPanel)})}
+        </p>
+      )}
     </InspectorSection>
   );
 }

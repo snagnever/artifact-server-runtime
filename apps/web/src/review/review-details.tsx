@@ -1,5 +1,5 @@
 import {Dialog} from "@base-ui/react/dialog";
-import {useEffect, useRef, useState} from "react";
+import {type ReactNode, useEffect, useRef, useState} from "react";
 
 import type {ArtifactDetails, ArtifactVersion, Principal, ReportedPageError} from "@/api/client";
 import {t} from "@/language/language";
@@ -12,14 +12,16 @@ import {MemberViewSection, PageDataInspector} from "./page-data-consent.tsx";
 import {LibraryInspector} from "./review-library.tsx";
 import type {ArtifactCatalog} from "./use-artifact-catalog.ts";
 import {ArtifactOwner} from "./review-owner.tsx";
-import {StoredDataSection} from "./stored-data.tsx";
 import type {PageDataSession} from "./use-page-data.ts";
 import {AccessIcon} from "./review-icons.tsx";
 
 export function DetailsInspector({
+  advanced,
   canManage,
   catalog,
   details,
+  files,
+  history,
   linkedArtifacts,
   onCapture,
   onOpenLive,
@@ -31,9 +33,14 @@ export function DetailsInspector({
   version,
   viewer,
 }: {
+  /** The technical items of the history, before those of the artifact. */
+  readonly advanced: ReactNode;
   readonly canManage: boolean;
   readonly catalog: ArtifactCatalog;
   readonly details: ArtifactDetails;
+  /** Null for a version with only one file. */
+  readonly files: ReactNode;
+  readonly history: ReactNode;
   readonly linkedArtifacts: boolean;
   readonly onCapture: () => Promise<void>;
   readonly onOpenLive: () => Promise<void>;
@@ -66,6 +73,8 @@ export function DetailsInspector({
         <InspectorRow label={t("Created")} value={formatTimestamp(details.artifact.createdAt)} />
         <InspectorRow label={t("Who can open it")} value={<AccessPill access={details.artifact.accessSetting} />} />
       </InspectorSection>
+      {history}
+      {files}
       <LibraryInspector
         artifact={details.artifact}
         canManage={canManage}
@@ -78,14 +87,6 @@ export function DetailsInspector({
         projectId={details.artifact.projectId}
       />
       <PageDataInspector session={pageData} />
-      <StoredDataSection
-        artifactId={details.artifact.id}
-        artifactName={details.artifact.name}
-        canChange={canManage}
-        key={`data-${details.artifact.id}`}
-        projectId={details.artifact.projectId}
-        session={pageData}
-      />
       {details.sourceBinding === undefined ? null : (
         <InspectorSection title={t("Linked source")}>
           <InspectorRow label={t("state")} value={sourceFreshnessLabel(details.sourceBinding.status)} />
@@ -109,6 +110,7 @@ export function DetailsInspector({
       )}
       {pageErrors === null || pageErrors.length === 0 ? null : <PageErrorsInspector errors={pageErrors} />}
       <AdvancedSection>
+        {advanced}
         <InspectorSection title={t("Technical details")}>
           <InspectorRow label={t("Version")} value={`v${version.version.number}`} />
           <InspectorRow label={t("Entry file")} mono value={version.manifest.entryPath} />

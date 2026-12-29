@@ -27,6 +27,17 @@ function periodOf(date: Date, now: Date): Omit<Period<never>, "items"> {
   };
 }
 
+/** The day of an artifact in words: today, yesterday, or its date. */
+export function formatDay(timestamp: string, now = new Date()): string {
+  const date = new Date(timestamp);
+  const days = dayNumber(now) - dayNumber(date);
+  if (days <= 0) return t("Today");
+  if (days === 1) return t("Yesterday");
+  return date.toLocaleDateString(currentLocale(), date.getFullYear() === now.getFullYear()
+    ? {day: "numeric", month: "short"}
+    : {day: "numeric", month: "short", year: "numeric"});
+}
+
 /** Put a list that is in the order of its dates under today, yesterday, the last 7 days, and each month. */
 export function groupByPeriod<Item>(
   items: readonly Item[],

@@ -2,6 +2,7 @@ import {Building2Icon, GlobeIcon, LockIcon} from "lucide-react";
 
 import type {AccessSetting} from "@/api/client";
 import {Icon, type IconDrawing} from "@/components/icon";
+import {accessSettingLabel} from "@/lib/presentation";
 
 /** An arrow that leaves an open tile. The arrow moves when the pointer is on its button. */
 export function ShareIcon() {
@@ -50,6 +51,16 @@ export function AccessIcon({access}: {readonly access: AccessSetting}) {
   return (
     <span className="as-access-icon" data-access={access}>
       <Icon icon={accessIcons[access]} size={15} />
+    </span>
+  );
+}
+
+/** The same drawing where no text near it says who can open the artifact. */
+export function AccessMark({access}: {readonly access: AccessSetting}) {
+  const label = accessSettingLabel(access);
+  return (
+    <span aria-label={label} className="as-access-mark" role="img" title={label}>
+      <AccessIcon access={access} />
     </span>
   );
 }

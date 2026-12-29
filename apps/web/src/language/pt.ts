@@ -154,6 +154,8 @@ export const pt = {
   "Publish an artifact to see it here.": "Publique um artefato para ver o artefato aqui.",
   "Reading this project.": "Lendo este projeto.",
   "Remove {name}": "Remover {name}",
+  "Open {name}": "Abrir {name}",
+  "Preview of {name}": "Prévia de {name}",
   "Search artifacts…": "Buscar artefatos…",
   "Sort artifacts": "Ordenar artefatos",
   "Sort by": "Ordenar por",
@@ -467,7 +469,6 @@ export const pt = {
   "No activity recorded.": "Nenhuma atividade registrada.",
   "Published from the page": "Publicado pela página",
   "Retry activity": "Recarregar atividade",
-  "Saved versions": "Versões salvas",
   Timestamp: "Data e hora",
   "Use Version {number} as the current version?": "Usar a versão {number} como versão atual?",
   "Use this version": "Usar esta versão",
@@ -563,12 +564,8 @@ export const pt = {
   "Artifact opening failed.": "Não foi possível abrir o artefato.",
   "Artifact unavailable": "Artefato indisponível",
   "Artifact viewer controls": "Controles da visualização do artefato",
-  "Back to full screen": "Voltar à tela cheia",
-  "Back to full screen (F)": "Voltar à tela cheia (F)",
   "Checking your session and loading your projects.": "Verificando sua sessão e carregando seus projetos.",
   "Choose a file from the catalog.": "Escolha um arquivo no catálogo.",
-  "Choose an artifact from the catalog to view its current version.":
-    "Escolha um artefato no catálogo para ver a versão atual.",
   "Choose another artifact": "Escolher outro artefato",
   "Close comments": "Fechar comentários",
   "Close comments (] or Esc)": "Fechar comentários (] ou Esc)",
@@ -612,7 +609,6 @@ export const pt = {
   "Review could not open the current version. Try again.":
     "O Review não conseguiu abrir a versão atual. Tente de novo.",
   "Review target unavailable": "Conteúdo indisponível",
-  "Select an artifact": "Selecione um artefato",
   "Select text or click an element to comment. Press Escape to use the page.":
     "Selecione um texto ou clique em um elemento para comentar. Pressione Escape para usar a página.",
   "Settings unavailable": "Configurações indisponíveis",
@@ -1591,6 +1587,8 @@ export const pt = {
   "Personal data is not here: only the person who wrote it can see it.":
     "Os dados pessoais não estão aqui: só a pessoa que escreveu esses dados pode ver.",
   Records: "Registros",
+  Data: "Dados",
+  "The table has {records} more.": "A tabela tem mais {records}.",
   "See data": "Ver dados",
   "Show more": "Mostrar mais",
   "The data could not be read.": "Não foi possível ler os dados.",
@@ -1637,8 +1635,6 @@ export const pt = {
   Dark: "Escuro",
   Light: "Claro",
   Theme: "Tema",
-  "Theme: Auto (same as this device)": "Tema: Automático (igual ao deste dispositivo)",
-  "Theme: {name}": "Tema: {name}",
   "Use the theme of this device": "Usar o tema deste dispositivo",
 
   // Use artifact catalog

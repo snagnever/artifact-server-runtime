@@ -1118,6 +1118,214 @@ select:focus-visible {
   padding: 0.12rem 0.35rem;
 }
 
+/* The library: the names in large letters, and the page of one artifact beside them. */
+.as-home {
+  background: var(--as-ground);
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1.05fr) minmax(0, 1fr);
+  height: 100dvh;
+}
+
+.as-home__list {
+  column-gap: 0.75rem;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr);
+  min-width: 0;
+  padding: 1.25rem 0.75rem 0 2rem;
+}
+
+.as-home__brand {
+  align-self: start;
+  display: flex;
+  min-height: 2.5rem;
+  min-width: 0;
+}
+
+.as-home .as-catalog__brand-mark {
+  height: 1.75rem;
+  width: 1.75rem;
+}
+
+.as-home .as-catalog__tools {
+  max-width: 28rem;
+  padding: 0 0 0.75rem;
+}
+
+.as-home .as-search-group {
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+
+.as-home .as-search-group > .as-icon-button {
+  height: 2.25rem;
+  min-width: 2.25rem;
+}
+
+.as-home .as-search-group > .as-icon-button svg {
+  height: 1.0625rem;
+  width: 1.0625rem;
+}
+
+.as-home .as-catalog-results {
+  grid-column: 1 / -1;
+}
+
+.as-home .as-catalog__list {
+  margin-inline-start: -0.5rem;
+  padding: 0.25rem 0.5rem 1.5rem;
+}
+
+.as-home .as-catalog-pagination {
+  padding-inline: 0 0.75rem;
+}
+
+.as-home__peek {
+  background: var(--as-surface-raised);
+  border-radius: 0.75rem;
+  margin: 1.25rem 1.25rem 1.25rem 0.5rem;
+  min-width: 0;
+  overflow: hidden;
+  position: relative;
+}
+
+/* The line is over the page, so it takes no space from the page. */
+.as-home__peek::after {
+  border: 1px solid var(--as-border);
+  border-radius: inherit;
+  content: "";
+  inset: 0;
+  pointer-events: none;
+  position: absolute;
+}
+
+.as-home__page {
+  display: grid;
+  height: 100%;
+}
+
+.as-home__page > img {
+  height: 100%;
+  object-fit: contain;
+  width: 100%;
+}
+
+.as-home__page > .as-picture {
+  --as-picture-size: 7rem;
+  place-self: center;
+}
+
+.as-home__open {
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  inset: 0;
+  position: absolute;
+}
+
+.as-picture {
+  align-items: center;
+  border-radius: calc(var(--as-picture-size, 3.25rem) * 0.24);
+  color: #fff;
+  display: inline-flex;
+  flex: none;
+  font-size: calc(var(--as-picture-size, 3.25rem) * 0.5);
+  font-weight: 650;
+  height: var(--as-picture-size, 3.25rem);
+  justify-content: center;
+  line-height: 1;
+  width: var(--as-picture-size, 3.25rem);
+}
+
+.as-artifact-card[data-large="true"] {
+  column-gap: 1.125rem;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  padding: 0.5rem;
+  row-gap: 0;
+}
+
+/* The marks have one column each, so a person finds them in one look. */
+.as-artifact-card[data-large="true"] > .as-access-icon {
+  grid-area: 1 / 4 / span 2;
+}
+
+.as-artifact-card[data-large="true"] > .as-access-icon svg {
+  height: 1.1875rem;
+  width: 1.1875rem;
+}
+
+.as-artifact-card[data-large="true"] > .as-catalog-pin {
+  grid-area: 1 / 3 / span 2;
+}
+
+.as-artifact-card[data-large="false"] {
+  --as-picture-size: 1.75rem;
+}
+
+.as-artifact-card[data-large="true"] > .as-picture {
+  grid-row: 1 / span 2;
+}
+
+.as-artifact-card[data-large="true"] > strong {
+  align-self: end;
+  color: var(--as-subtle);
+  font-size: clamp(1.4375rem, 2.3vw, 2rem);
+  font-weight: 640;
+  letter-spacing: -0.028em;
+  line-height: 1.15;
+  padding-bottom: 0.0625rem;
+}
+
+.as-artifact-card[data-large="true"] > .as-artifact-card__facts {
+  align-self: start;
+  color: var(--as-muted);
+  display: flex;
+  font-size: 0.90625rem;
+  grid-column: 2;
+}
+
+.as-artifact-card__facts > time {
+  font-size: inherit;
+}
+
+/* The page beside the list shows which row is chosen, so the row has no ground. */
+.as-artifact-card[data-large="true"][data-selected="true"] {
+  background: transparent;
+  color: var(--as-text);
+}
+
+.as-artifact-card[data-large="true"][data-selected="true"] > strong {
+  color: var(--as-text);
+  font-weight: 640;
+}
+
+.as-artifact-card[data-large="true"][data-selected="true"] time {
+  color: var(--as-muted);
+}
+
+@media (max-width: 999.98px) {
+  .as-home {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .as-home__list {
+    padding: 0.75rem 1rem 0;
+  }
+
+  .as-artifact-card[data-large="true"] > strong {
+    color: var(--as-text);
+    font-size: 1.3125rem;
+    white-space: normal;
+  }
+}
+
+@media (max-width: 30rem) {
+  .as-home .as-catalog__title {
+    clip-path: inset(50%);
+    position: absolute;
+  }
+}
+
 .as-workspace {
   display: flex;
   flex: 1 1 0;
@@ -1185,7 +1393,7 @@ select:focus-visible {
 .as-focus-controls {
   align-items: center;
   display: flex;
-  gap: 0.35rem;
+  gap: 0.125rem;
   opacity: 1;
   transition:
     opacity 160ms ease,
@@ -1201,26 +1409,27 @@ select:focus-visible {
 
 .as-focus-controls {
   background: var(--as-surface);
-  border-radius: 14px;
-  box-shadow: 0 6px 28px rgb(0 0 0 / 24%), 0 0 0 1px var(--as-border);
-  padding: 6px;
+  border-radius: 13px;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 20%), 0 0 0 1px var(--as-border);
+  padding: 3px;
 }
 
-/* The mark is larger than the bar and passes over its top edge. */
+/* The mark is in the row of the bar, so the bar covers less of the page. */
 .as-focus-controls-dock {
-  --as-mark-size: 62px;
+  --as-mark-size: 40px;
 }
 
 .as-focus-controls-dock .as-focus-controls {
-  padding-inline-start: calc(var(--as-mark-size) + 10px);
+  padding-inline-start: calc(var(--as-mark-size) + 5px);
 }
 
 .as-focus-controls__mark {
   border-radius: 10px;
-  bottom: 1px;
+  bottom: 3px;
   display: block;
   height: var(--as-mark-size);
-  left: 4px;
+  left: 3px;
+  padding: 7px;
   position: absolute;
   width: var(--as-mark-size);
   z-index: 2;
@@ -1237,13 +1446,16 @@ select:focus-visible {
 .as-focus-mark > svg {
   color: var(--as-iris);
   display: block;
-  /* The light edge separates the mark from the page of the artifact. */
+  height: 100%;
+  width: 100%;
+}
+
+/* The light edge separates the mark from the page of the artifact. */
+.as-focus-mark--menu > svg {
   filter:
     drop-shadow(0 0 0.75px var(--as-surface))
     drop-shadow(0 0 0.75px var(--as-surface))
     drop-shadow(0 2px 4px rgb(0 0 0 / 24%));
-  height: 100%;
-  width: 100%;
 }
 
 .as-focus-controls__mark > .as-focus-mark {
@@ -1259,8 +1471,6 @@ select:focus-visible {
 /* The shape that stays in the bar while the mark is on the menu. */
 .as-focus-mark[data-away="true"] > svg {
   color: var(--as-surface-raised);
-  filter: none;
-  transform: translateY(7px) scale(0.58);
 }
 
 .as-focus-mark[data-away="true"] .as-mark__leaf {
@@ -1275,6 +1485,24 @@ select:focus-visible {
   top: -22px;
   width: 62px;
   z-index: 1;
+}
+
+.as-focus-controls__identity {
+  align-items: center;
+  display: flex;
+  gap: 0.5rem;
+  margin-inline: 0 0.5rem;
+  max-width: 17rem;
+  min-width: 0;
+}
+
+.as-focus-controls__identity > strong {
+  font-size: 0.9375rem;
+  font-weight: 650;
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Comment and the number of comments look like one button. */
@@ -1626,7 +1854,7 @@ select:focus-visible {
 }
 
 .as-preview-header__facts > .as-version-switch {
-  margin-inline: 0.5rem 0.125rem;
+  margin-inline: 0.25rem 0;
 }
 
 .as-preview-header__facts > .as-version-switch::before {
@@ -1669,6 +1897,44 @@ select:focus-visible {
   font-variant-numeric: tabular-nums;
   min-height: 1.5rem;
   padding-inline: 0.4375rem;
+}
+
+.as-version-switch[data-past="false"] {
+  background: transparent;
+  color: inherit;
+}
+
+.as-access-mark {
+  color: var(--as-muted);
+  display: inline-flex;
+  flex: none;
+}
+
+.as-data-records {
+  display: grid;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.as-data-records > li {
+  display: grid;
+  overflow-wrap: anywhere;
+  padding-block: 0.5rem;
+}
+
+.as-data-records > li + li {
+  border-top: 1px solid var(--as-border);
+}
+
+.as-data-records strong {
+  font-size: 0.9375rem;
+  font-weight: 620;
+}
+
+.as-data-records span {
+  color: var(--as-muted);
+  font-size: 0.8125rem;
 }
 
 .as-comment-switch[data-active="true"] {
@@ -1859,22 +2125,6 @@ select:focus-visible {
 .as-version-notice__actions {
   display: flex;
   gap: 0.5rem;
-}
-
-/* The page stays below the button, and the scroll bar of the page stays free. */
-.as-full-screen-corner {
-  bottom: 0.75rem;
-  position: absolute;
-  right: 1.25rem;
-  z-index: 2;
-}
-
-.as-full-screen-corner .as-icon-button {
-  background: var(--as-surface);
-  border-color: var(--as-border);
-  color: var(--as-text);
-  height: 2.25rem;
-  min-width: 2.25rem;
 }
 
 .as-artifact-frame {
@@ -4262,14 +4512,14 @@ select:focus-visible {
   }
 
   .as-focus-controls-dock {
-    --as-mark-size: 54px;
+    --as-mark-size: 44px;
   }
 
   .as-focus-controls-dock .as-focus-controls {
     border-radius: 16px;
     gap: 2px;
     padding: 4px;
-    padding-inline-start: calc(var(--as-mark-size) + 6px);
+    padding-inline-start: calc(var(--as-mark-size) + 4px);
   }
 
   /* The bar is a row under the comments, and the mark would cover them. */
@@ -4297,10 +4547,15 @@ select:focus-visible {
     width: 1.25rem;
   }
 
-  /* The buttons keep their accessible names. The menu has the theme. */
+  /* The buttons keep their accessible names. The menu has the details. */
   .as-focus-controls .as-button__label,
-  .as-focus-controls .as-focus-controls__theme {
+  .as-focus-controls .as-focus-controls__details,
+  .as-focus-controls .as-focus-controls__identity > strong {
     display: none;
+  }
+
+  .as-focus-controls .as-focus-controls__identity {
+    margin-inline: 0 0.25rem;
   }
 
   .as-preview-panel .as-focus-controls-dock[data-collapsed="true"] {
