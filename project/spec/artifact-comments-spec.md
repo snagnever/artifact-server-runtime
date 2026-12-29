@@ -22,7 +22,7 @@ The changes that go with this spec when it is approved:
 | `project/spec/conformance.yml` | `SCP-003` narrows to "notifications, workspace collaboration, workspace membership"; `PLN-003` drops the claim that Artifact Server stores no comment or reply; new `CMT-001…CMT-012` (section 11); `PLN-009/010` (review bridge) unchanged and remain the reference for in-page anchoring. |
 | `project/spec/artifact-server-mcp-baseline.md` | Seven new tools (section 8). |
 
-What does not change: Artifact Server adds no organization, no workspace, and no live push. The [mentions](#mentions) of decision 0066 are the only record that tells a person about a comment. Nothing in Workspaces changes.
+What does not change: Artifact Server adds no organization, no workspace, and no live push. The [mentions](#mentions) of decision 0068 are the only record that tells a person about a comment. Nothing in Workspaces changes.
 
 ## 2. Vocabulary (deliberately borrowed from Workspaces)
 

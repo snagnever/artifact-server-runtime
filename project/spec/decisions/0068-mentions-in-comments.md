@@ -1,4 +1,4 @@
-# 0066: Mentions of agents and members in comments
+# 0068: Mentions of agents and members in comments
 
 **Status:** Accepted
 **Date:** December 29, 2026

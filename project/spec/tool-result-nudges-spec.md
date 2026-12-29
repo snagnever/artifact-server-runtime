@@ -37,7 +37,7 @@ v1 nudge kinds, in priority order (at most ONE block per result):
    delivered dispatch with unresolved threads → "N threads from your
    claimed bundle remain open; reply and resolve them, or report failed."
 3. **Waiting mention.** A comment mentions the agent by name, and no agent
-   claimed it → the name and the claim instruction (decision 0066). An agent
+   claimed it → the name and the claim instruction (decision 0068). An agent
    that never opened its mailbox also sees it, because the claim registers the
    mailbox. The text says which product the comment calls, so another product
    ignores it.
@@ -79,7 +79,7 @@ v1 nudge kinds, in priority order (at most ONE block per result):
 Guideline/etiquette nudges (Doop's other use) — we have no guidelines
 model; revisit if one appears. Unaddressed-feedback claiming (any agent
 takes any note) — conflicts with our addressed-dispatch model; explicitly
-rejected. Decision 0066 permits it only for a comment in which a person writes
+rejected. Decision 0068 permits it only for a comment in which a person writes
 `@agent`. HTTP-response nudges — humans have the UI; agents on HTTP are
 the bridges, which need none.
 

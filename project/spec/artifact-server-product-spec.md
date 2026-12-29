@@ -617,7 +617,7 @@ These items can change implementation cost or hosting viability and must be reso
 - ZIP extraction or archive browsing.
 - Server-side Markdown or document conversion, MDX execution, or syntax highlighting for standalone source files.
 - Image, PDF, audio, video, or archive comparison engines.
-- Review status, notifications for people outside the application, and workspace collaboration. Decision 0066 adds the list of comments that mention a person.
+- Review status, notifications for people outside the application, and workspace collaboration. Decision 0068 adds the list of comments that mention a person.
 - General-purpose source-code hosting.
 - Arbitrary add-ons that run inside Artifact Server.
 - Automatic firewall changes or a general-purpose tunnel into the customer's network. An optional connector may expose only the paired Artifact Server service.
