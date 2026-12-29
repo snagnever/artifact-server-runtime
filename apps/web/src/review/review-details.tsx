@@ -5,6 +5,7 @@ import type {ArtifactDetails, ArtifactVersion, Principal, ReportedPageError} fro
 import {t} from "@/language/language";
 import {accessSettingLabel, errorText, formatTimestamp, sourceDriftDescription, sourceFreshnessLabel} from "@/lib/presentation";
 import {AdvancedSection} from "./advanced-section.tsx";
+import {ownsArtifact} from "./artifact-ownership.ts";
 import {CopyField} from "./copy-field.tsx";
 import {StatisticsSection} from "./artifact-statistics.tsx";
 import {InspectorRow, InspectorSection} from "./inspector-section.tsx";
@@ -71,7 +72,7 @@ export function DetailsInspector({
           )}
         />
         <InspectorRow label={t("Created")} value={formatTimestamp(details.artifact.createdAt)} />
-        <InspectorRow label={t("Who can open it")} value={<AccessPill access={details.artifact.accessSetting} />} />
+        <InspectorRow label={t("Who can open it")} value={<AccessPill artifact={details.artifact} viewer={viewer} />} />
       </InspectorSection>
       {history}
       {files}
@@ -323,11 +324,14 @@ function TombstoneArtifactControl({
   );
 }
 
-function AccessPill({access}: {readonly access: ArtifactDetails["artifact"]["accessSetting"]}) {
+function AccessPill({artifact, viewer}: {
+  readonly artifact: ArtifactDetails["artifact"];
+  readonly viewer: Principal;
+}) {
   return (
     <span className="as-preview-access">
-      <AccessIcon access={access} />
-      {accessSettingLabel(access)}
+      <AccessIcon access={artifact.accessSetting} />
+      {accessSettingLabel(artifact.accessSetting, ownsArtifact(viewer, artifact))}
     </span>
   );
 }

@@ -332,12 +332,12 @@ describe("roles of a workspace", () => {
     expect((await client.mcp(memberKey, "project_create", {name: "Key project"})).isError)
       .toBe(true);
 
-    // A member creates a project, but does not manage the projects.
+    // A member manages the project that they created, and no other one.
     const created = await client.api(member, "POST", "/api/v1/projects", {name: "Mine"});
     const {id} = projectEnvelopeSchema.parse(await created.json()).project;
-    expect((await client.api(member, "PATCH", `/api/v1/projects/${id}`, {name: "Renamed"}))
-      .status).toBe(403);
     expect((await client.api(member, "POST", `/api/v1/projects/${id}/archive`)).status)
+      .toBe(200);
+    expect((await client.api(member, "POST", "/api/v1/projects/prj_default/archive")).status)
       .toBe(403);
 
     // Another replica deactivates the member, and this process has no notice.

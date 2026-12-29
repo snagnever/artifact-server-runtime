@@ -41,6 +41,7 @@ import {
   type ArtifactDetails,
   type ArtifactVersion,
   type Project,
+  type ProjectAccess,
   type ReviewMode,
   type Session,
 } from "@/api/client";
@@ -57,7 +58,7 @@ import {
   isDirectAdministrator,
   mayChangeRestriction,
   mayCreateProject,
-  mayManageProjects,
+  ownsArtifact,
 } from "./artifact-ownership.ts";
 import {useReviewComments} from "./use-review-comments.ts";
 import {dataFileKind} from "./data-file-kind.ts";
@@ -208,8 +209,8 @@ export function ReviewApp() {
     return () => window.removeEventListener("artifact-session-expired", expire);
   }, [bootstrap]);
 
-  const createProject = useCallback(async (name: string): Promise<Project> => {
-    const created = await api.createProject(name);
+  const createProject = useCallback(async (name: string, access: ProjectAccess): Promise<Project> => {
+    const created = await api.createProject(name, access);
     setProjects((current) => [
       ...current.filter((project) => project.id !== created.id),
       created,
@@ -376,7 +377,7 @@ function ArtifactReview({
   projects,
   session,
 }: {
-  readonly onCreateProject: (name: string) => Promise<Project>;
+  readonly onCreateProject: (name: string, access: ProjectAccess) => Promise<Project>;
   readonly projects: readonly Project[];
   readonly session: Session;
 }) {
@@ -556,7 +557,7 @@ function ArtifactReview({
     place?.focus({preventScroll: true});
   }, [inLibrary, previewPanelRef]);
   const catalog = useArtifactCatalog(
-    projectId, details, inLibrary || (catalogOpen && !focusMode),
+    projectId, details, inLibrary || (catalogOpen && !focusMode), session.principal,
   );
   const {changeProject: changeCatalogProject, items: catalogItems} = catalog;
   const comments = useReviewComments({
@@ -896,6 +897,7 @@ function ArtifactReview({
       )
       || session.principal.capabilities.includes("comment:write")
     );
+  const owned = details !== null && ownsArtifact(session.principal, details.artifact);
   const canManageAccess = (
     (
       session.principal.kind === "human"
@@ -1590,7 +1592,6 @@ function ArtifactReview({
       ) : (
         <ReviewProjectPicker
           canCreate={mayCreateProject(session.principal)}
-          canManage={mayManageProjects(session.principal)}
           onCreate={onCreateProject}
           onSelect={selectProject}
           projects={projects}
@@ -1717,7 +1718,7 @@ function ArtifactReview({
                 >
                   <div className="as-focus-controls__identity">
                     <strong title={titleArtifactName ?? undefined}>{titleArtifactName}</strong>
-                    {details === null ? null : <AccessMark access={details.artifact.accessSetting} />}
+                    {details === null ? null : <AccessMark access={details.artifact.accessSetting} owned={owned} />}
                   </div>
                   <div className="as-focus-controls__comment">
                     {addComment("as-button as-focus-controls__button as-focus-controls__mode")}
@@ -1875,7 +1876,7 @@ function ArtifactReview({
               <div className="as-preview-header__text">
                 <div className="as-preview-header__name">
                   <h1 title={details?.artifact.name}>{details?.artifact.name ?? selectedItem?.artifact.name ?? "Artifact Lib"}</h1>
-                  {details === null ? null : <AccessMark access={details.artifact.accessSetting} />}
+                  {details === null ? null : <AccessMark access={details.artifact.accessSetting} owned={owned} />}
                 </div>
                 {/* The current version needs no words. Another version or file does. */}
                 {selectedVersion === null || (isCurrent && !otherFile) ? null : (

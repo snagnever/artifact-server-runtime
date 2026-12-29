@@ -507,8 +507,6 @@ export const pt = {
   "Replied to comment": "Respondeu a um comentário",
   "Resolved comment": "Resolveu um comentário",
   "Restored version": "Restaurou uma versão",
-  Company: "Empresa",
-  Private: "Privado",
   Public: "Público",
   Today: "Hoje",
   Yesterday: "Ontem",
@@ -538,8 +536,6 @@ export const pt = {
   Create: "Criar",
   "Delete folder {name}": "Excluir a pasta {name}",
   Done: "Concluído",
-  "Everyone in this installation can see folder names. A folder does not change who can read an artifact.":
-    "Todas as pessoas desta instalação podem ver os nomes das pastas. Uma pasta não muda quem pode ler um artefato.",
   "Filter by folder": "Filtrar por pasta",
   Folder: "Pasta",
   Folders: "Pastas",
@@ -691,8 +687,6 @@ export const pt = {
   "The member list could not be loaded.": "Não foi possível carregar a lista de membros.",
   "The new owner can manage it and choose who sees it.":
     "O novo dono pode gerenciar o artefato e escolher quem pode ver.",
-  "The new owner can manage it, and because it is private, only the new owner and administrators will see it. The current owner loses access at once.":
-    "O novo dono pode gerenciar o artefato. Como o artefato é privado, só o novo dono e os administradores poderão ver. O dono atual perde o acesso imediatamente.",
   "The owner could not be changed.": "Não foi possível mudar o dono.",
   "{artifact} is owned by you.": "{artifact} é seu.",
   "{artifact} is owned by {owner}.": "O dono de {artifact} é {owner}.",
@@ -1265,8 +1259,6 @@ export const pt = {
   "Display name": "Nome de exibição",
   "If their identity provider groups still admit them, their next sign-in restores access. Remove them from those groups to keep them out.":
     "Se os grupos do provedor de identidade ainda admitem essa pessoa, a próxima entrada restaura o acesso. Remova a pessoa desses grupos para impedir o acesso.",
-  "Members can create projects and manage artifacts in every project on this installation.":
-    "Os membros podem criar projetos e gerenciar os artefatos de todos os projetos desta instalação.",
   "Owners can do everything that an admin can, and they choose the other owners.":
     "Os donos podem fazer tudo o que um admin pode, e escolhem os outros donos.",
   "Rename member": "Renomear membro",
@@ -1289,8 +1281,6 @@ export const pt = {
   "Changed the display name to {name}.": "O nome de exibição agora é {name}.",
   Deactivate: "Desativar",
   "Member list failed.": "Não foi possível carregar a lista de membros.",
-  "Membership applies to every project on this installation.":
-    "Um membro tem acesso a todos os projetos desta instalação.",
   "No matching members": "Nenhum membro encontrado",
   "No members": "Nenhum membro",
   "Only an owner can change an owner.": "Só um dono pode mudar um dono.",
@@ -1314,15 +1304,12 @@ export const pt = {
   "{shown} of {count} members": "{shown} de {count} membros",
 
   // Settings projects
-  Active: "Ativo",
   "Archive project": "Arquivar projeto",
   "Archive project?": "Arquivar projeto?",
   "Archiving stops new artifacts and versions. Existing reads, links, and immutable history remain.":
     "Arquivar impede novos artefatos e versões. A leitura, os links e o histórico continuam.",
   "Cloudflare Artifacts keeps a derived Git repository for each artifact. Artifact Lib remains the source of truth.":
     "O Cloudflare Artifacts mantém uma cópia de cada artefato em um repositório Git. O Artifact Lib continua com o conteúdo original.",
-  "Create a place for related artifacts. Every installation member can use it.":
-    "Crie um lugar para artefatos relacionados. Todos os membros da instalação podem usar.",
   "Create a project to begin organizing artifacts in this installation.":
     "Crie um projeto para começar a organizar os artefatos desta instalação.",
   "Disable Git history": "Desativar histórico Git",
@@ -1349,14 +1336,9 @@ export const pt = {
   "Git history status could not be loaded.": "Não foi possível carregar a situação do histórico Git.",
   "Git history update failed.": "Não foi possível atualizar o histórico Git.",
   Loading: "Carregando",
-  "Manage this project's name, lifecycle, and optional history.":
-    "Gerencie o nome, o ciclo de vida e o histórico opcional deste projeto.",
   "New publication stops. Saved artifacts, links, and immutable versions remain readable.":
     "Novas publicações param. Os artefatos salvos, os links e as versões continuam disponíveis para leitura.",
   "No projects": "Nenhum projeto",
-  "Open a project’s artifacts, change its name, or archive it.":
-    "Abra os artefatos de um projeto, mude o nome dele ou arquive o projeto.",
-  "Open a project’s artifacts, or create a project.": "Abra os artefatos de um projeto ou crie um projeto.",
   "Open artifacts": "Abrir artefatos",
   "Project identity": "Identidade do projeto",
   "Project lifecycle": "Ciclo de vida do projeto",
@@ -1367,7 +1349,6 @@ export const pt = {
     "Renomear muda o nome, não o ID permanente do projeto.",
   Repositories: "Repositórios",
   "Save name": "Salvar nome",
-  State: "Situação",
   "The project named by this settings URL is unavailable.":
     "O projeto deste endereço de configurações não está disponível.",
   "This project is archived. Existing artifacts and immutable versions remain readable.":
@@ -1505,8 +1486,6 @@ export const pt = {
 
   // Share access
   "Access could not be changed.": "Não foi possível mudar o acesso.",
-  "All members will also see previous versions and comments.":
-    "Todos os membros também vão ver as versões anteriores e os comentários.",
   "Anyone can forward the link. It does not make a local server reachable from the internet.":
     "Qualquer pessoa pode encaminhar o link. O link não torna um servidor local acessível pela internet.",
   "Anyone who can reach this server can open the page without an account. Members can also comment.":
@@ -1519,17 +1498,10 @@ export const pt = {
   "Copy link": "Copiar link",
   "Link copied": "Link copiado",
   "Link copied.": "Link copiado.",
-  "Company: members of this server": "Empresa: membros deste servidor",
-  "Private: only me": "Privado: só eu",
-  "Private: only the owner": "Privado: só o dono",
   "Only the owner and the server administrators can open the link.":
     "Só o dono e os administradores do servidor podem abrir o link.",
   "Only you and the server administrators can open the link.":
     "Só você e os administradores do servidor podem abrir o link.",
-  "Other members will lose access. Any copy in the Git history mirror will be removed.":
-    "Os outros membros vão perder o acesso. Uma cópia no espelho do histórico Git será removida.",
-  "People signed in to this server can open the link and comment.":
-    "As pessoas que entraram neste servidor podem abrir o link e comentar.",
   Refresh: "Atualizar",
   "Save and copy link": "Salvar e copiar link",
   "Saved.": "Salvo.",
@@ -1546,8 +1518,6 @@ export const pt = {
   "Inspect the prompt, then copy it into your agent. Nothing is sent automatically.":
     "Leia o texto e copie para o seu agente. Nada é enviado automaticamente.",
   "On this computer": "Neste computador",
-  "Private files require the owner’s credentials or an administrator’s direct sign-in. Service keys cannot read them.":
-    "Os arquivos privados exigem as credenciais do dono ou a entrada direta de um administrador. As chaves de serviço não podem ler esses arquivos.",
   "Review prompt": "Texto para o agente",
   "Run this in a terminal to connect your local agent and check the connection.":
     "Execute isto em um terminal para conectar seu agente local e verificar a conexão.",
@@ -1691,4 +1661,96 @@ export const pt = {
     "O WebMCP está disponível. As ferramentas estão desativadas neste perfil do navegador.",
   "WebMCP is unavailable in this browser. Your preference applies when a browser supports it.":
     "O WebMCP não está disponível neste navegador. Sua preferência vale quando um navegador tiver suporte.",
+
+  // Closed projects and the levels of an artifact
+  "A project keeps related artifacts together. It can be an area or one piece of work.":
+    "Um projeto reúne artefatos relacionados. Ele pode ser uma área ou um trabalho.",
+  Add: "Adicionar",
+  "Add a person": "Adicionar uma pessoa",
+  "Add {name}": "Adicionar {name}",
+  "An artifact with “Only me” needs the owner’s credentials or an administrator’s direct sign-in. Service keys cannot read it.":
+    "Um artefato com “Só eu” exige as credenciais do dono ou a entrada direta de um administrador. As chaves de serviço não podem ler esse artefato.",
+  "Archived projects": "Projetos arquivados",
+  "Change the name of this project and who can enter it.":
+    "Mude o nome deste projeto e quem pode entrar nele.",
+  "Close project": "Fechar projeto",
+  "Close project?": "Fechar o projeto?",
+  "Closed project": "Projeto fechado",
+  "Closed##a project": "Fechado",
+  "Counting the public links…": "Contando os links públicos…",
+  "Create a place for related artifacts.": "Crie um lugar para artefatos relacionados.",
+  "Created this project": "Criou este projeto",
+  "Deactivated, and does not enter": "Conta desativada: não entra",
+  "Each member": "Todos os membros",
+  "Each member can enter each open project. A closed project has its own list of people.":
+    "Todos os membros podem entrar nos projetos abertos. Um projeto fechado tem a própria lista de pessoas.",
+  "Each member can enter.": "Todos os membros podem entrar.",
+  "Each member will enter and see the artifacts of this project. The list of people stays for the next time.":
+    "Todos os membros vão entrar e ver os artefatos deste projeto. A lista de pessoas fica guardada para a próxima vez.",
+  "Each person in the project will also see previous versions and comments.":
+    "Todas as pessoas do projeto também vão ver as versões anteriores e os comentários.",
+  "Each person in this project can see folder names. A folder does not change who can read an artifact.":
+    "Todas as pessoas deste projeto podem ver os nomes das pastas. Uma pasta não muda quem pode ler um artefato.",
+  "Each person who enters this project can open the link and comment.":
+    "Todas as pessoas que entram neste projeto podem abrir o link e comentar.",
+  "Git history is off in a closed project.":
+    "O histórico Git fica desativado em um projeto fechado.",
+  Leave: "Sair",
+  "Leave project": "Sair do projeto",
+  "Leave this project?": "Sair deste projeto?",
+  "Loading people…": "Carregando as pessoas…",
+  "Members can create projects and work in each project that they can enter.":
+    "Os membros podem criar projetos e trabalhar em cada projeto em que podem entrar.",
+  "No matching projects": "Nenhum projeto encontrado",
+  "No other active member has this name or email.":
+    "Nenhum outro membro ativo tem este nome ou e-mail.",
+  "Only me": "Só eu",
+  "Only the creator of the project, an administrator, or an owner can do this.":
+    "Só quem criou o projeto, um admin ou um dono pode fazer isso.",
+  "Only the owner": "Só o dono",
+  "Only the people in its list, admins, and owners will enter. The list has you, the person who created the project, and the people who were in it before.":
+    "Só as pessoas da lista, os admins e os donos vão entrar. A lista tem você, a pessoa que criou o projeto e as pessoas que já estavam nela.",
+  "Only the people you add can enter. Admins and owners also enter.":
+    "Só as pessoas que você adicionar podem entrar. Admins e donos também entram.",
+  "Open to all members": "Abrir para todos os membros",
+  "Open to all members?": "Abrir para todos os membros?",
+  "Open##a project": "Aberto",
+  "People in its list": "Pessoas da lista",
+  "People in this project": "Pessoas neste projeto",
+  "People you can add": "Pessoas que você pode adicionar",
+  "Project: each person in this project": "Projeto: todas as pessoas deste projeto",
+  Remove: "Remover",
+  "Search by name": "Buscar por nome",
+  "Search projects": "Buscar projetos",
+  "The access of this project could not be loaded.":
+    "Não foi possível carregar quem pode entrar neste projeto.",
+  "The default project is always open.": "O projeto padrão fica sempre aberto.",
+  "The Git copies of its artifacts are deleted, and they do not come back.":
+    "As cópias Git dos artefatos dele são excluídas e não voltam.",
+  "The new owner can manage it, and only the new owner and administrators will see it. The current owner loses access at once.":
+    "O novo dono pode gerenciar o artefato, e só ele e os administradores vão ver. O dono atual perde o acesso imediatamente.",
+  "The other people in the project will lose access. Any copy in the Git history mirror will be removed.":
+    "As outras pessoas do projeto vão perder o acesso. Uma cópia no espelho do histórico Git será removida.",
+  "The person must be an active member of this installation.":
+    "A pessoa precisa ser um membro ativo desta instalação.",
+  "The project is open, so each member already enters it.":
+    "O projeto está aberto, então todos os membros já entram nele.",
+  "This project has no public links.": "Este projeto não tem links públicos.",
+  "This project is closed. Only the people in this list can enter. Admins and owners also enter.":
+    "Este projeto está fechado. Só as pessoas desta lista podem entrar. Admins e donos também entram.",
+  "This project is open. Each member can enter.":
+    "Este projeto está aberto. Todos os membros podem entrar.",
+  "Try another name.": "Tente outro nome.",
+  "Who can enter": "Quem pode entrar",
+  "You left this project.": "Você saiu deste projeto.",
+  "You will not see this project any more. To enter again, a person in the project must add you. An admin or an owner still enters.":
+    "Você não vai mais ver este projeto. Para entrar de novo, uma pessoa do projeto precisa adicionar você. Um admin ou um dono continua entrando.",
+  "{count} people found": "{count} pessoas encontradas",
+  "{count} person found": "{count} pessoa encontrada",
+  "{count} public link stays open. Each person with the link can open its artifact.":
+    "{count} link público continua aberto. Quem tem o link pode abrir o artefato dele.",
+  "{count} public links stay open. Each person with a link can open its artifact.":
+    "{count} links públicos continuam abertos. Quem tem um link pode abrir o artefato dele.",
+  "{name} can enter this project now.": "{name} já pode entrar neste projeto.",
+  "{name} is not in the list any more.": "{name} não está mais na lista.",
 } as const;

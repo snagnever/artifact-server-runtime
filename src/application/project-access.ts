@@ -4,6 +4,7 @@ import type {ApplicationClock} from "./application-clock.js";
 import {
   type ProjectManagementFailure,
   ProjectManagementService,
+  projectManagersOnly,
   type ReadProjectCommand,
 } from "./project-management.js";
 import {
@@ -25,7 +26,7 @@ import {
 } from "../core/model.js";
 import {
   mayCloseProject,
-  mayManageProjectAccess,
+  mayManageProject,
   type ProjectAccessRepository,
   type ProjectChangeAuthor,
 } from "../core/project-access.js";
@@ -40,8 +41,39 @@ export interface ProjectPersonCommand extends ReadProjectCommand {
   readonly memberId: string;
 }
 
+/** Input for finding members that a person can add to a project. */
+export interface FindMembersCommand extends ReadProjectCommand {
+  readonly text: string;
+}
+
+/** The access of a project, and what the caller can do with it. */
+export interface ProjectAccessSummary {
+  readonly access: ProjectAccess;
+  /** Whether the caller opens, closes, and archives it and removes people. */
+  readonly manages: boolean;
+  /** False for the default project, which is always open. */
+  readonly mayClose: boolean;
+  /** The public links, which stay open when the project closes. */
+  readonly publicLinks: number;
+}
+
+/** One active member outside the list. The email tells equal names apart. */
+export interface ProjectCandidate {
+  readonly email: string;
+  readonly memberId: string;
+  readonly name: string;
+}
+
+/** The shortest text that a search for members accepts, in characters. */
+export const minimumMemberSearchLength = 2;
+
+/** The most members that one search returns. */
+export const maximumMemberSearchResults = 10;
+
 /** One person in the list of a project, with the name to show. */
 export interface NamedProjectPerson {
+  /** False for a deactivated member, who stays in the list but does not enter. */
+  readonly active: boolean;
   readonly addedAt: string;
   readonly memberId: string;
   readonly name: string;
@@ -85,6 +117,14 @@ interface ProjectAccessOperations {
   readonly changeAccess: (
     command: ChangeProjectAccessCommand,
   ) => Effect.Effect<ProjectRecord, ProjectAccessFailure>;
+  /** Read the access, the public links, and the rights of the caller. */
+  readonly describe: (
+    command: ReadProjectCommand,
+  ) => Effect.Effect<ProjectAccessSummary, ProjectAccessFailure>;
+  /** Find active members outside the list, by a part of a name or an email. */
+  readonly findMembers: (
+    command: FindMembersCommand,
+  ) => Effect.Effect<readonly ProjectCandidate[], ProjectAccessFailure>;
   /** Read the list. An open project keeps its list, which then has no effect. */
   readonly listPeople: (
     command: ReadProjectCommand,
@@ -130,14 +170,17 @@ function makeProjectAccessService(
     return project;
   });
 
-  const requireAccessManager = Effect.fnUntraced(
+  const managesProject = Effect.fnUntraced(
     function*({principal}: ReadProjectCommand, project: ProjectRecord) {
       const entry = yield* storage.findEntry(project.id, principal.id);
-      if (mayManageProjectAccess(principal, project, entry?.listed ?? false)) return;
-      yield* Effect.fail(new AuthorizationDenied({
-        message:
-          "Only the creator of the project, an administrator, or an owner can do this.",
-      }));
+      return mayManageProject(principal, project, entry?.listed ?? false);
+    },
+  );
+
+  const requireManager = Effect.fnUntraced(
+    function*(command: ReadProjectCommand, project: ProjectRecord) {
+      if (yield* managesProject(command, project)) return;
+      yield* Effect.fail(new AuthorizationDenied({message: projectManagersOnly}));
     },
   );
 
@@ -155,18 +198,62 @@ function makeProjectAccessService(
       storage.listPeople(projectId),
       listMembers,
     ], {concurrency: 2});
-    const names = new Map(members.map(({displayName, id}) => [id, displayName]));
+    const byId = new Map(members.map((member) => [member.id, member]));
     return people.flatMap(({addedAt, principalId}): NamedProjectPerson[] => {
-      const name = names.get(principalId);
-      return name === undefined ? [] : [{addedAt, memberId: principalId, name}];
+      const member = byId.get(principalId);
+      return member === undefined ? [] : [{
+        active: member.status === memberStatuses.active,
+        addedAt,
+        memberId: principalId,
+        name: member.displayName,
+      }];
     });
   });
+
+  const describe = Effect.fn("ProjectAccessService.describe")(
+    function*(command: ReadProjectCommand) {
+      const project = yield* projects.getProject(command);
+      const [manages, publicLinks] = yield* Effect.all([
+        managesProject(command, project),
+        storage.countPublicLinks(project.id),
+      ], {concurrency: 2});
+      const summary: ProjectAccessSummary = {
+        access: project.access,
+        manages,
+        mayClose: mayCloseProject(project.id),
+        publicLinks,
+      };
+      return summary;
+    },
+  );
+
+  const findMembers = Effect.fn("ProjectAccessService.findMembers")(
+    function*(command: FindMembersCommand) {
+      const project = yield* requirePerson(command);
+      const text = searchable(command.text);
+      if (Array.from(text).length < minimumMemberSearchLength) return [];
+      const [people, members] = yield* Effect.all([
+        storage.listPeople(project.id),
+        listMembers,
+      ], {concurrency: 2});
+      const listed = new Set(people.map(({principalId}) => principalId));
+      return members
+        .filter(({displayName, email, id, status}) =>
+          status === memberStatuses.active && !listed.has(id) &&
+          (searchable(displayName).includes(text) || searchable(email).includes(text)))
+        .map(({displayName, email, id}): ProjectCandidate =>
+          ({email, memberId: id, name: displayName}))
+        .toSorted((left, right) =>
+          left.name.localeCompare(right.name) || left.email.localeCompare(right.email))
+        .slice(0, maximumMemberSearchResults);
+    },
+  );
 
   const changeAccess = Effect.fn("ProjectAccessService.changeAccess")(
     function*(command: ChangeProjectAccessCommand) {
       const {access, principal, projectId} = command;
       const project = yield* requirePerson(command);
-      yield* requireAccessManager(command, project);
+      yield* requireManager(command, project);
       if (project.access === access) return project;
       const people = new Set<string>();
       if (access === projectAccessModes.closed) {
@@ -225,7 +312,7 @@ function makeProjectAccessService(
     function*(command: ProjectPersonCommand) {
       const project = yield* requirePerson(command);
       if (command.memberId !== command.principal.id) {
-        yield* requireAccessManager(command, project);
+        yield* requireManager(command, project);
       }
       yield* storage.removePerson({
         author: yield* authorNow(command.principal),
@@ -238,7 +325,14 @@ function makeProjectAccessService(
   return ProjectAccessService.of({
     addPerson,
     changeAccess,
+    describe,
+    findMembers,
     listPeople,
     removePerson,
   });
+}
+
+/** Letter case, accents, and compatible forms of a character do not change a match. */
+function searchable(text: string): string {
+  return text.normalize("NFKD").replaceAll(/\p{M}/gu, "").toLowerCase().trim();
 }

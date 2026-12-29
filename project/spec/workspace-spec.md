@@ -1,6 +1,6 @@
 # Workspaces, roles, and closed projects
 
-**Status:** The roles (ROL-001 and ROL-002) are implemented. Closed projects are implemented on the server (PRJ-005 through PRJ-008), and the interface does not show them yet. The other parts are specified, not implemented. The [conformance ledger](./conformance.yml) has the status of each requirement.
+**Status:** The roles (ROL-001 and ROL-002) and the closed projects (PRJ-005 through PRJ-010) are implemented. The parts of the hosted service (WSP-001 through WSP-008) are specified, not implemented. The [conformance ledger](./conformance.yml) has the status of each requirement.
 **Owner:** Authorization and projects
 **Companion documents:** [Decision 0062](./decisions/0062-workspaces-roles-and-closed-projects.md), [Decision 0035](./decisions/0035-artifact-owner-and-restricted-access.md), [Administration spec](./single-application-administration-spec.md), [Conformance ledger](./conformance.yml)
 
@@ -46,7 +46,6 @@ The code keeps the name `installation` for the boundary of the data. The interfa
 - The migration gives Owner to the oldest active administrator. Each other administrator becomes Admin.
 - A service principal has no role.
 - A key creates a project only with the capability `project:manage`, also the key of a member.
-- Until plan PR 45, the rename, the archive, and the settings of a project stay with admins, owners, and keys with `project:manage`.
 
 ## Access of a project
 
@@ -85,6 +84,7 @@ A project is `open` or `closed`. A new project is `open` unless its creator sele
 - A creator who left the project or the workspace has no right on it.
 - Closing a project puts its creator and the person who closes it in the list. Opening a project keeps the list for the next time.
 - Only a person changes the access and the list. A key does not, whatever its capabilities are.
+- A key with `project:manage` creates, renames, archives, and unarchives the projects that it enters. Only an admin or an owner issues this key.
 - Ownership of an artifact in a closed project goes only to a person who enters the project.
 - A deactivated member stays in the list but does not enter. The person enters again after a reactivation.
 - Each change of the access and of the list is an action in the audit record, with the person who made it.
@@ -94,8 +94,10 @@ A project is `open` or `closed`. A new project is `open` unless its creator sele
 | Request | Result |
 | --- | --- |
 | `POST /api/v1/projects` with `{"name", "access"}` | Creates the project. Without `access`, it is `open`. |
+| `GET /api/v1/projects/:projectId/access` | The access, the number of public links (`publicLinks`), and what the caller can do: `manages`, and `mayClose`, which is false for the default project. |
 | `PUT /api/v1/projects/:projectId/access` with `{"access"}` | Opens or closes the project. |
-| `GET /api/v1/projects/:projectId/people` | The people in the list, with their names. |
+| `GET /api/v1/projects/:projectId/people` | The people in the list, with their names. `active` is false for a deactivated member. |
+| `POST /api/v1/projects/:projectId/people/find` with `{"text"}` | At most 10 active members outside the list whose name or email has the text, with both. The text has 2 characters or more. Only a person with a login gets an answer. |
 | `PUT /api/v1/projects/:projectId/people/:memberId` | Adds a person. The answer for an open project is `PROJECT_CONFLICT`. |
 | `DELETE /api/v1/projects/:projectId/people/:memberId` | Removes a person. A person removes themself to leave. |
 
@@ -110,6 +112,7 @@ The MCP tool `project_create` accepts `access`, and the projects of `project_lis
 | **Public** | `public_link` | Each person with the link |
 
 - The API values do not change.
+- For another person than its owner, the interface names the first level **Only the owner**.
 - The rule of the project comes first. The owner of an **Only me** artifact who leaves a closed project does not see it.
 - A public link in a closed project opens only that artifact. It shows no name of the project, no list, and no other artifact.
 - Before a person closes a project, the interface shows the number of its public links. The links stay open.

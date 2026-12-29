@@ -26,12 +26,12 @@ export function isDirectAdministrator(principal: Principal): boolean {
     && (principal.membershipRole === "owner" || principal.membershipRole === "administrator");
 }
 
-/** Whether the server lets the principal create a project. */
+/** Whether the server lets the principal create a project, and rename one that they enter. */
 export function mayCreateProject(principal: Principal): boolean {
   return isDirectHuman(principal) || principal.capabilities.includes("project:manage");
 }
 
-/** Whether the server lets the principal rename, archive, and configure a project. */
+/** Whether the server lets the principal change the Git history of each project. */
 export function mayManageProjects(principal: Principal): boolean {
   return isDirectAdministrator(principal) || principal.capabilities.includes("project:manage");
 }

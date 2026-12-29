@@ -22,6 +22,15 @@ const projectListSchema = z.object({projects: z.array(z.object({name: z.string()
 const peopleSchema = z.object({
   people: z.array(z.object({memberId: z.string(), name: z.string()}).loose()),
 });
+const summarySchema = z.object({
+  access: z.enum(["closed", "open"]),
+  manages: z.boolean(),
+  mayClose: z.boolean(),
+  publicLinks: z.number(),
+}).strict();
+const candidatesSchema = z.object({
+  members: z.array(z.object({email: z.string(), memberId: z.string(), name: z.string()}).strict()),
+});
 const publishedSchema = z.object({
   artifact: z.object({id: z.string()}).loose(),
   links: z.object({version: z.string()}).loose(),
@@ -137,6 +146,35 @@ export class ClosedProjectClient {
 
   remove(actor: Actor, projectId: string, memberId: string): Promise<Response> {
     return this.client.api(actor, "DELETE", `/api/v1/projects/${projectId}/people/${memberId}`);
+  }
+
+  /** The access of a project, and what the person can do with it. */
+  describe(actor: Actor, projectId: string) {
+    return this.#sent(summarySchema, actor, "GET", `/api/v1/projects/${projectId}/access`);
+  }
+
+  rename(actor: Actor, projectId: string, name: string): Promise<Response> {
+    return this.client.api(actor, "PATCH", `/api/v1/projects/${projectId}`, {name});
+  }
+
+  archive(actor: Actor, projectId: string): Promise<Response> {
+    return this.client.api(actor, "POST", `/api/v1/projects/${projectId}/archive`);
+  }
+
+  unarchive(actor: Actor, projectId: string): Promise<Response> {
+    return this.client.api(actor, "POST", `/api/v1/projects/${projectId}/unarchive`);
+  }
+
+  /** The names of the members that a person can add to a project. */
+  async candidates(actor: Actor, projectId: string, text: string): Promise<readonly string[]> {
+    const {members} = await this.#sent(
+      candidatesSchema,
+      actor,
+      "POST",
+      `/api/v1/projects/${projectId}/people/find`,
+      {text},
+    );
+    return members.map(({name}) => name);
   }
 
   /** The names in the list of a project. */

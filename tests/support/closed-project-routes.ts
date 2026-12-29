@@ -52,6 +52,7 @@ export function projectReads(target: ProjectTarget): readonly ProjectRequest[] {
     ["GET", project],
     ["GET", `${project}/git-history`],
     ["GET", `${project}/folders`],
+    ["GET", `${project}/access`],
     ["GET", `${project}/people`],
     ["GET", `/api/v1/artifacts?${inProject}`],
     ["GET", `/api/v1/agent-dispatches?${inProject}`],
@@ -123,6 +124,7 @@ export function projectChanges(
   const thread = `${artifact}/comments/${threadId}`;
   return [
     ["PUT", `${project}/access`, {access: "open"}],
+    ["POST", `${project}/people/find`, {text: "Ada"}],
     ["PUT", `${project}/people/${memberId}`],
     ["DELETE", `${project}/people/${memberId}`],
     ["POST", `${project}/folders`, {name: "New folder"}],
@@ -199,8 +201,8 @@ export function projectChanges(
   ];
 }
 
-/** Changes that an administrator makes, which refuse other people before they read. */
-export function administratorChanges(
+/** Changes of the name, the state, and the Git history of a project. */
+export function projectManagement(
   {projectId}: ProjectTarget,
 ): readonly ProjectRequest[] {
   const project = `/api/v1/projects/${projectId}`;

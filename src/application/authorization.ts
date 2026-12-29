@@ -58,7 +58,8 @@ export interface AuthorizationOperations {
   readonly requireProjectAccess: (
     principal: Principal,
   ) => Effect.Effect<void, AuthorizationDenied>;
-  readonly requireProjectCreation: (
+  /** Create a project, or change the name of one that the principal enters. */
+  readonly requireProjectNaming: (
     principal: Principal,
   ) => Effect.Effect<void, AuthorizationDenied>;
   readonly requireProjectManagement: (
@@ -272,8 +273,8 @@ function makeAuthorizationService(
     yield* denied();
   });
 
-  const requireProjectCreation = Effect.fn(
-    "AuthorizationService.requireProjectCreation",
+  const requireProjectNaming = Effect.fn(
+    "AuthorizationService.requireProjectNaming",
   )(function*(principal: Principal) {
     yield* requireInstallation(principal);
     if (
@@ -325,7 +326,7 @@ function makeAuthorizationService(
     requireContentSession,
     requirePublicationPreparation,
     requireProjectAccess,
-    requireProjectCreation,
+    requireProjectNaming,
     requireProjectManagement,
     requireVersionPublication,
   });

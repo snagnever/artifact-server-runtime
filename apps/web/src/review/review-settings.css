@@ -1041,3 +1041,37 @@ body:has(.as-settings) [data-slot="dialog-content"][data-open] {
     padding-block: 0.125rem;
   }
 }
+
+.as-project-people {
+  display: grid;
+  gap: 0.25rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.as-project-people li {
+  align-items: center;
+  display: flex;
+  gap: 0.75rem;
+  justify-content: space-between;
+  min-height: 2.75rem;
+}
+
+.as-project-people li > span {
+  display: grid;
+  min-width: 0;
+}
+
+.as-project-people strong {
+  font-weight: 600;
+}
+
+.as-project-people small {
+  color: var(--as-subtle);
+  font-size: 0.8125rem;
+}
+
+.as-projects-table .as-project-closed {
+  margin-inline-start: 0.5rem;
+}

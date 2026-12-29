@@ -76,12 +76,13 @@ export function errorText(error: Error): string {
   return error instanceof ApiError ? serverText(error.message, error.code) : error.message;
 }
 
-/** Converts an access-setting value into the product's visible term. */
+/** Names the level of an artifact. Another person than its owner does not read "me". */
 export function accessSettingLabel(
   value: "account_required" | "public_link" | "restricted",
+  owned: boolean,
 ): string {
-  if (value === "restricted") return t("Private");
-  return value === "account_required" ? t("Company") : t("Public");
+  if (value === "restricted") return owned ? t("Only me") : t("Only the owner");
+  return value === "account_required" ? t("Project") : t("Public");
 }
 
 /** Converts one action kind into compact action-history text. */

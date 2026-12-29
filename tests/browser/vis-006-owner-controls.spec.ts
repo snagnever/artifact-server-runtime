@@ -29,7 +29,7 @@ test.describe("Review owner controls", () => {
       await expect(ownerRow(page).getByRole("button", {name: "Change"})).toHaveCount(0);
       const ownerShare = await openAccess(page);
       await expect(ownerShare.getByRole("option")).toHaveText([
-        "Private: only me", "Company: members of this server", "Public: anyone with the link",
+        "Only me", "Project: each person in this project", "Public: anyone with the link",
       ]);
       await page.keyboard.press("Escape");
 
@@ -41,14 +41,14 @@ test.describe("Review owner controls", () => {
       await expect(ownerRow(page).getByText("Ada", {exact: true})).toBeVisible();
       const share = await openAccess(page);
       await expect(share.getByRole("option")).toHaveText([
-        "Private: only the owner", "Company: members of this server", "Public: anyone with the link",
+        "Only the owner", "Project: each person in this project", "Public: anyone with the link",
       ]);
       await share.getByRole("combobox").selectOption("restricted");
-      await expect(share.getByText(/Other members will lose access/u)).toBeVisible();
+      await expect(share.getByText(/The other people in the project will lose access/u)).toBeVisible();
       await share.getByRole("button", {exact: true, name: "Save"}).click();
       await expect(share.getByRole("button", {name: "Copy link"})).toBeVisible();
       await share.getByRole("button", {name: "Close Share"}).click();
-      await expect(accessRow(page).getByText("Private", {exact: true})).toBeVisible();
+      await expect(accessRow(page).getByText("Only the owner", {exact: true})).toBeVisible();
 
       await ownerRow(page).getByRole("button", {name: "Change"}).click();
       const dialog = page.getByRole("dialog", {name: "Change owner"});
@@ -88,7 +88,7 @@ test.describe("Review owner controls", () => {
       await openArtifact(fixture, artifact.id);
       const share = await openAccess(page);
       await expect(share.getByRole("option")).toHaveText([
-        "Company: members of this server", "Public: anyone with the link",
+        "Project: each person in this project", "Public: anyone with the link",
       ]);
       await expect(share.getByText(/Only (?:me|the owner)/u)).toHaveCount(0);
       await page.keyboard.press("Escape");

@@ -112,11 +112,31 @@ const sourceBindingSchema = z.object({
   status: sourceFreshnessSchema,
 });
 
+const projectAccessSchema = z.enum(["open", "closed"]);
 const projectSchema = z.object({
+  access: projectAccessSchema,
   archivedAt: z.string().nullable(),
   createdAt: z.string(),
+  creatorPrincipalId: z.string().nullable(),
   id: z.string(),
   installationId: z.string(),
+  name: z.string(),
+});
+const projectAccessSummarySchema = z.object({
+  access: projectAccessSchema,
+  manages: z.boolean(),
+  mayClose: z.boolean(),
+  publicLinks: z.number(),
+});
+const projectPersonSchema = z.object({
+  active: z.boolean(),
+  addedAt: z.string(),
+  memberId: z.string(),
+  name: z.string(),
+});
+const projectCandidateSchema = z.object({
+  email: z.string(),
+  memberId: z.string(),
   name: z.string(),
 });
 const projectGitHistorySettingSchema = z.object({
@@ -216,6 +236,10 @@ export type Session = z.infer<typeof sessionSchema>;
 export type AccessContext = z.infer<typeof accessContextSchema>;
 export type MembershipRole = z.infer<typeof membershipRoleSchema>;
 export type Project = z.infer<typeof projectSchema>;
+export type ProjectAccess = z.infer<typeof projectAccessSchema>;
+export type ProjectAccessSummary = z.infer<typeof projectAccessSummarySchema>;
+export type ProjectCandidate = z.infer<typeof projectCandidateSchema>;
+export type ProjectPerson = z.infer<typeof projectPersonSchema>;
 export type ProjectGitHistorySetting = z.infer<typeof projectGitHistorySettingSchema>;
 export type ProjectGitHistoryEstimate = z.infer<typeof projectGitHistoryEstimateSchema>;
 export type Artifact = z.infer<typeof artifactSchema>;
@@ -1246,11 +1270,11 @@ export const api = {
     z.object({ projects: z.array(projectSchema) }),
     "/api/v1/projects",
   ).then(({ projects }) => projects),
-  createProject: (name: string) => request(
+  createProject: (name: string, access: ProjectAccess) => request(
     z.object({ project: projectSchema }),
     "/api/v1/projects",
     {
-      body: JSON.stringify({ name }),
+      body: JSON.stringify({ access, name }),
       headers: mutationHeaders(),
       method: "POST",
     },
@@ -1274,6 +1298,34 @@ export const api = {
     `/api/v1/projects/${encodeURIComponent(projectId)}/unarchive`,
     { headers: mutationHeaders(), method: "POST" },
   ).then(({ project }) => project),
+  projectAccess: (projectId: string) => request(
+    projectAccessSummarySchema,
+    `/api/v1/projects/${encodeURIComponent(projectId)}/access`,
+  ),
+  setProjectAccess: (projectId: string, access: ProjectAccess) => request(
+    z.object({project: projectSchema}),
+    `/api/v1/projects/${encodeURIComponent(projectId)}/access`,
+    {body: JSON.stringify({access}), headers: mutationHeaders(), method: "PUT"},
+  ).then(({project}) => project),
+  projectPeople: (projectId: string) => request(
+    z.object({people: z.array(projectPersonSchema)}),
+    `/api/v1/projects/${encodeURIComponent(projectId)}/people`,
+  ).then(({people}) => people),
+  /** Find members that a person can add to a project. */
+  findProjectMembers: (projectId: string, text: string) => request(
+    z.object({members: z.array(projectCandidateSchema)}),
+    `/api/v1/projects/${encodeURIComponent(projectId)}/people/find`,
+    {body: JSON.stringify({text}), headers: mutationHeaders(), method: "POST"},
+  ).then(({members}) => members),
+  addProjectPerson: (projectId: string, memberId: string) => request(
+    z.object({people: z.array(projectPersonSchema)}),
+    `/api/v1/projects/${encodeURIComponent(projectId)}/people/${encodeURIComponent(memberId)}`,
+    {headers: mutationHeaders(), method: "PUT"},
+  ).then(({people}) => people),
+  removeProjectPerson: (projectId: string, memberId: string) => requestNoContent(
+    `/api/v1/projects/${encodeURIComponent(projectId)}/people/${encodeURIComponent(memberId)}`,
+    {headers: mutationHeaders(), method: "DELETE"},
+  ),
   projectGitHistory: (projectId: string) => request(
     z.object({gitHistory: projectGitHistorySettingSchema}),
     `/api/v1/projects/${encodeURIComponent(projectId)}/git-history`,

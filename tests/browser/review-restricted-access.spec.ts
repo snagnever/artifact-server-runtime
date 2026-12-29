@@ -28,9 +28,9 @@ test("VIS-002-B VIS-002-F ADM-005-F: an older Public links confirmation cannot w
     const share = editor.getByRole("dialog", {name: "Share artifact"});
     const access = share.getByRole("combobox", {name: "Who can open it"});
     await expect(access.getByRole("option")).toHaveText([
-      "Private: only the owner", "Company: members of this server", "Public: anyone with the link",
+      "Only the owner", "Project: each person in this project", "Public: anyone with the link",
     ]);
-    await access.selectOption("Private: only the owner");
+    await access.selectOption("Only the owner");
     await share.getByRole("button", {name: "Save", exact: true}).tap();
     await expect(share.getByText("Only the owner and the server administrators can open the link.")).toBeVisible();
     await expect(share.getByRole("button", {name: "Copy link", exact: true})).toBeVisible();
@@ -83,7 +83,7 @@ test("VIS-002-B AUTH-004-F: the owner sees Only me and a stale Share cannot repl
       await expect(accessOf(tab)).toHaveValue("account_required");
     }));
     await accessOf(page).selectOption("Public: anyone with the link");
-    await accessOf(later).selectOption("Private: only me");
+    await accessOf(later).selectOption("Only me");
     await later.getByRole("button", {name: "Save", exact: true}).click();
     await expect(later.getByRole("dialog")).toContainText("Only you and the server administrators can open the link.");
     await page.getByRole("button", {name: "Save and copy link"}).click();

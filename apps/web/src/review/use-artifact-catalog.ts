@@ -1,7 +1,7 @@
 import {useCallback, useDeferredValue, useEffect, useEffectEvent, useRef, useState} from "react";
 
 import type {ArtifactPlacement} from "@/api/library";
-import {api, type ArtifactDetails, type ArtifactPage} from "@/api/client";
+import {api, type ArtifactDetails, type ArtifactPage, type Principal} from "@/api/client";
 import {useCommentPoll} from "@/components/comments/comment-poll";
 import {t} from "@/language/language";
 
@@ -25,6 +25,7 @@ export function useArtifactCatalog(
   projectId: string,
   details: ArtifactDetails | null,
   visible: boolean,
+  viewer: Principal,
 ) {
   const [items, setItems] = useState<CatalogItems>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -233,6 +234,7 @@ export function useArtifactCatalog(
     setTagFilters: setCatalogTagFilters,
     sort: catalogSort,
     tagFilters: catalogTagFilters,
+    viewer,
   };
 }
 

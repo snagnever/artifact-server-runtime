@@ -114,7 +114,7 @@ test.describe("Artifact Server frontend MVP", () => {
       const accessRow = fixture.page.locator(".as-inspector-row").filter({
         hasText: "Who can open it",
       });
-      await expect(accessRow.getByText("Company", {exact: true})).toBeVisible();
+      await expect(accessRow.getByText("Project", {exact: true})).toBeVisible();
       await expect(accessRow.getByText("Account required", {exact: true})).toHaveCount(0);
       const reviewFrame = fixture.page.frameLocator(".as-artifact-frame");
       const preview = reviewFrame.frameLocator("iframe");
@@ -1080,7 +1080,7 @@ test.describe("Artifact Server frontend MVP", () => {
       )).toBeVisible();
       await expect(share.getByRole("combobox", {name: "Who can open it"})).toHaveValue("account_required");
       await expect(share.getByText(
-        "People signed in to this server can open the link and comment.",
+        "Each person who enters this project can open the link and comment.",
         {exact: true},
       )).toBeVisible();
       // The options for experienced people wait behind one button.

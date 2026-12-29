@@ -27,6 +27,8 @@ const personRowSchema = z.object({
   principalId: z.string(),
 });
 
+const countRowSchema = z.object({publicLinks: z.number()});
+
 type AccessAction = "add_person" | "close" | "open" | "remove_person";
 
 interface AccessChange {
@@ -252,6 +254,20 @@ export function createProjectAccessRepository(
           ),
         ]),
       ]);
+    },
+
+    countPublicLinks: async (projectId) => {
+      const [rows] = await batch([statement(
+        `SELECT CAST(COUNT(*) AS INTEGER) AS "publicLinks"
+         FROM artifacts AS artifact
+         INNER JOIN projects AS project ON project.id = artifact.project_id
+         WHERE project.installation_id = ? AND project.id = ?
+           AND artifact.access_setting = 'public_link'
+           AND artifact.deleted_at IS NULL`,
+        installationId,
+        projectId,
+      )]);
+      return countRowSchema.parse(rows?.[0]).publicLinks;
     },
 
     findEntry: async (projectId, principalId) => {

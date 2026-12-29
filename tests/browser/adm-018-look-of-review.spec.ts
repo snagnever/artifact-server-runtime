@@ -54,10 +54,10 @@ test.describe("The look of Review", () => {
       .toHaveAccessibleName(/^Tide table · Public ·/u);
 
     await expect(rowOf(page, "Tide table").locator("[data-access=public_link]")).toBeVisible();
-    await expect(rowOf(page, "Harbor plan")).toHaveAccessibleName(/^Harbor plan · Company ·/u);
+    await expect(rowOf(page, "Harbor plan")).toHaveAccessibleName(/^Harbor plan · Project ·/u);
     await expect(rowOf(page, "Harbor plan").locator("[data-access]")).toHaveCount(0);
     await expect(headerOf(page).locator("[data-access=account_required]")).toBeVisible();
-    await expect(headerOf(page).getByRole("img", {name: "Company"})).toBeVisible();
+    await expect(headerOf(page).getByRole("img", {name: "Project"})).toBeVisible();
     await expect(headerOf(page)).not.toContainText("Version");
 
     await catalogOf(page).getByRole("button", {name: /^Filter artifacts/u}).click();
@@ -71,12 +71,12 @@ test.describe("The look of Review", () => {
     const {page} = fixture;
     await headerOf(page).getByRole("button", {name: "Share"}).click();
     const share = page.getByRole("dialog", {name: "Share artifact"});
-    await share.getByRole("combobox", {name: "Who can open it"}).selectOption("Private: only the owner");
+    await share.getByRole("combobox", {name: "Who can open it"}).selectOption("Only the owner");
     await share.getByRole("button", {name: "Save", exact: true}).click();
     await expect(headerOf(page).locator("[data-access=restricted]")).toBeVisible();
-    await expect(headerOf(page).getByLabel("Private")).toBeVisible();
+    await expect(headerOf(page).getByLabel("Only the owner")).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(rowOf(page, "Harbor plan")).toHaveAccessibleName(/^Harbor plan · Private ·/u);
+    await expect(rowOf(page, "Harbor plan")).toHaveAccessibleName(/^Harbor plan · Only the owner ·/u);
     await expect(rowOf(page, "Harbor plan").locator("[data-access=restricted]")).toBeVisible();
 
     const more = headerOf(page).getByRole("button", {name: "More"});

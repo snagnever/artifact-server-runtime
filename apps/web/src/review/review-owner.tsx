@@ -153,7 +153,7 @@ function ChangeOwnerControl({
               ? t("{artifact} is owned by you.", {artifact: artifact.name})
               : t("{artifact} is owned by {owner}.", {artifact: artifact.name, owner: currentOwnerName})}{" "}
             {artifact.accessSetting === "restricted"
-              ? t("The new owner can manage it, and because it is private, only the new owner and administrators will see it. The current owner loses access at once.")
+              ? t("The new owner can manage it, and only the new owner and administrators will see it. The current owner loses access at once.")
               : t("The new owner can manage it and choose who sees it.")}
           </Dialog.Description>
           {membersError !== null ? (

@@ -223,7 +223,7 @@ requirements:
       failure: {id: PRJ-005-F, description: "A member outside the list gets the status and the body of an unknown ID for the project and for each artifact, comment, folder, dispatch, and version in it, for each read and each mutation, also in an idempotent replay; no list, search, count, statistic, or list of people reveals the project; the public link reveals no name of the project and no other artifact."}
     deployments: *all
     status: implementing
-    proof_gap: PRJ-005-B and PRJ-005-F pass against a local server, for each HTTP route and each MCP tool that names a project, and the lists, the changes at the same time, and the work of agents pass on SQLite, D1, and Postgres. The interface (PRJ-009) and live deployments have no evidence.
+    proof_gap: PRJ-005-B and PRJ-005-F pass against a local server, for each HTTP route and each MCP tool that names a project, and the lists, the changes at the same time, and the work of agents pass on SQLite, D1, and Postgres. Live deployments have no evidence.
     depends_on: [PRJ-002, PRJ-003, VIS-002, ROL-001]
     evidence: []
 
@@ -278,7 +278,8 @@ requirements:
       behavior: {id: PRJ-009-B, description: "A member creates a closed project, adds another member, and that member sees the project and its artifacts; the list shows the active projects, marks the closed ones, and finds a project by a part of its name; the settings show the list of people and say that admins and owners also enter; before a project closes, the interface shows the number of its public links; the audit record names each change and its author."}
       failure: {id: PRJ-009-F, description: "A person who did not create the project cannot open, close, or archive it or remove another person; the default project cannot close; a person outside the workspace, a deactivated member, and a service principal cannot be added; a creator who left the list has no right on the project; a refused change keeps the entered values."}
     deployments: *all
-    status: specified
+    status: implementing
+    proof_gap: PRJ-009-B and PRJ-009-F pass against a local server with SQLite and in a browser. The number of public links also passes on D1 and Postgres. Live deployments have no evidence.
     depends_on: [PRJ-005, ADM-002]
     evidence: []
 
@@ -291,7 +292,8 @@ requirements:
       behavior: {id: PRJ-010-B, description: "In English, Portuguese, and Spanish, a person selects each level and the server stores the same API value as before; each person in a closed project sees its folders and moves artifacts between them."}
       failure: {id: PRJ-010-F, description: "A folder offers no access setting, a move to a folder does not change who can read an artifact, and an upgrade changes no folder, pin, or reader."}
     deployments: *all
-    status: specified
+    status: implementing
+    proof_gap: PRJ-010-B passes in a browser in three languages, and PRJ-010-F passes against a local server with SQLite. The levels and the folders need no migration, so the upgrade has no test. Live deployments have no evidence.
     depends_on: [PRJ-005, VIS-006, AGT-006]
     evidence: []
 
@@ -3430,11 +3432,11 @@ requirements:
 
   - id: ADM-018
     kind: behavior
-    behavior: The catalog puts each artifact under the period of its date, and the catalog, the header, Share, and Details show the three levels of access, Private, Company, and Public, with different icons and the same names; the icon of a control moves for a short time.
+    behavior: The catalog puts each artifact under the period of its date, and the catalog, the header, Share, and Details show the three levels of access, Only me, Project, and Public, with different icons and the same names; the icon of a control moves for a short time.
     owner: web-application
     source: {file: single-application-administration-spec.md, anchor: the-look-of-review}
     acceptance:
-      behavior: {id: ADM-018-B, description: "Publish artifacts on different days and with each level of access, and observe the periods in the order of the dates, a lock on a private artifact, a globe on a public artifact, no icon on an artifact for the company, and the name of the level in each accessible name and in the header; order the list by comments and observe a date on each row in place of the periods."}
+      behavior: {id: ADM-018-B, description: "Publish artifacts on different days and with each level of access, and observe the periods in the order of the dates, a lock on an artifact with Only me, a globe on a public artifact, no icon on an artifact for the project, and the name of the level in each accessible name and in the header; order the list by comments and observe a date on each row in place of the periods."}
       failure: {id: ADM-018-F, description: "With less motion on the device, no icon moves; the icons of the rows of the catalog never move; and a change of the level in Share changes the icon and the name in the header."}
     deployments: *all
     status: implementing

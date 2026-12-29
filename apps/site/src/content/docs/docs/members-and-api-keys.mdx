@@ -11,8 +11,8 @@ Each admitted person has one role:
 
 | Role | What the person can do |
 | --- | --- |
-| **Member** | Create projects. Publish, review, and comment on artifacts. Connect agents. Rotate their own API keys. |
-| **Admin** | Everything a member can do. Also rename, archive, and configure projects, admit and deactivate people, change **Member** and **Admin**, manage API keys, and make public links private. |
+| **Member** | Create projects. Rename a project that they enter. Publish, review, and comment on artifacts. Connect agents. Rotate their own API keys. |
+| **Admin** | Everything a member can do. Also open, close, and archive each project, admit and deactivate people, change **Member** and **Admin**, manage API keys, and make public links private. |
 | **Owner** | Everything an admin can do. Also give and take the role **Owner**. Only an owner can change or deactivate another owner. |
 
 There is one member group for each installation. There is no role for each project. A project records the person who created it.
@@ -29,9 +29,11 @@ If your installation uses [identity provider groups](/docs/identity-provider-gro
 
 Each member enters an open project. A closed project exists only for the people in its list. Admins and owners also enter it when they sign in themselves. For all other people, the project and its artifacts do not exist: they are not in a list, a search, or a count, and their links give the answer of an unknown artifact.
 
-- Create a closed project with the MCP tool `project_create` and `access: "closed"`, or with the HTTP API. The settings do not show closed projects yet.
-- The person who creates the project is the first person in its list. Each person in the list can add other members and can leave.
-- Only the creator, an admin, or an owner opens or closes a project and removes other people. The default project is always open.
+- To create one, open **Settings** → **Projects**, select **New project**, and then **Closed**. The MCP tool `project_create` with `access: "closed"` and the HTTP API also create one.
+- To change who can enter, open the settings of the project. **Who can enter** has the list of people and a search for a member by name or email. The search shows the email, because two people can have the same name.
+- Before you close an open project, the interface shows the number of its public links. These links stay open.
+- The person who creates the project is the first person in its list. Each person in the list can rename the project, add other members, and leave.
+- Only the creator, an admin, or an owner opens, closes, archives, and unarchives a project and removes other people. The default project is always open.
 - A public link of an artifact in a closed project continues to work. It opens only that artifact.
 - When a project closes, open pages stop for the people who are not in its list, and its [Git history](https://github.com/snagnever/artifactlib/blob/main/docs/cloudflare-artifacts.md) is deleted from the provider.
 - A key of a person enters a closed project only if the list has this person, also when the person is an admin. A service key enters no closed project.

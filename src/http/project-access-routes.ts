@@ -17,6 +17,7 @@ export const projectAccessModeSchema = z.enum([
   projectAccessModes.open,
   projectAccessModes.closed,
 ]);
+const findMembersSchema = z.object({text: z.string().max(200)}).strict();
 const changeAccessSchema = z.object({access: projectAccessModeSchema}).strict();
 
 /** Add the routes that open or close a project and change its list of people. */
@@ -24,6 +25,16 @@ export function registerProjectAccessRoutes(
   app: Hono<HttpEnvironment>,
   {boundedJsonBody, run}: PageCapabilityRouteContext,
 ): void {
+  app.get(accessRoute, async (context) => {
+    context.header("Cache-Control", "private, no-store");
+    return context.json(await run(context, ProjectAccessService.use((projects) =>
+      projects.describe({
+        principal: context.get("principal"),
+        projectId: identifierSchema.parse(context.req.param("projectId")),
+      })
+    )));
+  });
+
   app.put(accessRoute, boundedJsonBody, async (context) => {
     const {access} = changeAccessSchema.parse(await context.req.json());
     return context.json({
@@ -44,6 +55,20 @@ export function registerProjectAccessRoutes(
         projects.listPeople({
           principal: context.get("principal"),
           projectId: identifierSchema.parse(context.req.param("projectId")),
+        })
+      )),
+    });
+  });
+
+  app.post(`${peopleRoute}/find`, boundedJsonBody, async (context) => {
+    context.header("Cache-Control", "private, no-store");
+    const {text} = findMembersSchema.parse(await context.req.json());
+    return context.json({
+      members: await run(context, ProjectAccessService.use((projects) =>
+        projects.findMembers({
+          principal: context.get("principal"),
+          projectId: identifierSchema.parse(context.req.param("projectId")),
+          text,
         })
       )),
     });
