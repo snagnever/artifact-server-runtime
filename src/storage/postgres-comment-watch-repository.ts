@@ -17,6 +17,7 @@ import {
   type WatchedComment,
 } from "./comment-watch-row.js";
 import type {PostgresDatabase} from "./postgres-database.js";
+import {inEnterableProjectFragment} from "./postgres-statement.js";
 import {restrictedScopeParameters} from "./restricted-access-storage.js";
 
 /**
@@ -281,7 +282,7 @@ export class PostgresCommentWatchRepository implements CommentWatchRepository {
               NOT artifact.restricted OR ${readsAll}::int = 1
               OR artifact.owner_principal_id IS NOT DISTINCT FROM
                 coalesce(${owner}::text, '')
-            )
+            ) AND ${inEnterableProjectFragment(sql, "artifact", restrictedScope)}
           )`;
       yield* sql`DELETE FROM comment_watch_items AS item
         WHERE item.installation_id = ${installationId}

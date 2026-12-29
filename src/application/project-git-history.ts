@@ -13,7 +13,9 @@ import {
 import {
   type ArtifactRepositoryFailure,
   CapabilityUnavailable,
+  ProjectConflict,
 } from "../core/errors.js";
+import {projectAccessModes} from "../core/model.js";
 import type {
   GitHistoryCapabilityReader,
   GitHistoryLimits,
@@ -258,7 +260,12 @@ function makeProjectGitHistoryService(
   const set = Effect.fn("ProjectGitHistoryService.set")(
     function*(command: SetProjectGitHistoryCommand) {
       yield* authorization.requireProjectManagement(command.principal);
-      yield* projects.getProject(command);
+      const project = yield* projects.getProject(command);
+      if (command.enabled && project.access === projectAccessModes.closed) {
+        return yield* new ProjectConflict({
+          message: "A closed project has no Git history. Open the project first.",
+        });
+      }
       const existing = yield* dependencies.repository
         .readProjectGitHistorySetting(command.projectId);
       if ((existing?.enabled ?? false) === command.enabled) {

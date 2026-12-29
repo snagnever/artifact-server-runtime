@@ -16,8 +16,12 @@ import {createSqliteArtifactTemplateRepository} from "./artifact-template-statem
 import {createSqliteDesignSystemRepository} from "./design-system-statements.js";
 import {createSqliteGeneratorRepository} from "./generator-statements.js";
 import {createSqlitePageReportRepository} from "./page-report-statements.js";
-import {restrictedScopeParameters} from "./restricted-access-storage.js";
-import {readableArtifact, type SqliteBatch, statement} from "./sqlite-statement.js";
+import {
+  readableArtifact,
+  readableArtifactParameters,
+  type SqliteBatch,
+  statement,
+} from "./sqlite-statement.js";
 
 const folderColumns = `folder.id AS id, folder.project_id AS projectId,
   folder.name AS name, folder.created_at AS createdAt`;
@@ -165,7 +169,7 @@ export function createSqliteArtifactLibraryRepository(
          FROM artifact_folders AS folder
          WHERE folder.project_id = ?
          ORDER BY folder.name_key`,
-        ...restrictedScopeParameters(restrictedScope),
+        ...readableArtifactParameters(restrictedScope),
         projectId,
       )]);
       return listedFolderRowSchema.array().parse(rows);
@@ -306,7 +310,7 @@ export function createSqliteArtifactLibraryRepository(
           artifactId,
           projectId,
           principalId,
-          ...restrictedScopeParameters(restrictedScope),
+          ...readableArtifactParameters(restrictedScope),
           maximumPins,
         ),
         statement(

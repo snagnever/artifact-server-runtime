@@ -8,9 +8,9 @@ import {
   waitingNotices,
   type WatchedComment,
 } from "./comment-watch-row.js";
-import {restrictedScopeParameters} from "./restricted-access-storage.js";
 import {
   readableArtifact,
+  readableArtifactParameters,
   type SqliteBatch,
   type SqliteStatement,
   statement,
@@ -84,7 +84,7 @@ function refreshStatements(
          WHERE artifact.id = comment_watches.artifact_id AND ${readableArtifact}
        )`,
       agentId,
-      ...restrictedScopeParameters(restrictedScope),
+      ...readableArtifactParameters(restrictedScope),
     ),
     statement(
       `DELETE FROM comment_watch_items

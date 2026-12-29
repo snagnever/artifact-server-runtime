@@ -16,6 +16,8 @@
 
 Disabling a project stops new copies but preserves its repositories and mappings. Re-enabling the same project resumes and backfills missing versions. Deleting an artifact queues deletion of that artifact's repository.
 
+A [closed project](../project/spec/workspace-spec.md#access-of-a-project) never has Git history. Closing a project turns its Git history off and deletes its repositories. You can turn Git history on again after the project opens, but an artifact whose repository was deleted gets no new repository.
+
 ## Choose an isolated namespace
 
 Create one dedicated namespace for each Artifact Server environment. Do not reuse a namespace owned by another product or installation.

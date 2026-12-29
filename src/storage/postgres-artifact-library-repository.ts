@@ -56,7 +56,8 @@ import {designSystemRowSchema} from "./design-system-statements.js";
 import {pageReportFrom} from "./page-report-statements.js";
 import type {PostgresDatabase} from "./postgres-database.js";
 import {generatorFrom, generatorValues} from "./generator-statements.js";
-import {restrictedScopeParameters} from "./restricted-access-storage.js";
+import {inEnterableProjectFragment} from "./postgres-statement.js";
+import {enterableProject, restrictedScopeParameters} from "./restricted-access-storage.js";
 
 type FolderAction = "create" | "delete" | "rename";
 
@@ -423,6 +424,7 @@ export class PostgresArtifactLibraryRepository
          WHERE artifact.installation_id = $1 AND artifact.deleted_at IS NULL
            AND (NOT artifact.restricted OR $2::int = 1
              OR artifact.owner_principal_id = $3::text)
+           AND ${enterableProject("project", "$2::int", "$3::text")}
        ) AS used
        WHERE views > 0 OR "publicViews" > 0 OR reuses > 0
        ORDER BY views DESC, "publicViews" DESC, reuses DESC, "artifactId" COLLATE "C"
@@ -593,6 +595,7 @@ export class PostgresArtifactLibraryRepository
          AND artifact.deleted_at IS NULL
          AND (NOT artifact.restricted OR $2::int = 1
            OR artifact.owner_principal_id = $3::text)
+         AND ${enterableProject("project", "$2::int", "$3::text")}
        ORDER BY project.name COLLATE "C", project.id COLLATE "C"
        LIMIT $4`,
       [this.#installationId, ...restrictedScopeParameters(restrictedScope), limit],
@@ -700,6 +703,7 @@ export class PostgresArtifactLibraryRepository
               AND artifact.deleted_at IS NULL
               AND (NOT artifact.restricted OR ${readsAll}::int = 1
                 OR artifact.owner_principal_id = ${ownerId}::text)
+              AND ${inEnterableProjectFragment(sql, "artifact", command.restrictedScope)}
           ) < ${maximumPins}
           ON CONFLICT (installation_id, principal_id, artifact_id) DO NOTHING`;
         const pins = yield* sql`SELECT 1 FROM artifact_pins

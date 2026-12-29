@@ -6,8 +6,12 @@ import type {
   ArtifactViewer,
   ListedArtifactStatistics,
 } from "../core/artifact-statistics.js";
-import {restrictedScopeParameters} from "./restricted-access-storage.js";
-import {readableArtifact, type SqliteBatch, statement} from "./sqlite-statement.js";
+import {
+  readableArtifact,
+  readableArtifactParameters,
+  type SqliteBatch,
+  statement,
+} from "./sqlite-statement.js";
 
 /** The name of the setting that shows who opened an artifact. */
 export const viewerActivitySetting = "viewer_activity";
@@ -119,7 +123,7 @@ export function createSqliteArtifactStatisticsRepository(
          WHERE views > 0 OR publicViews > 0 OR reuses > 0
          ORDER BY views DESC, publicViews DESC, reuses DESC, artifactId
          LIMIT ?`,
-        ...restrictedScopeParameters(restrictedScope),
+        ...readableArtifactParameters(restrictedScope),
         limit,
       )]);
       return listedStatisticsFrom(rows);

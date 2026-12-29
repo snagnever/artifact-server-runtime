@@ -25,6 +25,19 @@ Administrators also see artifacts that their owners restricted, and can give suc
 
 If your installation uses [identity provider groups](/docs/identity-provider-groups/), the groups decide who is a member and who is an admin. Then you cannot admit members, change these two roles, or activate members in Settings. Only an owner gives and takes the role **Owner**, there also.
 
+## Closed projects
+
+Each member enters an open project. A closed project exists only for the people in its list. Admins and owners also enter it when they sign in themselves. For all other people, the project and its artifacts do not exist: they are not in a list, a search, or a count, and their links give the answer of an unknown artifact.
+
+- Create a closed project with the MCP tool `project_create` and `access: "closed"`, or with the HTTP API. The settings do not show closed projects yet.
+- The person who creates the project is the first person in its list. Each person in the list can add other members and can leave.
+- Only the creator, an admin, or an owner opens or closes a project and removes other people. The default project is always open.
+- A public link of an artifact in a closed project continues to work. It opens only that artifact.
+- When a project closes, open pages stop for the people who are not in its list, and its [Git history](https://github.com/snagnever/artifactlib/blob/main/docs/cloudflare-artifacts.md) is deleted from the provider.
+- A key of a person enters a closed project only if the list has this person, also when the person is an admin. A service key enters no closed project.
+
+The [workspace spec](https://github.com/snagnever/artifactlib/blob/main/project/spec/workspace-spec.md#access-of-a-project) has the rules and the HTTP API.
+
 ## Admit members automatically with OIDC
 
 By default, an administrator admits each person. An installation that signs people in with a generic OIDC provider can admit them automatically on their first browser sign-in instead. Use this when the provider already controls who may sign in, for example a Google Workspace domain or a Dex connector for your company directory.

@@ -222,7 +222,8 @@ requirements:
       behavior: {id: PRJ-005-B, description: "A listed member, an admin, and an owner read and change a closed project and its artifacts through each HTTP route and each MCP tool, in lists, search, counts, comments, dispatches, templates, and page data; an open project stays available to each member; a public link of an artifact in a closed project opens for a person without a login."}
       failure: {id: PRJ-005-F, description: "A member outside the list gets the status and the body of an unknown ID for the project and for each artifact, comment, folder, dispatch, and version in it, for each read and each mutation, also in an idempotent replay; no list, search, count, statistic, or list of people reveals the project; the public link reveals no name of the project and no other artifact."}
     deployments: *all
-    status: specified
+    status: implementing
+    proof_gap: PRJ-005-B and PRJ-005-F pass against a local server, for each HTTP route and each MCP tool that names a project, and the lists, the changes at the same time, and the work of agents pass on SQLite, D1, and Postgres. The interface (PRJ-009) and live deployments have no evidence.
     depends_on: [PRJ-002, PRJ-003, VIS-002, ROL-001]
     evidence: []
 
@@ -235,7 +236,8 @@ requirements:
       behavior: {id: PRJ-006-B, description: "A listed member keeps an open page, its data, and its live updates in a closed project while they stay in the list."}
       failure: {id: PRJ-006-F, description: "After the project closes or a person leaves the list, the open page, the preview, the live updates, and the page data of a person outside the list stop at the next read, also when the row of the session is put back."}
     deployments: *all
-    status: specified
+    status: implementing
+    proof_gap: PRJ-006-B and PRJ-006-F pass against a local server with SQLite. Live deployments have no evidence.
     depends_on: [PRJ-005, VIS-003]
     evidence: []
 
@@ -248,7 +250,8 @@ requirements:
       behavior: {id: PRJ-007-B, description: "The key of a listed member and the key of a listed admin read and publish in the closed project with their capabilities."}
       failure: {id: PRJ-007-F, description: "The key of an admin outside the list, a service key with each capability, and the installation token get the answer of an unknown project from each HTTP route and each MCP tool."}
     deployments: *all
-    status: specified
+    status: implementing
+    proof_gap: PRJ-007-B and PRJ-007-F pass against a local server with SQLite. Live deployments have no evidence.
     depends_on: [PRJ-005, AUTH-009]
     evidence: []
 
@@ -261,7 +264,8 @@ requirements:
       behavior: {id: PRJ-008-B, description: "An open project with Git history is mirrored; after it closes, the provider repositories are deleted, the estimate leaves the project out, and the interface shows that Git history is off."}
       failure: {id: PRJ-008-F, description: "A new version, a restore, a queued job, a retry, and a backfill push nothing from a closed project, a closed project cannot enable Git history, and a clone request answers as for an unknown artifact."}
     deployments: *all
-    status: specified
+    status: implementing
+    proof_gap: PRJ-008-B and PRJ-008-F pass against a local server with a recorded Git provider, and the jobs of a closed project pass on SQLite, D1, and Postgres. The interface and a live provider have no evidence.
     depends_on: [PRJ-005, VIS-004]
     evidence: []
 

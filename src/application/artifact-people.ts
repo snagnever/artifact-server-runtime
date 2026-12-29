@@ -5,6 +5,7 @@ import {
   type CapabilityCommand,
   type CapabilityFailure,
 } from "./artifact-capability.js";
+import {ArtifactVisibilityService} from "./artifact-visibility.js";
 import {
   type ArtifactRepositoryFailure,
   AuthorizationDenied,
@@ -98,23 +99,30 @@ export class ArtifactPeopleService extends Context.Service<
 >()("artifact-server/application/ArtifactPeopleService") {
   static readonly layer = (
     dependencies: ArtifactPeopleDependencies,
-  ): Layer.Layer<ArtifactPeopleService, never, ArtifactCapabilityService> =>
+  ): Layer.Layer<
+    ArtifactPeopleService,
+    never,
+    ArtifactCapabilityService | ArtifactVisibilityService
+  > =>
     Layer.effect(
       ArtifactPeopleService,
       Effect.gen(function*() {
         const {requireCapability} = yield* ArtifactCapabilityService;
+        const visibility = yield* ArtifactVisibilityService;
 
         const listPeople = Effect.fnUntraced(function*(command: CapabilityCommand) {
           const {artifact, declarationHash} = yield* requireCapability(
             command,
             "profile",
           );
-          const [visitors, members] = yield* Effect.all([
+          const [visitors, members, entersProject] = yield* Effect.all([
             dependencies.listAcceptedVisitors(artifact.id, declarationHash),
             dependencies.listMembers,
+            visibility.projectVisitors(artifact.projectId),
           ], {concurrency: "unbounded"});
           const names = new Map(members
-            .filter(({status}) => status === memberStatuses.active)
+            .filter((member) =>
+              member.status === memberStatuses.active && entersProject(member))
             .map(({displayName, id}) => [id, displayName]));
           return visitors.flatMap(({principalId, visitorId}): ArtifactPerson[] => {
             const name = names.get(principalId);

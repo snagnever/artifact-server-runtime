@@ -139,6 +139,8 @@ of the artifact, and so is `artifact_open.reviewUrl` without `versionId`. With
 | Review dispatch | `dispatch_inbox`: claim review bundles, page messages, and page questions sent to this agent, and answer the questions |
 | Git history planning | `project_git_history_status`, `project_git_history_estimate` |
 
+A project is `open` or `closed`. A closed project exists only for the people in its list, and for administrators and owners who sign in themselves. `project_create` accepts `access: "closed"`. A key enters a closed project only if the list has its owner. See [Closed projects](/docs/members-and-api-keys/#closed-projects).
+
 Linked-artifact tools remain in the tool list on every deployment. They return `CAPABILITY_UNAVAILABLE` when the deployment does not enable linked artifacts.
 
 `project_set_git_history` enables one project after an authorized caller approves a fresh estimate. Provider settings alone copy nothing.

@@ -162,6 +162,10 @@ import {
 import {registerArtifactApplicationRoutes} from "./artifact-application-routes.js";
 import {registerArtifactStatisticsRoutes} from "./artifact-statistics-routes.js";
 import {registerArtifactLibraryRoutes} from "./artifact-library-routes.js";
+import {
+  projectAccessModeSchema,
+  registerProjectAccessRoutes,
+} from "./project-access-routes.js";
 import {registerGeneratorRoutes} from "./generator-routes.js";
 import {
   type PageCapabilityRouteContext,
@@ -228,10 +232,12 @@ const accessSettingSchema = z.enum([
 ]);
 const artifactTagsSchema = z.array(z.string()).default([]);
 const projectIdSchema = z.string().trim().min(1).max(200);
-const createProjectSchema = z.object({
+const renameProjectSchema = z.object({
   name: z.string().trim().min(1).max(120),
 }).strict();
-const renameProjectSchema = createProjectSchema;
+const createProjectSchema = renameProjectSchema.extend({
+  access: projectAccessModeSchema.optional(),
+});
 const setProjectGitHistorySchema = z.discriminatedUnion("enabled", [
   z.object({enabled: z.literal(false)}).strict(),
   z.object({
@@ -1893,6 +1899,7 @@ export function createHttpApp(
       dependencies,
       ProjectManagementService.use((management) =>
         management.createProject({
+          access: body.access,
           name: body.name,
           principal: context.get("principal"),
         })
@@ -2729,6 +2736,7 @@ export function createHttpApp(
   registerPageCapabilityRoutes(app, routeContext);
   registerArtifactApplicationRoutes(app, routeContext);
   registerArtifactLibraryRoutes(app, routeContext);
+  registerProjectAccessRoutes(app, routeContext);
   registerArtifactStatisticsRoutes(app, routeContext);
   registerGeneratorRoutes(app, routeContext);
   registerUploadedFileRoutes(app, routeContext);

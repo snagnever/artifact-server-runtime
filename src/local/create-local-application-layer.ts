@@ -45,6 +45,7 @@ import type {CommentWatchService} from "../application/comment-watch.js";
 import type {ArtifactTemplateService} from "../application/artifact-template.js";
 import type {DesignSystemService} from "../application/design-systems.js";
 import type {ArtifactStatisticsService} from "../application/artifact-statistics.js";
+import type {ProjectAccessService} from "../application/project-access.js";
 import type {GeneratorService} from "../application/generators.js";
 import type {PageReportService} from "../application/page-reports.js";
 import type {ArtifactLibraryService} from "../application/artifact-library.js";
@@ -57,6 +58,10 @@ import {createDesignSystemLayer} from "./create-design-system-layer.js";
 import {createGeneratorLayer} from "./create-generator-layer.js";
 import {createArtifactStatisticsLayer} from "./create-artifact-statistics-layer.js";
 import {createPageReportLayer} from "./create-page-report-layer.js";
+import {
+  createProjectAccessLayer,
+  projectAccessStorage,
+} from "./create-project-access-layer.js";
 import {createArtifactDataLayer} from "./create-artifact-data-layer.js";
 import {createPageCapabilityLayer} from "./create-page-capability-layer.js";
 import type {ArtifactCapabilityService} from "../application/artifact-capability.js";
@@ -296,6 +301,7 @@ export function createApplicationLayer(
   | ArtifactStatisticsService
   | GeneratorService
   | PageReportService
+  | ProjectAccessService
   | ProjectFileService
   | ArtifactVisibilityService
   | AuthorizationService
@@ -376,9 +382,15 @@ export function createApplicationLayer(
       catch: (cause) => repositoryFailure("findArtifactViewer", cause),
     }),
   };
+  const {
+    findEntry: findProjectEntry,
+    listPeople: listProjectPeople,
+  } = projectAccessStorage(adapters.repository.projectAccess);
   const visibilityDependencies: ArtifactVisibilityDependencies = {
     directory: memberDirectory,
     repository: {
+      findProjectEntry,
+      listProjectPeople,
       findArtifact: (projectId, artifactId) =>
         Effect.tryPromise({
           try: () => adapters.repository.findArtifact(projectId, artifactId),
@@ -562,8 +574,9 @@ export function createApplicationLayer(
         try: () => adapters.repository.findProject(projectId),
         catch: (cause) => repositoryFailure("findProject", cause),
       }),
-      listProjects: () => Effect.tryPromise({
-        try: () => adapters.repository.listProjects(),
+      findProjectEntry,
+      listProjects: (scope) => Effect.tryPromise({
+        try: () => adapters.repository.listProjects(scope),
         catch: (cause) => repositoryFailure("listProjects", cause),
       }),
       renameProject: (command) => Effect.tryPromise({
@@ -776,9 +789,9 @@ export function createApplicationLayer(
         "cancelAgentDispatch",
         () => dispatchStore.cancelDispatch(command),
       ),
-      claimNextDispatch: (agentId, now, bumpHeartbeat) => dispatchEffect(
+      claimNextDispatch: (agentId, now, bumpHeartbeat, scope) => dispatchEffect(
         "claimAgentDispatch",
-        () => dispatchStore.claimNextDispatch(agentId, now, bumpHeartbeat),
+        () => dispatchStore.claimNextDispatch(agentId, now, bumpHeartbeat, scope),
       ),
       createDispatch: (command) => dispatchEffect(
         "createAgentDispatch",
@@ -1216,6 +1229,12 @@ export function createApplicationLayer(
   const projectLayer = ProjectManagementService.layer(projectDependencies).pipe(
     Layer.provideMerge(policyLayer),
   );
+  const projectAccessLayer = createProjectAccessLayer({
+    clock: adapters.clock,
+    identityRepository,
+    installationId: adapters.installationId,
+    projectAccess: adapters.repository.projectAccess,
+  }).pipe(Layer.provideMerge(projectLayer));
   const projectGitHistoryLayer = ProjectGitHistoryService.layer(
     projectGitHistoryDependencies,
   ).pipe(Layer.provideMerge(Layer.mergeAll(policyLayer, projectLayer)));
@@ -1453,6 +1472,7 @@ export function createApplicationLayer(
     statisticsLayer,
     pageReportLayer,
     projectFileLayer,
+    projectAccessLayer,
     projectGitHistoryLayer,
     projectLayer,
     templateLayer,

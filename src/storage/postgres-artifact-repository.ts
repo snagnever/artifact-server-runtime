@@ -108,6 +108,7 @@ import type {
   RecordAgentActivity,
   RegisterAgent,
   RenameProject,
+  RestrictedArtifactScope,
   RestoreArtifactVersion,
   SetProjectArchive,
   StagedUploadGrantRecord,
@@ -160,8 +161,18 @@ import {
   dispatchContentFromColumn,
 } from "./agent-dispatch-content.js";
 import {PostgresPageQuestionRepository} from "./postgres-page-question-repository.js";
+import {inEnterableProjectFragment, runStatements} from "./postgres-statement.js";
+import {
+  closedProjectGitHistoryStatements,
+  createProjectAccessRepository,
+  newProjectAccessStatements,
+  projectAccessSchema,
+} from "./project-access-statements.js";
+import type {ProjectAccessRepository} from "../core/project-access.js";
 import {
   accessSettingSql,
+  enterableProject,
+  inOpenProject,
   pinnedFilterParameters,
   restrictedScopeParameters,
   storedAccessSetting,
@@ -334,6 +345,7 @@ const versionContentRowSchema = z.object({
   mediaType: z.string(),
   ownerPrincipalId: z.string().nullable(),
   path: z.string(),
+  projectAccess: projectAccessSchema,
   projectId: z.string(),
   sha256: z.string(),
   size: nonnegativeIntegerSchema,
@@ -416,6 +428,7 @@ const stagedUploadCommitRowSchema = z.object({
   status: uploadStatusSchema,
 });
 const projectRowSchema = z.object({
+  access: projectAccessSchema,
   archivedAt: z.string().nullable(),
   createdAt: z.string(),
   creatorPrincipalId: z.string().nullable(),
@@ -596,6 +609,7 @@ export class PostgresArtifactRepository implements
   readonly #installationId: string;
   readonly commentWatches: PostgresCommentWatchRepository;
   readonly pageQuestions: PostgresPageQuestionRepository;
+  readonly projectAccess: ProjectAccessRepository;
 
   private constructor(database: PostgresDatabase, installationId: string) {
     this.#database = database;
@@ -606,6 +620,13 @@ export class PostgresArtifactRepository implements
     );
     this.pageQuestions = new PostgresPageQuestionRepository(
       database,
+      installationId,
+    );
+    this.projectAccess = createProjectAccessRepository(
+      (statements) => database.run(Effect.gen(function*() {
+        const sql = yield* SqlClient;
+        return yield* sql.withTransaction(runStatements(statements));
+      })),
       installationId,
     );
   }
@@ -634,15 +655,23 @@ export class PostgresArtifactRepository implements
     const installationId = this.#installationId;
     const rows = await this.#database.run(Effect.gen(function*() {
       const sql = yield* SqlClient;
-      return yield* sql`INSERT INTO projects (
-          installation_id, id, name, created_at, creator_principal_id, archived_at
+      return yield* sql.withTransaction(Effect.gen(function*() {
+        const created = yield* sql`INSERT INTO projects (
+          installation_id, id, name, created_at, creator_principal_id,
+          archived_at, access
         ) VALUES (
           ${installationId}, ${command.id}, ${command.name},
-          ${command.createdAt}, ${command.creatorPrincipalId}, ${command.archivedAt}
+          ${command.createdAt}, ${command.creatorPrincipalId},
+          ${command.archivedAt}, ${command.access}
         ) ON CONFLICT (installation_id, id) DO NOTHING
-        RETURNING installation_id AS "installationId", id, name,
+        RETURNING installation_id AS "installationId", id, name, access,
           created_at AS "createdAt",
           creator_principal_id AS "creatorPrincipalId", archived_at AS "archivedAt"`;
+        if (created.length > 0) {
+          yield* runStatements(newProjectAccessStatements({...command, installationId}));
+        }
+        return created;
+      }));
     }));
     const project = projectRowSchema.nullable().parse(rows[0] ?? null);
     if (project === null) {
@@ -655,18 +684,21 @@ export class PostgresArtifactRepository implements
     return this.#database.run(this.#readProjectOrNull(projectId));
   }
 
-  async listProjects(): Promise<readonly ProjectRecord[]> {
+  async listProjects(
+    scope: RestrictedArtifactScope,
+  ): Promise<readonly ProjectRecord[]> {
     const installationId = this.#installationId;
     return this.#database.run(Effect.gen(function*() {
       const sql = yield* SqlClient;
       const rows = yield* sql.unsafe<object>(
-        `SELECT installation_id AS "installationId", id, name,
+        `SELECT installation_id AS "installationId", id, name, access,
           created_at AS "createdAt",
           creator_principal_id AS "creatorPrincipalId", archived_at AS "archivedAt"
          FROM projects
          WHERE installation_id = $1
+           AND ${enterableProject("projects", "$2::int", "$3::text")}
          ORDER BY created_at, id`,
-        [installationId],
+        [installationId, ...restrictedScopeParameters(scope)],
       );
       return projectRowSchema.array().parse(rows);
     }));
@@ -765,6 +797,7 @@ export class PostgresArtifactRepository implements
             AND version.project_id = $2
             AND artifact.deleted_at IS NULL
             AND NOT artifact.restricted
+            AND ${inOpenProject("artifact", "postgres")}
         ), version_totals AS (
           SELECT active.id,
             COALESCE(SUM(entry.size), 0) AS total_bytes,
@@ -779,7 +812,8 @@ export class PostgresArtifactRepository implements
         SELECT
           (SELECT COUNT(*) FROM artifacts
             WHERE installation_id = $1 AND project_id = $2
-              AND deleted_at IS NULL AND NOT restricted) AS repositories,
+              AND deleted_at IS NULL AND NOT restricted
+              AND ${inOpenProject("artifacts", "postgres")}) AS repositories,
           (SELECT COUNT(*) FROM active_versions) AS versions,
           COALESCE(SUM(CASE
             WHEN eligible_bytes > $4 THEN $4 ELSE eligible_bytes
@@ -915,6 +949,7 @@ export class PostgresArtifactRepository implements
                 AND artifact.restricted
             )
         `, [now, installationId]);
+        yield* runStatements(closedProjectGitHistoryStatements(installationId, now));
         const rows = yield* sql.unsafe<object>(`
           SELECT job.id, job.project_id AS "projectId",
             job.artifact_id AS "artifactId", job.version_id AS "versionId",
@@ -1085,6 +1120,7 @@ export class PostgresArtifactRepository implements
           WHERE artifact.installation_id = $1 AND artifact.project_id = $3
             AND artifact.id = $4 AND artifact.deleted_at IS NULL
             AND NOT artifact.restricted AND job.state = 'claimed'
+            AND ${inOpenProject("artifact", "postgres")}
           FOR UPDATE OF artifact, job
         `, [installationId, job.id, mapping.projectId, mapping.artifactId]);
         if (eligible.length === 0) {
@@ -1288,7 +1324,7 @@ export class PostgresArtifactRepository implements
       const sql = yield* SqlClient;
       return yield* sql`UPDATE projects SET name = ${command.name}
         WHERE installation_id = ${installationId} AND id = ${command.projectId}
-        RETURNING installation_id AS "installationId", id, name,
+        RETURNING installation_id AS "installationId", id, name, access,
           created_at AS "createdAt",
           creator_principal_id AS "creatorPrincipalId", archived_at AS "archivedAt"`;
     }));
@@ -1305,7 +1341,7 @@ export class PostgresArtifactRepository implements
       const sql = yield* SqlClient;
       return yield* sql`UPDATE projects SET archived_at = ${command.archivedAt}
         WHERE installation_id = ${installationId} AND id = ${command.projectId}
-        RETURNING installation_id AS "installationId", id, name,
+        RETURNING installation_id AS "installationId", id, name, access,
           created_at AS "createdAt",
           creator_principal_id AS "creatorPrincipalId", archived_at AS "archivedAt"`;
     }));
@@ -2167,6 +2203,7 @@ export class PostgresArtifactRepository implements
           artifact.deleted_at AS "artifactDeletedAt",
           project.installation_id AS "installationId",
           project.name AS "projectName",
+          project.access AS "projectAccess",
           project.created_at AS "projectCreatedAt",
           project.creator_principal_id AS "projectCreatorPrincipalId",
           project.archived_at AS "projectArchivedAt",
@@ -2344,12 +2381,16 @@ export class PostgresArtifactRepository implements
       const rows = yield* sql.unsafe<object>(
         `SELECT a.review_mode AS "reviewMode", ${accessSettingSql("a", "postgres")} AS "accessSetting", a.id AS "artifactId",
           a.owner_principal_id AS "ownerPrincipalId", a.project_id AS "projectId",
+          project.access AS "projectAccess",
           v.content_token AS "contentToken", v.id AS "versionId",
           e.path, e.size, e.media_type AS "mediaType", e.sha256,
           e.disposition, v.id = a.current_version_id AS "isCurrent"
          FROM versions v
          JOIN artifacts a
            ON a.installation_id = v.installation_id AND a.id = v.artifact_id
+         JOIN projects project
+           ON project.installation_id = a.installation_id
+           AND project.id = a.project_id
          JOIN manifest_entries e
            ON e.installation_id = v.installation_id AND e.version_id = v.id
          WHERE v.installation_id = $1 AND v.content_token = $2
@@ -2381,6 +2422,7 @@ export class PostgresArtifactRepository implements
         },
         isCurrent: parsed.isCurrent,
         ownerPrincipalId: parsed.ownerPrincipalId,
+        projectAccess: parsed.projectAccess,
         projectId: parsed.projectId,
         versionId: parsed.versionId,
       };
@@ -3546,11 +3588,17 @@ export class PostgresArtifactRepository implements
     agentId: string,
     now: string,
     bumpHeartbeat: boolean,
+    scope: RestrictedArtifactScope,
   ): Promise<AgentDispatchRecord | null> {
     const installationId = this.#installationId;
     const leaseExpiresAt = isoAfter(now, agentDispatchLeaseMilliseconds);
     return this.#database.run(Effect.gen({self: this}, function*() {
       const sql = yield* SqlClient;
+      const inProjectOfClaimer = inEnterableProjectFragment(
+        sql,
+        "agent_dispatches",
+        scope,
+      );
       // A re-check inside one held poll is a pure read while nothing is
       // claimable: the request's first attempt already stamped the heartbeat,
       // so an empty mailbox must not open a write transaction every second.
@@ -3568,7 +3616,7 @@ export class PostgresArtifactRepository implements
           if (active.length > 0) return null;
           const queued = yield* sql`SELECT id FROM agent_dispatches
             WHERE installation_id = ${installationId} AND agent_id = ${agentId}
-              AND state = ${agentDispatchStates.queued}
+              AND state = ${agentDispatchStates.queued} AND ${inProjectOfClaimer}
             LIMIT 1`;
           if (queued.length === 0) return null;
         }
@@ -3596,7 +3644,7 @@ export class PostgresArtifactRepository implements
         if (active.length > 0) return null;
         const candidates = yield* sql`SELECT id FROM agent_dispatches
           WHERE installation_id = ${installationId} AND agent_id = ${agentId}
-            AND state = ${agentDispatchStates.queued}
+            AND state = ${agentDispatchStates.queued} AND ${inProjectOfClaimer}
           ORDER BY created_at ASC, id ASC
           LIMIT 1
           FOR UPDATE`;
@@ -3844,7 +3892,7 @@ export class PostgresArtifactRepository implements
     return Effect.gen(function*() {
       const sql = yield* SqlClient;
       const rows = yield* sql.unsafe<object>(
-        `SELECT installation_id AS "installationId", id, name,
+        `SELECT installation_id AS "installationId", id, name, access,
           created_at AS "createdAt",
           creator_principal_id AS "creatorPrincipalId", archived_at AS "archivedAt"
          FROM projects

@@ -91,7 +91,7 @@ describe("staged upload grant storage on SQLite", () => {
 });
 
 async function defaultProjectId(repository: SqliteArtifactRepository): Promise<string> {
-  const project = (await repository.listProjects())[0];
+  const project = (await repository.listProjects({kind: "all"}))[0];
   if (project === undefined) throw new Error("The default project is missing.");
   return project.id;
 }

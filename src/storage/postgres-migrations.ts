@@ -17,6 +17,10 @@ import {
   postgresAcceptOwnerRoleStatements,
   projectCreatorStatement,
 } from "./member-role-schema.js";
+import {
+  postgresProjectPeopleTableStatements,
+  projectAccessStatement,
+} from "./project-access-schema.js";
 import {postgresPageReportTableStatement} from "./page-report-schema.js";
 import {postgresPageQuestionTableStatements} from
   "./postgres-page-question-repository.js";
@@ -1229,6 +1233,15 @@ const addOwnerRole = Effect.gen(function*() {
   yield* sql.unsafe(projectCreatorStatement);
 });
 
+/** Add who enters each project. An older project is open. */
+const addProjectAccess = Effect.gen(function*() {
+  const sql = yield* SqlClient;
+  yield* sql.unsafe(projectAccessStatement);
+  for (const statement of postgresProjectPeopleTableStatements) {
+    yield* sql.unsafe(statement);
+  }
+});
+
 const migrationLoader = Migrator.fromRecord({
   "0001_initial_shared_schema": initialSchema,
   "0002_project_scoped_artifacts": addProjectScope,
@@ -1269,10 +1282,11 @@ const migrationLoader = Migrator.fromRecord({
   "0037_page_icons": addPageIcons,
   "0038_chosen_icons": addChosenIcons,
   "0039_owner_role": addOwnerRole,
+  "0040_project_access": addProjectAccess,
 });
 
 /** Schema revision required by this Artifact Server build. */
-export const requiredPostgresSchemaVersion = 39;
+export const requiredPostgresSchemaVersion = 40;
 
 /** Migration compatibility observed without changing Postgres. */
 export interface PostgresMigrationStatus {
@@ -1444,6 +1458,9 @@ export const readPostgresMigrationStatus = Effect.gen(function*() {
   }, {
     migration_id: 39,
     name: "owner_role",
+  }, {
+    migration_id: 40,
+    name: "project_access",
   }] as const;
   const observedRequiredHistory = rows.filter(
     (row) => row.migration_id <= requiredPostgresSchemaVersion,

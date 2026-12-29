@@ -425,9 +425,13 @@ function makeStagedUploadService(
       )
       || (command.projectId !== null && command.projectId !== record.projectId)
     ) {
-      return yield* new AuthenticationRequired({
-        message: "A valid upload grant is required.",
-      });
+      return yield* grantRequired();
+    }
+    if (!(yield* visibility.mayHolderEnterProject(
+      record.principalId,
+      record.projectId,
+    ))) {
+      return yield* grantRequired();
     }
     // Refuse before reading any bytes, as the API-key path does.
     if (record.projectArchivedAt !== null) {
@@ -615,6 +619,10 @@ function makeStagedUploadService(
     uploadFile,
     uploadFileWithGrant,
   });
+}
+
+function grantRequired(): AuthenticationRequired {
+  return new AuthenticationRequired({message: "A valid upload grant is required."});
 }
 
 function abortSignalUntil(expiresAt: string, now: DateTime.Utc): AbortSignal {

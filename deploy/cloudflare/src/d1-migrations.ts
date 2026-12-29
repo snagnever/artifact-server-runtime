@@ -39,6 +39,10 @@ import {
   acceptsOwnerRole,
   projectCreatorStatement,
 } from "../../../src/storage/member-role-schema.js";
+import {
+  projectAccessStatement,
+  projectPeopleTableStatements,
+} from "../../../src/storage/project-access-schema.js";
 import {publishedByPageStatement} from "../../../src/storage/page-publication-schema.js";
 import {openUnchosenArtifactsInInteractStatement} from "../../../src/storage/review-mode-default.js";
 import {
@@ -54,7 +58,7 @@ import {commentWatchTableStatements} from
 const interactDefaultVersion = 29;
 
 /** D1 schema revision required by the Cloudflare runtime. */
-export const requiredD1SchemaVersion = 37;
+export const requiredD1SchemaVersion = 38;
 
 /** SQL literal list of every action kind the ledger accepts. */
 const actionKindList = [
@@ -719,6 +723,7 @@ export async function migrateD1(
     await addChosenIconIfMissing(database);
     await acceptOwnerRoleIfNeeded(database);
     await addProjectCreatorIfMissing(database);
+    await addProjectAccessIfMissing(database);
     await addAgentDispatchContentIfMissing(database);
     await addAgentPrincipalKindIfMissing(database);
     // A later run would also change an artifact that was published for comments.
@@ -1102,6 +1107,17 @@ async function addProjectCreatorIfMissing(database: D1Database): Promise<void> {
     .all<{name: string}>();
   if (hasColumn(columns, "creator_principal_id")) return;
   await database.prepare(projectCreatorStatement).run();
+}
+
+/** Add who enters each project. An older project is open. */
+async function addProjectAccessIfMissing(database: D1Database): Promise<void> {
+  const columns = await database
+    .prepare("PRAGMA table_info(projects)")
+    .all<{name: string}>();
+  await database.batch([
+    ...(hasColumn(columns, "access") ? [] : [projectAccessStatement]),
+    ...projectPeopleTableStatements,
+  ].map((statement) => database.prepare(statement)));
 }
 
 /** Let a dispatch carry the message of a page in place of comment threads. */

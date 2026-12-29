@@ -340,6 +340,8 @@ of the artifact, and so is `artifact_open.reviewUrl` without `versionId`. With
 
 Linked-artifact tools appear only when the deployment enables linked artifacts.
 
+A project is `open` or `closed`. Each member enters an open project. A closed project exists only for the people in its list, and for administrators and owners who sign in themselves. `project_create` accepts `access: "closed"`, and the person who creates the project is the first person in its list. The key of a person enters a closed project only if the list has this person, also when the person is an administrator. A service key and the installation token enter none. For each other caller, `project_list` does not have the project, and a tool that names it gives the same answer as for an unknown ID. A person changes the list with the [HTTP API](../project/spec/workspace-spec.md#api). A key cannot.
+
 `project_set_git_history` enables one project only after an authorized caller confirms a fresh estimate. Provider configuration alone copies nothing. Agents should report the returned project state and must not describe `waiting`, `degraded`, or `budget-limited` history as ready.
 
 ## Install the Artifact Server skill

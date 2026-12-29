@@ -12,6 +12,8 @@ import {
 } from "../../../tests/support/artifact-data.js";
 import {defineCommentWatchContract} from
   "../../../tests/support/comment-watch-contract.js";
+import {defineProjectAccessContract} from
+  "../../../tests/support/project-access-contract.js";
 import {defineArtifactLibraryContract} from
   "../../../tests/support/artifact-library-contract.js";
 import {defineArtifactDocumentContract} from
@@ -99,6 +101,11 @@ defineArtifactLibraryContract({
 });
 
 defineUploadedFileContract({
+  name: "Cloudflare D1",
+  openStorage: openD1DocumentStorage,
+});
+
+defineProjectAccessContract({
   name: "Cloudflare D1",
   openStorage: openD1DocumentStorage,
 });
