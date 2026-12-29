@@ -22,6 +22,7 @@ import {
   ProjectArchived,
   ProjectNotFound,
 } from "../core/errors.js";
+import {artifactIcons} from "../core/artifact-icon.js";
 import {principalKinds} from "../core/identity.js";
 import type {
   ProjectGitHistoryProgress,
@@ -171,8 +172,9 @@ import type {WatchedComment} from "./comment-watch-row.js";
 import {commentWatchTableStatements} from "./comment-watch-schema.js";
 import {
   pageDescriptionStatement,
+  pageIconStatement,
   pageSearchDescriptionStatement,
-} from "./page-description-schema.js";
+} from "./page-head-schema.js";
 import {designSystemTableStatements} from "./design-system-schema.js";
 import {artifactStatisticsTableStatements} from "./artifact-statistics-schema.js";
 import {generatorTableStatements} from "./generator-schema.js";
@@ -346,6 +348,7 @@ const artifactRowSchema = z.object({
 const artifactListRowSchema = artifactRowSchema.extend({
   commentCount: z.number().int().nonnegative(),
   description: z.string().nullable(),
+  icon: z.enum(artifactIcons).nullable().catch(null),
   folderId: z.string().nullable(),
   pinned: z.literal([0, 1]).transform((value) => value === 1),
   versionCount: z.number().int().positive(),
@@ -1466,7 +1469,7 @@ export class SqliteArtifactRepository implements
       command.manifest,
       command.principalId,
       command.source,
-      command.description ?? null,
+      command,
     );
     this.#database
       .prepare("UPDATE artifacts SET current_version_id = ? WHERE id = ?")
@@ -1561,7 +1564,7 @@ export class SqliteArtifactRepository implements
       command.manifest,
       command.principalId,
       command.source,
-      command.description ?? null,
+      command,
     );
     const update = this.#database
       .prepare(
@@ -2296,6 +2299,10 @@ export class SqliteArtifactRepository implements
                 SELECT description FROM versions
                 WHERE versions.id = artifacts.current_version_id
               ) AS description,
+              (
+                SELECT icon FROM versions
+                WHERE versions.id = artifacts.current_version_id
+              ) AS icon,
               (
                 SELECT folder_id FROM artifact_folder_items
                 WHERE artifact_folder_items.artifact_id = artifacts.id
@@ -3524,15 +3531,15 @@ export class SqliteArtifactRepository implements
     manifest: CommitNewArtifact["manifest"],
     publisherPrincipalId: string,
     source: PublicationSource,
-    description: string | null,
+    {description = null, icon = null}: Pick<CommitNewArtifact, "description" | "icon">,
   ): void {
     this.#database
       .prepare(
         `INSERT INTO versions (
           id, project_id, artifact_id, number, manifest_digest, entry_path,
           routing_mode, content_token, publisher_principal_id,
-          published_by_page, created_at, description, search_description
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          published_by_page, created_at, description, search_description, icon
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         versionId,
@@ -3548,6 +3555,7 @@ export class SqliteArtifactRepository implements
         createdAt,
         description,
         description === null ? null : normalizeArtifactSearchText(description),
+        icon,
       );
 
     const insertEntry = this.#database.prepare(
@@ -5498,6 +5506,7 @@ export class SqliteArtifactRepository implements
     this.#database.exec(artifactLibraryTableStatements.join(";\n"));
     this.#addPublishedByPageIfMissing();
     this.#addPageDescriptionIfMissing();
+    this.#addPageIconIfMissing();
     this.#database.exec(artifactTemplateTableStatements.join(";\n"));
     this.#database.exec(commentWatchTableStatements.join(";\n"));
     this.#database.exec(pageReportTableStatements.join(";\n"));
@@ -6218,6 +6227,11 @@ export class SqliteArtifactRepository implements
     this.#database.exec(
       "ALTER TABLE versions ADD COLUMN publisher_principal_id TEXT NOT NULL DEFAULT 'local-api-token'",
     );
+  }
+
+  #addPageIconIfMissing(): void {
+    if (this.#tableColumns("versions").includes("icon")) return;
+    this.#database.exec(pageIconStatement);
   }
 
   #addPageDescriptionIfMissing(): void {

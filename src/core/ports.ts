@@ -1,3 +1,4 @@
+import type {ArtifactIcon} from "./artifact-icon.js";
 import type {PrincipalKind} from "./identity.js";
 import type {PageQuestionRepository} from "./page-questions.js";
 import type {PageEvent, PresenceEntry, StoredPageEvent} from "./page-presence.js";
@@ -160,6 +161,8 @@ export interface CommitNewArtifact {
   readonly createdAt: string;
   /** The description that the entry page declares, or null. */
   readonly description?: string | null;
+  /** The icon that the entry page declares, or null. */
+  readonly icon?: ArtifactIcon | null;
   readonly idempotencyKey: string;
   readonly inputDigest: string;
   readonly manifest: CanonicalManifest;
@@ -180,6 +183,8 @@ export interface CommitArtifactVersion {
   readonly createdAt: string;
   /** The description that the entry page declares, or null. */
   readonly description?: string | null;
+  /** The icon that the entry page declares, or null. */
+  readonly icon?: ArtifactIcon | null;
   readonly expectedCurrentVersionId: string;
   readonly idempotencyKey: string;
   readonly inputDigest: string;

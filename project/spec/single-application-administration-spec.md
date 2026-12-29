@@ -288,9 +288,9 @@ The reasons are in [decision 0058](./decisions/0058-the-look-of-review.md).
 Review has three screens:
 
 1. **The library** fills the window when no artifact is open. Each artifact has one row,
-   with its picture, its name in large letters, and its date. The picture is the first
-   letter of the name on a color that the ID selects, as in the icon of an installed
-   artifact. From a width of 1,000 pixels, the page of the artifact under the pointer or
+   with its picture, its name in large letters, and its date. The picture is the
+   [icon that the page declares](./artifact-page-behavior-spec.md#the-icon-of-a-page), or
+   the first letter of the name, on a color that the ID selects. From a width of 1,000 pixels, the page of the artifact under the pointer or
    the focus shows beside the list. That page takes no input, and it gets no data and no
    permission. The library opens no artifact by itself.
 2. **The page** fills the window when a person opens an artifact. The bar has the mark,
@@ -305,7 +305,7 @@ Review has three screens:
 The library and the list of the frame have the same search, filter, and choice of the
 picture: **Icons** or **Thumbnails**. A thumbnail is the page itself in a small size. It
 loads when its row comes into view, with the same limits as the page beside the library.
-A file that is not a page or an image keeps its letter. The browser stores the choice,
+A file that is not a page or an image keeps its icon or its letter. The browser stores the choice,
 and **Icons** is the first choice.
 
 In the frame, a person can drag the edge of the list and of the panel, and can hide each

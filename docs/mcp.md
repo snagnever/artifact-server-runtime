@@ -159,6 +159,14 @@ An HTML page declares its description in its head, and each result has it as `de
 
 The server reads the description when you publish a version, and uses the first 300 characters. A version from before this function has no description until you publish a new one.
 
+A page also declares the icon that people see in the list of Review, and each result has it as `icon`:
+
+```html
+<meta name="artifact-icon" content="receipt">
+```
+
+The name is one of these: `book-open`, `briefcase`, `bug`, `building`, `calculator`, `calendar`, `camera`, `car`, `chart-column`, `clock`, `cloud`, `code`, `cpu`, `database`, `dumbbell`, `file-text`, `film`, `flask-conical`, `gamepad-2`, `gift`, `globe`, `graduation-cap`, `handshake`, `heart-pulse`, `house`, `leaf`, `lightbulb`, `list-checks`, `mail`, `map`, `megaphone`, `message-circle`, `music`, `newspaper`, `package`, `palette`, `paw-print`, `plane`, `presentation`, `receipt`, `rocket`, `scale`, `server`, `shield`, `shopping-cart`, `target`, `terminal`, `trophy`, `truck`, `users`, `utensils`, `vote`, `wallet`, `wrench`. With another name, or without the element, `icon` is `null` and the list shows the first letter of the name of the artifact.
+
 To read the next page, send `nextCursor` as `cursor` with the same filters. The cursor of another search fails with `INVALID_INPUT`.
 
 | Tool | Use |

@@ -3,6 +3,7 @@ import {useEffect, useRef, useState} from "react";
 import {api, type ArtifactDetails, type ArtifactVersion} from "@/api/client";
 import {t} from "@/language/language";
 
+import type {ArtifactIcon} from "../../../../src/core/artifact-icon.js";
 import {ArtifactPicture} from "./artifact-picture.tsx";
 import {
   ReviewDocumentFrame,
@@ -81,12 +82,13 @@ function usePeek({currentVersionId, id, projectId}: ArtifactDetails["artifact"],
   return peek;
 }
 
-function PeekedPage({artifact, peek}: {
+function PeekedPage({artifact, icon, peek}: {
   readonly artifact: ArtifactDetails["artifact"];
+  readonly icon: ArtifactIcon | null;
   readonly peek: Peek;
 }) {
   const theme = useReviewTheme();
-  if (peek.kind === "none") return <ArtifactPicture artifact={artifact} />;
+  if (peek.kind === "none") return <ArtifactPicture artifact={artifact} icon={icon} />;
   if (peek.kind === "image") return <img alt="" src={peek.source} />;
   return (
     <ReviewDocumentFrame
@@ -102,8 +104,9 @@ function PeekedPage({artifact, peek}: {
  * Show the start of the page of one artifact beside the list. The page gets no
  * connection to its data, so it asks nothing and counts no opening.
  */
-export function LibraryPeek({artifact, onOpen}: {
+export function LibraryPeek({artifact, icon, onOpen}: {
   readonly artifact: ArtifactDetails["artifact"];
+  readonly icon: ArtifactIcon | null;
   readonly onOpen: () => void;
 }) {
   // The former page stays until the next one is ready, so the area does not flash.
@@ -111,7 +114,7 @@ export function LibraryPeek({artifact, onOpen}: {
   return (
     <div className="as-home__peek">
       <div className="as-home__page" inert>
-        {peek === null ? null : <PeekedPage artifact={artifact} peek={peek} />}
+        {peek === null ? null : <PeekedPage artifact={artifact} icon={icon} peek={peek} />}
       </div>
       {/* The row of the list does the same for the keyboard. */}
       <button
@@ -129,7 +132,10 @@ export function LibraryPeek({artifact, onOpen}: {
  * The page of an artifact as a small picture in its row. The server creates no
  * pictures, so the page loads when the row comes into view.
  */
-export function ArtifactThumbnail({artifact}: {readonly artifact: ArtifactDetails["artifact"]}) {
+export function ArtifactThumbnail({artifact, icon}: {
+  readonly artifact: ArtifactDetails["artifact"];
+  readonly icon: ArtifactIcon | null;
+}) {
   const place = useRef<HTMLSpanElement>(null);
   const [seen, setSeen] = useState(false);
   useEffect(() => {
@@ -145,7 +151,7 @@ export function ArtifactThumbnail({artifact}: {readonly artifact: ArtifactDetail
   const peek = usePeek(artifact, seen);
   return (
     <span aria-hidden="true" className="as-thumbnail" data-kind={peek?.kind} inert ref={place}>
-      {peek === null ? null : <PeekedPage artifact={artifact} peek={peek} />}
+      {peek === null ? null : <PeekedPage artifact={artifact} icon={icon} peek={peek} />}
     </span>
   );
 }

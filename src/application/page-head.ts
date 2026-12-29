@@ -1,5 +1,6 @@
 import {Effect} from "effect";
 
+import {type ArtifactIcon, artifactIconNamed} from "../core/artifact-icon.js";
 import type {BlobStorageFailure} from "../core/errors.js";
 import type {CanonicalManifest, ManifestEntry} from "../core/model.js";
 import type {BlobByteRange} from "../core/ports.js";
@@ -31,43 +32,58 @@ const namedCharacters = new Map([
   ["quot", "\""],
 ]);
 
-/**
- * Read `<meta name="description" content="…">` of an HTML text, as one line.
- * Returns null without a description.
- */
-export function pageDescription(html: string): string | null {
+/** What the head of a page says about the page. */
+export interface PageHead {
+  /** `<meta name="description" content="…">` as one line, or null. */
+  readonly description: string | null;
+  /** `<meta name="artifact-icon" content="…">` with a known name, or null. */
+  readonly icon: ArtifactIcon | null;
+}
+
+const emptyHead: PageHead = {description: null, icon: null};
+
+/** Read the description and the icon that an HTML text declares. The first element of each name counts. */
+export function pageHead(html: string): PageHead {
+  const contents = new Map<string, string>();
   for (const [tag] of html.replaceAll(textParts, "").matchAll(metaTags)) {
     const values = new Map([...tag.matchAll(attributes)].map((
       [, name = "", double, single, bare],
     ) => [name.toLowerCase(), double ?? single ?? bare ?? ""]));
-    if (values.get("name")?.trim().toLowerCase() !== "description") continue;
-    const text = decodeCharacters(values.get("content") ?? "")
-      .normalize("NFC")
-      .replaceAll(/[\s\p{Cc}\p{Cf}]+/gu, " ")
-      .trim();
-    const characters = Array.from(text);
-    if (characters.length === 0) return null;
-    return characters.length <= maximumPageDescriptionCharacters
-      ? text
-      : `${characters.slice(0, maximumPageDescriptionCharacters - 1).join("").trimEnd()}…`;
+    const name = values.get("name")?.trim().toLowerCase();
+    if (name !== undefined && !contents.has(name)) contents.set(name, values.get("content") ?? "");
   }
-  return null;
+  return {
+    description: descriptionLine(contents.get("description") ?? ""),
+    icon: artifactIconNamed(contents.get("artifact-icon") ?? ""),
+  };
 }
 
-/** Read the description that the entry file of a stored version declares. */
-export const readPageDescription = Effect.fn("readPageDescription")(
+function descriptionLine(content: string): string | null {
+  const text = decodeCharacters(content)
+    .normalize("NFC")
+    .replaceAll(/[\s\p{Cc}\p{Cf}]+/gu, " ")
+    .trim();
+  const characters = Array.from(text);
+  if (characters.length === 0) return null;
+  return characters.length <= maximumPageDescriptionCharacters
+    ? text
+    : `${characters.slice(0, maximumPageDescriptionCharacters - 1).join("").trimEnd()}…`;
+}
+
+/** Read what the entry file of a stored version declares in its head. */
+export const readPageHead = Effect.fn("readPageHead")(
   function*(
     {entries, entryPath}: CanonicalManifest,
     readRange: StoredRangeReader,
-  ): Effect.fn.Return<string | null, BlobStorageFailure> {
+  ): Effect.fn.Return<PageHead, BlobStorageFailure> {
     const entry = entries.find(({path}) => path === entryPath);
-    if (entry === undefined || entry.size === 0) return null;
-    if (!/^text\/html\b/iu.test(entry.mediaType)) return null;
+    if (entry === undefined || entry.size === 0) return emptyHead;
+    if (!/^text\/html\b/iu.test(entry.mediaType)) return emptyHead;
     const bytes = yield* readRange(entry, {
       endInclusive: Math.min(entry.size, headBytes) - 1,
       start: 0,
     });
-    return pageDescription(new TextDecoder().decode(bytes));
+    return pageHead(new TextDecoder().decode(bytes));
   },
 );
 

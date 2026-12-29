@@ -38,6 +38,7 @@ export function ReviewLibraryScreen({actions, brand, catalog, lastOpenedId, onOp
       {wide && shown !== undefined ? (
         <LibraryPeek
           artifact={shown.artifact}
+          icon={shown.icon}
           onOpen={() => onOpen(shown.artifact.id, shown.artifact.currentVersionId)}
         />
       ) : null}

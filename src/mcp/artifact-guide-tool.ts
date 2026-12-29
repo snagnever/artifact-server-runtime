@@ -1,5 +1,6 @@
 import {z} from "zod";
 
+import {artifactIcons} from "../core/artifact-icon.js";
 import {artifactDesignFiles, artifactGuides} from "./artifact-guide-content.js";
 import {readDesignSystemNotice} from "./design-system-tool.js";
 import type {ToolGroupContext} from "./tool-group.js";
@@ -13,6 +14,7 @@ const topics = artifactGuides.map(({topic}) => topic);
 const topicList = [
   "Read only the topics that you need:",
   ...artifactGuides.map(({readWhen, topic}) => `- ${topic}: ${readWhen}`),
+  `The icon of a page in the list is <meta name="artifact-icon" content="..."> with the name nearest to the subject: ${artifactIcons.join(", ")}.`,
   "Order of priority: the request of the user, the design system of their project, then the design language of these guides. Write the page in the language of the user.",
 ].join("\n");
 

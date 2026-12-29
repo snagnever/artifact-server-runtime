@@ -5,3 +5,6 @@ export const pageDescriptionStatement =
 /** The same text in the form that the search compares. */
 export const pageSearchDescriptionStatement =
   "ALTER TABLE versions ADD COLUMN search_description TEXT";
+
+/** Add the icon that the entry page of a version declares. Every database uses it. */
+export const pageIconStatement = "ALTER TABLE versions ADD COLUMN icon TEXT";

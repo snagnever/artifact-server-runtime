@@ -45,7 +45,7 @@ import {
 } from "./authorization.js";
 import {ArtifactVisibilityService} from "./artifact-visibility.js";
 import type { ApplicationClock } from "./application-clock.js";
-import {readPageDescription, type StoredRangeReader} from "./page-description.js";
+import {readPageHead, type StoredRangeReader} from "./page-head.js";
 import { parseIdempotencyKey } from "./idempotency-key.js";
 import { parseArtifactTags } from "./artifact-tags.js";
 
@@ -293,7 +293,7 @@ function makePublishArtifactService(
       sourceCheckTime,
     );
     yield* storeFiles(command.manifest, command.files);
-    const description = yield* readPageDescription(
+    const {description, icon} = yield* readPageHead(
       command.manifest,
       dependencies.readRange,
     );
@@ -306,6 +306,7 @@ function makePublishArtifactService(
       contentToken: dependencies.ids.contentToken(),
       createdAt,
       description,
+      icon,
       idempotencyKey,
       inputDigest,
       manifest: command.manifest,
@@ -357,7 +358,7 @@ function makePublishArtifactService(
       sourceCheckTime,
     );
     yield* storeFiles(command.manifest, command.files);
-    const description = yield* readPageDescription(
+    const {description, icon} = yield* readPageHead(
       command.manifest,
       dependencies.readRange,
     );
@@ -369,6 +370,7 @@ function makePublishArtifactService(
       contentToken: dependencies.ids.contentToken(),
       createdAt,
       description,
+      icon,
       expectedCurrentVersionId: command.expectedCurrentVersionId,
       idempotencyKey,
       inputDigest,

@@ -115,6 +115,7 @@ import type {
   UpdateCommentReply,
   UpdateCommentThread,
 } from "../core/ports.js";
+import {artifactIcons} from "../core/artifact-icon.js";
 import {principalKinds, type PrincipalKind} from "../core/identity.js";
 import type {
   ProjectGitHistoryProgress,
@@ -278,6 +279,7 @@ const artifactRowSchema = z.object({
 const artifactListRowSchema = artifactRowSchema.extend({
   commentCount: z.coerce.number().int().nonnegative(),
   description: z.string().nullable(),
+  icon: z.enum(artifactIcons).nullable().catch(null),
   folderId: z.string().nullable(),
   pinned: z.boolean(),
   versionCount: z.coerce.number().int().positive(),
@@ -1370,7 +1372,7 @@ export class PostgresArtifactRepository implements
           command.manifest,
           command.principalId,
           command.source,
-          command.description ?? null,
+          command,
         );
         yield* sql`UPDATE artifacts SET current_version_id = ${command.versionId}
           WHERE installation_id = ${installationId}
@@ -1482,7 +1484,7 @@ export class PostgresArtifactRepository implements
           command.manifest,
           command.principalId,
           command.source,
-          command.description ?? null,
+          command,
         );
         const updated = yield* sql`UPDATE artifacts
           SET current_version_id = ${command.versionId}
@@ -2076,6 +2078,11 @@ export class PostgresArtifactRepository implements
               WHERE versions.installation_id = artifacts.installation_id
                 AND versions.id = artifacts.current_version_id
             ) AS description,
+            (
+              SELECT icon FROM versions
+              WHERE versions.installation_id = artifacts.installation_id
+                AND versions.id = artifacts.current_version_id
+            ) AS icon,
             (
               SELECT folder_id FROM artifact_folder_items
               WHERE artifact_folder_items.installation_id = artifacts.installation_id
@@ -4296,7 +4303,7 @@ export class PostgresArtifactRepository implements
     manifest: CommitNewArtifact["manifest"],
     publisherPrincipalId: string,
     source: PublicationSource,
-    description: string | null,
+    {description = null, icon = null}: Pick<CommitNewArtifact, "description" | "icon">,
   ): Effect.Effect<void, unknown, SqlClient> {
     const installationId = this.#installationId;
     return Effect.gen({self: this}, function*() {
@@ -4304,13 +4311,14 @@ export class PostgresArtifactRepository implements
       yield* sql`INSERT INTO versions (
         installation_id, project_id, id, artifact_id, number, manifest_digest, entry_path,
         routing_mode, content_token, publisher_principal_id,
-        published_by_page, created_at, description, search_description
+        published_by_page, created_at, description, search_description, icon
       ) VALUES (
         ${installationId}, ${projectId}, ${versionId}, ${artifactId}, ${number},
         ${manifest.digest}, ${manifest.entryPath}, ${manifest.routingMode},
         ${contentToken}, ${publisherPrincipalId}, ${source.kind === "page"},
         ${createdAt}, ${description},
-        ${description === null ? null : normalizeArtifactSearchText(description)}
+        ${description === null ? null : normalizeArtifactSearchText(description)},
+        ${icon}
       )`;
       for (const entry of manifest.entries) {
         yield* sql`INSERT INTO manifest_entries (

@@ -30,6 +30,27 @@ For a usual page without a design system of the project, read `pages`, `design`,
 To publish the page, use the `artifact-server` skill or the MCP tools of
 Artifact Server.
 
+## The icon of a page
+
+People find a page in the list by its icon. Declare one in the head, nearest to
+the subject of the page and not to its form:
+
+```html
+<meta name="artifact-icon" content="receipt">
+```
+
+Use one of these names. With another name, the list shows the first letter of the
+artifact.
+
+`book-open`, `briefcase`, `bug`, `building`, `calculator`, `calendar`, `camera`, `car`,
+`chart-column`, `clock`, `cloud`, `code`, `cpu`, `database`, `dumbbell`, `file-text`,
+`film`, `flask-conical`, `gamepad-2`, `gift`, `globe`, `graduation-cap`, `handshake`,
+`heart-pulse`, `house`, `leaf`, `lightbulb`, `list-checks`, `mail`, `map`, `megaphone`,
+`message-circle`, `music`, `newspaper`, `package`, `palette`, `paw-print`, `plane`,
+`presentation`, `receipt`, `rocket`, `scale`, `server`, `shield`, `shopping-cart`,
+`target`, `terminal`, `trophy`, `truck`, `users`, `utensils`, `vote`, `wallet`,
+`wrench`.
+
 ## Order of priority
 
 1. The request of the user.

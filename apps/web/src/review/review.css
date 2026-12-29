@@ -25,6 +25,9 @@
   --as-muted: #a8a8af;
   --as-border: #373531;
   --as-border-strong: #5e5b55;
+  /* Saturation and lightness of the picture of an artifact. The artifact gives the hue. */
+  --as-picture-tone: 28% 22%;
+  --as-on-picture-tone: 60% 80%;
   --as-iris: #b7afff;
   --as-iris-fold: #8b7fe0;
   /* The selected row, tab, page of Settings, or filter. */
@@ -53,6 +56,8 @@
   --as-muted: #615e59;
   --as-border: #e7e4de;
   --as-border-strong: #aeaaa2;
+  --as-picture-tone: 50% 91%;
+  --as-on-picture-tone: 50% 32%;
   --as-iris: #4936c3;
   --as-iris-fold: #7a69e0;
   --as-iris-soft: #e8e5fa;
@@ -1307,8 +1312,9 @@ select:focus-visible {
 
 .as-picture {
   align-items: center;
+  background: hsl(var(--as-picture-hue) var(--as-picture-tone));
   border-radius: calc(var(--as-picture-size, 3.25rem) * 0.24);
-  color: #fff;
+  color: hsl(var(--as-picture-hue) var(--as-on-picture-tone));
   display: inline-flex;
   flex: none;
   font-size: calc(var(--as-picture-size, 3.25rem) * 0.5);
@@ -1317,6 +1323,12 @@ select:focus-visible {
   justify-content: center;
   line-height: 1;
   width: var(--as-picture-size, 3.25rem);
+}
+
+/* The size of the letter gives the size of the icon. */
+.as-picture > svg {
+  height: 1.04em;
+  width: 1.04em;
 }
 
 .as-artifact-card[data-large="true"] {

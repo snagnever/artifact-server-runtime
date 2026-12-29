@@ -257,6 +257,7 @@ export function defineArtifactLibraryContract({name, openStorage}: {
         contentToken: "content-from-template",
         createdAt: now,
         description: "Gründe für 100% Ökostrom",
+        icon: "leaf",
         idempotencyKey: "create-from-template",
         inputDigest: "digest",
         manifest,
@@ -283,8 +284,8 @@ export function defineArtifactLibraryContract({name, openStorage}: {
           search: text,
           sort: "newest",
           tags: [],
-        })).items.map(({description, id: found}) => ({description, id: found}));
-      expect(await search("100% ökostrom")).toEqual([{description: commit.description, id}]);
+        })).items.map(({description, icon, id: found}) => ({description, icon, id: found}));
+      expect(await search("100% ökostrom")).toEqual([{description: commit.description, icon: "leaf", id}]);
       expect(await search("Ökostrom")).toEqual([]);
       expect(await search("from a template")).toHaveLength(1);
       expect(await repository.findRuntime(projectId, id))
