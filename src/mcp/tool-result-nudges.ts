@@ -4,13 +4,15 @@
  * MCP has no push, so a mailbox-tier agent learns about queued work only by
  * calling `dispatch_inbox` — and nothing tells it to. This module composes
  * the one terse context block the MCP server appends to a tool result when
- * the calling principal's own mailbox agent has work to attend to. The
+ * the calling principal's own mailbox agent has work to attend to, or when a
+ * comment calls an agent that never opened its mailbox. The
  * facts are derived per call from existing dispatch state; nothing here is
  * stored, timed, or scheduled (`project/spec/tool-result-nudges-spec.md`).
  */
 
 import type {CallToolResult} from "@modelcontextprotocol/server";
 
+import {mentionNudge} from "./comment-mention-text.js";
 import {sanitizeBundleText} from "./dispatch-bundle-message.js";
 
 /** The one line every nudge block opens with. */
@@ -42,6 +44,8 @@ export interface ToolResultNudgeFacts {
    * it costs no extra read.
    */
   readonly activeBundle: {readonly dispatchId: string} | null;
+  /** The name in the oldest comment that waits for an agent like the caller. */
+  readonly mentionedName: string | null;
   /** The bundle the call just finished: every thread resolved, dispatch addressed. */
   readonly settledBundle: NudgeBundle | null;
 }
@@ -64,8 +68,8 @@ function bounded(text: string): string {
 
 /**
  * Pick the one nudge that applies, in the spec's priority order: queued
- * work, then an unfinished claim, then the progress echo. Null when nothing
- * applies, so the caller appends nothing.
+ * work, then an unfinished claim, then a comment that calls the agent, then
+ * the progress echo. Null when nothing applies, so the caller appends nothing.
  */
 export function composeToolResultNudge(
   facts: ToolResultNudgeFacts,
@@ -85,6 +89,9 @@ export function composeToolResultNudge(
         "Reply and resolve each thread with comment_reply and comment_resolve, " +
         'or report it through dispatch_inbox {"operation": "failed"}.',
     ].join("\n"));
+  }
+  if (facts.mentionedName !== null) {
+    return bounded([nudgeHeading, mentionNudge(facts.mentionedName)].join("\n"));
   }
   if (facts.settledBundle !== null) {
     return bounded([

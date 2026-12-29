@@ -239,6 +239,7 @@ export class RestrictedAccessClient {
     return {
       isError: result.isError ?? false,
       structured: result.structuredContent ?? result.content,
+      texts: result.content.map(({text}) => text ?? ""),
     };
   }
 
@@ -263,7 +264,7 @@ export class RestrictedAccessClient {
 const mcpResponseSchema = z.object({
   result: z.object({
     isError: z.boolean().optional(),
-    content: z.unknown(),
+    content: z.array(z.object({text: z.string().optional()}).loose()).default([]),
     structuredContent: z.unknown().optional(),
   }).loose(),
 }).loose();
@@ -272,6 +273,8 @@ const mcpResponseSchema = z.object({
 export interface McpToolAnswer {
   readonly isError: boolean;
   readonly structured: unknown;
+  /** The text items of the answer. The last one can be a nudge. */
+  readonly texts: readonly string[];
 }
 
 /** One HTTP answer reduced to what must match between hidden and unknown. */

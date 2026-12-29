@@ -51,6 +51,8 @@ import {
 } from "../../../src/storage/uploaded-file-schema.js";
 import {artifactTemplateTableStatements} from
   "../../../src/storage/artifact-template-schema.js";
+import {commentMentionTableStatements} from
+  "../../../src/storage/comment-mention-schema.js";
 import {commentWatchTableStatements} from
   "../../../src/storage/comment-watch-schema.js";
 
@@ -58,7 +60,7 @@ import {commentWatchTableStatements} from
 const interactDefaultVersion = 29;
 
 /** D1 schema revision required by the Cloudflare runtime. */
-export const requiredD1SchemaVersion = 38;
+export const requiredD1SchemaVersion = 39;
 
 /** SQL literal list of every action kind the ledger accepts. */
 const actionKindList = [
@@ -711,6 +713,7 @@ export async function migrateD1(
         ...artifactLibraryTableStatements,
         ...artifactTemplateTableStatements,
         ...commentWatchTableStatements,
+        ...commentMentionTableStatements,
         ...pageReportTableStatements,
         ...designSystemTableStatements,
         ...generatorTableStatements,

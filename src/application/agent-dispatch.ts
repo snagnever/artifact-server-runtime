@@ -1,4 +1,4 @@
-import {Context, DateTime, Effect, Layer} from "effect";
+import {Context, DateTime, Effect, Layer, Option, Schema} from "effect";
 
 import type {ApplicationClock} from "./application-clock.js";
 import {
@@ -11,6 +11,13 @@ import {
   ProjectManagementService,
 } from "./project-management.js";
 import {ArtifactVisibilityService} from "./artifact-visibility.js";
+import {
+  agentMentionNames,
+  type AssignMention,
+  mentionAuthors,
+  type WaitingMention,
+  type WaitingMentionFilter,
+} from "../core/comment-mention.js";
 import {
   AgentDispatchNotFound,
   AgentNotFound,
@@ -37,6 +44,7 @@ import {
   agentActivityStates,
   agentBeaconStates,
   type CommentAuthor,
+  type CommentMentionContent,
   normalizeAgentCapabilities,
   type PageCursor,
   type PageDispatchContent,
@@ -79,6 +87,9 @@ export type AgentDispatchRepositoryFailure =
 
 /** Persistence required by the agent registry and the dispatch mailbox. */
 export interface AgentDispatchPersistence {
+  readonly assignMention: (
+    command: AssignMention,
+  ) => Effect.Effect<boolean, AgentDispatchRepositoryFailure>;
   readonly cancelDispatch: (
     command: CancelAgentDispatch,
   ) => Effect.Effect<AgentDispatchRecord, AgentDispatchRepositoryFailure>;
@@ -114,6 +125,9 @@ export interface AgentDispatchPersistence {
   readonly listDispatches: (
     command: ListAgentDispatches,
   ) => Effect.Effect<AgentDispatchPage, AgentDispatchRepositoryFailure>;
+  readonly listWaitingMentions: (
+    filter: WaitingMentionFilter,
+  ) => Effect.Effect<readonly WaitingMention[], AgentDispatchRepositoryFailure>;
   readonly markDelivered: (
     command: MarkDispatchDelivered,
   ) => Effect.Effect<AgentDispatchRecord, AgentDispatchRepositoryFailure>;
@@ -704,12 +718,42 @@ function makeAgentDispatchService(
   const claimDispatch = Effect.fn("AgentDispatchService.claimDispatch")(
     function*(command: ClaimDispatchCommand) {
       yield* authorization.requireAgentConnection(command.principal);
-      const agent = yield* requireOwnedAgent(command.agentId, command.principal);
+      const {principal} = command;
+      const agent = yield* requireOwnedAgent(command.agentId, principal);
+      const claimedAt = yield* now();
+      const scope = visibility.listingScope(principal);
+      const sent = yield* dependencies.repository.claimNextDispatch(
+        agent.id,
+        claimedAt,
+        command.bumpHeartbeat,
+        scope,
+      );
+      if (sent !== null) return sent;
+      // A mention names no agent row, because the agent can connect later. The
+      // first agent that asks for work and answers to the name gets it.
+      const [mention] = yield* dependencies.repository.listWaitingMentions({
+        ...mentionAuthors(agent),
+        idleAgentId: agent.id,
+        limit: 1,
+        names: agentMentionNames(agent),
+        now: claimedAt,
+        restrictedScope: scope,
+      });
+      if (mention === undefined) return null;
+      const assigned = yield* dependencies.repository.assignMention({
+        agentDisplayName: agent.displayName,
+        agentId: agent.id,
+        assignedAt: claimedAt,
+        content: mentionContent(mention),
+        dispatchId: dependencies.ids.agentDispatchId(),
+        mention,
+      });
+      if (!assigned) return null;
       return yield* dependencies.repository.claimNextDispatch(
         agent.id,
-        yield* now(),
-        command.bumpHeartbeat,
-        visibility.listingScope(command.principal),
+        claimedAt,
+        true,
+        scope,
       );
     },
   );
@@ -906,6 +950,33 @@ function connectedAgent(
     ? latestDispatchTransitionAt
     : agent.lastSeenAt;
   return {activeDispatchId, activity, agent, beacon, connected, lastActivityAt};
+}
+
+const quotingAnchor = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Struct({originalText: Schema.String})),
+);
+
+/** Copy the comment of a mention, because the dispatch outlives an edit of it. */
+function mentionContent(
+  {anchorJson, body, commentId, threadId, ...mention}: WaitingMention,
+): CommentMentionContent {
+  const quote = Option.match(quotingAnchor(anchorJson), {
+    onNone: () => "",
+    onSome: ({originalText}) => originalText.trim(),
+  });
+  return {
+    artifactId: mention.artifactId,
+    artifactName: mention.artifactName,
+    kind: agentDispatchKinds.commentMention,
+    label: mention.label,
+    path: mention.path,
+    quote: quote === "" ? null : quote,
+    replyId: commentId === threadId ? null : commentId,
+    text: body,
+    threadId,
+    versionId: mention.versionId,
+    versionNumber: mention.versionNumber,
+  };
 }
 
 function dispatchSender(principal: Principal): CommentAuthor {

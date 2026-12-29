@@ -172,6 +172,8 @@ import {
   newProjectAccessStatements,
   projectAccessSchema,
 } from "../../../src/storage/project-access-statements.js";
+import {createCommentMentionRepository} from
+  "../../../src/storage/comment-mention-statements.js";
 import {newArtifactStatements} from
   "../../../src/storage/artifact-template-statements.js";
 import {
@@ -1671,6 +1673,7 @@ export function createD1ArtifactRepository(
   return {
     pageQuestions: createSqlitePageQuestionRepository(batch),
     assertPublicationSourceReady: assertSourceReady,
+    commentMentions: createCommentMentionRepository(batch, installationId),
     commentWatches: createSqliteCommentWatchRepository(batch),
     projectAccess: createProjectAccessRepository(batch, installationId),
     close: () => undefined,

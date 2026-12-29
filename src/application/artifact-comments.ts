@@ -5,6 +5,7 @@ import {
   type AuthorizationOperations,
   AuthorizationService,
 } from "./authorization.js";
+import {CommentMentionService, type MentionInput} from "./comment-mentions.js";
 import {parseIdempotencyKey} from "./idempotency-key.js";
 import {
   type LinkedCommentCaptureFailure,
@@ -26,11 +27,13 @@ import {
   type CommentResolved,
   type DispatchStateConflict,
   type IdempotencyConflict,
+  type IdentityRepositoryFailure,
   InvalidComment,
   type InvalidIdempotencyKey,
   InvalidPagination,
   VersionNotFound,
 } from "../core/errors.js";
+import type {NewMention} from "../core/comment-mention.js";
 import {
   isHumanAdministrator,
   hasCapability,
@@ -124,6 +127,7 @@ export interface CreateCommentThreadCommand extends ReadArtifactCommentsCommand 
   readonly anchor: unknown;
   readonly body: string;
   readonly idempotencyKey: string;
+  readonly mentions?: readonly MentionInput[] | undefined;
   readonly path: string | null;
   readonly versionId: string;
 }
@@ -143,6 +147,8 @@ export interface ListCommentThreadsCommand extends ReadArtifactCommentsCommand {
 export interface UpdateCommentThreadCommand extends ReadCommentThreadCommand {
   readonly anchor?: unknown;
   readonly body?: string;
+  /** Replaces the mentions of the first comment. Omit it to keep them. */
+  readonly mentions?: readonly MentionInput[] | undefined;
   readonly state?: CommentThreadState;
 }
 
@@ -150,11 +156,14 @@ export interface UpdateCommentThreadCommand extends ReadCommentThreadCommand {
 export interface CreateCommentReplyCommand extends ReadCommentThreadCommand {
   readonly body: string;
   readonly idempotencyKey: string;
+  readonly mentions?: readonly MentionInput[] | undefined;
 }
 
 /** Input for changing one reply's body. */
 export interface UpdateCommentReplyCommand extends ReadCommentReplyCommand {
   readonly body: string;
+  /** Replaces the mentions of the reply. Omit it to keep them. */
+  readonly mentions?: readonly MentionInput[] | undefined;
 }
 
 /** Input for clearing one artifact's matching comment threads in bulk. */
@@ -223,6 +232,7 @@ export type ArtifactCommentFailure =
   | CommentResolved
   | DispatchStateConflict
   | IdempotencyConflict
+  | IdentityRepositoryFailure
   | InvalidComment
   | InvalidIdempotencyKey
   | InvalidPagination
@@ -273,6 +283,7 @@ export class ArtifactCommentService extends Context.Service<
     never,
     | ArtifactVisibilityService
     | AuthorizationService
+    | CommentMentionService
     | LinkedArtifactService
     | ProjectManagementService
   > =>
@@ -289,6 +300,7 @@ export class ArtifactCommentService extends Context.Service<
           projects,
           linked,
           visibility,
+          yield* CommentMentionService,
         );
       }),
     );
@@ -300,6 +312,7 @@ function makeArtifactCommentService(
   projects: ProjectManagementService["Service"],
   linked: LinkedArtifactService["Service"],
   visibility: ArtifactVisibilityService["Service"],
+  mentioning: CommentMentionService["Service"],
 ): ArtifactCommentOperations {
   const resolveProjectForRead = Effect.fn(
     "ArtifactCommentService.resolveProjectForRead",
@@ -498,6 +511,22 @@ function makeArtifactCommentService(
     });
   });
 
+  // The comment exists before its mentions. If the server stops between the two
+  // writes, a repeated request with the same key stores the mentions.
+  const saveNewMentions = Effect.fnUntraced(function*(
+    commentId: string,
+    thread: Pick<CommentThreadRecord, "artifactId" | "id">,
+    mentions: readonly NewMention[],
+  ) {
+    if (mentions.length === 0) return;
+    yield* mentioning.save({
+      artifactId: thread.artifactId,
+      commentId,
+      mentions,
+      threadId: thread.id,
+    });
+  });
+
   const createThread = Effect.fn("ArtifactCommentService.createThread")(
     function*(command: CreateCommentThreadCommand) {
       const project = yield* resolveProjectForWrite(
@@ -515,6 +544,12 @@ function makeArtifactCommentService(
         command.path,
       );
       const idempotencyKey = yield* parseIdempotencyKey(command.idempotencyKey);
+      const mentions = yield* mentioning.prepare({
+        artifact,
+        body,
+        mentions: command.mentions ?? [],
+        principal: command.principal,
+      });
       // A thread must anchor to bytes that hold still: a drifted linked
       // source is captured first, attributed to the commenting principal,
       // and the thread lands on the resulting version (LNK-008). A capture
@@ -528,7 +563,7 @@ function makeArtifactCommentService(
       });
       const versionId = captured?.versionId ?? requestedVersion.version.id;
       const createdAt = DateTime.formatIso(yield* dependencies.clock.now);
-      return yield* dependencies.repository.createThread({
+      const created = yield* dependencies.repository.createThread({
         anchor: command.anchor ?? null,
         artifactId: artifact.id,
         author: commentAuthor(command.principal),
@@ -541,6 +576,8 @@ function makeArtifactCommentService(
         projectId: project.id,
         versionId,
       });
+      yield* saveNewMentions(created.thread.id, created.thread, mentions);
+      return created;
     },
   );
 
@@ -605,6 +642,11 @@ function makeArtifactCommentService(
           message: "A comment update must change a body, an anchor, or a state.",
         });
       }
+      if (command.mentions !== undefined && command.body === undefined) {
+        return yield* new InvalidComment({
+          message: "A change of the mentions must also contain the body.",
+        });
+      }
       if (command.anchor !== undefined || command.body !== undefined) {
         yield* requireCommentAuthor(command.principal, thread.author);
       }
@@ -614,8 +656,16 @@ function makeArtifactCommentService(
       if (command.anchor !== undefined) {
         yield* requireAnchor({anchor: command.anchor});
       }
+      const mentions = command.mentions === undefined || body === null
+        ? null
+        : yield* mentioning.prepare({
+          artifact,
+          body,
+          mentions: command.mentions,
+          principal: command.principal,
+        });
       const updatedAt = DateTime.formatIso(yield* dependencies.clock.now);
-      return yield* dependencies.repository.updateThread({
+      const updated = yield* dependencies.repository.updateThread({
         anchor: command.anchor === undefined ? null : {anchor: command.anchor},
         artifactId: artifact.id,
         authorizedByPrincipalId: command.principal.authorizedByPrincipalId,
@@ -628,6 +678,15 @@ function makeArtifactCommentService(
         threadId: thread.id,
         updatedAt,
       });
+      if (mentions !== null) {
+        yield* mentioning.save({
+          artifactId: artifact.id,
+          commentId: thread.id,
+          mentions,
+          threadId: thread.id,
+        });
+      }
+      return updated;
     },
   );
 
@@ -696,8 +755,14 @@ function makeArtifactCommentService(
       );
       const body = yield* requireBody(command.body);
       const idempotencyKey = yield* parseIdempotencyKey(command.idempotencyKey);
+      const mentions = yield* mentioning.prepare({
+        artifact,
+        body,
+        mentions: command.mentions ?? [],
+        principal: command.principal,
+      });
       const createdAt = DateTime.formatIso(yield* dependencies.clock.now);
-      return yield* dependencies.repository.createReply({
+      const created = yield* dependencies.repository.createReply({
         artifactId: artifact.id,
         author: commentAuthor(command.principal),
         body,
@@ -707,6 +772,8 @@ function makeArtifactCommentService(
         projectId: project.id,
         threadId: thread.id,
       });
+      yield* saveNewMentions(created.reply.id, thread, mentions);
+      return created;
     },
   );
 
@@ -725,8 +792,16 @@ function makeArtifactCommentService(
       const reply = yield* requireReply(thread.id, command.replyId);
       yield* requireCommentAuthor(command.principal, reply.author);
       const body = yield* requireBody(command.body);
+      const mentions = command.mentions === undefined
+        ? null
+        : yield* mentioning.prepare({
+          artifact,
+          body,
+          mentions: command.mentions,
+          principal: command.principal,
+        });
       const updatedAt = DateTime.formatIso(yield* dependencies.clock.now);
-      return yield* dependencies.repository.updateReply({
+      const updated = yield* dependencies.repository.updateReply({
         artifactId: artifact.id,
         authorizedByPrincipalId: command.principal.authorizedByPrincipalId,
         body,
@@ -736,6 +811,15 @@ function makeArtifactCommentService(
         threadId: thread.id,
         updatedAt,
       });
+      if (mentions !== null) {
+        yield* mentioning.save({
+          artifactId: artifact.id,
+          commentId: reply.id,
+          mentions,
+          threadId: thread.id,
+        });
+      }
+      return updated;
     },
   );
 

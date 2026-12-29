@@ -10,6 +10,7 @@ import {z} from "zod";
 import {PostgresDatabase} from "../../src/storage/postgres-database.js";
 import {ArtifactDataFixture, browserPerson} from "../support/artifact-data.js";
 import {defineArtifactDocumentContract} from "../support/artifact-document-contract.js";
+import {defineCommentMentionContract} from "../support/comment-mention-contract.js";
 import {defineCommentWatchContract} from "../support/comment-watch-contract.js";
 import {defineArtifactLibraryContract} from "../support/artifact-library-contract.js";
 import {defineProjectAccessContract} from "../support/project-access-contract.js";
@@ -66,6 +67,8 @@ definePagePresenceContract({name: "Postgres", openStorage});
 definePagePublicationContract({name: "Postgres", openStorage});
 
 defineCommentWatchContract({name: "Postgres", openStorage});
+
+defineCommentMentionContract({name: "Postgres", openStorage});
 
 defineProjectAccessContract({name: "Postgres", openStorage});
 
@@ -174,6 +177,7 @@ test("RTM-003: a Postgres database from before the document tables keeps its dec
       ALTER TABLE agent_dispatches DROP COLUMN kind, DROP COLUMN content_json;
       DROP TABLE workspace_entry_codes, account_sessions, account_login_attempts, account_logins, workspaces, accounts;
       DROP INDEX versions_content_token, content_sessions_token_digest, installation_members_email;
+      DROP TABLE comment_mentions;
       DROP TABLE project_people, project_access_actions;
       ALTER TABLE projects DROP COLUMN creator_principal_id, DROP COLUMN access;
       DROP TABLE installation_settings, artifact_public_views, artifact_viewers, artifact_generators, project_design_systems, artifact_page_reports, comment_watch_items, comment_watches, artifact_templates, artifact_origins, artifact_pins, artifact_folder_actions, artifact_folder_items, artifact_folders;
@@ -224,6 +228,7 @@ test("RTM-004: a visitor of a Postgres database from before the consent columns 
       ALTER TABLE agent_dispatches DROP COLUMN kind, DROP COLUMN content_json;
       DROP TABLE workspace_entry_codes, account_sessions, account_login_attempts, account_logins, workspaces, accounts;
       DROP INDEX versions_content_token, content_sessions_token_digest, installation_members_email;
+      DROP TABLE comment_mentions;
       DROP TABLE project_people, project_access_actions;
       ALTER TABLE projects DROP COLUMN creator_principal_id, DROP COLUMN access;
       DROP TABLE installation_settings, artifact_public_views, artifact_viewers, artifact_generators, project_design_systems, artifact_page_reports, comment_watch_items, comment_watches, artifact_templates, artifact_origins, artifact_pins, artifact_folder_actions, artifact_folder_items, artifact_folders;
@@ -269,6 +274,7 @@ test("RTM-005: a document of a Postgres database from before the last write key 
       ALTER TABLE agent_dispatches DROP COLUMN kind, DROP COLUMN content_json;
       DROP TABLE workspace_entry_codes, account_sessions, account_login_attempts, account_logins, workspaces, accounts;
       DROP INDEX versions_content_token, content_sessions_token_digest, installation_members_email;
+      DROP TABLE comment_mentions;
       DROP TABLE project_people, project_access_actions;
       ALTER TABLE projects DROP COLUMN creator_principal_id, DROP COLUMN access;
       DROP TABLE installation_settings, artifact_public_views, artifact_viewers, artifact_generators, project_design_systems, artifact_page_reports, comment_watch_items, comment_watches, artifact_templates, artifact_origins, artifact_pins, artifact_folder_actions, artifact_folder_items, artifact_folders;
