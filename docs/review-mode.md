@@ -55,7 +55,7 @@ A reload shows the current version, unless the address names a version.
 ## Share an artifact
 
 1. Open **Share**.
-2. Select who can open it: **Only me**, **Members of this server**, or **Anyone with the link**.
+2. Select who can open it: **Private: only me**, **Company: members of this server**, or **Public: anyone with the link**.
 3. Select **Copy link**. If you changed who can open it, the button is **Save and copy link**.
 
 An artifact has one link, `/artifacts/ID`. It always opens the current version, also after a later publication.

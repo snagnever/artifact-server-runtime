@@ -33,9 +33,6 @@ const plannotatorLicense: LicenseFromElsewhere = {
  * text. The build stops for a package that is not here.
  */
 const licensesFromElsewhere = new Map<string, LicenseFromElsewhere>([
-  ["@hugeicons/core-free-icons", {
-    file: path.join(webRoot, "node_modules/@hugeicons/react/LICENSE.md"),
-  }],
   ["@plannotator/core", plannotatorLicense],
   ["@plannotator/ui", plannotatorLicense],
   ["khroma", {license: "MIT"}],

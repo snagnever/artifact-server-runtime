@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState} from "react";
-import {Cancel01Icon} from "@hugeicons/core-free-icons";
-import {HugeiconsIcon} from "@hugeicons/react";
+import {XIcon} from "lucide-react";
+import {Icon} from "@/components/icon";
 
 import {CommentComposer} from "@/components/comments/comment-composer";
 import {
@@ -202,7 +202,7 @@ export function SelectionComposer({
                   }}
                   type="button"
                 >
-                  <HugeiconsIcon aria-hidden="true" icon={Cancel01Icon} size={15} strokeWidth={1.8} />
+                  <Icon icon={XIcon} size={15} />
                 </button>
               </ReviewHint>
             </li>

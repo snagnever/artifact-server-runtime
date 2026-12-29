@@ -1,5 +1,5 @@
-import {CommentAdd01Icon} from "@hugeicons/core-free-icons";
-import {HugeiconsIcon} from "@hugeicons/react";
+import {MessageSquarePlusIcon} from "lucide-react";
+import {Icon} from "@/components/icon";
 import {useContext, useRef, useState} from "react";
 
 import {CommentComposer} from "@/components/comments/comment-composer";
@@ -46,7 +46,7 @@ export function ReviewDraftComposer({
           ref={trigger}
           type="button"
         >
-          {reply ? null : <HugeiconsIcon aria-hidden="true" icon={CommentAdd01Icon} size={18} strokeWidth={1.6} />}
+          {reply ? null : <Icon icon={MessageSquarePlusIcon} size={18} />}
           {body.trim() === "" ? label : resume}
           {shortcut ? <kbd aria-hidden="true">C</kbd> : null}
         </button>

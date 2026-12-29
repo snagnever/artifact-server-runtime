@@ -1,6 +1,6 @@
 import {Popover} from "@base-ui/react/popover";
-import {MoreHorizontalIcon} from "@hugeicons/core-free-icons";
-import {HugeiconsIcon, type IconSvgElement} from "@hugeicons/react";
+import {EllipsisIcon} from "lucide-react";
+import {Icon, type IconDrawing} from "@/components/icon";
 import {createContext, type MouseEvent, type ReactNode, type Ref, useContext} from "react";
 
 import {t} from "@/language/language";
@@ -24,7 +24,7 @@ export function ReviewMoreMenu({children, mark, onOpenChange, open, side, trigge
     <Popover.Root onOpenChange={onOpenChange} open={open}>
       <ReviewHint hint={t("More options")}>
         <Popover.Trigger aria-label={t("More")} className={triggerClassName} ref={triggerRef}>
-          <HugeiconsIcon aria-hidden="true" icon={MoreHorizontalIcon} strokeWidth={1.8} />
+          <Icon icon={EllipsisIcon} />
         </Popover.Trigger>
       </ReviewHint>
       <Popover.Portal>
@@ -43,7 +43,7 @@ export function ReviewMoreMenu({children, mark, onOpenChange, open, side, trigge
 export function ReviewMoreItem({children, disabled = false, icon, keyShortcuts, onSelect}: {
   readonly children: ReactNode;
   readonly disabled?: boolean;
-  readonly icon: IconSvgElement;
+  readonly icon: IconDrawing;
   readonly keyShortcuts?: string | undefined;
   readonly onSelect: (event: MouseEvent<HTMLButtonElement>) => void;
 }) {
@@ -58,7 +58,7 @@ export function ReviewMoreItem({children, disabled = false, icon, keyShortcuts, 
       }}
       type="button"
     >
-      <HugeiconsIcon aria-hidden="true" icon={icon} strokeWidth={1.8} />
+      <Icon icon={icon} />
       {children}
     </button>
   );

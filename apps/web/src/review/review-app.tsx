@@ -10,27 +10,25 @@ import {
   useSyncExternalStore,
 } from "react";
 import {
-  ArrowDown01Icon,
-  Cancel01Icon,
-  Comment01Icon,
-  ComputerAddIcon,
-  DashboardSquare01Icon,
-  Edit02Icon,
+  ChevronDownIcon,
   ExternalLinkIcon,
-  File01Icon,
-  FullScreenIcon,
-  Globe02Icon,
-  LayoutLeftIcon,
-  Link01Icon,
+  EyeOffIcon,
+  FileTextIcon,
+  HistoryIcon,
+  LayoutGridIcon,
+  LinkIcon,
+  MaximizeIcon,
+  MessageSquareIcon,
+  MonitorDownIcon,
+  PanelLeftIcon,
   PanelRightIcon,
-  RefreshIcon,
-  SecurityCheckIcon,
-  SecurityLockIcon,
-  Settings02Icon,
-  TransactionHistoryIcon,
-  ViewOffSlashIcon,
-} from "@hugeicons/core-free-icons";
-import {HugeiconsIcon} from "@hugeicons/react";
+  PencilIcon,
+  RefreshCwIcon,
+  SettingsIcon,
+  ShieldCheckIcon,
+  XIcon,
+} from "lucide-react";
+import {Icon} from "@/components/icon";
 
 import {setDraftPrincipal} from "@/components/comments/comment-drafts";
 import {useCommentPoll} from "@/components/comments/comment-poll";
@@ -44,9 +42,9 @@ import {
   type ReviewMode,
   type Session,
 } from "@/api/client";
-import {plural, type PlainMessage, t} from "@/language/language";
+import {currentLocale, plural, type PlainMessage, t} from "@/language/language";
 import {useLanguage} from "@/language/use-language";
-import {accessSettingLabel, errorText} from "@/lib/presentation";
+import {accessSettingLabel, errorText, formatTimestamp} from "@/lib/presentation";
 import {scrollReader} from "@/review-frame/page-scroll";
 import {fragmentSchema} from "@/review-frame/protocol";
 import {AdvancedSection} from "./advanced-section.tsx";
@@ -79,6 +77,7 @@ import {FilesInspector, reviewDownload, ReviewDownloadControl} from "./review-fi
 import {DetailsInspector} from "./review-details.tsx";
 import {ActivityInspector, VersionsInspector, type VersionListItem} from "./review-history.tsx";
 import {ReviewHint, ReviewHintProvider} from "./review-hint.tsx";
+import {AccessIcon} from "./review-icons.tsx";
 import {ReviewMoreItem, ReviewMoreMenu} from "./review-more-menu.tsx";
 import {ReviewShareControl, type ShareRequest} from "./review-share.tsx";
 import type {PageSelection} from "./review-document-frame.tsx";
@@ -95,7 +94,7 @@ import {useBarOnScroll} from "./use-bar-on-scroll.ts";
 import {phoneScreen, useReviewPanels} from "./use-review-panels.ts";
 import {useReviewResizablePanel} from "./use-review-resizable-panel.ts";
 import {resolveArtifactEntry} from "./artifact-entry.ts";
-import {ThemeChoiceField, ThemeMenu, ThemeToggle} from "./review-theme-choice.tsx";
+import {ThemeChoiceField, ThemeToggle} from "./review-theme-choice.tsx";
 import {useReviewTheme} from "./review-theme.ts";
 import {VersionNotice} from "./version-notice.tsx";
 import {useWebmcp, type WebmcpBindings} from "./webmcp.tsx";
@@ -1423,7 +1422,7 @@ function ArtifactReview({
           onClick={() => changeHtmlAnnotateMode((active) => !active)}
           type="button"
         >
-          <HugeiconsIcon aria-hidden="true" icon={Edit02Icon} strokeWidth={1.8} />
+          <Icon icon={PencilIcon} />
           <span className="as-button__label">{t("Comment##the action")}</span>
         </button>
       </ReviewHint>
@@ -1545,7 +1544,7 @@ function ArtifactReview({
                 <ArtifactMark className="as-catalog__brand-mark" />
               </a>
               {projects.length === 1 ? (
-                <strong className="as-catalog__title">{t("Artifacts")}</strong>
+                <strong className="as-catalog__title">Artifact Lib</strong>
               ) : (
                 <ReviewProjectPicker
                   canCreate={canManageProjects}
@@ -1563,12 +1562,22 @@ function ArtifactReview({
                 onClick={() => setCatalogOpen(false)}
                 title={t("Collapse artifact catalog ([)")}
               >
-                <HugeiconsIcon icon={LayoutLeftIcon} strokeWidth={1.8} />
+                <Icon icon={PanelLeftIcon} />
               </IconButton>
             </div>
           </header>
 
           <CatalogBrowser
+            actions={(
+              <a
+                aria-label={t("Open settings")}
+                className="as-icon-button"
+                href="/review/settings"
+                title={t("Open settings")}
+              >
+                <Icon icon={SettingsIcon} />
+              </a>
+            )}
             catalog={catalog}
             details={details}
             onReveal={() => {
@@ -1578,20 +1587,6 @@ function ArtifactReview({
             onSelect={openArtifact}
             selectedArtifactId={selectedArtifactId}
           />
-
-          <footer className="as-app-footer as-catalog__footer">
-            <div className="as-catalog__footer-actions">
-              <ThemeMenu />
-              <a
-                aria-label={t("Open settings")}
-                className="as-icon-button"
-                href="/review/settings"
-                title={t("Open settings")}
-              >
-                <HugeiconsIcon icon={Settings02Icon} strokeWidth={1.8} />
-              </a>
-            </div>
-          </footer>
         </ReviewSidePanel>
       ) : null}
 
@@ -1663,18 +1658,18 @@ function ArtifactReview({
                     triggerRef={focusOptionsButtonRef}
                   >
                     {applicationWindow.install === null ? null : (
-                      <ReviewMoreItem icon={ComputerAddIcon} onSelect={() => applicationWindow.install?.()}>
+                      <ReviewMoreItem icon={MonitorDownIcon} onSelect={() => applicationWindow.install?.()}>
                         {t("Install as an app")}
                       </ReviewMoreItem>
                     )}
                     <ReviewDownloadControl className="" download={download} />
                     {inApplication || !hasFileList ? null : (
-                      <ReviewMoreItem disabled={selectedVersion === null} icon={File01Icon} onSelect={viewFiles}>
+                      <ReviewMoreItem disabled={selectedVersion === null} icon={FileTextIcon} onSelect={viewFiles}>
                         {t("View files")}
                       </ReviewMoreItem>
                     )}
                     {previewKind === "html" && pageAnswered ? (
-                      <ReviewMoreItem icon={SecurityCheckIcon} onSelect={() => pageData.reopenQuestion()}>
+                      <ReviewMoreItem icon={ShieldCheckIcon} onSelect={() => pageData.reopenQuestion()}>
                         {t("Page permission")}
                       </ReviewMoreItem>
                     ) : null}
@@ -1685,7 +1680,7 @@ function ArtifactReview({
                     ) : (
                       <>
                         <ReviewMoreItem
-                          icon={TransactionHistoryIcon}
+                          icon={HistoryIcon}
                           onSelect={() => {
                             exitFocusMode();
                             setCatalogOpen(false);
@@ -1696,7 +1691,7 @@ function ArtifactReview({
                           {t("Version history")}
                         </ReviewMoreItem>
                         <ReviewMoreItem
-                          icon={DashboardSquare01Icon}
+                          icon={LayoutGridIcon}
                           keyShortcuts={shortcuts.enabled ? "F" : undefined}
                           onSelect={showAllArtifacts}
                         >
@@ -1705,7 +1700,7 @@ function ArtifactReview({
                       </>
                     )}
                     <ThemeChoiceField showsIcon />
-                    <ReviewMoreItem icon={ViewOffSlashIcon} onSelect={hideFocusControls}>
+                    <ReviewMoreItem icon={EyeOffIcon} onSelect={hideFocusControls}>
                       {t("Hide this bar")}
                     </ReviewMoreItem>
                   </ReviewMoreMenu>
@@ -1735,7 +1730,7 @@ function ArtifactReview({
               >
                 <header className="as-focus-comments__header">
                   <div>
-                    <HugeiconsIcon aria-hidden="true" icon={Comment01Icon} strokeWidth={1.8} />
+                    <Icon icon={MessageSquareIcon} />
                     <h2 id="review-focus-comments-title">{t("Comments")}</h2>
                     <span>{openCommentCount}</span>
                   </div>
@@ -1745,7 +1740,7 @@ function ArtifactReview({
                     onClick={closeFocusComments}
                     title={t("Close comments (] or Esc)")}
                   >
-                    <HugeiconsIcon icon={Cancel01Icon} strokeWidth={1.8} />
+                    <Icon icon={XIcon} />
                   </IconButton>
                 </header>
                 <div className="as-focus-comments__body">
@@ -1777,42 +1772,48 @@ function ArtifactReview({
                   }}
                   title={t("Open artifact catalog ([)")}
                 >
-                  <HugeiconsIcon icon={LayoutLeftIcon} strokeWidth={1.8} />
+                  <Icon icon={PanelLeftIcon} />
                 </IconButton>
               ) : null}
-              <h1 title={details?.artifact.name}>{details?.artifact.name ?? selectedItem?.artifact.name ?? "Artifact Lib"}</h1>
-              {selectedVersion !== null && details !== null ? (
-                <>
-                  {activePath === null || activePath === selectedVersion.manifest.entryPath ? null : (
-                    <span className="as-preview-file" title={activePath}>{activePath}</span>
-                  )}
-                  {selectedVersionId === details.artifact.currentVersionId ? null : (
-                    <button
-                      aria-label={t("View history for v{number}, past version", {number: selectedVersion.version.number})}
-                      className="as-version-switch"
-                      onClick={() => {
-                        if (phoneScreen.matches) setCatalogOpen(false);
-                        setInspectorTab("history");
-                        setInspectorOpen(true);
-                      }}
-                      type="button"
+              <div className="as-preview-header__text">
+                <h1 title={details?.artifact.name}>{details?.artifact.name ?? selectedItem?.artifact.name ?? "Artifact Lib"}</h1>
+                {selectedVersion !== null && details !== null ? (
+                  <div className="as-preview-header__facts">
+                    <span className="as-preview-access">
+                      <AccessIcon access={details.artifact.accessSetting} />
+                      {accessSettingLabel(details.artifact.accessSetting)}
+                    </span>
+                    {selectedVersionId === details.artifact.currentVersionId ? (
+                      <span>{t("Version {number}", {number: selectedVersion.version.number})}</span>
+                    ) : (
+                      <button
+                        aria-label={t("View history for v{number}, past version", {number: selectedVersion.version.number})}
+                        className="as-version-switch"
+                        onClick={() => {
+                          if (phoneScreen.matches) setCatalogOpen(false);
+                          setInspectorTab("history");
+                          setInspectorOpen(true);
+                        }}
+                        type="button"
+                      >
+                        v{selectedVersion.version.number}
+                        <span>{t("Past")}</span>
+                        <Icon icon={ChevronDownIcon} size={14} />
+                      </button>
+                    )}
+                    <time
+                      dateTime={selectedVersion.version.createdAt}
+                      title={formatTimestamp(selectedVersion.version.createdAt)}
                     >
-                      v{selectedVersion.version.number}
-                      <span>{t("Past")}</span>
-                      <HugeiconsIcon aria-hidden="true" icon={ArrowDown01Icon} size={14} strokeWidth={1.8} />
-                    </button>
-                  )}
-                  <span className="as-preview-access">
-                    <HugeiconsIcon
-                      aria-hidden="true"
-                      icon={details.artifact.accessSetting === "public_link" ? Globe02Icon : SecurityLockIcon}
-                      size={15}
-                      strokeWidth={1.8}
-                    />
-                    {accessSettingLabel(details.artifact.accessSetting)}
-                  </span>
-                </>
-              ) : null}
+                      {new Date(selectedVersion.version.createdAt)
+                        .toLocaleDateString(currentLocale(), {day: "numeric", month: "short"})}
+                    </time>
+                    {activePath === null || activePath === selectedVersion.manifest.entryPath ? null : (
+                      <span className="as-preview-file" title={activePath}>{activePath}</span>
+                    )}
+                  </div>
+                ) : null}
+              </div>
             </div>
             <div className="as-preview-header__actions">
               {addComment("as-button as-button--secondary as-comment-switch")}
@@ -1831,7 +1832,7 @@ function ArtifactReview({
               >
                 <ReviewDownloadControl className="" download={download} />
                 {hasFileList ? (
-                  <ReviewMoreItem disabled={selectedVersion === null} icon={File01Icon} onSelect={viewFiles}>
+                  <ReviewMoreItem disabled={selectedVersion === null} icon={FileTextIcon} onSelect={viewFiles}>
                     {t("View files")}
                   </ReviewMoreItem>
                 ) : null}
@@ -1844,11 +1845,12 @@ function ArtifactReview({
                 </ReviewMoreItem>
                 <ReviewMoreItem
                   disabled={comments.loading || selectedVersion === null}
-                  icon={RefreshIcon}
+                  icon={RefreshCwIcon}
                   onSelect={() => void (commentsInspectorRef.current?.reload() ?? comments.reload())}
                 >
                   {t("Reload comments")}
                 </ReviewMoreItem>
+                <ThemeChoiceField showsIcon />
               </ReviewMoreMenu>
               {!inspectorOpen ? (
                 <IconButton
@@ -1862,7 +1864,7 @@ function ArtifactReview({
                   }}
                   title={t("Open inspector (])")}
                 >
-                  <HugeiconsIcon icon={PanelRightIcon} strokeWidth={1.8} />
+                  <Icon icon={PanelRightIcon} />
                 </IconButton>
               ) : null}
               <IconButton
@@ -1872,7 +1874,7 @@ function ArtifactReview({
                 onClick={enterFocusMode}
                 title={t("Back to full screen (F)")}
               >
-                <HugeiconsIcon aria-hidden="true" icon={Cancel01Icon} strokeWidth={1.8} />
+                <Icon icon={XIcon} />
               </IconButton>
             </div>
           </header>
@@ -1973,7 +1975,7 @@ function ArtifactReview({
             {focusMode || selectedVersion === null ? null : (
               <div className="as-full-screen-corner">
                 <IconButton keyShortcuts="F" label={t("Full screen")} onClick={enterFocusMode} title={t("Full screen (F)")}>
-                  <HugeiconsIcon aria-hidden="true" icon={FullScreenIcon} strokeWidth={1.8} />
+                  <Icon icon={MaximizeIcon} />
                 </IconButton>
               </div>
             )}
@@ -2005,7 +2007,7 @@ function ArtifactReview({
                 onClick={() => setInspectorOpen(false)}
                 title={t("Close inspector (])")}
               >
-                <HugeiconsIcon icon={PanelRightIcon} strokeWidth={1.8} />
+                <Icon icon={PanelRightIcon} />
               </IconButton>
             </header>
             <div
@@ -2219,7 +2221,7 @@ function PreviewWelcome({
 }) {
   return (
     <div className="as-preview-welcome">
-      <span aria-hidden="true"><HugeiconsIcon icon={Link01Icon} strokeWidth={1.4} /></span>
+      <span aria-hidden="true"><Icon icon={LinkIcon} /></span>
       <h2>{title}</h2>
       <small>{description}</small>
       {action}

@@ -80,8 +80,8 @@ export function errorText(error: Error): string {
 export function accessSettingLabel(
   value: "account_required" | "public_link" | "restricted",
 ): string {
-  if (value === "restricted") return t("Restricted");
-  return value === "account_required" ? t("Members") : t("Public link");
+  if (value === "restricted") return t("Private");
+  return value === "account_required" ? t("Company") : t("Public");
 }
 
 /** Converts one action kind into compact action-history text. */

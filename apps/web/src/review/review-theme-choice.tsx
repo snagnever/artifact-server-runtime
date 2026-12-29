@@ -1,5 +1,5 @@
-import {Moon02Icon, Sun03Icon} from "@hugeicons/core-free-icons";
-import {HugeiconsIcon} from "@hugeicons/react";
+import {MoonIcon, SunIcon} from "lucide-react";
+import {Icon} from "@/components/icon";
 import {Popover} from "@base-ui/react/popover";
 import {useId} from "react";
 
@@ -25,7 +25,7 @@ const steps = {
 function ThemeIcon({choice}: {readonly choice: ThemeChoice}) {
   return choice === "auto"
     ? <AutoThemeIcon />
-    : <HugeiconsIcon aria-hidden="true" icon={choice === "dark" ? Moon02Icon : Sun03Icon} strokeWidth={1.8} />;
+    : <Icon icon={choice === "dark" ? MoonIcon : SunIcon} />;
 }
 
 /** One button that goes from light to dark to automatic. */

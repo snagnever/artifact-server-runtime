@@ -1,6 +1,6 @@
 import {Dialog} from "@base-ui/react/dialog";
-import {Tick02Icon} from "@hugeicons/core-free-icons";
-import {HugeiconsIcon} from "@hugeicons/react";
+import {CheckIcon} from "lucide-react";
+import {Icon} from "@/components/icon";
 import {useCallback, useEffect, useState} from "react";
 
 import {api, type ArtifactAction, type Session, type Version} from "@/api/client";
@@ -55,7 +55,7 @@ export function VersionsInspector({
                 <span className="as-version-list__state">
                   {selectedVersionId === version.id ? (
                     <span className="as-viewing">
-                      <HugeiconsIcon aria-hidden="true" icon={Tick02Icon} size={14} strokeWidth={2} />
+                      <Icon icon={CheckIcon} size={14} />
                       {t("Viewing")}
                     </span>
                   ) : null}

@@ -1,5 +1,5 @@
-import {Cancel01Icon} from "@hugeicons/core-free-icons";
-import {HugeiconsIcon} from "@hugeicons/react";
+import {XIcon} from "lucide-react";
+import {Icon} from "@/components/icon";
 import {useEffect, useRef, useState} from "react";
 
 import {api, ApiError, type AgentDispatch, type AgentPresence} from "@/api/client";
@@ -223,7 +223,7 @@ export function useDispatchUndo({
         onClick={dismiss}
         type="button"
       >
-        <HugeiconsIcon aria-hidden="true" icon={Cancel01Icon} size={16} strokeWidth={1.8} />
+        <Icon icon={XIcon} size={16} />
       </button>
     </section>
   );

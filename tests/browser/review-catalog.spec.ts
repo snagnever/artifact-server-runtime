@@ -193,7 +193,7 @@ test("CMT-015-B CMT-016-B: a phone starts in the list for a project and on the e
     const rail = page.getByRole("complementary", {name: "Artifact catalog"});
     const list = rail.locator(".as-catalog__list");
     await expect(list.locator("[data-result]")).toHaveCount(16);
-    await list.evaluate((node) => { node.scrollTop = 355; });
+    await list.evaluate((node) => { node.scrollTop = 150; });
     const row = list.locator("[data-result]").nth(9);
     const name = await row.locator("strong").innerText();
     await expect(row).toBeInViewport({ratio: 1});
@@ -202,7 +202,7 @@ test("CMT-015-B CMT-016-B: a phone starts in the list for a project and on the e
     await expect(page).toHaveTitle(new RegExp(`^${name} ·`, "u"));
     await page.goBack();
     await expect(rail).toBeVisible();
-    await expect.poll(() => list.evaluate((node) => node.scrollTop)).toBe(355);
+    await expect.poll(() => list.evaluate((node) => node.scrollTop)).toBe(150);
     await page.goForward();
     await expect(rail).toBeHidden();
     await expect(page).toHaveTitle(new RegExp(`^${name} ·`, "u"));

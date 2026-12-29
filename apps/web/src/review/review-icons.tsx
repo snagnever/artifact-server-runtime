@@ -1,3 +1,8 @@
+import {Building2Icon, GlobeIcon, LockIcon} from "lucide-react";
+
+import type {AccessSetting} from "@/api/client";
+import {Icon, type IconDrawing} from "@/components/icon";
+
 /** An arrow that leaves an open tile. The arrow moves when the pointer is on its button. */
 export function ShareIcon() {
   return (
@@ -8,14 +13,10 @@ export function ShareIcon() {
       stroke="currentColor"
       strokeLinecap="round"
       strokeLinejoin="round"
-      strokeWidth="1.8"
+      strokeWidth="1.6"
       viewBox="0 0 24 24"
     >
-      <path
-        d="M10 4.5H8A4.5 4.5 0 0 0 3.5 9v7A4.5 4.5 0 0 0 8 20.5h7a4.5 4.5 0 0 0 4.5-4.5v-1.5"
-        fill="currentColor"
-        fillOpacity="0.18"
-      />
+      <path d="M10 4.5H8A4.5 4.5 0 0 0 3.5 9v7A4.5 4.5 0 0 0 8 20.5h7a4.5 4.5 0 0 0 4.5-4.5v-1.5" />
       <g className="as-share-icon__arrow">
         <path d="M9 15c0-4.6 2.6-7 7-7" />
         <path
@@ -31,9 +32,24 @@ export function ShareIcon() {
 /** Half light and half dark: the theme of the device. */
 export function AutoThemeIcon() {
   return (
-    <svg aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
+    <svg aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" viewBox="0 0 24 24">
       <circle cx="12" cy="12" r="9" />
       <path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor" stroke="none" />
     </svg>
+  );
+}
+
+const accessIcons = {
+  account_required: Building2Icon,
+  public_link: GlobeIcon,
+  restricted: LockIcon,
+} as const satisfies Record<AccessSetting, IconDrawing>;
+
+/** A lock, a building, or a globe: who can open an artifact. The label is in the text near it. */
+export function AccessIcon({access}: {readonly access: AccessSetting}) {
+  return (
+    <span className="as-access-icon" data-access={access}>
+      <Icon icon={accessIcons[access]} size={15} />
+    </span>
   );
 }

@@ -1,11 +1,5 @@
-import {
-  Add01Icon,
-  ArrowDown01Icon,
-  FolderManagementIcon,
-  Settings02Icon,
-  Tick02Icon,
-} from "@hugeicons/core-free-icons";
-import {HugeiconsIcon} from "@hugeicons/react";
+import {CheckIcon, ChevronDownIcon, FolderCogIcon, PlusIcon, SettingsIcon} from "lucide-react";
+import {Icon} from "@/components/icon";
 import {type FormEvent, useMemo, useState} from "react";
 
 import {type Project} from "@/api/client";
@@ -103,7 +97,7 @@ export function ReviewProjectPicker({
         className="as-project-trigger"
       >
         <span>{selectedProject?.name ?? t("Select project")}</span>
-        <HugeiconsIcon aria-hidden="true" icon={ArrowDown01Icon} strokeWidth={2} />
+        <Icon icon={ChevronDownIcon} />
       </PopoverTrigger>
       <PopoverContent
         align="start"
@@ -134,7 +128,7 @@ export function ReviewProjectPicker({
                           : <span className="as-project-option__status">{t("Archived")}</span>}
                       </span>
                       {selected
-                        ? <HugeiconsIcon aria-hidden="true" icon={Tick02Icon} strokeWidth={2} />
+                        ? <Icon icon={CheckIcon} />
                         : null}
                     </button>
                   );
@@ -150,7 +144,7 @@ export function ReviewProjectPicker({
                         href={projectSettingsHref(selectedProject.id)}
                         onClick={() => setPickerOpen(false)}
                       >
-                        <HugeiconsIcon aria-hidden="true" icon={Settings02Icon} strokeWidth={2} />
+                        <Icon icon={SettingsIcon} />
                         <span>{t("Project settings")}</span>
                       </a>
                     )}
@@ -159,7 +153,7 @@ export function ReviewProjectPicker({
                       href="/review/settings/projects"
                       onClick={() => setPickerOpen(false)}
                     >
-                      <HugeiconsIcon aria-hidden="true" icon={FolderManagementIcon} strokeWidth={2} />
+                      <Icon icon={FolderCogIcon} />
                       <span>{t("Manage projects")}</span>
                     </a>
                     <button
@@ -167,7 +161,7 @@ export function ReviewProjectPicker({
                       onClick={showCreateForm}
                       type="button"
                     >
-                      <HugeiconsIcon aria-hidden="true" icon={Add01Icon} strokeWidth={2} />
+                      <Icon icon={PlusIcon} />
                       <span>{t("New project")}</span>
                     </button>
                   </div>

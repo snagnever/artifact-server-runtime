@@ -1,5 +1,5 @@
-import {ArrowLeft01Icon, ArrowRight01Icon} from "@hugeicons/core-free-icons";
-import {HugeiconsIcon} from "@hugeicons/react";
+import {ChevronLeftIcon, ChevronRightIcon} from "lucide-react";
+import {Icon} from "@/components/icon";
 import {type ReactNode, useCallback, useEffect, useState} from "react";
 
 import {ErrorPanel, PageHeader} from "@/components/product";
@@ -41,7 +41,7 @@ export function LicensesScreen() {
       <PageHeader
         actions={(
           <ButtonLink href="/review/settings/help" size="sm" variant="outline">
-            <HugeiconsIcon data-icon="inline-start" icon={ArrowLeft01Icon} strokeWidth={1.8} />
+            <Icon data-icon="inline-start" icon={ChevronLeftIcon} />
             {t("Help")}
           </ButtonLink>
         )}
@@ -109,7 +109,7 @@ function LicenseText({license, name, text, version}: {
   return (
     <details>
       <summary>
-        <HugeiconsIcon aria-hidden="true" icon={ArrowRight01Icon} size={16} />
+        <Icon icon={ChevronRightIcon} size={16} />
         <span className="as-licenses__name">{name} {version === undefined ? null : <small>{version}</small>}</span>
         <span>{license}</span>
       </summary>

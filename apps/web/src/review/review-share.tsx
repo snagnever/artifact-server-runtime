@@ -1,10 +1,5 @@
-import {
-  ArrowDown01Icon,
-  ArrowLeft01Icon,
-  ArrowRight01Icon,
-  Cancel01Icon,
-} from "@hugeicons/core-free-icons";
-import {HugeiconsIcon} from "@hugeicons/react";
+import {ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, XIcon} from "lucide-react";
+import {Icon} from "@/components/icon";
 import {Popover} from "@base-ui/react/popover";
 import {useCallback, useEffect, useId, useRef, useState} from "react";
 
@@ -135,7 +130,7 @@ export function ReviewShareControl({
                     onClick={() => setWithAgent(false)}
                     type="button"
                   >
-                    <HugeiconsIcon aria-hidden="true" icon={ArrowLeft01Icon} strokeWidth={1.8} />
+                    <Icon icon={ChevronLeftIcon} />
                   </button>
                 ) : null}
                 <div>
@@ -145,7 +140,7 @@ export function ReviewShareControl({
                   {withAgent ? <p>{details.artifact.name}</p> : null}
                 </div>
                 <Popover.Close aria-label={t("Close Share")} className="as-icon-button" disabled={busy}>
-                  <HugeiconsIcon aria-hidden="true" icon={Cancel01Icon} strokeWidth={1.8} />
+                  <Icon icon={XIcon} />
                 </Popover.Close>
               </header>
 
@@ -194,7 +189,7 @@ export function ReviewShareControl({
                     type="button"
                   >
                     {t("Advanced")}
-                    <HugeiconsIcon aria-hidden="true" icon={advanced ? ArrowDown01Icon : ArrowRight01Icon} size={17} />
+                    <Icon icon={advanced ? ChevronDownIcon : ChevronRightIcon} size={17} />
                   </button>
                   <div className="as-share-advanced" hidden={!advanced} id={advancedId}>
                     {supportsMode ? (
@@ -225,7 +220,7 @@ export function ReviewShareControl({
                         target="_blank"
                       >
                         {t("Open as an app")}
-                        <HugeiconsIcon aria-hidden="true" icon={ArrowRight01Icon} size={17} />
+                        <Icon icon={ChevronRightIcon} size={17} />
                       </a>
                     )}
                     <button
@@ -236,7 +231,7 @@ export function ReviewShareControl({
                       type="button"
                     >
                       {t("Review with an agent")}
-                      <HugeiconsIcon aria-hidden="true" icon={ArrowRight01Icon} size={17} />
+                      <Icon icon={ChevronRightIcon} size={17} />
                     </button>
                   </div>
                 </>

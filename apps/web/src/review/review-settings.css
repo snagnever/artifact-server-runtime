@@ -1,7 +1,7 @@
 .as-settings {
   --as-header-height: 3rem;
   --as-settings-accent: color-mix(in oklab, var(--as-iris) 72%, var(--as-text));
-  background: var(--as-canvas);
+  background: var(--as-ground);
   color: var(--as-text);
   min-height: 100dvh;
 }
@@ -71,8 +71,7 @@ body:has(.as-settings) [data-slot="dialog-trigger"]:active:not(:disabled) {
 }
 
 .as-settings__header {
-  background: var(--as-surface);
-  border-bottom: 1px solid var(--as-border);
+  background: var(--as-ground);
   position: sticky;
   top: 0;
   z-index: 20;
@@ -101,9 +100,7 @@ body:has(.as-settings) [data-slot="dialog-trigger"]:active:not(:disabled) {
 
 .as-settings__brand-mark {
   align-items: center;
-  background: var(--as-action);
-  border-radius: 0.5rem;
-  color: var(--as-on-action);
+  color: var(--as-iris);
   display: inline-flex;
   height: 2rem;
   justify-content: center;
@@ -111,8 +108,8 @@ body:has(.as-settings) [data-slot="dialog-trigger"]:active:not(:disabled) {
 }
 
 .as-settings__mark {
-  height: 1.15rem;
-  width: 1.15rem;
+  height: 1.6rem;
+  width: 1.6rem;
 }
 
 .as-settings__header-actions {
@@ -249,7 +246,7 @@ body:has(.as-settings) [data-slot="dialog-content"][data-open] {
 }
 
 .as-management-dialog :is([data-slot="dialog-title"], [data-slot="label"]) {
-  font-family: "Atkinson Hyperlegible Next", sans-serif;
+  font-family: "Figtree Variable", sans-serif;
   letter-spacing: normal;
   text-transform: none;
 }
@@ -661,7 +658,7 @@ body:has(.as-settings) [data-slot="dialog-content"][data-open] {
 .as-key-prefix,
 .as-key-record li {
   color: var(--as-subtle);
-  font-family: "Atkinson Hyperlegible Mono", monospace;
+  font-family: "IBM Plex Mono", monospace;
   font-size: 0.8125rem;
 }
 

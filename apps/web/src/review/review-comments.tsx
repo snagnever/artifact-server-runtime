@@ -9,8 +9,8 @@ import {
   useState,
 } from "react";
 import {Popover} from "@base-ui/react/popover";
-import {Cancel01Icon, FilterIcon, MoreHorizontalIcon} from "@hugeicons/core-free-icons";
-import {HugeiconsIcon} from "@hugeicons/react";
+import {CheckIcon, EllipsisIcon, FunnelIcon, XIcon} from "lucide-react";
+import {Icon} from "@/components/icon";
 
 import {
   api,
@@ -57,7 +57,7 @@ function CommentOptions({children}: {readonly children: ReactNode}) {
   return (
     <Popover.Root>
       <Popover.Trigger aria-label={t("Comment options")} className="as-icon-button as-comment-options">
-        <HugeiconsIcon aria-hidden="true" icon={MoreHorizontalIcon} strokeWidth={1.8} />
+        <Icon icon={EllipsisIcon} />
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Positioner align="end" className="as-focus-options" sideOffset={6}>
@@ -230,7 +230,7 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
       {dispatchUndo.element}
       <div className="as-comments__tools">
         <label className="as-comment-filter">
-          <HugeiconsIcon aria-hidden="true" icon={FilterIcon} size={16} strokeWidth={1.6} />
+          <Icon icon={FunnelIcon} size={16} />
           <select
             aria-label={t("Comment filter")}
             ref={filter}
@@ -316,7 +316,7 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
             }}
             type="button"
           >
-            <HugeiconsIcon aria-hidden="true" icon={Cancel01Icon} size={14} strokeWidth={1.8} />
+            <Icon icon={XIcon} size={14} />
           </button>
         </div>
       ) : null}
@@ -395,18 +395,6 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
                   data-selected={session.selectedThreadId === thread.id}
                   ref={session.selectedThreadId === thread.id ? selectedCard : null}
                 >
-                  <header>
-                    <span aria-hidden="true" className="as-comment-initials">
-                      {thread.author.displayName.trim().split(/\s+/u).slice(0, 2).map((word) => word[0]).join("").toUpperCase()}
-                    </span>
-                    <strong title={thread.author.displayName}>{thread.author.displayName}</strong>
-                    <time dateTime={thread.updatedAt} title={formatTimestamp(thread.updatedAt)}>
-                      {updated.toLocaleTimeString(currentLocale(), {hour: "numeric", minute: "2-digit"})}
-                    </time>
-                    <span className={thread.state === "open" ? "as-visually-hidden" : undefined} data-state={thread.state}>
-                      {thread.state === "open" ? t("open##a comment that is not resolved") : t("resolved##a comment")}
-                    </span>
-                  </header>
                   <div className="as-comment-card__body">
                     {target === null ? null : (
                       <button
@@ -446,6 +434,18 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
 
                     </footer>
                   </div>
+                  <header>
+                    <span aria-hidden="true" className="as-comment-initials">
+                      {thread.author.displayName.trim().split(/\s+/u).slice(0, 2).map((word) => word[0]).join("").toUpperCase()}
+                    </span>
+                    <strong title={thread.author.displayName}>{thread.author.displayName}</strong>
+                    <time dateTime={thread.updatedAt} title={formatTimestamp(thread.updatedAt)}>
+                      {updated.toLocaleTimeString(currentLocale(), {hour: "numeric", minute: "2-digit"})}
+                    </time>
+                    <span className={thread.state === "open" ? "as-visually-hidden" : undefined} data-state={thread.state}>
+                      {thread.state === "open" ? t("open##a comment that is not resolved") : t("resolved##a comment")}
+                    </span>
+                  </header>
                   {showReceipt ? (
                     <DispatchReceipt
                       agent={recipient}
@@ -543,6 +543,7 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
                             onClick={() => void changeState(thread)}
                             type="button"
                           >
+                            {thread.state === "open" ? <Icon icon={CheckIcon} size={15} /> : null}
                             {changing === thread.id
                               ? thread.state === "open" ? t("Resolving…") : t("Reopening…")
                               : thread.state === "open" ? t("Resolve") : t("Reopen")}

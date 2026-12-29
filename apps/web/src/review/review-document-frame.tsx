@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ExternalLinkIcon } from "@hugeicons/core-free-icons";
-import { HugeiconsIcon } from "@hugeicons/react";
+import {ExternalLinkIcon} from "lucide-react";
+import {Icon} from "@/components/icon";
 
 import { api } from "@/api/client";
 import {t} from "@/language/language";
@@ -366,8 +366,8 @@ function reviewThemeTokens() {
     "--destructive": value("--as-love"),
     "--destructive-foreground": value("--as-canvas"),
     "--focus-highlight": value("--as-iris-soft"),
-    "--font-mono": '"Atkinson Hyperlegible Mono", ui-monospace, monospace',
-    "--font-sans": '"Atkinson Hyperlegible Next", ui-sans-serif, sans-serif',
+    "--font-mono": '"IBM Plex Mono", ui-monospace, monospace',
+    "--font-sans": '"Figtree Variable", ui-sans-serif, sans-serif',
     "--foreground": value("--as-text"),
     "--input": value("--as-border"),
     "--muted": value("--as-surface-raised"),
@@ -438,7 +438,7 @@ export function TerminalPreviewState({
           title={t("Open the entry file in a new tab")}
           type="button"
         >
-          <HugeiconsIcon aria-hidden="true" icon={ExternalLinkIcon} strokeWidth={1.8} />
+          <Icon icon={ExternalLinkIcon} />
           {actions.opening ? t("Opening…") : t("Open without the bar")}
           {actions.entryPath === path ? null : <span>({actions.entryPath})</span>}
         </button>

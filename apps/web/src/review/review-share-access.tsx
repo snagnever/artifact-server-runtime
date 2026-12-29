@@ -1,5 +1,5 @@
-import {Copy01Icon, Tick02Icon} from "@hugeicons/core-free-icons";
-import {HugeiconsIcon} from "@hugeicons/react";
+import {CheckIcon, CopyIcon} from "lucide-react";
+import {Icon} from "@/components/icon";
 import {useEffect, useId, useState, type Ref} from "react";
 
 import {api, ApiError, type AccessSetting, type ArtifactDetails, type Principal} from "@/api/client";
@@ -8,6 +8,7 @@ import {serverText} from "@/language/server-text";
 import {errorText} from "@/lib/presentation";
 import {mayChangeRestriction, ownsArtifact} from "./artifact-ownership.ts";
 import {CopyField} from "./copy-field.tsx";
+import {AccessIcon} from "./review-icons.tsx";
 
 interface AccessChoice {
   readonly versionId: string;
@@ -124,14 +125,17 @@ export function ShareAccess({
             value={selection}
           >
             {mayChangeRestriction(principal, artifact) ? (
-              <option value="restricted">{owner ? t("Only me") : t("Only the owner")}</option>
+              <option value="restricted">{owner ? t("Private: only me") : t("Private: only the owner")}</option>
             ) : null}
-            <option value="account_required">{t("Members of this server")}</option>
-            <option value="public_link">{t("Anyone with the link")}</option>
+            <option value="account_required">{t("Company: members of this server")}</option>
+            <option value="public_link">{t("Public: anyone with the link")}</option>
           </select>
         </label>
       ) : null}
-      <p id={explanation}>{audience(selection, owner)}</p>
+      <div className="as-share-access__audience">
+        <AccessIcon access={selection} />
+        <p id={explanation}>{audience(selection, owner)}</p>
+      </div>
       {unsaved ? <p className="as-share-access__warning">{consequence(artifact.accessSetting, selection)}</p> : null}
       {error !== null || changed ? (
         <div className="as-share-message" data-tone="error" role="alert">
@@ -155,7 +159,7 @@ export function ShareAccess({
           onClick={() => void share()}
           type="button"
         >
-          <HugeiconsIcon aria-hidden="true" icon={copied ? Tick02Icon : Copy01Icon} size={16} strokeWidth={1.8} />
+          <Icon icon={copied ? CheckIcon : CopyIcon} size={16} />
           {busy ? t("Working…") : copied ? t("Link copied") : !unsaved
             ? t("Copy link")
             : selection === "restricted" ? t("Save") : t("Save and copy link")}

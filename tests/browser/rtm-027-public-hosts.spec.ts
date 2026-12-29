@@ -82,7 +82,7 @@ test.describe("The public hosts of a page with data", () => {
     pages = await PageDataFixture.start(fixture);
     requested = [];
     const font = await readFile(new URL(
-      "../../apps/web/node_modules/@fontsource/atkinson-hyperlegible-mono/files/atkinson-hyperlegible-mono-latin-400-normal.woff2",
+      "../../apps/web/node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2",
       import.meta.url,
     ));
     const headers = {"Access-Control-Allow-Origin": "*"};

@@ -92,9 +92,11 @@ export async function returnToTab(page: Page): Promise<void> {
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
 }
 
-/** Choose the theme outside the full-screen view. */
+/** Choose the theme in the More menu of Review, or with the button of Settings. */
 export async function chooseTheme(page: Page, name: "Auto" | "Dark" | "Light"): Promise<void> {
-  const menu = page.getByRole("button", {exact: true, name: "Theme"});
+  const menu = new URL(page.url()).pathname.startsWith("/review/settings")
+    ? page.getByRole("button", {exact: true, name: "Theme"})
+    : page.locator(".as-preview-header").getByRole("button", {exact: true, name: "More"});
   await menu.click();
   await page.getByRole("radio", {name}).check();
   await menu.click();

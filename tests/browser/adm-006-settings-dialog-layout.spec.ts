@@ -104,13 +104,13 @@ test.describe("Settings dialog layout", () => {
       await expect(page.getByRole("heading", {exact: true, level: 1, name: "Shared links"})).toBeVisible();
       await page.getByRole("checkbox", {name: "Select First public link"}).click();
       await page.getByRole("checkbox", {name: "Select Second public link"}).click();
-      await page.getByRole("button", {name: "Make 2 private"}).click();
-      const dialog = page.getByRole("dialog", {name: "Make 2 public links private?"});
+      await page.getByRole("button", {name: "Close 2"}).click();
+      const dialog = page.getByRole("dialog", {name: "Close 2 public links?"});
       await expect(dialog).toBeVisible();
       await settled(dialog);
 
-      const close = await box(dialog.getByRole("button", {name: "Close"}));
-      const lines = await textLines(dialog.getByRole("heading", {name: "Make 2 public links private?"}));
+      const close = await box(dialog.getByRole("button", {exact: true, name: "Close"}));
+      const lines = await textLines(dialog.getByRole("heading", {name: "Close 2 public links?"}));
       expect(lines.length).toBeGreaterThan(0);
       expect(lines.filter((line) => intersects(close, line))).toEqual([]);
       await expectHeaderClearOfClose(dialog);
@@ -122,7 +122,7 @@ test.describe("Settings dialog layout", () => {
 
 /** The box the header lays its text out in, inside its padding, ends short of the close button. */
 async function expectHeaderClearOfClose(dialog: Locator): Promise<void> {
-  const close = await box(dialog.getByRole("button", {name: "Close"}));
+  const close = await box(dialog.getByRole("button", {exact: true, name: "Close"}));
   const header = await dialog.locator('[data-slot="dialog-header"]').evaluate((element) => {
     const rect = element.getBoundingClientRect();
     const style = getComputedStyle(element);

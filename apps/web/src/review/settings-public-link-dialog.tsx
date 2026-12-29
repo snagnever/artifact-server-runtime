@@ -44,14 +44,14 @@ export function PublicLinkDialog({changes, origin, onClose, onResult}: {
       >
         <DialogHeader>
           <DialogTitle>
-            {plural(changes.length, "Make {count} public link private?", "Make {count} public links private?")}
+            {plural(changes.length, "Close {count} public link?", "Close {count} public links?")}
           </DialogTitle>
           <DialogDescription>
             {t("Public access will stop. Signed-in members keep access. Downloaded or cached copies can’t be recalled.")}
           </DialogDescription>
         </DialogHeader>
         {updated ? <p className="font-medium">{t("A newer version is public. Check the change before continuing.")}</p> : null}
-        <ul aria-label={t("Links to make private")} className="as-link-dialog__list" tabIndex={0}>
+        <ul aria-label={t("Links to close")} className="as-link-dialog__list" tabIndex={0}>
           {changes.map(({item, previousVersion}) => (
             <li key={linkKey(item)}>
               <ReleaseName item={item} previousVersion={previousVersion} showId />
@@ -70,7 +70,7 @@ export function PublicLinkDialog({changes, origin, onClose, onResult}: {
             {t("Cancel")}
           </Button>
           <Button disabled={pending} onClick={() => void submit()} type="button">
-            {pending ? t("Making private…") : error === null ? t("Make private") : t("Retry request")}
+            {pending ? t("Closing…") : error === null ? t("Close link") : t("Retry request")}
           </Button>
         </DialogFooter>
       </DialogContent>

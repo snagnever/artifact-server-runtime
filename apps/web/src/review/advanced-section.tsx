@@ -1,5 +1,5 @@
-import {ArrowRight01Icon} from "@hugeicons/core-free-icons";
-import {HugeiconsIcon} from "@hugeicons/react";
+import {ChevronRightIcon} from "lucide-react";
+import {Icon} from "@/components/icon";
 import {type ReactNode, useId, useState} from "react";
 
 import {t} from "@/language/language";
@@ -51,7 +51,7 @@ export function AdvancedSection({children, inUse = false}: {
         type="button"
       >
         {t("Advanced")}
-        <HugeiconsIcon aria-hidden="true" icon={ArrowRight01Icon} size={17} />
+        <Icon icon={ChevronRightIcon} size={17} />
       </button>
       <div className="as-advanced__content" data-toggled={toggled} hidden={!open} id={contentId}>{open ? children : null}</div>
     </div>

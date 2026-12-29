@@ -1,5 +1,5 @@
-import {Download04Icon, File01Icon, Search01Icon} from "@hugeicons/core-free-icons";
-import {HugeiconsIcon} from "@hugeicons/react";
+import {DownloadIcon, FileTextIcon, SearchIcon} from "lucide-react";
+import {Icon} from "@/components/icon";
 import {useRef, useState} from "react";
 
 import {api, type ArtifactVersion} from "@/api/client";
@@ -46,7 +46,7 @@ export function ReviewDownloadControl({
   if (download === null) {
     return (
       <button aria-label={t("Download")} className={className} disabled type="button">
-        <HugeiconsIcon aria-hidden="true" icon={Download04Icon} strokeWidth={1.8} />
+        <Icon icon={DownloadIcon} />
         <span className="as-button__label">{t("Download")}</span>
       </button>
     );
@@ -59,7 +59,7 @@ export function ReviewDownloadControl({
       href={download.href}
       title={download.title}
     >
-      <HugeiconsIcon aria-hidden="true" icon={Download04Icon} strokeWidth={1.8} />
+      <Icon icon={DownloadIcon} />
       <span className="as-button__label">{download.label}</span>
     </a>
   );
@@ -105,7 +105,7 @@ export function FilesInspector({
               href={api.versionFileUrl(projectId, artifactId, id, selected.path)}
               title={t("Download {name}", {name: selected.path})}
             >
-              <HugeiconsIcon aria-hidden="true" icon={Download04Icon} size={15} strokeWidth={1.8} />
+              <Icon icon={DownloadIcon} size={15} />
               {t("Download file")}
             </a>
           )}
@@ -118,7 +118,7 @@ export function FilesInspector({
       </section>
       {entries.length > 8 ? (
         <label className="as-files__search">
-          <HugeiconsIcon aria-hidden="true" icon={Search01Icon} size={16} strokeWidth={1.8} />
+          <Icon icon={SearchIcon} size={16} />
           <input
             aria-label={t("Search file paths")}
             onChange={(event) => setSearch(event.currentTarget.value)}
@@ -166,7 +166,7 @@ export function FilesInspector({
               }}
               type="button"
             >
-              <HugeiconsIcon aria-hidden="true" icon={File01Icon} size={16} strokeWidth={1.6} />
+              <Icon icon={FileTextIcon} size={16} />
               <span className="as-file-list__identity">
                 <code>{entry.path}</code>
                 <small>

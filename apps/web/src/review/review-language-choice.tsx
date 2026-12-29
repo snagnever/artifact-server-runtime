@@ -1,5 +1,5 @@
-import {LanguageCircleIcon} from "@hugeicons/core-free-icons";
-import {HugeiconsIcon} from "@hugeicons/react";
+import {LanguagesIcon} from "lucide-react";
+import {Icon} from "@/components/icon";
 import {Popover} from "@base-ui/react/popover";
 import {useId} from "react";
 
@@ -44,7 +44,7 @@ export function LanguageMenu() {
   return (
     <Popover.Root>
       <Popover.Trigger aria-label={t("Language")} className="as-icon-button" title={t("Language")}>
-        <HugeiconsIcon aria-hidden="true" icon={LanguageCircleIcon} strokeWidth={1.8} />
+        <Icon icon={LanguagesIcon} />
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Positioner align="end" className="as-theme-menu" collisionPadding={8} sideOffset={8}>

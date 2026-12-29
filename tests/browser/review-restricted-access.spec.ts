@@ -17,7 +17,7 @@ test("VIS-002-B VIS-002-F ADM-005-F: an older Public links confirmation cannot w
     await row.getByRole("checkbox", {name: `Select ${artifact.name}`}).check();
     const address = await row.getByRole("link", {name: "Review Dune report"}).getAttribute("href");
     if (address === null) throw new Error("Missing Review link.");
-    await row.getByRole("button", {name: "Make private"}).tap();
+    await row.getByRole("button", {name: "Close link"}).tap();
     const confirm = page.getByRole("dialog");
     await expect(confirm).toContainText("Version 1");
 
@@ -28,9 +28,9 @@ test("VIS-002-B VIS-002-F ADM-005-F: an older Public links confirmation cannot w
     const share = editor.getByRole("dialog", {name: "Share artifact"});
     const access = share.getByRole("combobox", {name: "Who can open it"});
     await expect(access.getByRole("option")).toHaveText([
-      "Only the owner", "Members of this server", "Anyone with the link",
+      "Private: only the owner", "Company: members of this server", "Public: anyone with the link",
     ]);
-    await access.selectOption("Only the owner");
+    await access.selectOption("Private: only the owner");
     await share.getByRole("button", {name: "Save", exact: true}).tap();
     await expect(share.getByText("Only the owner and the server administrators can open the link.")).toBeVisible();
     await expect(share.getByRole("button", {name: "Copy link", exact: true})).toBeVisible();
@@ -41,7 +41,7 @@ test("VIS-002-B VIS-002-F ADM-005-F: an older Public links confirmation cannot w
     expect((await client.read(owner, artifact.id)).accessSetting).toBe("restricted");
     expect(await client.listedNames(other)).not.toContain(artifact.name);
 
-    await confirm.getByRole("button", {name: "Make private"}).tap();
+    await confirm.getByRole("button", {name: "Close link"}).tap();
     await expect(confirm).toBeHidden();
     expect((await client.read(owner, artifact.id)).accessSetting).toBe("restricted");
     expect(await client.listedNames(other)).not.toContain(artifact.name);
@@ -49,7 +49,7 @@ test("VIS-002-B VIS-002-F ADM-005-F: an older Public links confirmation cannot w
     await expect(page.getByRole("region", {name: "Bulk selection"})).toContainText("0 selected");
     await page.getByRole("button", {name: "Retry failed"}).tap();
     await expect(page.getByRole("heading", {name: "No public links"})).toBeVisible();
-    await expect(page.getByText("1 link was already private.")).toBeVisible();
+    await expect(page.getByText("1 link was already closed.")).toBeVisible();
     await expect(confirm).toHaveCount(0);
     expect((await client.read(owner, artifact.id)).accessSetting).toBe("restricted");
   } finally {
@@ -82,8 +82,8 @@ test("VIS-002-B AUTH-004-F: the owner sees Only me and a stale Share cannot repl
       await tab.getByRole("button", {name: "Share", exact: true}).click();
       await expect(accessOf(tab)).toHaveValue("account_required");
     }));
-    await accessOf(page).selectOption("Anyone with the link");
-    await accessOf(later).selectOption("Only me");
+    await accessOf(page).selectOption("Public: anyone with the link");
+    await accessOf(later).selectOption("Private: only me");
     await later.getByRole("button", {name: "Save", exact: true}).click();
     await expect(later.getByRole("dialog")).toContainText("Only you and the server administrators can open the link.");
     await page.getByRole("button", {name: "Save and copy link"}).click();

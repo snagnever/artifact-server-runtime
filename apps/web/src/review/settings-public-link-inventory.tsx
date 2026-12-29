@@ -116,7 +116,7 @@ function LinkRow({item, checked, disabled, onChange, onConfirm}: InventoryAction
             type="button"
             variant="ghost"
           >
-            {t("Make private")}
+            {t("Close link")}
           </Button>
         </div>
       </td>

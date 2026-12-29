@@ -3210,6 +3210,20 @@ requirements:
     depends_on: [ADM-011]
     evidence: []
 
+  - id: ADM-018
+    kind: behavior
+    behavior: The catalog puts each artifact under the period of its date, and the catalog, the header, Share, and Details show the three levels of access, Private, Company, and Public, with different icons and the same names; the icon of a control moves for a short time.
+    owner: web-application
+    source: {file: single-application-administration-spec.md, anchor: the-look-of-review}
+    acceptance:
+      behavior: {id: ADM-018-B, description: "Publish artifacts on different days and with each level of access, and observe the periods in the order of the dates, a lock on a private artifact, a globe on a public artifact, no icon on an artifact for the company, and the name of the level in each accessible name and in the header; order the list by comments and observe a date on each row in place of the periods."}
+      failure: {id: ADM-018-F, description: "With less motion on the device, no icon moves; the icons of the rows of the catalog never move; and a change of the level in Share changes the icon and the name in the header."}
+    deployments: *all
+    status: implementing
+    proof_gap: Local Chromium browser tests prove the periods, the levels, and the motion. Other browsers, durable evidence, and team-deployment runs remain unrecorded.
+    depends_on: [ADM-011, VIS-002]
+    evidence: []
+
   - id: DSP-001
     kind: behavior
     behavior: An agent registers itself with one upsert on its connection key within its own principal, listing derives whether it is connected from its claim polling, and a stale agent row is removed without touching dispatch history.

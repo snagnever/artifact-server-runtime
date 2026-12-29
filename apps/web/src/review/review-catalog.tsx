@@ -1,21 +1,22 @@
 import {Popover} from "@base-ui/react/popover";
-import {
-  Cancel01Icon, Comment01Icon, FilterIcon, Globe02Icon, PinIcon,
-  Search01Icon, SecurityLockIcon, Tick02Icon,
-} from "@hugeicons/core-free-icons";
-import {HugeiconsIcon} from "@hugeicons/react";
-import {useLayoutEffect, useRef} from "react";
+import {CheckIcon, FunnelIcon, PinIcon, SearchIcon, XIcon} from "lucide-react";
+import {Icon} from "@/components/icon";
+import {type ReactNode, useId, useLayoutEffect, useRef} from "react";
 
 import type {ArtifactDetails} from "@/api/client";
 import {currentLocale, formatNumber, plural, t} from "@/language/language";
 import {accessSettingLabel, errorText, formatTimestamp} from "@/lib/presentation";
 import {AdvancedSection} from "./advanced-section.tsx";
+import {groupByPeriod} from "./catalog-periods.ts";
+import {AccessIcon} from "./review-icons.tsx";
 import {CatalogLibraryFilters} from "./review-library.tsx";
 import type {ArtifactCatalog} from "./use-artifact-catalog.ts";
 
 export function CatalogBrowser({
-  catalog, details, onSelect, onReveal, selectedArtifactId,
+  actions, catalog, details, onSelect, onReveal, selectedArtifactId,
 }: {
+  /** The controls at the end of the last row. */
+  readonly actions: ReactNode;
   readonly catalog: ArtifactCatalog;
   readonly details: ArtifactDetails | null;
   readonly onSelect: (id: string, version: string) => void;
@@ -27,6 +28,7 @@ export function CatalogBrowser({
   const list = useRef<HTMLDivElement>(null);
   const nextFocus = useRef<number | null>(null);
   const pagination = useRef<HTMLButtonElement>(null);
+  const periodId = useId();
   useLayoutEffect(() => {
     if (list.current !== null) list.current.scrollTop = scrollTop.current;
   }, [scrollTop]);
@@ -49,12 +51,24 @@ export function CatalogBrowser({
     catalog.clearSearchAndFilters();
     searchInput.current?.focus();
   };
+  const row = ({artifact, commentCount, description, pinned}: (typeof items)[number], dated: boolean) => (
+    <CatalogRow
+      artifact={artifact}
+      commentCount={commentCount}
+      dated={dated}
+      description={description}
+      key={artifact.id}
+      onClick={() => onSelect(artifact.id, artifact.currentVersionId)}
+      pinned={pinned}
+      selected={artifact.id === selectedArtifactId}
+    />
+  );
   return (
     <>
       <div className="as-catalog__tools">
         <div className="as-search-group">
           <div className="as-search">
-            <HugeiconsIcon aria-hidden="true" icon={Search01Icon} strokeWidth={1.8} />
+            <Icon icon={SearchIcon} />
             <input
               aria-label={t("Search artifacts")}
               onChange={(event) => setQuery(event.currentTarget.value)}
@@ -74,7 +88,7 @@ export function CatalogBrowser({
                 setQuery("");
                 searchInput.current?.focus();
               }} type="button">
-                <HugeiconsIcon aria-hidden="true" icon={Cancel01Icon} strokeWidth={1.8} />
+                <Icon icon={XIcon} />
               </button>
             )}
           </div>
@@ -95,6 +109,7 @@ export function CatalogBrowser({
               <CatalogRow
                 artifact={details.artifact}
                 commentCount={null}
+                dated
                 onClick={onReveal}
                 selected
               />
@@ -115,19 +130,16 @@ export function CatalogBrowser({
               <InlineState description={t("Publish an artifact to see it here.")} title={t("No artifacts yet")} />
             )
           ) : null}
-          {items.map(({artifact, commentCount, description, pinned}) => (
-            <CatalogRow
-              artifact={artifact}
-              commentCount={commentCount}
-              description={description}
-              key={artifact.id}
-              onClick={() => onSelect(artifact.id, artifact.currentVersionId)}
-              pinned={pinned}
-              selected={artifact.id === selectedArtifactId}
-            />
-          ))}
+          {catalog.sort === "newest"
+            ? groupByPeriod(items, ({artifact}) => artifact.createdAt).map((period) => (
+              <section aria-labelledby={`${periodId}-${period.key}`} className="as-catalog-period" key={period.key}>
+                <h2 id={`${periodId}-${period.key}`}>{period.name}</h2>
+                {period.items.map((item) => row(item, false))}
+              </section>
+            ))
+            : items.map((item) => row(item, true))}
         </div>
-        <div className="as-catalog-pagination">
+        <footer className="as-catalog-pagination">
           {error === null ? null : (
             <p role="alert">
               <strong>{error.cursor === null ? t("Catalog unavailable") : t("Couldn’t load more")}</strong>
@@ -156,7 +168,8 @@ export function CatalogBrowser({
               {error === null ? t("Load more") : t("Retry")}
             </button>
           )}
-        </div>
+          {actions}
+        </footer>
       </div>
     </>
   );
@@ -199,7 +212,7 @@ function ActiveCriteria({catalog}: {readonly catalog: ArtifactCatalog}) {
             type="button"
           >
             {criterion.label}
-            <HugeiconsIcon aria-hidden="true" icon={Cancel01Icon} size={12} strokeWidth={2} />
+            <Icon icon={XIcon} size={12} />
           </button>
         );
       })}
@@ -208,16 +221,18 @@ function ActiveCriteria({catalog}: {readonly catalog: ArtifactCatalog}) {
 }
 
 function CatalogRow({
-  artifact, commentCount, description = null, pinned = false, selected, onClick,
+  artifact, commentCount, dated, description = null, pinned = false, selected, onClick,
 }: {
   readonly artifact: ArtifactDetails["artifact"];
   readonly commentCount: number | null;
+  /** Whether the row shows its date, because no period above it does. */
+  readonly dated: boolean;
   readonly description?: string | null;
   readonly onClick: () => void;
   readonly pinned?: boolean;
   readonly selected: boolean;
 }) {
-  const isPublic = artifact.accessSetting === "public_link";
+  const created = formatTimestamp(artifact.createdAt);
   const access = accessSettingLabel(artifact.accessSetting);
   const discussionLabel = commentCount === null
     ? t("Comment total unavailable")
@@ -230,31 +245,23 @@ function CatalogRow({
       data-selected={selected}
       data-result={commentCount === null ? undefined : true}
       onClick={onClick}
-      title={description === null ? artifact.name : `${artifact.name}\n${description}`}
+      title={[artifact.name, description, `${access} · ${created}`, commentCount === 0 ? null : discussionLabel].filter((line) => line !== null).join("\n")}
       type="button"
     >
-      <span className="as-artifact-card__title-row">
-        <strong>{artifact.name}</strong>
-        {pinned ? (
-          <span className="as-catalog-pin" title={t("Pinned by you")}>
-            <HugeiconsIcon aria-hidden="true" icon={PinIcon} size={14} strokeWidth={1.8} />
-          </span>
-        ) : null}
-        <span title={access}>
-          <HugeiconsIcon aria-hidden="true" icon={isPublic ? Globe02Icon : SecurityLockIcon} size={15} strokeWidth={1.8} />
+      <strong>{artifact.name}</strong>
+      {pinned ? (
+        <span className="as-catalog-pin">
+          <Icon icon={PinIcon} size={14} />
         </span>
-      </span>
-      <span className="as-artifact-card__meta">
-        <time dateTime={artifact.createdAt} title={formatTimestamp(artifact.createdAt)}>
+      ) : null}
+      {commentCount === 0 ? null : <span className="as-artifact-card__counts">{commentCount ?? "–"}</span>}
+      {/* Most artifacts are for the company, so only the other two levels have an icon. */}
+      {artifact.accessSetting === "account_required" ? null : <AccessIcon access={artifact.accessSetting} />}
+      {dated ? (
+        <time dateTime={artifact.createdAt}>
           {new Date(artifact.createdAt).toLocaleDateString(currentLocale(), {day: "numeric", month: "short"})}
         </time>
-        {commentCount === 0 ? null : (
-          <span className="as-artifact-card__counts" title={discussionLabel}>
-            <HugeiconsIcon aria-hidden="true" icon={Comment01Icon} size={14} strokeWidth={1.8} />
-            {commentCount ?? "–"}
-          </span>
-        )}
-      </span>
+      ) : null}
     </button>
   );
 }
@@ -286,7 +293,7 @@ function CatalogFilters({catalog}: {readonly catalog: ArtifactCatalog}) {
           />
         )}
       >
-        <HugeiconsIcon aria-hidden="true" icon={FilterIcon} strokeWidth={1.8} />
+        <Icon icon={FunnelIcon} />
         {activeFilterCount === 0 ? null : (
           <span aria-hidden="true" className="as-catalog-filter-trigger__count">
             {activeFilterCount}
@@ -344,7 +351,7 @@ function CatalogFilters({catalog}: {readonly catalog: ArtifactCatalog}) {
                     />
                     <span>{label}</span>
                     {commentFilter === value ? (
-                      <HugeiconsIcon aria-hidden="true" icon={Tick02Icon} strokeWidth={2} />
+                      <Icon icon={CheckIcon} />
                     ) : null}
                   </label>
                 ))}
@@ -360,7 +367,7 @@ function CatalogFilters({catalog}: {readonly catalog: ArtifactCatalog}) {
                 >
                   <span>{t("Any tag")}</span>
                   {tagFilters.length === 0 ? (
-                    <HugeiconsIcon aria-hidden="true" icon={Tick02Icon} strokeWidth={2} />
+                    <Icon icon={CheckIcon} />
                   ) : null}
                 </button>
                 {tags.length === 0 ? (
@@ -376,7 +383,7 @@ function CatalogFilters({catalog}: {readonly catalog: ArtifactCatalog}) {
                     />
                     <span>{tag}</span>
                     {tagFilters.includes(tag) ? (
-                      <HugeiconsIcon aria-hidden="true" icon={Tick02Icon} strokeWidth={2} />
+                      <Icon icon={CheckIcon} />
                     ) : null}
                   </label>
                 ))}

@@ -74,7 +74,7 @@ export function AgentReview({
       <AgentLogos />
       <p>{t("Inspect the prompt, then copy it into your agent. Nothing is sent automatically.")}</p>
       {details.artifact.accessSetting === "restricted" ? (
-        <p>{t("Restricted files require the owner’s credentials or an administrator’s direct sign-in. Service keys cannot read them.")}</p>
+        <p>{t("Private files require the owner’s credentials or an administrator’s direct sign-in. Service keys cannot read them.")}</p>
       ) : null}
       <CopyField
         action={t("Copy review prompt")}
