@@ -140,7 +140,9 @@ test.describe("Files and panels of a page", () => {
     await expect(share).toBeVisible();
     await closeShare();
     await click("Open comments");
-    // The comments give the page its frame again.
+    // The page opens the small list, which leads to the panel.
+    await expect(controls).toBeVisible();
+    await page.getByRole("button", {name: "Open the comments panel"}).click();
     await expect(controls).toHaveCount(0);
     await expect(page.getByRole("tab", {name: /Comments/u})).toHaveAttribute("aria-selected", "true");
   });
