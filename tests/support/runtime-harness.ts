@@ -1,3 +1,4 @@
+import {randomInt} from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { request } from "node:http";
 import { createServer } from "node:net";
@@ -34,8 +35,6 @@ import type {BrowserAccess} from "../../src/core/browser-access.js";
 import {defaultCompletedRequestLogSampleRate} from
   "../../src/observability/application-observability.js";
 
-const assignedAddressSchema = z.object({port: z.number().int().positive()});
-
 export interface TestInstallation {
   readonly apiToken: string;
   readonly browserBootstrapToken: string;
@@ -49,17 +48,25 @@ export interface RunningTestServer {
   stop(): Promise<void>;
 }
 
-/** Reserve one free loopback port so a caller can bind it deliberately. */
-export function reserveLoopbackPort(): Promise<number> {
-  return new Promise((resolve, reject) => {
+/**
+ * Choose one free loopback port so a caller can bind it deliberately. The port
+ * is below the range from which Linux, macOS, and Windows give a port to a
+ * server that asks for any one. Thus the servers of other tests, which run at
+ * the same time, cannot take it before the caller binds it.
+ */
+export async function reserveLoopbackPort(attempts = 20): Promise<number> {
+  const port = randomInt(20_000, 32_000);
+  if (await loopbackPortIsFree(port)) return port;
+  if (attempts <= 1) throw new Error("The test found no free loopback port.");
+  return reserveLoopbackPort(attempts - 1);
+}
+
+function loopbackPortIsFree(port: number): Promise<boolean> {
+  return new Promise((resolve) => {
     const server = createServer();
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => {
-      const address = assignedAddressSchema.parse(server.address());
-      server.close((error) => {
-        if (error === undefined) resolve(address.port);
-        else reject(error);
-      });
+    server.once("error", () => resolve(false));
+    server.listen(port, "127.0.0.1", () => {
+      server.close(() => resolve(true));
     });
   });
 }
