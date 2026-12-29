@@ -89,6 +89,8 @@ A dispatch with a `content` of the kind `page_message` is a text that a person s
 
 The kind `page_question` is a question of a page that waits for an answer. Its `note` also has the instruction for the answer. The agent answers with the MCP tool `dispatch_inbox` and the operation `answer`, and it needs the same API key as the bridge.
 
+The kind `comment_mention` is a comment that mentions the agent, such as `@claude`. The words of the `kind` and of the `displayName` of the registered agent are the names that it answers to. The claim takes a waiting mention only when no dispatch is queued. Its `threadIds` are empty, because the thread stays open, and its `note` has the complete message. `content.threadId` is the thread for an answer.
+
 ### 3. Report delivered or failed
 
 ```text

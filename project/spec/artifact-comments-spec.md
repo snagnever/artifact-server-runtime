@@ -22,7 +22,7 @@ The changes that go with this spec when it is approved:
 | `project/spec/conformance.yml` | `SCP-003` narrows to "notifications, workspace collaboration, workspace membership"; `PLN-003` drops the claim that Artifact Server stores no comment or reply; new `CMT-001…CMT-012` (section 11); `PLN-009/010` (review bridge) unchanged and remain the reference for in-page anchoring. |
 | `project/spec/artifact-server-mcp-baseline.md` | Seven new tools (section 8). |
 
-What does not change: Artifact Server adds no organization, no workspace, no notification, and no live push. Nothing in Workspaces changes.
+What does not change: Artifact Server adds no organization, no workspace, and no live push. The [mentions](#mentions) of decision 0066 are the only record that tells a person about a comment. Nothing in Workspaces changes.
 
 ## 2. Vocabulary (deliberately borrowed from Workspaces)
 
@@ -434,6 +434,64 @@ management rules. Reload and incremental polling refresh both thread summaries
 and reply bodies, so Review never shows a reply count without the corresponding
 conversation.
 
+### Mentions
+
+A person can mention agents and members in a comment or in a reply. The names of
+agents are `@claude`, `@codex`, `@opencode`, `@pi`, and `@agent`, which is each
+agent. A member has the display name as the label.
+
+**How a comment stores them.** The body stays plain text. The request that creates
+or edits a comment has a list `mentions` with the ID of each member and the name of
+each agent. The server refuses a mention when the body does not contain its label
+after an at sign, so that the readers see who the comment calls. A comment has at
+most 20 mentions.
+
+**Who can mention.** Each person who can comment can mention a member. Only a person
+who signed in can mention an agent. A key cannot, because two agents could then
+answer each other without an end.
+
+**Who can be mentioned.** Another active member who can open the artifact now: a
+member who can enter the project, and who can read a restricted artifact. The search
+gives the name and the email, as the search for people in a closed project does,
+because two members can have the same name.
+
+**What an agent gets.** A mention waits until an agent that answers to its name asks
+for work with `dispatch_inbox` or with the claim of a bridge. The words of the kind
+and of the display name of an agent are its names, and each agent answers to
+`@agent`. The first agent gets the comment as a dispatch of the kind
+`comment_mention`, with the artifact, the version, the selected passage, the thread,
+and the text. An agent with a key of a person gets only the mentions that this
+person wrote. An agent with a service key gets the mentions of each person. An agent
+that cannot read the artifact gets nothing.
+
+The thread stays open, and other people can continue in it. If the agent stops
+before its report, the mention waits again. After 7 days without an agent, and while
+the thread is resolved, no agent gets it. Work that a person sent to one agent comes
+first.
+
+**What a member gets.** A list of the newest 50 comments that mention the member,
+with the number of unread ones. The list shows only artifacts that the member can
+open now. The server sends no email. The author does not see whether the member read
+the comment. A key of the member reads an empty list and marks nothing as read.
+
+**What Review shows.** An at sign in the comment field opens a list of agents and
+members. The arrow keys select, and Enter or Tab writes the name. A complete name
+that the person writes without the list is also a mention. When two members have that
+name, only a selection in the list mentions one of them. Below the field, Review
+names who the comment mentions, and it says when no connected agent answers to a
+name. A stored comment marks its mentions and shows what happened to each agent:
+waiting, getting the comment, got it, failed, or no agent in 7 days.
+
+A comment that a page proposes mentions nobody, because the page wrote the text. The
+browser tools for agents (WebMCP) also mention nobody.
+
+| Route | Use |
+| --- | --- |
+| `GET /api/v1/artifacts/{id}/comment-mentions` | The mentions in the comments of an artifact, with the state of each agent |
+| `POST /api/v1/artifacts/{id}/comment-mentions/find` | Find agents and members for a text |
+| `GET /api/v1/mentions` | The comments that mention the caller |
+| `POST /api/v1/mentions/read` | Mark one of them, or all of them, as read |
+
 ### Dispatch-bound comment deletion
 
 A dispatch package is an immutable delivery and audit record. A comment thread
@@ -474,7 +532,7 @@ app shell (strict CSP, unchanged)
 
 ## 10. What is out, and how it is sliced
 
-Not in this spec at all: reactions, edit history, `@mentions`, notifications, email, Slack, live push or WebSockets, nested threads, per-artifact permissions, agent auto-replies, activation of threads for agents.
+Not in this spec at all: reactions, edit history, notifications outside the application, email, Slack, live push or WebSockets, nested threads, per-artifact permissions, agent auto-replies, activation of threads for agents.
 
 Slicing is decided iteratively by the implementer, each slice verifiable end to end and green under `pnpm verify:iteration` before the next starts. The natural order, subject to change as the work reveals more:
 
