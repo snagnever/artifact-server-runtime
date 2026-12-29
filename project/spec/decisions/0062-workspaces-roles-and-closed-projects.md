@@ -15,8 +15,9 @@ The contract is in the [workspace spec](../workspace-spec.md).
 1. The product has four levels: **User > Workspace > Project > Artifact**.
 2. A workspace is the customer: a company, a team, or one person. It is one installation of
    today, with a name and an address. It is not a new level inside an installation.
-3. A project is an area of the workspace, such as Marketing or Finance. It is **open** or
-   **closed**. A closed project has a list of people.
+3. A project is a group of artifacts for one purpose. It can be a work with an end, such as
+   Review of the contract, or an area, such as Marketing. It is **open** or **closed**. A
+   closed project has a list of people.
 4. A person has one role in each workspace: **Owner**, **Admin**, or **Member**. There is no
    role in a project.
 5. An artifact has three levels: **Only me**, **Project**, and **Public**.
@@ -65,8 +66,8 @@ checked four rules to know who sees an artifact. Now there are three: the role, 
 and the level of the artifact.
 
 Decision 0035 rejected a member list for each project. It answered a request about one page,
-and a list for each project was too much for that. A workspace with areas has a different
-need: many artifacts share the same readers. `restricted` stays for one artifact.
+and a list for each project was too much for that. A workspace with many projects has a different
+need: many artifacts of one work or one area share the same readers. `restricted` stays for one artifact.
 
 ### The same gate
 
@@ -111,6 +112,20 @@ Member, and never Owner.
 A project is already the group. A folder adds a fifth level with no access rule. The data of
 the folders stays in the database, so a later version can show them again.
 
+### One kind of project
+
+A work with an end and an area with no end use the same project. The product does not ask a
+person to select a type. A person archives a project when the work ends, and its artifacts stay
+readable. A workspace can thus have many projects, so the list shows the active projects and
+has a search.
+
+### Room for another topology
+
+The four levels are the minimum, and the product can add a level when customers need it. An
+example is an area that groups projects. Such a level must be optional: a project without it
+continues to work, and the IDs and the links of projects and artifacts do not change. It needs
+its own decision.
+
 ### Only Postgres for many workspaces
 
 Most tables of SQLite and D1 have no `installation_id`. They keep one workspace for each
@@ -130,7 +145,8 @@ database. Roles and closed projects work on each database.
 
 - A role that only reads, a guest from outside, and groups of people.
 - Automatic admission by the domain of an email address in the hosted service.
-- An organization with many workspaces.
+- Another topology, such as an area that groups projects, or an organization with many
+  workspaces. See [Room for another topology](#room-for-another-topology).
 - Quotas, request limits, abuse reports, deletion of all data, and billing. HOST-001 and
   HOST-002 keep their status until their own pull requests.
 
@@ -148,5 +164,6 @@ answer in one line what a person can do.
 
 ### The name Space for a project
 
-It describes an area such as Marketing better. In Portuguese, it is too near to workspace. The
-application, the agent tools, and the CLI already use project.
+It describes an area such as Marketing, but not a work such as Review of the contract. Project
+describes the two. In Portuguese, the word is also too near to workspace. The application, the
+agent tools, and the CLI already use project.

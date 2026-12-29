@@ -271,7 +271,7 @@ requirements:
     owner: web-application
     source: {file: workspace-spec.md, anchor: who-changes-a-project}
     acceptance:
-      behavior: {id: PRJ-009-B, description: "A member creates a closed project, adds another member, and that member sees the project and its artifacts; the settings show the list of people and say that admins and owners also enter; before a project closes, the interface shows the number of its public links; the audit record names each change and its author."}
+      behavior: {id: PRJ-009-B, description: "A member creates a closed project, adds another member, and that member sees the project and its artifacts; the list shows the active projects, marks the closed ones, and finds a project by a part of its name; the settings show the list of people and say that admins and owners also enter; before a project closes, the interface shows the number of its public links; the audit record names each change and its author."}
       failure: {id: PRJ-009-F, description: "A person who did not create the project cannot open, close, or archive it or remove another person; the default project cannot close; a person outside the workspace, a deactivated member, and a service principal cannot be added; a creator who left the list has no right on the project; a refused change keeps the entered values."}
     deployments: *all
     status: specified

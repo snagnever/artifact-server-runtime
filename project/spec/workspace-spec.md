@@ -17,7 +17,7 @@ A standalone installation has the same roles and projects. It has one workspace,
 | Account | The login of one person in the hosted service | Does not exist |
 | Workspace | The customer: a company, a team, or one person | Installation |
 | Member | The relation between a person and a workspace, with one role | Installation member |
-| Project | An area of a workspace | Project |
+| Project | A group of artifacts for one purpose: a work with an end, such as Review of the contract, or an area, such as Marketing | Project |
 | Person in a project | A member that the list of a closed project names | Does not exist |
 
 The code keeps the name `installation` for the boundary of the data. The interface shows **Workspace**.
@@ -93,7 +93,8 @@ A project is `open` or `closed`. A new project is `open` unless its creator sele
 
 ## Interface
 
-- The list of projects shows a mark on a closed project.
+- The list of projects shows the active projects and a mark on a closed project. It has a search by name. Archived projects are in a separate list.
+- A project has no type. The interface does not ask if it is a work or an area.
 - The settings of a project have the access and the list of people. They say that admins and owners also enter.
 - **New project** is visible only to a person whom the server lets create one.
 - Review shows no folders. The server keeps the folders and their artifacts. The pull request of this change revises `AGT-006` and the folder tools.
