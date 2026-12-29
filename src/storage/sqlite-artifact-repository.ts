@@ -121,7 +121,9 @@ import type {
   UpdateCommentThread,
   PublicationSource,
   ProjectRepository,
+  CreateProject,
   RenameProject,
+  RestrictedArtifactScope,
   RestoreArtifactVersion,
   SetProjectArchive,
   SourceBindingRepository,
@@ -162,7 +164,15 @@ import {
   createSqlitePageQuestionRepository,
   pageQuestionTableStatements,
 } from "./page-question-statements.js";
-import type {SqliteBatch} from "./sqlite-statement.js";
+import type {SqliteBatch, SqliteStatement} from "./sqlite-statement.js";
+import {projectAccessStatement, projectPeopleTableStatements} from "./project-access-schema.js";
+import {
+  closedProjectGitHistoryStatements,
+  createProjectAccessRepository,
+  newProjectAccessStatements,
+  projectAccessSchema,
+} from "./project-access-statements.js";
+import type {ProjectAccessRepository} from "../core/project-access.js";
 import {actionByPageSql, publishedByPageStatement} from "./page-publication-schema.js";
 import {artifactTemplateTableStatements} from "./artifact-template-schema.js";
 import {openUnchosenArtifactsInInteractStatement} from "./review-mode-default.js";
@@ -218,6 +228,9 @@ import {
 } from "../git-history/git-history-mirror.js";
 import {
   accessSettingSql,
+  enterableProject,
+  inEnterableProject,
+  inOpenProject,
   pinnedFilterParameters,
   restrictedScopeParameters,
   storedAccessSetting,
@@ -388,6 +401,7 @@ const versionContentRowSchema = z.object({
   mediaType: z.string(),
   ownerPrincipalId: z.string().nullable(),
   path: z.string(),
+  projectAccess: projectAccessSchema,
   projectId: z.string(),
   sha256: z.string(),
   size: z.number().int().nonnegative(),
@@ -440,6 +454,7 @@ const stagedUploadCommitRowSchema = z.object({
   status: uploadStatusSchema,
 });
 const projectRowSchema = z.object({
+  access: projectAccessSchema,
   archivedAt: z.string().nullable(),
   createdAt: z.string(),
   creatorPrincipalId: z.string().nullable(),
@@ -657,13 +672,10 @@ export class SqliteArtifactRepository implements
   readonly #database: DatabaseSync;
   readonly #installationId: string;
   readonly #batch: SqliteBatch = async (statements) =>
-    this.#transaction(() =>
-      statements.map(({sql, values}) =>
-        this.#database.prepare(sql).all(...values)
-      )
-    );
+    this.#transaction(() => this.#runStatements(statements));
   readonly commentWatches = createSqliteCommentWatchRepository(this.#batch);
   readonly pageQuestions = createSqlitePageQuestionRepository(this.#batch);
+  readonly projectAccess: ProjectAccessRepository;
 
   constructor(databasePath: string, installationId = "local") {
     this.#installationId = installationId;
@@ -676,23 +688,38 @@ export class SqliteArtifactRepository implements
     this.#database.exec("PRAGMA journal_mode = WAL;");
     this.#database.exec("PRAGMA synchronous = FULL;");
     this.#migrate(installationId);
+    this.projectAccess = createProjectAccessRepository(this.#batch, installationId);
   }
 
-  createProject(command: ProjectRecord): Promise<ProjectRecord> {
+  #runStatements(statements: readonly SqliteStatement[]) {
+    return statements.map(({sql, values}) =>
+      this.#database.prepare(sql).all(...values)
+    );
+  }
+
+  createProject(command: CreateProject): Promise<ProjectRecord> {
     return Promise.resolve().then(() => {
       try {
-        this.#database.prepare(`
-          INSERT INTO projects (
-            id, installation_id, name, created_at, creator_principal_id, archived_at
-          ) VALUES (?, ?, ?, ?, ?, ?)
-        `).run(
-          command.id,
-          this.#installationId,
-          command.name,
-          command.createdAt,
-          command.creatorPrincipalId,
-          command.archivedAt,
-        );
+        this.#transaction(() => {
+          this.#database.prepare(`
+            INSERT INTO projects (
+              id, installation_id, name, created_at, creator_principal_id,
+              archived_at, access
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)
+          `).run(
+            command.id,
+            this.#installationId,
+            command.name,
+            command.createdAt,
+            command.creatorPrincipalId,
+            command.archivedAt,
+            command.access,
+          );
+          this.#runStatements(newProjectAccessStatements({
+            ...command,
+            installationId: this.#installationId,
+          }));
+        });
       } catch (cause) {
         if (isSqliteConstraint(cause)) {
           throw new ProjectConflict({message: "The project identity is already in use."});
@@ -707,15 +734,16 @@ export class SqliteArtifactRepository implements
     return Promise.resolve().then(() => this.#readProjectOrNull(projectId));
   }
 
-  listProjects(): Promise<readonly ProjectRecord[]> {
+  listProjects(scope: RestrictedArtifactScope): Promise<readonly ProjectRecord[]> {
     return Promise.resolve().then(() => projectRowSchema.array().parse(
       this.#database.prepare(`
-        SELECT id, installation_id AS installationId, name,
+        SELECT id, installation_id AS installationId, name, access,
           created_at AS createdAt,
           creator_principal_id AS creatorPrincipalId, archived_at AS archivedAt
         FROM projects
+        WHERE ${enterableProject("projects")}
         ORDER BY created_at, id
-      `).all(),
+      `).all(...restrictedScopeParameters(scope)),
     ));
   }
 
@@ -807,6 +835,7 @@ export class SqliteArtifactRepository implements
             AND artifact.project_id = ?
             AND artifact.deleted_at IS NULL
             AND artifact.restricted = 0
+            AND ${inOpenProject("artifact")}
         ), version_totals AS (
           SELECT active.id,
             COALESCE(SUM(entry.size), 0) AS totalBytes,
@@ -820,7 +849,8 @@ export class SqliteArtifactRepository implements
         SELECT
           (SELECT COUNT(*) FROM artifacts
             WHERE project_id = ? AND deleted_at IS NULL
-              AND restricted = 0) AS repositories,
+              AND restricted = 0
+              AND ${inOpenProject("artifacts")}) AS repositories,
           (SELECT COUNT(*) FROM active_versions) AS versions,
           COALESCE(SUM(CASE
             WHEN eligibleBytes > ? THEN ? ELSE eligibleBytes
@@ -943,6 +973,7 @@ export class SqliteArtifactRepository implements
           AND lease_expires_at <= ?
       `).run(now, now, this.#installationId, now);
       this.#withholdRestrictedMirrorJobs(now);
+      this.#runStatements(closedProjectGitHistoryStatements(this.#installationId, now));
       const row = this.#database.prepare(`
         SELECT job.id, job.project_id AS projectId,
           job.artifact_id AS artifactId, job.version_id AS versionId,
@@ -1113,7 +1144,7 @@ export class SqliteArtifactRepository implements
               ON job.installation_id = ? AND job.id = ?
             WHERE artifact.project_id = ? AND artifact.id = ?
               AND artifact.deleted_at IS NULL AND artifact.restricted = 0
-              AND job.state = 'claimed'
+              AND ${inOpenProject("artifact")} AND job.state = 'claimed'
           ) AS eligible
         `).get(
           this.#installationId,
@@ -2402,6 +2433,7 @@ export class SqliteArtifactRepository implements
             artifact.deleted_at AS artifactDeletedAt,
             project.installation_id AS installationId,
             project.name AS projectName,
+            project.access AS projectAccess,
             project.created_at AS projectCreatedAt,
             project.creator_principal_id AS projectCreatorPrincipalId,
             project.archived_at AS projectArchivedAt,
@@ -2590,6 +2622,7 @@ export class SqliteArtifactRepository implements
             a.id AS artifactId,
             a.owner_principal_id AS ownerPrincipalId,
             a.project_id AS projectId,
+            project.access AS projectAccess,
             v.content_token AS contentToken,
             v.id AS versionId,
             e.path AS path,
@@ -2600,6 +2633,7 @@ export class SqliteArtifactRepository implements
             , CASE WHEN v.id = a.current_version_id THEN 1 ELSE 0 END AS isCurrent
           FROM versions v
           JOIN artifacts a ON a.id = v.artifact_id
+          JOIN projects project ON project.id = a.project_id
           JOIN manifest_entries e ON e.version_id = v.id
           WHERE v.content_token = ?
             AND e.path = CASE
@@ -2637,6 +2671,7 @@ export class SqliteArtifactRepository implements
         entry,
         isCurrent: parsed.isCurrent,
         ownerPrincipalId: parsed.ownerPrincipalId,
+        projectAccess: parsed.projectAccess,
         projectId: parsed.projectId,
         versionId: parsed.versionId,
       };
@@ -4555,12 +4590,13 @@ export class SqliteArtifactRepository implements
     agentId: string,
     now: string,
     bumpHeartbeat: boolean,
+    scope: RestrictedArtifactScope,
   ): Promise<AgentDispatchRecord | null> {
     return Promise.resolve().then(() => {
       // A re-check inside one held poll is a pure read while nothing is
       // claimable: the request's first attempt already stamped the heartbeat,
       // so an empty mailbox must not open a write transaction every second.
-      if (!bumpHeartbeat && !this.#claimAttemptHasWork(agentId, now)) {
+      if (!bumpHeartbeat && !this.#claimAttemptHasWork(agentId, now, scope)) {
         return null;
       }
       return this.#transaction(() => {
@@ -4592,10 +4628,11 @@ export class SqliteArtifactRepository implements
             `SELECT id AS id, installation_id AS installationId
              FROM agent_dispatches
              WHERE agent_id = ? AND state = 'queued'
+               AND ${inEnterableProject("agent_dispatches")}
              ORDER BY created_at ASC, id ASC
              LIMIT 1`,
           )
-          .get(agentId);
+          .get(agentId, ...restrictedScopeParameters(scope));
         const oldest = z.object({id: z.string(), installationId: z.string()})
           .nullable().parse(candidate ?? null);
         if (oldest === null) return null;
@@ -4625,7 +4662,11 @@ export class SqliteArtifactRepository implements
    * the sweep before the FIFO, an unexpired active claim blocks the poll
    * outright, and otherwise only a queued dispatch is worth a transaction.
    */
-  #claimAttemptHasWork(agentId: string, now: string): boolean {
+  #claimAttemptHasWork(
+    agentId: string,
+    now: string,
+    scope: RestrictedArtifactScope,
+  ): boolean {
     const expired = this.#database
       .prepare(
         `SELECT id AS id FROM agent_dispatches
@@ -4644,9 +4685,11 @@ export class SqliteArtifactRepository implements
     const queued = this.#database
       .prepare(
         `SELECT id AS id FROM agent_dispatches
-         WHERE agent_id = ? AND state = 'queued' LIMIT 1`,
+         WHERE agent_id = ? AND state = 'queued'
+           AND ${inEnterableProject("agent_dispatches")}
+         LIMIT 1`,
       )
-      .get(agentId);
+      .get(agentId, ...restrictedScopeParameters(scope));
     return queued !== undefined;
   }
 
@@ -5518,6 +5561,7 @@ export class SqliteArtifactRepository implements
     this.#addPageIconIfMissing();
     this.#addChosenIconIfMissing();
     this.#addProjectCreatorIfMissing();
+    this.#addProjectAccessIfMissing();
     this.#database.exec(artifactTemplateTableStatements.join(";\n"));
     this.#database.exec(commentWatchTableStatements.join(";\n"));
     this.#database.exec(pageReportTableStatements.join(";\n"));
@@ -6256,6 +6300,14 @@ export class SqliteArtifactRepository implements
     this.#database.exec(projectCreatorStatement);
   }
 
+  /** An older project is open. */
+  #addProjectAccessIfMissing(): void {
+    if (!this.#tableColumns("projects").includes("access")) {
+      this.#database.exec(projectAccessStatement);
+    }
+    this.#database.exec(projectPeopleTableStatements.join(";\n"));
+  }
+
   #addPageDescriptionIfMissing(): void {
     if (this.#tableColumns("versions").includes("search_description")) return;
     this.#transaction(() => {
@@ -6477,7 +6529,7 @@ export class SqliteArtifactRepository implements
 
   #readProjectOrNull(projectId: string): ProjectRecord | null {
     const row = this.#database.prepare(`
-      SELECT id, installation_id AS installationId, name,
+      SELECT id, installation_id AS installationId, name, access,
         created_at AS createdAt,
         creator_principal_id AS creatorPrincipalId, archived_at AS archivedAt
       FROM projects

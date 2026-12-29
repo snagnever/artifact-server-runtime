@@ -20,7 +20,8 @@ COPY deploy/cloudflare/patches/ ./deploy/cloudflare/patches/
 # cache mount whose id does not have their own prefix.
 RUN pnpm install --frozen-lockfile --ignore-scripts
 
-COPY tsconfig.json tsconfig.build.json ./
+# The web build puts the license texts on the screen Help > Open source licenses.
+COPY tsconfig.json tsconfig.build.json LICENSE-MIT LICENSE-APACHE ./
 COPY apps/web ./apps/web
 COPY src ./src
 COPY scripts/local-package-metadata.mjs ./scripts/local-package-metadata.mjs

@@ -7,6 +7,7 @@ import {
   routingModes,
   type ArtifactRecord,
 } from "../core/model.js";
+import {projectAccessSchema} from "./project-access-statements.js";
 
 /** Validates the joined row shape used by public-link inventory queries. */
 export const publicLinkInventoryRowSchema = z.object({
@@ -25,6 +26,7 @@ export const publicLinkInventoryRowSchema = z.object({
   installationId: z.string(),
   manifestDigest: z.string(),
   ownerPrincipalId: z.string().nullable(),
+  projectAccess: projectAccessSchema,
   projectArchivedAt: z.string().nullable(),
   projectCreatedAt: z.string(),
   projectCreatorPrincipalId: z.string().nullable(),
@@ -67,6 +69,7 @@ export function publicLinkPageFromRows(
         routingMode: row.routingMode,
       },
       project: {
+        access: row.projectAccess,
         archivedAt: row.projectArchivedAt,
         createdAt: row.projectCreatedAt,
         creatorPrincipalId: row.projectCreatorPrincipalId,

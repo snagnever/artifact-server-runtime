@@ -1,8 +1,12 @@
 import {z} from "zod";
 
 import type {DesignSystemRepository} from "../core/design-system.js";
-import {restrictedScopeParameters} from "./restricted-access-storage.js";
-import {readableArtifact, type SqliteBatch, statement} from "./sqlite-statement.js";
+import {
+  readableArtifact,
+  readableArtifactParameters,
+  type SqliteBatch,
+  statement,
+} from "./sqlite-statement.js";
 
 /** One listed design system of every database. */
 export const designSystemRowSchema = z.object({
@@ -33,7 +37,7 @@ export function createSqliteDesignSystemRepository(
          WHERE project.archived_at IS NULL AND ${readableArtifact}
          ORDER BY project.name, project.id
          LIMIT ?`,
-        ...restrictedScopeParameters(restrictedScope),
+        ...readableArtifactParameters(restrictedScope),
         limit,
       )]);
       return designSystemRowSchema.array().parse(rows);

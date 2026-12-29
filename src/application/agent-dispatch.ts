@@ -54,6 +54,7 @@ import type {
   MarkDispatchFailed,
   RecordAgentActivity,
   RegisterAgent,
+  RestrictedArtifactScope,
 } from "../core/ports.js";
 import {
   agentActivityBeaconTtlMilliseconds,
@@ -85,6 +86,7 @@ export interface AgentDispatchPersistence {
     agentId: string,
     now: string,
     bumpHeartbeat: boolean,
+    scope: RestrictedArtifactScope,
   ) => Effect.Effect<AgentDispatchRecord | null, AgentDispatchRepositoryFailure>;
   readonly createDispatch: (
     command: CreateAgentDispatch,
@@ -415,6 +417,38 @@ function makeAgentDispatchService(
     },
   );
 
+  /** A message to an agent that cannot enter the project never arrives. */
+  const requireAgentInProject = Effect.fnUntraced(
+    function*(agent: RegisteredAgentRecord, projectId: string): Effect.fn.Return<
+      void,
+      AgentDispatchRepositoryFailure
+    > {
+      if (yield* visibility.mayKeyEnterProject(agent, projectId)) return;
+      yield* Effect.fail(new InvalidDispatch({
+        message: "This agent cannot enter the project, because the project is closed.",
+      }));
+    },
+  );
+
+  /** The dispatch of a closed project that an agent cannot enter is unknown. */
+  const requireDispatchInProject = Effect.fnUntraced(
+    function*(principal: Principal, dispatchId: string): Effect.fn.Return<
+      void,
+      AgentDispatchRepositoryFailure
+    > {
+      const dispatch = yield* dependencies.repository.findDispatch(
+        dependencies.installationId,
+        dispatchId,
+        yield* now(),
+      );
+      if (
+        dispatch !== null &&
+        (yield* visibility.mayEnterProject(principal, dispatch.projectId))
+      ) return;
+      yield* Effect.fail(unknownDispatch());
+    },
+  );
+
   /** The claim and report surfaces act only for the registering principal. */
   const requireOwnedAgent = Effect.fn("AgentDispatchService.requireOwnedAgent")(
     function*(agentId: string, principal: Principal): Effect.fn.Return<
@@ -494,9 +528,7 @@ function makeAgentDispatchService(
       readTime,
     );
     if (dispatch !== null && dispatch.projectId === projectId) return dispatch;
-    return yield* new AgentDispatchNotFound({
-      message: "The dispatch does not exist.",
-    });
+    return yield* unknownDispatch();
   });
 
   const registerAgent = Effect.fn("AgentDispatchService.registerAgent")(
@@ -607,6 +639,7 @@ function makeAgentDispatchService(
       const note = yield* requireNote(command.note);
       const idempotencyKey = yield* parseIdempotencyKey(command.idempotencyKey);
       const agent = yield* requireUsableAgent(command.agentId, command.principal);
+      yield* requireAgentInProject(agent, project.id);
       return yield* dependencies.repository.createDispatch({
         agentDisplayName: agent.displayName,
         agentId: agent.id,
@@ -630,6 +663,7 @@ function makeAgentDispatchService(
       yield* authorization.requireDispatchSend(command.principal);
       const idempotencyKey = yield* parseIdempotencyKey(command.idempotencyKey);
       const agent = yield* requireUsableAgent(command.agentId, command.principal);
+      yield* requireAgentInProject(agent, command.projectId);
       return yield* dependencies.repository.createDispatch({
         agentDisplayName: agent.displayName,
         agentId: agent.id,
@@ -664,9 +698,7 @@ function makeAgentDispatchService(
       dispatch.agentId,
     );
     if (agent?.principalId === principal.id) return dispatch;
-    return yield* new AgentDispatchNotFound({
-      message: "The dispatch does not exist.",
-    });
+    return yield* unknownDispatch();
   });
 
   const claimDispatch = Effect.fn("AgentDispatchService.claimDispatch")(
@@ -677,6 +709,7 @@ function makeAgentDispatchService(
         agent.id,
         yield* now(),
         command.bumpHeartbeat,
+        visibility.listingScope(command.principal),
       );
     },
   );
@@ -685,6 +718,7 @@ function makeAgentDispatchService(
     function*(command: ReportDeliveredCommand) {
       yield* authorization.requireAgentConnection(command.principal);
       const agent = yield* requireOwnedAgent(command.agentId, command.principal);
+      yield* requireDispatchInProject(command.principal, command.dispatchId);
       return yield* dependencies.repository.markDelivered({
         agentId: agent.id,
         deliveredAt: yield* now(),
@@ -703,6 +737,7 @@ function makeAgentDispatchService(
         "failure reason",
         maximumDispatchFailureReasonCharacters,
       );
+      yield* requireDispatchInProject(command.principal, command.dispatchId);
       return yield* dependencies.repository.markFailed({
         agentId: agent.id,
         dispatchId: command.dispatchId,
@@ -794,10 +829,11 @@ function makeAgentDispatchService(
           dependencies.installationId,
           dispatch.agentId,
         );
-      if (dispatch !== null && agent?.principalId === principal.id) return dispatch;
-      return yield* new AgentDispatchNotFound({
-        message: "The dispatch does not exist.",
-      });
+      if (
+        dispatch !== null && agent?.principalId === principal.id &&
+        (yield* visibility.mayEnterProject(principal, dispatch.projectId))
+      ) return dispatch;
+      return yield* unknownDispatch();
     },
   );
 
@@ -816,6 +852,10 @@ function makeAgentDispatchService(
     reportFailed,
     sendPageMessage,
   });
+}
+
+function unknownDispatch(): AgentDispatchNotFound {
+  return new AgentDispatchNotFound({message: "The dispatch does not exist."});
 }
 
 function unknownAgent(): AgentNotFound {

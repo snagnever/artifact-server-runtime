@@ -7,9 +7,9 @@ import {
   templateOriginRowSchema,
   templateRowSchema,
 } from "./artifact-template-row.js";
-import {restrictedScopeParameters} from "./restricted-access-storage.js";
 import {
   readableArtifact,
+  readableArtifactParameters,
   type SqliteBatch,
   type SqliteStatement,
   statement,
@@ -80,7 +80,7 @@ export function createSqliteArtifactTemplateRepository(
          WHERE artifact.project_id = ? AND ${readableArtifact}
          ORDER BY artifact.search_name, artifact.id`,
         projectId,
-        ...restrictedScopeParameters(restrictedScope),
+        ...readableArtifactParameters(restrictedScope),
       )]);
       return listedTemplateRowSchema.array().parse(rows);
     },

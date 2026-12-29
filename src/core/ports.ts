@@ -2,6 +2,7 @@ import type {ArtifactIcon} from "./artifact-icon.js";
 import type {ArtifactPicture} from "./drawn-icon.js";
 import type {PrincipalKind} from "./identity.js";
 import type {PageQuestionRepository} from "./page-questions.js";
+import type {ProjectAccessRepository} from "./project-access.js";
 import type {PageEvent, PresenceEntry, StoredPageEvent} from "./page-presence.js";
 import type {StoredUploadedFile, UploadedFilePosition} from "./uploaded-files.js";
 import type {TemplateSource} from "./artifact-template.js";
@@ -299,7 +300,11 @@ export interface DeleteArtifact {
   readonly projectId: string;
 }
 
-/** Restricted artifacts one reader may list: every one, those it owns, or none. */
+/**
+ * What one reader may list besides open artifacts in open projects: every
+ * restricted artifact and closed project, those that the reader owns or that
+ * name the reader, or none.
+ */
 export type RestrictedArtifactScope =
   | {readonly kind: "all"}
   | {readonly kind: "none"}
@@ -317,7 +322,10 @@ export interface ListArtifacts {
   readonly projectId: string;
   /** The person whose pins count. */
   readonly readerPrincipalId: string;
-  /** Which restricted artifacts the reader may see; others are filtered out. */
+  /**
+   * Which restricted artifacts the reader may see; others are filtered out.
+   * The caller checks before that the reader enters the project.
+   */
   readonly restrictedScope: RestrictedArtifactScope;
   /** Normalized name-substring or exact-tag search, when supplied. */
   readonly search?: string | null;
@@ -669,6 +677,8 @@ export interface AgentDispatchRepository {
     agentId: string,
     now: string,
     bumpHeartbeat: boolean,
+    /** The projects that the holder of the mailbox enters. */
+    scope: RestrictedArtifactScope,
   ): Promise<AgentDispatchRecord | null>;
   createDispatch(command: CreateAgentDispatch): Promise<AgentDispatchCreation>;
   disconnectAgent(installationId: string, agentId: string): Promise<void>;
@@ -736,7 +746,9 @@ export interface CreateStagedUpload {
 }
 
 /** Values persisted when creating one project. */
-export type CreateProject = ProjectRecord;
+export interface CreateProject extends ProjectRecord {
+  readonly authorizedByPrincipalId: string | null;
+}
 
 /** Values used to change one project's label. */
 export interface RenameProject {
@@ -752,9 +764,11 @@ export interface SetProjectArchive {
 
 /** Persistent project operations required by the project application service. */
 export interface ProjectRepository {
+  readonly projectAccess: ProjectAccessRepository;
   createProject(command: CreateProject): Promise<ProjectRecord>;
   findProject(projectId: string): Promise<ProjectRecord | null>;
-  listProjects(): Promise<readonly ProjectRecord[]>;
+  /** List the projects that the reader enters. */
+  listProjects(scope: RestrictedArtifactScope): Promise<readonly ProjectRecord[]>;
   renameProject(command: RenameProject): Promise<ProjectRecord>;
   setProjectArchive(command: SetProjectArchive): Promise<ProjectRecord>;
 }

@@ -91,7 +91,7 @@ export function definePageMessageContract({name, openStorage}: {
       });
       await expect(send("Another text", "dsp_third"))
         .rejects.toMatchObject({_tag: "IdempotencyConflict"});
-      expect(await repository.claimNextDispatch(agentId, at(2), true))
+      expect(await repository.claimNextDispatch(agentId, at(2), true, {kind: "all"}))
         .toMatchObject({content: contentWith(text), id: "dsp_message", state: "claimed"});
       expect(await repository.markDelivered({...report, agentId, deliveredAt: at(3)}))
         .toMatchObject({addressedAt: at(3), deliveredAt: at(3), state: "addressed"});
@@ -103,7 +103,7 @@ export function definePageMessageContract({name, openStorage}: {
     test("RTM-020: a failed message returns no thread, and the deletion of the artifact deletes every message", async () => {
       const {repository} = connection;
       await send("Do this");
-      await repository.claimNextDispatch(agentId, at(2), true);
+      await repository.claimNextDispatch(agentId, at(2), true, {kind: "all"});
       expect(await repository.markFailed({
         ...report,
         agentId,

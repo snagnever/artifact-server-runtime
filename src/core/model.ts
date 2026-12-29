@@ -78,8 +78,18 @@ export const defaultProjectId = "prj_default";
 /** Initial label used for the project created with every installation. */
 export const defaultProjectName = "Default";
 
+/** Who enters a project: each member, or only the people in its list. */
+export const projectAccessModes = {
+  closed: "closed",
+  open: "open",
+} as const;
+
+export type ProjectAccess =
+  (typeof projectAccessModes)[keyof typeof projectAccessModes];
+
 /** One project inside an Artifact Server installation. */
 export interface ProjectRecord {
+  readonly access: ProjectAccess;
   readonly archivedAt: string | null;
   readonly createdAt: string;
   /** The principal that created the project, or null for an older or built-in project. */
@@ -248,6 +258,8 @@ export interface VersionContent {
   readonly isCurrent: boolean;
   /** The artifact's owner, so a restricted read can be checked per request. */
   readonly ownerPrincipalId: string | null;
+  /** The access of its project, so a read from an open project needs no list. */
+  readonly projectAccess: ProjectAccess;
   readonly projectId: string;
   readonly versionId: string;
 }

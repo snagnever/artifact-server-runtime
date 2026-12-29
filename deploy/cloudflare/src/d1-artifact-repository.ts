@@ -36,6 +36,9 @@ import {normalizeArtifactSearchText} from
   "../../../src/application/artifact-tags.js";
 import {
   accessSettingSql,
+  enterableProject,
+  inEnterableProject,
+  inOpenProject,
   pinnedFilterParameters,
   restrictedScopeParameters,
   storedAccessSetting,
@@ -125,6 +128,7 @@ import type {
   RegisterAgent,
   RenameProject,
   RestoreArtifactVersion,
+  RestrictedArtifactScope,
   SetProjectArchive,
   StagedUploadRepository,
   UpdateCommentReply,
@@ -158,7 +162,16 @@ import {
 } from "../../../src/storage/agent-dispatch-content.js";
 import {createSqlitePageQuestionRepository} from
   "../../../src/storage/page-question-statements.js";
-import type {SqliteBatch} from "../../../src/storage/sqlite-statement.js";
+import {
+  type SqliteBatch,
+  statement,
+} from "../../../src/storage/sqlite-statement.js";
+import {
+  closedProjectGitHistoryStatements,
+  createProjectAccessRepository,
+  newProjectAccessStatements,
+  projectAccessSchema,
+} from "../../../src/storage/project-access-statements.js";
 import {templateCommitStatements} from
   "../../../src/storage/artifact-template-statements.js";
 import {
@@ -218,6 +231,7 @@ const stagedUploadGrantRowSchema = z.object({
   projectId: z.string(),
 });
 const projectRowSchema = z.object({
+  access: projectAccessSchema,
   archivedAt: z.string().nullable(),
   createdAt: z.string(),
   creatorPrincipalId: z.string().nullable(),
@@ -571,6 +585,7 @@ const versionContentRowSchema = z.object({
   mediaType: z.string(),
   ownerPrincipalId: z.string().nullable(),
   path: z.string(),
+  projectAccess: projectAccessSchema,
   projectId: z.string(),
   sha256: z.string(),
   size: z.number().int().nonnegative(),
@@ -736,7 +751,7 @@ export function createD1ArtifactRepository(
 ): D1ArtifactRepository {
   const readProjectOrNull = async (projectId: string): Promise<ProjectRecord | null> => {
     const row = await database.prepare(`
-      SELECT id, installation_id AS installationId, name,
+      SELECT id, installation_id AS installationId, name, access,
         created_at AS createdAt,
           creator_principal_id AS creatorPrincipalId, archived_at AS archivedAt
       FROM projects WHERE installation_id = ? AND id = ?
@@ -1657,6 +1672,7 @@ export function createD1ArtifactRepository(
     pageQuestions: createSqlitePageQuestionRepository(batch),
     assertPublicationSourceReady: assertSourceReady,
     commentWatches: createSqliteCommentWatchRepository(batch),
+    projectAccess: createProjectAccessRepository(batch, installationId),
     close: () => undefined,
 
     createProject: async (command: CreateProject) => {
@@ -1664,18 +1680,22 @@ export function createD1ArtifactRepository(
         throw new ProjectConflict({message: "The project belongs to another installation."});
       }
       try {
-        await database.prepare(`
-          INSERT INTO projects (
-            id, installation_id, name, created_at, creator_principal_id, archived_at
-          ) VALUES (?, ?, ?, ?, ?, ?)
-        `).bind(
-          command.id,
-          installationId,
-          command.name,
-          command.createdAt,
-          command.creatorPrincipalId,
-          command.archivedAt,
-        ).run();
+        await batch([
+          statement(
+            `INSERT INTO projects (
+              id, installation_id, name, created_at, creator_principal_id,
+              archived_at, access
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+            command.id,
+            installationId,
+            command.name,
+            command.createdAt,
+            command.creatorPrincipalId,
+            command.archivedAt,
+            command.access,
+          ),
+          ...newProjectAccessStatements(command),
+        ]);
       } catch (cause) {
         if (cause instanceof Error && /constraint|unique/iu.test(cause.message)) {
           throw new ProjectConflict({message: "The project identity is already in use."});
@@ -1685,13 +1705,15 @@ export function createD1ArtifactRepository(
       return readProject(command.id);
     },
     findProject: readProjectOrNull,
-    listProjects: async () => {
+    listProjects: async (scope: RestrictedArtifactScope) => {
       const result = await database.prepare(`
-        SELECT id, installation_id AS installationId, name,
+        SELECT id, installation_id AS installationId, name, access,
           created_at AS createdAt,
           creator_principal_id AS creatorPrincipalId, archived_at AS archivedAt
-        FROM projects WHERE installation_id = ? ORDER BY created_at, id
-      `).bind(installationId).all<z.input<typeof projectRowSchema>>();
+        FROM projects
+        WHERE installation_id = ? AND ${enterableProject("projects")}
+        ORDER BY created_at, id
+      `).bind(installationId, ...restrictedScopeParameters(scope)).all<z.input<typeof projectRowSchema>>();
       return result.results.map((row) => projectRowSchema.parse(row));
     },
     readProjectGitHistorySetting: async (projectId: string) => {
@@ -1770,6 +1792,7 @@ export function createD1ArtifactRepository(
             AND artifact.project_id = ?
             AND artifact.deleted_at IS NULL
             AND artifact.restricted = 0
+            AND ${inOpenProject("artifact")}
         ), version_totals AS (
           SELECT active.id,
             COALESCE(SUM(entry.size), 0) AS totalBytes,
@@ -1783,7 +1806,8 @@ export function createD1ArtifactRepository(
         SELECT
           (SELECT COUNT(*) FROM artifacts
             WHERE project_id = ? AND deleted_at IS NULL
-              AND restricted = 0) AS repositories,
+              AND restricted = 0
+              AND ${inOpenProject("artifacts")}) AS repositories,
           (SELECT COUNT(*) FROM active_versions) AS versions,
           COALESCE(SUM(CASE
             WHEN eligibleBytes > ? THEN ? ELSE eligibleBytes
@@ -1914,6 +1938,7 @@ export function createD1ArtifactRepository(
               AND artifact.restricted = 1
           )
       `).bind(now, installationId).run();
+      await batch(closedProjectGitHistoryStatements(installationId, now));
       const result = await database.prepare(`
         UPDATE git_history_jobs
         SET state = 'claimed', attempts = attempts + 1,
@@ -2079,7 +2104,7 @@ export function createD1ArtifactRepository(
               ON claimed.installation_id = ? AND claimed.id = ?
             WHERE artifact.project_id = ? AND artifact.id = ?
               AND artifact.deleted_at IS NULL AND artifact.restricted = 0
-              AND claimed.state = 'claimed'
+              AND ${inOpenProject("artifact")} AND claimed.state = 'claimed'
           )
         `).bind(
           installationId,
@@ -2149,7 +2174,8 @@ export function createD1ArtifactRepository(
             AND artifact.id = repository.artifact_id
           WHERE repository.installation_id = ? AND repository.project_id = ?
             AND repository.artifact_id = ? AND repository.status <> 'deleted'
-            AND (artifact.deleted_at IS NOT NULL OR artifact.restricted = 1)
+            AND (artifact.deleted_at IS NOT NULL OR artifact.restricted = 1
+              OR NOT ${inOpenProject("artifact")})
         `).bind(
           gitHistoryJobId(
             gitHistoryJobKinds.deleteRepository,
@@ -2169,7 +2195,8 @@ export function createD1ArtifactRepository(
             AND status <> 'deleted' AND EXISTS (
               SELECT 1 FROM artifacts artifact
               WHERE artifact.project_id = ? AND artifact.id = ?
-                AND (artifact.deleted_at IS NOT NULL OR artifact.restricted = 1)
+                AND (artifact.deleted_at IS NOT NULL OR artifact.restricted = 1
+                  OR NOT ${inOpenProject("artifact")})
             )
         `).bind(
           completedAt,
@@ -2765,6 +2792,7 @@ export function createD1ArtifactRepository(
           artifact.deleted_at AS artifactDeletedAt,
           project.installation_id AS installationId,
           project.name AS projectName,
+          project.access AS projectAccess,
           project.created_at AS projectCreatedAt,
           project.creator_principal_id AS projectCreatorPrincipalId,
           project.archived_at AS projectArchivedAt,
@@ -2839,11 +2867,13 @@ export function createD1ArtifactRepository(
       const row = await database.prepare(`
         SELECT a.review_mode AS reviewMode, ${accessSettingSql("a")} AS accessSetting, a.id AS artifactId,
           a.owner_principal_id AS ownerPrincipalId,
-          a.project_id AS projectId, v.content_token AS contentToken,
+          a.project_id AS projectId, project.access AS projectAccess,
+          v.content_token AS contentToken,
           v.id AS versionId, e.path, e.size, e.media_type AS mediaType,
           e.sha256, e.disposition,
           CASE WHEN v.id = a.current_version_id THEN 1 ELSE 0 END AS isCurrent
         FROM versions v JOIN artifacts a ON a.id = v.artifact_id
+        JOIN projects project ON project.id = a.project_id
         JOIN manifest_entries e ON e.version_id = v.id
         WHERE v.content_token = ?
           AND e.path = CASE
@@ -2881,6 +2911,7 @@ export function createD1ArtifactRepository(
         entry,
         isCurrent: parsed.isCurrent,
         ownerPrincipalId: parsed.ownerPrincipalId,
+        projectAccess: parsed.projectAccess,
         projectId: parsed.projectId,
         versionId: parsed.versionId,
       };
@@ -4275,6 +4306,7 @@ export function createD1ArtifactRepository(
       agentId: string,
       now: string,
       bumpHeartbeat: boolean,
+      scope: RestrictedArtifactScope,
     ): Promise<AgentDispatchRecord | null> => {
       // A re-check inside one held poll is a pure read while nothing is
       // claimable: the request's first attempt already stamped the heartbeat,
@@ -4294,8 +4326,10 @@ export function createD1ArtifactRepository(
           if (held !== null) return null;
           const queued = await database.prepare(`
             SELECT id FROM agent_dispatches
-            WHERE agent_id = ? AND state = 'queued' LIMIT 1
-          `).bind(agentId).first<string>("id");
+            WHERE agent_id = ? AND state = 'queued'
+              AND ${inEnterableProject("agent_dispatches")}
+            LIMIT 1
+          `).bind(agentId, ...restrictedScopeParameters(scope)).first<string>("id");
           if (queued === null) return null;
         }
       }
@@ -4323,8 +4357,9 @@ export function createD1ArtifactRepository(
       const candidate = await database.prepare(`
         SELECT id, installation_id AS installationId FROM agent_dispatches
         WHERE agent_id = ? AND state = 'queued'
+          AND ${inEnterableProject("agent_dispatches")}
         ORDER BY created_at ASC, id ASC LIMIT 1
-      `).bind(agentId).first<z.input<typeof dispatchCandidateRowSchema>>();
+      `).bind(agentId, ...restrictedScopeParameters(scope)).first<z.input<typeof dispatchCandidateRowSchema>>();
       if (candidate === null) return null;
       const oldest = dispatchCandidateRowSchema.parse(candidate);
       try {

@@ -1,6 +1,6 @@
 # Workspaces, roles, and closed projects
 
-**Status:** The roles (ROL-001 and ROL-002) are implemented. The other parts are specified, not implemented. The [conformance ledger](./conformance.yml) has the status of each requirement.
+**Status:** The roles (ROL-001 and ROL-002) are implemented. Closed projects are implemented on the server (PRJ-005 through PRJ-008), and the interface does not show them yet. The other parts are specified, not implemented. The [conformance ledger](./conformance.yml) has the status of each requirement.
 **Owner:** Authorization and projects
 **Companion documents:** [Decision 0062](./decisions/0062-workspaces-roles-and-closed-projects.md), [Decision 0035](./decisions/0035-artifact-owner-and-restricted-access.md), [Administration spec](./single-application-administration-spec.md), [Conformance ledger](./conformance.yml)
 
@@ -18,7 +18,7 @@ A standalone installation has the same roles and projects. It has one workspace,
 | Workspace | The customer: a company, a team, or one person | Installation |
 | Member | The relation between a person and a workspace, with one role | Installation member |
 | Project | A group of artifacts for one purpose: a work with an end, such as Review of the contract, or an area, such as Marketing | Project |
-| Person in a project | A member that the list of a closed project names | Does not exist |
+| Person in a project | A member that the list of a closed project names | Row of `project_people` |
 
 The code keeps the name `installation` for the boundary of the data. The interface shows **Workspace**.
 
@@ -66,7 +66,8 @@ A project is `open` or `closed`. A new project is `open` unless its creator sele
 - Lists, search, tag filters, counts, folders, pins, statistics, comments, dispatches, templates, the design system, generators, and page data follow the rule. The filter is in the query, so that pages of a list stay complete.
 - A page in a closed project can name only people who can enter the project.
 - A content session, a preview lease, and a live session check the holder again on each read. A person who leaves the list loses the open page at the next read.
-- The Git history mirror receives nothing from a closed project. Closing a project deletes the copies that the provider has.
+- The Git history mirror receives nothing from a closed project. Closing a project deletes the copies that the provider has. After the project opens again, an administrator can turn Git history on for it, but an artifact whose copy was deleted gets no new copy.
+- An agent outside the list gets no work from a closed project, also when the work was in its queue before the project closed. Its subscriptions to comments there end.
 - An artifact cannot move to another project, as today.
 
 ### Who changes a project
@@ -82,9 +83,23 @@ A project is `open` or `closed`. A new project is `open` unless its creator sele
 - In an open project, each member is a person in the project.
 - The project records its creator. An existing project has no creator, so admins and owners manage its access.
 - A creator who left the project or the workspace has no right on it.
-- Closing a project puts its creator and the person who closes it in the list.
+- Closing a project puts its creator and the person who closes it in the list. Opening a project keeps the list for the next time.
+- Only a person changes the access and the list. A key does not, whatever its capabilities are.
+- Ownership of an artifact in a closed project goes only to a person who enters the project.
 - A deactivated member stays in the list but does not enter. The person enters again after a reactivation.
 - Each change of the access and of the list is an action in the audit record, with the person who made it.
+
+### API
+
+| Request | Result |
+| --- | --- |
+| `POST /api/v1/projects` with `{"name", "access"}` | Creates the project. Without `access`, it is `open`. |
+| `PUT /api/v1/projects/:projectId/access` with `{"access"}` | Opens or closes the project. |
+| `GET /api/v1/projects/:projectId/people` | The people in the list, with their names. |
+| `PUT /api/v1/projects/:projectId/people/:memberId` | Adds a person. The answer for an open project is `PROJECT_CONFLICT`. |
+| `DELETE /api/v1/projects/:projectId/people/:memberId` | Removes a person. A person removes themself to leave. |
+
+The MCP tool `project_create` accepts `access`, and the projects of `project_list` have it. No tool changes the list, because a key does not.
 
 ## Levels of an artifact
 

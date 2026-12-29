@@ -29,6 +29,7 @@ import type {ProjectFileService} from "./project-files.js";
 import type {ArtifactRuntimeService} from "./artifact-runtime.js";
 import type { CompareArtifactService } from "./compare-artifact.js";
 import type { InstallationAccessService } from "./installation-access.js";
+import type {ProjectAccessService} from "./project-access.js";
 import type { InteractiveLoginService } from "./interactive-login.js";
 import type { LinkedArtifactService } from "./linked-artifacts.js";
 import type {ProjectManagementService} from "./project-management.js";
@@ -69,6 +70,7 @@ export type ApplicationServices =
   | ExpiredStagingCleanupService
   | GitHistoryAccessService
   | InstallationAccessService
+  | ProjectAccessService
   | InteractiveLoginService
   | LinkedArtifactService
   | PublishArtifactService

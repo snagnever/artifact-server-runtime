@@ -738,6 +738,14 @@ function makeArtifactManagementService(
         message: "The new owner must be an active member of this installation.",
       });
     }
+    if (!(yield* visibility.mayHolderEnterProject(
+      command.ownerPrincipalId,
+      project.id,
+    ))) {
+      return yield* new IdentityNotFound({
+        message: "The new owner must be a person who enters this closed project.",
+      });
+    }
     const idempotencyKey = yield* parseIdempotencyKey(command.idempotencyKey);
     const createdAt = DateTime.formatIso(yield* dependencies.clock.now);
     return yield* dependencies.repository.transferOwnership({

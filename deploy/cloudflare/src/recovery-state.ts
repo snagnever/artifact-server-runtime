@@ -14,6 +14,11 @@ export const temporaryTables: readonly string[] = [
 const stateQueries: readonly NamedQuery[] = [
   {name: "artifact_server_schema", sql: "SELECT * FROM artifact_server_schema ORDER BY component"},
   {name: "projects", sql: "SELECT * FROM projects ORDER BY id"},
+  {
+    name: "project_people",
+    sql: "SELECT * FROM project_people ORDER BY installation_id, project_id, principal_id",
+  },
+  {name: "project_access_actions", sql: "SELECT * FROM project_access_actions ORDER BY id"},
   {name: "artifacts", sql: "SELECT * FROM artifacts ORDER BY id"},
   {name: "versions", sql: "SELECT * FROM versions ORDER BY id"},
   {name: "manifest_entries", sql: "SELECT * FROM manifest_entries ORDER BY version_id, path"},
