@@ -148,7 +148,11 @@ export type CommentMentionFailure =
   | InvalidComment;
 
 interface CommentMentionOperations {
-  /** Find who the caller can mention. An empty text finds the first members. */
+  /**
+   * Find who the caller can mention. The text is a part of a name, or the text
+   * of a comment that starts with a complete name. An empty text finds the
+   * first members.
+   */
   readonly findCandidates: (
     command: ArtifactMentionsCommand & {readonly text: string},
   ) => Effect.Effect<MentionCandidates, CommentMentionFailure>;
@@ -259,8 +263,11 @@ function makeCommentMentionService(
       yield* authorization.requireCommentWrite(principal);
       const text = searchable(command.text);
       const members = (yield* readers(artifact, principal))
-        .filter(({displayName, email}) =>
-          searchable(displayName).includes(text) || searchable(email).includes(text))
+        .filter(({displayName, email}) => {
+          const name = searchable(displayName);
+          return name.includes(text) || searchable(email).includes(text) ||
+            startsWithName(text, name);
+        })
         .map(({displayName, email, id}): MemberCandidate =>
           ({email, memberId: id, name: displayName}))
         .toSorted((left, right) =>
@@ -275,7 +282,7 @@ function makeCommentMentionService(
         }));
       return {
         agents: mentionableAgentNames
-          .filter((name) => name.startsWith(text))
+          .filter((name) => name.startsWith(text) || startsWithName(text, name))
           .map((name): AgentCandidate => ({
             connectedAgent: connected.find(({names}) => names.includes(name))
               ?.displayName ?? null,
@@ -408,6 +415,11 @@ function makeCommentMentionService(
     prepare,
     save,
   });
+}
+
+function startsWithName(text: string, name: string): boolean {
+  return name !== "" && text.startsWith(name) &&
+    !/^[\p{L}\p{N}_]/u.test(text.slice(name.length));
 }
 
 function agentState(

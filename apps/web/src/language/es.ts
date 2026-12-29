@@ -349,6 +349,36 @@ export const es: Translations = {
   "Working on this feedback…": "Trabajando en este comentario…",
   "Writing a reply…": "Escribiendo una respuesta…",
 
+  // Mentions in comments
+  "Mentioned agents": "Agentes mencionados",
+  "Waiting for an agent that answers to @{name}.": "Esperando a un agente que responda a @{name}.",
+  "{name} is getting this comment.": "{name} está recibiendo este comentario.",
+  "{name} got this comment.": "{name} recibió este comentario.",
+  "{name} could not get this comment. Mention it again in a reply.":
+    "{name} no pudo recibir este comentario. Menciona al agente de nuevo en una respuesta.",
+  "No agent got this comment in 7 days. Mention it again in a reply.":
+    "Ningún agente recibió este comentario en 7 días. Menciona al agente de nuevo en una respuesta.",
+  "Mentions {names}.": "Menciona a {names}.",
+  "No connected agent answers to {names} now. The comment waits for up to 7 days.":
+    "Ningún agente conectado responde a {names} ahora. El comentario espera hasta 7 días.",
+  "Couldn’t check who this comment mentions. Try again.":
+    "No se pudo comprobar a quién menciona este comentario. Inténtalo de nuevo.",
+  "People and agents": "Personas y agentes",
+  "{count} suggestion": "{count} sugerencia",
+  "{count} suggestions": "{count} sugerencias",
+  "{name}, connected": "{name}, conectado",
+  "The first agent that connects": "El primer agente que se conecte",
+  "Not connected now": "No conectado ahora",
+  "Mentions of you": "Menciones a ti",
+  "Mentions of you, {count} unread": "Menciones a ti, {count} sin leer",
+  "Mentions of you, {count} unread##one mention": "Menciones a ti, {count} sin leer",
+  "Couldn’t load the mentions.": "No se pudieron cargar las menciones.",
+  "Mark all as read": "Marcar todas como leídas",
+  "When a person writes @ and your name in a comment, it appears here.":
+    "Cuando una persona escribe @ y tu nombre en un comentario, aparece aquí.",
+  Unread: "Sin leer",
+  "{author} in {artifact}": "{author} en {artifact}",
+
   // Dispatch toast
   "Canceled for {threads}.": "Cancelado: {threads}.",
   "Canceling…": "Cancelando…",

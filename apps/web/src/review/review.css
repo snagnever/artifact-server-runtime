@@ -1297,12 +1297,12 @@ select:focus-visible {
   grid-template-columns: minmax(0, 1fr) auto auto auto;
 }
 
-.as-home .as-search-group > .as-icon-button {
+.as-home :is(.as-search-group, .as-header-actions) > .as-icon-button {
   height: 2.25rem;
   min-width: 2.25rem;
 }
 
-.as-home .as-search-group > .as-icon-button svg {
+.as-home :is(.as-search-group, .as-header-actions) > .as-icon-button svg {
   height: 1.0625rem;
   width: 1.0625rem;
 }
@@ -3506,6 +3506,175 @@ select:focus-visible {
 .as-comment-composer__actions {
   align-items: center;
   margin-top: 0.05rem;
+}
+
+/* Mentions: in a comment, in the list of names, and in the list of the header. */
+.as-header-actions {
+  align-items: center;
+  display: flex;
+}
+
+.as-mention {
+  background: var(--as-iris-soft);
+  border-radius: 4px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  color: var(--as-iris);
+  font-weight: 600;
+  padding: 0 2px;
+}
+
+.as-mention[data-own="true"] {
+  background: var(--as-action);
+  color: var(--as-on-action);
+}
+
+.as-mention-states {
+  color: var(--as-muted);
+  display: grid;
+  font-size: 0.8125rem;
+  gap: 2px;
+  list-style: none;
+  margin: 0 0 4px;
+  padding: 0;
+}
+
+.as-mention-states > :is([data-state="failed"], [data-state="expired"]) {
+  color: var(--as-love);
+}
+
+.as-mention-summary {
+  overflow-wrap: anywhere;
+}
+
+.as-mention-list,
+.as-own-mentions {
+  background: var(--as-surface);
+  border-radius: 14px;
+  box-shadow: 0 6px 32px rgb(0 0 0 / 20%);
+  color: var(--as-text);
+  overflow-y: auto;
+}
+
+.as-mention-list {
+  max-height: min(18rem, var(--available-height));
+  max-width: var(--available-width);
+  min-width: min(var(--anchor-width), var(--available-width));
+}
+
+.as-mention-list > ul,
+.as-own-mentions > ul {
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+}
+
+.as-mention-list [role="option"] {
+  align-items: center;
+  border-radius: 8px;
+  cursor: pointer;
+  display: flex;
+  font-size: 0.875rem;
+  gap: 8px;
+  min-height: 40px;
+  padding: 4px 10px;
+}
+
+.as-mention-list [role="option"][aria-selected="true"] {
+  background: var(--as-surface-raised);
+  box-shadow: inset 2px 0 0 var(--as-iris);
+}
+
+.as-mention-list strong {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.as-mention-list small {
+  color: var(--as-muted);
+  font-size: 0.8125rem;
+  margin-left: auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.as-own-mentions {
+  max-height: min(32rem, var(--available-height));
+  max-width: var(--available-width);
+  width: 24rem;
+}
+
+.as-own-mentions > header {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  min-height: 52px;
+  padding: 8px 8px 0 16px;
+}
+
+.as-own-mentions h2 {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  margin: 0;
+}
+
+.as-own-mentions > header > .as-button {
+  font-size: 0.8125rem;
+}
+
+.as-own-mentions > p {
+  color: var(--as-muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  margin: 0;
+  padding: 4px 16px 16px;
+}
+
+.as-own-mentions li > button {
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  color: inherit;
+  cursor: pointer;
+  display: grid;
+  font-size: 0.875rem;
+  gap: 2px;
+  padding: 8px 10px 8px 22px;
+  position: relative;
+  text-align: start;
+  width: 100%;
+}
+
+.as-own-mentions li > button:is(:hover, :focus-visible) {
+  background: var(--as-surface-raised);
+}
+
+.as-own-mentions li > button[data-unread="true"]::before {
+  background: var(--as-iris);
+  border-radius: 999px;
+  content: "";
+  height: 8px;
+  left: 8px;
+  position: absolute;
+  top: 14px;
+  width: 8px;
+}
+
+.as-own-mentions q {
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--as-muted);
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  quotes: none;
+}
+
+.as-own-mentions time {
+  color: var(--as-subtle);
+  font-size: 0.75rem;
 }
 
 .as-comment-list {

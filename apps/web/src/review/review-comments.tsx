@@ -3,6 +3,7 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
+  useEffectEvent,
   useImperativeHandle,
   useLayoutEffect,
   useMemo,
@@ -19,6 +20,7 @@ import {
   type CommentThread,
 } from "@/api/client";
 import {useCommentPoll} from "@/components/comments/comment-poll";
+import {CommentText} from "@/components/comments/comment-text";
 import {bundleOfThreads} from "@/components/dispatch/dispatch-bundle";
 import {
   dispatchIsCancelable,
@@ -206,9 +208,13 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
   const hasDestination = destination.connected.length > 0;
   const canSend = canDispatch && !dispatchUndo.pending && agentError === null && session.loadError === null;
 
+  const showSelected = useEffectEvent((threadId: string): void => {
+    const selectedState = session.threads.find(({id}) => id === threadId)?.state;
+    setView((previous) => previous === "all" || selectedState === "resolved" ? "all" : "open");
+  });
   useEffect(() => {
     if (session.selectedThreadId === null) return undefined;
-    setView((previous) => previous === "all" ? previous : "open");
+    showSelected(session.selectedThreadId);
     const frame = window.requestAnimationFrame(() => {
       selectedCard.current?.scrollIntoView({block: "nearest"});
     });
@@ -438,7 +444,7 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
                           ? <small>+{target.htmlAdditionalTargets.length}</small> : null}
                       </button>
                     )}
-                    <p>{thread.body}</p>
+                    <CommentText body={thread.body} commentId={thread.id} />
                     <footer>
                       <div className="as-comment-card__meta">
                         <span className="as-visually-hidden">
@@ -499,8 +505,8 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
                               if (removed && view === "sent") await loadSent();
                               return removed;
                             }}
-                            onUpdate={async (item, body) => {
-                              const updatedReply = await session.updateReply(item, body);
+                            onUpdate={async (item, body, mentions) => {
+                              const updatedReply = await session.updateReply(item, body, mentions);
                               if (updatedReply && view === "sent") await loadSent();
                               return updatedReply;
                             }}
@@ -516,7 +522,7 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
                         && session.artifactId !== null ? (
                       <ReviewDraftComposer
                         context={{artifactId: session.artifactId, principalId, threadId: thread.id, versionId: null}}
-                        submit={(body, key) => session.createReply(thread, body, key)}
+                        submit={(body, key, mentions) => session.createReply(thread, body, key, mentions)}
                       />
                     ) : null}
                     {view === "sent" ? (
@@ -603,7 +609,7 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
         <ReviewDraftComposer
           context={{artifactId: session.artifactId, principalId, threadId: null, versionId}}
           key={`${session.artifactId}-${versionId}`}
-          submit={(body, key) => session.submit(body, null, null, key)}
+          submit={(body, key, mentions) => session.submit(body, null, null, key, mentions)}
         />
       ) : null}
     </div>

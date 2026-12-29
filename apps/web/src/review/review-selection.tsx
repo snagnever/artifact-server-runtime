@@ -224,10 +224,10 @@ export function SelectionComposer({
           saved.onDiscard();
           close();
         }}
-        onSubmit={async (body, key) => {
+        onSubmit={async (body, key, mentions) => {
           editor.begin(draft);
           setPending(true);
-          const posted = await saved.post(() => session.submit(body, anchor, path, key));
+          const posted = await saved.post(() => session.submit(body, anchor, path, key, mentions));
           editor.finish(draft, posted);
           setPending(false);
           setFailed(!posted);

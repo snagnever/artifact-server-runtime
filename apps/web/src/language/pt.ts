@@ -352,6 +352,36 @@ export const pt = {
   "Working on this feedback…": "Trabalhando neste comentário…",
   "Writing a reply…": "Escrevendo uma resposta…",
 
+  // Mentions in comments
+  "Mentioned agents": "Agentes citados",
+  "Waiting for an agent that answers to @{name}.": "Aguardando um agente que atenda por @{name}.",
+  "{name} is getting this comment.": "{name} está recebendo este comentário.",
+  "{name} got this comment.": "{name} recebeu este comentário.",
+  "{name} could not get this comment. Mention it again in a reply.":
+    "{name} não conseguiu receber este comentário. Cite o agente de novo em uma resposta.",
+  "No agent got this comment in 7 days. Mention it again in a reply.":
+    "Nenhum agente recebeu este comentário em 7 dias. Cite o agente de novo em uma resposta.",
+  "Mentions {names}.": "Cita {names}.",
+  "No connected agent answers to {names} now. The comment waits for up to 7 days.":
+    "Nenhum agente conectado atende por {names} agora. O comentário espera por até 7 dias.",
+  "Couldn’t check who this comment mentions. Try again.":
+    "Não foi possível verificar quem este comentário cita. Tente de novo.",
+  "People and agents": "Pessoas e agentes",
+  "{count} suggestion": "{count} sugestão",
+  "{count} suggestions": "{count} sugestões",
+  "{name}, connected": "{name}, conectado",
+  "The first agent that connects": "O primeiro agente que conectar",
+  "Not connected now": "Não conectado agora",
+  "Mentions of you": "Citações a você",
+  "Mentions of you, {count} unread": "Citações a você, {count} não lidas",
+  "Mentions of you, {count} unread##one mention": "Citações a você, {count} não lida",
+  "Couldn’t load the mentions.": "Não foi possível carregar as citações.",
+  "Mark all as read": "Marcar todas como lidas",
+  "When a person writes @ and your name in a comment, it appears here.":
+    "Quando uma pessoa escreve @ e o seu nome em um comentário, ele aparece aqui.",
+  Unread: "Não lida",
+  "{author} in {artifact}": "{author} em {artifact}",
+
   // Dispatch toast
   "Canceled for {threads}.": "Cancelado: {threads}.",
   "Canceling…": "Cancelando…",

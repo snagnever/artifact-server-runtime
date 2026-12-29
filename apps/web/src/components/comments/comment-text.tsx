@@ -1,0 +1,60 @@
+import {useContext} from "react";
+
+import type {ArtifactMention} from "@/api/client";
+import {t} from "@/language/language";
+
+import {CommentMentions} from "./comment-mentions.ts";
+import {commentParts} from "./mention-text.ts";
+
+/** What happened to a comment that mentions an agent. */
+function agentNotice({agent, label}: ArtifactMention): string | null {
+  if (agent === null) return null;
+  const name = agent.displayName ?? label;
+  switch (agent.state) {
+    case "waiting":
+      return t("Waiting for an agent that answers to @{name}.", {name: label});
+    case "claimed":
+      return t("{name} is getting this comment.", {name});
+    case "delivered":
+      return t("{name} got this comment.", {name});
+    case "failed":
+      return t("{name} could not get this comment. Mention it again in a reply.", {name});
+    case "expired":
+      return t("No agent got this comment in 7 days. Mention it again in a reply.");
+  }
+  return null;
+}
+
+/** The text of a comment, with its mentions and what the agents did with them. */
+export function CommentText({body, commentId}: {
+  readonly body: string;
+  readonly commentId: string;
+}) {
+  const session = useContext(CommentMentions);
+  const mentions = session?.mentionsOf(commentId) ?? [];
+  const notices = mentions.flatMap((mention) => {
+    const notice = agentNotice(mention);
+    return notice === null ? [] : [{notice, state: mention.agent?.state, target: mention.target}];
+  });
+  return (
+    <>
+      <p>
+        {commentParts(body, mentions).map(({mention, text}, index) => mention === null ? text : (
+          <span
+            className="as-mention"
+            data-own={mention.kind === "member" && mention.target === session?.principalId}
+            // The parts of one text keep their order.
+            key={index}
+          >
+            {text}
+          </span>
+        ))}
+      </p>
+      {notices.length === 0 ? null : (
+        <ul aria-label={t("Mentioned agents")} className="as-mention-states">
+          {notices.map(({notice, state, target}) => <li data-state={state} key={target}>{notice}</li>)}
+        </ul>
+      )}
+    </>
+  );
+}

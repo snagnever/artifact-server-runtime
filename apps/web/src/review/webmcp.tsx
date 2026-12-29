@@ -423,6 +423,8 @@ function reviewTools(ref: BindingsRef): readonly ModelContextToolLike[] {
             {
               anchor: null,
               body,
+              // An agent uses this tool, and only a person mentions.
+              mentions: [],
               path: path === undefined || path === "" ? null : path,
             },
             crypto.randomUUID(),
@@ -459,6 +461,7 @@ function reviewTools(ref: BindingsRef): readonly ModelContextToolLike[] {
             threadId,
             body,
             crypto.randomUUID(),
+            [],
           );
           return mutationEcho(ref, threadId);
         } catch (caught) {

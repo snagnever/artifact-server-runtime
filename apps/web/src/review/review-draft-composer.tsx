@@ -2,6 +2,7 @@ import {MessageSquarePlusIcon} from "lucide-react";
 import {Icon} from "@/components/icon";
 import {useContext, useRef, useState} from "react";
 
+import type {MentionInput} from "@/api/client";
 import {CommentComposer} from "@/components/comments/comment-composer";
 import {useCommentDraft, type DraftContext} from "@/components/comments/comment-drafts";
 import {maximumCommentBodyCharacters} from "@/components/comments/comment-limits";
@@ -18,7 +19,11 @@ export function ReviewDraftComposer({
   readonly context: DraftContext;
   /** The composer is alone in a card. It starts open, and the card leaves with it. */
   readonly onClose?: () => void;
-  readonly submit: (value: string, key: string) => Promise<boolean>;
+  readonly submit: (
+    value: string,
+    key: string,
+    mentions: readonly MentionInput[],
+  ) => Promise<boolean>;
 }) {
   const draft = useCommentDraft(context);
   const [body, setBody] = useState(draft.initialBody);
@@ -78,8 +83,8 @@ export function ReviewDraftComposer({
             draft.onDiscard();
             collapse();
           }}
-          onSubmit={async (value, key) => {
-            const posted = await draft.post(() => submit(value, key));
+          onSubmit={async (value, key, mentions) => {
+            const posted = await draft.post(() => submit(value, key, mentions));
             if (posted) {
               setBody("");
               collapse();
