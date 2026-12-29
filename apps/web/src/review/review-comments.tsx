@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -119,6 +120,12 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
   const filter = useRef<HTMLSelectElement>(null);
   const [changing, setChanging] = useState<string | null>(null);
   const [resolved, setResolved] = useState<CommentThread | null>(null);
+  /** The last comment that changed its state, for the focus after the change. */
+  const [changed, setChanged] = useState<{
+    readonly neighbor: string | undefined;
+    readonly origin: Element | null;
+    readonly thread: string;
+  } | null>(null);
 
   const loadAgents = useCallback(async (): Promise<void> => {
     const request = ++presenceRequest.current;
@@ -220,15 +227,22 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
     if (updated === null) return;
     setResolved(updated.state === "resolved" ? updated : null);
     if (undo) session.selectThread(updated.id);
-    // Preserve focus if the user moved elsewhere while saving.
-    window.requestAnimationFrame(() => {
-      if (document.activeElement !== document.body && document.activeElement !== origin) return;
+    setChanged({neighbor: neighbor?.id, origin, thread: updated.id});
+  };
+
+  // The effect runs after the list has the change. A frame alone can come before it.
+  useLayoutEffect(() => {
+    if (changed === null) return undefined;
+    const frame = window.requestAnimationFrame(() => {
+      // Preserve focus if the user moved elsewhere while saving.
+      if (document.activeElement !== document.body && document.activeElement !== changed.origin) return;
       const cards = Array.from(commentsRoot.current?.querySelectorAll<HTMLElement>("li:not([data-leaving]) > article") ?? []);
-      const card = cards.find((item) => item.dataset["thread"] === updated.id)
-        ?? cards.find((item) => item.dataset["thread"] === neighbor?.id);
+      const card = cards.find((item) => item.dataset["thread"] === changed.thread)
+        ?? cards.find((item) => item.dataset["thread"] === changed.neighbor);
       (card ?? filter.current)?.focus();
     });
-  };
+    return () => window.cancelAnimationFrame(frame);
+  }, [changed]);
 
   return (
     <div className="as-comments" ref={commentsRoot}>

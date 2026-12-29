@@ -9,6 +9,7 @@ import {htmlFile, publishFiles} from "./review-files-fixture.js";
 const bodies = ["Check the tide", "Add a date to the table", "Use a larger title"];
 
 const startedSchema = z.array(z.object({
+  from: z.string().optional(),
   milliseconds: z.number(),
   properties: z.array(z.string()),
   target: z.string(),
@@ -17,8 +18,7 @@ const startedSchema = z.array(z.object({
 const framesSchema = z.array(z.object({
   /** The layout of the list, without the motion. */
   height: z.number(),
-  leaving: z.number().nullable(),
-  /** The place that the person sees. */
+  /** The layout place of the third comment. */
   top: z.number(),
 }));
 
@@ -37,6 +37,7 @@ async function openComments(fixture: BrowserFixture): Promise<void> {
     const animate = Element.prototype.animate;
     Element.prototype.animate = function (frames, options) {
       window.startedMotion.push({
+        from: frames[0].transform,
         milliseconds: (options.delay ?? 0) + options.duration,
         properties: frames.flatMap((frame) => Object.keys(frame)),
         target: this.dataset.leaving ? "leaving" : this.dataset.comment ? "comment" : this.className,
@@ -63,12 +64,7 @@ async function resolveSecond(page: Page): Promise<z.infer<typeof framesSchema>> 
     const seen = [];
     const start = performance.now();
     function read() {
-      const leaving = list.querySelector("[data-leaving]");
-      seen.push({
-        height: list.offsetHeight,
-        leaving: leaving === null ? null : Number(getComputedStyle(leaving).opacity),
-        top: Math.round(third.getBoundingClientRect().top),
-      });
+      seen.push({height: list.offsetHeight, top: third.offsetTop});
       if (performance.now() - start < 900) requestAnimationFrame(read);
       else resolve(seen);
     }
@@ -90,14 +86,15 @@ test("ADM-020-B: a resolved comment leaves, the others take its place, and the m
       .map((text) => cards.filter({hasText: text}));
     if (first === undefined || second === undefined || third === undefined) throw new Error("Expected three comments.");
     const frames = await resolveSecond(page);
-    // The list gets its new height one time, and the third comment passes between its two places.
+    // The list gets its new layout one time, and the third comment slides from its old place.
     expect(new Set(frames.map(({height}) => height)).size).toBe(2);
-    const begin = frames[0]?.top ?? 0;
-    const end = frames.at(-1)?.top ?? 0;
-    expect(end).toBeLessThan(begin);
-    expect(frames.some(({top}) => top < begin - 2 && top > end + 2)).toBe(true);
-    expect(frames.some(({leaving}) => leaving !== null && leaving < 1)).toBe(true);
-    expect(frames.at(-1)?.leaving).toBeNull();
+    expect(new Set(frames.map(({top}) => top)).size).toBe(2);
+    const started = await takeStarted(page);
+    const distance = (frames[0]?.top ?? 0) - (frames.at(-1)?.top ?? 0);
+    expect(distance).toBeGreaterThan(0);
+    expect(started.filter(({target}) => target === "comment").map(({from}) => from)).toEqual([`translateY(${distance}px)`]);
+    expect(started.map(({target}) => target).toSorted()).toEqual(["as-comments__conversation", "comment", "leaving"]);
+    await expect(page.locator(".as-comment-list > li")).toHaveCount(2);
     await expect(second).toHaveCount(0);
     await expect(third).toBeFocused();
 
@@ -108,16 +105,13 @@ test("ADM-020-B: a resolved comment leaves, the others take its place, and the m
 
     const comments = page.getByRole("tab", {name: /^Comments/u});
     const details = page.getByRole("tab", {name: "Details"});
-    const started = await takeStarted(page);
+    started.push(...await takeStarted(page));
     await details.click();
     await expect(details).toHaveAttribute("aria-selected", "true");
     await comments.click();
     await expect(comments).toHaveAttribute("aria-selected", "true");
     const marks = await takeStarted(page);
     expect(marks.map(({target}) => target)).toEqual(["as-tab", "as-tab"]);
-    expect(started.map(({target}) => target)).toEqual(expect.arrayContaining([
-      "leaving", "comment", "as-comments__conversation",
-    ]));
     for (const {milliseconds, properties} of [...started, ...marks]) {
       expect(milliseconds).toBeLessThanOrEqual(220);
       for (const property of properties) expect(["opacity", "transform"]).toContain(property);
@@ -151,7 +145,13 @@ test("ADM-020-F: a refused change, another filter, and less motion move no comme
     await expect(cards).toHaveCount(3);
     expect(await takeStarted(page)).toEqual([]);
 
-    // Undo comes while the comment still leaves.
+    // Undo comes while the comment still leaves, and React draws later than the next frame.
+    await page.evaluate(`{
+      const post = MessagePort.prototype.postMessage;
+      MessagePort.prototype.postMessage = function (...message) {
+        setTimeout(() => post.apply(this, message), 60);
+      };
+    }`);
     await page.evaluate(`new Promise((resolve) => {
       const undo = () => [...document.querySelectorAll(".as-resolution button")][0];
       const card = document.querySelectorAll(".as-comment-list > li")[1];
