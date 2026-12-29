@@ -1,6 +1,9 @@
 import {Cause, Effect, Fiber, ManagedRuntime, type Redacted, Schedule} from
   "effect";
 
+import type {InteractiveIdentityProvider} from
+  "../application/interactive-login.js";
+import {accountHostName} from "../core/account.js";
 import type {BrowserAccess} from "../core/browser-access.js";
 import {type ErrorCode, errorCodes} from "../core/errors.js";
 import {
@@ -9,6 +12,9 @@ import {
   workspaceOrigin,
   workspaceStatuses,
 } from "../core/workspace.js";
+import {createAccountApp} from "../http/create-account-app.js";
+import {createAccountIdentityProvider} from
+  "../identity/account-identity-provider.js";
 import type {RuntimeLifecycle, RuntimeLifecycleState} from
   "../lifecycle/runtime-readiness.js";
 import {
@@ -16,11 +22,13 @@ import {
   type StagingCleanupPolicy,
 } from "../lifecycle/staging-cleanup.js";
 import {structuredLoggingLayer} from "../observability/application-observability.js";
+import {PostgresAccountRepository} from "../storage/postgres-account-repository.js";
 import {
   PostgresDatabase,
   type PostgresAuthentication,
 } from "../storage/postgres-database.js";
 import {PostgresWorkspaceCatalog} from "../storage/postgres-workspace-catalog.js";
+import {AccountService} from "./account-service.js";
 import {
   createInstallationRuntime,
   type ExternalStorageRuntime,
@@ -28,7 +36,10 @@ import {
   type InstallationRuntimeConfig,
 } from "./create-external-storage-runtime.js";
 
-/** Login and MCP settings that belong to the origin of one workspace. */
+/**
+ * Login and MCP settings that belong to one origin. The service uses the login
+ * provider at the origin of the accounts and the MCP settings of each workspace.
+ */
 export type WorkspaceAuthentication = Pick<
   InstallationRuntimeConfig,
   | "externalMcpOAuthVerifier"
@@ -49,7 +60,7 @@ export interface WorkspaceServiceConfig extends Required<Pick<
   readonly browserAccess: Extract<BrowserAccess, {readonly mode: "private_team"}>;
   /** How long a process can use an old answer of the catalog. */
   readonly catalogCacheMilliseconds?: number;
-  readonly createAuthentication: (workspace: {
+  readonly createAuthentication: (address: {
     readonly applicationOrigin: string;
   }) => Promise<WorkspaceAuthentication>;
   readonly databaseAuthentication?: PostgresAuthentication;
@@ -59,6 +70,8 @@ export interface WorkspaceServiceConfig extends Required<Pick<
   /** The maximum for all workspaces of this process together. */
   readonly postgresMaxConnections?: number;
   readonly runtimeLifecycle: RuntimeLifecycle;
+  /** If each person with a verified address can create a workspace. */
+  readonly signUp: boolean;
   readonly stagingCleanupPolicy?: StagingCleanupPolicy;
   /** How long the start or one cleanup of a workspace can take. */
   readonly workspaceDeadlineMilliseconds?: number;
@@ -104,6 +117,50 @@ export async function createWorkspaceService(
   const runtimes = new Map<string, Promise<ExternalStorageRuntime>>();
   let closed = false;
 
+  const accountOrigin = workspaceOrigin(config.origin, accountHostName);
+  let loginProvider: Promise<InteractiveIdentityProvider> | null = null;
+  const startLoginProvider = async (): Promise<InteractiveIdentityProvider> => {
+    const {interactiveIdentityProvider} = await config.createAuthentication({
+      applicationOrigin: accountOrigin,
+    });
+    if (interactiveIdentityProvider === undefined || interactiveIdentityProvider === null) {
+      throw new Error("The workspace service has no login provider.");
+    }
+    return interactiveIdentityProvider;
+  };
+  const accounts = new AccountService({
+    accounts: new PostgresAccountRepository(database),
+    catalog,
+    clock: {now: () => new Date()},
+    // A provider that did not start runs again at the next login.
+    loginProvider: () => {
+      loginProvider ??= beforeDeadline(
+        startLoginProvider(),
+        deadline,
+        "The start of the login provider",
+      ).catch((cause: unknown) => {
+        loginProvider = null;
+        throw cause;
+      });
+      return loginProvider;
+    },
+    sessionLifetimeMilliseconds: config.sessionLifetimeMilliseconds,
+  });
+  const accountApp = createAccountApp({
+    accounts,
+    reportFailure: (cause) => {
+      observability.runFork(
+        Effect.logError("A request to the accounts failed.").pipe(
+          Effect.annotateLogs({failure: failureText(cause)}),
+        ),
+      );
+    },
+    serviceOrigin: config.origin,
+    signUp: config.signUp,
+    unknownPath: unknownAddress,
+    workspaceCreated: (name) => answers.forget(`name:${name}`),
+  });
+
   const startRuntime = async (
     workspace: Workspace,
   ): Promise<ExternalStorageRuntime> => {
@@ -111,6 +168,12 @@ export async function createWorkspaceService(
     const authentication = await config.createAuthentication({applicationOrigin});
     return createInstallationRuntime({
       ...authentication,
+      interactiveIdentityProvider: createAccountIdentityProvider({
+        accountOrigin,
+        redeem: (code, codeChallenge) =>
+          accounts.redeem(workspace.installationId, code, codeChallenge),
+        workspaceName: workspace.name,
+      }),
       apiToken: null,
       applicationOrigin,
       bootstrapAdministratorEmail: workspace.ownerEmail,
@@ -149,7 +212,7 @@ export async function createWorkspaceService(
 
   const report = (message: string, workspace: Workspace, cause: unknown): void => {
     observability.runFork(Effect.logError(message).pipe(Effect.annotateLogs({
-      failure: cause instanceof Error ? cause.message : String(cause),
+      failure: failureText(cause),
       installation_id: workspace.installationId,
       workspace: workspace.name,
     })));
@@ -239,6 +302,7 @@ export async function createWorkspaceService(
       const host = readWorkspaceHost(new URL(request.url).hostname, domains);
       if (host.kind === "service") return serviceResponse(request);
       if (host.kind === "unknown") return unknownAddress();
+      if (host.kind === "account") return accountApp.fetch(request);
       let runtime: ExternalStorageRuntime;
       try {
         const workspace = await (host.kind === "content"
@@ -267,6 +331,11 @@ class CatalogAnswers {
     this.#lifetime = lifetimeMilliseconds;
   }
 
+  /** Read the catalog again at the next use of this key. */
+  forget(key: string): void {
+    this.#answers.delete(key);
+  }
+
   read(
     key: string,
     load: () => Promise<Workspace | null>,
@@ -287,6 +356,10 @@ class CatalogAnswers {
     }
     return answer;
   }
+}
+
+function failureText(cause: unknown): string {
+  return cause instanceof Error ? cause.message : String(cause);
 }
 
 async function beforeDeadline<Value>(

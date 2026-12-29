@@ -1,5 +1,4 @@
 import {createHash, randomUUID} from "node:crypto";
-import {request} from "node:http";
 
 import {CreateBucketCommand, S3Client} from "@aws-sdk/client-s3";
 import {
@@ -8,7 +7,7 @@ import {
   PROTOCOL_VERSION_META_KEY,
 } from "@modelcontextprotocol/server";
 import {Effect, Redacted} from "effect";
-import {afterAll, afterEach, beforeAll, describe, expect, test, vi} from "vitest";
+import {afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi} from "vitest";
 import {z} from "zod";
 
 import {browserLoginKinds, privateTeamBrowserAccess} from
@@ -46,13 +45,16 @@ import {createS3ObjectStorageProviderFactory} from
 import type {DocumentStorage} from "../support/document-storage.js";
 import {createPostgresDocumentStorage} from
   "../support/postgres-document-storage.js";
-import {loginHandshakeCookie} from "../support/runtime-harness.js";
 import {
   type RunningStubOidcProvider,
+  type StubOidcClaims,
   startStubOidcProvider,
 } from "../support/stub-oidc-provider.js";
+import {type OpenedPage, send, WorkspaceBrowser} from
+  "../support/workspace-browser.js";
 
 const serviceOrigin = "https://example.com";
+const accountOrigin = "https://account.example.com";
 const contentDomain = "pages.example.net";
 const ownerEmail = "administrator@example.test";
 const clientId = "workspace-service";
@@ -110,6 +112,7 @@ interface RunningService {
 
 describe.sequential("the workspace service", () => {
   let accessKey: string;
+  let administrator: StubOidcClaims;
   let endpoint: string;
   let objectStorage: ObjectStorageProviderFactory;
   let oidcProvider: RunningStubOidcProvider;
@@ -125,6 +128,7 @@ describe.sequential("the workspace service", () => {
       requiredVariable("ARTIFACT_SERVER_TEST_DATABASE_URL"),
     );
     oidcProvider = await startStubOidcProvider({clientId});
+    administrator = {...oidcProvider.claims, emailVerified: true};
     const client = new S3Client({
       credentials: {accessKeyId: accessKey, secretAccessKey: secretKey},
       endpoint,
@@ -143,10 +147,20 @@ describe.sequential("the workspace service", () => {
     });
   });
 
+  beforeEach(() => {
+    Object.assign(oidcProvider.claims, administrator);
+  });
+
   afterEach(async () => {
     vi.restoreAllMocks();
     await Promise.all(closers.splice(0).map((close) => close()));
-    await storage.execute("DELETE FROM workspaces");
+    await storage.execute(`DO $$ BEGIN
+      DELETE FROM workspace_entry_codes;
+      DELETE FROM workspaces;
+      DELETE FROM account_sessions;
+      DELETE FROM account_logins;
+      DELETE FROM accounts;
+    END $$`);
   });
 
   afterAll(async () => {
@@ -437,17 +451,12 @@ describe.sequential("the workspace service", () => {
     // These two never started, so another process left their expired uploads.
     for (const {installationId, name} of created) {
       if (name !== "broken" && name !== "silent") continue;
-      for (const [table, id] of [
-        ["projects", "prj_default"],
-        ["staged_uploads", upload.uploadId],
-      ]) {
-        // eslint-disable-next-line no-await-in-loop -- The upload needs its project.
-        await storage.execute(`INSERT INTO ${table}
-          SELECT (jsonb_populate_record(
-            ${table}, jsonb_build_object('installation_id', '${installationId}')
-          )).* FROM ${table} WHERE id = '${id}'
-            AND installation_id = '${healthyWorkspace.installationId}'`);
-      }
+      // eslint-disable-next-line no-await-in-loop -- Each upload is one insertion.
+      await storage.execute(`INSERT INTO staged_uploads
+        SELECT (jsonb_populate_record(
+          staged_uploads, jsonb_build_object('installation_id', '${installationId}')
+        )).* FROM staged_uploads WHERE id = '${upload.uploadId}'
+          AND installation_id = '${healthyWorkspace.installationId}'`);
     }
     await storage.execute(
       "UPDATE staged_uploads SET expires_at = '2020-01-01T00:00:00.000Z' WHERE status = 'open'",
@@ -469,6 +478,261 @@ describe.sequential("the workspace service", () => {
     expect((await send(port, `http://127.0.0.1:${port}/ready`)).status).toBe(200);
   });
 
+  test("WSP-005-B: a person signs up, owns the new workspace, publishes in it, and is a member of a second one", async () => {
+    const {catalog, port} = await startService({signUp: true});
+    const ana = signInAs("ana");
+    const browser = new WorkspaceBrowser(port, "pt-BR,en;q=0.5");
+    expect((await browser.open(`${accountOrigin}/`)).text).toContain("Entrar no Artifact Lib");
+    const requests = oidcProvider.authorizationRequests().length;
+    const empty = await browser.open(`${accountOrigin}/auth/login`);
+    expect(empty.url).toBe(`${accountOrigin}/`);
+    expect(empty.text).toContain("Você ainda não participa de nenhum workspace.");
+    expect(empty.text).toContain(ana);
+
+    const arrived = await createWorkspace(browser, empty, "Acme <Research>", "Acme");
+    expect(arrived.url).toBe("https://acme.example.com/review");
+    const [created] = await catalog.list();
+    expect(created).toMatchObject({
+      name: "acme",
+      ownerEmail: ana,
+      status: "active",
+      title: "Acme <Research>",
+    });
+    if (created === undefined) throw new Error("The catalog has no workspace.");
+    const acme = await openSession(port, created, browser);
+    expect(await readRole(port, acme.origin, browser)).toBe("owner");
+    const projects = await send(port, `${acme.origin}/api/v1/projects`, {
+      headers: {Cookie: acme.session.cookies},
+    });
+    expect(z.object({projects: z.array(z.object({name: z.string()}).loose())}).loose()
+      .parse(await projects.json()).projects.map(({name}) => name)).toEqual(["General"]);
+    const published = await publish(port, acme, "First report", "public_link");
+    expect(await (await send(port, published.links.version)).text())
+      .toBe(page("First report"));
+
+    const bruno = signInAs("bruno");
+    const beta = await openWorkspace(
+      port,
+      await catalog.create({name: "beta", now: new Date(), ownerEmail: bruno, title: "Beta"}),
+    );
+    const admitted = await send(port, `${beta.origin}/api/v1/members`, {
+      body: JSON.stringify({displayName: "Ana", email: ana, role: "member"}),
+      headers: mutationHeaders(beta),
+      method: "POST",
+    });
+    expect(admitted.status).toBe(201);
+
+    // The same browser of Ana enters the second workspace without a new login.
+    const before = oidcProvider.authorizationRequests().length;
+    const second = await browser.open(`${beta.origin}/auth/login?returnTo=/`);
+    expect(second.url).toBe(`${beta.origin}/review`);
+    expect(oidcProvider.authorizationRequests()).toHaveLength(before);
+    expect(await readRole(port, beta.origin, browser)).toBe("member");
+    expect(await readRole(port, acme.origin, browser)).toBe("owner");
+    const home = await browser.open(`${accountOrigin}/`);
+    expect(home.text).toContain("Acme &lt;Research&gt;");
+    expect(home.text).toContain("acme.example.com · Dono");
+    expect(home.text).toContain("beta.example.com · Membro");
+
+    // One address is registered at the provider for all workspaces.
+    expect(new Set(oidcProvider.authorizationRequests().slice(requests)
+      .map(({redirectUri}) => redirectUri)))
+      .toEqual(new Set([`${accountOrigin}/auth/callback`]));
+  });
+
+  test("WSP-005-F: a sign-up without a verified address, a second time, or without a membership gives nothing", async () => {
+    const {catalog, port} = await startService({signUp: true});
+    for (const emailVerified of [null, false]) {
+      signInAs("unverified", {emailVerified});
+      // eslint-disable-next-line no-await-in-loop -- One person after the other.
+      const refused = await new WorkspaceBrowser(port).open(`${accountOrigin}/auth/login`);
+      expect(refused.response.status).toBe(403);
+      expect(refused.text).toContain("Your email is not verified");
+    }
+    expect(await storage.rows("SELECT id FROM accounts")).toEqual([]);
+
+    // Two forms at the same time and a third one create one workspace.
+    const ana = signInAs("ana");
+    const browser = new WorkspaceBrowser(port);
+    const home = await browser.open(`${accountOrigin}/auth/login`);
+    const attempts = await Promise.all([1, 2].map(() =>
+      sendWorkspaceForm(port, browser, home, "Acme", "acme")));
+    attempts.push(await sendWorkspaceForm(port, browser, home, "Acme", "acme"));
+    expect(attempts.map(({status}) => status)).toEqual([303, 303, 303]);
+    await new WorkspaceBrowser(port).open(`${accountOrigin}/auth/login`);
+    expect(await countOf("accounts", "email", ana)).toBe(1);
+    expect(await countOf("workspaces", "owner_email", ana)).toBe(1);
+    expect(await countOf(
+      "installation_members JOIN workspaces USING (installation_id)",
+      "email",
+      ana,
+    )).toBe(1);
+
+    // A new login of the same provider does not take the account of an address.
+    signInAs("ana", {subject: "subject-another-person"});
+    const other = await new WorkspaceBrowser(port).open(`${accountOrigin}/auth/login`);
+    expect(other.response.status).toBe(403);
+    expect(other.text).toContain("This email already has an account");
+
+    // A person without a membership gets the page of an unknown address.
+    signInAs("carol");
+    const carol = new WorkspaceBrowser(port);
+    const carolHome = await carol.open(`${accountOrigin}/auth/login`);
+    const refusals = await Promise.all(["acme", "nobody"].map((name) =>
+      carol.open(`${accountOrigin}/enter?workspace=${name}&state=${"s".repeat(43)}&code_challenge=${"c".repeat(43)}`)));
+    expect(refusals.map(({response}) => response.status)).toEqual([403, 403]);
+    expect(refusals[0]?.text.replaceAll("acme", "nobody")).toBe(refusals[1]?.text);
+    const entered = await carol.open("https://acme.example.com/auth/login");
+    expect(entered.response.status).toBe(403);
+    expect(carol.cookies("https://acme.example.com")).not.toContain("_session=");
+    expect(carolHome.text).not.toContain("Acme");
+
+    // A name that the service refuses creates nothing.
+    const before = await countInstallations();
+    for (const [name, problem] of [
+      ["acme", "used"],
+      ["www", "reserved"],
+      ["no", "invalid"],
+    ] as const) {
+      // eslint-disable-next-line no-await-in-loop -- Each form is one attempt.
+      const refused = await createWorkspace(carol, carolHome, "Carol", name);
+      expect(refused.response.status).toBe(422);
+      expect(refused.text).toContain(`data-problem="${problem}"`);
+    }
+    // The last write of a creation fails, so the whole creation has no effect.
+    await storage.execute(`CREATE FUNCTION refuse_identity() RETURNS trigger
+      LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''refused by the test''; END'`);
+    await storage.execute(`CREATE TRIGGER refuse_identity BEFORE INSERT ON external_identities
+      FOR EACH ROW EXECUTE FUNCTION refuse_identity()`);
+    const failed = await createWorkspace(carol, carolHome, "Carol", "carol");
+    await storage.execute("DROP TRIGGER refuse_identity ON external_identities");
+    await storage.execute("DROP FUNCTION refuse_identity");
+    expect(failed.response.status).toBe(503);
+    expect(failed.text).not.toContain("refused by the test");
+    expect(await catalog.list()).toHaveLength(1);
+    expect(await countInstallations()).toBe(before);
+    expect((await createWorkspace(carol, carolHome, "Carol", "carol")).url)
+      .toBe("https://carol.example.com/review");
+
+    // Carol removes Ana from the second workspace. The first one does not change.
+    const [, carolWorkspace] = await catalog.list();
+    if (carolWorkspace === undefined) throw new Error("The workspace of Carol is absent.");
+    const owned = await openSession(port, carolWorkspace, carol);
+    const admitted = await send(port, `${owned.origin}/api/v1/members`, {
+      body: JSON.stringify({displayName: "Ana", email: ana, role: "member"}),
+      headers: mutationHeaders(owned),
+      method: "POST",
+    });
+    const {member} = z.object({member: z.object({id: z.string()}).loose()}).loose()
+      .parse(await admitted.json());
+    expect((await browser.open(`${owned.origin}/auth/login?returnTo=/`)).url)
+      .toBe(`${owned.origin}/review`);
+    const deactivated = await send(
+      port,
+      `${owned.origin}/api/v1/members/${member.id}/deactivate`,
+      {headers: mutationHeaders(owned), method: "POST"},
+    );
+    expect(deactivated.status).toBe(200);
+    expect(await readRole(port, owned.origin, browser)).toBeNull();
+    expect((await browser.open(`${owned.origin}/auth/login?returnTo=/`)).response.status)
+      .toBe(403);
+    expect((await browser.open("https://acme.example.com/auth/login?returnTo=/")).url)
+      .toBe("https://acme.example.com/review");
+    expect(await readRole(port, "https://acme.example.com", browser)).toBe("owner");
+  });
+
+  test("a code of the account host gives one session, in one workspace, to one browser", async () => {
+    const {catalog, port} = await startService();
+    await Promise.all(["first", "second"].map((name) =>
+      catalog.create({name, now: new Date(), ownerEmail})));
+
+    // Another browser with the address has no login handshake.
+    const browser = new WorkspaceBrowser(port);
+    const callback = await callbackOf(browser, "first");
+    const thief = new WorkspaceBrowser(port);
+    expect((await thief.open(callback)).response.status).toBeGreaterThanOrEqual(400);
+    expect(hasSession(thief, "first")).toBe(false);
+    await browser.open(callback);
+    expect(hasSession(browser, "first")).toBe(true);
+
+    // A code of another workspace, of another login, used, or old has no effect.
+    const attempt = async (
+      name: string,
+      change: (address: string) => Promise<string> | string,
+    ) => {
+      const next = new WorkspaceBrowser(port);
+      const opened = await next.open(await change(await callbackOf(next, name)));
+      return [opened.response.status, hasSession(next, name)];
+    };
+    const foreign = await callbackOf(new WorkspaceBrowser(port), "first");
+    const outcomes = [
+      await attempt("second", (address) => withCodeOf(address, foreign)),
+      await attempt("first", (address) => withCodeOf(address, callback)),
+      await attempt("first", async (address) =>
+        withCodeOf(address, await callbackOf(new WorkspaceBrowser(port), "first"))),
+      await attempt("first", async (address) => {
+        await storage.execute(
+          "UPDATE workspace_entry_codes SET expires_at = '2020-01-01T00:00:00.000Z'",
+        );
+        return address;
+      }),
+    ];
+    expect(new Set(outcomes.map((outcome) => JSON.stringify(outcome))).size).toBe(1);
+    expect(outcomes[0]?.[0]).toBeGreaterThanOrEqual(400);
+    expect(outcomes[0]?.[1]).toBe(false);
+    expect(await attempt("first", (address) => address)).toEqual([200, true]);
+
+    // The way back opens only pages of the account host.
+    const redirected = await new WorkspaceBrowser(port)
+      .open(`${accountOrigin}/auth/login?returnTo=https://attacker.example/`);
+    expect(redirected.url).toBe(`${accountOrigin}/`);
+  });
+
+  test("the account host accepts a form only from its own page, and no sign-up while it is closed", async () => {
+    signInAs("ana");
+    const open = await startService({signUp: true});
+    const browser = new WorkspaceBrowser(open.port);
+    const home = await browser.open(`${accountOrigin}/auth/login`);
+    const fields = {csrf: csrfOf(home), name: "acme", title: "Acme"};
+    const address = `${accountOrigin}/workspaces`;
+    const refused = [
+      await browser.submit(address, {...fields, csrf: "0".repeat(64)}),
+      await browser.submit(address, fields, "https://other.example.com"),
+      await browser.submit(address, fields, "null"),
+      await browser.submit(`${accountOrigin}/sign-out`, {csrf: ""}),
+    ];
+    expect(refused.map(({response}) => response.status)).toEqual([403, 403, 403, 403]);
+    expect(await open.catalog.list()).toEqual([]);
+
+    const closed = await startService();
+    const visitor = new WorkspaceBrowser(closed.port);
+    const closedHome = await visitor.open(`${accountOrigin}/auth/login`);
+    expect(closedHome.text).not.toContain("Create workspace");
+    const attempt = await visitor.submit(address, {...fields, csrf: csrfOf(closedHome)});
+    expect(attempt.response.status).toBe(404);
+    expect(attempt.text).toContain("WORKSPACE_NOT_FOUND");
+    expect(await closed.catalog.list()).toEqual([]);
+
+    const left = await visitor.submit(`${accountOrigin}/sign-out`, {csrf: csrfOf(closedHome)});
+    expect(left.text).toContain("Sign in to Artifact Lib");
+    expect(visitor.cookies(accountOrigin)).toBe("");
+  });
+
+  test("one account creates a maximum of 5 workspaces", async () => {
+    const {catalog, port} = await startService({signUp: true});
+    signInAs("ana");
+    const browser = new WorkspaceBrowser(port);
+    const home = await browser.open(`${accountOrigin}/auth/login`);
+    for (let index = 1; index <= 5; index += 1) {
+      // eslint-disable-next-line no-await-in-loop -- The order gives the last one.
+      const created = await sendWorkspaceForm(port, browser, home, "Team", `team-${index}`);
+      expect(created.status).toBe(303);
+    }
+    const refused = await createWorkspace(browser, home, "Team", "team-6");
+    expect(refused.text).toContain('data-problem="limit"');
+    expect(await catalog.list()).toHaveLength(5);
+  });
+
   test("WSP-008-B: an installation on Postgres starts on the new version and keeps its members, keys, and links", async () => {
     const installation = await createPostgresDocumentStorage(
       requiredVariable("ARTIFACT_SERVER_TEST_DATABASE_URL"),
@@ -480,6 +744,7 @@ describe.sequential("the workspace service", () => {
       name: "existing",
       ownerEmail,
       status: "active",
+      title: "Existing",
     };
     const origin = workspaceOrigin(serviceOrigin, workspace.name);
     const start = async () => {
@@ -502,10 +767,13 @@ describe.sequential("the workspace service", () => {
     const open = await openWorkspace(old.port, workspace);
     const published = await publish(old.port, open, "Old report", "public_link");
     await old.close();
-    // The previous version ends here: it has no catalog and no migration 41.
-    await installation.execute("DROP TABLE workspaces");
-    await installation.execute("DROP INDEX versions_content_token");
-    await installation.execute("DROP INDEX content_sessions_token_digest");
+    // The previous version ends here: it has no catalog and no accounts.
+    await installation.execute(
+      "DROP TABLE workspace_entry_codes, account_sessions, account_login_attempts, account_logins, workspaces, accounts",
+    );
+    await installation.execute(
+      "DROP INDEX versions_content_token, content_sessions_token_digest, installation_members_email",
+    );
     await installation.execute(
       "DELETE FROM artifact_server_postgres_migrations WHERE migration_id >= 41",
     );
@@ -536,7 +804,9 @@ describe.sequential("the workspace service", () => {
       });
       expect(answer.status).toBe(404);
     }
-    expect(await installation.rows("SELECT * FROM workspaces")).toEqual([]);
+    expect(await installation.rows(
+      "SELECT id FROM accounts UNION ALL SELECT installation_id FROM workspaces",
+    )).toEqual([]);
   });
 
   test("the configuration of the service on Postgres refuses the settings of one installation", async () => {
@@ -556,7 +826,12 @@ describe.sequential("the workspace service", () => {
         hostname: "127.0.0.1",
         port: "8787",
       }));
-    await expect(parse({})).resolves.toMatchObject({workspacesOrigin: serviceOrigin});
+    await expect(parse({})).resolves
+      .toMatchObject({signUp: false, workspacesOrigin: serviceOrigin});
+    await expect(parse({ARTIFACT_SERVER_SIGN_UP: "open"})).resolves
+      .toMatchObject({signUp: true});
+    await expect(parse({ARTIFACT_SERVER_SIGN_UP: "yes"})).rejects
+      .toMatchObject({field: "ARTIFACT_SERVER_SIGN_UP"});
     await expect(parse({ARTIFACT_SERVER_ORIGIN: serviceOrigin})).rejects
       .toMatchObject({field: "ARTIFACT_SERVER_ORIGIN"});
     await expect(parse({ARTIFACT_SERVER_GIT_HISTORY_PROVIDER: "cloudflare-artifacts"}))
@@ -574,6 +849,18 @@ describe.sequential("the workspace service", () => {
     }))).rejects.toMatchObject({field: "ARTIFACT_SERVER_WORKSPACES_ORIGIN"});
   });
 
+  /** Make the next logins at the provider the logins of this person. */
+  function signInAs(name: string, claims: Partial<StubOidcClaims> = {}): string {
+    const email = `${name}@example.test`;
+    Object.assign(oidcProvider.claims, administrator, {
+      email,
+      name,
+      subject: `subject-${name}`,
+      ...claims,
+    });
+    return email;
+  }
+
   function identityProvider(applicationOrigin: string) {
     return createOidcIdentityProvider({
       applicationOrigin,
@@ -589,6 +876,7 @@ describe.sequential("the workspace service", () => {
     readonly catalogCacheMilliseconds?: number;
     readonly objectStorage?: ObjectStorageProviderFactory;
     readonly postgresMaxConnections?: number;
+    readonly signUp?: boolean;
     readonly workspaceDeadlineMilliseconds?: number;
   } = {}): Promise<RunningService> {
     const {authenticationFor, ...settings} = options;
@@ -609,6 +897,7 @@ describe.sequential("the workspace service", () => {
       runtimeLifecycle: lifecycle,
       serviceVersion: "0.0.0",
       sessionLifetimeMilliseconds: 60 * 60 * 1_000,
+      signUp: false,
       stagingCleanupPolicy: {...defaultStagingCleanupPolicy, schedule: "external"},
       ...settings,
     };
@@ -634,6 +923,20 @@ describe.sequential("the workspace service", () => {
     };
   }
 
+  async function countOf(table: string, column: string, value: string) {
+    const [row] = await storage.rows(
+      `SELECT count(*)::int AS found FROM ${table} WHERE ${column} = '${value}'`,
+    );
+    return row?.["found"];
+  }
+
+  async function countInstallations() {
+    const [row] = await storage.rows(
+      "SELECT count(*)::int AS found FROM artifact_installations",
+    );
+    return row?.["found"];
+  }
+
   async function openTwo(
     catalog: PostgresWorkspaceCatalog,
     port: number,
@@ -644,48 +947,68 @@ describe.sequential("the workspace service", () => {
   }
 });
 
-/** Send one request as a proxy does, with the public host in its header. */
-function send(
+/** Start a login and stop before the workspace gets the code. */
+async function callbackOf(browser: WorkspaceBrowser, name: string): Promise<string> {
+  const origin = `https://${name}.example.com`;
+  return (await browser.open(`${origin}/auth/login`, `${origin}/auth/callback`)).url;
+}
+
+function hasSession(browser: WorkspaceBrowser, name: string): boolean {
+  return browser.cookies(`https://${name}.example.com`).includes("_session=");
+}
+
+/** The first address with the code of the second one. */
+function withCodeOf(address: string, other: string): string {
+  const url = new URL(address);
+  url.searchParams.set("code", new URL(other).searchParams.get("code") ?? "");
+  return url.toString();
+}
+
+function csrfOf(home: OpenedPage): string {
+  return /name="csrf" type="hidden" value="([^"]+)"/u.exec(home.text)?.[1] ?? "";
+}
+
+/** Send the form of the account page and follow it into the new workspace. */
+function createWorkspace(
+  browser: WorkspaceBrowser,
+  home: OpenedPage,
+  title: string,
+  name: string,
+): Promise<OpenedPage> {
+  return browser.submit(`${accountOrigin}/workspaces`, {csrf: csrfOf(home), name, title});
+}
+
+/** Send the form of the account page and stop at its first answer. */
+function sendWorkspaceForm(
   port: number,
-  url: string,
-  options: {
-    readonly body?: string | Uint8Array;
-    readonly headers?: Readonly<Record<string, string>>;
-    readonly method?: string;
-  } = {},
+  browser: WorkspaceBrowser,
+  home: OpenedPage,
+  title: string,
+  name: string,
 ): Promise<Response> {
-  const target = new URL(url);
-  return new Promise((resolve, reject) => {
-    const outgoing = request({
-      agent: false,
-      headers: {
-        Host: target.host,
-        "X-Forwarded-Proto": target.protocol.slice(0, -1),
-        ...options.headers,
-      },
-      hostname: "127.0.0.1",
-      method: options.method ?? "GET",
-      path: `${target.pathname}${target.search}`,
-      port,
-    }, (incoming) => {
-      const chunks: Uint8Array[] = [];
-      incoming.on("data", (chunk: Buffer) => chunks.push(chunk));
-      incoming.on("end", () => {
-        const headers = new Headers();
-        for (let index = 0; index < incoming.rawHeaders.length; index += 2) {
-          headers.append(
-            incoming.rawHeaders[index] ?? "",
-            incoming.rawHeaders[index + 1] ?? "",
-          );
-        }
-        const status = incoming.statusCode ?? 500;
-        const empty = status === 204 || status === 304;
-        resolve(new Response(empty ? null : Buffer.concat(chunks), {headers, status}));
-      });
-    });
-    outgoing.once("error", reject);
-    outgoing.end(options.body);
+  return send(port, `${accountOrigin}/workspaces`, {
+    body: new URLSearchParams({csrf: csrfOf(home), name, title}).toString(),
+    headers: {
+      "Content-Type": "application/x-www-form-urlencoded",
+      Cookie: browser.cookies(accountOrigin),
+      Origin: accountOrigin,
+    },
+    method: "POST",
   });
+}
+
+/** Read the role of the person in one workspace, or null without a session. */
+async function readRole(
+  port: number,
+  origin: string,
+  browser: WorkspaceBrowser,
+): Promise<string | null> {
+  const response = await send(port, `${origin}/api/v1/session`, {
+    headers: {Cookie: browser.cookies(origin)},
+  });
+  if (!response.ok) return null;
+  return z.object({principal: z.object({membershipRole: z.string()}).loose()}).loose()
+    .parse(await response.json()).principal.membershipRole;
 }
 
 /** Sign in as the owner in a browser and create one key for an agent. */
@@ -694,16 +1017,19 @@ async function openWorkspace(
   workspace: Workspace,
 ): Promise<OpenWorkspace> {
   const origin = workspaceOrigin(serviceOrigin, workspace.name);
-  const login = await send(port, `${origin}/auth/login`);
-  const provider = await fetch(login.headers.get("location") ?? "", {
-    redirect: "manual",
-  });
-  const callback = provider.headers.get("location") ?? "";
-  expect(new URL(callback).origin).toBe(origin);
-  const signedIn = await send(port, callback, {
-    headers: {Cookie: loginHandshakeCookie(login)},
-  });
-  const session = readSession(signedIn);
+  const browser = new WorkspaceBrowser(port);
+  await browser.open(`${origin}/auth/login`);
+  return openSession(port, workspace, browser);
+}
+
+/** Create one key for an agent in a workspace that the browser entered. */
+async function openSession(
+  port: number,
+  workspace: Workspace,
+  browser: WorkspaceBrowser,
+): Promise<OpenWorkspace> {
+  const origin = workspaceOrigin(serviceOrigin, workspace.name);
+  const session = readSession(browser.cookies(origin));
   const issued = await send(port, `${origin}/api/v1/api-keys`, {
     body: JSON.stringify({
       capabilities: ["artifact:create", "artifact:read"],
@@ -718,13 +1044,11 @@ async function openWorkspace(
   return {apiKey: token, origin, session, workspace};
 }
 
-function readSession(response: Response): Session {
-  const pairs = response.headers.getSetCookie()
-    .map((cookie) => cookie.split(";")[0] ?? "")
-    .filter((pair) => /_(?:session|csrf)=./u.test(pair));
+function readSession(cookies: string): Session {
+  const pairs = cookies.split("; ").filter((pair) => /_(?:session|csrf)=./u.test(pair));
   const csrf = pairs.find((pair) => pair.includes("_csrf="));
   if (csrf === undefined || pairs.length !== 2) {
-    throw new Error(`The login answered ${response.status} without a session.`);
+    throw new Error("The browser has no session of this workspace.");
   }
   return {cookies: pairs.join("; "), csrf: csrf.slice(csrf.indexOf("=") + 1)};
 }

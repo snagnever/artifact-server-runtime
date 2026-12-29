@@ -172,8 +172,8 @@ test("RTM-003: a Postgres database from before the document tables keeps its dec
     await storage.execute(`DO $$ BEGIN
       ${dropUploadedFiles}
       ALTER TABLE agent_dispatches DROP COLUMN kind, DROP COLUMN content_json;
-      DROP TABLE workspaces;
-      DROP INDEX versions_content_token, content_sessions_token_digest;
+      DROP TABLE workspace_entry_codes, account_sessions, account_login_attempts, account_logins, workspaces, accounts;
+      DROP INDEX versions_content_token, content_sessions_token_digest, installation_members_email;
       DROP TABLE project_people, project_access_actions;
       ALTER TABLE projects DROP COLUMN creator_principal_id, DROP COLUMN access;
       DROP TABLE installation_settings, artifact_public_views, artifact_viewers, artifact_generators, project_design_systems, artifact_page_reports, comment_watch_items, comment_watches, artifact_templates, artifact_origins, artifact_pins, artifact_folder_actions, artifact_folder_items, artifact_folders;
@@ -222,8 +222,8 @@ test("RTM-004: a visitor of a Postgres database from before the consent columns 
     await storage.execute(`DO $$ BEGIN
       ${dropUploadedFiles}
       ALTER TABLE agent_dispatches DROP COLUMN kind, DROP COLUMN content_json;
-      DROP TABLE workspaces;
-      DROP INDEX versions_content_token, content_sessions_token_digest;
+      DROP TABLE workspace_entry_codes, account_sessions, account_login_attempts, account_logins, workspaces, accounts;
+      DROP INDEX versions_content_token, content_sessions_token_digest, installation_members_email;
       DROP TABLE project_people, project_access_actions;
       ALTER TABLE projects DROP COLUMN creator_principal_id, DROP COLUMN access;
       DROP TABLE installation_settings, artifact_public_views, artifact_viewers, artifact_generators, project_design_systems, artifact_page_reports, comment_watch_items, comment_watches, artifact_templates, artifact_origins, artifact_pins, artifact_folder_actions, artifact_folder_items, artifact_folders;
@@ -267,8 +267,8 @@ test("RTM-005: a document of a Postgres database from before the last write key 
     await storage.execute(`DO $$ BEGIN
       ${dropUploadedFiles}
       ALTER TABLE agent_dispatches DROP COLUMN kind, DROP COLUMN content_json;
-      DROP TABLE workspaces;
-      DROP INDEX versions_content_token, content_sessions_token_digest;
+      DROP TABLE workspace_entry_codes, account_sessions, account_login_attempts, account_logins, workspaces, accounts;
+      DROP INDEX versions_content_token, content_sessions_token_digest, installation_members_email;
       DROP TABLE project_people, project_access_actions;
       ALTER TABLE projects DROP COLUMN creator_principal_id, DROP COLUMN access;
       DROP TABLE installation_settings, artifact_public_views, artifact_viewers, artifact_generators, project_design_systems, artifact_page_reports, comment_watch_items, comment_watches, artifact_templates, artifact_origins, artifact_pins, artifact_folder_actions, artifact_folder_items, artifact_folders;

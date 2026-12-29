@@ -1,6 +1,6 @@
 # Workspaces, roles, and closed projects
 
-**Status:** The roles (ROL-001 and ROL-002) and the closed projects (PRJ-005 through PRJ-010) are implemented. Many workspaces in one process (WSP-001, WSP-002, WSP-003, and WSP-008) are implemented. The other parts of the hosted service (WSP-004 through WSP-007) are specified, not implemented. The [conformance ledger](./conformance.yml) has the status of each requirement.
+**Status:** The roles (ROL-001 and ROL-002) and the closed projects (PRJ-005 through PRJ-010) are implemented. Many workspaces in one process (WSP-001, WSP-002, WSP-003, and WSP-008) and the accounts with the sign-up (WSP-005) are implemented. The other parts of the hosted service (WSP-004, WSP-006, and WSP-007) are specified, not implemented. The [conformance ledger](./conformance.yml) has the status of each requirement.
 **Owner:** Authorization and projects
 **Companion documents:** [Decision 0062](./decisions/0062-workspaces-roles-and-closed-projects.md), [Decision 0035](./decisions/0035-artifact-owner-and-restricted-access.md), [Administration spec](./single-application-administration-spec.md), [Conformance ledger](./conformance.yml)
 
@@ -164,6 +164,11 @@ This part is only for the hosted service, on Postgres. Without its configuration
 - An account can belong to many workspaces, with a different role in each.
 - A person who signs up without an invitation creates one workspace, becomes its owner, and gets the project **General**.
 - A person who accepts an invitation goes directly to that workspace. The service creates no other workspace.
+- The operator opens or closes the sign-up. It is closed by default. An account creates a maximum of 5 workspaces.
+- The first login with a verified address creates the account. A login of another provider with the same verified address joins the account. Another login of the same provider with this address is refused.
+- The creation of a workspace is one transaction with its project General and its owner. A person who sends the form again gets the same workspace.
+- Only the host of the accounts uses the login provider, so the provider has one redirect address for all workspaces.
+- An account enters each workspace that has its address as an active member. The workspace keeps its rules of admission.
 - The list of workspaces shows only the workspaces of the account. A workspace that the person cannot enter gives the answer of an unknown one after the login.
 
 ### Change of workspace

@@ -67,10 +67,19 @@ export function configureWorkspaceCommands(
     .command("create <name>")
     .description("Create one workspace. Its address is the name below the origin of the service.")
     .requiredOption("--owner-email <email>", "address of the first owner")
-    .action(async (name: string, options: {readonly ownerEmail: string}) => {
+    .option("--title <title>", "name that people read; the default is the address name")
+    .action(async (name: string, options: {
+      readonly ownerEmail: string;
+      readonly title?: string;
+    }) => {
       const ownerEmail = z.email().parse(options.ownerEmail);
       await withCatalog(async (catalog, withOrigin) =>
-        withOrigin(await catalog.create({name, now: new Date(), ownerEmail})));
+        withOrigin(await catalog.create({
+          name,
+          now: new Date(),
+          ownerEmail,
+          title: options.title ?? name,
+        })));
     });
   workspace
     .command("list")
@@ -113,6 +122,7 @@ async function startWorkspaces(
     runtimeLifecycle: lifecycle,
     serviceVersion,
     sessionLifetimeMilliseconds: parsed.sessionLifetimeMilliseconds,
+    signUp: parsed.signUp,
     stagingCleanupPolicy: parsed.stagingCleanupPolicy,
   });
   const server = await serveHttp(parsed, {
@@ -124,6 +134,7 @@ async function startWorkspaces(
     deploymentMode: "workspaces",
     hostname: server.hostname,
     port: server.port,
+    signUp: parsed.signUp ? "open" : "closed",
     status: "ready",
     workspacesOrigin: parsed.workspacesOrigin,
   }));
@@ -132,7 +143,7 @@ async function startWorkspaces(
 
 /**
  * Read the login settings once, so that an incomplete setting stops the start.
- * The same client then serves each workspace at the origin of the workspace.
+ * The same client then serves the login of the accounts and MCP in each workspace.
  */
 async function workspaceLogin(
   configuration: WorkspaceServiceConfiguration,

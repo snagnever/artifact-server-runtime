@@ -1264,6 +1264,61 @@ const addWorkspaces = Effect.gen(function*() {
   }
 });
 
+const addAccounts = Effect.gen(function*() {
+  const sql = yield* SqlClient;
+  for (const statement of [
+    `CREATE TABLE accounts (
+      id TEXT PRIMARY KEY,
+      email TEXT NOT NULL UNIQUE,
+      display_name TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    )`,
+    `CREATE TABLE account_logins (
+      provider TEXT NOT NULL,
+      subject TEXT NOT NULL,
+      account_id TEXT NOT NULL REFERENCES accounts(id),
+      bound_at TEXT NOT NULL,
+      PRIMARY KEY (provider, subject),
+      UNIQUE (account_id, provider)
+    )`,
+    `CREATE TABLE account_login_attempts (
+      state_digest TEXT PRIMARY KEY,
+      provider TEXT NOT NULL,
+      code_verifier TEXT NOT NULL,
+      nonce TEXT,
+      return_to TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      expires_at TEXT NOT NULL
+    )`,
+    `CREATE TABLE account_sessions (
+      token_digest TEXT PRIMARY KEY,
+      account_id TEXT NOT NULL REFERENCES accounts(id),
+      created_at TEXT NOT NULL,
+      expires_at TEXT NOT NULL
+    )`,
+    `CREATE TABLE workspace_entry_codes (
+      code_digest TEXT PRIMARY KEY,
+      account_id TEXT NOT NULL REFERENCES accounts(id),
+      installation_id TEXT NOT NULL REFERENCES workspaces(installation_id),
+      code_challenge TEXT NOT NULL,
+      expires_at TEXT NOT NULL
+    )`,
+    "CREATE INDEX account_login_attempts_expiry ON account_login_attempts (expires_at)",
+    "CREATE INDEX account_sessions_expiry ON account_sessions (expires_at)",
+    "CREATE INDEX workspace_entry_codes_expiry ON workspace_entry_codes (expires_at)",
+    "ALTER TABLE workspaces ADD COLUMN title TEXT",
+    "UPDATE workspaces SET title = name",
+    "ALTER TABLE workspaces ALTER COLUMN title SET NOT NULL",
+    "ALTER TABLE workspaces ADD COLUMN creator_account_id TEXT REFERENCES accounts(id)",
+    "CREATE INDEX workspaces_owner_email ON workspaces (owner_email)",
+    "CREATE INDEX workspaces_creator ON workspaces (creator_account_id)",
+    // The unique index starts with the installation, so it cannot find a person.
+    "CREATE INDEX installation_members_email ON installation_members (email)",
+  ]) {
+    yield* sql.unsafe(statement);
+  }
+});
+
 const migrationLoader = Migrator.fromRecord({
   "0001_initial_shared_schema": initialSchema,
   "0002_project_scoped_artifacts": addProjectScope,
@@ -1306,10 +1361,11 @@ const migrationLoader = Migrator.fromRecord({
   "0039_owner_role": addOwnerRole,
   "0040_project_access": addProjectAccess,
   "0041_workspaces": addWorkspaces,
+  "0042_accounts": addAccounts,
 });
 
 /** Schema revision required by this Artifact Server build. */
-export const requiredPostgresSchemaVersion = 41;
+export const requiredPostgresSchemaVersion = 42;
 
 /** Migration compatibility observed without changing Postgres. */
 export interface PostgresMigrationStatus {
@@ -1487,6 +1543,9 @@ export const readPostgresMigrationStatus = Effect.gen(function*() {
   }, {
     migration_id: 41,
     name: "workspaces",
+  }, {
+    migration_id: 42,
+    name: "accounts",
   }] as const;
   const observedRequiredHistory = rows.filter(
     (row) => row.migration_id <= requiredPostgresSchemaVersion,

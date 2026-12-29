@@ -21,6 +21,7 @@ import {
   oidcSubjectOf,
   requireOidcSubjectClaim,
 } from "./oidc-subject.js";
+import {pkceChallenge} from "./pkce.js";
 
 /** Scopes requested when a deployment does not configure its own. */
 export const defaultOidcScopes = "openid email profile";
@@ -404,14 +405,6 @@ function displayName(claims: z.infer<typeof idTokenClaimsSchema>): string {
     )
     .map((part) => part.trim());
   return parts.length === 0 ? claims.email : parts.join(" ");
-}
-
-async function pkceChallenge(codeVerifier: string): Promise<string> {
-  const digest = await globalThis.crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(codeVerifier),
-  );
-  return base64url.encode(new Uint8Array(digest));
 }
 
 function randomBase64Url(byteLength: number): string {
