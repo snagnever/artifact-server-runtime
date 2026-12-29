@@ -84,6 +84,8 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
   readonly canDeleteAny: boolean;
   readonly canDispatch: boolean;
   readonly editor: SelectionEditor;
+  /** The card over the page has the editor, so the list shows none. */
+  readonly editorElsewhere?: boolean;
   readonly canComment: boolean;
   readonly principalId: string;
   readonly session: ReviewCommentSession;
@@ -93,6 +95,7 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
   canDispatch,
   canComment,
   editor,
+  editorElsewhere = false,
   principalId,
   session,
   versionId,
@@ -589,7 +592,7 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
           </p>
         ) : null}
       </div>
-      {canComment && editor.active !== null ? (
+      {editorElsewhere ? null : canComment && editor.active !== null ? (
         <SelectionComposer
           draft={editor.active}
           editor={editor}

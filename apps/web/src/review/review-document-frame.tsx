@@ -9,6 +9,7 @@ import {
   frameMessageSchema,
   reviewProtocolVersion,
   type HostMessage,
+  type PageBox,
   type ReviewSelection,
   type ReviewAnnotation,
   type ReviewLink,
@@ -63,6 +64,8 @@ export interface ReviewFrameBindings {
   readonly onPageScroll: (direction: ScrollDirection) => void;
   readonly onSelectAnnotation: (threadId: string | null) => void;
   readonly onSelectionChange: (selection: PageSelection | null) => void;
+  /** The selected part of the page is now at this place in the window. */
+  readonly onSelectionPlace: (box: PageBox) => void;
   readonly selectionRequest: number;
   readonly onUnanchoredChange: (threadIds: readonly string[]) => void;
   readonly readOnly: boolean;
@@ -144,6 +147,7 @@ export function ReviewDocumentFrame({
     onPageScroll,
     onSelectAnnotation,
     onSelectionChange,
+    onSelectionPlace,
     selectionRequest,
     onUnanchoredChange,
     pageTheme,
@@ -220,6 +224,11 @@ export function ReviewDocumentFrame({
         onAnnotateModeChange(message.active);
         return;
       }
+      if (message.type === "as-review-selection-place") {
+        const {left, top} = frameRef.current.getBoundingClientRect();
+        onSelectionPlace({...message.box, left: left + message.box.left, top: top + message.box.top});
+        return;
+      }
       const selection = message.selection;
       onSelectionChange(selection === null ? null : {
         ...selection,
@@ -241,6 +250,7 @@ export function ReviewDocumentFrame({
     onPageScroll,
     onSelectAnnotation,
     onSelectionChange,
+    onSelectionPlace,
     onUnanchoredChange,
     pageData,
     pageReport,

@@ -55,6 +55,7 @@ export const pt = {
   "Markdown preview supports files up to 1 MiB. Download this file to read it.":
     "A prévia de Markdown aceita arquivos de até 1 MiB. Baixe este arquivo para ler.",
   Member: "Membro",
+  "New comment": "Novo comentário",
   "New project": "Novo projeto",
   No: "Não",
   "Open in Review": "Abrir no Review",

@@ -317,6 +317,9 @@ direction of its scroll, and a page cannot hide the button.
 The bar also has the name of the artifact, the icon of its level of access, and
 **Details**. On a screen wider than 1,180 pixels, the comments and **Details** leave
 focus mode and open the inspector beside the page.
+A new comment does not leave focus mode. On a window wider than 68 rem, it has
+[a small card](./single-application-administration-spec.md#a-new-comment-in-full-screen)
+beside the selected part of the page.
 Outside focus mode, while the inspector is closed, the button that opens it shows
 the number of open comments of the version, the same number as the **Comments**
 tab. Without an open comment, or while the page hides the **Comments** tab, the
