@@ -3,8 +3,8 @@ import {expect, type Page, test} from "@playwright/test";
 import type {PublishResponse} from "../support/publishing.js";
 import {
   type BrowserFixture,
-  chooseInMore,
   localLogin,
+  showFrame,
   startBrowserFixture,
   stopBrowserFixture,
 } from "./browser-fixture.js";
@@ -116,7 +116,7 @@ test.describe("The name of a view in the address", () => {
 
     await page.goto(address(published, "#costs"));
     await expect(tab).toHaveText("costs");
-    await chooseInMore(page, "All artifacts");
+    await showFrame(page);
     await expect(tab).toHaveText("costs");
     expect(fragmentOf(page)).toBe("#costs");
     await page.getByRole("tab", {name: "Details"}).click();

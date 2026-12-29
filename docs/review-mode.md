@@ -6,9 +6,9 @@ Every artifact has a default `reviewMode`: `annotate` or `interact`. A new artif
 
 ## Review a file
 
-Open the link of an artifact. You see the current version of the page in full screen, and a bar with the name of the artifact and its controls. **All artifacts** shows the library: each artifact in one row, and on a wide screen the page of the row under the pointer. If you select a row, the artifact opens in full screen. A link with `version` in its address always shows that version.
+Open the link of an artifact. You see the current version of the page in full screen, and a bar with the name of the artifact and its controls. **All artifacts** shows the library: each artifact in one row, and on a wide screen the page of the row under the pointer. If you select a row, the artifact opens in full screen. The two buttons after the search change the icons of the rows to thumbnails, and your browser keeps the choice. A link with `version` in its address always shows that version.
 
-- **Comment** starts a comment on a part of the page. The number next to it opens the discussion. On a wide screen the page gets a frame, with the list on the left and the discussion on the right.
+- **Comment** starts a comment on a part of the page. The number next to it opens the discussion. On a wide screen the page gets a frame, with the list on the left and the discussion on the right. If the frame opened for your comment, the page fills the window again after you post or remove the comment.
 - **Share** changes who can open the artifact and copies its link.
 - **Details** opens the panel with the owner, the history, and the files.
 - **More** has the download, the version history, and **All artifacts**, which opens the catalog. If the version has several files, **More** also has **View files**. If a page asked for your permission, **More** also has **Page permission**, where you can change your answer. **Hide this bar** leaves only a small button that shows the bar again.
@@ -17,14 +17,14 @@ Open the link of an artifact. You see the current version of the page in full sc
 - **Theme** in **More** has **Light**, **Dark**, and **Auto**, which follows your device. The choice applies to Review and to the page, and stays in your browser. The catalog and Settings have the same choice. A page that its author made with only one theme does not change.
 - Review uses the language of your browser: English, Spanish, or Brazilian Portuguese. **Language** in Settings has another choice for this browser. The content of an artifact does not change.
 
-With the panels open, **Full screen** in the header shows the page without them. The buttons with a side panel hide or show the list and the panel.
+With the panels open, **Full screen** in the header shows the page without them. The buttons with a side panel hide or show the list and the panel. A narrow panel shows icons in place of the names of the closed tabs.
 
 To review the page:
 
 - Select **Comment**. Then select text or a page element. Check the excerpt, add another target if needed and select **Post comment**. The × next to a target removes it. If it is the only target, the editor closes and keeps your text for that target. A numbered marker opens its thread. Use **Add a comment** in the discussion for a note about the version as a whole.
 - Use **Cancel** on an unfinished reply to keep a local draft. Select **Resume reply** on that thread to continue. **Discard** removes the draft.
 - If the version has several files, choose the file you want to preview in **Details**, under **Files**. You can download that file or download the version as a ZIP. A version with one file has no **Files**.
-- In **Details**, under **History**, open a version or copy its link. Opening an older version leaves the current release alone, and the header then shows its number. **Use this version** makes it the version that each person sees, after a confirmation. The version number in the header goes directly there. **Advanced** has the comparison of two versions and the activity.
+- In **Details**, under **History**, open a version or copy its link. Opening an older version leaves the current release alone, and the header then shows its number. Select the number to go back to **History**. **Use this version** makes it the version that each person sees, after a confirmation. **Advanced** has the comparison of two versions and the activity.
 - To send one comment to an agent, select ⋯ on the comment. The button above the list sends all open comments. After the first send, the filter has **Sent**. If no AI is connected, a link below the comments opens **Connect your AI** in **Settings**.
 - In **Details**, you see the owner, who can open the artifact, its folder, and your answer to a page that asked for your permission. **See and change** shows what the page asks for, and changes your answer. **Advanced** has the entry file, the routing, the default mode, the tags, **View as member**, and the identifiers.
 - **More** (⋯) in the header has the download, **View files**, **Open without the bar**, and **Reload comments**.

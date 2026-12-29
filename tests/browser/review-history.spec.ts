@@ -33,7 +33,6 @@ test("DIF-003-B ADM-007-B: renamed files open on the indicated side, and identic
     await to.selectOption(second.version.id);
     await compare.click();
     await expect(panel.getByText("1 renamed")).toBeVisible();
-    const history = page.getByRole("tab", {name: "Details"});
     const openSide = async (side: string, path: string, id: string): Promise<void> => {
       const row = panel.getByRole("button").filter({hasText: side});
       await expect(row).toContainText(path);
@@ -43,8 +42,8 @@ test("DIF-003-B ADM-007-B: renamed files open on the indicated side, and identic
       const location = new URL(page.url());
       expect(location.searchParams.get("path")).toBe(path);
       expect(location.searchParams.get("version")).toBe(id);
+      await page.getByRole("tab", {name: "Comments"}).click();
       await page.getByRole("tab", {name: "Details"}).click();
-      await history.click();
       await expect(from).toHaveValue(first.version.id);
       await expect(to).toHaveValue(second.version.id);
     };
@@ -75,8 +74,8 @@ test("ADM-007-B ADM-007-F ART-008-B: narrow History, copyable identifiers and re
       await page.setViewportSize({width, height: 640});
       await page.goto(workspace(exactReviewLink(first)));
       await page.getByRole("button", {name: "View history for v1, past version"}).tap();
-      const history = page.getByRole("tab", {name: "Details"});
-      await history.focus();
+      await expect(page.getByRole("heading", {exact: true, name: "History"})).toBeFocused();
+      await page.getByRole("tab", {name: "Details"}).focus();
       const moveTo = async (label: string): Promise<void> => {
         await page.keyboard.press("ArrowRight");
         const tab = page.getByRole("tab", {name: label});
@@ -84,9 +83,8 @@ test("ADM-007-B ADM-007-F ART-008-B: narrow History, copyable identifiers and re
         await expect(tab).toBeInViewport({ratio: 1});
         await expect(page.getByRole("tabpanel", {name: label})).toBeVisible();
       };
-      await moveTo("Details");
       await moveTo("Comments");
-      await moveTo("History");
+      await moveTo("Details");
       await page.getByRole("button", {name: "Copy link to version 1"}).tap();
       await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(exactReviewLink(first));
       // The browser keeps the section open for the next address.
@@ -104,7 +102,7 @@ test("ADM-007-B ADM-007-F ART-008-B: narrow History, copyable identifiers and re
     await checkTabs(320);
     await page.getByRole("tab", {name: "Details"}).tap();
     const panel = page.getByRole("tabpanel", {name: "Details"});
-    await expect(panel.getByText("v1", {exact: true})).toBeVisible();
+    await expect(panel.getByRole("definition").filter({hasText: /^v1$/u})).toBeVisible();
     const copy = async (label: string, value: string): Promise<void> => {
       await panel.getByRole("button", {name: `Copy ${label}`}).click();
       await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(value);
@@ -138,7 +136,7 @@ test("ADM-007-B ADM-007-F ART-008-B: narrow History, copyable identifiers and re
     await dialog.getByRole("textbox", {name: "Artifact name"}).fill("other");
     await expect(dialog.getByRole("button", {name: "Delete artifact"})).toBeDisabled();
     await dialog.getByRole("button", {name: "Cancel"}).click();
-    await expect(panel.getByText("v1", {exact: true})).toBeVisible();
+    await expect(panel.getByRole("definition").filter({hasText: /^v1$/u})).toBeVisible();
     expect(new URL(page.url()).searchParams.get("version")).toBe(first.version.id);
   } finally {
     await stopBrowserFixture(fixture);

@@ -28,7 +28,7 @@ test("ADM-009-B: technical items wait in one stored Advanced section, controls w
     // One project, one file, and the current version give no choice.
     await expect(rail.getByText("Artifact Lib", {exact: true})).toBeVisible();
     await expect(page.getByRole("button", {name: /Current project/u})).toHaveCount(0);
-    await expect(page.getByRole("tab", {name: /Files/u})).toHaveCount(0);
+    await expect(page.getByRole("heading", {name: "Files"})).toHaveCount(0);
     await expect(page.getByRole("button", {name: /View history for v/u})).toHaveCount(0);
     await openHeaderMenu(page);
     const menu = page.getByRole("dialog", {name: "Viewer options"});
@@ -49,15 +49,15 @@ test("ADM-009-B: technical items wait in one stored Advanced section, controls w
 
     // The browser keeps the choice for each screen.
     await page.reload();
-    await page.getByRole("tab", {name: /History/u}).click();
-    const history = page.getByRole("tabpanel", {name: "Details"});
-    await expect(history.getByRole("heading", {name: "Artifact activity"})).toBeVisible();
+    await page.getByRole("tab", {name: "Details"}).click();
+    await expect(details.getByRole("heading", {name: "Artifact activity"})).toBeVisible();
     await rail.getByRole("button", {name: /Filter artifacts/u}).click();
     const filters = page.getByRole("dialog", {name: "Filter artifacts"});
     await expect(filters.getByRole("radio", {name: "With comments"})).toBeVisible();
     await filters.getByRole("button", {exact: true, name: "Advanced"}).click();
     await expect(filters.getByRole("radio")).toHaveCount(0);
     await page.keyboard.press("Escape");
+    await page.getByRole("tab", {name: /^Comments/u}).click();
     await page.getByRole("tab", {name: "Details"}).click();
     await expect(details.getByText("Entry file")).toHaveCount(0);
 
@@ -69,7 +69,7 @@ test("ADM-009-B: technical items wait in one stored Advanced section, controls w
     await expect(added).toBeVisible();
     await expect(page).toHaveURL(address);
     await added.click();
-    await expect(page.getByRole("tab", {name: "Files 2"})).toBeVisible();
+    await expect(details.getByRole("heading", {name: "Files"})).toBeVisible();
   } finally {
     await stopBrowserFixture(fixture);
   }

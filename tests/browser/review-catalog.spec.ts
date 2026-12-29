@@ -2,6 +2,7 @@ import {expect, test} from "@playwright/test";
 
 import {currentReviewLink, exactReviewLink, publishNew} from "../support/publishing.js";
 import {
+  libraryOf,
   openAdvanced,
   returnToTab,
   startBrowserFixture,
@@ -170,10 +171,12 @@ test("CMT-016-F ADM-006-F: opening, settings and catalog failures offer their ow
     url.searchParams.set("version", "ver_missing");
     await page.goto(url.href);
     await page.getByRole("button", {name: "Choose another artifact"}).click();
-    await expect(rail.getByRole("searchbox")).toBeFocused();
-    await expect(page.locator(".as-artifact-frame")).toHaveCount(0);
+    await expect(libraryOf(page).getByRole("searchbox")).toBeFocused();
+    await page.goBack();
+    await expect(page.getByRole("button", {name: "Choose another artifact"})).toBeVisible();
     expect(new URL(page.url()).searchParams.get("version")).toBe("ver_missing");
-    await rail.getByRole("button", {name: /Other/u}).click();
+    await page.goForward();
+    await libraryOf(page).getByRole("button", {name: /^Other/u}).click();
     await expect(preview.getByRole("heading", {name: "Unrelated preview"})).toBeVisible();
   } finally {
     await stopBrowserFixture(fixture);
@@ -191,20 +194,21 @@ test("CMT-015-B CMT-016-B: a phone starts in the list for a project and on the e
     await page.setViewportSize({width: 390, height: 760});
     await page.goto(`${fixture.server.baseUrl}/review?project=prj_default`);
     const rail = page.getByRole("complementary", {name: "Artifact catalog"});
-    const list = rail.locator(".as-catalog__list");
+    const library = libraryOf(page);
+    const list = library.locator(".as-catalog__list");
     await expect(list.locator("[data-result]")).toHaveCount(16);
     await list.evaluate((node) => { node.scrollTop = 150; });
     const row = list.locator("[data-result]").nth(9);
     const name = await row.locator("strong").innerText();
     await expect(row).toBeInViewport({ratio: 1});
     await row.tap();
-    await expect(rail).toBeHidden();
+    await expect(library).toBeHidden();
     await expect(page).toHaveTitle(new RegExp(`^${name} ·`, "u"));
     await page.goBack();
-    await expect(rail).toBeVisible();
+    await expect(library).toBeVisible();
     await expect.poll(() => list.evaluate((node) => node.scrollTop)).toBe(150);
     await page.goForward();
-    await expect(rail).toBeHidden();
+    await expect(library).toBeHidden();
     await expect(page).toHaveTitle(new RegExp(`^${name} ·`, "u"));
     const exact = new URL(currentReviewLink(guide));
     exact.searchParams.delete("view");

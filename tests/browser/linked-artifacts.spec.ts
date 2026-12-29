@@ -199,7 +199,7 @@ test.describe("Linked artifacts", () => {
       await expect(
         fixture.page.getByText("In sync", {exact: true}),
       ).toBeVisible({timeout: 30_000});
-      await expect(fixture.page.getByRole("tab", {name: "History 2"})).toBeVisible();
+      await expect(fixture.page.getByRole("button", {name: /^Version 2/u})).toBeVisible();
 
       await expect(async () => {
         expect(await versionCount(fixture, linked.artifact.id)).toBe(2);

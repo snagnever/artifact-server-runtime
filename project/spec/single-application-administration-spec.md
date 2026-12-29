@@ -106,7 +106,8 @@ choice applies to these two screens. A browser that refuses storage keeps
 Review does not show the same control twice in one view. The preview has no
 footer: a **More** menu in the header holds the download, the files, the artifact
 without the bar, and the reload of comments. The keys J and K go to the next and
-the previous artifact. The version number in the header opens **History**. **Files**
+the previous artifact. The version number is in the header only for a past version, and
+it opens **History**. **Files**
 and **View files** are absent when a version has one file and that file is open.
 
 These items never move into **Advanced**: who can open an artifact, a permission
@@ -298,6 +299,14 @@ Review has three screens:
 3. **The frame** has the list on the left, the page in the center, and one panel on the
    right. The comments and **Details** of the bar open it. On a screen of 1,180 pixels or
    less, and in the window of an installed artifact, the comments open over the page.
+   When a comment on a part of the page opens the frame, the page fills the window again
+   after the person posts or removes that comment.
+
+The library and the list of the frame have the same search, filter, and choice of the
+picture: **Icons** or **Thumbnails**. A thumbnail is the page itself in a small size. It
+loads when its row comes into view, with the same limits as the page beside the library.
+A file that is not a page or an image keeps its letter. The browser stores the choice,
+and **Icons** is the first choice.
 
 In the frame, a person can drag the edge of the list and of the panel, and can hide each
 of them. **Full screen** returns to the page.
@@ -310,7 +319,11 @@ The panel has three tabs in this order:
 | **Data** | The shared documents of the page. The tab is absent when the page keeps none, and for a person who cannot read them. |
 | **Details** | The artifact, and under it **History** and **Files** |
 
-The version number in the header and **Version history** in **More** go directly to
+In a panel of 312 pixels or less, only the open tab shows its name, and the other tabs
+show an icon. The accessible name of a tab does not change. The panel starts with 320
+pixels, and its smallest width is 240 pixels.
+
+**Version history** in **More** and the number of a past version go directly to
 **History**. **View files** goes directly to **Files**.
 
 The reasons are in [decision 0059](./decisions/0059-the-page-fills-the-window.md).

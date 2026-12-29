@@ -6,6 +6,7 @@ import {currentReviewLink, publishNew} from "../support/publishing.js";
 import {apiHeaders} from "../support/runtime-harness.js";
 import {
   localLogin,
+  openInFrame,
   startBrowserFixture,
   stopBrowserFixture,
 } from "./browser-fixture.js";
@@ -34,7 +35,9 @@ test("ADM-008-B: the browser tab names the open artifact and its project, follow
     expect(created.status).toBe(201);
     const emptyProject = z.object({project: z.object({id: z.string()})}).parse(await created.json()).project;
     await localLogin(fixture);
-    await expect(page.getByRole("heading", {exact: true, name: "Harbour notes"})).toBeVisible();
+    await expect(page).toHaveTitle("Default — Artifact Lib");
+    await openInFrame(page, /^Harbour notes/u);
+    await expect(page.getByRole("heading", {exact: true, level: 1, name: "Harbour notes"})).toBeVisible();
     await expect(page).toHaveTitle("Harbour notes · Default — Artifact Lib");
     const rail = page.getByRole("complementary", {name: "Artifact catalog"});
     await rail.getByRole("button", {name: /Tide survey/u}).click();

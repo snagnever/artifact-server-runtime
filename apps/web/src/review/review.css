@@ -1743,6 +1743,10 @@ select:focus-visible {
   gap: 10px;
 }
 
+.as-focus-controls .as-button {
+  min-height: 40px;
+}
+
 .as-focus-controls .as-focus-controls__button {
   color: var(--as-text);
   font-size: 0.8125rem;

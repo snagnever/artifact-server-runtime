@@ -44,7 +44,18 @@ documents and that the person can read them. An empty tab does not help.
 Review opened the first artifact by itself. The person then waited for a page that they did
 not ask for.
 
-### The page beside the list is live
+### The page beside the list and the thumbnails are live
 
-The server does not create pictures of pages. Review loads the page itself after the pointer
-stays for 180 milliseconds, without a connection to its data.
+The server does not create pictures of pages. Review loads the page itself after 180
+milliseconds, without a connection to its data. A thumbnail costs as much as an open page,
+so it loads only when its row is in view, and **Icons** is the first choice.
+
+### No version in the header
+
+An artifact almost always shows its current version, so the number gave no information. A past
+version is an exception that a person must see, and it keeps its number and **Past**.
+
+### Icons in a narrow panel
+
+The names of the three tabs need 312 pixels in Portuguese. With icons for the closed tabs, the
+panel can have 240 pixels, and the page gets the difference.

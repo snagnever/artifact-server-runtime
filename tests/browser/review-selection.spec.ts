@@ -245,7 +245,7 @@ test("CMT-015-B: tapping a lower illustration leaves the target above its phone 
     const {body} = await publishNew(fixture.server, fixture.installation, {
       accessSetting: "account_required", reviewMode: "annotate", content: sample, idempotencyKey: "selection-phone-lower",
     });
-    await page.goto(new URL("/review", body.links.review).href);
+    await page.goto(new URL("/review/settings", body.links.review).href);
     await chooseTheme(page, "Light");
     await page.setViewportSize({width: 390, height: 844});
     await page.goto(body.links.review);
@@ -373,6 +373,8 @@ test("DRF-001-B DRF-001-F: separate drafts for textless parts of an illustration
     await expect(field).toHaveValue("");
     await field.fill("The second boat needs a label.");
     await page.getByRole("button", {name: "Cancel"}).tap();
+    // The page fills the window again, because the frame opened only for this comment.
+    await expect(page.getByRole("toolbar", {name: "Artifact viewer controls"})).toBeVisible();
     page.on("dialog", (dialog) => void dialog.accept());
     await page.reload();
     await boats.first().tap();
@@ -390,7 +392,6 @@ test("DRF-001-B DRF-001-F: separate drafts for textless parts of an illustration
     // A private draft position must never be promoted into a pin or submitted as metadata.
     expect(threads[0]?.anchor).toEqual({htmlAnchor: null, originalText: "[element: Boat positions]"});
     await expect(page.getByRole("article").getByText("Boat positions", {exact: true})).toBeVisible();
-    await comments.tap();
     await document.getByRole("heading", {name: "Harbor"}).tap();
     await page.getByRole("button", {name: "Add target"}).tap();
     await boats.first().tap();
@@ -448,7 +449,7 @@ test("DRF-001-B CMT-003-F: a failed pin stays with its version and a slow retry 
       return route.continue();
     });
     const view = async (version: 1 | 2) => {
-      await page.getByRole("tab", {name: /History/u}).click();
+      await page.getByRole("tab", {name: "Details"}).click();
       await page.getByRole("button", {name: new RegExp(`^Version ${version}`, "u")}).click();
       await page.getByRole("tab", {name: /Comments/u}).click();
       await expect(page.getByRole("button", {name: "View history for v1, past version"})).toHaveCount(version === 1 ? 1 : 0);

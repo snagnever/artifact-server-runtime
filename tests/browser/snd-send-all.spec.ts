@@ -16,9 +16,9 @@ import {
 } from "../support/runtime-harness.js";
 import {
   chooseInHeader,
-  chooseInMore,
   localLogin,
   sendComment,
+  showFrame,
   startBrowserFixture,
   stopBrowserFixture,
   type BrowserFixture,
@@ -150,8 +150,8 @@ test.describe("Review send-all", () => {
       await expect(page.getByRole("complementary", {name: "Comments"}).getByRole("article")).toHaveCount(101);
       await page.getByRole("button", {name: "Close comments"}).click();
       await expect(allComments).toHaveAttribute("aria-expanded", "false");
-      await chooseInMore(page, "All artifacts");
       await page.setViewportSize({width: 1280, height: 720});
+      await showFrame(page);
       const catalogRow = page.getByRole("button", {name: /Send all fixture.*101 comments across versions/u});
       await expect(catalogRow).toBeVisible();
       await expect(page.locator(".as-comment-card")).toHaveCount(101);

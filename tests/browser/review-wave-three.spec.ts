@@ -35,7 +35,7 @@ test.describe("Artifact Server Review wave three", () => {
       await expect(preview.getByRole("heading", {name: "Historical review stays open"}))
         .toBeVisible();
 
-      await fixture.page.getByRole("tab", {name: /History/u}).click();
+      await fixture.page.getByRole("tab", {name: "Details"}).click();
       const firstRow = fixture.page.locator(".as-version-list li").filter({hasText: "Version 1"});
       await firstRow.getByRole("button", {name: "Use this version"}).click();
       const confirmation = fixture.page.getByRole("dialog", {

@@ -933,6 +933,7 @@ function ArtifactReview({
    * chooses it in the catalog beside the page.
    */
   const openArtifact = useCallback((artifactId: string, versionId?: string): void => {
+    openedForSelection.current = false;
     const fullScreen = inLibrary || phoneScreen.matches;
     const href = reviewHref({
       artifactId,
@@ -1114,8 +1115,9 @@ function ArtifactReview({
     if (editor.isPending()) return;
     if (selection === null) {
       if (openedForSelection.current) {
+        // The frame opened only for this comment, so the page fills the window again.
         if (focusMode) closeFocusComments();
-        else closeInspector();
+        else enterFocusMode();
       }
       openedForSelection.current = false;
       return;
@@ -1343,8 +1345,7 @@ function ArtifactReview({
     }
   };
   const enterFocusMode = useCallback((): void => {
-    // Back leaves the artifact. It does not open and close the frame again.
-    window.history.replaceState(null, "", reviewHref({
+    window.history.pushState(null, "", reviewHref({
       artifactId: selectedArtifactId,
       mode: modeOverride,
       path: selectedPath,
@@ -1371,7 +1372,7 @@ function ArtifactReview({
       return;
     }
     if (phoneScreen.matches) setCatalogOpen(false);
-    window.history.replaceState(null, "", href);
+    window.history.pushState(null, "", href);
     setFocusCommentsOpen(false);
     setFocusControlsCollapsed(false);
     setFocusMode(false);
@@ -1505,6 +1506,7 @@ function ArtifactReview({
   const projectHref = `/review?${new URLSearchParams({project: projectId}).toString()}`;
   /** Show the library, without a reload of the application. */
   const showLibrary = (): void => {
+    openedForSelection.current = false;
     if (selectedArtifactId !== null) window.history.pushState(null, "", projectHref);
     setSelectedArtifactId(null);
     setSelectedVersionId(null);

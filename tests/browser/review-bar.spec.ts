@@ -69,48 +69,36 @@ test.describe("The bar of the full-screen view", () => {
     await expect(share).toBeFocused();
     await expect(hint).toHaveCount(0);
     await page.keyboard.press("Tab");
-    await expect(hint).toHaveText("Theme: Auto (same as this device)");
+    await expect(hint).toHaveText("Details");
   });
 
-  test("CMT-015-B: the bar changes the theme with one click, and the menu has the same choice", async () => {
+  test("CMT-015-B: the menu of the bar changes the theme", async () => {
     const {page} = fixture;
     const scheme = () => page.locator("html").evaluate((root) => getComputedStyle(root).colorScheme);
-    for (const [now, after, colors] of [
-      ["Auto", "Light", "light"], ["Light", "Dark", "dark"], ["Dark", "Auto", "light"],
-    ] as const) {
+    await barOf(page).getByRole("button", {name: "More"}).click();
+    const menu = page.getByRole("dialog", {name: "Viewer options"});
+    await expect(menu.getByRole("radio", {name: "Auto"})).toBeChecked();
+    for (const [choice, colors] of [["Dark", "dark"], ["Light", "light"], ["Auto", "light"]] as const) {
       // eslint-disable-next-line no-await-in-loop
-      await barOf(page).getByRole("button", {name: `Theme: ${now}`}).click();
-      // eslint-disable-next-line no-await-in-loop
-      await expect(barOf(page).getByRole("button", {name: `Theme: ${after}`})).toBeVisible();
+      await menu.getByRole("radio", {name: choice}).check();
       // eslint-disable-next-line no-await-in-loop
       await expect.poll(scheme).toBe(colors);
     }
-    // The menu has the same choice.
-    await barOf(page).getByRole("button", {name: "Theme: Auto"}).click();
-    await barOf(page).getByRole("button", {name: "More"}).click();
-    const menu = page.getByRole("dialog", {name: "Viewer options"});
-    await expect(menu.getByRole("radio", {name: "Light"})).toBeChecked();
-    await menu.getByRole("radio", {name: "Dark"}).check();
-    await page.keyboard.press("Escape");
-    await expect(barOf(page).getByRole("button", {name: "Theme: Dark"})).toBeVisible();
   });
 
-  test("CMT-015-B: the close icon of Review and the button on the page both go back to full screen", async () => {
+  test("CMT-015-B: the button of the header and the F key both go back to full screen", async () => {
     const {page} = fixture;
-    const back = page.getByRole("button", {name: "Full screen"});
-    const corner = page.locator(".as-preview-panel__body").getByRole("button", {exact: true, name: "Full screen"});
-    for (const button of [back, corner]) {
-      // eslint-disable-next-line no-await-in-loop
-      await expect(barOf(page)).toBeVisible();
-      // eslint-disable-next-line no-await-in-loop
-      await expect(corner).toHaveCount(0);
-      // eslint-disable-next-line no-await-in-loop
-      await page.locator(".as-preview-panel").focus();
-      // eslint-disable-next-line no-await-in-loop
-      await page.keyboard.press("f");
-      // eslint-disable-next-line no-await-in-loop
-      await button.click();
-    }
+    const fullScreen = page.getByRole("button", {exact: true, name: "Full screen"});
+    await expect(barOf(page)).toBeVisible();
+    await expect(fullScreen).toHaveCount(0);
+    await page.locator(".as-preview-panel").focus();
+    await page.keyboard.press("f");
+    await fullScreen.click();
+    await expect(barOf(page)).toBeVisible();
+    await page.locator(".as-preview-panel").focus();
+    await page.keyboard.press("f");
+    await expect(fullScreen).toBeVisible();
+    await page.keyboard.press("f");
     await expect(barOf(page)).toBeVisible();
     await expect(page).toHaveURL(/view=focus/u);
   });

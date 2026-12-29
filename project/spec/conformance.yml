@@ -3230,8 +3230,8 @@ requirements:
     owner: web-application
     source: {file: single-application-administration-spec.md, anchor: the-layout-of-review}
     acceptance:
-      behavior: {id: ADM-019-B, description: "Open Review, observe the library and the page of the row under the pointer, open an artifact, and observe the page in the complete window with its name and the icon of its level in the bar; open the comments and observe the list, the page, and the panel; go from the version number to History and from View files to Files; hide the list and the panel; and see the Data tab only for a page that keeps documents."}
-      failure: {id: ADM-019-F, description: "The library opens no artifact by itself, and the page beside the list gets no input and no data; a member who cannot read the documents of a page has no Data tab; and the Data tab leaves when the person opens an artifact without data."}
+      behavior: {id: ADM-019-B, description: "Open Review, observe the library and the page of the row under the pointer, open an artifact, and observe the page in the complete window with its name and the icon of its level in the bar; open the comments and observe the list, the page, and the panel; go from Version history to History and from View files to Files; search in the list, change the icons to thumbnails, and observe the same choice after a reload; make the panel narrow and observe icons in place of the names of the closed tabs; hide the list and the panel; and see the Data tab only for a page that keeps documents."}
+      failure: {id: ADM-019-F, description: "The library opens no artifact by itself, and the page beside the list gets no input and no data; a member who cannot read the documents of a page has no Data tab; the Data tab leaves when the person opens an artifact without data; and the header shows a version only when it is not the current one."}
     deployments: *all
     status: implementing
     proof_gap: Local Chromium browser tests prove the three screens and the tabs. Other browsers, durable evidence, and team-deployment runs remain unrecorded.

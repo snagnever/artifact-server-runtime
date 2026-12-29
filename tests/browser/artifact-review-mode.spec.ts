@@ -3,6 +3,7 @@ import {expect, test} from "@playwright/test";
 import {currentReviewLink, publishNew, type PublishNewInput, publishVersion} from "../support/publishing.js";
 import {
   chooseInMore,
+  libraryOf,
   localLogin,
   startBrowserFixture,
   stopBrowserFixture,
@@ -86,7 +87,12 @@ test.describe("Artifact review mode", () => {
       await expect.poll(() => fixture.page.evaluate(() => sessionStorage.getItem("artifact-review-return-url")))
         .toContain("mode=interact");
       await chooseInMore(fixture.page, "All artifacts");
+      await expect(libraryOf(fixture.page)).toBeVisible();
       await fixture.page.goBack();
+      await expect(fixture.page.getByRole("toolbar", {name: "Artifact viewer controls"})).toBeVisible();
+      await expect(fixture.page.getByRole("button", {name: "Add comment"})).toHaveAttribute("aria-pressed", "false");
+      await fixture.page.goBack();
+      await expect(fixture.page.getByRole("complementary", {name: "Artifact inspector"})).toBeVisible();
       await expect(fixture.page.getByRole("button", {name: "Add comment"})).toHaveAttribute("aria-pressed", "false");
       await fixture.page.goForward();
       await expect(fixture.page.getByRole("button", {name: "Add comment"})).toHaveAttribute("aria-pressed", "false");
@@ -122,7 +128,7 @@ test.describe("Artifact review mode", () => {
       await fixture.page.keyboard.press("Escape");
       await expect(fixture.page.getByRole("button", {name: "Add comment"})).toHaveAttribute("aria-pressed", "false");
       await expect(preview).toHaveAttribute("sandbox", "allow-scripts");
-      await fixture.page.getByRole("tab", {name: /History/u}).click();
+      await fixture.page.getByRole("tab", {name: "Details"}).click();
       const firstRow = fixture.page.locator(".as-version-list li").filter({hasText: "Version 1"});
       await firstRow.getByRole("button", {name: "Use this version"}).click();
       await fixture.page.getByRole("dialog", {name: "Use Version 1 as the current version?"})
