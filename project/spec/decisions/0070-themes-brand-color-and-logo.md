@@ -35,6 +35,9 @@ a warm ivory or charcoal ground, serif titles, round corners, and one terracotta
 It has no name, logo, or font of Claude. The action is darker than usual in such a look,
 because white text on it needs a contrast of 4.5.
 
+The owner then chose Terracotta as the look of each server without a choice. An
+administrator, or the operator, can select **Original** to have the violet look again.
+
 ### The color is adapted in one place
 
 `src/core/brand-color.ts` calculates each color from the brand color, the theme, and the
