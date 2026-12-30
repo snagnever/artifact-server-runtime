@@ -29,7 +29,11 @@ const workspaceRowSchema = z.object({
   installationId: z.string(),
   name: z.string(),
   ownerEmail: z.string(),
-  status: z.enum([workspaceStatuses.active, workspaceStatuses.removed]),
+  status: z.enum([
+    workspaceStatuses.active,
+    workspaceStatuses.deleting,
+    workspaceStatuses.removed,
+  ]),
   title: z.string(),
 });
 
@@ -154,14 +158,49 @@ export class PostgresWorkspaceCatalog {
     return this.#select("ORDER BY workspace.name", []);
   }
 
-  /** Read the active workspaces that have an expired upload to remove. */
-  listWithExpiredUploads(now: Date): Promise<readonly Workspace[]> {
+  /**
+   * Read the active workspaces with an expired upload, a deleted artifact, or a
+   * stored file to remove. Null keeps the deleted artifacts.
+   */
+  listWithCleanup(before: {
+    readonly artifacts: string | null;
+    readonly uploads: string;
+  }): Promise<readonly Workspace[]> {
     return this.#select(
-      `JOIN ${serviceFunctions.expiredUploadWorkspaces}($2) AS waiting
+      `JOIN ${serviceFunctions.removableWorkspaces}($2, $3) AS waiting
          ON waiting.installation_id = workspace.installation_id
        WHERE workspace.status = $1 ORDER BY workspace.name`,
-      [workspaceStatuses.active, now.toISOString()],
+      [workspaceStatuses.active, before.uploads, before.artifacts ?? ""],
     );
+  }
+
+  /**
+   * Read the workspaces to delete: each one that somebody removed at this time
+   * or before it, and each one with a deletion that did not end.
+   */
+  listToDelete(removedBefore: string | null): Promise<readonly Workspace[]> {
+    return this.#select(
+      `WHERE workspace.status = $1 OR (workspace.status = $2 AND workspace.updated_at <= $3)
+       ORDER BY workspace.name`,
+      [workspaceStatuses.deleting, workspaceStatuses.removed, removedBefore ?? ""],
+    );
+  }
+
+  /**
+   * Start the deletion of a workspace that somebody removed at this time or
+   * before it. After this, nobody can restore it. The answer is false for each
+   * other workspace.
+   */
+  async startDeletion(installationId: string, removedBefore: string): Promise<boolean> {
+    const started = await this.#database.run(Effect.gen(function*() {
+      const sql = yield* SqlClient;
+      return yield* sql`UPDATE workspaces SET status = ${workspaceStatuses.deleting}
+        WHERE installation_id = ${installationId} AND (
+          status = ${workspaceStatuses.deleting}
+          OR (status = ${workspaceStatuses.removed} AND updated_at <= ${removedBefore})
+        ) RETURNING installation_id`;
+    }));
+    return started.length === 1;
   }
 
   /** Read one active workspace by the name in its host. */
@@ -195,18 +234,23 @@ export class PostgresWorkspaceCatalog {
     return found.length === 1 ? found[0] ?? null : null;
   }
 
-  /** Close or open the address of a workspace. This deletes no data. */
+  /**
+   * Close or open the address of a workspace. The deletion of a removed one
+   * waits from the first removal.
+   */
   async changeStatus(
     name: string,
-    status: WorkspaceStatus,
+    status: Exclude<WorkspaceStatus, typeof workspaceStatuses.deleting>,
     now: Date,
   ): Promise<Workspace> {
     const changed = await this.#database.run(Effect.gen(function*() {
       const sql = yield* SqlClient;
       return yield* sql.unsafe<object>(
-        `UPDATE workspaces AS workspace SET status = $1, updated_at = $2
-         WHERE workspace.name = $3 RETURNING ${workspaceColumns}`,
-        [status, now.toISOString(), name],
+        `UPDATE workspaces AS workspace SET status = $1,
+           updated_at = CASE WHEN workspace.status = $1 THEN workspace.updated_at ELSE $2 END
+         WHERE workspace.name = $3 AND workspace.status <> $4
+         RETURNING ${workspaceColumns}`,
+        [status, now.toISOString(), name, workspaceStatuses.deleting],
       );
     }));
     const [workspace] = z.array(workspaceRowSchema).parse(changed);

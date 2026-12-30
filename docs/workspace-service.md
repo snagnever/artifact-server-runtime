@@ -111,7 +111,36 @@ artifactserver workspace restore acme
 
 A name has 3 to 40 lowercase letters, digits, and hyphens. The service keeps names such as `www`, `app`, and `api`. The title is the name that people read. The person with the address of the owner becomes the first owner at the first login. This person invites the other members in **Settings**.
 
-`remove` closes the address and the pages of the workspace. It deletes no data, and `restore` opens them again. A running process can use the previous state for 10 seconds. The same limit applies to a new workspace when a person opened its address a moment before the creation.
+`remove` closes the address and the pages of the workspace, and `restore` opens them again. The service deletes the data after the time in [Delete data](#delete-data). A running process can use the previous state for 10 seconds. The same limit applies to a new workspace when a person opened its address a moment before the creation.
+
+## Delete data
+
+The service deletes the data of a removed workspace 30 days after the removal: the rows in the database, the files in the object store, and then the name. `ARTIFACT_SERVER_DELETED_DATA_RETENTION_DAYS` changes this time, and `forever` keeps the data. The same time applies to a deleted artifact. See [Set the time to keep deleted data](./deployment.md#set-the-time-to-keep-deleted-data).
+
+**A workspace.** An owner selects **Delete** below the workspace at `https://account.example.com` and writes the address name to confirm. The workspace closes at once for each member. Only the operator can restore it before the end of the time.
+
+**A person.** A person selects **Delete account** on the same page and writes the email to confirm. Nobody can undo this.
+
+| Data | Result |
+| --- | --- |
+| Account, logins, sessions, memberships, keys, and agents | Deleted |
+| Private artifacts, personal documents of pages, visits, and pins | Deleted |
+| Other artifacts of the person | They stay in the workspace, and their public links close. An admin can transfer them. |
+| Comments and replies | They stay with the name "Deleted person". |
+| Shared documents and uploaded files of a page | They stay with a random ID. |
+
+The only owner of an active workspace cannot delete the account. This person first gives the role Owner to another member, or deletes the workspace.
+
+The operator has two commands that delete without a wait. Each one needs the same name or address again:
+
+```sh
+artifactserver workspace delete acme --confirm acme
+artifactserver workspace delete-account person@acme.example --confirm person@acme.example
+```
+
+`delete` works from 10 minutes after `workspace remove`, because no process uses the workspace then. If a deletion stops, `workspace list` shows the status `deleting`, and the next cleanup continues. This status has no way back.
+
+These places keep their copy: the backups, the old versions of a bucket with versioning, and the logs of your infrastructure. Set a retention time for each one. The service also cannot find personal data in the text of a comment or of a page. With more than one process, another process can accept a key or a session of a deleted person for 30 seconds.
 
 ## Find a failure
 

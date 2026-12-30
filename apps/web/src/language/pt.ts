@@ -717,6 +717,7 @@ export const pt = {
 
   // Owner
   "Another member": "Outro membro",
+  "Deleted person": "Pessoa excluída",
   Change: "Mudar",
   "Change owner": "Mudar o dono",
   "Choose a member": "Escolha um membro",

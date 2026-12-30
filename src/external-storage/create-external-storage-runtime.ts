@@ -54,12 +54,11 @@ import type {
 import type {RuntimeLifecycle} from "../lifecycle/runtime-readiness.js";
 import {
   defaultStagingCleanupPolicy,
+  type CleanupReport,
   runStagingCleanupPass,
   startStagingCleanupSchedule,
   type StagingCleanupPolicy,
 } from "../lifecycle/staging-cleanup.js";
-import type {ExpiredStagingCleanupReport} from
-  "../application/expired-staging-cleanup.js";
 import {createNodeWebAssetStore} from "../http/node-web-assets.js";
 import {ensureBootstrapManagedApiKey} from
   "../application/bootstrap-managed-api-key.js";
@@ -141,10 +140,10 @@ export interface InstallationRuntimeConfig {
 /** One ready external-storage runtime and its protocol adapter. */
 export interface ExternalStorageRuntime {
   readonly app: ReturnType<typeof createHttpApp>;
-  cleanupStaging(limit: number): Promise<ExpiredStagingCleanupReport>;
+  cleanupStaging(limit: number): Promise<CleanupReport>;
   close(): Promise<void>;
-  /** Stop to accept a browser session that ended outside this runtime. */
-  forgetSession(tokenDigest: string): Promise<void>;
+  /** Stop to accept a session or a key that ended outside this runtime. */
+  forgetCredential(tokenDigest: string): Promise<void>;
   /** Make the members match one directory under the given group roles. */
   syncDirectory(
     directory: MemberDirectory,
@@ -358,8 +357,8 @@ export async function createInstallationRuntime(
         ? appDependencies
         : {...appDependencies, runtimeLifecycle: config.runtimeLifecycle}),
       cleanupStaging: (limit) => runStagingCleanupPass(readyRuntime, limit),
-      forgetSession: (tokenDigest) => readyRuntime.runPromise(
-        InstallationAccessService.use((access) => access.forgetSession(tokenDigest)),
+      forgetCredential: (tokenDigest) => readyRuntime.runPromise(
+        InstallationAccessService.use((access) => access.forgetCredential(tokenDigest)),
       ),
       syncDirectory: (directory, policy) =>
         runDirectorySyncPass(readyRuntime, directory, policy),

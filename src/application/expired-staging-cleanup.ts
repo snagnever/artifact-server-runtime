@@ -60,7 +60,10 @@ interface ExpiredStagingCleanupOperations {
   >;
 }
 
-/** Removes only expired, never-committed staging records and their named objects. */
+/**
+ * Removes expired staging records and their named objects. After a commit, the
+ * version has its own files, so the staged copy is not necessary.
+ */
 export class ExpiredStagingCleanupService extends Context.Service<
   ExpiredStagingCleanupService,
   ExpiredStagingCleanupOperations

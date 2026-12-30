@@ -44,10 +44,13 @@ export function installationPolicy(
  */
 export const serviceFunctions = {
   accountSessionWorkspaces: "service_account_session_workspaces",
+  /** The current service reads `removableWorkspaces`. An older one still reads this. */
   expiredUploadWorkspaces: "service_expired_upload_workspaces",
   invitationWorkspaces: "service_invitation_workspaces",
   leaseWorkspaces: "service_lease_workspaces",
   memberships: "service_memberships",
+  personWorkspaces: "service_person_workspaces",
+  removableWorkspaces: "service_removable_workspaces",
   versionTokenWorkspaces: "service_version_token_workspaces",
 } as const;
 
@@ -107,6 +110,36 @@ const invitationFunctionBodies: typeof functionBodies = [
   ],
 ];
 
+/** Migration 48 adds these functions. */
+const deletionFunctionBodies: typeof functionBodies = [
+  [
+    `${serviceFunctions.removableWorkspaces}(uploads_before TEXT, artifacts_before TEXT)`,
+    "TABLE (installation_id TEXT)",
+    `SELECT upload.installation_id FROM public.staged_uploads AS upload
+     WHERE upload.expires_at <= uploads_before
+     UNION
+     SELECT artifact.installation_id FROM public.artifacts AS artifact
+     WHERE artifact.deleted_at <= artifacts_before
+     UNION
+     SELECT removal.installation_id FROM public.blob_removals AS removal`,
+  ],
+  [
+    `${serviceFunctions.personWorkspaces}(address TEXT)`,
+    "TABLE (installation_id TEXT)",
+    `SELECT member.installation_id FROM public.installation_members AS member
+     WHERE member.email = address
+     UNION
+     SELECT identity.installation_id FROM public.external_identities AS identity
+     WHERE identity.email = address
+     UNION
+     SELECT invitation.installation_id FROM public.workspace_invitations AS invitation
+     WHERE invitation.email = address
+     UNION
+     SELECT report.installation_id FROM public.public_link_reports AS report
+     WHERE report.reporter_email = address`,
+  ],
+];
+
 const createFunctions = (bodies: typeof functionBodies) => bodies.flatMap(
   ([signature, returns, body]) => [
     `CREATE OR REPLACE FUNCTION public.${signature} RETURNS ${returns}
@@ -119,6 +152,7 @@ const createFunctions = (bodies: typeof functionBodies) => bodies.flatMap(
 /** Create the functions. Only the owner and a granted role can run them. */
 export const serviceFunctionStatements = createFunctions(functionBodies);
 export const invitationFunctionStatements = createFunctions(invitationFunctionBodies);
+export const deletionFunctionStatements = createFunctions(deletionFunctionBodies);
 
 /** A role cannot be the role of the workspace service. */
 export class ServiceRoleError extends Schema.TaggedError<ServiceRoleError>()(
@@ -160,8 +194,11 @@ export const grantServiceRole = Effect.fn("PostgresRowSecurity.grantServiceRole"
         `GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO ${name}`,
         `REVOKE INSERT, UPDATE, DELETE ON artifact_server_postgres_migrations FROM ${name}`,
         `GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO ${name}`,
-        ...[...functionBodies, ...invitationFunctionBodies].map(([signature]) =>
-          `GRANT EXECUTE ON FUNCTION public.${signature} TO ${name}`),
+        ...[
+          ...functionBodies,
+          ...invitationFunctionBodies,
+          ...deletionFunctionBodies,
+        ].map(([signature]) => `GRANT EXECUTE ON FUNCTION public.${signature} TO ${name}`),
       ]) {
         yield* sql.unsafe(statement);
       }

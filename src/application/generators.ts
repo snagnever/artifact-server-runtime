@@ -44,6 +44,7 @@ import {
   type AuthorizationOperations,
   AuthorizationService,
 } from "./authorization.js";
+import {retryAfterBlobRemoval} from "./blob-removal-guard.js";
 import {byteStream} from "./byte-stream.js";
 import {
   type EncodedFilePart,
@@ -398,11 +399,6 @@ function makeGeneratorService(
       );
       const manifest = yield* parseManifest({entryPath, files, routingMode: "static"});
 
-      yield* Effect.forEach(
-        checked.files,
-        ({bytes, sha256, size}) => blobs.put({body: byteStream(bytes), sha256, size}),
-        {concurrency: 4, discard: true},
-      );
       const keptPaths = new Set(kept.map(({path}) => path));
       const content = {
         command: startCommand.command,
@@ -418,12 +414,16 @@ function makeGeneratorService(
         ],
       };
       const {version} = base.saved;
-      const saved = yield* storage.saveGenerator({
+      const saved = yield* retryAfterBlobRemoval(Effect.forEach(
+        checked.files,
+        ({bytes, sha256, size}) => blobs.put({body: byteStream(bytes), sha256, size}),
+        {concurrency: 4, discard: true},
+      ).pipe(Effect.andThen(storage.saveGenerator({
         ...content,
         artifactId,
         projectId: project.id,
         versionId: version.id,
-      });
+      }))));
       if (!saved) return yield* notCurrent();
       return generatorView(
         {...content, versionId: version.id, versionNumber: version.number},

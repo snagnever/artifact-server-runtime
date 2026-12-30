@@ -173,6 +173,7 @@ import {
   projectAccessSchema,
 } from "./project-access-statements.js";
 import type {CommentMentionRepository} from "../core/comment-mention.js";
+import type {DeletedDataRepository} from "../core/deleted-data.js";
 import type {PublicLinkBlockRepository} from "../core/public-link-block.js";
 import type {ProjectAccessRepository} from "../core/project-access.js";
 import {actionByPageSql, publishedByPageStatement} from "./page-publication-schema.js";
@@ -205,6 +206,14 @@ import {
   watchedCommentStatements,
 } from "./comment-watch-statements.js";
 import {projectCreatorStatement} from "./member-role-schema.js";
+import {
+  blobRemovalTableStatements,
+  blobRemovalTriggerStatements,
+} from "./blob-removal-schema.js";
+import {
+  createDeletedDataRepository,
+  removalStartStatement,
+} from "./deleted-data-statements.js";
 import {requiredSqliteSchemaVersion} from "./sqlite-schema.js";
 import type {
   ListPublicLinks,
@@ -687,6 +696,7 @@ export class SqliteArtifactRepository implements
   readonly commentWatches = createSqliteCommentWatchRepository(this.#batch);
   readonly pageQuestions = createSqlitePageQuestionRepository(this.#batch);
   readonly projectAccess: ProjectAccessRepository;
+  readonly deletedData: DeletedDataRepository;
   readonly publicLinkBlocks: PublicLinkBlockRepository;
 
   constructor(databasePath: string, installationId = "local") {
@@ -703,6 +713,7 @@ export class SqliteArtifactRepository implements
     this.commentMentions = createCommentMentionRepository(this.#batch, installationId);
     this.projectAccess = createProjectAccessRepository(this.#batch, installationId);
     this.publicLinkBlocks = createPublicLinkBlockRepository(this.#batch, installationId);
+    this.deletedData = createDeletedDataRepository(this.#batch, installationId);
   }
 
   #runStatements(statements: readonly SqliteStatement[]) {
@@ -2956,7 +2967,7 @@ export class SqliteArtifactRepository implements
       const rows = this.#database.prepare(`
         WITH selected AS (
           SELECT id FROM staged_uploads
-          WHERE status = 'open' AND expires_at <= ?
+          WHERE expires_at <= ?
           ORDER BY expires_at, id
           LIMIT ?
         )
@@ -2985,12 +2996,12 @@ export class SqliteArtifactRepository implements
         WHERE upload_id = ? AND EXISTS (
           SELECT 1 FROM staged_uploads upload
           WHERE upload.id = staged_upload_files.upload_id
-            AND upload.status = 'open' AND upload.expires_at <= ?
+            AND upload.expires_at <= ?
         )
       `).run(uploadId, expiredBefore);
       const deleted = this.#database.prepare(`
         DELETE FROM staged_uploads
-        WHERE id = ? AND status = 'open' AND expires_at <= ?
+        WHERE id = ? AND expires_at <= ?
       `).run(uploadId, expiredBefore);
       return deleted.changes === 1;
     }));
@@ -5376,6 +5387,15 @@ export class SqliteArtifactRepository implements
     });
   }
 
+  /** Let the server remove deleted data. A rebuild of a table drops its triggers. */
+  #addBlobRemovalIfMissing(): void {
+    const first = this.#tableColumns("blob_removals").length === 0;
+    this.#database.exec(
+      [...blobRemovalTableStatements, ...blobRemovalTriggerStatements].join(";\n"),
+    );
+    if (first) this.#database.exec(removalStartStatement);
+  }
+
   /** Run after the table is rebuilt, because the rebuild has no such column. */
   #addAgentPrincipalKindIfMissing(): void {
     if (this.#tableColumns("registered_agents").includes("principal_kind")) return;
@@ -5590,6 +5610,7 @@ export class SqliteArtifactRepository implements
     this.#database.exec(designSystemTableStatements.join(";\n"));
     this.#database.exec(generatorTableStatements.join(";\n"));
     this.#database.exec(artifactStatisticsTableStatements.join(";\n"));
+    this.#addBlobRemovalIfMissing();
     this.#database.exec(`
       CREATE INDEX IF NOT EXISTS projects_active_created
         ON projects (archived_at, created_at, id);
@@ -6351,6 +6372,7 @@ export class SqliteArtifactRepository implements
       | "artifact_runtime"
       | "artifact_visitors"
       | "artifacts"
+      | "blob_removals"
       | "agent_dispatches"
       | "comment_threads"
       | "content_bootstraps"

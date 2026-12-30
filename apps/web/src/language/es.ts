@@ -716,6 +716,7 @@ export const es: Translations = {
 
   // Owner
   "Another member": "Otro miembro",
+  "Deleted person": "Persona eliminada",
   Change: "Cambiar",
   "Change owner": "Cambiar propietario",
   "Choose a member": "Elige un miembro",

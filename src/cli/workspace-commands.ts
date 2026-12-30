@@ -15,6 +15,8 @@ import {
   createWorkspaceService,
   type WorkspaceServiceConfig,
 } from "../external-storage/workspace-service.js";
+import {WorkspaceDeletion, workspacesRemovedBefore} from
+  "../external-storage/workspace-deletion.js";
 import {PublicPageControl} from "../external-storage/public-page-control.js";
 import {serveHttp} from "../external-storage/serve-http.js";
 import {createWorkOsHostedAuthentication} from
@@ -25,6 +27,7 @@ import {
 } from "../lifecycle/runtime-configuration.js";
 import {createRuntimeLifecycle} from "../lifecycle/runtime-readiness.js";
 import {PostgresDatabase} from "../storage/postgres-database.js";
+import {PostgresPersonDeletion} from "../storage/postgres-person-deletion.js";
 import {grantServiceRole} from "../storage/postgres-row-security.js";
 import {PostgresWorkspaceCatalog} from "../storage/postgres-workspace-catalog.js";
 import {
@@ -90,12 +93,54 @@ export function configureWorkspaceCommands(
       (await catalog.list()).map(withOrigin)));
   workspace
     .command("remove <name>")
-    .description("Close the address and the pages of a workspace. This deletes no data.")
+    .description("Close the address and the pages of a workspace. The service deletes its data after the retention time.")
     .action((name: string) => changeStatus(name, workspaceStatuses.removed));
   workspace
     .command("restore <name>")
     .description("Open the address and the pages of a removed workspace again.")
     .action((name: string) => changeStatus(name, workspaceStatuses.active));
+  workspace
+    .command("delete <name>")
+    .description("Delete the data and the files of a removed workspace now. Nobody can undo this.")
+    .requiredOption("--confirm <name>", "the same name again")
+    .action((name: string, options: {readonly confirm: string}) =>
+      withDatabase(async (database, configuration) => {
+        requireConfirmation(name, options.confirm);
+        const catalog = new PostgresWorkspaceCatalog(database);
+        const found = (await catalog.list()).find((known) => known.name === name);
+        if (found === undefined) throw new Error(`No workspace has the name ${name}.`);
+        const deletion = new WorkspaceDeletion({
+          database,
+          objectStorage: configuration.objectStorage,
+        });
+        if (!await deletion.delete(found, workspacesRemovedBefore(new Date()))) {
+          throw new Error(
+            `Remove the workspace ${name} first, and wait 10 minutes. Then no process uses it.`,
+          );
+        }
+        return {deleted: true, name};
+      }));
+  workspace
+    .command("delete-account <email>")
+    .description("Delete a person from the accounts and from each workspace. Nobody can undo this.")
+    .requiredOption("--confirm <email>", "the same address again")
+    .action((address: string, options: {readonly confirm: string}) =>
+      withDatabase(async (database) => {
+        requireConfirmation(address, options.confirm);
+        const email = z.email().parse(address.trim().toLowerCase());
+        const deletion = await new PostgresPersonDeletion(database)
+          .delete({email, now: new Date()});
+        if (deletion.kind === "unknown") {
+          throw new Error(`The service has no data of ${email}.`);
+        }
+        if (deletion.kind === "only_owner") {
+          const names = deletion.workspaces.map(({name}) => name).join(", ");
+          throw new Error(
+            `This person is the only owner of ${names}. Remove the workspace, or give it another owner.`,
+          );
+        }
+        return {deleted: true, email, workspaces: deletion.workspaces};
+      }));
   workspace
     .command("reports")
     .description("List the reports about pages that are public now, also the ones that an admin dismissed.")
@@ -117,7 +162,16 @@ export function configureWorkspaceCommands(
     }));
 }
 
-function changeStatus(name: string, status: WorkspaceStatus): Promise<void> {
+function requireConfirmation(value: string, confirmation: string): void {
+  if (value !== confirmation) {
+    throw new Error("The value of --confirm must be the same as the argument.");
+  }
+}
+
+function changeStatus(
+  name: string,
+  status: Exclude<WorkspaceStatus, typeof workspaceStatuses.deleting>,
+): Promise<void> {
   return withCatalog(async (catalog, withOrigin) =>
     withOrigin(await catalog.changeStatus(name, status, new Date())));
 }
@@ -202,7 +256,7 @@ function withCatalog<Result>(
     withOrigin: (workspace: Workspace) => WorkspaceWithOrigin,
   ) => Promise<Result>,
 ): Promise<void> {
-  return withDatabase((database, workspacesOrigin) => use(
+  return withDatabase((database, {workspacesOrigin}) => use(
     new PostgresWorkspaceCatalog(database),
     (workspace) => ({
       ...workspace,
@@ -215,7 +269,7 @@ function withCatalog<Result>(
 function withPageControl<Result>(
   use: (control: PublicPageControl) => Promise<Result>,
 ): Promise<void> {
-  return withDatabase((database, workspacesOrigin, contentDomain) =>
+  return withDatabase((database, {contentDomain, workspacesOrigin}) =>
     use(new PublicPageControl({contentDomain, database, serviceOrigin: workspacesOrigin})));
 }
 
@@ -223,8 +277,7 @@ function withPageControl<Result>(
 async function withDatabase<Result>(
   use: (
     database: PostgresDatabase,
-    workspacesOrigin: string,
-    contentDomain: string,
+    configuration: WorkspaceServiceConfiguration,
   ) => Promise<Result>,
 ): Promise<void> {
   const configuration = await parseConfiguration("127.0.0.1", "8787");
@@ -235,11 +288,7 @@ async function withDatabase<Result>(
     url: configuration.databaseUrl,
   }, "validate");
   try {
-    const result = await use(
-      database,
-      configuration.workspacesOrigin,
-      configuration.contentDomain,
-    );
+    const result = await use(database, configuration);
     console.log(JSON.stringify(result, null, 2));
   } finally {
     await database.close();

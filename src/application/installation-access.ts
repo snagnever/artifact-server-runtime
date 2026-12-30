@@ -412,8 +412,8 @@ export interface InstallationAccessOperations {
     ManagedApiKey,
     AuthorizationDenied | IdentityNotFound | IdentityRepositoryFailure
   >;
-  /** Stop to accept a session that ended outside this service. */
-  readonly forgetSession: (tokenDigest: string) => Effect.Effect<void>;
+  /** Stop to accept a session or a key that ended outside this service. */
+  readonly forgetCredential: (tokenDigest: string) => Effect.Effect<void>;
   readonly revokeSession: (
     credential: Redacted.Redacted,
   ) => Effect.Effect<void, IdentityRepositoryFailure>;
@@ -1340,8 +1340,9 @@ function makeInstallationAccessService(
     sessionCache?.evict(cacheKey(tokenDigest));
   });
 
-  const forgetSession = (tokenDigest: string) => Effect.sync(() => {
+  const forgetCredential = (tokenDigest: string) => Effect.sync(() => {
     sessionCache?.evict(cacheKey(tokenDigest));
+    apiKeyCache?.evict(cacheKey(tokenDigest));
   });
 
   const reconcileDirectoryMembers = Effect.fn(
@@ -1456,7 +1457,7 @@ function makeInstallationAccessService(
     completeExternalIdentity,
     activateMember,
     deactivateMember,
-    forgetSession,
+    forgetCredential,
     issueApiKey,
     issueLocalBrowserLogin,
     loginAsLocalOwner,

@@ -1,3 +1,4 @@
+import {deletedPersonName} from "../../../../src/core/account-deletion.js";
 import {currentLanguage, type PlainMessage, t} from "./language.ts";
 
 /** Explanations of the server that a person can get, with their exact text. */
@@ -70,6 +71,11 @@ const knownMessages: ReadonlyMap<string, PlainMessage> = new Map(
   knownTexts.map((text) => [text, text]),
 );
 const codeMessages: ReadonlyMap<string, PlainMessage> = new Map(Object.entries(codeTexts));
+
+/** The name of an author. The server writes one fixed name after a deletion. */
+export function authorName(name: string): string {
+  return name === deletedPersonName ? t(deletedPersonName) : name;
+}
 
 /**
  * Translate an explanation of the server, which writes in English. English

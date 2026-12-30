@@ -3,6 +3,8 @@ import {accountHostName} from "./account.js";
 /** The states of a workspace in the catalog of the workspace service. */
 export const workspaceStatuses = {
   active: "active",
+  /** The deletion of its data started, so nobody can restore it. */
+  deleting: "deleting",
   removed: "removed",
 } as const;
 

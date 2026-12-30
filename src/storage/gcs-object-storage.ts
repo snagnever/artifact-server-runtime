@@ -1,7 +1,7 @@
 import {Readable} from "node:stream";
 import {pipeline} from "node:stream/promises";
 
-import {Storage, type Bucket, type FileMetadata} from "@google-cloud/storage";
+import {Storage, type Bucket, type File, type FileMetadata} from "@google-cloud/storage";
 import {Option, Schema} from "effect";
 
 import type {
@@ -18,6 +18,7 @@ import {
   digestMetadataName,
   inspectCloudObjectMetadata,
   kindMetadataName,
+  removeListedObjects,
   nodeByteStream,
   type StoredObjectKind,
   verifyCloudObjectWriteSize,
@@ -54,6 +55,8 @@ export interface GcsObjectStorageAdapters {
   readonly blobs: BlobStore;
   /** Uncommitted staged-upload operations. */
   readonly staging: StagingStore;
+  /** Remove each object of the installation. */
+  readonly removeAll: () => Promise<void>;
 }
 
 /** Build the deployment-facing GCS provider factory using ADC. */
@@ -76,6 +79,10 @@ export function createGcsObjectStorageAdapters(
   const keyspace = createInstallationObjectKeyspace(config.installationId);
   const objects = new GcsObjects(config.bucket);
   return {
+    removeAll: () => removeListedObjects(
+      objects.list(keyspace.prefix),
+      (key) => objects.remove(key),
+    ),
     blobs: {
       inspect: (digest) => objects.inspect(keyspace.blob(digest), digest, "blob"),
       open: (digest) => objects.open(keyspace.blob(digest), digest, "blob"),
@@ -91,6 +98,7 @@ export function createGcsObjectStorageAdapters(
         write.sha256,
         "blob",
       ),
+      remove: (digest) => objects.remove(keyspace.blob(digest)),
     },
     staging: {
       remove: (uploadId, storageToken) => objects.remove(
@@ -145,6 +153,11 @@ class GcsObjects {
   ): Promise<StoredBlob> {
     const [metadata] = await this.#bucket.file(key).getMetadata();
     return inspectGcsMetadata(metadata, expectedDigest, kind);
+  }
+
+  async *list(prefix: string): AsyncGenerator<string> {
+    const files: AsyncIterable<File> = this.#bucket.getFilesStream({prefix});
+    for await (const {name} of files) yield name;
   }
 
   async remove(key: string): Promise<void> {

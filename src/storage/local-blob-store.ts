@@ -121,6 +121,10 @@ export class LocalBlobStore implements BlobStore {
     return {sha256: digest, size: write.size};
   }
 
+  async remove(digest: string): Promise<void> {
+    await rm(this.#pathFor(sha256Schema.parse(digest)), {force: true});
+  }
+
   #pathFor(digest: string): string {
     return path.join(this.#root, digest.slice(0, 2), digest);
   }

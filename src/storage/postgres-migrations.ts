@@ -11,6 +11,8 @@ import {
   pageSearchDescriptionStatement,
 } from "./page-head-schema.js";
 import {postgresCommentMentionTableStatements} from "./comment-mention-schema.js";
+import {postgresBlobRemovalStatements} from "./blob-removal-schema.js";
+import {postgresRemovalStartStatement} from "./deleted-data-statements.js";
 import {postgresPublicLinkBlockTableStatements} from "./public-link-block-schema.js";
 import {postgresDesignSystemTableStatement} from "./design-system-schema.js";
 import {postgresArtifactStatisticsTableStatements} from "./artifact-statistics-schema.js";
@@ -26,6 +28,7 @@ import {
 import {postgresPageReportTableStatement} from "./page-report-schema.js";
 import {
   installationPolicy,
+  deletionFunctionStatements,
   invitationFunctionStatements,
   serviceFunctionStatements,
 } from "./postgres-row-security.js";
@@ -1435,6 +1438,27 @@ const addPublicLinkControl = Effect.gen(function*() {
   }
 });
 
+/** Let the server remove deleted artifacts, stored files, people, and workspaces. */
+const addDataDeletion = Effect.gen(function*() {
+  const sql = yield* SqlClient;
+  for (const statement of [
+    ...postgresBlobRemovalStatements,
+    postgresRemovalStartStatement,
+    `CREATE INDEX artifacts_deleted ON artifacts (installation_id, deleted_at)
+      WHERE deleted_at IS NOT NULL`,
+    ...deletionFunctionStatements,
+    `ALTER TABLE workspaces DROP CONSTRAINT workspaces_status_check,
+      ADD CONSTRAINT workspaces_status_check
+        CHECK (status IN ('active', 'deleting', 'removed'))`,
+    // A workspace that the operator removed before this update waits from now.
+    `UPDATE workspaces SET updated_at =
+        to_char(now() AT TIME ZONE 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
+      WHERE status = 'removed'`,
+  ]) {
+    yield* sql.unsafe(statement);
+  }
+});
+
 const migrationLoader = Migrator.fromRecord({
   "0001_initial_shared_schema": initialSchema,
   "0002_project_scoped_artifacts": addProjectScope,
@@ -1483,10 +1507,11 @@ const migrationLoader = Migrator.fromRecord({
   "0045_row_security": addRowSecurity,
   "0046_workspace_invitations": addWorkspaceInvitations,
   "0047_public_link_control": addPublicLinkControl,
+  "0048_data_deletion": addDataDeletion,
 });
 
 /** Schema revision required by this Artifact Server build. */
-export const requiredPostgresSchemaVersion = 47;
+export const requiredPostgresSchemaVersion = 48;
 
 /** Migration compatibility observed without changing Postgres. */
 export interface PostgresMigrationStatus {
@@ -1682,6 +1707,9 @@ export const readPostgresMigrationStatus = Effect.gen(function*() {
   }, {
     migration_id: 47,
     name: "public_link_control",
+  }, {
+    migration_id: 48,
+    name: "data_deletion",
   }] as const;
   const observedRequiredHistory = rows.filter(
     (row) => row.migration_id <= requiredPostgresSchemaVersion,

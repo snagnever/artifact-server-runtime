@@ -1,3 +1,4 @@
+import {removedBlobMessage} from "../../../src/core/deleted-data.js";
 import {z} from "zod";
 
 import type {
@@ -178,6 +179,8 @@ import {
   createPublicLinkBlockRepository,
   hasActiveBlock,
 } from "../../../src/storage/public-link-block-statements.js";
+import {createDeletedDataRepository} from
+  "../../../src/storage/deleted-data-statements.js";
 import {createCommentMentionRepository} from
   "../../../src/storage/comment-mention-statements.js";
 import {newArtifactStatements} from
@@ -752,6 +755,12 @@ const buildManifest = (
   return manifest;
 };
 
+/** The refusal of a removed file is not a conflict: the publication starts again. */
+const isConstraintConflict = (cause: unknown): boolean =>
+  cause instanceof Error &&
+  /constraint|unique/iu.test(cause.message) &&
+  !cause.message.includes(removedBlobMessage);
+
 /** Build Artifact Server persistence ports over one installation-scoped D1 binding. */
 export function createD1ArtifactRepository(
   database: D1Database,
@@ -1302,7 +1311,7 @@ export function createD1ArtifactRepository(
     } catch (cause) {
       const raced = await managementReplay(command, operation);
       if (raced !== null) return raced;
-      if (cause instanceof Error && /constraint|unique/iu.test(cause.message)) {
+      if (isConstraintConflict(cause)) {
         throw changedDuringManagement();
       }
       throw cause;
@@ -1682,6 +1691,7 @@ export function createD1ArtifactRepository(
     commentMentions: createCommentMentionRepository(batch, installationId),
     commentWatches: createSqliteCommentWatchRepository(batch),
     projectAccess: createProjectAccessRepository(batch, installationId),
+    deletedData: createDeletedDataRepository(batch, installationId),
     publicLinkBlocks: createPublicLinkBlockRepository(batch, installationId),
     close: () => undefined,
 
@@ -1707,7 +1717,7 @@ export function createD1ArtifactRepository(
           ...newProjectAccessStatements(command),
         ]);
       } catch (cause) {
-        if (cause instanceof Error && /constraint|unique/iu.test(cause.message)) {
+        if (isConstraintConflict(cause)) {
           throw new ProjectConflict({message: "The project identity is already in use."});
         }
         throw cause;
@@ -2511,7 +2521,7 @@ export function createD1ArtifactRepository(
           command.inputDigest,
         );
         if (raced !== null) return raced;
-        if (cause instanceof Error && /constraint|unique/iu.test(cause.message)) {
+        if (isConstraintConflict(cause)) {
           throw new PublishConflict({message: "The artifact changed during publication."});
         }
         throw cause;
@@ -2568,7 +2578,7 @@ export function createD1ArtifactRepository(
           command.inputDigest,
         );
         if (raced !== null) return raced;
-        if (cause instanceof Error && /constraint|unique/iu.test(cause.message)) {
+        if (isConstraintConflict(cause)) {
           throw new PublishConflict({message: "The artifact changed during publication."});
         }
         throw cause;
@@ -2622,7 +2632,7 @@ export function createD1ArtifactRepository(
       const result = await database.prepare(`
         WITH selected AS (
           SELECT id FROM staged_uploads
-          WHERE status = 'open' AND expires_at <= ?
+          WHERE expires_at <= ?
           ORDER BY expires_at, id
           LIMIT ?
         )
@@ -2651,12 +2661,12 @@ export function createD1ArtifactRepository(
           WHERE upload_id = ? AND EXISTS (
             SELECT 1 FROM staged_uploads upload
             WHERE upload.id = staged_upload_files.upload_id
-              AND upload.status = 'open' AND upload.expires_at <= ?
+              AND upload.expires_at <= ?
           )
         `).bind(uploadId, expiredBefore),
         database.prepare(`
           DELETE FROM staged_uploads
-          WHERE id = ? AND status = 'open' AND expires_at <= ?
+          WHERE id = ? AND expires_at <= ?
         `).bind(uploadId, expiredBefore),
       ]);
       return results[1]?.meta.changes === 1;
@@ -3155,7 +3165,7 @@ export function createD1ArtifactRepository(
       } catch (cause) {
         const raced = await runtimeChangeReplay(command);
         if (raced !== null) return raced;
-        if (cause instanceof Error && /constraint|unique/iu.test(cause.message)) {
+        if (isConstraintConflict(cause)) {
           throw changedDuringManagement();
         }
         throw cause;
@@ -3402,7 +3412,7 @@ export function createD1ArtifactRepository(
           }
           return readDeletion(command.projectId, racedRecord.artifactId, true);
         }
-        if (cause instanceof Error && /constraint|unique/iu.test(cause.message)) {
+        if (isConstraintConflict(cause)) {
           throw changedDuringManagement();
         }
         throw cause;
@@ -3495,7 +3505,7 @@ export function createD1ArtifactRepository(
         ]);
         return session;
       } catch (cause) {
-        if (cause instanceof Error && /constraint|unique/iu.test(cause.message)) {
+        if (isConstraintConflict(cause)) {
           return null;
         }
         throw cause;

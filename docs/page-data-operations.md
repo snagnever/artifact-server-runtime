@@ -81,9 +81,9 @@ The people who have a page open and the events between pages are temporary rows.
 | Delete all documents of one artifact | Delete the artifact. This also deletes its uploaded files, its declaration, its visitor IDs, and the answers of each person. |
 | Stop the use of the data, but keep it | Set the declaration to `null`. The stored documents continue to count against the quota. |
 
-After a deletion, no address returns the uploaded file. The server does not remove its bytes from the blob storage, as it does not remove the bytes of a deleted version. A person who can read the blob storage or a backup can still read them.
+After a deletion, no address returns the uploaded file. The next cleanup removes its bytes from the blob storage if no other file has the same content. The data of a deleted artifact goes [after 30 days](./deployment.md#set-the-time-to-keep-deleted-data). A person who can read a backup can still read them.
 
-The server has no action that deletes all documents of one person. An administrator who must do this deletes the artifacts that contain them, or asks the person to delete their personal documents before their access ends.
+In the workspace service, a person who [deletes the account](./workspace-service.md#delete-data) also deletes their personal documents. A standalone installation has no action that deletes all documents of one person. An administrator who must do this deletes the artifacts that contain them, or asks the person to delete their personal documents before their access ends.
 
 ## Upgrade
 

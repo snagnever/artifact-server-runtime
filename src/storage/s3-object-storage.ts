@@ -5,6 +5,7 @@ import {
   GetObjectCommand,
   HeadObjectCommand,
   HeadBucketCommand,
+  paginateListObjectsV2,
   S3Client,
   type S3ClientConfig,
 } from "@aws-sdk/client-s3";
@@ -29,6 +30,7 @@ import {
   digestMetadataName,
   inspectCloudObjectMetadata,
   kindMetadataName,
+  removeListedObjects,
   requireCloudObjectBody,
   type StoredObjectKind,
   verifyCloudObjectWriteSize,
@@ -71,6 +73,8 @@ export interface S3ObjectStorageAdapters {
   readonly blobs: BlobStore;
   /** Uncommitted staged-upload operations. */
   readonly staging: StagingStore;
+  /** Remove each object of the installation. */
+  readonly removeAll: () => Promise<void>;
 }
 
 /**
@@ -141,6 +145,10 @@ export function createS3ObjectStorageAdapters(
   const objects = new S3Objects(config.client, config.bucket);
 
   return {
+    removeAll: () => removeListedObjects(
+      objects.list(keyspace.prefix),
+      (key) => objects.remove(key),
+    ),
     blobs: {
       inspect: (digest) => objects.inspect(
         keyspace.blob(digest),
@@ -164,6 +172,7 @@ export function createS3ObjectStorageAdapters(
         write.sha256,
         "blob",
       ),
+      remove: (digest) => objects.remove(keyspace.blob(digest)),
     },
     staging: {
       remove: (uploadId, storageToken) => objects.remove(
@@ -212,6 +221,16 @@ class S3Objects {
       provider: "S3",
       size: output.ContentLength ?? Number.NaN,
     });
+  }
+
+  async *list(prefix: string): AsyncGenerator<string> {
+    const pages = paginateListObjectsV2(
+      {client: this.#client},
+      {Bucket: this.#bucket, Prefix: prefix},
+    );
+    for await (const {Contents: objects = []} of pages) {
+      for (const {Key: key} of objects) if (key !== undefined) yield key;
+    }
   }
 
   async remove(key: string): Promise<void> {

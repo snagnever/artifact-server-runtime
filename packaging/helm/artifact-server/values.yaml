@@ -159,6 +159,9 @@ cleanup:
   batchSize: 100
   concurrency: 4
   settleDelayMilliseconds: 300000
+  # The days that a deleted artifact stays before the removal of its records and
+  # files, from 0 to 3650, or "forever".
+  deletedDataRetentionDays: 30
   activeDeadlineSeconds: 300
   backoffLimit: 1
 

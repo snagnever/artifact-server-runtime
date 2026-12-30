@@ -372,7 +372,7 @@ describe("staged upload lifecycle", () => {
       runCleanup(runtime, 100),
       runCleanup(runtime, 100),
     ]);
-    expect(concurrent.reduce((sum, report) => sum + report.deleted, 0)).toBe(1);
+    expect(concurrent.reduce((sum, report) => sum + report.deleted, 0)).toBe(2);
     expect(concurrent.reduce((sum, report) => sum + report.failed, 0)).toBe(0);
     await expect(repository.findStagedUpload(
       expired.projectId,
@@ -386,13 +386,9 @@ describe("staged upload lifecycle", () => {
       committedUpload.projectId,
       committedUpload.id,
       committedUpload.principalId,
-    )).resolves.toMatchObject({status: "committed"});
-    const committedBytes = await staging.open(
-      committedUpload.id,
-      committedFile.storageToken,
-    );
-    expect(committedBytes.size).toBe(bytes.byteLength);
-    await committedBytes.body.cancel();
+    )).resolves.toBeNull();
+    await expect(staging.open(committedUpload.id, committedFile.storageToken)).rejects
+      .toThrow(/ENOENT|no such file/u);
     const immutableBlob = await blobs.open(file.sha256);
     expect(new Uint8Array(await new Response(immutableBlob.body).arrayBuffer()))
       .toEqual(bytes);

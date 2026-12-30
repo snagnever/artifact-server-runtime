@@ -661,6 +661,7 @@ export class ArtifactRepositoryFailure extends Schema.TaggedError<ArtifactReposi
       "findStagedUploadGrant",
       "findVersionContent",
       "deleteArtifact",
+      "removeDeletedData",
       "listAgentDispatches",
       "listArtifactActions",
       "listArtifactAcceptedVisitors",
@@ -793,7 +794,7 @@ export class BlobStorageFailure extends Schema.TaggedError<BlobStorageFailure>()
   "BlobStorageFailure",
   {
     cause: Schema.Defect(),
-    operation: Schema.Literals(["inspect", "open", "put"]),
+    operation: Schema.Literals(["inspect", "open", "put", "remove"]),
   },
 ) {}
 
