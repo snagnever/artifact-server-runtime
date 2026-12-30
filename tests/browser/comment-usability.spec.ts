@@ -123,10 +123,13 @@ test.describe("Comments without obstacles", () => {
     const page = await openPlan();
     const add = barOf(page).getByRole("button", {name: "Add comment"});
     const link = pageOf(page).getByRole("link", {name: "March"});
+    const chosen = pageOf(page).locator("[data-as-passage]:focus");
     const toggle = async (pressed: "false" | "true") => {
       await add.focus();
       await page.keyboard.press("Enter");
       await expect(add).toHaveAttribute("aria-pressed", pressed);
+      // The keys go to the page only after the focus is there.
+      if (pressed === "true") await expect(chosen).toHaveCount(1);
     };
     await link.focus();
     await expect(link).toBeFocused();
@@ -135,12 +138,13 @@ test.describe("Comments without obstacles", () => {
 
     await add.focus();
     await page.keyboard.press("Space");
-    await expect(focused(page)).toHaveCount(1);
+    await expect(chosen).toHaveCount(1);
     await page.keyboard.press("End");
     await expect(focused(page)).toHaveAttribute("id", "end");
-    // The page is the last part of the window, so Tab goes out of the window.
+    // The page is the last part of the window, so the browser moves the focus. Some
+    // versions of Chromium go out of the window, and others go to the first link.
     await page.keyboard.press("Tab");
-    await expect(focused(page)).toHaveCount(0);
+    await expect(chosen).toHaveCount(0);
     await expect(labelOf(page)).toBeHidden();
 
     await toggle("false");
