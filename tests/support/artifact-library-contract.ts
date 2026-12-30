@@ -329,6 +329,15 @@ export function defineArtifactLibraryContract({name, openStorage}: {
       await library.setIcon({artifactId: id, icon: null, projectId});
       expect(await iconOf(id)).toEqual({kind: "name", name: "leaf"});
       expect(await search("Ökostrom")).toEqual([]);
+      const renamed = {artifactId: id, name: "Ökostrom Bericht", searchName: "ökostrom bericht"};
+      await library.renameArtifact({...renamed, projectId: "prj_other"});
+      expect(await search("ökostrom bericht")).toEqual([]);
+      await library.renameArtifact({...renamed, projectId});
+      expect(await search("ökostrom bericht")).toHaveLength(1);
+      expect((await repository.findArtifact(projectId, id))?.name).toBe(renamed.name);
+      await library.renameArtifact({
+        artifactId: id, name: commit.name, projectId, searchName: "from a template",
+      });
       expect(await search("from a template")).toHaveLength(1);
       expect(await repository.findRuntime(projectId, id))
         .toEqual({artifactId: id, ...runtime});

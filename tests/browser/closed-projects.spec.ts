@@ -222,9 +222,7 @@ for (const {levels, locale, save, share} of [
       });
       await page.goto(`${server.baseUrl}/review?project=prj_default`);
       await page.locator(".as-artifact-card").first().click();
-      await expect(page.getByRole("toolbar")).toBeVisible();
-      await page.keyboard.press("f");
-      await page.locator(".as-preview-header").getByRole("button", {exact: true, name: share}).click();
+      await page.getByRole("toolbar").getByRole("button", {exact: true, name: share}).click();
       const choice = page.getByRole("dialog").getByRole("combobox").first();
       await expect(choice.locator("option")).toHaveText([...levels]);
       for (const [level, value] of [
@@ -242,7 +240,7 @@ for (const {levels, locale, save, share} of [
         expect(artifactSchema.parse(await changed.json()).artifact)
           .toMatchObject({accessSetting: value, id: artifact.id});
         // eslint-disable-next-line no-await-in-loop
-        await expect(page.locator(`.as-preview-header [data-access=${value}]`)).toBeVisible();
+        await expect(page.locator(`.as-focus-controls [data-access=${value}]`)).toBeVisible();
       }
     } finally {
       await stopBrowserFixture(fixture);

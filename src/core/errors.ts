@@ -663,6 +663,7 @@ export class ArtifactRepositoryFailure extends Schema.TaggedError<ArtifactReposi
       "unwatchArtifact",
       "watchArtifact",
       "moveArtifact",
+      "renameArtifact",
       "renameFolder",
       "setArtifactIcon",
       "setArtifactPin",

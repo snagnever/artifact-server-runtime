@@ -222,13 +222,13 @@ test.describe("Artifact Server Review wave three", () => {
       await search.fill("  DECISION   BOARD ");
       await expect(fixture.page.getByRole("button", {name: /Decision Board Result/u}))
         .toBeVisible();
-      await expect(fixture.page.getByRole("button", {name: /Selected historical plan/u}))
+      await expect(fixture.page.getByRole("button", {name: /^Selected historical plan ·/u}))
         .toHaveCount(0);
       await expect(preview.getByRole("heading", {name: "Selected preview remains"}))
         .toBeVisible();
 
       await search.fill("HIDDEN-TARGET");
-      await expect(fixture.page.getByRole("button", {name: /Selected historical plan/u}))
+      await expect(fixture.page.getByRole("button", {name: /^Selected historical plan ·/u}))
         .toBeVisible();
       await search.fill("hidden");
       await expect(fixture.page.getByText("No matching artifacts", {exact: true})).toBeVisible();

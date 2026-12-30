@@ -103,6 +103,12 @@ export const pt = {
   "View projects": "Ver projetos",
   Viewing: "Em exibição",
   Views: "Visualizações",
+  "Rename “{name}”": "Renomear “{name}”",
+  "Name of the artifact": "Nome do artefato",
+  "The name could not be changed.": "Não foi possível mudar o nome.",
+  "Who can open it: {access}": "Quem pode abrir: {access}",
+  "Who can open it: {access}. Select to change it.":
+    "Quem pode abrir: {access}. Selecione para mudar.",
   "Who can open it": "Quem pode abrir",
   "Working…": "Aguarde…",
   Yes: "Sim",
@@ -873,8 +879,7 @@ export const pt = {
     "Usar seu nome e papel, e mostrar seu nome a outras pessoas que permitiram esta página.",
   "View as member": "Ver como membro",
   "You allowed what this page asks for.": "Você permitiu o que esta página pede.",
-  "You can change this answer in Details. In full screen, open More, then Page permission.":
-    "Você pode mudar esta resposta em Detalhes. Em tela cheia, abra Mais e depois Permissão da página.",
+  "You can change this answer later in Details.": "Você pode mudar esta resposta depois, em Detalhes.",
   "You did not allow what this page asks for.": "Você não permitiu o que esta página pede.",
   "You use this page as a member. Your changes to its data are real, and you remain their author.":
     "Você usa esta página como membro. Suas mudanças nos dados são reais, e você continua como autor.",

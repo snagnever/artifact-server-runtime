@@ -191,6 +191,11 @@ export function useArtifactCatalog(
       ? {...item, artifact}
       : item));
   };
+  const renameArtifact = (id: string, name: string): void => {
+    editItems((current) => current.map((item) => item.artifact.id === id
+      ? {...item, artifact: {...item.artifact, name}}
+      : item));
+  };
   /** Show a new folder or pin, and drop the row if it left a filter. */
   const placementChanged = ({artifactId, folder, pinned}: ArtifactPlacement): void => {
     editItems((current) => current.map((item) => item.artifact.id === artifactId
@@ -222,6 +227,7 @@ export function useArtifactCatalog(
     placementChanged,
     query,
     removeArtifact,
+    renameArtifact,
     replaceArtifact,
     retry: () => listError === null || listLoading ? undefined : loadArtifacts(listError.cursor),
     scrollTop,

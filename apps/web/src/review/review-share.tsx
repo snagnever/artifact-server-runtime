@@ -1,7 +1,7 @@
 import {ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, XIcon} from "lucide-react";
 import {Icon} from "@/components/icon";
 import {Popover} from "@base-ui/react/popover";
-import {useCallback, useEffect, useId, useRef, useState} from "react";
+import {type RefObject, useCallback, useEffect, useId, useRef, useState} from "react";
 
 import type {ArtifactDetails, ArtifactVersion, Principal, ReviewMode} from "@/api/client";
 import {t} from "@/language/language";
@@ -18,6 +18,8 @@ import {AgentReview} from "./review-share-agent.tsx";
 export type ShareRequest = "access" | "overview";
 
 interface ReviewShareControlProps {
+  /** The button that shows who can open the artifact. Its request opens Share beside it. */
+  readonly accessAnchor: RefObject<HTMLButtonElement | null>;
   /** Hide the control for the access to the artifact. */
   readonly accessConcealed: boolean;
   readonly canManageAccess: boolean;
@@ -42,7 +44,7 @@ interface ReviewShareControlProps {
 
 /** Who can open the artifact and its one link. Each other option is in Advanced. */
 export function ReviewShareControl({
-  accessConcealed, canManageAccess, concealed, details, fragment, inApplication, initialMode, onArtifactChanged, onRefresh,
+  accessAnchor, accessConcealed, canManageAccess, concealed, details, fragment, inApplication, initialMode, onArtifactChanged, onRefresh,
   onRequestOpened, principal, request, selectedPath, selectedVersion, supportsMode, triggerClassName,
 }: ReviewShareControlProps) {
   const [open, setOpen] = useState(false);
@@ -92,6 +94,9 @@ export function ReviewShareControl({
   const currentPath = releasePath === release?.manifest.entryPath ? null : releasePath;
   const currentFragment = releasePath === selectedPath ? fragment : "";
   const isCurrent = selectedVersion?.version.id === release?.version.id;
+  const canChangeAccess = canManageAccess && (accessRequested || !accessConcealed);
+  // A page can hide the icon and still open this choice.
+  const besideIcon = accessRequested && !accessConcealed;
   const opensInAnnotate = (mode ?? details?.artifact.reviewMode) === "annotate";
 
   return (
@@ -116,11 +121,16 @@ export function ReviewShareControl({
       {details === null || selectedVersion === null || release === undefined ? null : (
         <Popover.Portal>
           <Popover.Backdrop className="as-share-backdrop" />
-          <Popover.Positioner align="end" className="as-share-positioner" sideOffset={8}>
+          <Popover.Positioner
+            align={besideIcon ? "start" : "end"}
+            anchor={besideIcon ? accessAnchor : undefined}
+            className="as-share-positioner"
+            sideOffset={8}
+          >
             <Popover.Popup
               aria-label={t("Share artifact")}
               className="as-share-popover"
-              initialFocus={accessRequested ? access : heading}
+              initialFocus={accessRequested && canChangeAccess ? access : heading}
             >
               <header className="as-share-popover__header">
                 {withAgent ? (
@@ -172,7 +182,7 @@ export function ReviewShareControl({
                   )}
                   <ShareAccess
                     busy={busy}
-                    canChange={canManageAccess && (accessRequested || !accessConcealed)}
+                    canChange={canChangeAccess}
                     details={details}
                     link={artifactLink(details.links.artifact, {fragment: currentFragment, mode, path: currentPath})}
                     onRefresh={onRefresh}

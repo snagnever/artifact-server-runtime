@@ -234,6 +234,17 @@ export function createSqliteArtifactLibraryRepository(
       return rows?.length === 1;
     },
 
+    renameArtifact: async ({artifactId, name, projectId, searchName}) => {
+      await batch([statement(
+        `UPDATE artifacts SET name = ?, search_name = ?
+         WHERE id = ? AND project_id = ? AND deleted_at IS NULL`,
+        name,
+        searchName,
+        artifactId,
+        projectId,
+      )]);
+    },
+
     renameFolder: async ({author, folderId, name, nameKey, projectId}) => {
       const change = `folder.project_id = ? AND folder.id = ? AND folder.name <> ?
         AND NOT EXISTS (

@@ -36,6 +36,8 @@ export function createArtifactLibraryLayer(
       ),
       moveArtifact: (command) =>
         storageEffect("moveArtifact", () => library.moveArtifact(command)),
+      renameArtifact: (command) =>
+        storageEffect("renameArtifact", () => library.renameArtifact(command)),
       renameFolder: (command) =>
         storageEffect("renameFolder", () => library.renameFolder(command)),
       setIcon: (command) =>

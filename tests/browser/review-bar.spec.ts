@@ -177,12 +177,13 @@ test.describe("The bar on a narrow screen", () => {
     await scroll(200);
     await expect(bar).toBeVisible();
     // Comments keep the bar, and the page keeps its size and its position.
-    await bar.getByRole("button", {name: "Comments 0 open"}).tap();
+    await expect(bar.getByRole("button", {name: /^Comments/u})).toHaveCount(0);
+    await page.keyboard.press("]");
     await expect(page.getByRole("complementary", {name: "Comments"})).toBeVisible();
     expect(await page.locator(".as-artifact-frame").boundingBox()).toMatchObject({height: 640, width: 360, x: 0});
     expect(await page.locator(".as-focus-controls-dock").boundingBox()).toMatchObject({width: 360, x: 0});
     await page.getByRole("button", {name: "Close comments"}).tap();
-    await expect(bar.getByRole("button", {name: "Comments 0 open"})).toBeFocused();
+    await expect(bar.getByRole("button", {name: "More"})).toBeFocused();
   });
 
   test("CMT-015-F: the bar stays during a comment, after a manual choice, and for a small list", async () => {

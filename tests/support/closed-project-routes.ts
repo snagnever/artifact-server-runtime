@@ -156,6 +156,7 @@ export function projectChanges(
       granted: true,
     }],
     ["PUT", `${artifact}/folder?${inProject}`, {folderId: null}],
+    ["PUT", `${artifact}/name?${inProject}`, {name: "Other name"}],
     ["PUT", `${artifact}/pin?${inProject}`, {pinned: true}],
     ["POST", `${artifact}/restore?${inProject}`, {...expected, versionId}],
     ["PUT", `${artifact}/owner?${inProject}`, {...expected, ownerPrincipalId: memberId}],

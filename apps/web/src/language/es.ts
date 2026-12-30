@@ -99,6 +99,12 @@ export const es: Translations = {
   "View projects": "Ver proyectos",
   Viewing: "En pantalla",
   Views: "Visualizaciones",
+  "Rename “{name}”": "Renombrar “{name}”",
+  "Name of the artifact": "Nombre del artefacto",
+  "The name could not be changed.": "No se pudo cambiar el nombre.",
+  "Who can open it: {access}": "Quién puede abrirlo: {access}",
+  "Who can open it: {access}. Select to change it.":
+    "Quién puede abrirlo: {access}. Selecciona para cambiarlo.",
   "Who can open it": "Quién puede abrirlo",
   "Working…": "Espera…",
   Yes: "Sí",
@@ -875,8 +881,7 @@ export const es: Translations = {
     "Usar tu nombre y rol, y mostrar tu nombre a otras personas que permitieron esta página.",
   "View as member": "Ver como miembro",
   "You allowed what this page asks for.": "Permitiste lo que esta página pide.",
-  "You can change this answer in Details. In full screen, open More, then Page permission.":
-    "Puedes cambiar esta respuesta en Detalles. En pantalla completa, abre Más y después Permiso de la página.",
+  "You can change this answer later in Details.": "Puedes cambiar esta respuesta después, en Detalles.",
   "You did not allow what this page asks for.": "No permitiste lo que esta página pide.",
   "You use this page as a member. Your changes to its data are real, and you remain their author.":
     "Usas esta página como miembro. Tus cambios en los datos son reales, y tú sigues como autor.",
