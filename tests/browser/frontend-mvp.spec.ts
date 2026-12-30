@@ -288,7 +288,7 @@ test.describe("Artifact Server frontend MVP", () => {
         .getByRole("button", {name: "Reload comments"})).toBeVisible();
       await fixture.page.keyboard.press("Escape");
       await expect(fixture.page.getByRole("button", {
-        name: /Review fixture.*1 comment/u,
+        name: /Review fixture.*1 open comment/u,
       })).toBeVisible();
       await expect(async () => {
         const stored = await listThreadsOverApi(
