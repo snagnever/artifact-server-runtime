@@ -7,6 +7,9 @@ Adds AUTH-046, AUTH-047, and WSP-009. Amends AUTH-018 and
 [decision 0062](./0062-workspaces-roles-and-closed-projects.md). AUTH-006, the switch that
 stops all public links of an installation, keeps its status.
 
+[Decision 0076](./0076-open-and-commercial-parts.md) moved the parts for many workspaces to another
+repository, with their requirements: WSP-001 through WSP-007 and WSP-009 through WSP-012.
+
 ## Context
 
 An admin can close a public link, but the author can open it again in the next second. A person

@@ -88,9 +88,6 @@ const systemErrorSchema = Schema.Struct({code: Schema.optional(Schema.String)});
 /** The setting that turns one process into the service for many workspaces. */
 export const workspacesOriginField = "ARTIFACT_SERVER_WORKSPACES_ORIGIN";
 
-/** The setting that lets each person with a verified address create a workspace. */
-export const signUpField = "ARTIFACT_SERVER_SIGN_UP";
-
 /** Runtime mode selected by one lifecycle command. */
 export type DeploymentMode = "compact" | "external-storage";
 
@@ -163,23 +160,6 @@ export interface ExternalStorageRuntimeConfiguration {
   readonly shutdownDeadlineMilliseconds: number;
   readonly stagingCleanupPolicy: StagingCleanupPolicy;
 }
-
-/** Parsed configuration of one process that serves many workspaces. */
-export type WorkspaceServiceConfiguration = Omit<
-  ExternalStorageRuntimeConfiguration,
-  | "apiToken"
-  | "applicationOrigin"
-  | "bootstrapAdministratorEmail"
-  | "credentialSources"
-  | "deploymentMode"
-  | "gitHistory"
-  | "installationId"
-> & {
-  /** False when only the operator creates a workspace. This is the default. */
-  readonly signUp: boolean;
-  /** The parent origin of the workspaces, such as `https://example.com`. */
-  readonly workspacesOrigin: string;
-};
 
 /** Minimum external-storage configuration required by migration commands. */
 export interface ExternalMigrationConfiguration {
@@ -426,7 +406,8 @@ export const parseCompactRuntimeConfiguration = Effect.fn(
   };
 });
 
-interface ExternalStorageServiceInput {
+/** The environment and the address options of one process that serves HTTP. */
+export interface ExternalStorageServiceInput {
   readonly environment: NodeJS.ProcessEnv;
   readonly hostname: string;
   readonly port: string;
@@ -441,29 +422,24 @@ export const parseExternalStorageRuntimeConfiguration = Effect.fn(
 > {
   const environment = input.environment;
   yield* refuseWorkspaceService(environment);
-  const {applicationOrigin, contentDomain} = yield* parseOrigins(
-    environment,
-    "ARTIFACT_SERVER_ORIGIN",
-  );
-  yield* assertLinkedFilesAreLocalOnly(yield* parseLinkedFilesMode(environment));
-  const configuredObjectStorage = yield* parseObjectStorage(environment);
+  const {configuredObjectStorage, database, ...shared} =
+    yield* parseSharedServiceConfiguration(input, {
+      originField: "ARTIFACT_SERVER_ORIGIN",
+      workspaces: false,
+    });
   const apiToken = yield* readSecret(
     environment,
     "ARTIFACT_SERVER_API_TOKEN",
     bearerCredentialSchema,
   );
-  const database = yield* parseDatabase(environment);
   return {
-    ...yield* parseServiceLimits(input),
-    limits: yield* parseLimits(environment, {workspaces: false}),
+    ...shared,
     apiToken: apiToken.value,
-    applicationOrigin,
     bootstrapAdministratorEmail: yield* parseRequiredEnvironment(
       "ARTIFACT_SERVER_BOOTSTRAP_ADMIN_EMAIL",
       environment["ARTIFACT_SERVER_BOOTSTRAP_ADMIN_EMAIL"],
       emailSchema,
     ),
-    contentDomain,
     credentialSources: {
       apiToken: apiToken.source,
       database: database.credentialSource,
@@ -484,68 +460,26 @@ export const parseExternalStorageRuntimeConfiguration = Effect.fn(
 });
 
 /**
- * Settings that name one installation, or that admit people to it. In the
- * workspace service each of them would apply to every customer at once.
+ * Parse the settings that a standalone server and a service with many
+ * workspaces share. `originField` names the setting with the public origin.
  */
-const standaloneSettings = [
-  "ARTIFACT_SERVER_API_TOKEN",
-  "ARTIFACT_SERVER_API_TOKEN_FILE",
-  "ARTIFACT_SERVER_BOOTSTRAP_ADMIN_EMAIL",
-  "ARTIFACT_SERVER_INSTALLATION_ID",
-  "ARTIFACT_SERVER_ORIGIN",
-] as const;
-const standaloneSettingPrefixes = [
-  "ARTIFACT_SERVER_CLOUDFLARE_ARTIFACTS_",
-  "ARTIFACT_SERVER_GIT_HISTORY_",
-  "ARTIFACT_SERVER_OIDC_ADMINISTRATOR_GROUPS",
-  "ARTIFACT_SERVER_OIDC_ALLOWED_EMAIL_DOMAINS",
-  "ARTIFACT_SERVER_OIDC_AUTO_ADMIT",
-  "ARTIFACT_SERVER_OIDC_DIRECTORY_",
-  "ARTIFACT_SERVER_OIDC_GROUPS_CLAIM",
-  // A token must name the host of one workspace.
-  "ARTIFACT_SERVER_OIDC_MCP_AUDIENCE",
-  "ARTIFACT_SERVER_OIDC_MEMBER_GROUPS",
-] as const;
-
-/** Parse the configuration of the workspace service without connecting. */
-export const parseWorkspaceServiceConfiguration = Effect.fn(
-  "parseWorkspaceServiceConfiguration",
-)(function*(input: ExternalStorageServiceInput): Effect.fn.Return<
-  WorkspaceServiceConfiguration,
-  RuntimeConfigurationError
-> {
-  const environment = input.environment;
-  const standalone = Object.keys(environment).toSorted().find((name) =>
-    environment[name] !== undefined && environment[name] !== "" && (
-      standaloneSettings.some((setting) => setting === name) ||
-      standaloneSettingPrefixes.some((prefix) => name.startsWith(prefix))
-    ));
-  if (standalone !== undefined) {
-    return yield* invalidValue(
-      standalone,
-      `${standalone} is a setting of a standalone installation. Remove it from the workspace service.`,
-    );
-  }
-  const {applicationOrigin, contentDomain} = yield* parseOrigins(
-    environment,
-    workspacesOriginField,
-  );
+export const parseSharedServiceConfiguration = Effect.fn(
+  "parseSharedServiceConfiguration",
+)(function*(
+  input: ExternalStorageServiceInput,
+  options: {readonly originField: string; readonly workspaces: boolean},
+) {
+  const {environment} = input;
+  const origins = yield* parseOrigins(environment, options.originField);
   yield* assertLinkedFilesAreLocalOnly(yield* parseLinkedFilesMode(environment));
-  const signUp = environment[signUpField] ?? "";
-  if (!["", "closed", "open"].includes(signUp)) {
-    return yield* invalidValue(signUpField, `${signUpField} must be open or closed.`);
-  }
-  const objectStorage = yield* parseObjectStorage(environment);
+  const configuredObjectStorage = yield* parseObjectStorage(environment);
   const database = yield* parseDatabase(environment);
   return {
     ...yield* parseServiceLimits(input),
-    limits: yield* parseLimits(environment, {workspaces: true}),
-    contentDomain,
-    databaseAuthentication: database.authentication,
-    databaseUrl: database.url,
-    objectStorage: objectStorage.factory,
-    signUp: signUp === "open",
-    workspacesOrigin: applicationOrigin,
+    ...origins,
+    configuredObjectStorage,
+    database,
+    limits: yield* parseLimits(environment, {workspaces: options.workspaces}),
   };
 });
 
@@ -556,7 +490,7 @@ export function refuseWorkspaceService(
   const value = environment[workspacesOriginField];
   return value === undefined || value === "" ? Effect.void : invalidValue(
     workspacesOriginField,
-    `${workspacesOriginField} needs the command start-workspaces, with Postgres and object storage. A standalone installation has one workspace.`,
+    `${workspacesOriginField} belongs to the hosted service, which this package does not contain. An installation has one workspace. Remove the setting.`,
   );
 }
 

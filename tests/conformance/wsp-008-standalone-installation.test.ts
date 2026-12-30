@@ -53,7 +53,7 @@ describe("WSP-008 standalone installation", () => {
         port: "8787",
       }))).rejects.toMatchObject({
         field: "ARTIFACT_SERVER_WORKSPACES_ORIGIN",
-        message: expect.stringContaining("needs the command start-workspaces"),
+        message: expect.stringContaining("belongs to the hosted service"),
       });
       vi.stubEnv("ARTIFACT_SERVER_WORKSPACES_ORIGIN", "https://example.com");
       const command = await runSourceCli(
@@ -61,7 +61,7 @@ describe("WSP-008 standalone installation", () => {
         installation.apiToken,
       );
       expect(command.exitCode).not.toBe(0);
-      expect(command.stderr).toContain("needs the command start-workspaces");
+      expect(command.stderr).toContain("belongs to the hosted service");
     } finally {
       vi.unstubAllEnvs();
       await server.stop();

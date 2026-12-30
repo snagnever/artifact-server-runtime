@@ -6,6 +6,9 @@
 Adds OPS-013, WSP-010, and WSP-011. Amends ART-007, PUB-009, OPS-006, and OPS-007, and
 [decision 0062](./0062-workspaces-roles-and-closed-projects.md).
 
+[Decision 0076](./0076-open-and-commercial-parts.md) moved the parts for many workspaces to another
+repository, with their requirements: WSP-001 through WSP-007 and WSP-009 through WSP-012.
+
 ## Context
 
 The deletion of an artifact stopped each access to it, but the database kept the records and the

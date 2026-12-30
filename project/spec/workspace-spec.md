@@ -1,20 +1,19 @@
 # Workspaces, roles, and closed projects
 
-**Status:** The roles (ROL-001 and ROL-002) and the closed projects (PRJ-005 through PRJ-010) are implemented. Many workspaces in one process (WSP-001, WSP-002, WSP-003, and WSP-008), the second barrier in the database (WSP-004), the accounts with the sign-up (WSP-005), the change of workspace (WSP-006), the invitations (WSP-007), and the reports of public pages (WSP-009) are implemented. The [conformance ledger](./conformance.yml) has the status of each requirement.
+**Status:** The roles (ROL-001 and ROL-002), the closed projects (PRJ-005 through PRJ-010), and the standalone installation (WSP-008) are implemented. The [conformance ledger](./conformance.yml) has the status of each requirement.
 **Owner:** Authorization and projects
 **Companion documents:** [Decision 0062](./decisions/0062-workspaces-roles-and-closed-projects.md), [Decision 0035](./decisions/0035-artifact-owner-and-restricted-access.md), [Administration spec](./single-application-administration-spec.md), [Conformance ledger](./conformance.yml)
 
 ## Outcome
 
-A person signs in once and sees the workspaces that they belong to. In a workspace, they see the open projects and the closed projects that name them. Three rules answer who can see an artifact: the role in the workspace, the access of the project, and the level of the artifact.
+In a workspace, a person sees the open projects and the closed projects that name them. Three rules answer who can see an artifact: the role in the workspace, the access of the project, and the level of the artifact.
 
-A standalone installation has the same roles and projects. It has one workspace, no sign-up, and no switcher.
+An installation is one workspace. The hosted service has many, with the same roles and projects.
 
 ## Terms
 
 | Term | Meaning | In the code of today |
 | --- | --- | --- |
-| Account | The login of one person in the hosted service | Does not exist |
 | Workspace | The customer: a company, a team, or one person | Installation |
 | Member | The relation between a person and a workspace, with one role | Installation member |
 | Project | A group of artifacts for one purpose: a work with an end, such as Review of the contract, or an area, such as Marketing | Project |
@@ -128,127 +127,11 @@ The MCP tool `project_create` accepts `access`, and the projects of `project_lis
 
 ## Many workspaces in one process
 
-This part is only for the hosted service, on Postgres. Without its configuration, the server is a standalone installation and does not change.
+The hosted service serves many workspaces from one process. It is a commercial product with its own repository, and this repository does not contain it. [Decision 0076](./decisions/0076-open-and-commercial-parts.md) has the reasons.
 
-### Address
-
-- Each workspace has one address, such as `acme.example.com`. The name has 3 to 40 lowercase letters, digits, and hyphens. It starts and ends with a letter or a digit. A list keeps names such as `www`, `app`, and `api` for the service.
-- The host of the request selects the workspace, through the catalog. No header, query, body, path, or token selects it.
-- An unknown host gives one fixed answer without data. A host outside the two domains of the service, such as the IP address of a container, gives only the health and the readiness of the process.
-- An operator creates, removes, and restores a workspace with a command until the sign-up exists. A removal closes the address and the pages. The service deletes the data after the [retention time](#deletion-of-data).
-- A credential of one workspace is an unknown credential in another.
-- The address of MCP is `/mcp` on the host of the workspace. A token is valid only for that host.
-
-### Published pages
-
-- All workspaces can use one content domain. A trusted record gives the workspace of a content token.
-- An unknown token and a token of a removed workspace have the same answer.
-- The current rules of the content host do not change.
-
-### Shared work
-
-- All workspaces use one pool of connections with a fixed maximum.
-- Background work, such as the cleanup of uploads, runs for each workspace that has work. A failure in one does not stop the others.
-- A failure at the start of one workspace does not stop the process.
-
-### Second barrier
-
-- Each table with `installation_id` has row-level security. The policy compares the column with a value that the server sets for each transaction.
-- A query without this value returns no row and changes no row.
-- The database role of the server does not own the tables and cannot bypass the policies. Migrations use another role.
-- The service does not start with a role that Postgres does not limit, with a table that has no policy, or without the rights on a table.
-- The value ends with its transaction, so the next user of the connection does not get it.
-- The service needs a few reads before it knows the workspace, such as the workspace of a content token and the workspaces of an account. Each one is a function of the database that gives only this result. The role of the server can run the functions but not change them.
-- The tables `workspaces` and `workspace_entry_codes` belong to the service. Without a value, the service reads and changes them. With a value, a transaction uses only the row of its workspace.
-- The tables of the accounts have no `installation_id`, so this barrier does not apply to them.
-- The owner of the tables has no limit. A standalone installation can use one role for its migrations and its server.
-- The filters of the repositories stay. The policy does not replace them.
-
-## Accounts
-
-- An account has one verified email address and one or more logins. A person with an unverified address gets no account.
-- An account can belong to many workspaces, with a different role in each.
-- A person who signs up without an invitation creates one workspace, becomes its owner, and gets the project **General**.
-- A person who accepts an invitation goes directly to that workspace. The service creates no other workspace.
-- The operator opens or closes the sign-up. It is closed by default. An account creates a maximum of 5 workspaces.
-- The first login with a verified address creates the account. A login of another provider with the same verified address joins the account. Another login of the same provider with this address is refused.
-- The creation of a workspace is one transaction with its project General and its owner. A person who sends the form again gets the same workspace.
-- Only the host of the accounts uses the login provider, so the provider has one redirect address for all workspaces.
-- An account enters each workspace that has its address as an active member. The workspace keeps its rules of admission.
-- The list of workspaces shows only the workspaces of the account. A workspace that the person cannot enter gives the answer of an unknown one after the login.
-
-### Change of workspace
-
-- Each workspace has its own session, and its cookie is valid only for its host.
-- The account host gives a code that works once, for a maximum of 60 seconds, for one account and one workspace host. The workspace changes it for its own session.
-- The change does not ask for the login again. The server checks the membership at each change.
-- The session of a workspace depends on the session of the account that gave the code. It does not live longer, and the end of the account session removes it.
-- `GET /api/v1/workspaces` gives the list of the menu to a person with a login. A key gets no list, and a standalone installation does not have this route.
-- The switcher is visible only with two or more workspaces. A person with one workspace sees its name there.
-- A sign-out ends the session of the account and of each workspace in that browser.
-
-### Invitations
-
-- An admin or an owner invites one email address as Member or Admin. An owner can change the role later.
-- An invitation is valid for 7 days and works once. The server stores only a digest of its secret.
-- The verified address of the account must be the address of the invitation. A forwarded invitation gives no access.
-- An admin can cancel an invitation. A person who already belongs to the workspace gets no second membership.
-- The answer to the person who invites does not tell if the address already has an account.
-- The person who invites gets a link and sends it. The service sends no email. The link is visible one time.
-- The person accepts with a button, after the login. A link that somebody opens does not add a member by itself.
-- A new invitation of the same address replaces the last one. A workspace has a maximum of 100 invitations that wait.
-- An invitation ends when the person who sent it is no longer an active admin or owner.
-- A person in the list of people gets no invitation. An admin activates a person who was deactivated.
-- Only a login manages the invitations. An API key does not.
-- The secret leaves the address of the page at the first request. A cookie of the account host keeps it for a maximum of 1 hour, so the login provider and the stored login attempt do not get it.
-
-### Reports of public pages
-
-- Each public link of the service opens in the [public viewer](./artifact-runtime-spec.md#public-viewer), with the link **Report this page** below the page.
-- The form at `account.<domain>/report` needs no account and has no script. It asks for the address, the reason, and a text of a maximum of 2,000 characters. The email of the visitor is optional.
-- The answer for a private page is the answer for a page that does not exist. Another site cannot send the form.
-- One page keeps a maximum of 20 open reports, and one workspace a maximum of 1,000.
-- The admins and owners of the workspace read the reports with a login: `GET /api/v1/public-link-reports`. They dismiss one with `POST /api/v1/public-link-reports/:id/dismiss`. An API key does neither. These answers do not have the email of the visitor.
-- The operator reads the reports of all workspaces with the email of the visitor, and blocks a public link. An admin of the workspace cannot end this block.
-
-[Decision 0069](./decisions/0069-control-of-public-links.md) has the reasons, the block, and the public pages of a deactivated person.
-
-### Deletion of data
-
-- An owner deletes a workspace at the account host and writes its address name to confirm. It closes at once. A member, an admin, and a person of another workspace get the page of an unknown address.
-- The service deletes the rows, the files, and the name of a removed workspace after the retention time of the operator, 30 days without a value, and a minimum of 10 minutes after the removal. The operator can restore the workspace until then, or delete it with a command.
-- After the deletion starts, nobody can restore the workspace. A deletion that stops continues at the next cleanup.
-- A person deletes the account and writes the email to confirm. One transaction deletes the account, the sessions, the memberships, the keys, the private artifacts, and the personal records in each workspace.
-- The shared work stays without the name and the email of the person, and the public links of the person close.
-- The only owner of an active workspace cannot delete the account.
-
-[Decision 0071](./decisions/0071-deletion-of-data.md) has the reasons and the limits.
-
-### Quotas and limits
-
-- A workspace has a quota for the size and the number of its stored files. An upload plan reserves its space before the first byte. The server refuses a plan above the quota.
-- The service limits the requests of one minute: of one person, of one network address without a login, of one address that starts logins or sends wrong keys, and of one workspace.
-- A refused request gets HTTP 429 with the time to wait, before it uses the database of the workspace.
-- One workspace uses at most half of the database connections of a process, so slow requests of one workspace leave connections for the others.
-- The operator sets one value of each limit for all workspaces.
-
-[Decision 0072](./decisions/0072-quotas-and-request-limits.md) has the reasons and the limits.
-
-## Order of the pull requests
-
-| Plan PR | Content | Requirements |
-| --- | --- | --- |
-| 43 | Owner, Admin, and Member, and projects of members | `ROL-001`, `ROL-002` |
-| 44 | Closed projects on the server | `PRJ-005`, `PRJ-006`, `PRJ-007`, `PRJ-008` |
-| 45 | Closed projects on the screen | `PRJ-009`, `PRJ-010` |
-| 46 | Many workspaces in one process | `WSP-001`, `WSP-002`, `WSP-003`, `WSP-008` |
-| 47 | Account and sign-up | `WSP-005` |
-| 48 | Change of workspace | `WSP-006` |
-| 49 | Second barrier in the database | `WSP-004` |
-| 50 | Invitations | `WSP-007` |
-| 51 | Control of public links | `AUTH-046`, `AUTH-047`, `WSP-009` |
-| 52 | Deletion of data | `OPS-013`, `WSP-010`, `WSP-011` |
-| 53 | Quotas and limits | `OPS-014`, `OPS-015`, `WSP-012` |
+- An installation of this repository has one workspace, no sign-up, no catalog, and no switcher.
+- The hosted service uses this repository as a library. It gives `WorkspaceAccess` to `createInstallationRuntime`, and then the interface shows the menu of workspaces, the invitations, and the reports of public pages. Without it, their routes do not exist.
+- The setting `ARTIFACT_SERVER_WORKSPACES_ORIGIN` belongs to the hosted service. A server of this repository does not start with it.
 
 ## Conformance
 

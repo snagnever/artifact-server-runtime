@@ -4,6 +4,7 @@ Build toward the contracts in `project/spec/conformance.yml`. Product prose live
 
 ## Engineering rules
 
+- This repository is public and serves one company for each installation. Do not add code that only a service with many workspaces uses, such as accounts above the workspaces, sign-up, or billing. See `project/spec/decisions/0076-open-and-commercial-parts.md`.
 - Keep product logic independent of SQLite, disk storage, HTTP, MCP, and deployment providers.
 - Put concrete providers behind narrow ports named for product behavior.
 - Do not weaken TypeScript, Oxlint, or anti-slop rules to make a change pass.
