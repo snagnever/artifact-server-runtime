@@ -13,6 +13,7 @@ export default defineConfig({
       "tests/integration/artifact-runtime-documents.test.ts",
       "tests/integration/backup.test.ts",
       "tests/integration/external-storage-runtime.test.ts",
+      "tests/integration/external-storage-telemetry.test.ts",
       "tests/integration/postgres-rds-iam-authentication.test.ts",
     ],
     pool: "forks",
