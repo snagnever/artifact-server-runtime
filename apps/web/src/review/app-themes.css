@@ -30,6 +30,63 @@
   font-family: var(--as-font-title);
 }
 
+/*
+ * A warm ivory ground, serif titles, and a terracotta action. The selected row is
+ * a warm gray, so the terracotta appears only on what a person can do.
+ */
+:root[data-app-theme="terracotta"] {
+  --as-round: 1.25;
+  --as-font-title: "Source Serif 4 Variable", ui-serif, Georgia, serif;
+  --as-title-weight: 480;
+  --as-title-spacing: -0.018em;
+}
+
+:root[data-app-theme="terracotta"][data-review-theme="dawn"] {
+  --as-ground: #faf9f5;
+  --as-canvas: #ffffff;
+  --as-field: #ffffff;
+  --as-surface-raised: #f0eee6;
+  --as-text: #1f1e1d;
+  --as-subtle: #4d4c48;
+  --as-muted: #63625b;
+  --as-border: #e4e0d5;
+  --as-border-strong: #aaa79b;
+  --as-iris: #a34a2a;
+  --as-iris-fold: #d98a6c;
+  --as-iris-soft: #ece9df;
+  --as-on-iris-soft: #1f1e1d;
+  --as-action: #bd5938;
+  --as-action-hover: #a84c2e;
+  --as-on-action: #ffffff;
+  --as-love: #a81634;
+  --as-pin: #a34a2a;
+  --as-picture-tone: 32% 88%;
+  --as-on-picture-tone: 38% 29%;
+}
+
+:root[data-app-theme="terracotta"][data-review-theme="moon"] {
+  --as-ground: #262624;
+  --as-canvas: #30302e;
+  --as-field: #30302e;
+  --as-surface-raised: #3a3a37;
+  --as-text: #faf9f5;
+  --as-subtle: #cfccc2;
+  --as-muted: #b3b0a6;
+  --as-border: #454440;
+  --as-border-strong: #74726a;
+  --as-iris: #e8957a;
+  --as-iris-fold: #b5684c;
+  --as-iris-soft: #3f3e3a;
+  --as-on-iris-soft: #faf9f5;
+  --as-action: #bd5938;
+  --as-action-hover: #a84c2e;
+  --as-on-action: #ffffff;
+  --as-love: #ffa198;
+  --as-pin: #a34a2a;
+  --as-picture-tone: 14% 29%;
+  --as-on-picture-tone: 38% 82%;
+}
+
 /* Neutral grays, a black action, and small corners. */
 :root[data-app-theme="graphite"] {
   --as-round: 0.75;

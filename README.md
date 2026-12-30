@@ -29,7 +29,7 @@ Artifact Server publishes, versions, and reviews finished pages. Artifact Lib ke
 | **Design guides** | An agent can read guides about layout, themes, charts, and diagrams before it writes a page. |
 | **Organization** | Search, folders, pins, and templates. |
 | **Sources** | The script that creates a page stays in a private area next to it, for the next update. |
-| **Interface** | A shorter way to share, technical options in **Advanced**, a choice of light or dark, seven themes with a brand color and a logo for each workspace, access statistics, and text in English, Spanish, and Portuguese. |
+| **Interface** | A shorter way to share, technical options in **Advanced**, a choice of light or dark, eight themes with a brand color and a logo for each workspace, access statistics, and text in English, Spanish, and Portuguese. |
 
 [NOTICE.md](./NOTICE.md) has the start of the fork and the summary of its changes.
 

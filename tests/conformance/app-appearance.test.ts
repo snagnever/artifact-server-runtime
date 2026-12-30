@@ -120,7 +120,7 @@ describe("the appearance of the application", () => {
       .toEqual([403, 403, 403, 401, 403, 403, 422, 422, 422]);
     expect(await read()).toMatchObject({...serverDefault, chosen: nothing});
 
-    expect(await configured({})).toEqual({color: null, theme: "original"});
+    expect(await configured({})).toEqual({color: null, theme: "terracotta"});
     expect(await configured({
       ARTIFACT_SERVER_THEME: "forest",
       ARTIFACT_SERVER_THEME_COLOR: "#0055AA",
