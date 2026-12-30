@@ -1240,6 +1240,36 @@ export const es: Translations = {
   "Check the connection. Send this message to your AI:": "Verifica la conexión. Envía este mensaje a tu IA:",
   "Claude Desktop configuration": "configuración de Claude Desktop",
   "Close {name} and open it again.": "Cierra {name} y ábrelo de nuevo.",
+  "Claude Code connection command": "comando de conexión de Claude Code",
+  "Claude Code without the plugin": "Claude Code sin el plugin",
+  "Copy the text": "Copiar el texto",
+  "Enter this name:": "Escribe este nombre:",
+  "If {name} does not open, add a server with this address in its MCP settings:":
+    "Si {name} no se abre, agrega un servidor con esta dirección en su configuración de MCP:",
+  "If the browser does not open, sign in with this command:":
+    "Si el navegador no se abre, inicia sesión con este comando:",
+  "Open a terminal on this computer, and run this command. It opens the browser to sign in:":
+    "Abre una terminal en esta computadora y ejecuta este comando. Abre el navegador para iniciar sesión:",
+  "In ChatGPT, open {first}, select the plus button, and then {second}.":
+    "En ChatGPT, abre {first}, selecciona el botón de más y después {second}.",
+  "In Claude, open {first}, then {second}, and select {third}.":
+    "En Claude, abre {first}, después {second}, y selecciona {third}.",
+  "Install the plugin, and sign in when ChatGPT asks.":
+    "Instala el plugin e inicia sesión cuando ChatGPT lo pida.",
+  "List my artifacts in {name}.": "Muestra la lista de mis artefactos en {name}.",
+  "Open a terminal on this computer, and run this command. It adds the connection and the skill:":
+    "Abre una terminal en esta computadora y ejecuta este comando. Agrega la conexión y la skill:",
+  "Open {name} with the server filled in, and confirm:":
+    "Abre {name} con el servidor ya completado y confirma:",
+  "Or ask {name} to connect itself": "O pide a {name} que se conecte",
+  "Send this text to {name}, and read each command before you permit it.":
+    "Envía este texto a {name} y lee cada comando antes de permitirlo.",
+  "Sign in when Claude asks. In a Team or Enterprise organization, an owner adds the connector first.":
+    "Inicia sesión cuando Claude lo pida. En una organización Team o Enterprise, un propietario agrega primero el conector.",
+  "Use this command when Claude Code cannot install a plugin. It adds only the connection.":
+    "Usa este comando cuando Claude Code no pueda instalar un plugin. Agrega solo la conexión.",
+  "connection prompt": "texto de conexión",
+  "server name": "nombre del servidor",
   "Enter this address:": "Escribe esta dirección:",
   "Find a problem": "Encontrar un problema",
   "Find the app automatically": "Encontrar la aplicación automáticamente",
@@ -1247,10 +1277,7 @@ export const es: Translations = {
     "Si la aplicación no abre una página para iniciar sesión, necesita una clave de API.",
   "In Claude Desktop, open {first}, then {second}, and select {third}.":
     "En Claude Desktop, abre {first}, después {second}, y selecciona {third}.",
-  "In {name}, open the MCP settings and add a server with this address:":
-    "En {name}, abre la configuración de MCP y agrega un servidor con esta dirección:",
   "Issue an API key": "Emitir una clave de API",
-  "List my artifacts in Artifact Server.": "Muestra la lista de mis artefactos en Artifact Server.",
   "Manage API keys": "Administrar claves de API",
   "Never paste a key into a chat.": "Nunca pegues una clave en una conversación.",
   "Open a terminal on this computer, and run this command. It shows two paths:":
@@ -1265,8 +1292,6 @@ export const es: Translations = {
   "Sign in when Claude asks. Claude can use only a server with a public HTTPS address.":
     "Inicia sesión cuando Claude lo pida. Claude solo puede usar un servidor con una dirección HTTPS pública.",
   "Sign in when the app asks.": "Inicia sesión cuando la aplicación lo pida.",
-  "Start Claude Code, enter {command}, and select artifact-server to sign in.":
-    "Inicia Claude Code, escribe {command} y selecciona artifact-server para iniciar sesión.",
   Steps: "Pasos",
   "The address for each app that uses MCP over HTTP.":
     "La dirección para cada aplicación que usa MCP por HTTP.",

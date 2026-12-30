@@ -6,21 +6,25 @@ import {t} from "@/language/language";
 import {Text} from "@/language/text";
 
 import {AdvancedSection} from "./advanced-section.tsx";
+import {type CommandApp, type ConnectionCommands, connectionCommands, connectionPrompt} from "./connection-commands.ts";
 import {CopyField} from "./copy-field.tsx";
 
 /** The commands and labels of these steps come from `docs/mcp-clients.md`. */
 type Step = {
   readonly text: ReactNode;
   readonly copy?: {readonly label: string; readonly value: string};
+  readonly control?: ReactNode;
 };
 
 interface AiApp {
   readonly id: string;
   readonly name: string;
-  /** The server is on the computer of the person. */
-  readonly local: readonly Step[];
+  /** The app runs commands, so the person can ask it to connect itself. */
+  readonly commands?: CommandApp;
+  /** The server is on the computer of the person. An app without these steps cannot reach it. */
+  readonly local?: readonly Step[];
   /** The server has a different computer, so the app uses its address. */
-  readonly remote: (address: string) => readonly Step[];
+  readonly remote: (commands: ConnectionCommands) => readonly Step[];
 }
 
 /** The name of a button or a menu in the app of another company, in its own words. */
@@ -39,13 +43,53 @@ function connectSteps(client: string, name: string): readonly Step[] {
   ];
 }
 
-function addressSteps(name: string): AiApp["remote"] {
-  return (address) => [
+/** The link of the app has the name and the address, and the app asks before it adds the server. */
+function linkSteps(name: string, link: (commands: ConnectionCommands) => string): AiApp["remote"] {
+  return (commands) => [
     {
-      copy: {label: t("server address"), value: address},
-      text: t("In {name}, open the MCP settings and add a server with this address:", {name}),
+      control: <ButtonLink href={link(commands)}>{t("Open {name}", {name})}</ButtonLink>,
+      text: t("Open {name} with the server filled in, and confirm:", {name}),
+    },
+    {
+      copy: {label: t("server address"), value: commands.address},
+      text: t("If {name} does not open, add a server with this address in its MCP settings:", {name}),
     },
     {text: t("Sign in when the app asks.")},
+  ];
+}
+
+function signInStep(value: string): Step {
+  return {copy: {label: t("sign-in command"), value}, text: t("Then sign in:")};
+}
+
+/** Claude in the browser, on the computer, and on the phone has one list of connectors. */
+function claudeSteps({address, claudeLink, name}: ConnectionCommands): readonly Step[] {
+  const signIn = {text: t("Sign in when Claude asks. In a Team or Enterprise organization, an owner adds the connector first.")};
+  if (claudeLink !== null) {
+    return [
+      {
+        control: (
+          <ButtonLink href={claudeLink} rel="noreferrer" target="_blank">
+            {t("Open {name}", {name: "Claude"})}
+          </ButtonLink>
+        ),
+        text: t("Open {name} with the server filled in, and confirm:", {name: "Claude"}),
+      },
+      signIn,
+    ];
+  }
+  return [
+    {
+      text: (
+        <Text
+          message="In Claude, open {first}, then {second}, and select {third}."
+          values={{first: named("Customize"), second: named("Connectors"), third: named("Add custom connector")}}
+        />
+      ),
+    },
+    {copy: {label: t("server name"), value: name}, text: t("Enter this name:")},
+    {copy: {label: t("server address"), value: address}, text: t("Enter this address:")},
+    {text: t("Sign in when Claude asks. Claude can use only a server with a public HTTPS address.")},
   ];
 }
 
@@ -59,7 +103,7 @@ const desktopConfiguration = `{
 }`;
 
 /** The steps are made at each render, because the language can change. */
-const aiApps = (): readonly AiApp[] => [
+const aiApps = (local: boolean): readonly AiApp[] => [
   {
     id: "claude-desktop",
     local: [
@@ -81,58 +125,41 @@ const aiApps = (): readonly AiApp[] => [
       },
       {text: t("Quit Claude Desktop completely, and open it again.")},
     ],
-    name: "Claude Desktop",
-    remote: (address) => [
-      {
-        text: (
-          <Text
-            message="In Claude Desktop, open {first}, then {second}, and select {third}."
-            values={{first: named("Customize"), second: named("Connectors"), third: named("Add custom connector")}}
-          />
-        ),
-      },
-      {copy: {label: t("server address"), value: address}, text: t("Enter this address:")},
-      {text: t("Sign in when Claude asks. Claude can use only a server with a public HTTPS address.")},
-    ],
+    name: local ? "Claude Desktop" : "Claude",
+    remote: claudeSteps,
   },
   {
+    commands: "claude-code",
     id: "claude-code",
     local: connectSteps("claude", "Claude Code"),
     name: "Claude Code",
-    remote: (address) => [
+    remote: ({claudeCode}) => [
       {
-        copy: {
-          label: t("connection command"),
-          value: `claude mcp add --scope user --transport http artifact-server ${address}`,
-        },
-        text: terminalText(),
+        copy: {label: t("connection command"), value: claudeCode.install},
+        text: t("Open a terminal on this computer, and run this command. It adds the connection and the skill:"),
       },
-      {
-        text: (
-          <Text
-            message="Start Claude Code, enter {command}, and select artifact-server to sign in."
-            values={{command: <code>/mcp</code>}}
-          />
-        ),
-      },
+      signInStep(claudeCode.signIn),
+      {text: t("Close {name} and open it again.", {name: "Claude Code"})},
     ],
   },
   {
+    commands: "codex",
     id: "codex",
     local: connectSteps("codex", "Codex"),
     name: "Codex",
-    remote: (address) => [
+    remote: ({codex}) => [
       {
-        copy: {
-          label: t("connection command"),
-          value: `codex mcp add artifact-server --url ${address}`,
-        },
-        text: terminalText(),
+        copy: {label: t("connection command"), value: codex.add},
+        text: t("Open a terminal on this computer, and run this command. It opens the browser to sign in:"),
       },
-      {copy: {label: t("sign-in command"), value: "codex mcp login artifact-server"}, text: t("Then sign in:")},
+      {
+        copy: {label: t("sign-in command"), value: codex.signIn},
+        text: t("If the browser does not open, sign in with this command:"),
+      },
     ],
   },
   {
+    commands: "opencode",
     id: "opencode",
     local: [
       {
@@ -145,33 +172,53 @@ const aiApps = (): readonly AiApp[] => [
       {text: t("Close {name} and open it again.", {name: "OpenCode"})},
     ],
     name: "OpenCode",
-    remote: (address) => [
-      {
-        copy: {
-          label: t("connection command"),
-          value: `opencode mcp add artifact-server --url ${address}`,
-        },
-        text: terminalText(),
-      },
-      {copy: {label: t("sign-in command"), value: "opencode mcp auth artifact-server"}, text: t("Then sign in:")},
+    remote: ({opencode}) => [
+      {copy: {label: t("connection command"), value: opencode.add}, text: terminalText()},
+      signInStep(opencode.signIn),
     ],
   },
   {
+    commands: "cursor",
     id: "cursor",
     local: connectSteps("cursor", "Cursor"),
     name: "Cursor",
-    remote: addressSteps("Cursor"),
+    remote: linkSteps("Cursor", ({cursorLink}) => cursorLink),
   },
   {
+    commands: "vscode",
     id: "vscode",
     local: connectSteps("vscode", "VS Code"),
     name: "VS Code",
-    remote: addressSteps("VS Code"),
+    remote: linkSteps("VS Code", ({vscodeLink}) => vscodeLink),
+  },
+  {
+    id: "chatgpt",
+    name: "ChatGPT",
+    remote: ({address, name}) => [
+      {
+        text: (
+          <Text
+            message="In ChatGPT, open {first}, select the plus button, and then {second}."
+            values={{
+              first: <a href="https://chatgpt.com/plugins" rel="noreferrer" target="_blank">{named("Plugins")}</a>,
+              second: named("Add custom MCP server"),
+            }}
+          />
+        ),
+      },
+      {copy: {label: t("server name"), value: name}, text: t("Enter this name:")},
+      {copy: {label: t("server address"), value: address}, text: t("Enter this address:")},
+      {text: t("Install the plugin, and sign in when ChatGPT asks.")},
+    ],
   },
 ];
 
-/** `artifactserver start` serves only the computer of the person. */
-function onThisComputer(hostname: string): boolean {
+/**
+ * `artifactserver start` serves only the computer of the person, and it uses HTTP.
+ * A service with HTTPS on `*.localhost` is a test of a remote server.
+ */
+function onThisComputer({hostname, protocol}: Location): boolean {
+  if (protocol !== "http:") return false;
   return hostname === "localhost" || hostname.endsWith(".localhost")
     || hostname === "[::1]" || hostname.startsWith("127.");
 }
@@ -179,11 +226,11 @@ function onThisComputer(hostname: string): boolean {
 /** Show the steps for one AI app, and keep the other commands in Advanced. */
 export function ConnectScreen({administrator}: {readonly administrator: boolean}) {
   const [selectedId, setSelectedId] = useState("claude-desktop");
-  const address = `${window.location.origin}/mcp`;
-  const local = onThisComputer(window.location.hostname);
-  const apps = aiApps();
+  const local = onThisComputer(window.location);
+  const commands = connectionCommands(window.location.origin);
+  const apps = aiApps(local).filter((app) => !local || app.local !== undefined);
   const selected = apps.find(({id}) => id === selectedId);
-  const steps = selected === undefined ? [] : local ? selected.local : selected.remote(address);
+  const steps = (local ? selected?.local : selected?.remote(commands)) ?? [];
 
   return (
     <div className="as-connect">
@@ -209,19 +256,36 @@ export function ConnectScreen({administrator}: {readonly administrator: boolean}
       </fieldset>
 
       <ol aria-label={t("Steps")} className="as-connect__steps" key={selectedId}>
-        {steps.map(({copy, text}, index) => (
+        {steps.map(({control, copy, text}, index) => (
           // The steps of one app never change their order.
           // eslint-disable-next-line react/no-array-index-key
           <li key={index}>
             <span>{text}</span>
             {copy === undefined ? null : <CopyField format="code" {...copy} />}
+            {control === undefined ? null : <div className="as-connect__control">{control}</div>}
           </li>
         ))}
         <li>
           <span>{t("Check the connection. Send this message to your AI:")}</span>
-          <CopyField format="code" label={t("test message")} value={t("List my artifacts in Artifact Server.")} />
+          <CopyField
+            format="code"
+            label={t("test message")}
+            value={t("List my artifacts in {name}.", {name: local ? "Artifact Server" : commands.name})}
+          />
         </li>
       </ol>
+      {selected?.commands === undefined ? null : (
+        <section aria-labelledby="as-connect-prompt" className="as-connect__prompt" key={`${selected.id}-prompt`}>
+          <h2 id="as-connect-prompt">{t("Or ask {name} to connect itself", {name: selected.name})}</h2>
+          <p>{t("Send this text to {name}, and read each command before you permit it.", {name: selected.name})}</p>
+          <CopyField
+            action={t("Copy the text")}
+            format="prompt"
+            label={t("connection prompt")}
+            value={connectionPrompt(selected.commands, local ? null : commands)}
+          />
+        </section>
+      )}
       {local ? null : (
         <p className="as-connect__note">
           {t("If the app does not open a sign-in page, it needs an API key.")}{" "}
@@ -238,8 +302,20 @@ export function ConnectScreen({administrator}: {readonly administrator: boolean}
             description={t("The address for each app that uses MCP over HTTP.")}
             title={t("Server address")}
           >
-            <CopyField format="code" label={t("MCP server address")} value={address} />
+            <CopyField format="code" label={t("MCP server address")} value={commands.address} />
           </ConnectItem>
+          {local ? null : (
+            <ConnectItem
+              description={t("Use this command when Claude Code cannot install a plugin. It adds only the connection.")}
+              title={t("Claude Code without the plugin")}
+            >
+              <CopyField
+                format="code"
+                label={t("Claude Code connection command")}
+                value={commands.claudeCode.direct}
+              />
+            </ConnectItem>
+          )}
           <ConnectItem
             description={t("This command finds Codex, Claude Code, Cursor, or VS Code on the computer of the server, changes its configuration, and checks the connection.")}
             title={t("Find the app automatically")}

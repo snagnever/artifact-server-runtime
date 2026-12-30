@@ -887,6 +887,36 @@ body:has(.as-settings) [data-slot="dialog-content"][data-open] {
   white-space: pre-wrap;
 }
 
+.as-connect__control {
+  margin-top: 0.5rem;
+}
+
+.as-connect__steps a:not([data-slot]) {
+  color: var(--as-settings-accent);
+  text-decoration: underline;
+}
+
+.as-connect__prompt {
+  border-top: 1px solid var(--as-border);
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+  padding-top: 1.25rem;
+}
+
+.as-connect__prompt h2 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 0;
+}
+
+.as-connect__prompt p {
+  color: var(--as-subtle);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  margin: 0;
+}
+
 .as-connect__note {
   color: var(--as-subtle);
   font-size: 0.875rem;

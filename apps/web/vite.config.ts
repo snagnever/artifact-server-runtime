@@ -63,6 +63,7 @@ export default defineConfig({
       "/health": backendProxy(),
       "/licenses.json": backendProxy(),
       "/licenses.txt": backendProxy(),
+      "/marketplace.json": backendProxy(),
       "/mcp": backendProxy(),
       "/ready": backendProxy(),
     },

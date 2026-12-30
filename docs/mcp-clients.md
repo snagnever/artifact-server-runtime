@@ -1,11 +1,23 @@
 # Connect each AI app
 
-This guide connects Claude Code, Codex, OpenCode, and Claude Desktop to Artifact Server. **Settings → Connect your AI** in Review has the steps for each app, with the address of your server. For the tools and the rules of the connection, see [Connect AI agents with MCP](./mcp.md).
+This guide connects Claude Code, Codex, OpenCode, Claude, Cursor, VS Code, and ChatGPT to Artifact Server. **Settings → Connect your AI** in Review has the steps for each app, with the address of your server. For the tools and the rules of the connection, see [Connect AI agents with MCP](./mcp.md).
 
 Each app has two ways to connect:
 
 - **Local bridge:** the app starts `artifactserver mcp` on your computer. The bridge starts the local server and uses its private credential. The local server continues after the app closes, so the review links stay open. You need Node.js 24 and the `artifactserver` command.
 - **Remote server:** the app sends requests to `https://artifacts.example.com/mcp`. Use browser sign-in if the server offers it. Otherwise, an administrator issues an API key under **Settings → API keys**.
+
+## The name of the connection
+
+An app keeps one server for each name. The local bridge has the name `artifact-server`. A remote server has a name that comes from its address, so a person can connect the same app to more than one server or workspace:
+
+| Address | Name |
+| --- | --- |
+| `https://acme.example.com` | `artifact-lib-acme` |
+| `https://artifacts.example.com` | `artifact-lib-example` |
+| `https://acme.example.com:8443` | `artifact-lib-acme-8443` |
+
+**Settings → Connect your AI** shows the name in each command and link. The examples in this guide use `artifact-lib-example`. A connection from before this rule keeps its name and continues to operate.
 
 ## Test status
 
@@ -29,7 +41,9 @@ With a real model on macOS, through the local bridge:
 | OpenCode 2 | 2.6.7 | Passed | Showed the document |
 | Claude Desktop, Code tab | 20.3155.1 | Passed | Showed the document |
 
-Not tested: a remote server with Claude Desktop, browser sign-in, and Windows. The remote server of the test used HTTP on the same computer. The instructions for a remote server in Claude Desktop come from its public documentation.
+On 2026-12-30, Claude Code 2.1.358, Codex 0.180.0, and OpenCode 1.19.6 on Linux connected with the browser sign-in commands of this guide. A small test server gave the sign-in, and a script opened the page in place of a person. In Claude Code, the plugin came from the public repository.
+
+Not tested: a remote server with Claude Desktop, and Windows. The remote server of the test used HTTP on the same computer. The instructions for a remote server in Claude Desktop come from its public documentation.
 
 ## After an update of the server
 
@@ -45,20 +59,33 @@ Local bridge:
 artifactserver connect claude
 ```
 
+Remote server with browser sign-in. The first command installs a plugin with the connection and the [Artifact Server skill](./mcp.md#install-the-artifact-server-skill), and the second one opens the browser:
+
+```sh
+claude plugin install artifact-lib-example --marketplace https://artifacts.example.com/marketplace.json
+claude mcp login "plugin:artifact-lib-example:lib"
+```
+
+Run the second command yourself in a terminal: Claude Code cannot run it for you. Then close Claude Code and open it again. The first command needs Claude Code 2.1.292 or later, `git`, and access to GitHub, because Claude Code downloads the skill from the public repository. Without them, add only the connection, and then sign in with `/mcp`:
+
+```sh
+claude mcp add --scope user --transport http artifact-lib-example https://artifacts.example.com/mcp
+```
+
+To remove the plugin, use `claude plugin uninstall artifact-lib-example`.
+
 Remote server with an API key. Set the environment variable `ARTIFACT_SERVER_API_KEY` first. The single quotes keep the name of the variable, not the key, in the configuration:
 
 ```sh
-claude mcp add --scope user --transport http artifact-server https://artifacts.example.com/mcp \
+claude mcp add --scope user --transport http artifact-lib-example https://artifacts.example.com/mcp \
   --header 'Authorization: Bearer ${ARTIFACT_SERVER_API_KEY}'
 ```
-
-If the server offers browser sign-in, omit `--header`, start Claude Code, and select the server in `/mcp`.
 
 Limits:
 
 - Claude Code first gives the model only the names of the tools. The model loads each tool with a search before the first call.
 - For a tool with structured content, the model gets only that content. It does not see the notice about queued review work, which is a separate text. Ask the agent to call `dispatch_inbox`, or use the [channel bridge](../integrations/claude-channel/README.md).
-- In `claude -p`, permit the tools with `--allowedTools "mcp__artifact-server__*"`.
+- In `claude -p`, permit the tools with `--allowedTools "mcp__artifact-server__*"`. For the plugin, use `"mcp__plugin_artifact-lib-example_lib__*"`.
 - Claude Code 2.1.331 and later can show the page guides as the skill `artifact-server:artifact-design`. It does not show skills of an MCP server in `claude -p`. For the other conditions, see [where MCP skills are supported](https://code.claude.com/docs/en/mcp#requirements-for-skills-from-mcp-servers).
 
 ## Codex
@@ -72,11 +99,11 @@ artifactserver connect codex
 Remote server with an API key:
 
 ```sh
-codex mcp add artifact-server --url https://artifacts.example.com/mcp \
+codex mcp add artifact-lib-example --url https://artifacts.example.com/mcp \
   --bearer-token-env-var ARTIFACT_SERVER_API_KEY
 ```
 
-If the server offers browser sign-in, omit the last option and use `codex mcp login artifact-server`.
+If the server offers browser sign-in, omit the last option. The command then opens the browser. If it does not, use `codex mcp login artifact-lib-example`.
 
 Limits:
 
@@ -98,11 +125,11 @@ opencode mcp add artifact-server -- artifactserver mcp
 Remote server with an API key:
 
 ```sh
-opencode mcp add artifact-server --url https://artifacts.example.com/mcp \
+opencode mcp add artifact-lib-example --url https://artifacts.example.com/mcp \
   --header 'Authorization=Bearer {env:ARTIFACT_SERVER_API_KEY}'
 ```
 
-If the server offers browser sign-in, omit `--header` and use `opencode mcp auth artifact-server`. To examine the connection, use `opencode mcp list`.
+If the server offers browser sign-in, omit `--header` and use `opencode mcp auth artifact-lib-example`. To examine the connection, use `opencode mcp list`.
 
 Limits:
 
@@ -120,6 +147,25 @@ Limits:
 - OpenCode 2 uses Code Mode: the model writes a short script that calls the tools and gets the structured content. In one script, the model can publish, declare the data, and write a document.
 - OpenCode 1 gives the model only the text of a result. Artifact Server puts the complete data in that text. An older server gives the IDs of a publication only inside its links, and it does not give the complete result of `artifact_capabilities`. Update the server if the agent cannot find an ID.
 - The [OpenCode extension](../integrations/opencode/README.md) sends review comments to a session. It is separate from this connection.
+
+## Cursor and VS Code
+
+Local bridge:
+
+```sh
+artifactserver connect cursor
+artifactserver connect vscode
+```
+
+Remote server: **Settings → Connect your AI** has a link that opens the app with the name and the address. The app asks before it adds the server. If the app does not open, add an HTTP server with the address `https://artifacts.example.com/mcp` in its MCP settings. The links come from the documentation of [Cursor](https://cursor.com/docs/mcp/install-links) and [VS Code](https://code.visualstudio.com/api/extension-guides/ai/mcp). We did not test them with the apps.
+
+## ChatGPT
+
+ChatGPT uses only a remote server. Open [Plugins](https://chatgpt.com/plugins), select the plus button, and then **Add custom MCP server**. Enter the name and the address, and install the plugin. The steps come from [the documentation of OpenAI](https://developers.openai.com/api/docs/guides/custom-mcp-server). We did not test them.
+
+## Let the AI connect itself
+
+For an app that runs commands, **Settings → Connect your AI** has a text to copy. The app gets the commands of this guide. Read each command before you permit it. For Claude Code, the person runs the sign-in command in a terminal. The text contains no key and no password.
 
 ## Claude Desktop
 
@@ -150,7 +196,7 @@ Local bridge:
 
 On Windows, `artifactserver` is a command script. Use the path of `dist/cli/main.js` in the installed package as the first argument.
 
-Remote server: open **Customize → Connectors**, select **Add custom connector**, and enter `https://artifacts.example.com/mcp`. In a Team or Enterprise organization, an owner adds the connector.
+Remote server, also for claude.ai and the mobile app: **Settings → Connect your AI** has a link that opens Claude with the name and the address. We did not test the link. You can also open **Customize → Connectors**, select **Add custom connector**, and enter `https://artifacts.example.com/mcp`. In a Team or Enterprise organization, an owner adds the connector.
 
 Limits from the documentation of Claude:
 
