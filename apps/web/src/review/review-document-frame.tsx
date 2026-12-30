@@ -69,6 +69,8 @@ export interface ReviewFrameBindings {
   readonly onSelectionChange: (selection: PageSelection | null) => void;
   /** The selected part of the page is now at this place in the window. */
   readonly onSelectionPlace: (box: PageBox) => void;
+  /** Each new number moves the keyboard to a passage of the page, in Comment mode. */
+  readonly passageRequest: number;
   readonly selectionRequest: number;
   readonly onUnanchoredChange: (threadIds: readonly string[]) => void;
   readonly readOnly: boolean;
@@ -152,6 +154,7 @@ export function ReviewDocumentFrame({
     onSelectAnnotation,
     onSelectionChange,
     onSelectionPlace,
+    passageRequest,
     selectionRequest,
     onUnanchoredChange,
     pageTheme,
@@ -324,6 +327,14 @@ export function ReviewDocumentFrame({
       v: reviewProtocolVersion,
     });
   }, [active, postToFrame]);
+
+  const answeredPassageRequest = useRef(passageRequest);
+  useEffect(() => {
+    if (!active || !frameReady || answeredPassageRequest.current === passageRequest) return;
+    answeredPassageRequest.current = passageRequest;
+    frameRef.current?.focus();
+    postToFrame({type: "as-review-choose-passage", v: reviewProtocolVersion});
+  }, [active, frameReady, passageRequest, postToFrame]);
 
   useEffect(() => {
     if (!initialisedRef.current) return undefined;

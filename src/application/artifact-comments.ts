@@ -33,7 +33,7 @@ import {
   InvalidPagination,
   VersionNotFound,
 } from "../core/errors.js";
-import type {NewMention} from "../core/comment-mention.js";
+import {type NewMention, withAnsweredAuthor} from "../core/comment-mention.js";
 import {
   isHumanAdministrator,
   hasCapability,
@@ -512,7 +512,8 @@ function makeArtifactCommentService(
   });
 
   // The comment exists before its mentions. If the server stops between the two
-  // writes, a repeated request with the same key stores the mentions.
+  // writes, a repeated request with the same key stores the mentions. The author
+  // of the thread is one of them in a reply.
   const saveNewMentions = Effect.fnUntraced(function*(
     commentId: string,
     thread: Pick<CommentThreadRecord, "artifactId" | "id">,
@@ -772,7 +773,11 @@ function makeArtifactCommentService(
         projectId: project.id,
         threadId: thread.id,
       });
-      yield* saveNewMentions(created.reply.id, thread, mentions);
+      yield* saveNewMentions(
+        created.reply.id,
+        thread,
+        withAnsweredAuthor(mentions, thread.author, command.principal),
+      );
       return created;
     },
   );

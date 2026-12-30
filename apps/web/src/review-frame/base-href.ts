@@ -10,6 +10,7 @@ import { installFragmentLinks } from "./fragment-links.ts";
 import {installPageErrors, pageErrorMessageType} from "./page-errors.ts";
 import {installPageFields, readFieldsMessageType} from "./page-fields.ts";
 import {fragmentMessageType, installPageFragment, setFragmentPrefix} from "./page-fragment.ts";
+import {keyboardPassagesScript} from "./page-keyboard-passages.ts";
 import {markPlaceScript} from "./page-mark-place.ts";
 import {pageScrollScript} from "./page-scroll.ts";
 import {installPageTheme, type PageTheme, setThemePrefix} from "./page-theme.ts";
@@ -117,7 +118,8 @@ function withResolvedDocumentResources(
   });
 (${installPageTheme.toString()})(${scriptValue(theme)}, ${scriptValue(setThemePrefix)});
 ${pageScrollScript()}
-${markPlaceScript()}`;
+${markPlaceScript()}
+${keyboardPassagesScript()}`;
   parsed.head.prepend(functions);
   const doctype = doctypeTag.exec(html)?.[0] ?? "";
   return `${doctype}${parsed.documentElement.outerHTML}`;

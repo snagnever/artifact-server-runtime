@@ -1,7 +1,8 @@
 import {useContext} from "react";
 
 import type {ArtifactMention} from "@/api/mentions";
-import {t} from "@/language/language";
+import {plural, t} from "@/language/language";
+import {listed} from "@/language/listed";
 
 import {CommentMentions} from "./comment-mentions.ts";
 import {commentParts} from "./mention-text.ts";
@@ -44,13 +45,22 @@ export function MarkedText({body, commentId}: {
     ));
 }
 
-/** A comment with its mentions and what the agents did with them. */
-export function CommentText({body, commentId}: {
+/**
+ * A comment with its mentions and what the agents did with them. The person who
+ * wrote it also reads which members got a notice.
+ */
+export function CommentText({authorId, body, commentId}: {
+  readonly authorId: string;
   readonly body: string;
   readonly commentId: string;
 }) {
   const session = useContext(CommentMentions);
   const mentions = session?.mentionsOf(commentId) ?? [];
+  const text = body.toLowerCase();
+  const noticed = session?.principalId !== authorId ? [] : mentions
+    .flatMap(({kind, label}) => kind === "member" ? [{label, place: text.indexOf(`@${label.toLowerCase()}`)}] : [])
+    .toSorted((a, b) => a.place - b.place)
+    .map(({label}) => label);
   const notices = mentions.flatMap((mention) => {
     const notice = agentNotice(mention);
     return notice === null ? [] : [{notice, state: mention.agent?.state, target: mention.target}];
@@ -58,6 +68,13 @@ export function CommentText({body, commentId}: {
   return (
     <>
       <p><MarkedText body={body} commentId={commentId} /></p>
+      {noticed.length === 0 ? null : (
+        <p className="as-mention-notice">
+          {plural(noticed.length, "{names} got a notice.##one person", "{names} got a notice.", {
+            names: listed(noticed),
+          })}
+        </p>
+      )}
       {notices.length === 0 ? null : (
         <ul aria-label={t("Mentioned agents")} className="as-mention-states">
           {notices.map(({notice, state, target}) => <li data-state={state} key={target}>{notice}</li>)}

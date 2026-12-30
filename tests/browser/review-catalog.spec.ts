@@ -54,7 +54,7 @@ test("ART-009-B ART-011-B ART-011-F CMT-016-B: filtering, paging and retry keep 
     const exact = page.url();
     await expect(count).toContainText("25 artifacts");
     await expect(more).toHaveCount(0);
-    await expect(selectedRow).toHaveAccessibleName(/1 comment across versions/u);
+    await expect(selectedRow).toHaveAccessibleName(/1 open comment across versions/u);
 
     // A complete list stays complete after a new artifact.
     await addToCatalog(fixture, 25, 1);
@@ -73,7 +73,7 @@ test("ART-009-B ART-011-B ART-011-F CMT-016-B: filtering, paging and retry keep 
     await expect(rail.getByText("Open outside loaded results")).toBeVisible();
     await more.click();
     await expect(count).toContainText("26 artifacts");
-    await expect(selectedRow).toHaveAccessibleName(/1 comment across versions/u);
+    await expect(selectedRow).toHaveAccessibleName(/1 open comment across versions/u);
     await expect(selectedRow).toBeFocused();
 
     const filters = rail.getByRole("button", {name: /Filter artifacts/u});
@@ -116,7 +116,7 @@ test("ART-009-B ART-011-B ART-011-F CMT-016-B: filtering, paging and retry keep 
     await expect(count).toContainText("51 artifacts · End of results");
     await expect(list.locator("[data-result]")).toHaveCount(51);
     await expect(more).toHaveCount(0);
-    await expect(selectedRow).toHaveAccessibleName(/1 comment across versions/u);
+    await expect(selectedRow).toHaveAccessibleName(/1 open comment across versions/u);
     await expect(page).toHaveURL(exact);
     await expect(preview).toBeVisible();
   } finally {

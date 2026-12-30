@@ -114,6 +114,48 @@ describe("artifact catalog comment queries", () => {
     });
   });
 
+  test("CMT-030-F: a resolved comment does not count, and its artifact still has comments", async () => {
+    const publish = (name: string) => publishNew(server, installation, {
+      accessSetting: "account_required", content: name, idempotencyKey: `catalog-state-${name}`, name,
+    });
+    const [resolved, open] = [(await publish("Resolved")).body, (await publish("Open")).body];
+    await createComment(open.artifact.id, open.version.id, 1);
+    const threads = [
+      await createComment(resolved.artifact.id, resolved.version.id, 2),
+      await createComment(resolved.artifact.id, resolved.version.id, 3),
+    ];
+    const counts = async (query: Readonly<Record<string, string>>) =>
+      (await list(query)).artifacts.map(({artifact, commentCount}) => [artifact.id, commentCount]);
+    expect(await counts({sort: "comments"}))
+      .toEqual([[resolved.artifact.id, 2], [open.artifact.id, 1]]);
+    for (const threadId of threads) {
+      // eslint-disable-next-line no-await-in-loop
+      await setState(resolved.artifact.id, threadId, "resolved");
+    }
+    const ordered = [[open.artifact.id, 1], [resolved.artifact.id, 0]];
+    expect(await counts({sort: "comments"})).toEqual(ordered);
+    expect(await counts({comments: "with", sort: "comments"})).toEqual(ordered);
+    expect(await counts({comments: "without"})).toEqual([]);
+    await setState(resolved.artifact.id, threads[0] ?? "", "open");
+    expect(await counts({comments: "with"})).toContainEqual([resolved.artifact.id, 1]);
+  });
+
+  async function setState(
+    artifactId: string,
+    threadId: string,
+    state: "open" | "resolved",
+  ): Promise<void> {
+    const response = await fetch(
+      `${server.baseUrl}/api/v1/artifacts/${artifactId}/comments/${threadId}`,
+      {
+        body: JSON.stringify({state}),
+        headers: apiHeaders(installation, `${threadId}-${state}`),
+        method: "PATCH",
+      },
+    );
+    expect(response.status).toBe(200);
+  }
+
   async function list(
     query: Readonly<Record<string, string>>,
   ): Promise<z.infer<typeof artifactPageSchema>> {
@@ -128,7 +170,7 @@ describe("artifact catalog comment queries", () => {
     artifactId: string,
     versionId: string,
     index: number,
-  ): Promise<void> {
+  ): Promise<string> {
     const response = await fetch(
       `${server.baseUrl}/api/v1/artifacts/${artifactId}/versions/${versionId}/comments`,
       {
@@ -138,5 +180,6 @@ describe("artifact catalog comment queries", () => {
       },
     );
     expect(response.status).toBe(201);
+    return z.object({thread: z.object({id: z.string()})}).parse(await response.json()).thread.id;
   }
 });

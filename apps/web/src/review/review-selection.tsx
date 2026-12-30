@@ -11,6 +11,7 @@ import {
   type DraftContext,
 } from "@/components/comments/comment-drafts";
 import {maximumCommentBodyCharacters} from "@/components/comments/comment-limits";
+import {elementName} from "@/components/comments/element-names";
 import {t} from "@/language/language";
 
 import {ReviewHint} from "./review-hint.tsx";
@@ -128,7 +129,7 @@ export function useSelectionEditor(
 // A literal quote with a text fingerprint must remain exactly as authored.
 export function selectionExcerpt(text: string, anchor: ReviewAnchor["htmlAnchor"] | undefined, label?: string): string {
   const description = !anchor?.text && /^\[element: (.+)\]$/u.exec(text)?.[1];
-  if (description) return description === "container" ? t("Selected area") : description;
+  if (description) return elementName(description);
   return text.trim() || label || anchor?.text || anchor?.tagName || t("Page selection");
 }
 

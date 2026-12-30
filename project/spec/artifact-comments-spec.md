@@ -22,7 +22,7 @@ The changes that go with this spec when it is approved:
 | `project/spec/conformance.yml` | `SCP-003` narrows to "notifications, workspace collaboration, workspace membership"; `PLN-003` drops the claim that Artifact Server stores no comment or reply; new `CMT-001…CMT-012` (section 11); `PLN-009/010` (review bridge) unchanged and remain the reference for in-page anchoring. |
 | `project/spec/artifact-server-mcp-baseline.md` | Seven new tools (section 8). |
 
-What does not change: Artifact Server adds no organization, no workspace, and no live push. The [mentions](#mentions) of decision 0068 are the only record that tells a person about a comment. Nothing in Workspaces changes.
+What does not change: Artifact Server adds no organization, no workspace, and no live push. The [mentions and replies](#mentions) of decisions 0068 and 0073 are the only record that tells a person about a comment. Nothing in Workspaces changes.
 
 ## 2. Vocabulary (deliberately borrowed from Workspaces)
 
@@ -471,8 +471,11 @@ before its report, the mention waits again. After 7 days without an agent, and w
 the thread is resolved, no agent gets it. Work that a person sent to one agent comes
 first.
 
-**What a member gets.** A list of the newest 50 comments that mention the member,
-with the number of unread ones. The list shows only artifacts that the member can
+**What a member gets.** A list of the newest 50 comments that mention the member or
+reply to a comment of the member, with the number of unread ones. Each reply gives the
+author of the thread one notice, also when it mentions the author, and an edit of the
+reply keeps the notice. An own reply gives no notice. A reply of an agent with a key of
+the author does. `reason` in the answer is `mention` or `reply`. The list shows only artifacts that the member can
 open now. The server sends no email. The author does not see whether the member read
 the comment. A key of the member reads an empty list and marks nothing as read.
 
@@ -480,8 +483,9 @@ the comment. A key of the member reads an empty list and marks nothing as read.
 members. The arrow keys select, and Enter or Tab writes the name. A complete name
 that the person writes without the list is also a mention. When two members have that
 name, only a selection in the list mentions one of them. Below the field, Review
-names who the comment mentions, and it says when no connected agent answers to a
-name. A stored comment marks its mentions and shows what happened to each agent:
+names the agents that the comment mentions and the members who will get a notice, and
+it says when no connected agent answers to a name. After the comment is stored, only
+its author reads which members got a notice. A stored comment marks its mentions and shows what happened to each agent:
 waiting, getting the comment, got it, failed, or no agent in 7 days.
 
 A comment that a page proposes mentions nobody, because the page wrote the text. The
@@ -491,8 +495,38 @@ browser tools for agents (WebMCP) also mention nobody.
 | --- | --- |
 | `GET /api/v1/artifacts/{id}/comment-mentions` | The mentions in the comments of an artifact, with the state of each agent |
 | `POST /api/v1/artifacts/{id}/comment-mentions/find` | Find agents and members for a text |
-| `GET /api/v1/mentions` | The comments that mention the caller |
+| `GET /api/v1/mentions` | The comments that mention the caller, and the replies to the comments of the caller |
 | `POST /api/v1/mentions/read` | Mark one of them, or all of them, as read |
+
+### Choose the passage of a comment
+
+The button Comment starts Comment mode. A hint over the page then says what to do:
+click a passage, tap it, or choose it with the keyboard. The hint goes away with the
+first selection and with the end of Comment mode, and a click goes through it.
+
+A passage is a block with its own text, an image, or a control that a person can see.
+When a person starts Comment mode with the keyboard, the focus goes to the first
+passage in the window. Tab and Shift+Tab move to the next and the previous passage.
+The arrow keys do the same, and Home and End go to the first and the last one. Enter
+opens the editor. When the editor closes, the focus returns to the passage. Escape
+ends Comment mode. Before the first passage and after the last one, Tab leaves the
+page. Outside Comment mode, each key keeps its function in the page.
+
+A script in the sandbox of the page finds the passages and moves the focus. It gives
+the element to the viewer with an event, and the viewer draws the outline and makes
+the anchor, as it does for the pointer. The page can send the same event. This gives
+it nothing new, because a page can also click its own elements.
+
+The viewer shows the name of an element, such as "Paragraph", in the language of the
+person. A stored comment keeps the English name, so its text and its draft do not
+depend on the language.
+
+### Numbers and times
+
+The list of artifacts and the bar count the same comments: open ones that no agent has
+now. The list adds all versions of the artifact. The filter for artifacts with comments
+also finds an artifact that has only resolved comments. A comment and a reply show the
+time when the person wrote them. A later reply or edit does not change that time.
 
 ### Dispatch-bound comment deletion
 
@@ -568,6 +602,11 @@ Module `artifact-comments` (new entry in `allowed_modules`). Deployments `*all`.
 | CMT-014 | security | The review viewer executes artifact HTML only inside an opaque-origin sandboxed document that holds no credential; comment writes happen only in the signed-in app document. | Hostile artifact JavaScript cannot reach the app origin, the comment API, cookies, or storage from inside the viewer. |
 | CMT-015 | behavior | Review routes use the dedicated artifact-first viewport shell, with comments and version navigation closed by default, compact version and linked-source context, responsive on-demand surfaces, sharing, and reversible focus mode. | Management chrome or a permanently open side surface cannot displace the artifact, narrow screens cannot make a docked panel crush the artifact, and focus mode cannot leave the viewer without a visible way back. |
 | CMT-021 | behavior | Review downloads one original file or a path-preserving ZIP of the selected immutable version in standard and full-screen modes. | Unauthorized or mismatched artifact, project, and version requests return no archive; downloading cannot open comments, change the selected version, or leave full-screen mode. |
+| CMT-026 | behavior | In Comment mode, a person selects a passage, opens the editor, and returns to the passage with the keyboard only. | Outside Comment mode, and before the first or after the last passage, Tab keeps its usual function; the script leaves no attribute on the page. |
+| CMT-027 | behavior | Comment mode says what to do over the page, and the names of the elements are in the language of the person. | The hint takes no click and goes away with Comment mode; a stored comment keeps the English name. |
+| CMT-028 | behavior | The author of a comment gets one notice for each reply of another person or of an agent. | An own reply, a reply to a third person, a deleted reply, and an artifact that the author cannot open give no notice. |
+| CMT-029 | behavior | The author of a mention reads which members get a notice, before and after the comment is stored. | An edit promises no second notice, and a mention of an agent promises none. |
+| CMT-030 | behavior | The list of artifacts and the bar count the same open comments, and a comment shows when the person wrote it. | A resolved comment does not count, and its artifact still has comments in the filter. |
 
 `SCP-003` is edited to keep notifications and workspace collaboration excluded. `PLN-003` moves comments and replies to Artifact Server's column and its acceptance tests are rewritten. `AUD-001` gains the six comment action kinds in its behavior test.
 

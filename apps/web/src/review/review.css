@@ -3673,6 +3673,13 @@ ul.as-project-list {
   overflow-wrap: anywhere;
 }
 
+.as-comment-card .as-mention-notice {
+  color: var(--as-muted);
+  font-size: 0.8125rem;
+  margin: 0 0 4px;
+  overflow-wrap: anywhere;
+}
+
 .as-mention-list,
 .as-own-mentions {
   background: var(--as-surface);

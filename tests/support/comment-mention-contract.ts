@@ -2,6 +2,7 @@ import {afterEach, beforeEach, describe, expect, test} from "vitest";
 
 import {
   agentMentionWaitMilliseconds,
+  answerLabel,
   type NewMention,
   type WaitingMention,
   type WaitingMentionFilter,
@@ -184,6 +185,7 @@ export function defineCommentMentionContract({name, openStorage}: {
           label: "Bruno",
           projectId: fixture.artifact.projectId,
           readAt: null,
+          reason: "mention",
           threadId: thread,
           versionId: fixture.artifact.currentVersionId,
         },
@@ -222,6 +224,35 @@ export function defineCommentMentionContract({name, openStorage}: {
       }]);
       await save(thread, "rpl_unknown", 8, [bruno]);
       expect((await own()).items).toEqual([]);
+    });
+
+    test("CMT-028: a reply gives one notice to the author of the comment, which an edit keeps", async () => {
+      const answered: NewMention = {kind: "member", label: answerLabel, target: owner.id};
+      const thread = await openThread(1);
+      const answer = await reply(thread, 2, [answered, bruno]);
+      const notices = async () =>
+        (await own(owner.id)).items.map(({commentId, label, readAt, reason}) =>
+          [commentId, reason, label, readAt]);
+      expect(await notices()).toEqual([[answer, "reply", "", null]]);
+      expect((await own(owner.id)).unread).toBe(1);
+      // The text has no name to mark, so the comments show only the mention.
+      expect(await mentions().listForArtifact(fixture.artifact.id))
+        .toMatchObject([{label: "Bruno"}]);
+
+      await save(thread, answer, 3, []);
+      expect(await notices()).toEqual([[answer, "reply", "", null]]);
+      expect((await own()).items).toEqual([]);
+      await mentions().markRead({commentId: answer, memberId: owner.id, readAt: at(4)});
+      await save(thread, answer, 5, [{...answered, label: "Olga"}]);
+      expect(await notices()).toEqual([[answer, "mention", "Olga", at(4)]]);
+      await save(thread, answer, 6, [bruno]);
+      expect(await notices()).toEqual([[answer, "reply", "", at(4)]]);
+      // A comment that is not a reply keeps no notice.
+      await save(thread, thread, 7, [{...answered, label: "Olga"}]);
+      await save(thread, thread, 8, []);
+      expect(await notices()).toHaveLength(1);
+      await connection.repository.deleteReply({...change(9), replyId: answer, threadId: thread});
+      expect(await own(owner.id)).toEqual({items: [], unread: 0});
     });
 
     test("a deleted comment has no mention", async () => {
