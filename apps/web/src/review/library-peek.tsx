@@ -37,6 +37,7 @@ const pictureBindings: Omit<ReviewFrameBindings, "isLight" | "pageTheme"> = {
   onUnanchoredChange: nothing,
   readOnly: true,
   selectedThreadId: null,
+  passageRequest: 0,
   selectionRequest: 0,
 };
 

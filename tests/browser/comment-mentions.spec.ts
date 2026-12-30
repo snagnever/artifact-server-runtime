@@ -22,7 +22,7 @@ const claimSchema = z.object({
 const optionsOf = (page: Page) =>
   page.getByRole("listbox", {name: "People and agents"}).getByRole("option");
 const panelOf = (page: Page) => page.getByRole("complementary", {name: "Artifact inspector"});
-const mentionsButton = (page: Page) => page.getByRole("button", {name: /^Mentions of you/u});
+const mentionsButton = (page: Page) => page.getByRole("button", {name: /^Mentions and replies/u});
 const noViolations = async (page: Page, part: string) => {
   const {violations} = await new AxeBuilder({page}).include(part)
     .withTags(["wcag2a", "wcag2aa", "wcag22aa"]).analyze();
@@ -114,7 +114,7 @@ test.describe("Mentions in comments", () => {
     await field.press("Tab");
     await expect(field).toHaveValue("Is this right, @Ben Costa ");
     await expect(field).toBeFocused();
-    await expect(page.getByText("Mentions @Ben Costa.")).toBeVisible();
+    await expect(page.getByText("Ben Costa will get a notice.")).toBeVisible();
     await page.getByRole("button", {name: "Post comment"}).click();
     const comment = panelOf(page).getByRole("article").filter({hasText: "Is this right"});
     await expect(comment.locator(".as-mention")).toHaveText("@Ben Costa");
@@ -128,9 +128,9 @@ test.describe("Mentions in comments", () => {
 
     await signInMember(fixture, ben);
     await page.goto(`${server.baseUrl}/review?project=${report.artifact.projectId}`);
-    await expect(mentionsButton(page)).toHaveAccessibleName("Mentions of you, 2 unread");
+    await expect(mentionsButton(page)).toHaveAccessibleName("Mentions and replies, 2 unread");
     await mentionsButton(page).click();
-    const list = page.getByRole("dialog", {name: "Mentions of you"});
+    const list = page.getByRole("dialog", {name: "Mentions and replies"});
     await expect(list.getByRole("listitem")).toHaveText([/I mean the total/u, /Is this right/u]);
     await noViolations(page, ".as-own-mentions");
     await list.getByRole("button", {name: /Is this right/u}).click();
@@ -138,9 +138,9 @@ test.describe("Mentions in comments", () => {
     await expect(comment.locator(".as-mention[data-own=true]")).toHaveCount(2);
     await expect(page.getByRole("heading", {level: 1, name: report.artifact.name})).toBeVisible();
 
-    await expect(mentionsButton(page)).toHaveAccessibleName("Mentions of you, 1 unread");
+    await expect(mentionsButton(page)).toHaveAccessibleName("Mentions and replies, 1 unread");
     await mentionsButton(page).click();
     await list.getByRole("button", {name: "Mark all as read"}).click();
-    await expect(mentionsButton(page)).toHaveAccessibleName("Mentions of you");
+    await expect(mentionsButton(page)).toHaveAccessibleName("Mentions and replies");
   });
 });

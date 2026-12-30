@@ -189,6 +189,7 @@ import {
   createSqliteCommentWatchRepository,
   watchedCommentStatements,
 } from "../../../src/storage/comment-watch-statements.js";
+import {isOpenComment} from "../../../src/storage/open-comments.js";
 import {
   gitHistoryJobId,
   gitHistoryJobKinds,
@@ -2673,9 +2674,9 @@ export function createD1ArtifactRepository(
     },
     listArtifacts: async (command: ListArtifacts): Promise<ArtifactPage> => {
       const commentFilterSql = command.comments === "with"
-        ? "commentCount > 0"
+        ? "hasComments"
         : command.comments === "without"
-          ? "commentCount = 0"
+          ? "NOT hasComments"
           : "1 = 1";
       const cursorSql = command.sort === "comments"
         ? `(
@@ -2719,7 +2720,13 @@ export function createD1ArtifactRepository(
               SELECT COUNT(*) FROM comment_threads
               WHERE comment_threads.project_id = artifacts.project_id
                 AND comment_threads.artifact_id = artifacts.id
+                AND ${isOpenComment}
             ) AS commentCount,
+            EXISTS (
+              SELECT 1 FROM comment_threads
+              WHERE comment_threads.project_id = artifacts.project_id
+                AND comment_threads.artifact_id = artifacts.id
+            ) AS hasComments,
             (
               SELECT description FROM versions
               WHERE versions.id = artifacts.current_version_id

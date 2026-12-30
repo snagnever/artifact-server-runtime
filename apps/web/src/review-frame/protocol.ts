@@ -76,6 +76,8 @@ const targetKeySchema = z.string().min(1).max(64);
  * version, author and body and decides when to submit a comment. */
 const selectionSchema = z.object({
   anchor: reviewAnchorSchema,
+  /** The person chose the target with the keyboard, so the keyboard returns to it. */
+  byKeyboard: z.boolean().optional(),
   // Only a hint for the private draft digest. A position is never an anchor.
   draftPositions: z.array(z.string().min(1).max(1_024).nullable()).max(17).optional(),
   keys: z.array(targetKeySchema).max(17),
@@ -188,6 +190,11 @@ export const hostMessageSchema = z.discriminatedUnion("type", [
   z.object({
     fragment: fragmentSchema,
     type: z.literal("as-review-set-fragment"),
+    v: versionSchema,
+  }).strict(),
+  z.object({
+    /** The keyboard moves to a passage of the page, in Comment mode. */
+    type: z.literal("as-review-choose-passage"),
     v: versionSchema,
   }).strict(),
   z.object({

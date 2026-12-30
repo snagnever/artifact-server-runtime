@@ -40,6 +40,7 @@ const ownMentionsSchema = z.object({
     label: z.string(),
     projectId: z.string(),
     readAt: z.string().nullable(),
+    reason: z.enum(["mention", "reply"]),
     threadId: z.string(),
     versionId: z.string(),
   }).strict()),
@@ -370,6 +371,69 @@ describe("mentions in comments", () => {
     });
     expect((await own(bruno)).items).toMatchObject([{commentId: threadId}]);
     expect((await own(carla)).unread).toBe(1);
+  });
+
+  test("CMT-028-B: the author of a comment gets one notice for each reply of another person or of an agent, also after the reply changes", async () => {
+    const threadId = await comment(bruno, "Is the date final?", []);
+    const answerId = await reply(ana, threadId, "Yes, March 3.", []);
+    const {items, unread} = await own(bruno);
+    expect(unread).toBe(1);
+    expect(items).toMatchObject([{
+      artifactName: "Report",
+      authorName: "Ana",
+      body: "Yes, March 3.",
+      commentId: answerId,
+      readAt: null,
+      reason: "reply",
+      threadId,
+    }]);
+    // The reply names nobody, so the text of the comment shows no mention.
+    expect(await states()).toEqual([]);
+
+    // A mention of the author is the same notice and not a second one.
+    const mentionedId = await reply(ana, threadId, "Or April, @Bruno?", [member(bruno)]);
+    expect((await own(bruno)).items.map(({commentId, reason}) => [commentId, reason]))
+      .toEqual([[mentionedId, "mention"], [answerId, "reply"]]);
+    await send(z.unknown(), ana, "PATCH", inProject(`/comments/${threadId}/replies/${mentionedId}`), {
+      body: "Or April?",
+      mentions: [],
+    });
+    expect((await own(bruno)).items).toMatchObject([
+      {body: "Or April?", commentId: mentionedId, reason: "reply"},
+      {commentId: answerId},
+    ]);
+    // An agent of the author answers as an agent.
+    const agentId = await reply(bruno.key, threadId, "I changed the date.", []);
+    expect((await own(bruno)).items[0]).toMatchObject({commentId: agentId, reason: "reply"});
+    const read = await send(ownMentionsSchema, bruno, "POST", "/api/v1/mentions/read", {commentId: null});
+    expect(read.unread).toBe(0);
+  });
+
+  test("CMT-028-F: an own reply, the reply to a third person, and a reply in a hidden or deleted conversation give no notice", async () => {
+    const threadId = await comment(bruno, "Is the date final?", []);
+    await reply(bruno, threadId, "I mean March 3.", []);
+    expect(await own(bruno)).toEqual({items: [], unread: 0});
+    const answerId = await reply(ana, threadId, "Yes.", []);
+    expect(await own(ana)).toEqual({items: [], unread: 0});
+    expect((await own(bruno)).unread).toBe(1);
+    // The key of a person belongs to an agent, which has no list.
+    expect(await own(bruno.key)).toEqual({items: [], unread: 0});
+
+    await people.remove(ana, projectId, bruno.id);
+    expect(await own(bruno)).toEqual({items: [], unread: 0});
+    await people.add(ana, projectId, bruno.id);
+    expect((await own(bruno)).unread).toBe(1);
+    const removal = await people.client.api(
+      ana, "DELETE", inProject(`/comments/${threadId}/replies/${answerId}`),
+    );
+    expect(removal.ok).toBe(true);
+    expect(await own(bruno)).toEqual({items: [], unread: 0});
+
+    // Nobody reads the notices of an agent.
+    await people.setAccess(ana, projectId, "open");
+    const agentThread = await comment(service, "The total is wrong.", []);
+    await reply(ana, agentThread, "Thanks.", []);
+    expect(await own(service)).toEqual({items: [], unread: 0});
   });
 
   test("CMT-025-F: nobody outside the artifact can be mentioned or found, and lost access hides the comment", async () => {

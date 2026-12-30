@@ -279,7 +279,7 @@ describe("Cloudflare D1 comments", () => {
       `${origin}/api/v1/artifacts`,
     )).json());
     expect(artifactCatalog.artifacts.find(({artifact}) => artifact.id === artifactId))
-      .toMatchObject({commentCount: 2});
+      .toMatchObject({commentCount: 1});
     const commentedCatalog = z.object({
       artifacts: z.array(z.object({
         artifact: z.object({id: z.string()}),
@@ -292,7 +292,7 @@ describe("Cloudflare D1 comments", () => {
     expect(commentedCatalog.artifacts).toEqual([
       expect.objectContaining({
         artifact: expect.objectContaining({id: artifactId}),
-        commentCount: 2,
+        commentCount: 1,
       }),
     ]);
     const uncommentedCatalog = z.object({artifacts: z.array(z.unknown())})

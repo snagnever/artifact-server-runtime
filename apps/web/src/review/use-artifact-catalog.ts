@@ -66,9 +66,9 @@ export function useArtifactCatalog(
     });
   }, []);
 
-  const incrementCommentTotal = useCallback((artifactId: string) => {
+  const changeOpenComments = useCallback((artifactId: string, difference: number) => {
     editItems((current) => current.map((item) => item.artifact.id === artifactId
-      ? {...item, commentCount: item.commentCount + 1}
+      ? {...item, commentCount: Math.max(0, item.commentCount + difference)}
       : item));
   }, [editItems]);
 
@@ -209,6 +209,7 @@ export function useArtifactCatalog(
     void loadArtifacts(null);
   };
   return {
+    changeOpenComments,
     changeProject,
     clearFilters,
     clearSearchAndFilters,
@@ -217,7 +218,6 @@ export function useArtifactCatalog(
     error: listError,
     folderFilter: catalogFolder,
     folders,
-    incrementCommentTotal,
     items,
     knownTags: catalogKnownTags,
     loadMore: () => nextCursor === null || listLoading ? undefined : loadArtifacts(nextCursor),

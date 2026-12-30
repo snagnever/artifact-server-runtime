@@ -261,7 +261,7 @@ function CatalogRow({
   const access = accessSettingLabel(artifact.accessSetting, owned);
   const discussionLabel = commentCount === null
     ? t("Comment total unavailable")
-    : plural(commentCount, "{count} comment across versions", "{count} comments across versions");
+    : plural(commentCount, "{count} open comment across versions", "{count} open comments across versions");
   return (
     <button
       aria-current={selected ? "true" : undefined}

@@ -205,6 +205,7 @@ import {
   createSqliteCommentWatchRepository,
   watchedCommentStatements,
 } from "./comment-watch-statements.js";
+import {isOpenComment} from "./open-comments.js";
 import {projectCreatorStatement} from "./member-role-schema.js";
 import {
   blobRemovalTableStatements,
@@ -2321,9 +2322,9 @@ export class SqliteArtifactRepository implements
       const cursorId = command.cursor?.id ?? null;
       const cursorRank = command.cursor?.rank ?? null;
       const commentFilterSql = command.comments === "with"
-        ? "commentCount > 0"
+        ? "hasComments"
         : command.comments === "without"
-          ? "commentCount = 0"
+          ? "NOT hasComments"
           : "1 = 1";
       const cursorSql = command.sort === "comments"
         ? `(
@@ -2364,7 +2365,13 @@ export class SqliteArtifactRepository implements
                 SELECT COUNT(*) FROM comment_threads
                 WHERE comment_threads.project_id = artifacts.project_id
                   AND comment_threads.artifact_id = artifacts.id
+                  AND ${isOpenComment}
               ) AS commentCount,
+              EXISTS (
+                SELECT 1 FROM comment_threads
+                WHERE comment_threads.project_id = artifacts.project_id
+                  AND comment_threads.artifact_id = artifacts.id
+              ) AS hasComments,
               (
                 SELECT description FROM versions
                 WHERE versions.id = artifacts.current_version_id
