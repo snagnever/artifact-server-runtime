@@ -1142,7 +1142,7 @@ test.describe("Artifact Server frontend MVP", () => {
 
       await share.getByRole("combobox", {name: "Who can open it"}).selectOption("public_link");
       await share.getByRole("button", {name: "Save and copy link"}).click();
-      await expect(share.getByText(/open the page without an account/u)).toBeVisible();
+      await expect(share.getByText("The page opens without an account.")).toBeVisible();
       await expect(share.getByRole("button", {name: /^(?:Link copied|Copy link)$/u})).toBeVisible();
       const accessRow = fixture.page.locator(".as-inspector-row").filter({hasText: "Who can open it"});
       await expect(accessRow.getByText("Public", {exact: true})).toBeVisible();
