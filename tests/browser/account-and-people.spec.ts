@@ -243,6 +243,9 @@ test("ADM-044-B: the first project has a name in the language of the person, and
     await expect(page.getByRole("button", {name: "Projeto atual: Padrão"})).toBeVisible();
     await expect(page.getByText("Default", {exact: true})).toHaveCount(0);
     await expect(page).toHaveTitle(/Artifact Lib$/u);
+    // A search without a result says the same name.
+    await page.getByRole("searchbox", {name: "Buscar artefatos"}).fill("horizonte");
+    await expect(page.getByText("Nenhum resultado para “horizonte” no projeto Padrão.")).toBeVisible();
     await page.goto(`${server.baseUrl}/review/settings/projects`);
     await expect(page.getByRole("row").filter({hasText: "Padrão"})).toBeVisible();
     await expect(page.getByText("Default", {exact: true})).toHaveCount(0);
