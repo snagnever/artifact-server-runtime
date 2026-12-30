@@ -38,8 +38,24 @@ One question gives the place of each function: does one company with its own ins
 
 - The three screens of the hosted service: the menu, the invitations, and the reports. An
   installation does not show them.
-- The Postgres tables of the accounts and the workspaces, and the row-level security. An
-  installation keeps these tables empty. A later change moves them.
+
+## The tables of the hosted service
+
+Some of the Postgres migrations 41 to 48 created tables, functions, and row-level security that only the
+hosted service used. The commercial part has them now, with its own migrations.
+
+- The migrations 41 to 48 keep their numbers and names, and create only what an installation uses.
+  Migration 45 and three others do nothing now.
+- Migration 49 removes the eight tables, their functions, and the row-level security from an older
+  database, but only when all eight tables are empty. A database with a row in one of them belongs
+  to the hosted service, and the migration changes nothing in it.
+- After migration 49, an upgraded installation and a new one have the same schema. A backup needs
+  this, because a restore compares the tables.
+- An earlier version does not start on a database with migration 49.
+- SQLite and D1 never had these tables, so they have no new migration.
+- The column `account_session_digest` of `application_sessions` stays. It names the session of the
+  login host that gave the session, and it has no value in an installation.
+- The hosted service gives its own client to a database with `PostgresDatabase.withClient`.
 
 ## Versions that are already public
 

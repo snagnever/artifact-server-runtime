@@ -27,7 +27,7 @@ export interface BindExternalIdentityRecord {
 
 /** Values persisted when creating one browser application session. */
 export interface CreateApplicationSessionRecord {
-  /** Only a workspace of the workspace service has it, so only on Postgres. */
+  /** Only a workspace of the hosted service has it, so only Postgres stores it. */
   readonly accountSessionDigest?: string;
   readonly createdAt: string;
   readonly csrfDigest: string;

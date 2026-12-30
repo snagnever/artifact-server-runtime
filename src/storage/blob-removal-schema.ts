@@ -1,5 +1,4 @@
 import {removedBlobMessage} from "../core/deleted-data.js";
-import {installationPolicy} from "./postgres-row-security.js";
 
 /**
  * The stored files that the server removes, for SQLite and Cloudflare D1.
@@ -108,7 +107,6 @@ export const postgresBlobRemovalStatements = [
     CHECK ((state = 'waiting') = (changed_at IS NULL))
   )`,
   `CREATE INDEX blob_removals_state ON blob_removals (installation_id, state, changed_at)`,
-  ...installationPolicy("blob_removals"),
   `CREATE FUNCTION public.follow_blob_references() RETURNS trigger
     LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $body$
     DECLARE

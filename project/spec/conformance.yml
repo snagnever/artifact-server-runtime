@@ -2193,7 +2193,7 @@ requirements:
       failure: {id: WSP-008-F, description: "No route for sign-up, accounts, or change of workspace exists, and the setting of the hosted service stops the start with a clear message."}
     deployments: *all
     status: implementing
-    proof_gap: WSP-008-B passes on Postgres in the tests of the hosted service, which are not in this repository. The tests of the migrations here start from earlier schemas. WSP-008-F passes on SQLite and on the Cloudflare deployment input. Live deployments have no evidence.
+    proof_gap: WSP-008-B passes on Postgres from the schema that had the tables of the hosted service. WSP-008-F passes on SQLite and on the Cloudflare deployment input. Live deployments have no evidence.
     depends_on: [PRJ-004]
     evidence: []
 

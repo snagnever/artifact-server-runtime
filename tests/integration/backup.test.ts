@@ -32,8 +32,6 @@ import {createS3ObjectStorageProviderFactory} from
 import type {DocumentStorage} from "../support/document-storage.js";
 import {createPostgresDocumentStorage} from
   "../support/postgres-document-storage.js";
-import {limitedDatabaseUrl, serverDatabaseUrl} from
-  "../support/postgres-service-role.js";
 
 const run = promisify(execFile);
 const repositoryRoot = path.resolve(import.meta.dirname, "../..");
@@ -142,7 +140,7 @@ async function serve(place: Place): Promise<ExternalStorageRuntime> {
     bootstrapAdministratorEmail: "administrator@example.test",
     browserAccess: privateTeamBrowserAccess(browserLoginKinds.oidc),
     contentDomain,
-    databaseUrl: Redacted.make(await serverDatabaseUrl(place.storage.databaseUrl)),
+    databaseUrl: Redacted.make(place.storage.databaseUrl),
     installationId,
     objectStorage: place.objectStorage,
   });
@@ -449,9 +447,17 @@ test("one backup runs at a time, and a limited role cannot make a partial backup
       .rejects.toThrow("Another process makes a backup of this database now.");
   });
 
+  const limitedUrl = new URL(source.storage.databaseUrl);
+  limitedUrl.username = `limited_${randomUUID().replaceAll("-", "")}`;
+  limitedUrl.password = randomUUID();
+  await source.storage.execute(`DO $$ BEGIN
+    CREATE ROLE ${limitedUrl.username} LOGIN PASSWORD '${limitedUrl.password}';
+    GRANT SELECT ON ALL TABLES IN SCHEMA public TO ${limitedUrl.username};
+    ALTER TABLE artifacts ENABLE ROW LEVEL SECURITY;
+  END $$`);
   const limited = await PostgresDatabase.open({
     maxConnections: 3,
-    url: Redacted.make(await limitedDatabaseUrl(source.storage.databaseUrl)),
+    url: Redacted.make(limitedUrl.href),
   }, "validate");
   closers.push(() => limited.close());
   await expect(backupsOf({...source, database: limited})

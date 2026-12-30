@@ -19,7 +19,6 @@ import {createS3ObjectStorageProviderFactory} from
   "../../src/storage/s3-object-storage.js";
 import {createPostgresDocumentStorage} from
   "../support/postgres-document-storage.js";
-import {serverDatabaseUrl} from "../support/postgres-service-role.js";
 
 const environment = z.object({
   ARTIFACT_SERVER_TEST_DATABASE_URL: z.string(),
@@ -102,7 +101,7 @@ test("OPS-009: two runtimes of one process send their telemetry through one expo
   const client = new S3Client({...access, credentials: {accessKeyId, secretAccessKey}});
   await client.send(new CreateBucketCommand({Bucket: bucket}));
   client.destroy();
-  const databaseUrl = Redacted.make(await serverDatabaseUrl(storage.databaseUrl));
+  const databaseUrl = Redacted.make(storage.databaseUrl);
 
   const exporter = ManagedRuntime.make(otlpLayer({
     deploymentMode: "external-storage",
