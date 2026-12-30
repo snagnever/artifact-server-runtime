@@ -594,6 +594,36 @@ export const es: Translations = {
   "The folder and the pin did not load.": "No se pudo cargar la carpeta ni si está fijado.",
   Unpin: "Dejar de fijar",
 
+  // Folders in the list, selection, and search of all projects
+  "Create and move": "Crear y mover",
+  "In the archived project {project}": "En el proyecto archivado {project}",
+  "In the project {project}": "En el proyecto {project}",
+  "Move to a folder": "Mover a una carpeta",
+  "No results for “{query}” in the project {project}.": "No hay resultados para “{query}” en el proyecto {project}.",
+  "No results in the other projects.": "No hay resultados en los otros proyectos.",
+  "Open the folder": "Abrir la carpeta",
+  "Search in all projects": "Buscar en todos los proyectos",
+  "Searching the other projects…": "Buscando en los otros proyectos…",
+  "Select artifacts": "Seleccionar artefactos",
+  "Select artifacts in the list of all artifacts, and move them to this folder.":
+    "Selecciona artefactos en la lista de todos los artefactos y muévelos a esta carpeta.",
+  "Select the artifacts that you want to put in a folder.":
+    "Selecciona los artefactos que quieres poner en una carpeta.",
+  "Selected artifacts": "Artefactos seleccionados",
+  "Show all artifacts": "Mostrar todos los artefactos",
+  "Show all folders ({count})": "Mostrar todas las carpetas ({count})",
+  "Show all results of {project}": "Mostrar todos los resultados de {project}",
+  "The search failed in {count} project.": "La búsqueda falló en {count} proyecto.",
+  "The search failed in {count} projects.": "La búsqueda falló en {count} proyectos.",
+  "These artifacts did not move: {names}": "Estos artefactos no se movieron: {names}",
+  "This folder is empty": "Esta carpeta está vacía",
+  "{count} artifact is now in no folder.": "{count} artefacto ahora está sin carpeta.",
+  "{count} artifact is now in {folder}.": "{count} artefacto ahora está en {folder}.",
+  "{count} artifact selected": "{count} artefacto seleccionado",
+  "{count} artifacts are now in no folder.": "{count} artefactos ahora están sin carpeta.",
+  "{count} artifacts are now in {folder}.": "{count} artefactos ahora están en {folder}.",
+  "{count} artifacts selected": "{count} artefactos seleccionados",
+
   // Main screen of Review
   "Add comment": "Comentar",
   "Artifact Lib could not start.": "Artifact Lib no pudo iniciar.",

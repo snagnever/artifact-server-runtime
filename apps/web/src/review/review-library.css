@@ -1,0 +1,237 @@
+/* Folders in the list, the selection of artifacts, and the search of all projects. */
+
+/* The search has its own button, so the one of the browser would be a second X. */
+.as-search input::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+.as-folders {
+  padding-bottom: 1rem;
+}
+
+.as-folders > header {
+  align-items: center;
+  display: flex;
+  min-height: 2rem;
+  padding-inline: 0.5rem;
+}
+
+.as-folders h2 {
+  color: var(--as-muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  margin: 0;
+}
+
+.as-folders ul {
+  display: grid;
+  gap: 0.5rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  list-style: none;
+  margin: 0;
+  padding: 0.25rem 0.5rem;
+}
+
+.as-folder {
+  align-items: center;
+  background: var(--as-surface);
+  border: 1px solid var(--as-border);
+  border-radius: var(--as-radius);
+  color: var(--as-text);
+  cursor: pointer;
+  display: flex;
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.375rem 0.75rem;
+  text-align: start;
+  width: 100%;
+}
+
+.as-folder:focus-visible {
+  outline: 2px solid var(--as-iris);
+  outline-offset: 2px;
+}
+
+.as-folder > svg {
+  color: var(--as-iris);
+  flex: none;
+}
+
+.as-folder strong {
+  flex: 1;
+  font-weight: 550;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.as-folder > span {
+  color: var(--as-muted);
+  font-size: 0.8125rem;
+}
+
+/* The list beside an open artifact has the folders as rows. */
+.as-catalog-results:not(.as-home *) .as-folders {
+  padding-bottom: 0.5rem;
+}
+
+.as-catalog-results:not(.as-home *) .as-folders ul {
+  gap: 0;
+  grid-template-columns: minmax(0, 1fr);
+  padding-inline: 0;
+}
+
+.as-catalog-results:not(.as-home *) .as-folder {
+  background: transparent;
+  border-color: transparent;
+  min-height: 2.25rem;
+}
+
+@media (hover: hover) {
+  .as-folder:hover {
+    background: var(--as-surface-raised);
+  }
+}
+
+.as-artifact-card__folder {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.as-artifact-card__folder::before {
+  content: "·";
+  margin-inline: 0.375rem;
+}
+
+.as-row-check {
+  align-items: center;
+  border: 1.5px solid var(--as-muted);
+  border-radius: calc(0.375rem * var(--as-round));
+  display: flex;
+  flex: none;
+  height: 1.375rem;
+  justify-content: center;
+  width: 1.375rem;
+}
+
+.as-artifact-card[aria-checked="true"] > .as-row-check {
+  background: var(--as-action);
+  border-color: var(--as-action);
+  color: var(--as-on-action);
+}
+
+.as-artifact-card[data-large="true"][role="checkbox"] {
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+}
+
+.as-artifact-card[data-large="true"][role="checkbox"] > .as-row-check {
+  grid-row: 1 / span 2;
+}
+
+.as-artifact-card[data-large="true"][role="checkbox"] > .as-artifact-card__facts {
+  grid-column: 3;
+}
+
+.as-artifact-card[data-large="true"][role="checkbox"] > .as-catalog-pin {
+  grid-column: 4;
+}
+
+.as-artifact-card[data-large="true"][role="checkbox"] > .as-access-icon {
+  grid-column: 5;
+}
+
+.as-selection-bar,
+.as-catalog-notice {
+  align-items: center;
+  color: var(--as-text);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 0.875rem;
+  gap: 0.5rem;
+  grid-column: 1 / -1;
+}
+
+.as-selection-bar {
+  background: var(--as-surface);
+  border: 1px solid var(--as-border-strong);
+  border-radius: calc(0.75rem * var(--as-round));
+  margin-block: 0.5rem 0.75rem;
+  padding: 0.5rem 0.5rem 0.5rem 0.875rem;
+}
+
+.as-selection-bar > [role="status"] {
+  flex: 1 1 10rem;
+}
+
+.as-selection-bar .as-button {
+  font-size: 0.875rem;
+  gap: 0.375rem;
+  min-height: 2.25rem;
+  padding-inline: 0.75rem;
+}
+
+.as-project-popover.as-move-menu {
+  border-radius: calc(12px * var(--as-round));
+}
+
+.as-move-menu .as-project-option > svg {
+  color: var(--as-iris);
+  height: 1rem;
+  width: 1rem;
+}
+
+.as-move-menu .as-library-folder {
+  margin-top: 0;
+}
+
+.as-move-menu .as-library-folder .as-button {
+  font-size: 0.8125rem;
+  min-height: 2.25rem;
+  padding-inline: 0.625rem;
+  white-space: nowrap;
+}
+
+.as-button.as-search-everywhere {
+  border-color: var(--as-border);
+  font-size: 0.875rem;
+  margin: 0.75rem 0.5rem;
+  min-height: 2.25rem;
+  padding-inline: 0.75rem;
+}
+
+.as-catalog-empty {
+  display: grid;
+  justify-items: center;
+}
+
+.as-catalog-empty > .as-button {
+  font-size: 0.875rem;
+  margin: 0 0 0.5rem;
+  min-height: 2.25rem;
+  padding-inline: 0.75rem;
+}
+
+/* The dialog grows from its top. From its center, a new row would put "Delete" under "Create". */
+.as-confirm-dialog.as-folders-dialog {
+  max-height: calc(100dvh - min(12dvh, 6rem) - 1rem);
+  top: min(12dvh, 6rem);
+  transform: translateX(-50%);
+}
+
+.as-confirm-dialog.as-folders-dialog:is([data-starting-style], [data-ending-style]) {
+  transform: translate(-50%, 6px);
+}
+
+@media (pointer: coarse) {
+  .as-selection-bar .as-button,
+  .as-move-menu .as-library-folder :is(input, .as-button),
+  .as-button.as-search-everywhere,
+  .as-catalog-results:not(.as-home *) .as-folder {
+    min-height: 2.75rem;
+  }
+}
