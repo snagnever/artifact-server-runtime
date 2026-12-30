@@ -102,6 +102,11 @@
   padding: 0.75rem;
 }
 
+.as-look-sample[data-theme="terracotta"] {
+  --sample-font-title: "Source Serif 4 Variable", ui-serif, serif;
+  --sample-round: 1.25;
+}
+
 .as-look-sample[data-theme="graphite"] {
   --sample-font: "Geist Variable", ui-sans-serif, sans-serif;
   --sample-round: 0.75;

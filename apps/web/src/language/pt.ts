@@ -1491,6 +1491,8 @@ export const pt = {
   "Only you see this look until you save it.": "Só você vê esta aparência até salvar.",
   "Original##theme": "Original",
   "Violet on a warm ground": "Violeta sobre um fundo quente",
+  Terracotta: "Terracota",
+  "Ivory, serif titles, terracotta": "Marfim, títulos com serifa, terracota",
   Graphite: "Grafite",
   "Neutral grays": "Cinzas neutros",
   Tide: "Maré",

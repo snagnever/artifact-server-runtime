@@ -8,7 +8,7 @@ import type {
 import {InstallationAccessService} from "../application/installation-access.js";
 import type {InteractiveIdentityProvider} from "../application/interactive-login.js";
 import type {WorkspaceAccess} from "../application/workspace-access.js";
-import {type Appearance, originalAppearance} from "../core/appearance.js";
+import {type Appearance, builtInAppearance} from "../core/appearance.js";
 import type {Clock} from "../core/ports.js";
 import {defaultDocumentLimits, type DocumentLimits} from
   "../core/artifact-data.js";
@@ -323,7 +323,7 @@ export async function createInstallationRuntime(
         config.completedRequestLogSampleRate ??
           defaultCompletedRequestLogSampleRate,
       contentDomain: config.contentDomain,
-      defaultAppearance: config.defaultAppearance ?? originalAppearance,
+      defaultAppearance: config.defaultAppearance ?? builtInAppearance,
       gitHistory: gitHistoryMonitor?.reader ??
         fixedGitHistoryCapabilityReader(gitHistory.capability),
       readiness: () => externalStorageReadiness(database, connectedObjectStorage),
