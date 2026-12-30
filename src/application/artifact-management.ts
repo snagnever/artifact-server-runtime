@@ -32,6 +32,7 @@ import {
   type InvalidArtifactTags,
   type InvalidIdempotencyKey,
   InvalidPagination,
+  type PublicLinkBlocked,
   VersionNotFound,
 } from "../core/errors.js";
 import type {ArtifactFolder} from "../core/artifact-library.js";
@@ -175,6 +176,7 @@ export interface ArtifactManagementRepository {
   ) => Effect.Effect<
     ArtifactState,
     | ArtifactMutationConflict
+    | PublicLinkBlocked
     | ArtifactNotFound
     | IdempotencyConflict
     | ArtifactRepositoryFailure
@@ -250,6 +252,7 @@ export type ArtifactManagementFailure =
   | InvalidPagination
   | AuthorizationDenied
   | IdentityNotFound
+  | PublicLinkBlocked
   | ArtifactRepositoryFailure
   | ProjectManagementFailure;
 

@@ -22,6 +22,8 @@ const publicArtifactSchema = z.object({
   /** Whether Review gives this person the owner's session without a sign-in. */
   opensAsOwner: z.boolean(),
   pageUrl: z.url(),
+  /** The form that reports the page. Only the workspace service has it. */
+  reportUrl: z.url().nullable(),
   /** The address in Review if a part of the page needs a sign-in. */
   reviewUrl: z.url().nullable(),
 }).strict();
@@ -90,9 +92,13 @@ async function read<Schema extends z.ZodType>(
   return schema.parse(body);
 }
 
-/** Read the name and the current page of a public artifact. */
-export function readPublicArtifact(artifactId: string): Promise<PublicArtifact> {
-  return read(artifactId, "", publicArtifactSchema);
+/** Read the name and the current page of a public artifact, or one file of it. */
+export function readPublicArtifact(
+  artifactId: string,
+  path: string | null,
+): Promise<PublicArtifact> {
+  const query = path === null ? "" : `?${new URLSearchParams({path}).toString()}`;
+  return read(artifactId, query, publicArtifactSchema);
 }
 
 function collectionPath(collection: string): string {

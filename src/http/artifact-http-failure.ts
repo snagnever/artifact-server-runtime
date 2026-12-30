@@ -122,6 +122,8 @@ function singleFailureResponse(
       return {code: errorCodes.invalidManifestPath, message: failure.message, status: 422};
     case "IdempotencyConflict":
       return {code: errorCodes.idempotencyConflict, message: failure.message, status: 409};
+    case "PublicLinkBlocked":
+      return {code: errorCodes.publicLinkBlocked, message: failure.message, status: 403};
     case "PublishConflict":
       return {code: errorCodes.publishConflict, message: failure.message, status: 409};
     case "ProjectArchived":

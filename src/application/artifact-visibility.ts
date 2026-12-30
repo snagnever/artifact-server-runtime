@@ -5,6 +5,7 @@ import {
   type ContentHolder,
   managesAsHolder,
   mayHoldContentSession,
+  mayServePublicly,
   restrictedArtifactScope,
   type VisibilityFacts,
 } from "../core/artifact-visibility.js";
@@ -195,7 +196,7 @@ interface ArtifactVisibilityOperations {
   ) => Effect.Effect<VisiblePublishedVersion, GateFailure>;
   /**
    * Read the current version of an artifact by id alone for an anonymous
-   * public-link request. Anything but a public link answers that a content
+   * public-link request. Anything but a working public link answers that a content
    * session is required, the same for restricted and account-required.
    */
   readonly requirePublicArtifact: (
@@ -204,6 +205,13 @@ interface ArtifactVisibilityOperations {
     PublishedVersion,
     ArtifactNotFound | ContentSessionRequired | ArtifactRepositoryFailure
   >;
+  /**
+   * Report whether the public link of an artifact works. The public links of a
+   * deactivated owner do not, until the person returns or the owner changes.
+   */
+  readonly opensPublicly: (
+    artifact: VisibilityFacts,
+  ) => Effect.Effect<boolean, ArtifactRepositoryFailure>;
   /** Read one artifact the principal may see and one of its saved versions. */
   readonly findVersion: (
     principal: Principal,
@@ -353,6 +361,14 @@ function makeArtifactVisibilityService(
     return {...current, artifact};
   });
 
+  const opensPublicly = Effect.fn("ArtifactVisibilityService.opensPublicly")(
+    function*({accessSetting, ownerPrincipalId}: VisibilityFacts) {
+      if (accessSetting !== accessSettings.publicLink) return false;
+      return ownerPrincipalId === null ||
+        mayServePublicly(yield* dependencies.directory.findMembership(ownerPrincipalId));
+    },
+  );
+
   const requirePublicArtifact = Effect.fn(
     "ArtifactVisibilityService.requirePublicArtifact",
   )(function*(artifactId: string) {
@@ -361,7 +377,7 @@ function makeArtifactVisibilityService(
     yield* Effect.annotateCurrentSpan({
       "artifact.project.id": current.artifact.projectId,
     });
-    if (current.artifact.accessSetting !== accessSettings.publicLink) {
+    if (!(yield* opensPublicly(current.artifact))) {
       return yield* sessionRequired();
     }
     return current;
@@ -516,6 +532,7 @@ function makeArtifactVisibilityService(
     mayEnterProject: entersProject,
     mayHolderEnterProject,
     mayKeyEnterProject,
+    opensPublicly,
     projectVisitors,
     requireArtifact,
     requireArtifactIncludingDeleted,

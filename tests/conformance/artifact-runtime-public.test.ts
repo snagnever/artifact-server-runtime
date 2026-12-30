@@ -201,6 +201,7 @@ describe("documents of a public artifact without an account", () => {
         name: "News",
         opensAsOwner: true,
         pageUrl: versionUrl,
+        reportUrl: null,
         reviewUrl: null,
       });
   });

@@ -194,7 +194,7 @@ function SettingsContent({
     case "apiKeys":
       return <ApiKeysScreen administrator />;
     case "publicLinks":
-      return <PublicLinksScreen />;
+      return <PublicLinksScreen reports={session.capabilities.workspaces} />;
     case "statistics":
       return <StatisticsScreen />;
   }

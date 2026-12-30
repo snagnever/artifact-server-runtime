@@ -60,7 +60,7 @@ function describeAction(action: MemberAction, groupsDecide: boolean) {
       return (
         <>
           <Text
-            message="{person} will lose access to all projects and the API. Their artifacts, comments and attribution will remain."
+            message="{person} will lose access to all projects and the API. Their artifacts, comments and attribution will remain. Their public links will stop working."
             values={{person: identity}}
           />
           {groupsDecide

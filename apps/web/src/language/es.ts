@@ -1308,8 +1308,8 @@ export const es: Translations = {
   "{person} will become a member.": "{person} será miembro.",
   "{person} will become an admin.": "{person} será admin.",
   "{person} will become an owner.": "{person} será propietario.",
-  "{person} will lose access to all projects and the API. Their artifacts, comments and attribution will remain.":
-    "{person} perderá el acceso a todos los proyectos y a la API. Sus artefactos, comentarios y autoría se conservan.",
+  "{person} will lose access to all projects and the API. Their artifacts, comments and attribution will remain. Their public links will stop working.":
+    "{person} perderá el acceso a todos los proyectos y a la API. Sus artefactos, comentarios y autoría se conservan. Sus enlaces públicos dejarán de funcionar.",
 
   // Settings members
   Activate: "Activar",
@@ -1820,4 +1820,37 @@ export const es: Translations = {
   "This invitation does not exist any more.": "Esta invitación ya no existe.",
   "Valid until {date}": "Válida hasta el {date}",
   "You get a link to send to this person. The link works only for this email address.": "Recibes un enlace para enviar a esta persona. El enlace solo funciona para este correo electrónico.",
+  "Report this page": "Denunciar esta página",
+  "Blocked links": "Enlaces bloqueados",
+  "The blocked links did not load.": "No se cargaron los enlaces bloqueados.",
+  "The block did not end.": "El bloqueo no terminó.",
+  "{artifact} can have a public link again. The link stays closed until someone opens it.":
+    "{artifact} puede tener un enlace público de nuevo. El enlace sigue cerrado hasta que alguien lo abra.",
+  "Blocked on {date}": "Bloqueado el {date}",
+  "Only the operator of the service can end this block.":
+    "Solo el operador del servicio puede terminar este bloqueo.",
+  "Allow a public link for {artifact}": "Permitir un enlace público para {artifact}",
+  "Allow link": "Permitir enlace",
+  "Keep closed": "Mantener cerrado",
+  "Only an admin can allow a public link again.":
+    "Solo un admin puede permitir un enlace público de nuevo.",
+  "Offline: the owner has no access.": "Fuera de línea: el propietario no tiene acceso.",
+  "Copies a work without permission": "Copia una obra sin permiso",
+  "Deceives people": "Engaña a las personas",
+  "Another reason": "Otro motivo",
+  "Shows personal data": "Muestra datos personales",
+  "The reports did not load.": "No se cargaron las denuncias.",
+  "The report did not change.": "La denuncia no cambió.",
+  "Reports": "Denuncias",
+  "There are no more reports.": "No hay más denuncias.",
+  "Visitors reported these public pages.": "Los visitantes denunciaron estas páginas públicas.",
+  "Dismiss##a report": "Descartar",
+  "An admin blocked the public link of this artifact.":
+    "Un admin bloqueó el enlace público de este artefacto.",
+  "The operator of the service blocked the public link of this artifact.":
+    "El operador del servicio bloqueó el enlace público de este artefacto.",
+  "The operator of the service blocked this public link. Only the operator can end the block.":
+    "El operador del servicio bloqueó este enlace público. Solo el operador puede terminar el bloqueo.",
+  "This public link is not blocked.": "Este enlace público no está bloqueado.",
+  "This report does not exist any more.": "Esta denuncia ya no existe.",
 };

@@ -9,7 +9,12 @@ import {
 } from "../application/installation-access.js";
 import {type Account, accountHostName} from "../core/account.js";
 import {workspaceOrigin} from "../core/workspace.js";
+import {publicLinkReportReasons} from "../core/public-link-report.js";
 import type {AccountService} from "../external-storage/account-service.js";
+import type {
+  ReportForm,
+  ReportRefusal,
+} from "../external-storage/public-link-reports.js";
 import {
   type AccountHome,
   accountHomePageHtml,
@@ -19,6 +24,10 @@ import {
   accountProblemPageHtml,
   accountSignInPageHtml,
 } from "./account-pages.js";
+import {
+  accountReportPageHtml,
+  accountReportReceivedPageHtml,
+} from "./account-report-page.js";
 import {selectAccountPrompt} from "./sign-in-denied-page.js";
 
 export interface AccountAppDependencies {
@@ -29,6 +38,8 @@ export interface AccountAppDependencies {
   readonly serviceOrigin: string;
   /** If each person with a verified address can create a workspace. */
   readonly signUp: boolean;
+  /** Keep the report of a visitor, or tell what is wrong in the form. */
+  readonly submitReport: (form: ReportForm) => Promise<"received" | ReportRefusal>;
   /** The answer for a path that does not exist. */
   readonly unknownPath: () => Response;
   /** Use the new workspace in this process without a delay. */
@@ -54,13 +65,29 @@ const workspaceFormSchema = z.object({
   name: z.string().max(200),
   title: z.string().max(400),
 });
+const reportFormSchema = z.object({
+  details: z.string().max(8_000),
+  email: z.string().max(400).default(""),
+  page: z.string().max(2_048),
+  reason: z.enum([
+    publicLinkReportReasons.copyright,
+    publicLinkReportReasons.deception,
+    publicLinkReportReasons.other,
+    publicLinkReportReasons.personalData,
+  ]),
+});
 const csrfFormSchema = z.object({csrf: z.string().min(1).max(200)});
 const loginHandshakeMaxAgeSeconds = 10 * 60;
 const invitationCookieMaxAgeSeconds = 60 * 60;
 const maximumFormBytes = 8 * 1_024;
+/** One character of the details can use nine bytes in a form. */
+const maximumReportBytes = 32 * 1_024;
 
 /** The page of one invitation. Its address has the secret only one time. */
 export const invitationPath = "/invitation";
+
+/** The form with which a visitor reports a public page. */
+export const reportPath = "/report";
 
 /**
  * The pages of the account host: one login, the workspaces of the person, and
@@ -172,10 +199,11 @@ export function createAccountApp(dependencies: AccountAppDependencies): Hono {
     dependencies.reportFailure(cause);
     return problem(context, "unavailable", 503);
   });
-  const formLimit = bodyLimit({
-    maxSize: maximumFormBytes,
+  const limitForm = (maxSize: number) => bodyLimit({
+    maxSize,
     onError: (context) => problem(context, "form_expired", 413),
   });
+  const formLimit = limitForm(maximumFormBytes);
 
   app.get("/", async (context) => {
     const session = await sessionOf(context);
@@ -329,6 +357,28 @@ export function createAccountApp(dependencies: AccountAppDependencies): Hono {
     deleteCookie(context, cookies.invitation, {path: "/", secure});
     const workspace = workspaceOrigin(serviceOrigin, joined.workspaceName);
     return redirect(context, `${workspace}/auth/login?returnTo=/`);
+  });
+
+  app.get(reportPath, (context) =>
+    page(accountReportPageHtml({
+      details: "",
+      email: "",
+      page: (context.req.query("page") ?? "").slice(0, 2_048),
+      reason: null,
+    }, null, context.req.header("accept-language"))));
+
+  // The visitor has no session, so the form has no token. Another site can
+  // still not send it, and the answer tells nothing about a private page.
+  app.post(reportPath, limitForm(maximumReportBytes), async (context) => {
+    const language = context.req.header("accept-language");
+    const form = context.req.header("origin") === origin
+      ? reportFormSchema.safeParse(await context.req.parseBody())
+      : null;
+    if (form === null || !form.success) return problem(context, "form_expired", 403);
+    const result = await dependencies.submitReport(form.data);
+    return result === "received"
+      ? page(accountReportReceivedPageHtml(language))
+      : page(accountReportPageHtml(form.data, result, language), 422);
   });
 
   app.post("/sign-out", formLimit, async (context) => {

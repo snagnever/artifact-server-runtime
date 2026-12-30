@@ -289,8 +289,37 @@ const publicLinkItemSchema = z.object({
   artifact: artifactSchema,
   currentVersion: versionSchema,
   links: z.object({ public: z.url() }),
+  /** False while the owner of the artifact has no access. */
+  opensPublicly: z.boolean(),
   project: projectSchema,
 });
+
+const blockedLinkSchema = z.object({
+  artifactId: z.string(),
+  artifactName: z.string(),
+  blockedAt: z.string(),
+  projectId: z.string(),
+  projectName: z.string(),
+  source: z.enum(["administrator", "service"]),
+});
+const blockedLinkPageSchema = z.object({
+  blockedLinks: z.array(blockedLinkSchema),
+  nextCursor: z.string().nullable(),
+});
+const pageReportSchema = z.object({
+  artifactId: z.string(),
+  artifactName: z.string(),
+  createdAt: z.string(),
+  currentVersionId: z.string(),
+  details: z.string(),
+  id: z.string(),
+  projectId: z.string(),
+  reason: z.enum(["copyright", "deception", "other", "personal_data"]),
+});
+/** One artifact that cannot have a public link. */
+export type BlockedLink = z.infer<typeof blockedLinkSchema>;
+/** What a visitor reported about a public page. */
+export type PageReport = z.infer<typeof pageReportSchema>;
 
 const publicLinkPageSchema = z.object({
   nextCursor: z.string().nullable(),
@@ -1296,14 +1325,40 @@ export const api = {
   },
   makePublicLinksPrivate: (
     items: readonly MakePublicLinkPrivateItem[],
+    block: boolean,
   ) => request(
     publicLinkMutationResponseSchema,
     "/api/v1/administration/public-links/make-private",
     {
-      body: JSON.stringify({ items }),
+      body: JSON.stringify({ block, items }),
       headers: mutationHeaders(),
       method: "POST",
     },
+  ),
+  blockedLinks: (cursor: string | null) => {
+    const query = new URLSearchParams({ limit: "25" });
+    if (cursor !== null) query.set("cursor", cursor);
+    return request(
+      blockedLinkPageSchema,
+      `/api/v1/administration/public-links/blocked?${query}`,
+    );
+  },
+  unblockLink: ({ artifactId, projectId }: BlockedLink) => requestNoContent(
+    "/api/v1/administration/public-links/unblock",
+    {
+      body: JSON.stringify({ artifactId, projectId }),
+      headers: mutationHeaders(),
+      method: "POST",
+    },
+  ),
+  /** The reports of visitors. Only the workspace service has them. */
+  pageReports: () => request(
+    z.object({ reports: z.array(pageReportSchema) }),
+    "/api/v1/public-link-reports",
+  ).then(({ reports }) => reports),
+  dismissPageReport: (reportId: string) => requestNoContent(
+    `/api/v1/public-link-reports/${encodeURIComponent(reportId)}/dismiss`,
+    { headers: mutationHeaders(), method: "POST" },
   ),
   projects: () => request(
     z.object({ projects: z.array(projectSchema) }),

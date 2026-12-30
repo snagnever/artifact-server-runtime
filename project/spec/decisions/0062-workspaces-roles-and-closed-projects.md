@@ -1,6 +1,6 @@
 # 0062: Workspaces, three roles, and closed projects
 
-**Status:** Accepted for specification. The three roles (ROL-001 and ROL-002), closed projects (PRJ-005 through PRJ-010), many workspaces in one process (WSP-001, WSP-002, WSP-003, and WSP-008), the second barrier in the database (WSP-004), the accounts with the sign-up (WSP-005), the change of workspace (WSP-006), and the invitations (WSP-007) are implemented.
+**Status:** Accepted for specification. The three roles (ROL-001 and ROL-002), closed projects (PRJ-005 through PRJ-010), many workspaces in one process (WSP-001, WSP-002, WSP-003, and WSP-008), the second barrier in the database (WSP-004), the accounts with the sign-up (WSP-005), the change of workspace (WSP-006), and the invitations (WSP-007) are implemented. [Decision 0069](./0069-control-of-public-links.md) adds the reports of public pages.
 **Date:** December 29, 2026
 
 Adds ROL-001 and ROL-002, PRJ-005 through PRJ-010, and WSP-001 through WSP-008. Amends
@@ -154,7 +154,7 @@ database. Roles and closed projects work on each database.
 - Automatic admission by the domain of an email address in the hosted service.
 - Another topology, such as an area that groups projects, or an organization with many
   workspaces. See [Room for another topology](#room-for-another-topology).
-- Quotas, request limits, abuse reports, deletion of all data, and billing. HOST-001 and
+- Quotas, request limits, deletion of all data, and billing. HOST-001 and
   HOST-002 keep their status until their own pull requests.
 
 ## Rejected alternatives

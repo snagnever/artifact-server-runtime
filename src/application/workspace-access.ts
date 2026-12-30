@@ -1,4 +1,5 @@
 import type {AssignedRole, Principal} from "../core/identity.js";
+import type {PublicLinkReport} from "../core/public-link-report.js";
 import type {
   IssuedWorkspaceInvitation,
   WorkspaceInvitation,
@@ -31,6 +32,12 @@ export interface WorkspaceInvitationAccess {
   readonly list: (principal: Principal) => Promise<readonly WorkspaceInvitation[]>;
 }
 
+/** The reports of visitors. Only an admin with a login uses them. */
+export interface WorkspaceReportAccess {
+  readonly dismiss: (principal: Principal, reportId: string) => Promise<void>;
+  readonly list: (principal: Principal) => Promise<readonly PublicLinkReport[]>;
+}
+
 /**
  * What a workspace asks from the accounts of the workspace service. Each call
  * names the browser session of the person in this workspace.
@@ -38,6 +45,9 @@ export interface WorkspaceInvitationAccess {
 export interface WorkspaceAccess {
   readonly invitations: WorkspaceInvitationAccess;
   readonly list: (sessionToken: string) => Promise<WorkspaceChoices>;
+  readonly reports: WorkspaceReportAccess;
+  /** The form with which a visitor reports one public page. */
+  readonly reportUrl: (artifactId: string) => string;
   /** End the login of this browser in the account and in each workspace. */
   readonly signOut: (sessionToken: string) => Promise<void>;
 }

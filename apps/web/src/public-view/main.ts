@@ -46,9 +46,11 @@ const pagePermissions = [
 ];
 
 function showPage(artifact: PublicArtifact): void {
-  const {name, opensAsOwner, pageUrl, reviewUrl} = artifact;
+  const {name, opensAsOwner, pageUrl, reportUrl, reviewUrl} = artifact;
   const frame = document.createElement("iframe");
   frame.allowFullscreen = true;
+  // At its own address, a page can use its buttons that copy text.
+  frame.allow = "clipboard-write";
   frame.sandbox.add(...pagePermissions);
   frame.title = name;
   const pageOrigin = new URL(pageUrl).origin;
@@ -92,7 +94,21 @@ function showPage(artifact: PublicArtifact): void {
     ...reviewUrl === null ? [] : [reviewNotice(reviewUrl, opensAsOwner)],
     question,
     frame,
+    ...reportUrl === null ? [] : [reportLink(reportUrl)],
   );
+}
+
+/** Let each visitor report the page. The page itself cannot hide this link. */
+function reportLink(reportUrl: string): HTMLElement {
+  const footer = document.createElement("footer");
+  const link = document.createElement("a");
+  link.href = reportUrl;
+  link.rel = "noreferrer";
+  // The page stays open, so the visitor can look at it again.
+  link.target = "_blank";
+  link.textContent = t("Report this page");
+  footer.append(link);
+  return footer;
 }
 
 /** Tell the person where the page has the data that the viewer refuses. */
@@ -116,7 +132,10 @@ async function start(): Promise<void> {
   const [, , artifactId = ""] = window.location.pathname.split("/");
   const language = startLanguage();
   try {
-    const artifact = await readPublicArtifact(decodeURIComponent(artifactId));
+    const artifact = await readPublicArtifact(
+      decodeURIComponent(artifactId),
+      new URLSearchParams(window.location.search).get("path"),
+    );
     await language;
     showPage(artifact);
   } catch {
