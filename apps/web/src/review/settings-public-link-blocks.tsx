@@ -7,6 +7,8 @@ import {t} from "@/language/language";
 import {Text} from "@/language/text";
 import {errorMessage, formatTimestamp} from "@/lib/presentation";
 
+import {projectName} from "./project-name.ts";
+
 /** Read the artifacts that cannot have a public link. */
 export function useBlockedLinks() {
   const [links, setLinks] = useState<readonly BlockedLink[]>([]);
@@ -80,7 +82,7 @@ export function BlockedLinkList(
               <div>
                 <strong><bdi>{link.artifactName}</bdi></strong>
                 <p className="as-public-links__meta">
-                  <bdi>{link.projectName}</bdi>{" · "}
+                  <bdi>{projectName({id: link.projectId, name: link.projectName})}</bdi>{" · "}
                   <Text
                     message="Blocked on {date}"
                     values={{date: <time dateTime={link.blockedAt}>{formatTimestamp(link.blockedAt)}</time>}}

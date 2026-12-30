@@ -1,8 +1,7 @@
-import {useState} from "react";
 import {ChevronLeftIcon} from "lucide-react";
 import {Icon} from "@/components/icon";
 
-import {api, type Project, type Session} from "@/api/client";
+import type {Project, Session, WorkspaceChoices} from "@/api/client";
 import {StatePanel} from "@/components/product";
 import {Button, ButtonLink} from "@/components/ui/button";
 import {NativeSelect, NativeSelectOptGroup, NativeSelectOption} from "@/components/ui/native-select";
@@ -15,23 +14,29 @@ import {
   mayManageProjects,
 } from "./artifact-ownership.ts";
 import {AppMark} from "./app-mark.tsx";
-import {forgetReview, parseSettingsRoute, reviewDestination, type SettingsRoute} from "./review-routes.ts";
+import {parseSettingsRoute, reviewDestination, type SettingsRoute} from "./review-routes.ts";
 import {LanguageMenu} from "./review-language-choice.tsx";
 import {ThemeMenu} from "./review-theme-choice.tsx";
+import {useWorkspaceChoices} from "./review-workspace-menu.tsx";
+import {AdministratorsScreen} from "./settings-administrators.tsx";
 import {AppearanceScreen} from "./settings-appearance.tsx";
 import {ApiKeysScreen} from "./settings-api-keys.tsx";
 import {ConnectScreen} from "./settings-connect.tsx";
 import {HelpScreen} from "./settings-help.tsx";
+import {type SettingsLink, SettingsHome} from "./settings-home.tsx";
 import {LicensesScreen} from "./settings-licenses.tsx";
 import {MembersScreen} from "./settings-members.tsx";
 import {SettingsProject, SettingsProjects} from "./settings-projects.tsx";
 import {PublicLinksScreen} from "./settings-public-links.tsx";
 import {StatisticsScreen} from "./settings-statistics.tsx";
 import {WebmcpScreen} from "./settings-webmcp.tsx";
+import {useSignOut} from "./use-sign-out.ts";
 import "./review-settings.css";
 import "./review-public-links.css";
 
 interface ReviewSettingsProps {
+  /** Whether other people use this installation, so that each one has an account. */
+  readonly hasMembers: boolean;
   readonly onProjectsChanged: () => Promise<readonly Project[]>;
   readonly projects: readonly Project[];
   readonly session: Session;
@@ -39,6 +44,7 @@ interface ReviewSettingsProps {
 
 /** Render project and installation administration inside the canonical application. */
 export function ReviewSettings({
+  hasMembers,
   onProjectsChanged,
   projects,
   session,
@@ -54,22 +60,15 @@ export function ReviewSettings({
     && !administrator
     && session.authenticationMethod === "session";
   const {href, context} = reviewDestination(principal.id, projects);
-  const [leaving, setLeaving] = useState(false);
-  const [signOutError, setSignOutError] = useState(false);
-  const signOut = async () => {
-    if (leaving) return;
-    setLeaving(true);
-    setSignOutError(false);
-    try {
-      await api.logout();
-      forgetReview();
-      window.location.assign("/review");
-    } catch {
-      setSignOutError(true);
-      setLeaving(false);
-    }
-  };
-  const groups = settingsGroups({administrator, canCreateProjects, ownApiKeys});
+  const {failed, leaving, signOut} = useSignOut();
+  const workspaces = useWorkspaceChoices(session.capabilities.workspaces);
+  const groups = settingsGroups({
+    administrator,
+    canCreateProjects,
+    invites: session.capabilities.workspaces,
+    ownApiKeys,
+    person: isDirectHuman(principal),
+  });
 
   return (
     <div className="as-settings">
@@ -89,7 +88,7 @@ export function ReviewSettings({
             variant="outline"
           >
             <Icon data-icon="inline-start" icon={ChevronLeftIcon} />
-            {t("Back to review")}
+            {t("Back to artifacts")}
           </ButtonLink>
           {context === null ? null : (
             <span className="as-visually-hidden" id="review-context">{context}</span>
@@ -102,7 +101,7 @@ export function ReviewSettings({
             </Button>
           </div>
         </div>
-        {signOutError ? (
+        {failed ? (
           <p className="as-settings__sign-out-error" role="alert">{t("Couldn’t confirm sign out. Try again.")}</p>
         ) : null}
       </header>
@@ -113,12 +112,15 @@ export function ReviewSettings({
             administrator={administrator}
             canCreateProjects={canCreateProjects}
             canManageProjects={canManageProjects}
+            groups={groups}
+            hasMembers={hasMembers}
             onProjectsChanged={onProjectsChanged}
             ownApiKeys={ownApiKeys}
             projects={projects}
             route={route}
             session={session}
             viewerId={principal.id}
+            workspaces={workspaces}
           />
         </main>
       </div>
@@ -130,22 +132,28 @@ function SettingsContent({
   administrator,
   canCreateProjects,
   canManageProjects,
+  groups,
+  hasMembers,
   onProjectsChanged,
   ownApiKeys,
   projects,
   route,
   session,
   viewerId,
+  workspaces,
 }: {
   readonly administrator: boolean;
   readonly canCreateProjects: boolean;
   readonly canManageProjects: boolean;
+  readonly groups: readonly SettingsGroup[];
+  readonly hasMembers: boolean;
   readonly onProjectsChanged: () => Promise<readonly Project[]>;
   readonly ownApiKeys: boolean;
   readonly projects: readonly Project[];
   readonly route: SettingsRoute;
   readonly session: Session;
   readonly viewerId: string;
+  readonly workspaces: WorkspaceChoices | null;
 }) {
   if (route.kind === "notFound") {
     return (
@@ -181,12 +189,18 @@ function SettingsContent({
       />
     );
   }
+  if (route.kind === "home") {
+    return <SettingsHome groups={groups} hasMembers={hasMembers} workspaces={workspaces} />;
+  }
   if (route.kind === "mcp") return <ConnectScreen administrator={administrator} />;
   if (route.kind === "help") return <HelpScreen />;
   if (route.kind === "licenses") return <LicensesScreen />;
   if (route.kind === "webmcp") return <WebmcpScreen />;
   if (route.kind === "apiKeys" && ownApiKeys) {
     return <ApiKeysScreen administrator={false} />;
+  }
+  if (route.kind === "members" && !administrator && isDirectHuman(session.principal)) {
+    return <AdministratorsScreen invites={session.capabilities.workspaces} />;
   }
   if (!administrator) return <AdministratorPermissionRequired />;
   switch (route.kind) {
@@ -206,43 +220,86 @@ function SettingsContent({
 
 interface SettingsGroup {
   readonly title: string;
-  readonly links: readonly {
-    readonly href: string;
-    readonly label: string;
-    readonly route: SettingsRoute["kind"];
-  }[];
+  readonly links: readonly (SettingsLink & {readonly route: SettingsRoute["kind"]})[];
 }
 
+/** The sections that the person can use, in the order of the navigation. */
 function settingsGroups({
-  administrator, canCreateProjects, ownApiKeys,
+  administrator, canCreateProjects, invites, ownApiKeys, person,
 }: {
   readonly administrator: boolean;
   readonly canCreateProjects: boolean;
+  /** If a new person gets an invitation in place of an admission. */
+  readonly invites: boolean;
   readonly ownApiKeys: boolean;
+  /** A person with a login, and not a key. */
+  readonly person: boolean;
 }): readonly SettingsGroup[] {
-  const keys = {label: t("API keys"), href: "/review/settings/api-keys", route: "apiKeys"} as const;
+  const people = {href: "/review/settings/members", label: t("People"), route: "members"} as const;
+  const peopleUse = invites ? "Invite people and choose their roles." : "Add people and choose their roles.";
   return [
     {
       title: t("Settings"),
       links: [
-        {label: t("Connect your AI"), href: "/review/settings/mcp", route: "mcp"},
+        {href: "/review/settings", label: t("Overview"), route: "home"},
+        {
+          description: "Let Claude, Codex, or another app create pages here.",
+          href: "/review/settings/mcp",
+          label: t("Connect your AI"),
+          route: "mcp",
+        },
         ...(administrator ? [
-          {label: t("People"), href: "/review/settings/members", route: "members"},
-          {label: t("Shared links"), href: "/review/settings/public-links", route: "publicLinks"},
-          {label: t("Appearance"), href: "/review/settings/appearance", route: "appearance"},
-          {label: t("Statistics"), href: "/review/settings/statistics", route: "statistics"},
+          {...people, description: peopleUse},
+          {
+            description: "See the public links, and close them.",
+            href: "/review/settings/public-links",
+            label: t("Shared links"),
+            route: "publicLinks",
+          },
+          {
+            description: "Choose the theme, the color, and the logo for everyone.",
+            href: "/review/settings/appearance",
+            label: t("Appearance"),
+            route: "appearance",
+          },
+          {
+            description: "See how many people open each artifact.",
+            href: "/review/settings/statistics",
+            label: t("Statistics"),
+            route: "statistics",
+          },
+        ] as const : person ? [
+          {...people, description: "See who the owners and admins are."},
         ] as const : []),
-        ...(canCreateProjects
-          ? [{label: t("Projects"), href: "/review/settings/projects", route: "projects"}] as const
-          : []),
-        {label: t("Help"), href: "/review/settings/help", route: "help"},
+        ...(canCreateProjects ? [{
+          description: "Create a project, and choose who can enter it.",
+          href: "/review/settings/projects",
+          label: t("Projects"),
+          route: "projects",
+        }] as const : []),
+        {
+          description: "Read the guides and the keyboard shortcuts.",
+          href: "/review/settings/help",
+          label: t("Help"),
+          route: "help",
+        },
       ],
     },
     {
       title: t("Advanced"),
       links: [
-        ...(administrator || ownApiKeys ? [keys] : []),
-        {label: "WebMCP", href: "/review/settings/webmcp", route: "webmcp"},
+        ...(administrator || ownApiKeys ? [{
+          description: administrator ? "Create keys for agents and scripts." : "See and replace your keys.",
+          href: "/review/settings/api-keys",
+          label: t("API keys"),
+          route: "apiKeys",
+        }] as const : []),
+        {
+          description: "Let an agent in this browser use the open page.",
+          href: "/review/settings/webmcp",
+          label: "WebMCP",
+          route: "webmcp",
+        },
       ],
     },
   ];

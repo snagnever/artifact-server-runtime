@@ -9,7 +9,8 @@ import {Label} from "@/components/ui/label";
 import {t} from "@/language/language";
 import {Text} from "@/language/text";
 import {errorMessage, formatTimestamp} from "@/lib/presentation";
-import {AssignedRoleField, memberRoleLabels} from "./settings-member-dialog.tsx";
+import {memberRoleLabels} from "./member-roles.ts";
+import {AssignedRoleField} from "./settings-member-dialog.tsx";
 
 /** Read the invitations that wait for an answer. A standalone installation has none. */
 export function useInvitations(enabled: boolean) {

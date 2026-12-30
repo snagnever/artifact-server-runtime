@@ -5,6 +5,7 @@ import {Button, ButtonLink} from "@/components/ui/button";
 import {Checkbox} from "@/components/ui/checkbox";
 import {t} from "@/language/language";
 import {formatTimestamp} from "@/lib/presentation";
+import {projectName} from "./project-name.ts";
 import {reviewHref} from "./review-routes.ts";
 import {linkKey} from "./settings-public-link-changes.ts";
 
@@ -21,7 +22,7 @@ export function ReleaseName({item, previousVersion, showId = false}: {
     <>
       <strong><bdi>{item.artifact.name}</bdi></strong>
       <div className="as-public-links__meta">
-        <bdi>{item.project.name}</bdi>
+        <bdi>{projectName(item.project)}</bdi>
         {item.project.archivedAt === null ? null : ` (${t("Archived")})`}
         <span aria-hidden="true"> · </span>
         {previousVersion === undefined
@@ -59,7 +60,7 @@ function LinkRow({item, checked, disabled, onChange, onConfirm}: InventoryAction
           aria-label={t("Select {artifact} in {project}, version {number}", {
             artifact: item.artifact.name,
             number: item.currentVersion.number,
-            project: item.project.name,
+            project: projectName(item.project),
           })}
           checked={checked}
           disabled={disabled}
@@ -90,10 +91,10 @@ function LinkRow({item, checked, disabled, onChange, onConfirm}: InventoryAction
       <td>
         <div className="as-public-links__actions">
           <ButtonLink
-            aria-label={t("Review {artifact} in {project}, version {number}", {
+            aria-label={t("Open {artifact} in {project}, version {number}", {
               artifact: item.artifact.name,
               number: item.currentVersion.number,
-              project: item.project.name,
+              project: projectName(item.project),
             })}
             href={review}
             size="xs"

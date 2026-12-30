@@ -33,7 +33,7 @@ test("ADM-006-B: navigating narrow Settings preserves the exact project, earlier
     const exactAddress = page.url();
     await page.getByRole("button", {name: "Open artifact catalog"}).tap();
     await page.getByRole("link", {name: "Open settings"}).tap();
-    const back = page.getByRole("link", {name: "Back to review"});
+    const back = page.getByRole("link", {name: "Back to artifacts"});
     await expect(back).toHaveAccessibleDescription(`v1 · ${path}`);
     const picker = page.getByRole("combobox", {name: "Settings section"});
     const select = async (section: string) => {
@@ -73,7 +73,7 @@ test("ADM-006-F: invalid returns, missing routes and a failed sign out leave a w
   const {page, server} = fixture;
   try {
     const settings = `${server.baseUrl}/review/settings`;
-    const back = page.getByRole("link", {name: "Back to review"});
+    const back = page.getByRole("link", {name: "Back to artifacts"});
     await page.goto(`${settings}/missing`);
     await expect(page.getByRole("heading", {name: "Page not found"})).toBeVisible();
     await expect(back).toHaveAttribute("href", "/review");
@@ -138,7 +138,7 @@ test("ADM-006-F: a team member cannot inherit an administrator’s navigation or
     const members = `${server.baseUrl}/review/settings/members`;
     const login = page.getByRole("link", {name: "Sign in", exact: true});
     const logout = page.getByRole("button", {name: "Sign out"});
-    const back = page.getByRole("link", {name: "Back to review"});
+    const back = page.getByRole("link", {name: "Back to artifacts"});
     const email = "visitor@example.test";
     provider.claims.emailVerified = true;
     await page.goto(record.links.review);
@@ -203,7 +203,7 @@ test("ADM-001-B ADM-006-F: Review works without Settings assets and a reload rec
     await page.goto(section);
     await expect(page.getByRole("heading", {name: "Settings unavailable"})).toBeVisible();
     expect(requested).toHaveLength(1);
-    const back = page.getByRole("link", {name: "Back to review"});
+    const back = page.getByRole("link", {name: "Back to artifacts"});
     await expect(back).toHaveAttribute("href", original.slice(server.baseUrl.length));
     await expect(back).toBeInViewport({ratio: 1});
     await page.unroute(settingsScript);

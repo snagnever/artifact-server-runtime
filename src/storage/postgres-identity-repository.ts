@@ -171,6 +171,20 @@ export class PostgresIdentityRepository implements BootstrapManagedApiKeyReposit
     }));
   }
 
+  async listSignedInMemberIds(installationId: string): Promise<readonly string[]> {
+    this.#assertInstallationScope(installationId);
+    return this.#database.run(Effect.gen(function*() {
+      const sql = yield* SqlClient;
+      const rows = yield* sql`SELECT member_id AS "memberId"
+        FROM external_identities WHERE installation_id = ${installationId}
+        UNION
+        SELECT member_id AS "memberId"
+        FROM application_sessions WHERE installation_id = ${installationId}`;
+      return z.array(z.object({memberId: z.string()})).parse(rows)
+        .map(({memberId}) => memberId);
+    }));
+  }
+
   async findMember(
     installationId: string,
     memberId: string,

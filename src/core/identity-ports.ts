@@ -102,6 +102,8 @@ export interface IdentityRepository {
   hasMembers(installationId: string): Promise<boolean>;
   listApiKeys(installationId: string): Promise<readonly ManagedApiKey[]>;
   listMembers(installationId: string): Promise<readonly InstallationMember[]>;
+  /** The members who signed in one time or more, through a provider or a session. */
+  listSignedInMemberIds(installationId: string): Promise<readonly string[]>;
   revokeApiKey(
     installationId: string,
     keyId: string,

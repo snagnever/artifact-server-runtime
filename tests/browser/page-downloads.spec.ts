@@ -181,10 +181,10 @@ test.describe("Files and panels of a page", () => {
     expect((await savedFile(page, confirmation.getByRole("button", {name: "Save file"}))).name)
       .toBe("etcevilfdp.exe");
 
-    await page.getByRole("button", {name: "Show Review buttons"}).click();
+    await page.getByRole("button", {name: "Show the buttons"}).click();
     await expect(page.getByRole("button", {name: "Share"})).toBeVisible();
     await expect(page.getByRole("tab", {name: /Comments/u})).toBeVisible();
-    await expect(page.getByRole("button", {name: "Show Review buttons"})).toHaveCount(0);
+    await expect(page.getByRole("button", {name: "Show the buttons"})).toHaveCount(0);
   });
 
   test("RTM-013: a second confirmation is refused, and after 3 refusals in a row the page cannot ask until the artifact opens again", async () => {

@@ -12,10 +12,9 @@ import {
 import {Separator} from "@/components/ui/separator";
 import {t} from "@/language/language";
 
-/**
- * Read the workspaces of the person. The answer is null when there is nothing
- * to change: in a standalone installation, or with only one workspace.
- */
+import {currentWorkspaceTitle} from "./own-account.tsx";
+
+/** Read the workspaces of the person. A standalone installation has none, so its answer is null. */
 export function useWorkspaceChoices(available: boolean): WorkspaceChoices | null {
   const [choices, setChoices] = useState<WorkspaceChoices | null>(null);
   useEffect(() => {
@@ -33,13 +32,20 @@ export function useWorkspaceChoices(available: boolean): WorkspaceChoices | null
       current = false;
     };
   }, [available]);
-  return choices !== null && choices.workspaces.length > 1 ? choices : null;
+  return choices;
+}
+
+/** The name of the workspace in use. With another workspace, it opens the menu. */
+export function ReviewWorkspaceName({choices}: {readonly choices: WorkspaceChoices}) {
+  if (choices.workspaces.length > 1) return <ReviewWorkspaceMenu choices={choices} />;
+  const title = currentWorkspaceTitle(choices);
+  if (title === null) return null;
+  return <strong className="as-catalog__title as-workspace-name" title={title}>{title}</strong>;
 }
 
 /** Change to another workspace of the person, without another login. */
-export function ReviewWorkspaceMenu({choices}: {readonly choices: WorkspaceChoices}) {
-  const selected = choices.workspaces.find(({current}) => current);
-  const title = selected?.title ?? t("Workspaces");
+function ReviewWorkspaceMenu({choices}: {readonly choices: WorkspaceChoices}) {
+  const title = currentWorkspaceTitle(choices) ?? t("Workspaces");
   return (
     <Popover>
       <PopoverTrigger

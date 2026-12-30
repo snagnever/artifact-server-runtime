@@ -73,7 +73,11 @@ import {
 import {CompareVersions, useVersionComparison} from "./review-comparison.tsx";
 import {ReviewPreview} from "./review-preview.tsx";
 import {ReviewProjectPicker} from "./review-project-picker.tsx";
-import {ReviewWorkspaceMenu, useWorkspaceChoices} from "./review-workspace-menu.tsx";
+import {ReviewAccountMenu} from "./review-account-menu.tsx";
+import {projectName} from "./project-name.ts";
+import {ReviewGate} from "./review-gate.tsx";
+import {ReviewWorkspaceName, useWorkspaceChoices} from "./review-workspace-menu.tsx";
+import {forgetSignOut, SignInGate} from "./sign-in-gate.tsx";
 import {PageTypedFields} from "./page-typed-fields.ts";
 import {
   isSettingsPath,
@@ -164,6 +168,9 @@ export function ReviewApp() {
   const [sessionState, setSessionState] = useState<
     "loading" | "ready" | "unauthenticated"
   >("loading");
+  // The server refused a session that this tab used.
+  const [ended, setEnded] = useState(false);
+  const hadSessionRef = useRef(false);
   const [error, setError] = useState<Error | null>(null);
 
   const bootstrap = useCallback(async (): Promise<void> => {
@@ -203,6 +210,8 @@ export function ReviewApp() {
       setSession(loadedSession);
       setProjects(loadedProjects);
       setSessionState("ready");
+      hadSessionRef.current = true;
+      forgetSignOut();
     } catch (caught) {
       if (caught instanceof ApiError && caught.status === 401) {
         setSession(null);
@@ -227,6 +236,8 @@ export function ReviewApp() {
         void bootstrap();
         return;
       }
+      // The first request of a visitor without a session gets the same answer.
+      setEnded(hadSessionRef.current);
       setSession(null);
       setSessionState("unauthenticated");
     };
@@ -252,23 +263,12 @@ export function ReviewApp() {
     return (
       <ReviewGate
         description={t("Checking your session and loading your projects.")}
-        title={inSettings ? t("Opening Settings") : t("Opening Review")}
+        title={inSettings ? t("Opening Settings") : t("Opening Artifact Lib")}
       />
     );
   }
   if (sessionState === "unauthenticated") {
-    const returnTo = `${window.location.pathname}${window.location.search}`;
-    return (
-      <ReviewGate
-        action={(
-          <a className="as-button as-button--primary" href={`/auth/login?returnTo=${encodeURIComponent(returnTo)}`}>
-            {t("Sign in")}
-          </a>
-        )}
-        description={t("This installation requires an authenticated browser session.")}
-        title={t("Sign in required")}
-      />
-    );
+    return <SignInGate ended={ended} />;
   }
   if (error !== null) {
     return (
@@ -292,16 +292,17 @@ export function ReviewApp() {
               <button className="as-button as-button--primary" onClick={() => window.location.reload()} type="button">
                 {t("Reload settings")}
               </button>
-              <a className="as-button as-button--secondary" href={href}>{t("Back to review")}</a>
+              <a className="as-button as-button--secondary" href={href}>{t("Back to artifacts")}</a>
             </div>
           )}
-          description={t("This page couldn’t finish loading. Reload to try again or go back to your review.")}
+          description={t("This page couldn’t finish loading. Reload to try again or go back to your artifacts.")}
           title={t("Settings unavailable")}
         />
       );
     }
     return (
       <ReviewSettings
+        hasMembers={hasMembers}
         onProjectsChanged={loadProjects}
         projects={projects}
         session={session}
@@ -498,7 +499,7 @@ function ArtifactReview({
     context: reviewModeContext,
     initialized: initialLocation.mode !== null,
   });
-  const workspaceChoices = useWorkspaceChoices(session.capabilities.workspaces);
+  const workspaces = useWorkspaceChoices(session.capabilities.workspaces);
   const changeHtmlAnnotateMode = useCallback((
     active: boolean | ((current: boolean) => boolean),
   ): void => {
@@ -710,7 +711,7 @@ function ArtifactReview({
   const filteredOut = details !== null && selectedIndex < 0 && !catalog.loading
     && catalog.error === null && catalog.constrained && catalog.nextCursor === null;
   const titleArtifactName = details?.artifact.name ?? selectedItem?.artifact.name ?? null;
-  const titleProjectName = selectedProject?.name ?? null;
+  const titleProjectName = selectedProject === null ? null : projectName(selectedProject);
 
   useEffect(() => {
     const previousTitle = document.title;
@@ -1159,7 +1160,7 @@ function ArtifactReview({
       await showCurrentVersion("drop");
     } catch {
       if (activeArtifact.current !== selectedArtifactId) return;
-      setDetailError(new Error(t("The page published a new version, but Review could not open it. Reload Review.")));
+      setDetailError(new Error(t("The page published a new version, but Artifact Lib could not open it. Reload this tab.")));
     }
   };
   const openNewVersion = async (): Promise<void> => {
@@ -1167,7 +1168,7 @@ function ArtifactReview({
     try {
       await showCurrentVersion("keep");
     } catch {
-      setDetailError(new Error(t("Review could not open the current version. Try again.")));
+      setDetailError(new Error(t("Artifact Lib could not open the current version. Try again.")));
     }
   };
   /**
@@ -1310,7 +1311,7 @@ function ArtifactReview({
   }, [hasData]);
   const showButtons = commentsHidden || peopleHidden || shareHidden ? (
     <button className="as-button" onClick={hiddenButtons.showAgain} type="button">
-      {t("Show Review buttons")}
+      {t("Show the buttons")}
     </button>
   ) : null;
   const share = {
@@ -1391,7 +1392,7 @@ function ArtifactReview({
           await refreshRelease();
         } catch {
           setDetailError(new Error(
-            t("The current version changed. Nothing was updated. Reload Review before trying again."),
+            t("The current version changed. Nothing was updated. Reload this tab before you try again."),
           ));
           return false;
         }
@@ -1747,11 +1748,9 @@ function ArtifactReview({
   const brand = (
     <div className="as-catalog__context">
       {brandMark}
-      {workspaceChoices === null ? null : (
-        <ReviewWorkspaceMenu choices={workspaceChoices} />
-      )}
+      {workspaces === null ? null : <ReviewWorkspaceName choices={workspaces} />}
       {projects.length === 1 ? (
-        workspaceChoices === null
+        workspaces === null
           ? <AppName className="as-catalog__title" />
           : null
       ) : (
@@ -1812,6 +1811,7 @@ function ArtifactReview({
     <div className="as-header-actions">
       <ReviewMentions hasMembers={hasMembers} onOpen={openMention} />
       {settingsLink}
+      {hasMembers ? <ReviewAccountMenu workspaces={workspaces} /> : null}
     </div>
   );
   const isCurrent = selectedVersionId === currentVersionId;
@@ -1976,7 +1976,7 @@ function ArtifactReview({
                     )}
                     {inApplication ? (
                       <ReviewMoreItem icon={ExternalLinkIcon} onSelect={exitFocusMode}>
-                        {t("Open in Review")}
+                        {t("Open in Artifact Lib")}
                       </ReviewMoreItem>
                     ) : (
                       <>
@@ -2268,7 +2268,7 @@ function ArtifactReview({
                   </button>
                 )}
                 description={errorText(detailError)}
-                title={t("Review target unavailable")}
+                title={t("Content unavailable")}
               />
             ) : (
               <ReviewPreview
@@ -2592,30 +2592,9 @@ function PreviewWelcome({
   );
 }
 
-function ReviewGate({
-  action,
-  description,
-  title,
-}: {
-  readonly action?: React.ReactNode;
-  readonly description: string;
-  readonly title: string;
-}) {
-  return (
-    <main className="as-gate">
-      <section>
-        <p><AppMark className="as-gate__mark" /><AppName /></p>
-        <h1>{title}</h1>
-        <small>{description}</small>
-        {action}
-      </section>
-    </main>
-  );
-}
-
 /** Name the browser tab after the open artifact and its project so Review tabs can be told apart. */
-function reviewDocumentTitle(artifactName: string | null, projectName: string | null): string {
-  const place = [artifactName, projectName].filter((part) => part !== null && part !== "").join(" · ");
+function reviewDocumentTitle(artifactName: string | null, project: string | null): string {
+  const place = [artifactName, project].filter((part) => part !== null && part !== "").join(" · ");
   return place === "" ? "Artifact Lib" : `${place} — Artifact Lib`;
 }
 

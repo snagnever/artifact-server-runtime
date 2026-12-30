@@ -711,7 +711,7 @@ test.describe("Artifact Server frontend MVP", () => {
         `${fixture.server.baseUrl}/review/settings`,
       );
       await expect(fixture.page.getByRole("heading", {name: "Connect your AI"})).toBeVisible();
-      const backToReview = fixture.page.getByRole("link", {name: "Back to review"});
+      const backToReview = fixture.page.getByRole("link", {name: "Back to artifacts"});
       await expect(backToReview).toHaveAttribute("href", canonicalReviewUrl);
       await expect(fixture.page.getByRole("link", {name: "Artifact Lib"}))
         .toHaveAttribute("href", canonicalReviewUrl);
@@ -936,7 +936,7 @@ test.describe("Artifact Server frontend MVP", () => {
       const unavailable = new URL(currentReviewLink(target.body));
       unavailable.searchParams.set("version", "ver_missing-review-version");
       await fixture.page.goto(unavailable.toString());
-      await expect(fixture.page.getByRole("heading", {name: "Review target unavailable"}))
+      await expect(fixture.page.getByRole("heading", {name: "Content unavailable"}))
         .toBeVisible();
       await expect(fixture.page.getByRole("heading", {name: "Catalog decoy content"}))
         .toHaveCount(0);
@@ -1648,7 +1648,7 @@ test.describe("Artifact Server frontend MVP", () => {
       expect(settingsMarkBox).toMatchObject({height: 32, width: 32});
       const compactSettingsActions = [
         fixture.page.getByRole("button", {name: "Sign out"}),
-        fixture.page.getByRole("link", {name: "Back to review"}),
+        fixture.page.getByRole("link", {name: "Back to artifacts"}),
         fixture.page.getByRole("button", {name: "Save name"}),
         fixture.page.getByRole("button", {name: "Archive project"}),
       ];
