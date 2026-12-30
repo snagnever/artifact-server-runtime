@@ -122,6 +122,11 @@ select {
   font: inherit;
 }
 
+/* The letters of a theme can be wider than the control. */
+select {
+  text-overflow: ellipsis;
+}
+
 /* The unlayered native control reset above would otherwise override
  * the shared button foreground in Review, Settings and their dialogs. */
 .text-primary-foreground {
@@ -1921,7 +1926,7 @@ ul.as-project-list {
   width: 44px;
 }
 
-.as-focus-controls__restore svg {
+.as-focus-controls__restore :is(svg, img) {
   color: var(--as-iris);
   height: 1.625rem;
   width: 1.625rem;
