@@ -1,6 +1,6 @@
 import {useContext} from "react";
 
-import type {ArtifactMention} from "@/api/client";
+import type {ArtifactMention} from "@/api/mentions";
 import {t} from "@/language/language";
 
 import {CommentMentions} from "./comment-mentions.ts";
@@ -25,7 +25,26 @@ function agentNotice({agent, label}: ArtifactMention): string | null {
   return null;
 }
 
-/** The text of a comment, with its mentions and what the agents did with them. */
+/** The text of a comment with a mark on each mention. */
+export function MarkedText({body, commentId}: {
+  readonly body: string;
+  readonly commentId: string;
+}) {
+  const session = useContext(CommentMentions);
+  return commentParts(body, session?.mentionsOf(commentId) ?? []).map(({mention, text}, index) =>
+    mention === null ? text : (
+      <span
+        className="as-mention"
+        data-own={mention.kind === "member" && mention.target === session?.principalId}
+        // The parts of one text keep their order.
+        key={index}
+      >
+        {text}
+      </span>
+    ));
+}
+
+/** A comment with its mentions and what the agents did with them. */
 export function CommentText({body, commentId}: {
   readonly body: string;
   readonly commentId: string;
@@ -38,18 +57,7 @@ export function CommentText({body, commentId}: {
   });
   return (
     <>
-      <p>
-        {commentParts(body, mentions).map(({mention, text}, index) => mention === null ? text : (
-          <span
-            className="as-mention"
-            data-own={mention.kind === "member" && mention.target === session?.principalId}
-            // The parts of one text keep their order.
-            key={index}
-          >
-            {text}
-          </span>
-        ))}
-      </p>
+      <p><MarkedText body={body} commentId={commentId} /></p>
       {notices.length === 0 ? null : (
         <ul aria-label={t("Mentioned agents")} className="as-mention-states">
           {notices.map(({notice, state, target}) => <li data-state={state} key={target}>{notice}</li>)}

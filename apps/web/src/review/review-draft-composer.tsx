@@ -2,7 +2,7 @@ import {MessageSquarePlusIcon} from "lucide-react";
 import {Icon} from "@/components/icon";
 import {useContext, useRef, useState} from "react";
 
-import type {MentionInput} from "@/api/client";
+import type {MentionInput} from "@/api/mentions";
 import {CommentComposer} from "@/components/comments/comment-composer";
 import {useCommentDraft, type DraftContext} from "@/components/comments/comment-drafts";
 import {maximumCommentBodyCharacters} from "@/components/comments/comment-limits";

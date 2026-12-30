@@ -4,7 +4,8 @@ import {EllipsisIcon} from "lucide-react";
 import {Icon} from "@/components/icon";
 import {useId, useRef, useState} from "react";
 
-import type {CommentReply, MentionInput} from "@/api/client";
+import type {CommentReply} from "@/api/client";
+import type {MentionInput} from "@/api/mentions";
 import {CommentComposer} from "@/components/comments/comment-composer";
 import {maximumCommentBodyCharacters} from "@/components/comments/comment-limits";
 import {CommentText} from "@/components/comments/comment-text";

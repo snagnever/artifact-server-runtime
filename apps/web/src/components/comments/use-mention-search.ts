@@ -1,6 +1,6 @@
 import {type KeyboardEvent, useContext, useEffect, useMemo, useRef, useState} from "react";
 
-import type {MentionCandidates, MentionInput} from "@/api/client";
+import type {MentionCandidates, MentionInput} from "@/api/mentions";
 import {searchable} from "@/lib/search";
 
 import {CommentMentions} from "./comment-mentions.ts";

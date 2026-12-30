@@ -315,11 +315,13 @@ selects the button. They stay for two seconds after the button, while the person
 comments, and while a menu of the controls is open. The page reports only the
 direction of its scroll, and a page cannot hide the button.
 The bar also has the name of the artifact, the icon of its level of access, and
-**Details**. On a screen wider than 1,180 pixels, the comments and **Details** leave
-focus mode and open the inspector beside the page.
+**Details**. On a screen wider than 1,180 pixels, **Details** and the panel of comments
+leave focus mode and open the inspector beside the page.
 A new comment does not leave focus mode. On a window wider than 68 rem, it has
 [a small card](./single-application-administration-spec.md#a-new-comment-in-full-screen)
-beside the selected part of the page.
+beside the selected part of the page. The mark of an existing comment and the number of
+comments open [a card and a small list](./single-application-administration-spec.md#existing-comments-in-full-screen)
+in the same way.
 Outside focus mode, while the inspector is closed, the button that opens it shows
 the number of open comments of the version, the same number as the **Comments**
 tab. Without an open comment, or while the page hides the **Comments** tab, the

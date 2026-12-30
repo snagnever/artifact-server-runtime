@@ -8,8 +8,8 @@ import {
   type CommentThread,
   type CommentThreadDetails,
   type CommentThreadQuery,
-  type MentionInput,
 } from "@/api/client";
+import type {MentionInput} from "@/api/mentions";
 import {
   mergeThreads,
   threadWatermark,

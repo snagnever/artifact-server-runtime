@@ -15,6 +15,7 @@ import { withBaseHref } from "./base-href.ts";
 import {fragmentMessageType, setFragmentPrefix} from "./page-fragment.ts";
 import {lineInFile, pageErrorMessageType} from "./page-errors.ts";
 import { readFieldsMessageType } from "./page-fields.ts";
+import {followMarkPrefix, markPlaceMessageType} from "./page-mark-place.ts";
 import {scrollMessageType} from "./page-scroll.ts";
 import {setThemePrefix} from "./page-theme.ts";
 import {
@@ -27,6 +28,7 @@ import {
   reviewProtocolVersion,
   scrollDirectionSchema,
   type FrameMessage,
+  type PageBox,
   type PageError,
   type ReviewAnnotation,
   type ReviewInit,
@@ -75,6 +77,16 @@ const selectionPlaceSchema = z.object({
   rect: pageBoxSchema,
   type: z.enum(["plannotator-bridge-selection", "plannotator-bridge-selection-rect"]),
 });
+
+/** Where the page shows the mark of the comment that this frame follows. */
+const markPlaceSchema = z.object({
+  id: z.string().min(1),
+  rect: pageBoxSchema.nullable(),
+  type: z.literal(markPlaceMessageType),
+}).strict();
+
+/** The viewer in the page can draw marks. It says this one time for each document. */
+const viewerReadySchema = z.object({type: z.literal("plannotator-bridge-ready")});
 
 /** An error that a page reports from its opaque sandbox. */
 const pageErrorMessageSchema = z.object({
@@ -132,6 +144,18 @@ function toAnnotation(review: ReviewAnnotation): Annotation {
     annotation.htmlAdditionalTargets = anchor.htmlAdditionalTargets;
   }
   return annotation;
+}
+
+/** Move a box of the page to its place in this frame. */
+function boxInFrame(rect: PageBox): PageBox {
+  const page = document.querySelector("iframe")?.getBoundingClientRect();
+  return {...rect, left: rect.left + (page?.left ?? 0), top: rect.top + (page?.top ?? 0)};
+}
+
+/** Ask the page to report the place of the mark of one comment, or of none. */
+function followMark(threadId: string | null): void {
+  document.querySelector("iframe")?.contentWindow
+    ?.postMessage(`${followMarkPrefix}${threadId ?? ""}`, "*");
 }
 
 /** Whether a message came from the document that the viewer renders. */
@@ -306,13 +330,24 @@ export function ReviewFrame(): React.ReactNode {
       }
       const placed = selectionPlaceSchema.safeParse(event.data);
       if (placed.success) {
-        const page = document.querySelector("iframe")?.getBoundingClientRect();
-        const {rect} = placed.data;
+        send({box: boxInFrame(placed.data.rect), type: "as-review-selection-place", v: reviewProtocolVersion});
+        return;
+      }
+      const marked = markPlaceSchema.safeParse(event.data);
+      if (marked.success) {
+        const {id, rect} = marked.data;
+        // A late report can be about the comment before this one.
+        if (id !== selectedRef.current) return;
         send({
-          box: {...rect, left: rect.left + (page?.left ?? 0), top: rect.top + (page?.top ?? 0)},
-          type: "as-review-selection-place",
+          box: rect === null ? null : boxInFrame(rect),
+          threadId: id,
+          type: "as-review-mark-place",
           v: reviewProtocolVersion,
         });
+        return;
+      }
+      if (viewerReadySchema.safeParse(event.data).success) {
+        followMark(selectedRef.current);
         return;
       }
       const parsed = pageFragmentSchema.safeParse(event.data);
@@ -341,6 +376,8 @@ export function ReviewFrame(): React.ReactNode {
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
   }, [linkRelay, send]);
+
+  useEffect(() => followMark(selectedThreadId), [selectedThreadId]);
 
   // The viewer paints marks for its initial prop set when the bridge reports
   // ready. Reconcile subsequent changes by id, including resolved threads.

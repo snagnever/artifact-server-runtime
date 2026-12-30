@@ -109,9 +109,9 @@ export async function openInFrame(page: Page, name: RegExp | string): Promise<vo
 
 /** Give the page in full screen its frame. */
 export async function showFrame(page: Page): Promise<void> {
-  await page.getByRole("toolbar", {name: "Artifact viewer controls"})
-    .getByRole("button", {name: /^Comments/u}).click();
-  await expect(page.getByRole("complementary", {name: "Artifact inspector"})).toBeVisible();
+  await chooseInMore(page, "Details");
+  const panel = page.getByRole("complementary", {name: "Artifact inspector"});
+  await panel.getByRole("tab", {name: /^Comments/u}).click();
 }
 
 /** Select an item in the More menu of the full-screen view. */

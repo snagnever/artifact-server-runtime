@@ -9,8 +9,13 @@ import {
   type QueryOptions,
 } from "@/page-runtime/protocol";
 
-import {mentionableAgentNames} from "../../../../src/core/comment-mention.js";
 import {type ArtifactPicture, iconFromText} from "../../../../src/core/drawn-icon.js";
+import {
+  artifactMentionSchema,
+  mentionCandidatesSchema,
+  type MentionInput,
+  ownMentionsSchema,
+} from "./mentions.ts";
 import {folderEnvelopeSchema, listedFolderSchema, placementSchema} from "./library.ts";
 
 const accessSettingSchema = z.enum(["account_required", "public_link", "restricted"]);
@@ -613,60 +618,6 @@ const createdCommentReplySchema = z.object({
   replayed: z.boolean(),
   reply: commentReplySchema,
 });
-
-const mentionableAgentSchema = z.enum(mentionableAgentNames);
-
-const artifactMentionSchema = z.object({
-  agent: z.object({
-    displayName: z.string().nullable(),
-    state: z.enum(["claimed", "delivered", "expired", "failed", "waiting"]),
-  }).nullable(),
-  commentId: z.string(),
-  kind: z.enum(["agent", "member"]),
-  label: z.string(),
-  target: z.string(),
-  threadId: z.string(),
-});
-
-const mentionCandidatesSchema = z.object({
-  agents: z.array(z.object({
-    connectedAgent: z.string().nullable(),
-    name: mentionableAgentSchema,
-  })),
-  members: z.array(z.object({
-    email: z.string(),
-    memberId: z.string(),
-    name: z.string(),
-  })),
-});
-
-const ownMentionsSchema = z.object({
-  items: z.array(z.object({
-    artifactId: z.string(),
-    artifactName: z.string(),
-    authorName: z.string(),
-    body: z.string(),
-    commentId: z.string(),
-    createdAt: z.string(),
-    projectId: z.string(),
-    readAt: z.string().nullable(),
-    threadId: z.string(),
-    versionId: z.string(),
-  })),
-  unread: z.number(),
-});
-
-/** One person or agent that a comment mentions, and what the agent did with it. */
-export type ArtifactMention = z.infer<typeof artifactMentionSchema>;
-export type MentionCandidates = z.infer<typeof mentionCandidatesSchema>;
-/** The comments that mention the person who reads. */
-export type OwnMentions = z.infer<typeof ownMentionsSchema>;
-export type OwnMention = OwnMentions["items"][number];
-
-/** One mention to store with a comment. */
-export type MentionInput =
-  | {readonly kind: "agent"; readonly name: z.infer<typeof mentionableAgentSchema>}
-  | {readonly kind: "member"; readonly memberId: string};
 
 /** Client-owned anchor JSON; Artifact Server stores and returns it unread. */
 export type CommentAnchor = z.infer<typeof commentAnchorSchema>;

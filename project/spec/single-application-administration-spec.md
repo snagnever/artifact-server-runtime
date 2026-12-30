@@ -215,7 +215,7 @@ drawer on a narrow screen. Each motion ends in 220 milliseconds or less, except 
 motion of the mark, which has its own limits below. It changes the opacity, the
 position, or the background color of a catalog row, and no size in each frame.
 
-In full screen on a wide window, the comments slide over the page. The page gets its
+When the panel of comments opens in full screen on a wide window, it slides over the page. The page gets its
 new width one time, when the comments cover the area that it leaves. The comments stay
 visible until they are outside the window.
 
@@ -313,9 +313,11 @@ Review has three screens:
    the name, the icon of the level, the comments, **Share**, and **More**. It
    is 46 pixels high, and it is the only thing over the page.
 3. **The frame** has the list on the left, the page in the center, and one panel on the
-   right. The comments of the bar and **Details** in **More** open it. On a screen of 1,180 pixels or
-   less, and in the window of an installed artifact, the comments open over the page.
-   A new comment opens [a card](#a-new-comment-in-full-screen) and not the frame.
+   right. **Details** in **More** and the panel button in the
+   [list of comments](#existing-comments-in-full-screen) open it. In the window of an
+   installed artifact, and on a screen of 1,180 pixels or less, the panel of comments
+   opens over the page. [A new comment](#a-new-comment-in-full-screen) and an existing
+   comment open a card and not the frame.
 
 The library and the list of the frame have the same search, filter, and choice of the
 picture: **Icons** or **Thumbnails**. A thumbnail is the page itself in a small size. It
@@ -364,6 +366,34 @@ sheet and the panel continue with the text of the card when the person rotates a
 opens the comments, or leaves full screen.
 
 The reasons are in [decision 0064](./decisions/0064-a-card-for-a-new-comment.md).
+
+#### Existing comments in full screen
+
+On a window wider than 68 rem, a click on the mark of a comment opens a card beside the
+mark. The card has the author, the text, the replies, **Reply**, and **Resolve**. The list
+and the panel stay closed, and the page keeps its size. The card goes with the mark when
+the person scrolls or changes the window. It is above the bar when the mark is not
+visible, and for a comment on the complete version. It always stays inside the window,
+also when the page reports a false place.
+
+After **Resolve**, the card stays in its place with **Reopen** until the person closes it.
+When the server refuses a change, the card shows the reason.
+
+The number of comments in the bar, and the key **]**, open a small list above the bar with
+the open comments, in the order of the marks. A row scrolls the page to its comment, opens
+its file when necessary, and opens its card. The list also has **Add a comment**, for a
+comment on the complete version, and a button that opens the panel. The panel has the
+filter, the resolved and the sent comments, and the send to an agent.
+`interface.open("comments")` of a page opens this list too.
+
+One card is open at a time. A reply or a new comment that the person did not post stays as
+a draft. **Escape** closes the card.
+
+On a screen of 68 rem or less, the mark and the number open the sheet with the discussion.
+The sheet and the panel continue with the same comment and the same reply when the person
+rotates a tablet or leaves full screen.
+
+The reasons are in [decision 0066](./decisions/0066-small-cards-for-existing-comments.md).
 
 ### Browser tab title
 

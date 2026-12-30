@@ -190,25 +190,22 @@ test("PRJ-009-F: a change that the server refuses keeps the entered values", asy
   }
 });
 
-for (const {levels, locale, open, save, share} of [
+for (const {levels, locale, save, share} of [
   {
     levels: ["Only the owner", "Project: each person in this project", "Public: anyone with the link"],
     locale: "en-US",
-    open: /^Comments/u,
     save: /^Save/u,
     share: "Share",
   },
   {
     levels: ["Só o dono", "Projeto: todas as pessoas deste projeto", "Público: qualquer pessoa com o link"],
     locale: "pt-BR",
-    open: /^Comentários/u,
     save: /^Salvar/u,
     share: "Compartilhar",
   },
   {
     levels: ["Solo el propietario", "Proyecto: todas las personas de este proyecto", "Público: cualquier persona con el enlace"],
     locale: "es-MX",
-    open: /^Comentarios/u,
     save: /^Guardar/u,
     share: "Compartir",
   },
@@ -225,7 +222,8 @@ for (const {levels, locale, open, save, share} of [
       });
       await page.goto(`${server.baseUrl}/review?project=prj_default`);
       await page.locator(".as-artifact-card").first().click();
-      await page.getByRole("toolbar").getByRole("button", {name: open}).click();
+      await expect(page.getByRole("toolbar")).toBeVisible();
+      await page.keyboard.press("f");
       await page.locator(".as-preview-header").getByRole("button", {exact: true, name: share}).click();
       const choice = page.getByRole("dialog").getByRole("combobox").first();
       await expect(choice.locator("option")).toHaveText([...levels]);

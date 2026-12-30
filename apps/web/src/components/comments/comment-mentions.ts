@@ -1,11 +1,7 @@
 import {createContext, useCallback, useEffect, useMemo, useRef, useState} from "react";
 
-import {
-  api,
-  type ArtifactMention,
-  type CommentThread,
-  type MentionCandidates,
-} from "@/api/client";
+import {api, type CommentThread} from "@/api/client";
+import type {ArtifactMention, MentionCandidates} from "@/api/mentions";
 import {useCommentPoll} from "@/components/comments/comment-poll";
 
 /** Who and what the comments of the open artifact mention. */

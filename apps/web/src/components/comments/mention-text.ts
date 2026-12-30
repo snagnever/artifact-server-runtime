@@ -1,4 +1,4 @@
-import type {ArtifactMention, MentionCandidates, MentionInput} from "@/api/client";
+import type {ArtifactMention, MentionCandidates, MentionInput} from "../../api/mentions.ts";
 
 import {
   maximumCommentMentions,

@@ -2,7 +2,8 @@ import {Popover} from "@base-ui/react/popover";
 import {BellIcon} from "lucide-react";
 import {useCallback, useEffect, useRef, useState} from "react";
 
-import {api, type OwnMention, type OwnMentions} from "@/api/client";
+import {api} from "@/api/client";
+import type {OwnMention, OwnMentions} from "@/api/mentions";
 import {useCommentPoll} from "@/components/comments/comment-poll";
 import {Icon} from "@/components/icon";
 import {formatNumber, plural, t} from "@/language/language";

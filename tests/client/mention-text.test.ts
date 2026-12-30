@@ -1,6 +1,6 @@
 import {describe, expect, test} from "vitest";
 
-import type {ArtifactMention, MentionCandidates} from "../../apps/web/src/api/client.js";
+import type {ArtifactMention, MentionCandidates} from "../../apps/web/src/api/mentions.js";
 import {
   commentParts,
   completesName,
