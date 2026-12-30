@@ -1,6 +1,6 @@
 # Workspaces, roles, and closed projects
 
-**Status:** The roles (ROL-001 and ROL-002) and the closed projects (PRJ-005 through PRJ-010) are implemented. Many workspaces in one process (WSP-001, WSP-002, WSP-003, and WSP-008), the second barrier in the database (WSP-004), the accounts with the sign-up (WSP-005), and the change of workspace (WSP-006) are implemented. The invitations (WSP-007) are specified, not implemented. The [conformance ledger](./conformance.yml) has the status of each requirement.
+**Status:** The roles (ROL-001 and ROL-002) and the closed projects (PRJ-005 through PRJ-010) are implemented. Many workspaces in one process (WSP-001, WSP-002, WSP-003, and WSP-008), the second barrier in the database (WSP-004), the accounts with the sign-up (WSP-005), the change of workspace (WSP-006), and the invitations (WSP-007) are implemented. The [conformance ledger](./conformance.yml) has the status of each requirement.
 **Owner:** Authorization and projects
 **Companion documents:** [Decision 0062](./decisions/0062-workspaces-roles-and-closed-projects.md), [Decision 0035](./decisions/0035-artifact-owner-and-restricted-access.md), [Administration spec](./single-application-administration-spec.md), [Conformance ledger](./conformance.yml)
 
@@ -194,6 +194,13 @@ This part is only for the hosted service, on Postgres. Without its configuration
 - The verified address of the account must be the address of the invitation. A forwarded invitation gives no access.
 - An admin can cancel an invitation. A person who already belongs to the workspace gets no second membership.
 - The answer to the person who invites does not tell if the address already has an account.
+- The person who invites gets a link and sends it. The service sends no email. The link is visible one time.
+- The person accepts with a button, after the login. A link that somebody opens does not add a member by itself.
+- A new invitation of the same address replaces the last one. A workspace has a maximum of 100 invitations that wait.
+- An invitation ends when the person who sent it is no longer an active admin or owner.
+- A person in the list of people gets no invitation. An admin activates a person who was deactivated.
+- Only a login manages the invitations. An API key does not.
+- The secret leaves the address of the page at the first request. A cookie of the account host keeps it for a maximum of 1 hour, so the login provider and the stored login attempt do not get it.
 
 ## Order of the pull requests
 

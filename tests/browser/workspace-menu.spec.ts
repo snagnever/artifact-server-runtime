@@ -1,38 +1,15 @@
 import {AxeBuilder} from "@axe-core/playwright";
-import {expect, type Page, test} from "@playwright/test";
-import {z} from "zod";
+import {expect, test} from "@playwright/test";
 
 import {localLogin, startBrowserFixture, stopBrowserFixture} from "./browser-fixture.js";
+import {serveWorkspaces} from "./workspace-answers.js";
 
-const sessionSchema = z.object({capabilities: z.object({}).loose()}).loose();
 const workspace = (name: string, title: string, current = false) => ({
   current,
   enterUrl: `https://${name}.example.com/auth/login?returnTo=/review`,
   name,
   title,
 });
-
-/** Answer as a workspace of the workspace service, which needs Postgres. */
-async function serveWorkspaces(
-  page: Page,
-  workspaces: readonly ReturnType<typeof workspace>[],
-): Promise<void> {
-  await page.route("**/api/v1/session", async (route) => {
-    const response = await route.fetch();
-    if (!response.ok()) {
-      await route.fulfill({response});
-      return;
-    }
-    const session = sessionSchema.parse(await response.json());
-    await route.fulfill({
-      json: {...session, capabilities: {...session.capabilities, workspaces: true}},
-      response,
-    });
-  });
-  await page.route("**/api/v1/workspaces", (route) => route.fulfill({
-    json: {accountUrl: "https://account.example.com/", workspaces},
-  }));
-}
 
 test("the menu of workspaces names each one and links to its entrance", async ({browser}) => {
   const fixture = await startBrowserFixture(browser);

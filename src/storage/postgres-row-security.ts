@@ -45,6 +45,7 @@ export function installationPolicy(
 export const serviceFunctions = {
   accountSessionWorkspaces: "service_account_session_workspaces",
   expiredUploadWorkspaces: "service_expired_upload_workspaces",
+  invitationWorkspaces: "service_invitation_workspaces",
   leaseWorkspaces: "service_lease_workspaces",
   memberships: "service_memberships",
   versionTokenWorkspaces: "service_version_token_workspaces",
@@ -96,8 +97,17 @@ const functionBodies: readonly (readonly [signature: string, returns: string, bo
   ],
 ];
 
-/** Create the functions. Only the owner and a granted role can run them. */
-export const serviceFunctionStatements = functionBodies.flatMap(
+/** Migration 46 adds this function with its table. */
+const invitationFunctionBodies: typeof functionBodies = [
+  [
+    `${serviceFunctions.invitationWorkspaces}(digest TEXT)`,
+    "TABLE (installation_id TEXT)",
+    `SELECT invitation.installation_id FROM public.workspace_invitations AS invitation
+     WHERE invitation.secret_digest = digest`,
+  ],
+];
+
+const createFunctions = (bodies: typeof functionBodies) => bodies.flatMap(
   ([signature, returns, body]) => [
     `CREATE OR REPLACE FUNCTION public.${signature} RETURNS ${returns}
      LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
@@ -105,6 +115,10 @@ export const serviceFunctionStatements = functionBodies.flatMap(
     `REVOKE ALL ON FUNCTION public.${signature} FROM PUBLIC`,
   ],
 );
+
+/** Create the functions. Only the owner and a granted role can run them. */
+export const serviceFunctionStatements = createFunctions(functionBodies);
+export const invitationFunctionStatements = createFunctions(invitationFunctionBodies);
 
 /** A role cannot be the role of the workspace service. */
 export class ServiceRoleError extends Schema.TaggedError<ServiceRoleError>()(
@@ -146,7 +160,7 @@ export const grantServiceRole = Effect.fn("PostgresRowSecurity.grantServiceRole"
         `GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO ${name}`,
         `REVOKE INSERT, UPDATE, DELETE ON artifact_server_postgres_migrations FROM ${name}`,
         `GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO ${name}`,
-        ...functionBodies.map(([signature]) =>
+        ...[...functionBodies, ...invitationFunctionBodies].map(([signature]) =>
           `GRANT EXECUTE ON FUNCTION public.${signature} TO ${name}`),
       ]) {
         yield* sql.unsafe(statement);

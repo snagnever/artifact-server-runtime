@@ -19,6 +19,8 @@ export type WorkspaceFormProblem =
 /** Why the account host shows a page without the workspaces. */
 export type AccountProblem =
   | "form_expired"
+  | "invitation_ended"
+  | "invitation_other_email"
   | "no_access"
   | "other_login"
   | "rejected"
@@ -36,6 +38,10 @@ interface AccountTexts {
   readonly create: string;
   readonly createTitle: string;
   readonly formProblems: Readonly<Record<WorkspaceFormProblem, string>>;
+  readonly invitationAccept: string;
+  readonly invitationSignIn: string;
+  readonly invitationText: string;
+  readonly invitationTitle: string;
   readonly name: string;
   readonly noWorkspace: string;
   readonly noWorkspaceClosed: string;
@@ -64,6 +70,10 @@ const english: AccountTexts = {
     title: "Write a name with 1 to 60 characters.",
     used: "This address is already in use. Choose another one.",
   },
+  invitationAccept: "Enter workspace",
+  invitationSignIn: "Sign in with the email address that got the invitation.",
+  invitationText: "{person} invited you to {workspace}. Your role: {role}.",
+  invitationTitle: "You have an invitation",
   name: "Name",
   noWorkspace: "You do not belong to a workspace yet.",
   noWorkspaceClosed: "Ask an administrator of the workspace to add your email.",
@@ -72,6 +82,14 @@ const english: AccountTexts = {
     form_expired: {
       text: "The form is too old or it came from another page. Open your workspaces and try again.",
       title: "The form is not valid",
+    },
+    invitation_ended: {
+      text: "It is old, used, or cancelled. Ask the person who invited you for a new one.",
+      title: "This invitation is not valid",
+    },
+    invitation_other_email: {
+      text: "You signed in as {email}. Sign in with the email address that got the invitation.",
+      title: "This invitation is for another email",
     },
     no_access: {
       text: "You signed in as {email}. This address does not exist, or your email is not a member of it.",
@@ -117,6 +135,10 @@ const spanish: AccountTexts = {
     title: "Escribe un nombre de 1 a 60 caracteres.",
     used: "Esta dirección ya está en uso. Elige otra.",
   },
+  invitationAccept: "Entrar en el workspace",
+  invitationSignIn: "Inicia sesión con el correo electrónico que recibió la invitación.",
+  invitationText: "{person} te invitó a {workspace}. Tu rol: {role}.",
+  invitationTitle: "Tienes una invitación",
   name: "Nombre",
   noWorkspace: "Todavía no perteneces a ningún workspace.",
   noWorkspaceClosed: "Pide a un administrador del workspace que agregue tu correo electrónico.",
@@ -125,6 +147,14 @@ const spanish: AccountTexts = {
     form_expired: {
       text: "El formulario es antiguo o llegó desde otra página. Abre tus workspaces e intenta de nuevo.",
       title: "El formulario no es válido",
+    },
+    invitation_ended: {
+      text: "Venció, ya se usó o se canceló. Pide una nueva a la persona que te invitó.",
+      title: "Esta invitación no es válida",
+    },
+    invitation_other_email: {
+      text: "Iniciaste sesión como {email}. Inicia sesión con el correo electrónico que recibió la invitación.",
+      title: "Esta invitación es para otro correo electrónico",
     },
     no_access: {
       text: "Iniciaste sesión como {email}. Esta dirección no existe, o tu correo electrónico no es miembro de ella.",
@@ -170,6 +200,10 @@ const portuguese: AccountTexts = {
     title: "Escreva um nome de 1 a 60 caracteres.",
     used: "Este endereço já está em uso. Escolha outro.",
   },
+  invitationAccept: "Entrar no workspace",
+  invitationSignIn: "Entre com o e-mail que recebeu o convite.",
+  invitationText: "{person} convidou você para {workspace}. Seu papel: {role}.",
+  invitationTitle: "Você tem um convite",
   name: "Nome",
   noWorkspace: "Você ainda não participa de nenhum workspace.",
   noWorkspaceClosed: "Peça a um administrador do workspace que adicione seu e-mail.",
@@ -178,6 +212,14 @@ const portuguese: AccountTexts = {
     form_expired: {
       text: "O formulário é antigo ou veio de outra página. Abra seus workspaces e tente de novo.",
       title: "O formulário não é válido",
+    },
+    invitation_ended: {
+      text: "Ele venceu, já foi usado ou foi cancelado. Peça um novo a quem convidou você.",
+      title: "Este convite não é válido",
+    },
+    invitation_other_email: {
+      text: "Você entrou como {email}. Entre com o e-mail que recebeu o convite.",
+      title: "Este convite é para outro e-mail",
     },
     no_access: {
       text: "Você entrou como {email}. Este endereço não existe, ou seu e-mail não é membro dele.",
@@ -267,6 +309,51 @@ export function accountSignInPageHtml(
   ]);
 }
 
+/** The page of an invitation for a person without a session. */
+export function accountInvitationSignInPageHtml(
+  /** The path that opens after the login. */
+  returnTo: string,
+  acceptLanguage: string | undefined,
+): string {
+  const texts = textsForBrowser(translations, english, acceptLanguage);
+  const query = new URLSearchParams({returnTo});
+  return accountPage(texts, texts.invitationTitle, [
+    `<small>${texts.invitationSignIn}</small>`,
+    `<a class="button" href="/auth/login?${escapeHtml(query.toString())}">${texts.signIn}</a>`,
+  ]);
+}
+
+/** What the page of an invitation shows to the invited person. */
+export interface AccountInvitation {
+  readonly account: Account;
+  /** The path of the form that accepts the invitation. */
+  readonly action: string;
+  readonly csrfToken: string;
+  readonly invitedBy: string;
+  readonly role: MembershipRole;
+  readonly title: string;
+}
+
+/** The invitation, with one button that accepts it. */
+export function accountInvitationPageHtml(
+  invitation: AccountInvitation,
+  acceptLanguage: string | undefined,
+): string {
+  const texts = textsForBrowser(translations, english, acceptLanguage);
+  return accountPage(texts, texts.invitationTitle, [
+    `<p>${withValues(texts.invitationText, {
+      person: invitation.invitedBy,
+      role: texts.roles[invitation.role],
+      workspace: invitation.title,
+    })}</p>`,
+    `<small>${withEmail(texts.signedInAs, invitation.account.email)}</small>`,
+    `<form action="${invitation.action}" method="post">`,
+    csrfField(invitation.csrfToken),
+    `<button class="button" type="submit">${texts.invitationAccept}</button>`,
+    "</form>",
+  ]);
+}
+
 /** The workspaces of the account, and the form of a new one. */
 export function accountHomePageHtml(
   home: AccountHome,
@@ -307,7 +394,8 @@ export function accountProblemPageHtml(
   const query = new URLSearchParams({prompt: selectAccountPrompt, returnTo});
   return accountPage(texts, title, [
     `<small>${withEmail(text, email)}</small>`,
-    problem === "no_access" || problem === "other_login" || problem === "unverified"
+    problem === "no_access" || problem === "other_login" || problem === "unverified" ||
+        problem === "invitation_other_email"
       ? `<a class="button" href="/auth/login?${escapeHtml(query.toString())}">${texts.otherAccount}</a> `
       : "",
     problem === "other_login" || problem === "unverified"
@@ -362,5 +450,16 @@ function csrfField(token: string): string {
 }
 
 function withEmail(text: string, email: string): string {
-  return text.replace("{email}", () => `<strong>${escapeHtml(email)}</strong>`);
+  return withValues(text, {email});
+}
+
+/** Put each value in its place. A value never becomes a place or markup. */
+function withValues(
+  text: string,
+  values: Readonly<Record<string, string>>,
+): string {
+  return text.replaceAll(/\{(\w+)\}/gu, (place, name: string) => {
+    const value = values[name];
+    return value === undefined ? place : `<strong>${escapeHtml(value)}</strong>`;
+  });
 }

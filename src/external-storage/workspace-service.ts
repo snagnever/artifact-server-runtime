@@ -12,7 +12,7 @@ import {
   workspaceOrigin,
   workspaceStatuses,
 } from "../core/workspace.js";
-import {createAccountApp} from "../http/create-account-app.js";
+import {createAccountApp, invitationPath} from "../http/create-account-app.js";
 import {createAccountIdentityProvider} from
   "../identity/account-identity-provider.js";
 import type {RuntimeLifecycle, RuntimeLifecycleState} from
@@ -27,8 +27,11 @@ import {
   PostgresDatabase,
   type PostgresAuthentication,
 } from "../storage/postgres-database.js";
+import {PostgresInvitationRepository} from
+  "../storage/postgres-invitation-repository.js";
 import {PostgresWorkspaceCatalog} from "../storage/postgres-workspace-catalog.js";
 import {AccountService} from "./account-service.js";
+import {WorkspaceInvitations} from "./workspace-invitations.js";
 import {
   createInstallationRuntime,
   type ExternalStorageRuntime,
@@ -134,10 +137,13 @@ export async function createWorkspaceService(
     }
     return interactiveIdentityProvider;
   };
+  const clock = {now: () => new Date()};
+  const invitations = new PostgresInvitationRepository(database);
   const accounts = new AccountService({
     accounts: new PostgresAccountRepository(database),
     catalog,
-    clock: {now: () => new Date()},
+    clock,
+    invitations,
     // A provider that did not start runs again at the next login.
     loginProvider: () => {
       loginProvider ??= beforeDeadline(
@@ -201,6 +207,12 @@ export async function createWorkspaceService(
       // One loop of the service does this work for each workspace.
       stagingCleanupPolicy: {...cleanupPolicy, schedule: "external"},
       workspaceAccess: {
+        invitations: new WorkspaceInvitations({
+          clock,
+          installationId: workspace.installationId,
+          invitations,
+          invitationUrl: (secret) => `${accountOrigin}${invitationPath}?token=${secret}`,
+        }),
         list: async (sessionToken) => {
           const account = await accounts.accountInWorkspace(
             workspace.installationId,

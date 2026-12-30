@@ -2,7 +2,7 @@
 
 One process can serve many customers from one Postgres database and one object store. Each customer is a **workspace** with its own address, such as `acme.example.com`. A standalone installation does not need this page and does not change.
 
-A person has one **account** for all workspaces. An operator creates a workspace with a command, or each person creates one when the sign-up is open. Invitations by email do not exist yet.
+A person has one **account** for all workspaces. An operator creates a workspace with a command, or each person creates one when the sign-up is open.
 
 ## Prepare the addresses
 
@@ -67,6 +67,16 @@ Run `workspace grant-role` again after each `migrate apply`, because a new versi
 
 Each workspace keeps its own members and roles. A person without an active membership gets the same page as for an address that does not exist.
 
+## Invite people
+
+An admin or an owner opens **Settings > People > Invite person**, writes an email address, and selects the role Member or Admin. The service answers with a link and sends no email, so the admin sends the link to the person.
+
+- The link works once, for 7 days, and only for an account with this verified email address. A forwarded link gives no access.
+- The person signs in, or creates an account with the first login, and accepts with a button. The person then enters the workspace. This also works while the sign-up is closed.
+- The link is visible one time, because the service stores only a digest of its secret. A new invitation of the same address replaces the last one.
+- The list of people shows the invitations that wait, and an admin can cancel each one. A workspace has a maximum of 100.
+- An invitation ends when the person who sent it loses the role Admin or Owner, or the access.
+
 ## Manage the workspaces
 
 These commands work with each of the two roles.
@@ -78,7 +88,7 @@ artifactserver workspace remove acme
 artifactserver workspace restore acme
 ```
 
-A name has 3 to 40 lowercase letters, digits, and hyphens. The service keeps names such as `www`, `app`, and `api`. The title is the name that people read. The person with the address of the owner becomes the first owner at the first login. This person adds the other members in **Settings**.
+A name has 3 to 40 lowercase letters, digits, and hyphens. The service keeps names such as `www`, `app`, and `api`. The title is the name that people read. The person with the address of the owner becomes the first owner at the first login. This person invites the other members in **Settings**.
 
 `remove` closes the address and the pages of the workspace. It deletes no data, and `restore` opens them again. A running process can use the previous state for 10 seconds. The same limit applies to a new workspace when a person opened its address a moment before the creation.
 

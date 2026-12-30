@@ -601,6 +601,7 @@ const admitMemberSchema = z.object({
   email: z.email().max(320),
   role: admittedRoleSchema.default(membershipRoles.member),
 });
+const inviteSchema = admitMemberSchema.pick({email: true, role: true});
 const principalCapabilitySchema = z.enum([
   principalCapabilities.connectAgents,
   principalCapabilities.createArtifact,
@@ -1494,6 +1495,27 @@ export function createHttpApp(
       }
       context.header("Cache-Control", "private, no-store");
       return context.json(await workspaceAccess.list(sessionToken));
+    });
+
+    const {invitations} = workspaceAccess;
+    app.get("/api/v1/invitations", async (context) => {
+      context.header("Cache-Control", "private, no-store");
+      return context.json({
+        invitations: await invitations.list(context.get("principal")),
+      });
+    });
+    app.post("/api/v1/invitations", boundedJsonBody, async (context) => {
+      const {email, role} = inviteSchema.parse(await context.req.json());
+      const issued = await invitations.create(context.get("principal"), {email, role});
+      context.header("Cache-Control", "private, no-store");
+      return context.json(issued, 201);
+    });
+    app.post("/api/v1/invitations/:invitationId/cancel", async (context) => {
+      await invitations.cancel(
+        context.get("principal"),
+        context.req.param("invitationId"),
+      );
+      return context.body(null, 204);
     });
   }
 

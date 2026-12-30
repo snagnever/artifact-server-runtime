@@ -320,6 +320,28 @@ body:has(.as-settings) [data-slot="dialog-content"][data-open] {
   outline-offset: 2px;
 }
 
+.as-invitations {
+  border-block: 1px solid var(--as-border);
+  font-size: 0.875rem;
+}
+
+.as-invitations li {
+  align-items: center;
+  display: flex;
+  gap: 0.75rem;
+  justify-content: space-between;
+  padding: 0.75rem 0.5rem;
+}
+
+.as-invitations li + li {
+  border-top: 1px solid var(--as-border);
+}
+
+.as-invitations li > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .as-member-notice {
   color: var(--as-settings-accent);
   margin-top: 0.375rem;

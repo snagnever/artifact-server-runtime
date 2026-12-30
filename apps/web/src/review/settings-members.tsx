@@ -8,6 +8,7 @@ import {NativeSelect, NativeSelectOption} from "@/components/ui/native-select";
 import {formatNumber, plural, t} from "@/language/language";
 import {Text} from "@/language/text";
 import {formatTimestamp} from "@/lib/presentation";
+import {InvitationList, InviteDialog, useInvitations} from "./settings-invitations.tsx";
 import {MemberDialog, type MemberAction, memberRoleLabels} from "./settings-member-dialog.tsx";
 
 type Roster = Awaited<ReturnType<typeof api.members>>;
@@ -55,7 +56,13 @@ function selectableRoles(
 }
 
 /** Render admission controls only after the server identifies who manages membership. */
-export function MembersScreen({viewerId}: {viewerId: string}) {
+export function MembersScreen({invites, viewerId}: {
+  /** If a new person gets an invitation in place of an admission. */
+  readonly invites: boolean;
+  readonly viewerId: string;
+}) {
+  const {add: addInvitation, ...waiting} = useInvitations(invites);
+  const [inviteOrigin, setInviteOrigin] = useState<HTMLElement | null>(null);
   const [roster, setRoster] = useState<Roster | null>(null);
   const [error, setError] = useState<Error | null>(null);
   const [filter, setFilter] = useState("");
@@ -100,8 +107,13 @@ export function MembersScreen({viewerId}: {viewerId: string}) {
     <div className="flex flex-col gap-6">
       <PageHeader
         actions={roster === null || groupsDecide ? undefined : (
-          <Button onClick={(event) => open({kind: "admit"}, event.currentTarget)} type="button">
-            {t("Admit member")}
+          <Button
+            onClick={({currentTarget}) => invites
+              ? setInviteOrigin(currentTarget)
+              : open({kind: "admit"}, currentTarget)}
+            type="button"
+          >
+            {invites ? t("Invite person") : t("Admit member")}
           </Button>
         )}
         description={groupsDecide
@@ -171,6 +183,14 @@ export function MembersScreen({viewerId}: {viewerId: string}) {
             </div>
           )}
         </>
+      )}
+      {invites ? <InvitationList {...waiting} /> : null}
+      {inviteOrigin === null ? null : (
+        <InviteDialog
+          onClose={() => setInviteOrigin(null)}
+          onInvited={addInvitation}
+          origin={inviteOrigin}
+        />
       )}
       {dialog === null ? null : (
         <MemberDialog

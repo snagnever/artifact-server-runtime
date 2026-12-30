@@ -25,6 +25,7 @@ import {
 import {postgresPageReportTableStatement} from "./page-report-schema.js";
 import {
   installationPolicy,
+  invitationFunctionStatements,
   serviceFunctionStatements,
 } from "./postgres-row-security.js";
 import {postgresPageQuestionTableStatements} from
@@ -1376,6 +1377,31 @@ const addRowSecurity = Effect.gen(function*() {
   }
 });
 
+/** The addresses that an admin of a workspace invited. */
+const addWorkspaceInvitations = Effect.gen(function*() {
+  const sql = yield* SqlClient;
+  for (const statement of [
+    `CREATE TABLE workspace_invitations (
+      installation_id TEXT NOT NULL REFERENCES workspaces(installation_id),
+      id TEXT NOT NULL,
+      email TEXT NOT NULL,
+      role TEXT NOT NULL CHECK (role IN ('administrator', 'member')),
+      secret_digest TEXT NOT NULL UNIQUE,
+      invited_by TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      PRIMARY KEY (installation_id, id),
+      UNIQUE (installation_id, email),
+      FOREIGN KEY (installation_id, invited_by)
+        REFERENCES installation_members(installation_id, id)
+    )`,
+    ...installationPolicy("workspace_invitations"),
+    ...invitationFunctionStatements,
+  ]) {
+    yield* sql.unsafe(statement);
+  }
+});
+
 const migrationLoader = Migrator.fromRecord({
   "0001_initial_shared_schema": initialSchema,
   "0002_project_scoped_artifacts": addProjectScope,
@@ -1422,10 +1448,11 @@ const migrationLoader = Migrator.fromRecord({
   "0043_account_session_links": addAccountSessionLinks,
   "0044_comment_mentions": addCommentMentions,
   "0045_row_security": addRowSecurity,
+  "0046_workspace_invitations": addWorkspaceInvitations,
 });
 
 /** Schema revision required by this Artifact Server build. */
-export const requiredPostgresSchemaVersion = 45;
+export const requiredPostgresSchemaVersion = 46;
 
 /** Migration compatibility observed without changing Postgres. */
 export interface PostgresMigrationStatus {
@@ -1615,6 +1642,9 @@ export const readPostgresMigrationStatus = Effect.gen(function*() {
   }, {
     migration_id: 45,
     name: "row_security",
+  }, {
+    migration_id: 46,
+    name: "workspace_invitations",
   }] as const;
   const observedRequiredHistory = rows.filter(
     (row) => row.migration_id <= requiredPostgresSchemaVersion,
