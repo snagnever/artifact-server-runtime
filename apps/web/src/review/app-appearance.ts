@@ -4,9 +4,9 @@ import {z} from "zod";
 import {api} from "@/api/client";
 import {type AppearanceSettings, appearanceSchema} from "@/api/appearance";
 
-import {originalAppTheme} from "../../../../src/core/app-theme.js";
+import {baseAppTheme} from "../../../../src/core/app-theme.js";
 import {type ThemeMode, themeModes} from "../../../../src/core/app-theme-colors.js";
-import {type Appearance, originalAppearance} from "../../../../src/core/appearance.js";
+import {type Appearance, builtInAppearance} from "../../../../src/core/appearance.js";
 import {brandColors, type BrandColors} from "../../../../src/core/brand-color.js";
 import {reviewIsDark, subscribeToReviewTheme} from "./review-theme.ts";
 
@@ -112,9 +112,9 @@ export function previewAppearance(look: Appearance | null): void {
 
 function applyAppearance(): void {
   const mode: ThemeMode = reviewIsDark() ? "dark" : "light";
-  const {color, theme} = preview ?? current?.appearance ?? originalAppearance;
+  const {color, theme} = preview ?? current?.appearance ?? builtInAppearance;
   const root = document.documentElement;
-  if (theme === originalAppTheme) delete root.dataset["appTheme"];
+  if (theme === baseAppTheme) delete root.dataset["appTheme"];
   else root.dataset["appTheme"] = theme;
   const brand = color === null ? null : brandColors(color, theme, mode);
   for (const {color: name, style} of brandStyles) {
@@ -166,13 +166,13 @@ function readStored(text: string | null): Stored | null {
   }
 }
 
-/** The original look needs no copy. */
+/** The look of a server without a choice needs no copy. */
 function writeStorage(stored: Stored): void {
   const {color, logos, theme} = stored.appearance;
-  const isOriginal = theme === originalAppTheme && color === null &&
+  const isBuiltIn = theme === builtInAppearance.theme && color === null &&
     logos.dark === null && logos.light === null;
   try {
-    if (isOriginal) window.localStorage.removeItem(storageKey);
+    if (isBuiltIn) window.localStorage.removeItem(storageKey);
     else window.localStorage.setItem(storageKey, JSON.stringify(stored));
   } catch {
     // The look stays in this tab when browser storage is unavailable.
