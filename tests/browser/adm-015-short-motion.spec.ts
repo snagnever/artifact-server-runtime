@@ -3,6 +3,7 @@ import {z} from "zod";
 
 import {currentReviewLink} from "../support/publishing.js";
 import {libraryOf, openAdvanced, openHeaderMenu, startBrowserFixture, stopBrowserFixture} from "./browser-fixture.js";
+import {createThreadOverApi} from "./comment-api.js";
 import {htmlFile, publishFiles} from "./review-files-fixture.js";
 
 const motionSchema = z.array(z.object({
@@ -121,10 +122,13 @@ test("ADM-015-B: what appears in Review moves for a short time without a new siz
     }
 
     // Under 1,180 pixels the comments cover no frame, and no empty area shows beside the page.
+    await createThreadOverApi(fixture, {
+      artifactId: guide.artifact.id, body: "Add a map.", idempotencyKey: crypto.randomUUID(), versionId: guide.version.id,
+    });
     await page.setViewportSize({height: 900, width: 1160});
     await page.goto(currentReviewLink(guide));
     await expect(page.locator(".as-artifact-frame")).toHaveAttribute("data-opened", "true");
-    const comments = page.getByRole("button", {name: "Comments 0 open"});
+    const comments = page.getByRole("button", {name: "Comments 1 open"});
     await comments.click();
     const opening = await slideComments(page, "[aria-label='Open the comments panel']");
     expect(opening.filter(({page: right, panel}) => right < panel)).toEqual([]);

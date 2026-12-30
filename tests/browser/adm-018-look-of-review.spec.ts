@@ -57,7 +57,7 @@ test.describe("The look of Review", () => {
     await expect(rowOf(page, "Harbor plan")).toHaveAccessibleName(/^Harbor plan · Project ·/u);
     await expect(rowOf(page, "Harbor plan").locator("[data-access]")).toHaveCount(0);
     await expect(headerOf(page).locator("[data-access=account_required]")).toBeVisible();
-    await expect(headerOf(page).getByRole("img", {name: "Project"})).toBeVisible();
+    await expect(headerOf(page).getByRole("button", {name: "Who can open it: Project"})).toBeVisible();
     await expect(headerOf(page)).not.toContainText("Version");
 
     await catalogOf(page).getByRole("button", {name: /^Filter artifacts/u}).click();

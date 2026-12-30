@@ -3534,6 +3534,20 @@ requirements:
     depends_on: [ADM-019, ADM-021, CMT-005, DRF-001]
     evidence: []
 
+  - id: ADM-023
+    kind: behavior
+    behavior: The bar and the header change the name of the open artifact and lead from the icon of its level to the choice of who can open it, and the bar shows the number of comments only when a comment is open.
+    owner: web-application
+    source: {file: single-application-administration-spec.md, anchor: the-name-and-the-access-in-the-bar}
+    acceptance:
+      behavior: {id: ADM-023-B, description: "Select the icon of the level, observe Share beside it with the focus on the choice, select another level, and observe the new icon in the bar and in the header; select the name, write another name, and observe it in the bar, the title of the tab, the list, and after a reload, with the same version; and add a comment to an artifact without comments and observe the number appear."}
+      failure: {id: ADM-023-F, description: "Escape and an empty field keep the old name; a name that is not saved stays in the field with the reason; the server refuses a name of spaces, a name of more than 200 characters, and a person who cannot change the artifact; a narrow bar keeps the icon and each control in one row; and a person changes the answer to a page in Details, because More has no permission item."}
+    deployments: *all
+    status: implementing
+    proof_gap: ADM-023-B and ADM-023-F pass against a local server with SQLite and in Chromium. Other browsers, durable evidence, and team-deployment runs remain unrecorded.
+    depends_on: [ADM-019, RTM-006, VIS-002]
+    evidence: []
+
   - id: DSP-001
     kind: behavior
     behavior: An agent registers itself with one upsert on its connection key within its own principal, listing derives whether it is connected from its claim polling, and a stale agent row is removed without touching dispatch history.

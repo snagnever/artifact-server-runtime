@@ -6,6 +6,7 @@ import {z} from "zod";
 import {defaultDocumentLimits} from "../../src/core/artifact-data.js";
 import {TestClock} from "../support/artifact-data.js";
 import {
+  chooseInMore,
   startBrowserFixture,
   stopBrowserFixture,
   type BrowserFixture,
@@ -344,7 +345,7 @@ test.describe("Page data in Review", () => {
     await expect(vote).toHaveText("Your vote: pizza");
   });
 
-  test("RTM-006: the person can change the answer in full screen", async () => {
+  test("RTM-006 ADM-023-F: the person changes the answer from full screen in Details, and More has no permission", async () => {
     const {page} = fixture;
     await pages.signIn("Ada Voter", "ada@example.test");
     const published = await pages.publish([poll]);
@@ -354,43 +355,31 @@ test.describe("Page data in Review", () => {
     await page.goto(url.href);
     const vote = preview.locator("#vote");
     const request = page.getByRole("region", {name: "Data request"});
-    const more = page.getByRole("button", {name: "More"});
-    const permission = page.getByRole("button", {name: "Page permission"});
+    const details = page.getByRole("complementary", {name: "Artifact inspector"});
 
-    await expect(request).toBeVisible();
-    await more.click();
-    await expect(page.getByRole("button", {name: "Hide this bar"})).toBeVisible();
-    await expect(permission).toHaveCount(0);
-    await page.keyboard.press("Escape");
+    await request.getByRole("button", {name: "See details"}).click();
+    await expect(request).toContainText("You can change this answer later in Details.");
     await request.getByRole("button", {name: "Don’t allow"}).click();
     await expect(vote).toHaveText("Error: consent_required");
     await expect(request).toHaveCount(0);
 
-    // Closing the question keeps the answer and returns the focus.
-    await more.click();
-    await permission.click();
-    await expect(request).toContainText("You did not allow what this page asks for.");
-    await expect(request.getByRole("heading")).toBeFocused();
-    await request.getByRole("button", {name: "Close"}).click();
-    await expect(request).toHaveCount(0);
-    await expect(more).toBeFocused();
-    await preview.getByRole("button", {name: "Vote for pizza"}).click();
-    await expect(vote).toHaveText("Error: consent_required");
+    await page.getByRole("button", {name: "More"}).click();
+    await expect(page.getByRole("button", {name: "Hide this bar"})).toBeVisible();
+    await expect(page.getByRole("button", {name: "Page permission"})).toHaveCount(0);
+    await page.keyboard.press("Escape");
 
-    await more.click();
-    await permission.click();
-    await request.getByRole("button", {exact: true, name: "Allow"}).click();
-    await expect(request).toHaveCount(0);
+    // A person who is not the owner also has the answer in Details.
+    await chooseInMore(page, "Details");
+    await expect(details).toContainText("You did not allow what this page asks for.");
+    await details.getByRole("button", {name: "See and change"}).click();
+    await details.getByRole("button", {exact: true, name: "Allow"}).click();
+    await expect(details).toContainText("You allowed what this page asks for.");
     await preview.getByRole("button", {name: "Vote for pizza"}).click();
     await expect(vote).toHaveText("Your vote: pizza");
-    expect(new URL(page.url()).searchParams.get("view")).toBe("focus");
 
     // The person can also take the permission back.
-    await more.click();
-    await permission.click();
-    await expect(request).toContainText("You allowed what this page asks for.");
-    await request.getByRole("button", {name: "Don’t allow"}).click();
-    await expect(request).toHaveCount(0);
+    await details.getByRole("button", {name: "Don’t allow"}).click();
+    await expect(details).toContainText("You did not allow what this page asks for.");
     await preview.getByRole("button", {name: "Vote for pizza"}).click();
     await expect(vote).toHaveText("Error: consent_required");
   });

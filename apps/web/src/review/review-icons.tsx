@@ -1,8 +1,12 @@
 import {GlobeIcon, LockIcon, UsersIcon} from "lucide-react";
+import type {RefObject} from "react";
 
 import type {AccessSetting} from "@/api/client";
 import {Icon, type IconDrawing} from "@/components/icon";
+import {t} from "@/language/language";
 import {accessSettingLabel} from "@/lib/presentation";
+
+import {ReviewHint} from "./review-hint.tsx";
 
 /** An arrow that leaves an open tile. The arrow moves when the pointer is on its button. */
 export function ShareIcon() {
@@ -62,5 +66,34 @@ export function AccessMark({access, owned}: {readonly access: AccessSetting; rea
     <span aria-label={label} className="as-access-mark" role="img" title={label}>
       <AccessIcon access={access} />
     </span>
+  );
+}
+
+/** The same drawing as a button that opens the choice of who can open the artifact. */
+export function AccessButton({access, anchor, canChange, disabled, onOpen, owned}: {
+  readonly access: AccessSetting;
+  /** Share opens beside this button. */
+  readonly anchor: RefObject<HTMLButtonElement | null>;
+  readonly canChange: boolean;
+  readonly disabled: boolean;
+  readonly onOpen: () => void;
+  readonly owned: boolean;
+}) {
+  const setting = {access: accessSettingLabel(access, owned)};
+  const label = t("Who can open it: {access}", setting);
+  return (
+    <ReviewHint hint={canChange ? t("Who can open it: {access}. Select to change it.", setting) : label}>
+      <button
+        aria-haspopup="dialog"
+        aria-label={label}
+        className="as-access-button"
+        disabled={disabled}
+        onClick={onOpen}
+        ref={anchor}
+        type="button"
+      >
+        <AccessIcon access={access} />
+      </button>
+    </ReviewHint>
   );
 }

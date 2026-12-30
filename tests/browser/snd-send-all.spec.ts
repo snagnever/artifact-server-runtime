@@ -140,7 +140,7 @@ test.describe("Review send-all", () => {
       const bar = page.getByRole("toolbar", {name: "Artifact viewer controls"});
       const allComments = bar.getByRole("button", {name: "Comments 101 open"});
       await expect(allComments).toContainText("99+");
-      await expect(bar.getByRole("button")).toHaveCount(4);
+      await expect(bar.getByRole("button")).toHaveCount(5);
       // One row. The bar moves while it enters, so its box can have a fraction.
       await expect(bar).toHaveCSS("height", "52px");
       await Promise.all((await bar.getByRole("button").all()).map(async (button) => {
