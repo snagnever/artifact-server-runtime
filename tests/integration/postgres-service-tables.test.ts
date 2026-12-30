@@ -113,7 +113,7 @@ test("WSP-008-B: an upgraded installation on Postgres loses the empty tables of 
   expect(await readMembers(storage)).toEqual(member);
 });
 
-test("WSP-008-B: the migration changes nothing in a database of the hosted service", async () => {
+test("the migration of an installation changes nothing in a database of the hosted service", async () => {
   const storage = await openStorage();
   await storage.execute(`DO $do$ BEGIN ${earlierSchema}
     INSERT INTO accounts VALUES ('acc_one', 'one@example.test');
