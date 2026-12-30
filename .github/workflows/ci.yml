@@ -136,12 +136,24 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      # The runner image has the system libraries of Chromium. Do not add
+      # --with-deps: it downloads fonts with apt, and a slow mirror took 8 minutes.
       - name: Install Chromium
-        run: pnpm exec playwright install --with-deps chromium
+        run: pnpm exec playwright install chromium
       - name: Build application
         run: pnpm build
       - name: Run browser tests
-        run: pnpm exec playwright test --shard=${{ matrix.shard }}/5
+        # Each shard takes every fifth file. The --shard option of Playwright
+        # takes adjacent files, and the slow page-* files were all in one shard.
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          git ls-files tests/browser \
+            | grep -E '\.(spec|test)\.[cm]?[jt]sx?$' \
+            | awk -v shard="$SHARD" 'NR % 5 == shard % 5' \
+            > "$RUNNER_TEMP/browser-tests.txt"
+          test -s "$RUNNER_TEMP/browser-tests.txt"
+          xargs pnpm exec playwright test < "$RUNNER_TEMP/browser-tests.txt"
       - name: Upload browser diagnostics
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -221,7 +233,7 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
       - name: Install Chromium
-        run: pnpm exec playwright install --with-deps chromium
+        run: pnpm exec playwright install chromium
       - name: Enable the containerd image store
         run: |
           artifactserver_daemon_config=$(mktemp)
