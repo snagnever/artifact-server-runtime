@@ -19,6 +19,7 @@ import {type Workspace, workspaceOrigin, workspaceStatuses} from
 import {serveHttp} from "../../src/external-storage/serve-http.js";
 import {startExternalStorageServer} from
   "../../src/external-storage/start-external-storage-server.js";
+import {PublicPageControl} from "../../src/external-storage/public-page-control.js";
 import {
   createWorkspaceService,
   type WorkspaceService,
@@ -76,7 +77,7 @@ const uploadSchema = z.object({
   uploadId: z.string(),
 }).loose();
 const publicationSchema = z.object({
-  artifact: z.object({id: z.string(), name: z.string()}).loose(),
+  artifact: z.object({id: z.string(), name: z.string(), projectId: z.string()}).loose(),
   links: z.object({artifact: z.url(), version: z.url()}).loose(),
   version: z.object({contentToken: z.string(), id: z.string()}).loose(),
 }).loose();
@@ -107,6 +108,17 @@ const issuedInvitationSchema = z.object({
   invitation: invitationSchema,
   url: z.url(),
 }).strict();
+const reportSchema = z.object({
+  artifactId: z.string(),
+  artifactName: z.string(),
+  createdAt: z.string(),
+  currentVersionId: z.string(),
+  details: z.string(),
+  id: z.string(),
+  projectId: z.string(),
+  reason: z.string(),
+}).strict();
+const publicPageSchema = z.object({pageUrl: z.url(), reportUrl: z.url()}).loose();
 type IssuedInvitation = z.infer<typeof issuedInvitationSchema>;
 const openedContentSchema = z.object({bootstrapUrl: z.url()}).loose();
 
@@ -180,6 +192,7 @@ describe.sequential("the workspace service", () => {
     vi.restoreAllMocks();
     await Promise.all(closers.splice(0).map((close) => close()));
     await storage.execute(`DO $$ BEGIN
+      DELETE FROM public_link_reports;
       DELETE FROM workspace_entry_codes;
       DELETE FROM workspace_invitations;
       DELETE FROM workspaces;
@@ -1122,7 +1135,7 @@ describe.sequential("the workspace service", () => {
       "ALTER TABLE application_sessions DROP COLUMN account_session_digest",
     );
     await installation.execute(
-      "DROP TABLE workspace_invitations, workspace_entry_codes, account_sessions, account_login_attempts, account_logins, workspaces, accounts",
+      "DROP TABLE public_link_reports, public_link_blocks, workspace_invitations, workspace_entry_codes, account_sessions, account_login_attempts, account_logins, workspaces, accounts",
     );
     await installation.execute("DROP TABLE comment_mentions");
     await installation.execute(
@@ -1201,6 +1214,211 @@ describe.sequential("the workspace service", () => {
       hostname: "127.0.0.1",
       port: "8787",
     }))).rejects.toMatchObject({field: "ARTIFACT_SERVER_WORKSPACES_ORIGIN"});
+  });
+
+  test("WSP-009-B: a visitor without an account reports a public page, and an admin of its workspace blocks the link", async () => {
+    const {catalog, port} = await startService();
+    const [first, second] = await openTwo(catalog, port);
+    const published = await publish(port, first, "False <login>", "public_link");
+    const other = await publish(port, second, "Other page", "public_link");
+
+    // The public link opens in the viewer, which has the address of the form.
+    const visitor = new WorkspaceBrowser(port, "pt-BR");
+    const viewer = await visitor.open(`${published.links.artifact}?path=index.html`);
+    expect(viewer.url)
+      .toBe(`${first.origin}/view/${published.artifact.id}?path=index.html`);
+    const seen = publicPageSchema.parse(await (await send(
+      port,
+      `${first.origin}/api/v1/public/artifacts/${published.artifact.id}?path=index.html`,
+    )).json());
+    expect(new URL(seen.pageUrl).pathname).toBe("/index.html");
+    const form = await visitor.open(seen.reportUrl);
+    expect(form.url.startsWith(`${accountOrigin}/report?page=`)).toBe(true);
+    expect(form.text).toContain("Denunciar uma página");
+    expect(form.text).toContain(`value="${published.links.artifact}"`);
+    expect(form.text).not.toContain("<script");
+    expect(form.response.headers.getSetCookie()).toEqual([]);
+
+    const details = "It asks for\r\nthe password of a bank.";
+    const sent = await sendReport(visitor, published.links.artifact, {
+      details, email: "Visitor@Example.test",
+    });
+    expect(sent.response.status).toBe(200);
+    expect(sent.text).toContain("Recebemos sua denúncia");
+    // The address of the content host also names the page.
+    expect((await sendReport(visitor, other.links.version)).response.status).toBe(200);
+
+    const [stored, ...rest] = await readReports(port, first);
+    expect(rest).toEqual([]);
+    expect(stored).toMatchObject({
+      artifactId: published.artifact.id,
+      artifactName: "False <login>",
+      currentVersionId: published.version.id,
+      details: "It asks for\nthe password of a bank.",
+      reason: "deception",
+    });
+    expect((await readReports(port, second)).map(({artifactId}) => artifactId))
+      .toEqual([other.artifact.id]);
+
+    // The operator sees each workspace, and the email of the visitor.
+    const control = await openPageControl();
+    const reports = await control.listReports();
+    expect(reports.map(({dismissedAt, page: address, reporterEmail, workspace}) =>
+      ({address, dismissedAt, reporterEmail, workspace}))
+      .toSorted((one, two) => one.workspace.localeCompare(two.workspace))).toEqual([
+      {
+        address: published.links.artifact,
+        dismissedAt: null,
+        reporterEmail: "visitor@example.test",
+        workspace: "first",
+      },
+      {
+        address: other.links.artifact,
+        dismissedAt: null,
+        reporterEmail: null,
+        workspace: "second",
+      },
+    ]);
+
+    // The admin closes the first page, and its report leaves the list.
+    expect(await closePublicLink(port, first, published)).toBe(200);
+    expect(await publicStatuses(port, published)).toEqual([404, 401]);
+    expect(await readReports(port, first)).toEqual([]);
+    // The other admin keeps the page. The operator still sees the report.
+    const [kept] = await readReports(port, second);
+    expect(await dismissReport(port, second, kept?.id ?? "")).toBe(204);
+    expect(await readReports(port, second)).toEqual([]);
+    expect(await control.listReports()).toMatchObject([
+      {dismissedAt: expect.any(String), workspace: "second"},
+    ]);
+    expect(await publicStatuses(port, other)).toEqual([200, 200]);
+  });
+
+  test("WSP-009-F: a report tells nothing about a private page, has limits, and belongs to one workspace", async () => {
+    const {catalog, port} = await startService();
+    const [first, second] = await openTwo(catalog, port);
+    const published = await publish(port, first, "Public page", "public_link");
+    const secret = await publish(port, first, "Secret page", "account_required");
+    const visitor = new WorkspaceBrowser(port);
+
+    // A private page and a page that does not exist have one answer.
+    const unknownId = `art_${randomUUID()}`;
+    const answers = await Promise.all([
+      secret.links.artifact,
+      secret.links.version,
+      `${first.origin}/artifacts/${unknownId}`,
+      `${second.origin}/artifacts/${published.artifact.id}`,
+      `https://unknown.example.com/artifacts/${published.artifact.id}`,
+      "https://attacker.example.org/",
+      "javascript:alert(1)",
+      '"><script>alert(1)</script>',
+    ].map(async (address) => {
+      const answer = await sendReport(visitor, address);
+      expect(answer.text).not.toContain("<script");
+      const escaped = address.replaceAll('"', "&quot;").replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;");
+      return [answer.response.status, answer.text.replace(escaped, "")];
+    }));
+    expect(new Set(answers.map((answer) => JSON.stringify(answer))).size).toBe(1);
+    expect(answers[0]?.[0]).toBe(422);
+    expect(answers[0]?.[1]).toContain('data-problem="page"');
+    expect(answers[0]?.[1]).not.toContain("Secret page");
+
+    // A wrong form is not stored, and another site cannot send it.
+    const address = published.links.artifact;
+    expect((await sendReport(visitor, address, {details: "  "})).text)
+      .toContain('data-problem="details"');
+    expect((await sendReport(visitor, address, {details: "a".repeat(2_001)})).text)
+      .toContain('data-problem="details"');
+    expect((await sendReport(visitor, address, {email: "nobody"})).text)
+      .toContain('data-problem="email"');
+    expect((await sendReport(visitor, address, {reason: "unknown"})).response.status).toBe(403);
+    expect((await sendReport(visitor, address, {}, first.origin)).response.status).toBe(403);
+    expect((await sendReport(visitor, address, {details: "a".repeat(40_000)})).response.status)
+      .toBe(413);
+    expect(await countReports()).toBe(0);
+    // The longest details with the longest characters are correct.
+    expect((await sendReport(visitor, address, {details: "\u20ac".repeat(2_000)})).response.status)
+      .toBe(200);
+
+    // One page keeps 20 open reports. The visitor does not see the limit.
+    const statuses = await Promise.all(Array.from({length: 24}, async () =>
+      (await sendReport(visitor, address)).response.status));
+    expect(new Set(statuses)).toEqual(new Set([200]));
+    expect(await countReports()).toBe(20);
+
+    // Only an admin of this workspace with a login reads and dismisses.
+    const [stored] = await readReports(port, first);
+    expect(await dismissReport(port, second, stored?.id ?? "")).toBe(404);
+    signInAs("olivia");
+    await admit(port, first, "olivia@example.test");
+    const olivia = new WorkspaceBrowser(port);
+    await olivia.open(`${first.origin}/auth/login`);
+    const member = {
+      origin: first.origin,
+      session: readSession(olivia.cookies(first.origin)),
+    };
+    expect(await dismissReport(port, member, stored?.id ?? "")).toBe(403);
+    for (const headers of [
+      {Cookie: member.session.cookies},
+      {Authorization: `Bearer ${first.apiKey}`},
+    ]) {
+      // eslint-disable-next-line no-await-in-loop -- Each credential is one attempt.
+      const refused = await send(port, `${first.origin}/api/v1/public-link-reports`, {headers});
+      expect(refused.status).toBe(403);
+    }
+    expect(await readReports(port, first)).toHaveLength(20);
+  });
+
+  test("AUTH-046: the operator blocks a page of any workspace, and an admin of the workspace cannot end the block", async () => {
+    const {catalog, port} = await startService();
+    const [first, second] = await openTwo(catalog, port);
+    const published = await publish(port, first, "False login", "public_link");
+    const kept = await publish(port, second, "Good page", "public_link");
+    const control = await openPageControl();
+
+    expect(await control.block(published.links.version)).toEqual({
+      artifactId: published.artifact.id,
+      blocked: true,
+      workspace: "first",
+    });
+    expect(await publicStatuses(port, published)).toEqual([404, 401]);
+    expect(await publicStatuses(port, kept)).toEqual([200, 200]);
+
+    const body = JSON.stringify({
+      artifactId: published.artifact.id,
+      projectId: published.artifact.projectId,
+    });
+    const headers = {...mutationHeaders(first), "Idempotency-Key": randomUUID()};
+    const ended = await send(
+      port,
+      `${first.origin}/api/v1/administration/public-links/unblock`,
+      {body, headers, method: "POST"},
+    );
+    expect(ended.status).toBe(403);
+    const access = `${first.origin}/api/v1/artifacts/${published.artifact.id}/access?projectId=${published.artifact.projectId}`;
+    const open = () => send(port, access, {
+      body: JSON.stringify({
+        accessSetting: "public_link",
+        expectedCurrentVersionId: published.version.id,
+      }),
+      headers: {...headers, "Idempotency-Key": randomUUID()},
+      method: "PATCH",
+    });
+    const refused = await open();
+    expect(refused.status).toBe(403);
+    expect(failureSchema.parse(await refused.json()).error).toMatchObject({
+      code: "PUBLIC_LINK_BLOCKED",
+      message: "The operator of the service blocked the public link of this artifact.",
+    });
+
+    expect(await control.unblock(published.links.artifact)).toMatchObject({blocked: false});
+    expect((await open()).status).toBe(200);
+    expect(await publicStatuses(port, published)).toEqual([200, 200]);
+    await expect(control.unblock(published.links.artifact)).rejects
+      .toThrow("The operator did not block this page.");
+    await expect(control.block("https://first.example.com/artifacts/art_unknown")).rejects
+      .toThrow("No active workspace has the page");
   });
 
   /** Make the next logins at the provider the logins of this person. */
@@ -1283,6 +1501,24 @@ describe.sequential("the workspace service", () => {
       `SELECT count(*)::int AS found FROM ${table} WHERE ${column} = '${value}'`,
     );
     return row?.["found"];
+  }
+
+  async function countReports() {
+    const [row] = await storage.rows(
+      "SELECT count(*)::int AS found FROM public_link_reports WHERE dismissed_at IS NULL",
+    );
+    return row?.["found"];
+  }
+
+  /** The commands of the operator, with the same database role as the service. */
+  async function openPageControl(): Promise<PublicPageControl> {
+    const database = await PostgresDatabase.open({
+      applicationName: "workspace-catalog-test",
+      maxConnections: 1,
+      url: Redacted.make(await limitedDatabaseUrl(storage.databaseUrl)),
+    }, "validate");
+    closers.push(() => database.close());
+    return new PublicPageControl({contentDomain, database, serviceOrigin});
   }
 
   async function countInstallations() {
@@ -1415,6 +1651,80 @@ async function cancelInvitation(
     headers: mutationHeaders(open),
     method: "POST",
   })).status;
+}
+
+/** Send the form of a report as a visitor without an account. */
+function sendReport(
+  visitor: WorkspaceBrowser,
+  address: string,
+  fields: Readonly<Record<string, string>> = {},
+  origin = accountOrigin,
+): Promise<OpenedPage> {
+  return visitor.submit(`${accountOrigin}/report`, {
+    details: "It asks for a password.",
+    email: "",
+    page: address,
+    reason: "deception",
+    ...fields,
+  }, origin);
+}
+
+/** Read the reports that an admin sees. The strict schema refuses the email. */
+async function readReports(port: number, open: InvitingSession) {
+  const response = await send(port, `${open.origin}/api/v1/public-link-reports`, {
+    headers: {Cookie: open.session.cookies},
+  });
+  return z.object({reports: z.array(reportSchema)}).strict()
+    .parse(await response.json()).reports;
+}
+
+async function dismissReport(
+  port: number,
+  open: InvitingSession,
+  id: string,
+): Promise<number> {
+  return (await send(port, `${open.origin}/api/v1/public-link-reports/${id}/dismiss`, {
+    headers: mutationHeaders(open),
+    method: "POST",
+  })).status;
+}
+
+/** Read a page without an account: for the viewer, and at the content host. */
+async function publicStatuses(
+  port: number,
+  {artifact, links}: z.infer<typeof publicationSchema>,
+): Promise<readonly number[]> {
+  const {origin} = new URL(links.artifact);
+  const answers = await Promise.all([
+    send(port, `${origin}/api/v1/public/artifacts/${artifact.id}`),
+    send(port, links.version),
+  ]);
+  return answers.map(({status}) => status);
+}
+
+/** Close and block the public link of one page as an admin. */
+async function closePublicLink(
+  port: number,
+  open: InvitingSession,
+  {artifact, version}: z.infer<typeof publicationSchema>,
+): Promise<number> {
+  return (await send(
+    port,
+    `${open.origin}/api/v1/administration/public-links/make-private`,
+    {
+      body: JSON.stringify({
+        block: true,
+        items: [{
+          artifactId: artifact.id,
+          expectedCurrentVersionId: version.id,
+          idempotencyKey: randomUUID(),
+          projectId: artifact.projectId,
+        }],
+      }),
+      headers: mutationHeaders(open),
+      method: "POST",
+    },
+  )).status;
 }
 
 /** What an answer says that is not the address or the time. */

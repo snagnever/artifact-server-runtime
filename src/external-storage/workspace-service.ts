@@ -13,7 +13,8 @@ import {
   workspaceOrigin,
   workspaceStatuses,
 } from "../core/workspace.js";
-import {createAccountApp, invitationPath} from "../http/create-account-app.js";
+import {createAccountApp, invitationPath, reportPath} from
+  "../http/create-account-app.js";
 import {createAccountIdentityProvider} from
   "../identity/account-identity-provider.js";
 import type {RuntimeLifecycle, RuntimeLifecycleState} from
@@ -30,8 +31,11 @@ import {
 } from "../storage/postgres-database.js";
 import {PostgresInvitationRepository} from
   "../storage/postgres-invitation-repository.js";
+import {PostgresPublicLinkReportRepository} from
+  "../storage/postgres-public-link-report-repository.js";
 import {PostgresWorkspaceCatalog} from "../storage/postgres-workspace-catalog.js";
 import {AccountService} from "./account-service.js";
+import {submitReport, WorkspaceReports} from "./public-link-reports.js";
 import {WorkspaceInvitations} from "./workspace-invitations.js";
 import {
   createInstallationRuntime,
@@ -142,6 +146,7 @@ export async function createWorkspaceService(
   };
   const clock = {now: () => new Date()};
   const invitations = new PostgresInvitationRepository(database);
+  const reports = new PostgresPublicLinkReportRepository(database);
   const accounts = new AccountService({
     accounts: new PostgresAccountRepository(database),
     catalog,
@@ -178,6 +183,8 @@ export async function createWorkspaceService(
       );
     },
     serviceOrigin: config.origin,
+    submitReport: (form) =>
+      submitReport({catalog, domains, reports}, clock.now(), form),
     signUp: config.signUp,
     unknownPath: unknownAddress,
     workspaceCreated: (name) => answers.forget(`name:${name}`),
@@ -219,6 +226,11 @@ export async function createWorkspaceService(
           invitations,
           invitationUrl: (secret) => `${accountOrigin}${invitationPath}?token=${secret}`,
         }),
+        reports: new WorkspaceReports(reports, workspace.installationId, clock),
+        reportUrl: (artifactId) =>
+          `${accountOrigin}${reportPath}?${new URLSearchParams({
+            page: `${applicationOrigin}/artifacts/${artifactId}`,
+          }).toString()}`,
         list: async (sessionToken) => {
           const account = await accounts.accountInWorkspace(
             workspace.installationId,

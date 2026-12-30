@@ -2,6 +2,7 @@ import type {ArtifactIcon} from "./artifact-icon.js";
 import type {ArtifactPicture} from "./drawn-icon.js";
 import type {PrincipalKind} from "./identity.js";
 import type {PageQuestionRepository} from "./page-questions.js";
+import type {PublicLinkBlockRepository} from "./public-link-block.js";
 import type {ProjectAccessRepository} from "./project-access.js";
 import type {PageEvent, PresenceEntry, StoredPageEvent} from "./page-presence.js";
 import type {StoredUploadedFile, UploadedFilePosition} from "./uploaded-files.js";
@@ -779,6 +780,7 @@ export interface ProjectRepository {
 }
 
 export interface ArtifactRepository {
+  readonly publicLinkBlocks: PublicLinkBlockRepository;
   assertPublicationSourceReady(
     source: PublicationSource,
     manifestDigest: string,

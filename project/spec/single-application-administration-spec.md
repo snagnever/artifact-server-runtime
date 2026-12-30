@@ -650,7 +650,7 @@ keeps the last look, and the next visit starts with it.
 | `GET` | `/api/v1/appearance/logos/:mode` | Everyone |
 | `PUT`, `DELETE` | `/api/v1/appearance/logos/:mode` | An administrator |
 
-[Decision 0069](decisions/0069-themes-brand-color-and-logo.md) records the reasons.
+[Decision 0070](decisions/0070-themes-brand-color-and-logo.md) records the reasons.
 
 ## Shared interaction contract
 

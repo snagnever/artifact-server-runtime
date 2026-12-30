@@ -1493,6 +1493,34 @@ requirements:
     depends_on: [AUTH-003, AUTH-004, AUTH-036, VIS-002]
     evidence: []
 
+  - id: AUTH-046
+    kind: security
+    behavior: An administrator can block the public link of an artifact, and nobody opens a public link for it until an administrator ends the block.
+    owner: authorization
+    source: {file: decisions/0069-control-of-public-links.md, anchor: block}
+    acceptance:
+      behavior: {id: AUTH-046-B, description: "Close a public link with a block, see it in the list of blocked links, end the block, and open the link again; a link that an administrator closes without a block opens again at once."}
+      failure: {id: AUTH-046-F, description: "The author, a key, an agent tool, and an administrator get a refusal for a blocked link; only an administrator lists and ends the blocks; a person who opens the link at the same time does not leave the page public; an administrator of a workspace cannot end a block of the operator."}
+    deployments: *all
+    status: implementing
+    proof_gap: AUTH-046-B and AUTH-046-F pass on the local runtime, the storage contract passes on SQLite, Cloudflare D1, and Postgres, and a local browser test covers the screen. Live deployments have no evidence.
+    depends_on: [AUTH-018]
+    evidence: []
+
+  - id: AUTH-047
+    kind: security
+    behavior: The public links of a deactivated owner do not work until the person is active again or the artifact gets another owner.
+    owner: authorization
+    source: {file: decisions/0069-control-of-public-links.md, anchor: suspension}
+    acceptance:
+      behavior: {id: AUTH-047-B, description: "Deactivate a person and verify that each public page of the person is offline while the members still read it and the pages of other people stay online; reactivate the person or transfer the artifact, and the page is online again."}
+      failure: {id: AUTH-047-F, description: "A deactivation by another replica also takes the pages offline, the viewer gets no page, and the answer to a member is private and not for a shared cache."}
+    deployments: *all
+    status: implementing
+    proof_gap: AUTH-047-B and AUTH-047-F pass on the local runtime. Live deployments have no evidence.
+    depends_on: [AUTH-003, AUTH-018]
+    evidence: []
+
   - id: AUTH-007
     kind: behavior
     behavior: Changing public content to account required stops new public origin requests, purges supported caches, and warns that downloaded or externally cached copies cannot be recalled.
@@ -2269,6 +2297,20 @@ requirements:
     status: implementing
     proof_gap: WSP-008-B passes on Postgres with the migration of the catalog. SQLite and D1 have no migration, and their existing tests start without new configuration. WSP-008-F passes on SQLite, on the Postgres configuration, and on the Cloudflare deployment input. Live deployments have no evidence.
     depends_on: [WSP-001, PRJ-004]
+    evidence: []
+
+  - id: WSP-009
+    kind: security
+    behavior: A visitor without an account reports a public page of the workspace service, and the admins of the workspace and the operator read the report.
+    owner: authorization
+    source: {file: workspace-spec.md, anchor: reports-of-public-pages}
+    acceptance:
+      behavior: {id: WSP-009-B, description: "Open a public link, follow the link of the viewer to the form, and send a report; the admin of that workspace reads it, closes the page, or dismisses the report, and the operator also sees the email of the visitor."}
+      failure: {id: WSP-009-F, description: "The form gives one answer for a private and an unknown page, another site cannot send it, a wrong form and a report above the limit are not stored, and a member, a key, or an admin of another workspace neither reads nor dismisses a report."}
+    deployments: *workspace_service
+    status: implementing
+    proof_gap: WSP-009-B and WSP-009-F pass against Postgres and S3-compatible storage. A browser test shows the screen and the viewer with fixed answers of the server. Live deployments have no evidence.
+    depends_on: [WSP-005, AUTH-046]
     evidence: []
 
   - id: SEC-001

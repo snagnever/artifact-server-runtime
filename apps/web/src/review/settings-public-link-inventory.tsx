@@ -68,6 +68,9 @@ function LinkRow({item, checked, disabled, onChange, onConfirm}: InventoryAction
       </td>
       <td id={label}>
         <ReleaseName item={item} />
+        {item.opensPublicly ? null : (
+          <p className="as-public-links__meta">{t("Offline: the owner has no access.")}</p>
+        )}
       </td>
       <td>
         <a

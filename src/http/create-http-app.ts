@@ -64,7 +64,7 @@ import {
 import {
   type MakePublicLinkPrivateResult,
   PublicLinkAdministrationService,
-  type PublicLinkInventoryPage,
+  type ListedPublicLinkPage,
 } from "../application/public-link-administration.js";
 import {
   type ArtifactComparison,
@@ -566,7 +566,12 @@ const issueGitCloneCredentialSchema = z.object({
   ttlSeconds: z.number().int().min(1).max(maximumGitCloneCredentialTtlSeconds)
     .default(defaultGitCloneCredentialTtlSeconds),
 }).strict();
+const unblockPublicLinkSchema = makePublicLinkPrivateItemSchema.pick({
+  artifactId: true,
+  projectId: true,
+});
 const makePublicLinksPrivateSchema = z.object({
+  block: z.boolean().default(false),
   items: z.array(makePublicLinkPrivateItemSchema).min(1).max(100),
 }).strict().superRefine(({items}, context) => {
   const seen = new Set<string>();
@@ -1044,7 +1049,7 @@ export function createHttpApp(
       context.req.param("artifactId"),
     );
     if (current === null) return artifactMissingResponse(context);
-    if (!usesPublicViewer(current)) {
+    if (!usesPublicViewer(dependencies, current)) {
       return redirectToPublicArtifact(context, dependencies, current);
     }
     await countPublicView(context, dependencies, current.artifact.id);
@@ -1074,6 +1079,9 @@ export function createHttpApp(
       context.req.param("artifactId"),
     );
     if (current === null) return artifactMissingResponse(context);
+    const {path} = artifactLinkTargetSchema.parse(context.req.query());
+    const {contentToken} = current.version;
+    const applicationUrl = responseApplicationUrl(context, dependencies);
     return context.json({
       capabilities: current.capabilities,
       id: current.artifact.id,
@@ -1081,11 +1089,15 @@ export function createHttpApp(
       opensAsOwner:
         dependencies.browserAccess.mode === browserAccessModes.localOwner
         && arrivesDirectlyOnLoopback(context),
-      pageUrl: versionBrowserUrl(
-        responseApplicationUrl(context, dependencies),
-        dependencies.contentDomain,
-        current.version.contentToken,
-      ),
+      pageUrl: path === undefined
+        ? versionBrowserUrl(applicationUrl, dependencies.contentDomain, contentToken)
+        : versionFileBrowserUrl(
+          applicationUrl,
+          dependencies.contentDomain,
+          contentToken,
+          path,
+        ),
+      reportUrl: dependencies.workspaceAccess?.reportUrl(current.artifact.id) ?? null,
       reviewUrl: current.needsSignIn
         ? currentReviewUrl(context, dependencies, current)
         : null,
@@ -1538,6 +1550,16 @@ export function createHttpApp(
       );
       return context.body(null, 204);
     });
+
+    const {reports} = workspaceAccess;
+    app.get("/api/v1/public-link-reports", async (context) => {
+      context.header("Cache-Control", "private, no-store");
+      return context.json({reports: await reports.list(context.get("principal"))});
+    });
+    app.post("/api/v1/public-link-reports/:reportId/dismiss", async (context) => {
+      await reports.dismiss(context.get("principal"), context.req.param("reportId"));
+      return context.body(null, 204);
+    });
   }
 
   app.get("/api/v1/members", async (context) => {
@@ -1734,12 +1756,48 @@ export function createHttpApp(
         dependencies,
         PublicLinkAdministrationService.use((administration) =>
           administration.makePrivate({
+            block: body.block,
             items: body.items,
             principal: context.get("principal"),
           })
         ),
       );
       return context.json(publicLinkMutationResponse(results));
+    },
+  );
+
+  app.get("/api/v1/administration/public-links/blocked", async (context) => {
+    const query = publicLinksPageQuerySchema.parse(context.req.query());
+    const page = await runHttpApplicationEffect(
+      context,
+      dependencies,
+      PublicLinkAdministrationService.use((administration) =>
+        administration.listBlocks({
+          cursor: decodePageCursor(query.cursor),
+          limit: query.limit,
+          principal: context.get("principal"),
+        })
+      ),
+    );
+    return context.json({
+      blockedLinks: page.items,
+      nextCursor: encodePageCursor(page.nextCursor),
+    });
+  });
+
+  app.post(
+    "/api/v1/administration/public-links/unblock",
+    boundedJsonBody,
+    async (context) => {
+      const body = unblockPublicLinkSchema.parse(await context.req.json());
+      await runHttpApplicationEffect(
+        context,
+        dependencies,
+        PublicLinkAdministrationService.use((administration) =>
+          administration.unblock({...body, principal: context.get("principal")})
+        ),
+      );
+      return context.body(null, 204);
     },
   );
 
@@ -3571,7 +3629,7 @@ async function redirectToPublicArtifact(
   path?: string,
 ): Promise<Response> {
   // The viewer counts its own opening, after this redirect.
-  if (!usesPublicViewer(current)) {
+  if (!usesPublicViewer(dependencies, current)) {
     await countPublicView(context, dependencies, current.artifact.id);
   }
   return redirectWithoutStorage(
@@ -3624,16 +3682,18 @@ function opensPageForPerson(context: Context): boolean {
 
 /** Whether a page has something to do in the public viewer. */
 function usesPublicViewer(
+  {workspaceAccess}: HttpAppDependencies,
   {capabilities, needsSignIn, sharesDocuments}: PublicArtifact,
 ): boolean {
-  return sharesDocuments || needsSignIn || capabilities.length > 0;
+  return workspaceAccess !== undefined || sharesDocuments || needsSignIn || capabilities.length > 0;
 }
 
 /**
  * Where a public link opens. The version address has no connection, so an
  * artifact with a public collection or a public capability opens in the viewer.
  * So does an artifact with data for signed-in people, because the viewer has a
- * link to Review.
+ * link to Review, and each artifact of the workspace service, because the
+ * viewer has the link that reports the page.
  */
 function publicArtifactUrl(
   context: Context,
@@ -3643,8 +3703,10 @@ function publicArtifactUrl(
 ): string {
   const applicationUrl = responseApplicationUrl(context, dependencies);
   const {artifact, version} = current;
-  if (usesPublicViewer(current)) {
-    return new URL(`/view/${artifact.id}`, applicationUrl).toString();
+  if (usesPublicViewer(dependencies, current)) {
+    const viewer = new URL(`/view/${artifact.id}`, applicationUrl);
+    if (path !== undefined) viewer.searchParams.set("path", path);
+    return viewer.toString();
   }
   return path === undefined
     ? versionBrowserUrl(applicationUrl, dependencies.contentDomain, version.contentToken)
@@ -4157,7 +4219,7 @@ function artifactPageResponse(
 
 function publicLinkInventoryPageResponse(
   requestUrl: URL,
-  page: PublicLinkInventoryPage,
+  page: ListedPublicLinkPage,
 ) {
   return {
     nextCursor: encodePageCursor(page.nextCursor),
@@ -4167,6 +4229,7 @@ function publicLinkInventoryPageResponse(
       links: {
         public: artifactBrowserUrl(requestUrl, item.artifact.id),
       },
+      opensPublicly: item.opensPublicly,
       project: item.project,
     })),
   };
@@ -4681,12 +4744,10 @@ async function serveVersionContent(
   if (content === null) {
     return versionNotFoundResponse();
   }
-  const publiclyCacheable = content.accessSetting === accessSettings.publicLink &&
-    content.isCurrent;
   return serveStoredVersionContent(
     context,
     content,
-    publiclyCacheable,
+    content.opensPublicly,
     false,
     dependencies,
   );

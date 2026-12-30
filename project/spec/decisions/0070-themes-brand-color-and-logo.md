@@ -1,4 +1,4 @@
-# 0069: Themes, a brand color, and a logo for each workspace
+# 0070: Themes, a brand color, and a logo for each workspace
 
 **Status:** Accepted
 **Date:** December 30, 2026

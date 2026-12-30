@@ -266,8 +266,9 @@ const accountStyles = [
   "li a:hover{border-color:var(--iris)}",
   "li span{color:var(--subtle);display:block;font-size:0.78rem;margin-top:0.15rem}",
   "label{display:block;font-size:0.82rem;font-weight:600;margin:0.9rem 0 0.3rem}",
-  "input{background:transparent;border:1px solid var(--border);border-radius:0.5rem;color:var(--text);font:inherit;font-size:0.9rem;min-width:0;padding:0.45rem 0.6rem;width:100%}",
-  "a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--iris);outline-offset:2px}",
+  "input,select,textarea{background:var(--canvas);border:1px solid var(--border);border-radius:0.5rem;color:var(--text);font:inherit;font-size:0.9rem;min-width:0;padding:0.45rem 0.6rem;width:100%}",
+  "a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--iris);outline-offset:2px}",
+  "textarea{resize:vertical}",
   ".address{align-items:center;display:flex;gap:0.4rem}",
   ".address span{color:var(--subtle);font-size:0.82rem}",
   ".problem{border-left:3px solid var(--iris);font-size:0.82rem;line-height:1.5;margin:1rem 0 0;padding-left:0.6rem}",
@@ -426,8 +427,9 @@ function workspaceForm(home: AccountHome, texts: AccountTexts): readonly string[
   ];
 }
 
-function accountPage(
-  texts: AccountTexts,
+/** One page of the account host. The content is safe HTML. */
+export function accountPage(
+  texts: Pick<AccountTexts, "tag">,
   title: string,
   content: readonly string[],
 ): string {

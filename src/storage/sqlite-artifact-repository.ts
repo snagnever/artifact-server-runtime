@@ -173,6 +173,7 @@ import {
   projectAccessSchema,
 } from "./project-access-statements.js";
 import type {CommentMentionRepository} from "../core/comment-mention.js";
+import type {PublicLinkBlockRepository} from "../core/public-link-block.js";
 import type {ProjectAccessRepository} from "../core/project-access.js";
 import {actionByPageSql, publishedByPageStatement} from "./page-publication-schema.js";
 import {artifactTemplateTableStatements} from "./artifact-template-schema.js";
@@ -182,6 +183,12 @@ import {newArtifactStatements} from "./artifact-template-statements.js";
 import type {WatchedComment} from "./comment-watch-row.js";
 import {commentMentionTableStatements} from "./comment-mention-schema.js";
 import {createCommentMentionRepository} from "./comment-mention-statements.js";
+import {publicLinkBlockTableStatements} from "./public-link-block-schema.js";
+import {
+  activeBlockStatement,
+  assertNotBlocked,
+  createPublicLinkBlockRepository,
+} from "./public-link-block-statements.js";
 import {commentWatchTableStatements} from "./comment-watch-schema.js";
 import {
   chosenIconStatement,
@@ -680,6 +687,7 @@ export class SqliteArtifactRepository implements
   readonly commentWatches = createSqliteCommentWatchRepository(this.#batch);
   readonly pageQuestions = createSqlitePageQuestionRepository(this.#batch);
   readonly projectAccess: ProjectAccessRepository;
+  readonly publicLinkBlocks: PublicLinkBlockRepository;
 
   constructor(databasePath: string, installationId = "local") {
     this.#installationId = installationId;
@@ -694,6 +702,7 @@ export class SqliteArtifactRepository implements
     this.#migrate(installationId);
     this.commentMentions = createCommentMentionRepository(this.#batch, installationId);
     this.projectAccess = createProjectAccessRepository(this.#batch, installationId);
+    this.publicLinkBlocks = createPublicLinkBlockRepository(this.#batch, installationId);
   }
 
   #runStatements(statements: readonly SqliteStatement[]) {
@@ -1763,6 +1772,12 @@ export class SqliteArtifactRepository implements
         if (artifact.accessSetting !== command.expectedAccessSetting) {
           throw changedDuringManagement();
         }
+        assertNotBlocked(
+          command.accessSetting,
+          this.#runStatements([
+            activeBlockStatement(this.#installationId, command.artifactId),
+          ])[0] ?? [],
+        );
         const stored = storedAccessSetting(command.accessSetting);
         const update = this.#database
           .prepare(
@@ -5570,6 +5585,7 @@ export class SqliteArtifactRepository implements
     this.#database.exec(artifactTemplateTableStatements.join(";\n"));
     this.#database.exec(commentWatchTableStatements.join(";\n"));
     this.#database.exec(commentMentionTableStatements.join(";\n"));
+    this.#database.exec(publicLinkBlockTableStatements.join(";\n"));
     this.#database.exec(pageReportTableStatements.join(";\n"));
     this.#database.exec(designSystemTableStatements.join(";\n"));
     this.#database.exec(generatorTableStatements.join(";\n"));

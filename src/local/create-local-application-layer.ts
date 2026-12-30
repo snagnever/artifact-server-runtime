@@ -146,6 +146,7 @@ import {
   InvalidDispatch,
   PublishConflict,
   ProjectConflict,
+  PublicLinkBlocked,
   ProjectArchived,
   ProjectNotFound,
   LoginAttemptRejected,
@@ -644,7 +645,9 @@ export function createApplicationLayer(
       changeAccessSetting: (command) =>
         Effect.tryPromise({
           try: () => adapters.repository.changeAccessSetting(command),
-          catch: classifyChangeAccessFailure,
+          catch: (cause) => cause instanceof PublicLinkBlocked
+            ? cause
+            : classifyChangeAccessFailure(cause),
         }),
       changeReviewMode: (command) =>
         Effect.tryPromise({
@@ -858,6 +861,21 @@ export function createApplicationLayer(
       Effect.tryPromise({
         try: () => adapters.repository.listPublicLinks(command),
         catch: (cause) => repositoryFailure("listPublicLinks", cause),
+      }),
+    blockPublicLink: (command) =>
+      Effect.tryPromise({
+        try: () => adapters.repository.publicLinkBlocks.block(command),
+        catch: (cause) => repositoryFailure("blockPublicLink", cause),
+      }),
+    listBlocks: (query) =>
+      Effect.tryPromise({
+        try: () => adapters.repository.publicLinkBlocks.list(query),
+        catch: (cause) => repositoryFailure("listBlockedPublicLinks", cause),
+      }),
+    unblockPublicLink: (command) =>
+      Effect.tryPromise({
+        try: () => adapters.repository.publicLinkBlocks.unblock(command),
+        catch: (cause) => repositoryFailure("unblockPublicLink", cause),
       }),
   };
   const comparisonDependencies: CompareArtifactDependencies = {
@@ -1387,7 +1405,7 @@ export function createApplicationLayer(
     Layer.provideMerge(Layer.mergeAll(mentionLayer, linkedLayer)),
   );
   const publicLinkAdministrationLayer = PublicLinkAdministrationService.layer(
-    publicLinkAdministrationRepository,
+    {clock, repository: publicLinkAdministrationRepository},
   ).pipe(
     Layer.provideMerge(Layer.mergeAll(policyLayer, managementLayer)),
   );

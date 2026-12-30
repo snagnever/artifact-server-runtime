@@ -13,8 +13,10 @@ import {
   type LinkChange,
   type LinkFailure,
 } from "./settings-public-link-changes.ts";
+import {BlockedLinkList, useBlockedLinks} from "./settings-public-link-blocks.tsx";
 import {PublicLinkDialog} from "./settings-public-link-dialog.tsx";
 import {PublicLinkInventory, ReleaseName} from "./settings-public-link-inventory.tsx";
+import {PageReportList, usePageReports} from "./settings-public-link-reports.tsx";
 
 const maximumBulkSize = 100;
 type RequestKind = "reload" | "next" | "refresh";
@@ -25,9 +27,11 @@ interface Confirmation {
 }
 
 /** Administrator-only inventory across all projects. Pages keep their own cursors while access changes. */
-export function PublicLinksScreen() {
+export function PublicLinksScreen({reports}: {readonly reports: boolean}) {
   const [pages, setPages] = useState<readonly PublicLinkPage[]>([]);
   const [pageIndex, setPageIndex] = useState(0);
+  const blocks = useBlockedLinks();
+  const pageReports = usePageReports(reports);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [failures, setFailures] = useState<readonly LinkFailure[]>([]);
@@ -70,6 +74,11 @@ export function PublicLinksScreen() {
     }
   };
   useEffect(() => { void load("reload"); }, []);
+  const reloadAll = () => {
+    void load("reload");
+    void blocks.reload();
+    if (reports) void pageReports.load();
+  };
   useEffect(() => {
     if (error !== null) problem.current?.focus();
   }, [error]);
@@ -149,7 +158,7 @@ export function PublicLinksScreen() {
     <div className="as-public-links">
       <PageHeader
         actions={(
-          <Button disabled={busy} onClick={() => void load("reload")} type="button" variant="outline">
+          <Button disabled={busy} onClick={reloadAll} type="button" variant="outline">
             {loading === "reload" ? t("Reloading…") : t("Reload")}
           </Button>
         )}
@@ -204,6 +213,7 @@ export function PublicLinksScreen() {
           )}
         </div>
       )}
+      <PageReportList {...pageReports} disabled={busy} onConfirm={confirm} />
       {empty ? (
         <StatePanel title={t("No public links")} description={t("No artifacts are currently public in any project.")} />
       ) : (
@@ -293,6 +303,7 @@ export function PublicLinksScreen() {
           </section>
         </>
       )}
+      <BlockedLinkList {...blocks} />
       {confirmation === null ? null : (
         <PublicLinkDialog
           changes={confirmation.changes}
@@ -301,6 +312,8 @@ export function PublicLinksScreen() {
           onResult={({succeeded, failed, warning}) => {
             const attempted = new Set(confirmation.changes.map(({item}) => linkKey(item)));
             removeItems(succeeded);
+            pageReports.removePages(succeeded);
+            if (succeeded.size > 0) void blocks.reload();
             setSelected((previous) => new Set([...previous].filter((key) => !attempted.has(key))));
             setError(null);
             setFailures([...failures.filter(({item}) => !attempted.has(linkKey(item))), ...failed]);

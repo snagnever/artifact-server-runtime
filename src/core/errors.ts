@@ -51,6 +51,7 @@ export const errorCodes = {
   sourceDrifted: "SOURCE_DRIFTED",
   sourceMissing: "SOURCE_MISSING",
   sourceUnreadable: "SOURCE_UNREADABLE",
+  publicLinkBlocked: "PUBLIC_LINK_BLOCKED",
   publishConflict: "PUBLISH_CONFLICT",
   projectArchived: "PROJECT_ARCHIVED",
   projectConflict: "PROJECT_CONFLICT",
@@ -333,6 +334,12 @@ export class ProjectConflict extends Schema.TaggedError<ProjectConflict>()(
   messageField,
 ) {}
 
+/** An administrator or the operator of the service blocked this public link. */
+export class PublicLinkBlocked extends Schema.TaggedError<PublicLinkBlocked>()(
+  "PublicLinkBlocked",
+  messageField,
+) {}
+
 /** More than one active project exists and the caller must choose one. */
 export class ProjectSelectionRequired extends Schema.TaggedError<ProjectSelectionRequired>()(
   "ProjectSelectionRequired",
@@ -590,6 +597,9 @@ export class ArtifactRepositoryFailure extends Schema.TaggedError<ArtifactReposi
     cause: Schema.Defect(),
     operation: Schema.Literals([
       "assertPublicationSourceReady",
+      "blockPublicLink",
+      "listBlockedPublicLinks",
+      "unblockPublicLink",
       "cancelAgentDispatch",
       "changeAccessSetting",
       "changeReviewMode",
@@ -845,6 +855,7 @@ const artifactServerFailureSchema = Schema.Union([
   PublishConflict,
   ProjectArchived,
   ProjectConflict,
+  PublicLinkBlocked,
   ProjectNotFound,
   ProjectSelectionRequired,
   UploadClosed,

@@ -170,7 +170,13 @@ import {
 } from "./project-access-statements.js";
 import type {CommentMentionRepository} from "../core/comment-mention.js";
 import type {ProjectAccessRepository} from "../core/project-access.js";
+import type {PublicLinkBlockRepository} from "../core/public-link-block.js";
 import {createCommentMentionRepository} from "./comment-mention-statements.js";
+import {
+  activeBlockStatement,
+  assertNotBlocked,
+  createPublicLinkBlockRepository,
+} from "./public-link-block-statements.js";
 import type {SqliteBatch} from "./sqlite-statement.js";
 import {
   accessSettingSql,
@@ -614,6 +620,7 @@ export class PostgresArtifactRepository implements
   readonly commentWatches: PostgresCommentWatchRepository;
   readonly pageQuestions: PostgresPageQuestionRepository;
   readonly projectAccess: ProjectAccessRepository;
+  readonly publicLinkBlocks: PublicLinkBlockRepository;
 
   private constructor(database: PostgresDatabase, installationId: string) {
     this.#database = database;
@@ -631,6 +638,7 @@ export class PostgresArtifactRepository implements
       return yield* sql.withTransaction(runStatements(statements));
     }));
     this.projectAccess = createProjectAccessRepository(batch, installationId);
+    this.publicLinkBlocks = createPublicLinkBlockRepository(batch, installationId);
     this.commentMentions = createCommentMentionRepository(
       batch,
       installationId,
@@ -1600,6 +1608,19 @@ export class PostgresArtifactRepository implements
             AND current_version_id = ${command.expectedCurrentVersionId}
             AND deleted_at IS NULL
           RETURNING id, owner_principal_id AS "ownerPrincipalId"`;
+        if (command.accessSetting === accessSettings.publicLink) {
+          // The transaction already locks the row that a new block also locks.
+          return runStatements([
+            activeBlockStatement(installationId, command.artifactId),
+          ]).pipe(
+            Effect.provideService(SqlClient, sql),
+            Effect.flatMap(([blocks = []]) => Effect.try({
+              try: () => assertNotBlocked(command.accessSetting, blocks),
+              catch: (cause) => cause,
+            })),
+            Effect.andThen(update),
+          );
+        }
         if (!stored.restricted) return update;
         // Content opened by anyone but the owner stops serving at once, and
         // the artifact leaves the Git history mirror.

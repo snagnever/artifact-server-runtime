@@ -15,6 +15,7 @@ import {
   createWorkspaceService,
   type WorkspaceServiceConfig,
 } from "../external-storage/workspace-service.js";
+import {PublicPageControl} from "../external-storage/public-page-control.js";
 import {serveHttp} from "../external-storage/serve-http.js";
 import {createWorkOsHostedAuthentication} from
   "../identity/workos-hosted-authentication.js";
@@ -95,6 +96,18 @@ export function configureWorkspaceCommands(
     .command("restore <name>")
     .description("Open the address and the pages of a removed workspace again.")
     .action((name: string) => changeStatus(name, workspaceStatuses.active));
+  workspace
+    .command("reports")
+    .description("List the reports about pages that are public now, also the ones that an admin dismissed.")
+    .action(() => withPageControl((control) => control.listReports()));
+  workspace
+    .command("block-link <address>")
+    .description("Close the public link of one page. Its workspace cannot open it again.")
+    .action((address: string) => withPageControl((control) => control.block(address)));
+  workspace
+    .command("unblock-link <address>")
+    .description("End the block of the operator. The public link stays closed.")
+    .action((address: string) => withPageControl((control) => control.unblock(address)));
   workspace
     .command("grant-role <role>")
     .description("Let one database role serve the workspaces. Run it with the owner of the tables after each migration.")
@@ -198,9 +211,21 @@ function withCatalog<Result>(
   ));
 }
 
+/** Use the reports and the public links of each workspace, and print the result. */
+function withPageControl<Result>(
+  use: (control: PublicPageControl) => Promise<Result>,
+): Promise<void> {
+  return withDatabase((database, workspacesOrigin, contentDomain) =>
+    use(new PublicPageControl({contentDomain, database, serviceOrigin: workspacesOrigin})));
+}
+
 /** Use the database of the service, and print the result. */
 async function withDatabase<Result>(
-  use: (database: PostgresDatabase, workspacesOrigin: string) => Promise<Result>,
+  use: (
+    database: PostgresDatabase,
+    workspacesOrigin: string,
+    contentDomain: string,
+  ) => Promise<Result>,
 ): Promise<void> {
   const configuration = await parseConfiguration("127.0.0.1", "8787");
   const database = await PostgresDatabase.open({
@@ -210,7 +235,11 @@ async function withDatabase<Result>(
     url: configuration.databaseUrl,
   }, "validate");
   try {
-    const result = await use(database, configuration.workspacesOrigin);
+    const result = await use(
+      database,
+      configuration.workspacesOrigin,
+      configuration.contentDomain,
+    );
     console.log(JSON.stringify(result, null, 2));
   } finally {
     await database.close();
