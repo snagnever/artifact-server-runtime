@@ -47,6 +47,9 @@ different readers, the line says that the widest group can read some of the data
 
 ### Local agent, not "Your agent"
 
+[Decision 0072](./0072-results-of-the-usability-test.md) changes the name to **AI agent of
+this server**.
+
 An installation has one local API token, and each person who opens the activity sees
 the same name. "Your agent" is not correct for a second person.
 

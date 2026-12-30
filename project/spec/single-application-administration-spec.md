@@ -136,8 +136,8 @@ Review uses words that a person knows without a guide to Artifact Server:
   change** shows the complete rules and changes the answer.
 - **Use this version** in **History** makes a version the current one. The
   confirmation says which version each person will see.
-- The account of the local API token has the name **Local agent**. Its ID stays in
-  the details of each activity.
+- The account of the local API token has the name **AI agent of this server**. Its ID
+  stays in the details of each activity.
 - The options (⋯) of a comment send that comment to an agent. The button above the
   list sends all open comments. The comment filter has **Sent** only after a send,
   or when the sent comments could not be read.
@@ -288,7 +288,7 @@ a level in each place:
 
 | Level | Icon | Who can open it |
 | --- | --- | --- |
-| Only me | Lock | The owner and the administrators. For another person than the owner, the name is **Only the owner** |
+| Only me | Lock | The owner and the administrators. For another person than the owner, the name is **Only the owner**. The local agent is not a person, so an administrator sees **Only me** on its artifacts |
 | Project | People | Each person who enters the project |
 | Public | Globe | Anyone with the link |
 
@@ -366,6 +366,37 @@ The bar shows the number of open comments only when it is not zero. A bar withou
 The answer to the permission question of a page is only in **Details**.
 
 The reasons are in [decision 0067](./decisions/0067-the-bar-changes-the-name-and-the-access.md).
+
+#### The actions of an artifact in the menu
+
+**More** (⋯), in the bar and in the header, has the actions of the artifact:
+
+- **Rename** opens a dialog with the name. The bar of a phone has no name, so this is the
+  only control there. A name that the server refuses stays in the dialog with the reason.
+- **Page data** opens the tab **Data**. The item is present for a person who can read the
+  data of a page that declares a list, also when the list is empty.
+- **Delete artifact** is the last item. It asks the same question as the control in
+  **Details**. After the deletion, the library shows a message with the name.
+
+A person who cannot change the artifact has no **Rename** and no **Delete artifact**. An
+installed artifact has no **Page data** and no **Delete artifact**, because its window has
+no panel and no library.
+
+#### Clear results of sharing and of versions
+
+**Share** says who can use the link before and after the save:
+
+- The link of a local server has a loopback address. **Share** says that the link opens
+  only on this computer, for **Project** and **Public**.
+- **Only me** takes the access from the local agent, also when that agent created the
+  artifact. **Share** says that the AI cannot open or change the page.
+
+**Use this version** in **History** also opens that version. **History** marks the version
+that the person sees with **You are viewing** and the current version with **Everyone sees
+this one**. An artifact with **Only me** has the mark **current**, because no other person
+sees it.
+
+The reasons are in [decision 0072](./decisions/0072-results-of-the-usability-test.md).
 
 #### A new comment in full screen
 

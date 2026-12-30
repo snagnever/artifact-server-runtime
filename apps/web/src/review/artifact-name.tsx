@@ -7,7 +7,7 @@ import {errorText} from "@/lib/presentation";
 import {ReviewHint} from "./review-hint.tsx";
 
 /** The server has the same limit. */
-const maximumNameLength = 200;
+export const maximumNameLength = 200;
 
 /**
  * The name of the open artifact. A click changes it to a field in the same

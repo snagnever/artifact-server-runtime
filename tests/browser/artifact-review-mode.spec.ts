@@ -133,7 +133,7 @@ test.describe("Artifact review mode", () => {
       await firstRow.getByRole("button", {name: "Use this version"}).click();
       await fixture.page.getByRole("dialog", {name: "Use Version 1 as the current version?"})
         .getByRole("button", {name: "Use this version"}).click();
-      await expect(firstRow.getByText("current", {exact: true})).toBeVisible();
+      await expect(firstRow.getByText("Everyone sees this one", {exact: true})).toBeVisible();
       await expect(fixture.page.getByRole("button", {name: "Add comment"})).toHaveAttribute("aria-pressed", "false");
       await fixture.page.getByRole("button", {name: "Add comment"}).click();
       await fixture.page.locator(".as-version-list li").filter({hasText: "Version 2"})

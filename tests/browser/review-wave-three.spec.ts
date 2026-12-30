@@ -43,7 +43,7 @@ test.describe("Artifact Server Review wave three", () => {
       });
       await expect(confirmation).toContainText("Nothing is deleted.");
       await confirmation.getByRole("button", {name: "Use this version"}).click();
-      await expect(firstRow.getByText("current", {exact: true})).toBeVisible();
+      await expect(firstRow.getByText("Everyone sees this one", {exact: true})).toBeVisible();
       await expect(preview.getByRole("heading", {name: "Historical review stays open"}))
         .toBeVisible();
       expect(new URL(fixture.page.url()).searchParams.get("version"))

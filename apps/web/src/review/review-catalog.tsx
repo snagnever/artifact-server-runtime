@@ -12,7 +12,7 @@ import {ArtifactPicture} from "./artifact-picture.tsx";
 import {formatDay, groupByPeriod} from "./catalog-periods.ts";
 import {ArtifactThumbnail} from "./library-peek.tsx";
 import {type ListPicture, ListPictureChoice, useListPicture} from "./list-picture-choice.tsx";
-import {ownsArtifact} from "./artifact-ownership.ts";
+import {restrictsToSelf} from "./artifact-ownership.ts";
 import {AccessIcon} from "./review-icons.tsx";
 import {CatalogLibraryFilters} from "./review-library.tsx";
 import type {ArtifactCatalog} from "./use-artifact-catalog.ts";
@@ -72,7 +72,7 @@ export function CatalogBrowser({
       large={layout === "library"}
       onClick={() => onSelect(artifact.id, artifact.currentVersionId)}
       onPoint={() => onPoint?.(artifact.id)}
-      owned={ownsArtifact(viewer, artifact)}
+      owned={restrictsToSelf(viewer, artifact)}
       picture={picture}
       pinned={pinned}
       selected={artifact.id === selectedArtifactId}
@@ -128,7 +128,7 @@ export function CatalogBrowser({
                 commentCount={null}
                 dated
                 onClick={onReveal}
-                owned={ownsArtifact(viewer, details.artifact)}
+                owned={restrictsToSelf(viewer, details.artifact)}
                 picture={picture}
                 selected
               />

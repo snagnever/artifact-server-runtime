@@ -102,9 +102,13 @@ export const pt = {
   "View files": "Ver arquivos",
   "View projects": "Ver projetos",
   Viewing: "Em exibição",
+  "You are viewing": "Você está vendo",
   Views: "Visualizações",
   "Rename “{name}”": "Renomear “{name}”",
   "Name of the artifact": "Nome do artefato",
+  "Close message": "Fechar mensagem",
+  "Rename artifact": "Renomear artefato",
+  "“{name}” was deleted.": "“{name}” foi excluído.",
   "The name could not be changed.": "Não foi possível mudar o nome.",
   "Who can open it: {access}": "Quem pode abrir: {access}",
   "Who can open it: {access}. Select to change it.":
@@ -125,7 +129,7 @@ export const pt = {
   "Artifact Lib could not open this link.": "O Artifact Lib não conseguiu abrir este link.",
 
   // Artifact ownership
-  "Local agent": "Agente local",
+  "AI agent of this server": "Agente de IA deste servidor",
 
   // Artifact statistics
   "Former member": "Ex-membro",
@@ -514,6 +518,7 @@ export const pt = {
   "Use this version": "Usar esta versão",
   "Version details": "Detalhes da versão",
   "current##version": "atual",
+  "Everyone sees this one": "Todos veem esta",
   "from the page": "pela página",
   "link to version {number}": "link da versão {number}",
   "{count} events loaded": "{count} eventos carregados",
@@ -718,6 +723,7 @@ export const pt = {
   // Owner
   "Another member": "Outro membro",
   "Deleted person": "Pessoa excluída",
+  "Local administrator": "Administrador local",
   Change: "Mudar",
   "Change owner": "Mudar o dono",
   "Choose a member": "Escolha um membro",
@@ -1580,8 +1586,11 @@ export const pt = {
 
   // Share access
   "Access could not be changed.": "Não foi possível mudar o acesso.",
-  "Anyone can forward the link. It does not make a local server reachable from the internet.":
-    "Qualquer pessoa pode encaminhar o link. O link não torna um servidor local acessível pela internet.",
+  "Anyone can forward the link.": "Qualquer pessoa pode encaminhar o link.",
+  "This link opens only on this computer. It does not open for another person.":
+    "Este link só abre neste computador. Ele não abre para outra pessoa.",
+  "Your AI cannot open or change the page with this choice.":
+    "A sua IA não consegue abrir nem mudar a página com esta escolha.",
   "Anyone who can reach this server can open the page without an account. Members can also comment.":
     "Qualquer pessoa que alcança este servidor pode abrir a página sem conta. Os membros também podem comentar.",
   "Public: anyone with the link": "Público: qualquer pessoa com o link",
