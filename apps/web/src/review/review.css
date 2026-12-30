@@ -1514,6 +1514,13 @@ ul.as-project-list {
   }
 }
 
+/* The name of a workspace and the account need more room than the narrow list has. */
+@media (min-width: 1000px) and (max-width: 1239.98px) {
+  .as-home__list:has(.as-account-trigger) {
+    grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr);
+  }
+}
+
 @media (max-width: 30rem) {
   .as-home .as-catalog__title {
     clip-path: inset(50%);

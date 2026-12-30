@@ -1131,6 +1131,7 @@ body:has(.as-settings) [data-slot="dialog-content"][data-open] {
 }
 
 .as-settings-sections a {
+  align-content: start;
   background: var(--as-surface);
   border: 1px solid var(--as-border);
   border-radius: calc(0.75rem * var(--as-round));
