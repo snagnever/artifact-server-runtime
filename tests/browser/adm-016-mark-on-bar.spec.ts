@@ -121,6 +121,9 @@ test.describe("The mark on the bar", () => {
     await more.click();
     await expect(page.locator(".as-focus-mark--menu")).toBeInViewport({ratio: 1});
     await page.keyboard.press("Escape");
+    // A key goes to the menu until it closes and the focus returns to the button.
+    await expect(page.getByRole("dialog", {name: "Viewer options"})).toBeHidden();
+    await expect(more).toBeFocused();
     await page.keyboard.press("]");
     await expect(page.getByRole("complementary", {name: "Comments"})).toBeVisible();
     await expect(markOf(page)).toBeHidden();
