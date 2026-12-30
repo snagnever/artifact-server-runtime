@@ -96,7 +96,7 @@ const english: AccountTexts = {
       title: "This invitation is for another email",
     },
     no_access: {
-      text: "You signed in as {email}. This address does not exist, or your email is not a member of it.",
+      text: "You signed in as {email}. This address does not exist, or your email is not a member of it. Ask the person who sent you the link for an invitation.",
       title: "You cannot enter this workspace",
     },
     other_login: {
@@ -163,7 +163,7 @@ const spanish: AccountTexts = {
       title: "Esta invitación es para otro correo electrónico",
     },
     no_access: {
-      text: "Iniciaste sesión como {email}. Esta dirección no existe, o tu correo electrónico no es miembro de ella.",
+      text: "Iniciaste sesión como {email}. Esta dirección no existe, o tu correo electrónico no es miembro de ella. Pide una invitación a la persona que te envió el enlace.",
       title: "No puedes entrar en este workspace",
     },
     other_login: {
@@ -230,7 +230,7 @@ const portuguese: AccountTexts = {
       title: "Este convite é para outro e-mail",
     },
     no_access: {
-      text: "Você entrou como {email}. Este endereço não existe, ou seu e-mail não é membro dele.",
+      text: "Você entrou como {email}. Este endereço não existe, ou seu e-mail não é membro dele. Peça um convite a quem enviou o link.",
       title: "Você não pode entrar neste workspace",
     },
     other_login: {

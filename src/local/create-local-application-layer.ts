@@ -1121,6 +1121,10 @@ export function createApplicationLayer(
         "listMembers",
         () => identityRepository.listMembers(installationId),
       ),
+      listSignedInMemberIds: (installationId) => identityEffect(
+        "listSignedInMemberIds",
+        () => identityRepository.listSignedInMemberIds(installationId),
+      ),
       revokeApiKey: (installationId, keyId, revokedAt) => identityEffectWithNotFound(
         "revokeApiKey",
         () => identityRepository.revokeApiKey(installationId, keyId, revokedAt),

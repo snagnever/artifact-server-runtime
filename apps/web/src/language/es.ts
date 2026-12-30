@@ -16,7 +16,7 @@ export const es: Translations = {
   "Artifact catalog": "Catálogo de artefactos",
   "Artifact inspector": "Panel del artefacto",
   Back: "Volver",
-  "Back to review": "Volver a Review",
+  "Back to artifacts": "Volver a los artefactos",
   Cancel: "Cancelar",
   Changed: "Modificado",
   "Changing…": "Cambiando…",
@@ -57,7 +57,7 @@ export const es: Translations = {
   "Open the comments panel": "Abrir el panel de comentarios",
   "New project": "Proyecto nuevo",
   No: "No",
-  "Open in Review": "Abrir en Review",
+  "Open in Artifact Lib": "Abrir en Artifact Lib",
   "Open link": "Abrir enlace",
   "Open without the bar": "Abrir sin la barra",
   Owner: "Propietario",
@@ -292,8 +292,8 @@ export const es: Translations = {
   "This file does not contain text. Download it to open it in a suitable app.":
     "Este archivo no contiene texto. Descárgalo para abrirlo en una aplicación adecuada.",
   "This file has no rows.": "Este archivo no tiene filas.",
-  "This file is not UTF-8. Review reads it as Windows-1252, so some characters can be wrong.":
-    "Este archivo no está en UTF-8. Review lo lee como Windows-1252, así que algunos caracteres pueden estar mal.",
+  "This file is not UTF-8. Artifact Lib reads it as Windows-1252, so some characters can be wrong.":
+    "Este archivo no está en UTF-8. Artifact Lib lo lee como Windows-1252, así que algunos caracteres pueden estar mal.",
   "This is only the first {size} of the file. Download it to read all of it.":
     "Estos son solo los primeros {size} del archivo. Descárgalo para leerlo completo.",
   "{count} column": "{count} columna",
@@ -414,8 +414,8 @@ export const es: Translations = {
   "Artifact review: {path}": "Revisión del artefacto: {path}",
   "Open the entry file in a new tab": "Abrir el archivo de entrada en una pestaña nueva",
   "Opening…": "Abriendo…",
-  "Opens the entry file {path} in a new tab without Review controls":
-    "Abre el archivo de entrada {path} en una pestaña nueva, sin los controles de Review",
+  "Opens the entry file {path} in a new tab without the controls of Artifact Lib":
+    "Abre el archivo de entrada {path} en una pestaña nueva, sin los controles de Artifact Lib",
   Path: "Ruta",
   "Retry preview": "Intentar la vista previa de nuevo",
   Size: "Tamaño",
@@ -439,8 +439,8 @@ export const es: Translations = {
   "An administrator cannot change their own role.": "Un administrador no puede cambiar su propio rol.",
   "An administrator cannot deactivate their current member.":
     "Un administrador no puede desactivar su propia cuenta.",
-  "Artifact Lib returned data that Review cannot read. Reload the page.":
-    "Artifact Lib envió datos que Review no puede leer. Recarga la página.",
+  "The server returned data that this page cannot read. Reload the page.":
+    "El servidor envió datos que esta página no puede leer. Recarga la página.",
   "New public requests are blocked for successful items. Copies already downloaded or cached outside Artifact Lib cannot be recalled.":
     "Los nuevos accesos públicos están bloqueados para los elementos con éxito. No se pueden recuperar las copias ya descargadas o en caché fuera de Artifact Lib.",
   "New public requests are blocked. Copies already downloaded or cached outside Artifact Lib cannot be recalled.":
@@ -632,7 +632,7 @@ export const es: Translations = {
   "Open inspector, {count} open comment": "Abrir panel, {count} comentario abierto",
   "Open inspector, {count} open comments": "Abrir panel, {count} comentarios abiertos",
   "Open settings": "Abrir configuración",
-  "Opening Review": "Abriendo Review",
+  "Opening Artifact Lib": "Abriendo Artifact Lib",
   "Opening Settings": "Abriendo la configuración",
   "Opening the artifact": "Abriendo el artefacto",
   Past: "Anterior",
@@ -640,29 +640,28 @@ export const es: Translations = {
   "Reading artifact": "Leyendo el artefacto",
   "Reload comments": "Recargar comentarios",
   "Reload settings": "Recargar la configuración",
-  "Review could not open the current version. Try again.":
-    "Review no pudo abrir la versión actual. Intenta de nuevo.",
-  "Review target unavailable": "Contenido no disponible",
+  "Artifact Lib could not open the current version. Try again.":
+    "Artifact Lib no pudo abrir la versión actual. Intenta de nuevo.",
+  "Content unavailable": "Contenido no disponible",
   "Select text or click an element to comment. Press Escape to use the page.":
     "Selecciona un texto o haz clic en un elemento para comentar. Presiona Escape para usar la página.",
   "Settings unavailable": "Configuración no disponible",
-  "Show Review buttons": "Mostrar los botones de Review",
+  "Show the buttons": "Mostrar los botones",
   "Show comments": "Mostrar comentarios",
   "Show viewer controls": "Mostrar los controles",
   "Show viewer controls (Command/Control + \\)": "Mostrar los controles (Command/Control + \\)",
   "Sign in": "Iniciar sesión",
-  "Sign in required": "Es necesario iniciar sesión",
   "Skip to artifact preview": "Ir a la vista previa del artefacto",
   "That person is no longer an active member, so they cannot own this artifact. Choose another member.":
     "Esa persona ya no es un miembro activo, así que no puede ser propietaria de este artefacto. Elige otro miembro.",
   "The artifact changed. We couldn’t reload it. Refresh the page before changing the owner.":
     "El artefacto cambió. No se pudo recargar. Recarga la página antes de cambiar el propietario.",
-  "The current version changed. Nothing was updated. Reload Review before trying again.":
-    "La versión actual cambió. Nada se modificó. Recarga Review antes de intentar de nuevo.",
+  "The current version changed. Nothing was updated. Reload this tab before you try again.":
+    "La versión actual cambió. Nada se modificó. Recarga esta pestaña antes de intentar de nuevo.",
   "The current version changed. Your request was canceled. Check the updated versions before trying again.":
     "La versión actual cambió. Tu solicitud se canceló. Revisa las versiones actualizadas antes de intentar de nuevo.",
-  "The page published a new version, but Review could not open it. Reload Review.":
-    "La página publicó una versión nueva, pero Review no pudo abrirla. Recarga Review.",
+  "The page published a new version, but Artifact Lib could not open it. Reload this tab.":
+    "La página publicó una versión nueva, pero Artifact Lib no pudo abrirla. Recarga esta pestaña.",
   "The release changed, but history could not refresh. Reload to check the latest activity.":
     "La versión publicada cambió, pero el historial no se actualizó. Recarga para ver la actividad más reciente.",
   "The server did not answer. Check your connection.": "El servidor no respondió. Revisa tu conexión.",
@@ -671,10 +670,8 @@ export const es: Translations = {
     "Este artefacto cambió mientras elegías. Revisa la versión más reciente e intenta de nuevo.",
   "This artifact does not exist, or you do not have access to it. Ask the person who sent you the link.":
     "Este artefacto no existe, o no tienes acceso a él. Consulta a la persona que te envió el enlace.",
-  "This installation requires an authenticated browser session.":
-    "Esta instalación exige que inicies sesión con una cuenta.",
-  "This page couldn’t finish loading. Reload to try again or go back to your review.":
-    "Esta página no terminó de cargar. Recarga para intentar de nuevo o vuelve a Review.",
+  "This page couldn’t finish loading. Reload to try again or go back to your artifacts.":
+    "Esta página no terminó de cargar. Recarga para intentar de nuevo o vuelve a los artefactos.",
   "This project does not exist or you no longer have access to it.":
     "Este proyecto no existe o ya no tienes acceso a él.",
   "This version is unavailable.": "Esta versión no está disponible.",
@@ -801,8 +798,8 @@ export const es: Translations = {
   "Hide details": "Ocultar detalles",
   "If you allow it, the page can use:": "Si lo permites, la página puede usar:",
   "If you allow it, the page can:": "Si lo permites, la página puede:",
-  "It hides the Review buttons for some of them. You can show the buttons again.":
-    "Oculta los botones de Review de algunos paneles. Puedes mostrar los botones de nuevo.",
+  "It hides the Artifact Lib buttons for some of them. You can show the buttons again.":
+    "Oculta los botones de Artifact Lib de algunos paneles. Puedes mostrar los botones de nuevo.",
   "Keep data that only you can read.": "Guardar datos que solo tú puedes leer.",
   "Messages to an agent": "Mensajes a un agente",
   "New versions": "Versiones nuevas",
@@ -821,9 +818,9 @@ export const es: Translations = {
   "Only the owner and administrators can read some of it.":
     "Solo el propietario y los administradores pueden leer una parte de estos datos.",
   "Only you can read and change it.": "Solo tú puedes leer y cambiar estos datos.",
-  "Open the Review panels, and hide some of their buttons.":
-    "Abrir los paneles de Review y ocultar algunos de sus botones.",
-  "Open the Review panels.": "Abrir los paneles de Review.",
+  "Open the Artifact Lib panels, and hide some of their buttons.":
+    "Abrir los paneles de Artifact Lib y ocultar algunos de sus botones.",
+  "Open the Artifact Lib panels.": "Abrir los paneles de Artifact Lib.",
   "Other people who allowed this page can see that you have it open, and what the page tells them about your actions in it.":
     "Otras personas que permitieron esta página pueden ver que la tienes abierta y lo que la página informa sobre tus acciones.",
   "Page as a member": "Página como miembro",
@@ -843,7 +840,7 @@ export const es: Translations = {
   "Read the movement of this device. You can stop it at any time.":
     "Leer el movimiento de este dispositivo. Puedes detenerlo en cualquier momento.",
   Recordings: "Grabaciones",
-  "Review panels": "Paneles de Review",
+  "Artifact Lib panels": "Paneles de Artifact Lib",
   "See and change": "Ver y cambiar",
   "See details": "Ver detalles",
   "Show other people that you have it open, and what you do in it.":
@@ -879,10 +876,10 @@ export const es: Translations = {
     "La página puede pedir un texto de tu voz. Tu navegador puede enviar el audio a un servicio de su fabricante.",
   "The page can ask for the movement of this device. You can stop it at any time.":
     "La página puede pedir el movimiento de este dispositivo. Puedes detenerlo en cualquier momento.",
-  "The page can ask you to record sound with the microphone. You make each recording in Review, and the page gets only the recordings you accept.":
-    "La página puede pedirte que grabes sonido con el micrófono. Haces cada grabación en Review, y la página recibe solo las grabaciones que aceptas.",
-  "The page can ask you to take a photo with the camera. You take each photo in Review, and the page gets only the photos you accept. It cannot see your other photos.":
-    "La página puede pedirte que tomes una foto con la cámara. Tomas cada foto en Review, y la página recibe solo las fotos que aceptas. No puede ver tus otras fotos.",
+  "The page can ask you to record sound with the microphone. You make each recording in Artifact Lib, and the page gets only the recordings you accept.":
+    "La página puede pedirte que grabes sonido con el micrófono. Haces cada grabación en Artifact Lib, y la página recibe solo las grabaciones que aceptas.",
+  "The page can ask you to take a photo with the camera. You take each photo in Artifact Lib, and the page gets only the photos you accept. It cannot see your other photos.":
+    "La página puede pedirte que tomes una foto con la cámara. Tomas cada foto en Artifact Lib, y la página recibe solo las fotos que aceptas. No puede ver tus otras fotos.",
   "The page can change the files of this artifact as a new version. You read and accept each change. The version has your name as publisher.":
     "La página puede cambiar los archivos de este artefacto en una versión nueva. Tú lees y aceptas cada cambio. La versión tiene tu nombre como autor de la publicación.",
   "The page can offer files. You confirm each file before it is saved.":
@@ -969,7 +966,8 @@ export const es: Translations = {
   "Publish a new version from this page?": "¿Publicar una versión nueva desde esta página?",
   "Publish version": "Publicar versión",
   "Publishing…": "Publicando…",
-  "Review cannot show the text of the saved file.": "Review no puede mostrar el texto del archivo guardado.",
+  "Artifact Lib cannot show the text of the saved file.":
+    "Artifact Lib no puede mostrar el texto del archivo guardado.",
   "The page made these changes to version {number}. The new version has your name as publisher, and everyone who can open the artifact gets it.":
     "La página hizo estos cambios en la versión {number}. La versión nueva tiene tu nombre como autor de la publicación, y todas las personas que pueden abrir el artefacto la reciben.",
   "The version could not be published. Try again.": "No se pudo publicar la versión. Intenta de nuevo.",
@@ -1217,7 +1215,6 @@ export const es: Translations = {
     "Artifact Server, el proyecto que este servidor extiende",
   Guides: "Guías",
   "How to review, share, and connect": "Cómo revisar, compartir y conectar",
-  "Keyboard shortcuts in Review": "Atajos de teclado en Review",
   "Learn more": "Más información",
   "Open source licenses": "Licencias de código abierto",
   "Original project": "Proyecto original",
@@ -1433,7 +1430,7 @@ export const es: Translations = {
     "No quedan enlaces públicos en esta página. Consulta otra página o recarga la lista.",
   "Public links inventory": "Lista de enlaces públicos",
   "Review {artifact} in {project}, version {number}":
-    "Abrir {artifact} en {project}, versión {number}, en Review",
+    "Revisar {artifact} en {project}, versión {number}",
   "Review##open the page to examine it": "Revisar",
   "Saved {when}": "Guardado {when}",
   "Select all visible public links": "Seleccionar todos los enlaces públicos visibles",
@@ -1575,8 +1572,8 @@ export const es: Translations = {
   Share: "Compartir",
   "Share artifact": "Compartir artefacto",
   "Share “{name}”": "Compartir “{name}”",
-  "The files of this version. A person must first open the version in Review.":
-    "Los archivos de esta versión. La persona debe abrir antes la versión en Review.",
+  "The files of this version. A person must first open the version in Artifact Lib.":
+    "Los archivos de esta versión. La persona debe abrir antes la versión en Artifact Lib.",
   "The files of this version. The address is public only while this version is current.":
     "Los archivos de esta versión. La dirección es pública solo mientras esta versión es la actual.",
   "The link opens {path}.": "El enlace abre {path}.",
@@ -1756,8 +1753,8 @@ export const es: Translations = {
   "Browser agent tools": "Herramientas del agente en el navegador",
   "Couldn’t save this preference. Check browser storage and try again.":
     "No se pudo guardar esta preferencia. Revisa el almacenamiento del navegador e intenta de nuevo.",
-  "WebMCP is available. Tools are enabled when you open Review.":
-    "WebMCP está disponible. Las herramientas se activan cuando abres Review.",
+  "WebMCP is available. Tools are enabled when you open an artifact list or an artifact.":
+    "WebMCP está disponible. Las herramientas se activan cuando abres la lista de artefactos o un artefacto.",
   "WebMCP is available. Tools are off for this browser profile.":
     "WebMCP está disponible. Las herramientas están desactivadas en este perfil del navegador.",
   "WebMCP is unavailable in this browser. Your preference applies when a browser supports it.":
@@ -1837,8 +1834,8 @@ export const es: Translations = {
   "The project is open, so each member already enters it.":
     "El proyecto está abierto, así que todos los miembros ya entran en él.",
   "This project has no public links.": "Este proyecto no tiene enlaces públicos.",
-  "This project is closed. Only the people in this list can enter. Admins and owners also enter.":
-    "Este proyecto está cerrado. Solo las personas de esta lista pueden entrar. Los admins y los propietarios también entran.",
+  "This project is closed. Only the people in this list, admins, and owners can enter. Other people do not see its name.":
+    "Este proyecto es cerrado. Solo las personas de esta lista, los admins y los propietarios pueden entrar. Las demás personas no ven su nombre.",
   "This project is open. Each member can enter.":
     "Este proyecto está abierto. Todos los miembros pueden entrar.",
   "Try another name.": "Prueba con otro nombre.",
@@ -1912,4 +1909,45 @@ export const es: Translations = {
     "El operador del servicio bloqueó este enlace público. Solo el operador puede terminar el bloqueo.",
   "This public link is not blocked.": "Este enlace público no está bloqueado.",
   "This report does not exist any more.": "Esta denuncia ya no existe.",
+
+  // Account, first page of Settings, and the screens without a session
+  "Default##the first project": "Predeterminado",
+  "General##the first project": "General",
+  "Sign in again to continue where you were.":
+    "Inicia sesión de nuevo para continuar donde estabas.",
+  "Your session ended": "Tu sesión terminó",
+  "If you do not have an account, ask the person who sent you the link for access.":
+    "Si no tienes cuenta, pide acceso a la persona que te envió el enlace.",
+  "This page is only for invited people": "Esta página es solo para invitados",
+  "If you have an account at {address}, sign in.": "Si tienes cuenta en {address}, inicia sesión.",
+  "Sign in to use Artifact Lib again in this browser.":
+    "Inicia sesión para usar Artifact Lib de nuevo en este navegador.",
+  "You signed out": "Cerraste la sesión",
+  "If you do not have an account, ask an administrator to invite you.":
+    "Si no tienes cuenta, pide una invitación a un administrador.",
+  "Sign in to continue": "Inicia sesión para continuar",
+  "Your account: {name}": "Tu cuenta: {name}",
+  "Only owners and admins invite people and change roles. Ask one of them.":
+    "Solo los propietarios y los admins invitan a personas y cambian roles. Habla con uno de ellos.",
+  "Only owners and admins add people and change roles. Ask one of them.":
+    "Solo los propietarios y los admins agregan personas y cambian roles. Habla con uno de ellos.",
+  "Owners and admins": "Propietarios y admins",
+  "Overview": "Resumen",
+  "Let Claude, Codex, or another app create pages here.":
+    "Deja que Claude, Codex u otra aplicación cree páginas aquí.",
+  "Invite people and choose their roles.": "Invita a personas y elige el rol de cada una.",
+  "Add people and choose their roles.": "Agrega personas y elige el rol de cada una.",
+  "See who the owners and admins are.": "Mira quiénes son los propietarios y los admins.",
+  "See the public links, and close them.": "Mira los enlaces públicos y cierra los que quieras.",
+  "Choose the theme, the color, and the logo for everyone.":
+    "Elige el tema, el color y el logotipo para todos.",
+  "See how many people open each artifact.": "Mira cuántas personas abren cada artefacto.",
+  "Create a project, and choose who can enter it.":
+    "Crea un proyecto y elige quién puede entrar en él.",
+  "Read the guides and the keyboard shortcuts.": "Lee las guías y los atajos de teclado.",
+  "Create keys for agents and scripts.": "Crea claves para agentes y scripts.",
+  "See and replace your keys.": "Mira y reemplaza tus claves.",
+  "Let an agent in this browser use the open page.":
+    "Deja que un agente de este navegador use la página abierta.",
+  "Has not signed in yet": "Aún no entró",
 };

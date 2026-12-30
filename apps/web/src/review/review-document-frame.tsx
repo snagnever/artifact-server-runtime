@@ -464,7 +464,7 @@ export function TerminalPreviewState({
           </a>
         )}
         <button
-          aria-description={t("Opens the entry file {path} in a new tab without Review controls", {path: actions.entryPath})}
+          aria-description={t("Opens the entry file {path} in a new tab without the controls of Artifact Lib", {path: actions.entryPath})}
           className="as-button"
           disabled={actions.opening}
           onClick={actions.onOpenRawArtifact}

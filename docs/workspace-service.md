@@ -71,7 +71,7 @@ Without a setting, a workspace can store 10 GiB and receive 12,000 requests in o
 - The person who creates a workspace is its owner and gets the project **General**. One account creates a maximum of 5 workspaces.
 - A login with another provider and the same verified email uses the same account. A second login of the same provider with this email is refused.
 - To enter a workspace, the account host gives the browser a code. The code works once, for 60 seconds, in one workspace. The workspace then starts its own session, which ends with the session of the account at the latest.
-- A person with two or more workspaces has a menu at the top left to change the workspace. The change does not ask for the login again, and the service checks the membership at each change.
+- A person with two or more workspaces has a menu at the top left to change the workspace. A person with one workspace sees its name there. The change does not ask for the login again, and the service checks the membership at each change.
 - A sign-out in a workspace or at the account host ends each session of that browser. The sessions of other browsers continue. With more than one process, another process can accept an ended session for 30 seconds.
 
 Each workspace keeps its own members and roles. A person without an active membership gets the same page as for an address that does not exist.

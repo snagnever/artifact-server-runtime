@@ -121,7 +121,7 @@ The MCP tool `project_create` accepts `access`, and the projects of `project_lis
 
 - The list of projects shows the active projects and a mark on a closed project. It has a search by name. Archived projects are in a separate list.
 - A project has no type. The interface does not ask if it is a work or an area.
-- The settings of a project have the access and the list of people. They say that admins and owners also enter.
+- The settings of a project have the access and the list of people. They say that only these people, admins, and owners enter.
 - **New project** is visible only to a person whom the server lets create one.
 - Folders stay as [the agent tools spec](./agent-tools-spec.md) and `AGT-006` define them. A folder is optional and has no access rule. Each person in the project can use it, and a person who cannot enter a closed project does not see its folders.
 - Each text exists in English, Portuguese, and Spanish.
@@ -184,7 +184,7 @@ This part is only for the hosted service, on Postgres. Without its configuration
 - The change does not ask for the login again. The server checks the membership at each change.
 - The session of a workspace depends on the session of the account that gave the code. It does not live longer, and the end of the account session removes it.
 - `GET /api/v1/workspaces` gives the list of the menu to a person with a login. A key gets no list, and a standalone installation does not have this route.
-- The switcher is visible only with two or more workspaces.
+- The switcher is visible only with two or more workspaces. A person with one workspace sees its name there.
 - A sign-out ends the session of the account and of each workspace in that browser.
 
 ### Invitations

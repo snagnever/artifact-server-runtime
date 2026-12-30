@@ -108,6 +108,7 @@ const loginAttemptRowSchema = z.object({
   returnTo: z.string(),
   stateDigest: z.string(),
 });
+const memberIdRowSchema = z.object({memberId: z.string()});
 const presenceRowSchema = z.object({present: z.union([z.literal(0), z.literal(1)])});
 const countRowSchema = z.object({count: z.number().int().nonnegative()});
 
@@ -186,6 +187,20 @@ export class SqliteIdentityRepository implements BootstrapManagedApiKeyRepositor
       ORDER BY created_at ASC, id ASC
     `).all(installationId);
     return rows.map((row) => memberRowSchema.parse(row));
+  }
+
+  async listSignedInMemberIds(installationId: string): Promise<readonly string[]> {
+    const rows = this.#database.prepare(`
+      SELECT external.member_id AS memberId
+      FROM external_identities AS external
+      JOIN installation_members AS member ON member.id = external.member_id
+      WHERE member.installation_id = ?
+      UNION
+      SELECT member_id AS memberId
+      FROM application_sessions
+      WHERE installation_id = ?
+    `).all(installationId, installationId);
+    return rows.map((row) => memberIdRowSchema.parse(row).memberId);
   }
 
   async findMember(

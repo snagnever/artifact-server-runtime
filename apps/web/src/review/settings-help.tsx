@@ -41,7 +41,7 @@ export function HelpScreen() {
         </ul>
       </section>
       <section aria-labelledby="help-shortcuts">
-        <h2 id="help-shortcuts">{t("Keyboard shortcuts in Review")}</h2>
+        <h2 id="help-shortcuts">{t("Keyboard shortcuts")}</h2>
         <div className="as-shortcut-list">
           <SingleKeyChoice {...preference} />
           <ShortcutList />

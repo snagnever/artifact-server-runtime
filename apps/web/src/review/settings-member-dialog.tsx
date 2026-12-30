@@ -10,12 +10,7 @@ import {type PlainMessage, t} from "@/language/language";
 import {Text} from "@/language/text";
 import {errorMessage} from "@/lib/presentation";
 
-/** The name of each role on the screen. */
-export const memberRoleLabels = {
-  administrator: "Admin",
-  member: "Member",
-  owner: "Owner",
-} as const satisfies Record<MembershipRole, PlainMessage>;
+import {memberRoleLabels} from "./member-roles.ts";
 
 export type MemberAction =
   | {readonly kind: "admit"}

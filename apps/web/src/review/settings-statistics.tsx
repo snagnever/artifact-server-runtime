@@ -8,10 +8,14 @@ import {Label} from "@/components/ui/label";
 import {formatNumber, t} from "@/language/language";
 import {errorMessage, formatTimestamp} from "@/lib/presentation";
 import {saveFile} from "@/page-runtime/downloads";
+import {projectName} from "./project-name.ts";
 import {reviewHref} from "./review-routes.ts";
 import {statisticsAsCsv} from "./statistics-csv.ts";
 
 const rowsPerStep = 50;
+
+const projectOf = ({projectId, projectName: name}: ListedStatistics): string =>
+  projectName({id: projectId, name});
 
 /** How often people use each artifact, for an administrator. It names no person. */
 export function StatisticsScreen() {
@@ -52,7 +56,9 @@ export function StatisticsScreen() {
         actions={artifacts.length === 0 ? undefined : (
           <Button
             onClick={() => saveFile({
-              content: new Blob([statisticsAsCsv(artifacts)]),
+              content: new Blob([statisticsAsCsv(
+                artifacts.map((artifact) => ({...artifact, projectName: projectOf(artifact)})),
+              )]),
               name: "artifact-statistics.csv",
             })}
             type="button"
@@ -147,7 +153,7 @@ function StatisticsTable({artifacts}: {readonly artifacts: readonly ListedStatis
                 >
                   <strong><bdi>{artifact.name}</bdi></strong>
                 </a>
-                <div className="text-muted-foreground"><bdi>{artifact.projectName}</bdi></div>
+                <div className="text-muted-foreground"><bdi>{projectOf(artifact)}</bdi></div>
               </td>
               <NumberCell label={t("Views")} value={artifact.views} />
               <NumberCell label={t("People")} value={artifact.people} />
