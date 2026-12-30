@@ -78,13 +78,13 @@ interface PermissionItem {
 const deviceItems = {
   camera: {
     brief: "Ask you to take a photo with the camera. The page gets only the photos you accept.",
-    effect: "The page can ask you to take a photo with the camera. You take each photo in Review, and the page gets only the photos you accept. It cannot see your other photos.",
+    effect: "The page can ask you to take a photo with the camera. You take each photo in Artifact Lib, and the page gets only the photos you accept. It cannot see your other photos.",
     icon: CameraIcon,
     title: "Photos",
   },
   microphone: {
     brief: "Ask you to record sound with the microphone. The page gets only the recordings you accept.",
-    effect: "The page can ask you to record sound with the microphone. You make each recording in Review, and the page gets only the recordings you accept.",
+    effect: "The page can ask you to record sound with the microphone. You make each recording in Artifact Lib, and the page gets only the recordings you accept.",
     icon: MicIcon,
     title: "Recordings",
   },
@@ -236,15 +236,15 @@ function capabilityItems(
     const hides = panels.hide.length > 0;
     items.push({
       brief: hides
-        ? t("Open the Review panels, and hide some of their buttons.")
-        : t("Open the Review panels."),
+        ? t("Open the Artifact Lib panels, and hide some of their buttons.")
+        : t("Open the Artifact Lib panels."),
       effect: [
         t("The page can open the share, comments, and people panels."),
-        hides ? t("It hides the Review buttons for some of them. You can show the buttons again.") : "",
+        hides ? t("It hides the Artifact Lib buttons for some of them. You can show the buttons again.") : "",
       ].filter(Boolean).join(" "),
       icon: PanelRightIcon,
       id: "interface",
-      title: t("Review panels"),
+      title: t("Artifact Lib panels"),
     });
   }
   return items;

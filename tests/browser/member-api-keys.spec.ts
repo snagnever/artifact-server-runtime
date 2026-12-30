@@ -62,7 +62,7 @@ test.describe("member API keys", () => {
       await expect(page.getByText("Your account", {exact: true})).toBeVisible();
       const navigation = page.getByRole("navigation", {name: "Settings"});
       await expect(navigation.getByRole("link", {name: "API keys"})).toBeVisible();
-      await expect(navigation.getByRole("link", {name: "People"})).toHaveCount(0);
+      await expect(navigation.getByRole("link", {name: "People"})).toBeVisible();
       await expect(navigation.getByRole("link", {name: "Shared links"})).toHaveCount(0);
       await expect(page.getByRole("button", {name: "Issue API key"})).toHaveCount(0);
       await expect(page.getByRole("article").filter({hasText: "Release bot"})).toHaveCount(0);

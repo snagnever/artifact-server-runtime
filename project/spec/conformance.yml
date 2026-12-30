@@ -275,7 +275,7 @@ requirements:
     owner: web-application
     source: {file: workspace-spec.md, anchor: who-changes-a-project}
     acceptance:
-      behavior: {id: PRJ-009-B, description: "A member creates a closed project, adds another member, and that member sees the project and its artifacts; the list shows the active projects, marks the closed ones, and finds a project by a part of its name; the settings show the list of people and say that admins and owners also enter; before a project closes, the interface shows the number of its public links; the audit record names each change and its author."}
+      behavior: {id: PRJ-009-B, description: "A member creates a closed project, adds another member, and that member sees the project and its artifacts; the list shows the active projects, marks the closed ones, and finds a project by a part of its name; the settings show the list of people and say that only they, admins, and owners enter; before a project closes, the interface shows the number of its public links; the audit record names each change and its author."}
       failure: {id: PRJ-009-F, description: "A person who did not create the project cannot open, close, or archive it or remove another person; the default project cannot close; a person outside the workspace, a deactivated member, and a service principal cannot be added; a creator who left the list has no right on the project; a refused change keeps the entered values."}
     deployments: *all
     status: implementing
@@ -3744,6 +3744,90 @@ requirements:
     status: implementing
     proof_gap: Local Chromium browser tests prove the screen. Other browsers, durable evidence, and team-deployment runs remain unrecorded.
     depends_on: [ADM-024, ADM-025, ADM-026]
+    evidence: []
+
+  - id: ADM-040
+    kind: behavior
+    behavior: A person without a session reads why the page is closed and whom to ask, and the screen never tells if the page of a link exists.
+    owner: web-application
+    source: {file: single-application-administration-spec.md, anchor: the-account-and-the-person-without-access}
+    acceptance:
+      behavior: {id: ADM-040-B, description: "Open a link without a session and observe the text for invited people with the address of the server, open a link of a page that does not exist and observe the same text, sign out and observe the text of a sign-out, and sign in with an account that is not admitted and observe the next step."}
+      failure: {id: ADM-040-F, description: "A first visit without a link does not speak of an ended session, and a session that the server ends during its use shows that text and a way back."}
+    deployments: *all
+    status: implementing
+    proof_gap: Local Chromium browser tests prove the screens. Other browsers, durable evidence, and hosted runs remain unrecorded.
+    depends_on: [ADM-006]
+    evidence: []
+
+  - id: ADM-041
+    kind: security
+    behavior: Each person with a login reads their own account and the active owners and admins, and nothing about the other people.
+    owner: web-application
+    source: {file: single-application-administration-spec.md, anchor: the-account-and-the-person-without-access}
+    acceptance:
+      behavior: {id: ADM-041-B, description: "A member reads the active owners and then the active admins with their names and emails, without a deactivated one, and each person reads their own name, email, and role."}
+      failure: {id: ADM-041-F, description: "A visitor and a deactivated member get 401, a key of a member and a service key get 403, and a member cannot read the complete list of people."}
+    deployments: *all
+    status: implementing
+    proof_gap: ADM-041-B and ADM-041-F pass against a local server with SQLite, and a Worker test and a Postgres test prove the same reads. Durable evidence remains unrecorded.
+    depends_on: [ADM-006]
+    evidence: []
+
+  - id: ADM-042
+    kind: behavior
+    behavior: The header of a team installation shows the account in use, and the workspace service shows the name of the workspace also to a person with one workspace.
+    owner: web-application
+    source: {file: single-application-administration-spec.md, anchor: the-account-and-the-person-without-access}
+    acceptance:
+      behavior: {id: ADM-042-B, description: "Sign in with one workspace, observe its name and the initials of the person, open the account and observe the name, the email, the role, the workspace, and the link to all workspaces, and observe the button in a window of 320 pixels."}
+      failure: {id: ADM-042-F, description: "A sign-out that the server refuses keeps the person in place with a message, a refused read of the account hides only the button, and a local server without accounts asks nothing and shows no account."}
+    deployments: *all
+    status: implementing
+    proof_gap: Local Chromium browser tests prove the screens. Other browsers, durable evidence, and hosted runs remain unrecorded.
+    depends_on: [ADM-041]
+    evidence: []
+
+  - id: ADM-043
+    kind: behavior
+    behavior: Settings opens a first page with the account and the sections that the person can use, and a member finds the owners and admins there.
+    owner: web-application
+    source: {file: single-application-administration-spec.md, anchor: the-account-and-the-person-without-access}
+    acceptance:
+      behavior: {id: ADM-043-B, description: "Select the gear and observe the account and each section with its use, and as a member observe fewer sections and open People with the owners and admins and their emails."}
+      failure: {id: ADM-043-F, description: "A failed list of owners and admins gets a new attempt in place, the address of Connect your AI stays, and a local server shows the sections without an account."}
+    deployments: *all
+    status: implementing
+    proof_gap: Local Chromium browser tests prove the screens. Other browsers, durable evidence, and hosted runs remain unrecorded.
+    depends_on: [ADM-041]
+    evidence: []
+
+  - id: ADM-044
+    kind: behavior
+    behavior: The interface has one name of the product, and it translates the name of the first project until a person changes it.
+    owner: web-application
+    source: {file: single-application-administration-spec.md, anchor: names-in-the-interface}
+    acceptance:
+      behavior: {id: ADM-044-B, description: "Use the interface in Portuguese and observe the first project with a Portuguese name in the header and in the list, and Artifact Lib in the title of the tab."}
+      failure: {id: ADM-044-F, description: "Rename the first project and create another one with the name General, and observe both names without a translation."}
+    deployments: *all
+    status: implementing
+    proof_gap: Local Chromium browser tests prove the screens. Other browsers, durable evidence, and hosted runs remain unrecorded.
+    depends_on: [ADM-014]
+    evidence: []
+
+  - id: ADM-045
+    kind: behavior
+    behavior: The list of people tells who has not signed in yet.
+    owner: web-application
+    source: {file: single-application-administration-spec.md, anchor: members}
+    acceptance:
+      behavior: {id: ADM-045-B, description: "Admit a person and give them a key, and observe that the list says that they have not signed in; sign them in and out, and observe that the list says that they have."}
+      failure: {id: ADM-045-F, description: "The row of a person who has not signed in does not call them active, keeps the controls of their role, and does not change the row of a person who signed in."}
+    deployments: *all
+    status: implementing
+    proof_gap: ADM-045-B passes against a local server with SQLite, and a Worker test and a Postgres test prove the same read. A local Chromium browser test proves the row. Durable evidence remains unrecorded.
+    depends_on: [ADM-041]
     evidence: []
 
   - id: DSP-001

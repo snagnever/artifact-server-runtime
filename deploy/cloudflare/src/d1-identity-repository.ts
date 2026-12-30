@@ -498,6 +498,20 @@ export function createD1IdentityRepository(
       return result.results.map((row) => memberRowSchema.parse(row));
     },
 
+    listSignedInMemberIds: async (installationId) => {
+      const result = await database.prepare(`
+        SELECT external.member_id AS memberId
+        FROM external_identities AS external
+        JOIN installation_members AS member ON member.id = external.member_id
+        WHERE member.installation_id = ?
+        UNION
+        SELECT member_id AS memberId
+        FROM application_sessions
+        WHERE installation_id = ?
+      `).bind(installationId, installationId).all<{readonly memberId: string}>();
+      return result.results.map(({memberId}) => memberId);
+    },
+
     revokeApiKey: async (installationId, keyId, revokedAt) => {
       const result = await database.prepare(`
         UPDATE managed_api_keys SET revoked_at = COALESCE(revoked_at, ?)

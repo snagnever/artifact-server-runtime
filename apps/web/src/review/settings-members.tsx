@@ -8,10 +8,12 @@ import {NativeSelect, NativeSelectOption} from "@/components/ui/native-select";
 import {formatNumber, plural, t} from "@/language/language";
 import {Text} from "@/language/text";
 import {formatTimestamp} from "@/lib/presentation";
+import {memberRoleLabels} from "./member-roles.ts";
 import {InvitationList, InviteDialog, useInvitations} from "./settings-invitations.tsx";
-import {MemberDialog, type MemberAction, memberRoleLabels} from "./settings-member-dialog.tsx";
+import {MemberDialog, type MemberAction} from "./settings-member-dialog.tsx";
 
 type Roster = Awaited<ReturnType<typeof api.members>>;
+type ListedMember = Roster["members"][number];
 type OpenDialog = (action: MemberAction, origin: HTMLElement) => void;
 
 function changedMember(action: MemberAction, member: InstallationMember) {
@@ -92,13 +94,14 @@ export function MembersScreen({invites, viewerId}: {
     nextDialogId.current += 1;
     setDialog({action, origin, id: nextDialogId.current});
   };
-  const saved = (member: InstallationMember) => {
+  const saved = (changed: InstallationMember) => {
     if (roster === null || dialog === null) return;
     // Use the confirmed server record. A second list request could fail after a successful mutation.
-    const exists = members.some(({id}) => id === member.id);
+    const known = members.find(({id}) => id === changed.id);
+    const member: ListedMember = {...changed, signedIn: known?.signedIn ?? false};
     setRoster({
       ...roster,
-      members: exists ? members.map((entry) => entry.id === member.id ? member : entry) : [member, ...members],
+      members: known !== undefined ? members.map((entry) => entry.id === member.id ? member : entry) : [member, ...members],
     });
     if (!matches(member)) setFilter("");
     setNotice({id: member.id, text: changedMember(dialog.action, member)});
@@ -209,7 +212,7 @@ export function MembersScreen({invites, viewerId}: {
 function MemberRow({groupsDecide, isSelf, member, notice, open, viewerIsOwner}: {
   readonly groupsDecide: boolean;
   readonly isSelf: boolean;
-  readonly member: InstallationMember;
+  readonly member: ListedMember;
   readonly notice: React.ReactNode;
   readonly open: OpenDialog;
   readonly viewerIsOwner: boolean;
@@ -251,7 +254,11 @@ function MemberRow({groupsDecide, isSelf, member, notice, open, viewerIsOwner}: 
         <span className="as-settings-table__label">{t("Role")}{" "}</span>{role}
       </td>
       <td>
-        <StatusBadge tone={active ? "primary" : "neutral"}>{active ? t("active##a member") : t("inactive##a member")}</StatusBadge>
+        {active && !member.signedIn ? (
+          <span className="as-member-waiting">{t("Has not signed in yet")}</span>
+        ) : (
+          <StatusBadge tone={active ? "primary" : "neutral"}>{active ? t("active##a member") : t("inactive##a member")}</StatusBadge>
+        )}
       </td>
       <td className="text-muted-foreground">
         <span className="as-settings-table__label">{t("Admitted")}{" "}</span>
