@@ -97,6 +97,12 @@ const sessionSchema = z.object({
   principal: principalSchema,
 });
 
+/** The file that Claude Desktop installs with a double click. */
+export const claudeDesktopInstallerPath = "/api/v1/local-connection/claude-desktop";
+const localConnectionSchema = z.object({
+  command: z.object({args: z.array(z.string()), command: z.string()}).nullable(),
+});
+
 const workspaceChoicesSchema = z.object({
   accountUrl: z.url(),
   workspaces: z.array(z.object({
@@ -266,6 +272,7 @@ export type SourceBinding = z.infer<typeof sourceBindingSchema>;
 export type PrincipalCapability = z.infer<typeof capabilitySchema>;
 export type Principal = z.infer<typeof principalSchema>;
 export type Session = z.infer<typeof sessionSchema>;
+export type LocalCommand = NonNullable<z.infer<typeof localConnectionSchema>["command"]>;
 export type WorkspaceChoices = z.infer<typeof workspaceChoicesSchema>;
 export type AccessContext = z.infer<typeof accessContextSchema>;
 export type MembershipRole = z.infer<typeof membershipRoleSchema>;
@@ -1288,6 +1295,8 @@ export const api = {
     method: "POST",
   }),
   session: () => request(sessionSchema, "/api/v1/session"),
+  /** The program that an AI app on the computer of the server starts, or null without one. */
+  localConnection: () => request(localConnectionSchema, "/api/v1/local-connection"),
   /** The workspaces of the person. Only the workspace service has them. */
   workspaces: () => request(workspaceChoicesSchema, "/api/v1/workspaces"),
   logout: async () => {

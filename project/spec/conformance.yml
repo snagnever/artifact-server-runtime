@@ -3676,6 +3676,48 @@ requirements:
     depends_on: [ADM-024, ADM-025, ADM-026]
     evidence: []
 
+  - id: ADM-046
+    kind: behavior
+    behavior: A server on the computer of a person makes an installer for Claude Desktop with the paths of that computer and without a credential.
+    owner: web-application
+    source: {file: single-application-administration-spec.md, anchor: installer-for-claude-desktop}
+    acceptance:
+      behavior: {id: ADM-046-B, description: "Read the command of the local connection, download the installer, and observe a manifest of version 0.3, the icon, the launcher, and the paths of this computer."}
+      failure: {id: ADM-046-F, description: "A team server answers no command and refuses the installer, a person without a login gets no path, and the installer contains neither the API token nor the browser token."}
+    deployments: [local]
+    status: implementing
+    proof_gap: ADM-046-B and ADM-046-F pass against a local server with SQLite. Durable evidence remains unrecorded.
+    depends_on: [ADM-011]
+    evidence: []
+
+  - id: ADM-047
+    kind: behavior
+    behavior: The installed file connects Claude Desktop to the local server that already runs for the same data.
+    owner: mcp
+    source: {file: single-application-administration-spec.md, anchor: installer-for-claude-desktop}
+    acceptance:
+      behavior: {id: ADM-047-B, description: "Start the server without the managed option, run the launcher of the installer with a client of the old and of the new protocol, call a tool, and observe the same server process."}
+      failure: {id: ADM-047-F, description: "The launcher finds Node.js in a usual place when its path no longer exists, and stops with the path and the correction when the program is absent."}
+    deployments: [local]
+    status: implementing
+    proof_gap: ADM-047-B and ADM-047-F pass on Linux with a client of the SDK. Claude Desktop itself and Windows remain untested.
+    depends_on: [ADM-046, MCP-020]
+    evidence: []
+
+  - id: ADM-048
+    kind: behavior
+    behavior: Connect your AI connects Claude Desktop with a download and no terminal.
+    owner: web-application
+    source: {file: single-application-administration-spec.md, anchor: installer-for-claude-desktop}
+    acceptance:
+      behavior: {id: ADM-048-B, description: "Open Connect your AI on the computer of the server, observe steps without a command, download the installer with the keyboard, and observe the text with the paths of this computer in Advanced."}
+      failure: {id: ADM-048-F, description: "A team server at a local address shows the steps for a remote server and no installer, and a failed answer of the server shows the error and Try again while the other apps keep their steps."}
+    deployments: [local]
+    status: implementing
+    proof_gap: ADM-048-B and ADM-048-F pass in Chromium against a local server. Other browsers and durable evidence remain unrecorded.
+    depends_on: [ADM-011, ADM-046]
+    evidence: []
+
   - id: DSP-001
     kind: behavior
     behavior: An agent registers itself with one upsert on its connection key within its own principal, listing derives whether it is connected from its claim polling, and a stale agent row is removed without touching dispatch history.

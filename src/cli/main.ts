@@ -38,6 +38,8 @@ import {configureLinkCommand} from "./link-command.js";
 import {configureMcpOnboardingCommands} from "./mcp-onboarding-commands.js";
 import {configurePublishCommand} from "./publish-command.js";
 import {configureGitHistoryCommands} from "./git-history-commands.js";
+import {currentCliInvocation} from "./current-cli-invocation.js";
+import {inspectManagedLocalService} from "./local-service-manager.js";
 import {waitForProcessSignal} from "./wait-for-process-signal.js";
 import {configureOpenManagementCommand} from "./open-management-command.js";
 import {writeGitHistoryConfigurationWarnings} from
@@ -163,6 +165,7 @@ function configureDirectLocalStart(programToConfigure: Command): void {
         linkedFiles,
         linkRoots,
         localBootstrapToken: browserBootstrapToken,
+        localInvocation: currentCliInvocation(),
         port,
         serviceVersion: packageMetadata.version,
       };
@@ -175,19 +178,23 @@ function configureDirectLocalStart(programToConfigure: Command): void {
       const origin = `http://localhost:${server.port}`;
       const serviceOrigin = `http://${server.hostname}:${server.port}`;
       let closed = false;
+      let recorded = false;
       const close = async () => {
         if (closed) return;
         closed = true;
         try {
           await server.close();
         } finally {
-          if (options.managed) {
+          if (recorded) {
             await removeOwnedLocalServiceRecord(dataDirectory, process.pid);
           }
         }
       };
       try {
-        if (options.managed) {
+        // An AI app finds the server by this record. Without it, the app would start
+        // a second server for the same data, with other links.
+        if (options.managed || !(await inspectManagedLocalService(dataDirectory)).reachable) {
+          recorded = true;
           await writeLocalServiceRecord(dataDirectory, {
             dataDirectory,
             origin: serviceOrigin,

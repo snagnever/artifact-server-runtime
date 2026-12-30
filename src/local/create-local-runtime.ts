@@ -49,6 +49,8 @@ import {
   createLocalApplicationLayer,
   type LinkedApplicationAdapters,
 } from "./create-local-application-layer.js";
+import type {CliInvocation} from "../cli/current-cli-invocation.js";
+import {createLocalConnection} from "./local-connection.js";
 import {
   canonicalizeLinkPath,
   canonicalizeLinkRoots,
@@ -128,6 +130,8 @@ export interface LocalRuntimeConfig {
   /** Canonical roots linked source paths must resolve inside. */
   readonly linkRoots?: readonly string[];
   readonly localBootstrapToken?: string;
+  /** The invocation of this program, when an AI app on this computer can start it. */
+  readonly localInvocation?: CliInvocation;
   readonly mcpOAuthResource?: McpOAuthResourceConfiguration;
   readonly observability?: boolean;
   readonly runtimeLifecycle?: RuntimeLifecycle;
@@ -345,6 +349,7 @@ export async function createLocalRuntime(
         store: repository,
       });
     }
+    const webAssets = createNodeWebAssetStore(config.webAssetsRoot);
     let appDependenciesWithoutOAuth: HttpAppDependencies = {
       applicationRuntime,
       blobs,
@@ -358,7 +363,7 @@ export async function createLocalRuntime(
         fixedGitHistoryCapabilityReader(gitHistory.capability),
       linkedArtifacts: linkedFilesEnabled,
       trustedApplicationOrigin: config.applicationOrigin ?? null,
-      webAssets: createNodeWebAssetStore(config.webAssetsRoot),
+      webAssets,
     };
     if (config.developmentProxyCredential !== undefined) {
       appDependenciesWithoutOAuth = {
@@ -367,6 +372,17 @@ export async function createLocalRuntime(
           config.developmentProxyCredential,
           {label: "development-proxy"},
         ),
+      };
+    }
+    if (config.localInvocation !== undefined) {
+      appDependenciesWithoutOAuth = {
+        ...appDependenciesWithoutOAuth,
+        localConnection: createLocalConnection({
+          dataDirectory: config.dataDirectory,
+          invocation: config.localInvocation,
+          productVersion: config.serviceVersion ?? "0.0.0",
+          webAssets,
+        }),
       };
     }
     let appDependencies: HttpAppDependencies = appDependenciesWithoutOAuth;

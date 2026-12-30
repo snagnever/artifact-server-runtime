@@ -47,7 +47,7 @@ pnpm build
 pnpm artifactserver connect
 ```
 
-The last command connects a supported agent on your computer: Claude Code, Codex, Cursor, or VS Code. If you have more than one, add its name, for example `connect claude`. The connection starts the local server when the agent needs it. For OpenCode and Claude Desktop, see [Connect each AI app](./docs/mcp-clients.md).
+The last command connects a supported agent on your computer: Claude Code, Codex, Cursor, or VS Code. If you have more than one, add its name, for example `connect claude`. The connection starts the local server when the agent needs it. Claude Desktop has an installer in **Settings → Connect your AI**. For OpenCode, see [Connect each AI app](./docs/mcp-clients.md).
 
 Then ask your agent:
 

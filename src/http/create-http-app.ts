@@ -184,6 +184,7 @@ import {
   type PageCapabilityRouteContext,
   registerPageCapabilityRoutes,
 } from "./page-capability-routes.js";
+import {type LocalConnection, registerLocalConnectionRoutes} from "./local-connection-routes.js";
 import {registerStoredDataRoutes} from "./stored-data-routes.js";
 import {
   plannedFileRoutePattern,
@@ -690,6 +691,8 @@ export interface HttpAppDependencies {
    * the enforcing guard; this flag only shapes discovery and fast gating.
    */
   readonly linkedArtifacts?: boolean;
+  /** Present only when the server is on the computer of the person. */
+  readonly localConnection?: LocalConnection;
   readonly mcpOAuthResource?: McpOAuthResourceConfiguration;
   readonly readiness?: ReadinessProbe;
   readonly runtimeLifecycle?: RuntimeLifecycle;
@@ -2879,6 +2882,7 @@ export function createHttpApp(
   registerCommentMentionRoutes(app, routeContext);
   registerArtifactStatisticsRoutes(app, routeContext);
   registerAppearanceChangeRoutes(app, defaultAppearance, routeContext);
+  registerLocalConnectionRoutes(app, dependencies.localConnection);
   registerGeneratorRoutes(app, routeContext);
   registerUploadedFileRoutes(app, routeContext);
   registerStoredDataRoutes(app, routeContext);

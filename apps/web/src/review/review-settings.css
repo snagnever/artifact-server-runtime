@@ -887,6 +887,17 @@ body:has(.as-settings) [data-slot="dialog-content"][data-open] {
   white-space: pre-wrap;
 }
 
+.as-connect__download {
+  margin-top: 0.5rem;
+}
+
+.as-connect__hint {
+  color: var(--as-subtle);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  margin: 0.25rem 0 0;
+}
+
 .as-connect__note {
   color: var(--as-subtle);
   font-size: 0.875rem;
