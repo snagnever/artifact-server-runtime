@@ -1503,6 +1503,8 @@ export const es: Translations = {
     "Solo tú ves esta apariencia hasta que la guardes.",
   "Original##theme": "Original",
   "Violet on a warm ground": "Violeta sobre un fondo cálido",
+  Terracotta: "Terracota",
+  "Ivory, serif titles, terracotta": "Marfil, títulos con serifa, terracota",
   Graphite: "Grafito",
   "Neutral grays": "Grises neutros",
   Tide: "Marea",

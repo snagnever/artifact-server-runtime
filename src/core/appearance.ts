@@ -1,4 +1,4 @@
-import {type AppTheme, appThemes, originalAppTheme, readAppTheme} from "./app-theme.js";
+import {type AppTheme, appThemes, defaultAppTheme, readAppTheme} from "./app-theme.js";
 import type {ThemeMode} from "./app-theme-colors.js";
 import {readBrandColor} from "./brand-color.js";
 import {svgProblem} from "./svg-safety.js";
@@ -10,7 +10,7 @@ export interface Appearance {
 }
 
 /** The appearance of a server without a configuration and without a choice. */
-export const originalAppearance: Appearance = {color: null, theme: originalAppTheme};
+export const builtInAppearance: Appearance = {color: null, theme: defaultAppTheme};
 
 /** What the administrators of one installation, or one workspace, chose. */
 export interface ChosenAppearance {
@@ -57,7 +57,7 @@ export function readDefaultAppearance(
 ): {readonly appearance: Appearance} | {readonly problem: AppearanceProblem} {
   const themeName = environment.ARTIFACT_SERVER_THEME ?? "";
   const colorName = environment.ARTIFACT_SERVER_THEME_COLOR ?? "";
-  const theme = themeName === "" ? originalAppTheme : readAppTheme(themeName);
+  const theme = themeName === "" ? defaultAppTheme : readAppTheme(themeName);
   if (theme === null) {
     return {problem: {
       field: appThemeField,
