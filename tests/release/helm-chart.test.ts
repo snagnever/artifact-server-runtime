@@ -66,6 +66,7 @@ const publicationSchema = z.object({
 const podListSchema = z.object({
   items: z.array(z.object({
     metadata: z.object({
+      deletionTimestamp: z.string().optional(),
       name: z.string(),
       uid: z.string(),
     }),
@@ -429,8 +430,7 @@ describe.sequential("Artifact Server Helm release", () => {
     // Helm can return after the Deployment reports available while the pod
     // list is still between terminating and replacement snapshots. Require
     // the same bounded steady-state condition used after explicit pod loss.
-    await waitForDeployment();
-    const rolledPods = await readyPods();
+    const rolledPods = await waitForDeployment(initialPods);
     expect(rolledPods).toHaveLength(2);
     expect(intersection(podUids(initialPods), podUids(rolledPods))).toEqual([]);
     expect(await stateSnapshot(firstPublication)).toEqual(firstSnapshot);
@@ -446,9 +446,8 @@ describe.sequential("Artifact Server Helm release", () => {
       "--wait=false",
     ]);
     const replacementStartedAt = performance.now();
-    await waitForDeployment();
+    const replacementPods = await waitForDeployment(rolledPods);
     const replacementMilliseconds = performance.now() - replacementStartedAt;
-    const replacementPods = await readyPods();
     expect(replacementPods).toHaveLength(2);
     expect(intersection(podUids(rolledPods), podUids(replacementPods))).toEqual([]);
     expect(await stateSnapshot(firstPublication)).toEqual(firstSnapshot);
@@ -500,8 +499,9 @@ describe.sequential("Artifact Server Helm release", () => {
       "--force",
       "--timeout", "180s",
     ]);
-    await waitForDeployment();
-    const podsAfterDrain = await readyPods();
+    const podsAfterDrain = await waitForDeployment([
+      requiredItem(beforeDrain, 0, "pod before drain"),
+    ]);
     expect(podsAfterDrain).toHaveLength(2);
     expect(podsAfterDrain.every((pod) => pod.spec.nodeName !== drainedNode)).toBe(true);
     await kubectl(["uncordon", drainedNode]);
@@ -869,11 +869,15 @@ function startPortForward(): Promise<PortForward> {
   });
 }
 
+/** Read the pods that serve. A pod that Kubernetes deletes can still be Ready. */
 async function readyPods(): Promise<z.infer<typeof podListSchema>["items"]> {
   const pods = await allApplicationPods();
-  return pods.filter((pod) => pod.status.conditions?.some((condition) =>
-    condition.type === "Ready" && condition.status === "True"
-  ));
+  return pods.filter((pod) =>
+    pod.metadata.deletionTimestamp === undefined &&
+    pod.status.conditions?.some((condition) =>
+      condition.type === "Ready" && condition.status === "True"
+    )
+  );
 }
 
 async function allApplicationPods(): Promise<z.infer<typeof podListSchema>["items"]> {
@@ -889,13 +893,25 @@ async function allApplicationPods(): Promise<z.infer<typeof podListSchema>["item
   );
 }
 
-async function waitForDeployment(): Promise<void> {
+/**
+ * Wait until exactly two pods serve and none of them is a replaced one. The
+ * result is the list that met the condition, because a later list can differ.
+ */
+async function waitForDeployment(
+  replaced: z.infer<typeof podListSchema>["items"] = [],
+): Promise<z.infer<typeof podListSchema>["items"]> {
   await kubectl([
     "--namespace", namespace,
     "rollout", "status", `deployment/${release}`,
     "--timeout", "180s",
   ]);
-  await waitUntil(async () => (await readyPods()).length === 2, 60_000);
+  let serving: z.infer<typeof podListSchema>["items"] = [];
+  await waitUntil(async () => {
+    serving = await readyPods();
+    return serving.length === 2 &&
+      intersection(podUids(replaced), podUids(serving)).length === 0;
+  }, 60_000);
+  return serving;
 }
 
 async function waitForPostgres(): Promise<void> {
