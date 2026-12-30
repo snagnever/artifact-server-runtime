@@ -1,0 +1,337 @@
+/*
+ * The themes of the application: named sets of colors, letters, and shape. The
+ * theme `original` has its values in review.css. Each theme has light (`dawn`)
+ * and dark (`moon`) values, because each person chooses the mode.
+ * ADM-024 checks the contrast of each color, so write each one as #rrggbb.
+ */
+
+/* The shared components read these names, so a theme needs only the names of Review. */
+:root[data-app-theme][data-review-theme] {
+  --background: var(--as-canvas);
+  --foreground: var(--as-text);
+  --card: var(--as-canvas);
+  --card-foreground: var(--as-text);
+  --popover: var(--as-canvas);
+  --popover-foreground: var(--as-text);
+  --secondary: var(--as-surface-raised);
+  --secondary-foreground: var(--as-text);
+  --muted: var(--as-surface-raised);
+  --muted-foreground: var(--as-subtle);
+  --accent: var(--as-surface-raised);
+  --accent-foreground: var(--as-text);
+  --destructive: var(--as-love);
+  --border: var(--as-border);
+  --input: var(--as-border-strong);
+  --ring: var(--as-iris);
+  --radius: calc(0.625rem * var(--as-round));
+}
+
+:root[data-app-theme] .font-heading {
+  font-family: var(--as-font-title);
+}
+
+/* Neutral grays, a black action, and small corners. */
+:root[data-app-theme="graphite"] {
+  --as-round: 0.75;
+  --as-font: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+}
+
+:root[data-app-theme="graphite"][data-review-theme="dawn"] {
+  --as-ground: #f7f7f8;
+  --as-canvas: #ffffff;
+  --as-field: #ffffff;
+  --as-surface-raised: #ececef;
+  --as-text: #17171a;
+  --as-subtle: #4e4e55;
+  --as-muted: #62626a;
+  --as-border: #e1e1e6;
+  --as-border-strong: #a3a3ad;
+  --as-iris: #2b2b31;
+  --as-iris-fold: #7a7a85;
+  --as-iris-soft: #e4e4e9;
+  --as-on-iris-soft: #17171a;
+  --as-action: #1d1d21;
+  --as-on-action: #ffffff;
+  --as-love: #ae213b;
+  --as-pin: #3f3f47;
+  --as-picture-tone: 6% 90%;
+  --as-on-picture-tone: 8% 30%;
+}
+
+:root[data-app-theme="graphite"][data-review-theme="moon"] {
+  --as-ground: #111113;
+  --as-canvas: #161618;
+  --as-field: #1d1d20;
+  --as-surface-raised: #242428;
+  --as-text: #f4f4f5;
+  --as-subtle: #c0c0c7;
+  --as-muted: #a0a0a9;
+  --as-border: #2e2e33;
+  --as-border-strong: #5c5c66;
+  --as-iris: #ededf0;
+  --as-iris-fold: #8d8d98;
+  --as-iris-soft: #2c2c32;
+  --as-on-iris-soft: #f4f4f5;
+  --as-action: #ededf0;
+  --as-on-action: #17171a;
+  --as-love: #ff9497;
+  --as-pin: #3f3f47;
+  --as-picture-tone: 5% 20%;
+  --as-on-picture-tone: 8% 80%;
+}
+
+/* Blue on a cool ground, with almost square corners. */
+:root[data-app-theme="tide"] {
+  --as-round: 0.5;
+  --as-font: "IBM Plex Sans Variable", ui-sans-serif, system-ui, sans-serif;
+}
+
+:root[data-app-theme="tide"][data-review-theme="dawn"] {
+  --as-ground: #f3f7fa;
+  --as-canvas: #ffffff;
+  --as-field: #ffffff;
+  --as-surface-raised: #e4edf3;
+  --as-text: #12212e;
+  --as-subtle: #43586a;
+  --as-muted: #52677a;
+  --as-border: #d5e1ea;
+  --as-border-strong: #93a8b9;
+  --as-iris: #0b5c94;
+  --as-iris-fold: #4a93c7;
+  --as-iris-soft: #d7e9f6;
+  --as-on-iris-soft: #084a78;
+  --as-action: #0b5c94;
+  --as-on-action: #ffffff;
+  --as-love: #b3261e;
+  --as-pin: #0b5c94;
+  --as-picture-tone: 45% 90%;
+  --as-on-picture-tone: 50% 30%;
+}
+
+:root[data-app-theme="tide"][data-review-theme="moon"] {
+  --as-ground: #0d1720;
+  --as-canvas: #111e29;
+  --as-field: #172633;
+  --as-surface-raised: #1d2f3e;
+  --as-text: #eaf2f8;
+  --as-subtle: #b6c7d5;
+  --as-muted: #95a9b9;
+  --as-border: #263a4a;
+  --as-border-strong: #4f687c;
+  --as-iris: #7cc4f2;
+  --as-iris-fold: #4a93c7;
+  --as-iris-soft: #16374f;
+  --as-on-iris-soft: #a9daf8;
+  --as-action: #7cc4f2;
+  --as-on-action: #06243a;
+  --as-love: #ff9a92;
+  --as-pin: #0b5c94;
+  --as-picture-tone: 30% 22%;
+  --as-on-picture-tone: 60% 80%;
+}
+
+/* Green on a soft ground, with round corners. */
+:root[data-app-theme="forest"] {
+  --as-round: 1.75;
+  --as-font: "Nunito Sans Variable", ui-sans-serif, system-ui, sans-serif;
+}
+
+:root[data-app-theme="forest"][data-review-theme="dawn"] {
+  --as-ground: #f4f7f0;
+  --as-canvas: #fdfefb;
+  --as-field: #fdfefb;
+  --as-surface-raised: #e5ecdd;
+  --as-text: #1b2419;
+  --as-subtle: #475443;
+  --as-muted: #566351;
+  --as-border: #dae3d1;
+  --as-border-strong: #9aa892;
+  --as-iris: #2f6b3a;
+  --as-iris-fold: #6ba276;
+  --as-iris-soft: #d8ead6;
+  --as-on-iris-soft: #24552e;
+  --as-action: #2f6b3a;
+  --as-on-action: #ffffff;
+  --as-love: #a8324a;
+  --as-pin: #2f6b3a;
+  --as-picture-tone: 42% 88%;
+  --as-on-picture-tone: 45% 28%;
+}
+
+:root[data-app-theme="forest"][data-review-theme="moon"] {
+  --as-ground: #141a13;
+  --as-canvas: #192018;
+  --as-field: #20291f;
+  --as-surface-raised: #283326;
+  --as-text: #eef3ea;
+  --as-subtle: #bdc9b7;
+  --as-muted: #9dab97;
+  --as-border: #313d2e;
+  --as-border-strong: #5d6d58;
+  --as-iris: #9bd6a2;
+  --as-iris-fold: #6ba276;
+  --as-iris-soft: #25402a;
+  --as-on-iris-soft: #b9e6be;
+  --as-action: #9bd6a2;
+  --as-on-action: #10301a;
+  --as-love: #ff9fa8;
+  --as-pin: #2f6b3a;
+  --as-picture-tone: 25% 22%;
+  --as-on-picture-tone: 45% 80%;
+}
+
+/* A paper ground, titles with serifs, and ochre. */
+:root[data-app-theme="editorial"] {
+  --as-round: 0.25;
+  --as-font-title: "Source Serif 4 Variable", ui-serif, Georgia, serif;
+  --as-title-weight: 600;
+  --as-title-spacing: -0.018em;
+}
+
+:root[data-app-theme="editorial"][data-review-theme="dawn"] {
+  --as-ground: #faf5ec;
+  --as-canvas: #fffdf8;
+  --as-field: #fffdf8;
+  --as-surface-raised: #efe6d8;
+  --as-text: #231a14;
+  --as-subtle: #5c4d42;
+  --as-muted: #6b5a4e;
+  --as-border: #e6dac8;
+  --as-border-strong: #b3a28e;
+  --as-iris: #8a4b08;
+  --as-iris-fold: #c98a3c;
+  --as-iris-soft: #f5e3c6;
+  --as-on-iris-soft: #733e05;
+  --as-action: #8a4b08;
+  --as-on-action: #ffffff;
+  --as-love: #a81634;
+  --as-pin: #8a4b08;
+  --as-picture-tone: 45% 87%;
+  --as-on-picture-tone: 55% 28%;
+}
+
+:root[data-app-theme="editorial"][data-review-theme="moon"] {
+  --as-ground: #1b1611;
+  --as-canvas: #211b15;
+  --as-field: #2a231b;
+  --as-surface-raised: #322a21;
+  --as-text: #f6efe5;
+  --as-subtle: #d0c3b3;
+  --as-muted: #b0a18f;
+  --as-border: #3d3328;
+  --as-border-strong: #6e604f;
+  --as-iris: #f0b566;
+  --as-iris-fold: #b98235;
+  --as-iris-soft: #45321a;
+  --as-on-iris-soft: #f8cf95;
+  --as-action: #f0b566;
+  --as-on-action: #3a2203;
+  --as-love: #ff9d94;
+  --as-pin: #8a4b08;
+  --as-picture-tone: 28% 22%;
+  --as-on-picture-tone: 55% 80%;
+}
+
+/* One monospaced font, green, and no round corner. */
+:root[data-app-theme="terminal"] {
+  --as-round: 0;
+  --as-font: var(--as-font-mono);
+  --as-title-weight: 500;
+  --as-title-spacing: -0.05em;
+}
+
+:root[data-app-theme="terminal"][data-review-theme="dawn"] {
+  --as-ground: #f1f3ec;
+  --as-canvas: #fafbf7;
+  --as-field: #fafbf7;
+  --as-surface-raised: #e1e5da;
+  --as-text: #171c16;
+  --as-subtle: #444d42;
+  --as-muted: #535d50;
+  --as-border: #d2d8ca;
+  --as-border-strong: #94a08e;
+  --as-iris: #17663f;
+  --as-iris-fold: #4f9c73;
+  --as-iris-soft: #d2e8d8;
+  --as-on-iris-soft: #0f4f2f;
+  --as-action: #17663f;
+  --as-on-action: #ffffff;
+  --as-love: #a3283c;
+  --as-pin: #17663f;
+  --as-picture-tone: 30% 87%;
+  --as-on-picture-tone: 50% 26%;
+}
+
+:root[data-app-theme="terminal"][data-review-theme="moon"] {
+  --as-ground: #0b0f0c;
+  --as-canvas: #0f1410;
+  --as-field: #151c17;
+  --as-surface-raised: #1b231d;
+  --as-text: #dbe8de;
+  --as-subtle: #abbdb0;
+  --as-muted: #8fa395;
+  --as-border: #243029;
+  --as-border-strong: #4a5e50;
+  --as-iris: #5ee08a;
+  --as-iris-fold: #35a862;
+  --as-iris-soft: #143322;
+  --as-on-iris-soft: #8df0ae;
+  --as-action: #5ee08a;
+  --as-on-action: #04210f;
+  --as-love: #ff9393;
+  --as-pin: #17663f;
+  --as-picture-tone: 30% 17%;
+  --as-on-picture-tone: 55% 74%;
+}
+
+/* Black on white, white on black, and strong lines. */
+:root[data-app-theme="contrast"] {
+  --as-round: 0.5;
+  --as-font: "Archivo Variable", ui-sans-serif, system-ui, sans-serif;
+  --as-title-weight: 700;
+  --as-title-spacing: -0.01em;
+}
+
+:root[data-app-theme="contrast"][data-review-theme="dawn"] {
+  --as-ground: #ffffff;
+  --as-canvas: #ffffff;
+  --as-field: #ffffff;
+  --as-surface-raised: #e8e8e8;
+  --as-text: #000000;
+  --as-subtle: #1f1f1f;
+  --as-muted: #333333;
+  --as-border: #767676;
+  --as-border-strong: #000000;
+  --as-iris: #0033b8;
+  --as-iris-fold: #3d63cc;
+  --as-iris-soft: #cfdcff;
+  --as-on-iris-soft: #001f73;
+  --as-action: #0033b8;
+  --as-on-action: #ffffff;
+  --as-love: #a30014;
+  --as-pin: #0033b8;
+  --as-picture-tone: 60% 88%;
+  --as-on-picture-tone: 90% 20%;
+}
+
+:root[data-app-theme="contrast"][data-review-theme="moon"] {
+  --as-ground: #000000;
+  --as-canvas: #000000;
+  --as-field: #000000;
+  --as-surface-raised: #1f1f1f;
+  --as-text: #ffffff;
+  --as-subtle: #e6e6e6;
+  --as-muted: #d0d0d0;
+  --as-border: #808080;
+  --as-border-strong: #ffffff;
+  --as-iris: #ffd60a;
+  --as-iris-fold: #ccab08;
+  --as-iris-soft: #3d3400;
+  --as-on-iris-soft: #ffe873;
+  --as-action: #ffd60a;
+  --as-on-action: #000000;
+  --as-love: #ffa3a3;
+  --as-pin: #0033b8;
+  --as-picture-tone: 60% 18%;
+  --as-on-picture-tone: 90% 88%;
+}

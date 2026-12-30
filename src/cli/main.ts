@@ -17,6 +17,7 @@ import {
 } from "../local/local-service-record.js";
 import {startLocalServer} from "../local/start-local-server.js";
 import {
+  parseDefaultAppearance,
   parseDocumentLimits,
   parseLinkRoots,
   parseLinkedFilesMode,
@@ -142,6 +143,9 @@ function configureDirectLocalStart(programToConfigure: Command): void {
       const documentLimits = await runCliEffect(
         parseDocumentLimits(process.env),
       );
+      const defaultAppearance = await runCliEffect(
+        parseDefaultAppearance(process.env),
+      );
       const developmentProxyCredential =
         process.env["ARTIFACT_SERVER_DEVELOPMENT_PROXY_CREDENTIAL"];
       const localServerConfig = {
@@ -153,6 +157,7 @@ function configureDirectLocalStart(programToConfigure: Command): void {
         completedRequestLogSampleRate:
           observability.ARTIFACT_SERVER_REQUEST_LOG_SAMPLE_RATE,
         dataDirectory,
+        defaultAppearance,
         documentLimits,
         gitHistory,
         linkedFiles,

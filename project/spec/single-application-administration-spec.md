@@ -157,7 +157,7 @@ the steps use the local commands. At each other address, the steps use the addre
 of the server and the sign-in of the app, and a note says when the app needs an API
 key.
 
-The catalog footer has the theme and **Settings**. The mark of Artifact Lib above
+The catalog footer has the mode and **Settings**. The mark of Artifact Lib above
 the catalog closes the open artifact and shows the list, without a reload. **Back**
 opens the artifact again. The page that the mark opened before had links to the
 original project; **Help** has the links to this project and to the original one.
@@ -592,6 +592,65 @@ it off, no person sees the names, and the numbers continue.
 | `GET`, `PUT` | `/api/v1/administration/statistics` | An administrator |
 
 [Decision 0053](decisions/0053-statistics-of-artifacts.md) records the reasons.
+
+### Appearance
+
+**Appearance** in **Settings** is for administrators. It decides how the screens look for
+each member of the installation, or of the workspace. In the
+[workspace service](./workspace-spec.md), one workspace does not change another one.
+
+An administrator can choose three things:
+
+- **Theme.** A theme sets the colors, the letters, and the shape. The themes are
+  Original, Graphite, Tide, Forest, Editorial, Terminal, and High contrast.
+- **Brand color.** One color that replaces the color of the main button, of a selected
+  item, and of a link.
+- **Logo.** An image that replaces the mark of Artifact Lib, one for light and one for
+  dark. With one image only, both modes use it.
+
+Light and dark are not themes. They are the **Mode**, and each person chooses it in
+**More**, in the footer of the catalog, or in **Settings**. Each theme has both modes.
+
+Rules:
+
+- A theme and a color are first visible only in the tab of the administrator. **Save for
+  all members** changes them for each member. A logo changes for all members immediately.
+- The main button keeps the brand color, with black or white text. If neither one is
+  readable, the color becomes darker or lighter. A link and a selected item get the
+  nearest color with a contrast of 4.5 on each background of the theme, and of 7 in High
+  contrast.
+- A logo is an SVG, PNG, JPEG, or WebP image of 256 KiB or less. The browser makes a
+  larger picture smaller before it sends it. The server refuses an SVG file with a
+  script, an event, or an external reference, and sends each logo with a policy that
+  runs nothing.
+- A wide logo has a name in it, so the name Artifact Lib is not beside it. The mark on
+  the full-screen bar is square, so a wide logo does not replace it.
+- A sample shows the full-screen bar in light and in dark with the look that the
+  administrator tries and with the saved logo.
+- The artifacts and their public pages do not change. **Help** keeps the name and the
+  licenses of Artifact Lib.
+
+The operator of the server chooses the look that applies where nobody chose one:
+
+| Variable | Value |
+| --- | --- |
+| `ARTIFACT_SERVER_THEME` | `original`, `graphite`, `tide`, `forest`, `editorial`, `terminal`, or `contrast`. The default is `original`. |
+| `ARTIFACT_SERVER_THEME_COLOR` | A brand color such as `#1a7f5a`. The default is the color of the theme. |
+
+A theme that an administrator chose does not get the color of the operator. In the
+workspace service, the pages of the account host have the look of the operator.
+
+The screen before the login has the look too, so its read needs no login. The browser
+keeps the last look, and the next visit starts with it.
+
+| Method | Route | Access |
+| --- | --- | --- |
+| `GET` | `/api/v1/appearance` | Everyone |
+| `PUT` | `/api/v1/appearance` | An administrator |
+| `GET` | `/api/v1/appearance/logos/:mode` | Everyone |
+| `PUT`, `DELETE` | `/api/v1/appearance/logos/:mode` | An administrator |
+
+[Decision 0070](decisions/0070-themes-brand-color-and-logo.md) records the reasons.
 
 ## Shared interaction contract
 

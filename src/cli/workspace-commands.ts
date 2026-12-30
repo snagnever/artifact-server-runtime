@@ -134,6 +134,7 @@ async function startWorkspaces(
     completedRequestLogSampleRate: parsed.completedRequestLogSampleRate,
     contentDomain: parsed.contentDomain,
     createAuthentication,
+    defaultAppearance: parsed.defaultAppearance,
     databaseAuthentication: parsed.databaseAuthentication,
     databaseUrl: parsed.databaseUrl,
     documentLimits: parsed.documentLimits,

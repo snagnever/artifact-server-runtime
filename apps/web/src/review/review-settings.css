@@ -45,7 +45,7 @@ body:has(.as-settings),
 body:has(.as-settings) [data-slot="button"],
 body:has(.as-settings) [data-slot="button-link"],
 body:has(.as-settings) [data-slot="dialog-trigger"] {
-  border-radius: 0.5rem;
+  border-radius: calc(0.5rem * var(--as-round));
   letter-spacing: normal;
   text-transform: none;
   transition-duration: 140ms;
@@ -163,7 +163,7 @@ body:has(.as-settings) [data-slot="dialog-trigger"]:active:not(:disabled) {
 
 .as-settings__group a {
   align-items: center;
-  border-radius: 0.5rem;
+  border-radius: calc(0.5rem * var(--as-round));
   color: var(--as-text);
   display: flex;
   font-size: 0.9375rem;
@@ -190,6 +190,7 @@ body:has(.as-settings) [data-slot="dialog-trigger"]:active:not(:disabled) {
 }
 
 .as-settings__content > div > header h1 {
+  font-family: var(--as-font-title);
   font-size: clamp(1.625rem, 3vw, 2rem);
   letter-spacing: -0.03em;
 }
@@ -237,7 +238,7 @@ body:has(.as-settings) [data-slot="dialog-content"][data-open] {
 }
 
 .as-management-dialog {
-  border-radius: 0.875rem;
+  border-radius: calc(0.875rem * var(--as-round));
   max-height: calc(100dvh - 2rem);
   overflow: auto;
   overflow-wrap: anywhere;
@@ -246,7 +247,7 @@ body:has(.as-settings) [data-slot="dialog-content"][data-open] {
 }
 
 .as-management-dialog :is([data-slot="dialog-title"], [data-slot="label"]) {
-  font-family: "Figtree Variable", sans-serif;
+  font-family: var(--as-font);
   letter-spacing: normal;
   text-transform: none;
 }
@@ -262,7 +263,7 @@ body:has(.as-settings) [data-slot="dialog-content"][data-open] {
 
 .as-management-dialog :is([data-slot="input"], [data-slot="native-select"]) {
   border: 1px solid var(--as-border-strong);
-  border-radius: 0.5rem;
+  border-radius: calc(0.5rem * var(--as-round));
   padding-inline-start: 0.75rem;
 }
 
@@ -284,7 +285,7 @@ body:has(.as-settings) [data-slot="dialog-content"][data-open] {
 .as-member-search input {
   background: var(--as-surface);
   border: 1px solid var(--as-border-strong);
-  border-radius: 0.5rem;
+  border-radius: calc(0.5rem * var(--as-round));
   max-width: 21rem;
   min-height: 2.5rem;
   padding-inline: 0.75rem;
@@ -348,7 +349,7 @@ body:has(.as-settings) [data-slot="dialog-content"][data-open] {
 }
 
 .as-members-table select {
-  border-radius: 0.5rem;
+  border-radius: calc(0.5rem * var(--as-round));
 }
 
 @container settings-table (min-width: 42.01rem) {
@@ -481,7 +482,7 @@ body:has(.as-settings) [data-slot="dialog-content"][data-open] {
   .as-settings__picker select {
     background: var(--as-surface-raised);
     border: 1px solid var(--as-border);
-    border-radius: 0.625rem;
+    border-radius: calc(0.625rem * var(--as-round));
     color: var(--as-text);
     font-size: 1rem;
     min-height: 2.75rem;
@@ -606,7 +607,7 @@ body:has(.as-settings) [data-slot="dialog-content"][data-open] {
 .as-key-permissions label {
   align-items: start;
   border: 1px solid var(--as-border);
-  border-radius: 0.5rem;
+  border-radius: calc(0.5rem * var(--as-round));
   cursor: pointer;
   display: grid;
   gap: 0.75rem;
@@ -616,7 +617,7 @@ body:has(.as-settings) [data-slot="dialog-content"][data-open] {
 
 .as-key-permissions [data-slot="checkbox"] {
   border-color: var(--as-border-strong);
-  border-radius: 0.25rem;
+  border-radius: calc(0.25rem * var(--as-round));
   margin-top: 0.125rem;
 }
 
@@ -680,7 +681,7 @@ body:has(.as-settings) [data-slot="dialog-content"][data-open] {
 .as-key-prefix,
 .as-key-record li {
   color: var(--as-subtle);
-  font-family: "IBM Plex Mono", monospace;
+  font-family: var(--as-font-mono);
   font-size: 0.8125rem;
 }
 
@@ -691,7 +692,7 @@ body:has(.as-settings) [data-slot="dialog-content"][data-open] {
 .as-key-secret {
   background: var(--as-canvas);
   border: 1px solid var(--as-border-strong);
-  border-radius: 0.5rem;
+  border-radius: calc(0.5rem * var(--as-round));
   font-size: 0.875rem;
   overflow-wrap: anywhere;
   padding: 0.875rem;
@@ -836,7 +837,7 @@ body:has(.as-settings) [data-slot="dialog-content"][data-open] {
 .as-connect__apps label {
   align-items: center;
   border: 1px solid var(--as-border);
-  border-radius: 0.625rem;
+  border-radius: calc(0.625rem * var(--as-round));
   cursor: pointer;
   display: inline-flex;
   font-size: 0.9375rem;
@@ -1012,7 +1013,7 @@ body:has(.as-settings) [data-slot="dialog-content"][data-open] {
 
 .as-help .as-shortcut-list {
   border: 1px solid var(--as-border);
-  border-radius: 0.75rem;
+  border-radius: calc(0.75rem * var(--as-round));
   margin-top: 0.75rem;
   max-width: 28rem;
 }

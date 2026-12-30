@@ -5,6 +5,7 @@ import { installDraftGuard } from "@/components/comments/comment-drafts";
 import {startLanguage} from "@/language/language";
 
 import { ReviewApp } from "./review-app.tsx";
+import {startAppearance} from "./app-appearance.ts";
 import {startReviewTheme} from "./review-theme.ts";
 import "../index.css";
 import "./review.css";
@@ -16,8 +17,8 @@ installDraftGuard();
 
 startReviewTheme();
 
-// The first text that a person sees is in their language.
-await startLanguage();
+// The first screen has the look of the workspace and the language of the person.
+await Promise.all([startAppearance(), startLanguage()]);
 
 const rootElement = document.querySelector("#review-root");
 

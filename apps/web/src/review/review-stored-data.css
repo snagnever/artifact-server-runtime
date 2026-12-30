@@ -1,7 +1,7 @@
 .as-stored-data {
   background: var(--as-surface);
   border: 1px solid var(--as-border-strong);
-  border-radius: 14px;
+  border-radius: calc(14px * var(--as-round));
   box-shadow: 0 1.4rem 4rem color-mix(in oklab, black 30%, transparent);
   color: var(--as-text);
   left: 50%;

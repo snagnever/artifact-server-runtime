@@ -9,6 +9,7 @@ import {
   SessionLifetimeHoursFromString,
   sessionLifetimeMillisecondsFromHours,
 } from "../../../src/core/session-lifetime.js";
+import {type Appearance, readDefaultAppearance} from "../../../src/core/appearance.js";
 import {SystemClock, SystemIdGenerator} from "../../../src/core/system.js";
 import {
   browserLoginKinds,
@@ -92,6 +93,8 @@ export interface WorkerEnvironment {
   readonly ARTIFACT_SERVER_R2_BUCKET: R2Bucket;
   readonly ARTIFACT_SERVER_REQUEST_LOG_SAMPLE_RATE?: string | number;
   readonly ARTIFACT_SERVER_SESSION_LIFETIME_HOURS?: string | number;
+  readonly ARTIFACT_SERVER_THEME?: string;
+  readonly ARTIFACT_SERVER_THEME_COLOR?: string;
   readonly ARTIFACT_SERVER_WORKOS_API_KEY?: string;
   readonly ARTIFACT_SERVER_WORKOS_CLIENT_ID?: string;
   readonly ARTIFACT_SERVER_WORKOS_ISSUER?: string;
@@ -258,6 +261,7 @@ async function createCloudflareRuntime(
     browserAccess,
     completedRequestLogSampleRate: requestLogSampleRate(environment),
     contentDomain: environment.ARTIFACT_SERVER_CONTENT_DOMAIN,
+    defaultAppearance: defaultAppearance(environment),
     gitHistory: gitHistory.capability,
     readiness: () => readiness(environment),
     trustedApplicationOrigin: origin.origin,
@@ -582,6 +586,12 @@ function requestLogSampleRate(environment: WorkerEnvironment): number {
   return Number.isFinite(configured)
     ? Math.min(1, Math.max(0, configured))
     : defaultCompletedRequestLogSampleRate;
+}
+
+function defaultAppearance(environment: WorkerEnvironment): Appearance {
+  const read = readDefaultAppearance(environment);
+  if ("problem" in read) throw new Error(read.problem.message);
+  return read.appearance;
 }
 
 function documentLimits(environment: WorkerEnvironment): DocumentLimits {

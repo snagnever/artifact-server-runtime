@@ -8,6 +8,7 @@ import type {
 import {InstallationAccessService} from "../application/installation-access.js";
 import type {InteractiveIdentityProvider} from "../application/interactive-login.js";
 import type {WorkspaceAccess} from "../application/workspace-access.js";
+import {type Appearance, originalAppearance} from "../core/appearance.js";
 import type {Clock} from "../core/ports.js";
 import {defaultDocumentLimits, type DocumentLimits} from
   "../core/artifact-data.js";
@@ -108,6 +109,8 @@ export interface InstallationRuntimeConfig {
   readonly clock?: Clock;
   readonly completedRequestLogSampleRate?: number;
   readonly contentDomain: string;
+  /** The look of the screens where nobody chose one; absent keeps the original look. */
+  readonly defaultAppearance?: Appearance;
   /** Limits for the documents of each artifact; absent keeps the defaults. */
   readonly documentLimits?: DocumentLimits;
   readonly externalApiBearerVerifier?: BearerCredentialVerifier;
@@ -321,6 +324,7 @@ export async function createInstallationRuntime(
         config.completedRequestLogSampleRate ??
           defaultCompletedRequestLogSampleRate,
       contentDomain: config.contentDomain,
+      defaultAppearance: config.defaultAppearance ?? originalAppearance,
       gitHistory: gitHistoryMonitor?.reader ??
         fixedGitHistoryCapabilityReader(gitHistory.capability),
       readiness: () => externalStorageReadiness(database, connectedObjectStorage),

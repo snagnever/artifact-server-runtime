@@ -21,6 +21,7 @@ A person has one **account** for all workspaces. An operator creates a workspace
 | `ARTIFACT_SERVER_DATABASE_URL` or `_FILE` | One Postgres database. The service uses the role `artifact_service`, and the migrations use the owner of the tables. |
 | `ARTIFACT_SERVER_POSTGRES_MAX_CONNECTIONS` | The maximum for all workspaces of one process together. The default is 10. |
 | `ARTIFACT_SERVER_OIDC_*` or `ARTIFACT_SERVER_WORKOS_*` | One login provider |
+| `ARTIFACT_SERVER_THEME`, `ARTIFACT_SERVER_THEME_COLOR` | The look of the account pages, and of each workspace that chose none. The themes are in the [administration spec](../project/spec/single-application-administration-spec.md#appearance). |
 | `ARTIFACT_SERVER_SIGN_UP` | `open` lets each person with a verified email create a workspace. The default is `closed`. |
 
 The variables of the object store, the limits, and the session are the same as in a standalone installation. Each limit applies to each workspace.

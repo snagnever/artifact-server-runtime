@@ -44,6 +44,7 @@ import type {ArtifactDataService} from "../application/artifact-data.js";
 import type {CommentMentionService} from "../application/comment-mentions.js";
 import type {CommentWatchService} from "../application/comment-watch.js";
 import type {ArtifactTemplateService} from "../application/artifact-template.js";
+import type {AppearanceService} from "../application/appearance.js";
 import type {DesignSystemService} from "../application/design-systems.js";
 import type {ArtifactStatisticsService} from "../application/artifact-statistics.js";
 import type {ProjectAccessService} from "../application/project-access.js";
@@ -56,6 +57,7 @@ import {createCommentMentionLayer} from "./create-comment-mention-layer.js";
 import {createCommentWatchLayer} from "./create-comment-watch-layer.js";
 import {createPageQuestionLayer} from "./create-page-question-layer.js";
 import {createArtifactTemplateLayer} from "./create-artifact-template-layer.js";
+import {createAppearanceLayer} from "./create-appearance-layer.js";
 import {createDesignSystemLayer} from "./create-design-system-layer.js";
 import {createGeneratorLayer} from "./create-generator-layer.js";
 import {createArtifactStatisticsLayer} from "./create-artifact-statistics-layer.js";
@@ -301,6 +303,7 @@ export function createApplicationLayer(
   | PageMessageService
   | PagePublicationService
   | PageQuestionService
+  | AppearanceService
   | DesignSystemService
   | ArtifactStatisticsService
   | GeneratorService
@@ -1446,6 +1449,10 @@ export function createApplicationLayer(
   const pageQuestionLayer = createPageQuestionLayer(adapters).pipe(
     Layer.provideMerge(Layer.mergeAll(capabilityLayer, dispatchLayer)),
   );
+  const appearanceLayer = createAppearanceLayer({
+    clock: adapters.clock,
+    appearance: adapters.library,
+  }).pipe(Layer.provideMerge(policyLayer));
   const designSystemLayer = createDesignSystemLayer({
     clock: adapters.clock,
     designSystems: adapters.library,
@@ -1498,6 +1505,7 @@ export function createApplicationLayer(
     pageMessageLayer,
     pagePublicationLayer,
     pageQuestionLayer,
+    appearanceLayer,
     designSystemLayer,
     generatorLayer,
     statisticsLayer,

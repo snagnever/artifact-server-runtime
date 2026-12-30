@@ -1482,6 +1482,62 @@ export const es: Translations = {
   "{count} visible##links": "{count} visibles",
   "{count} visible##one link": "{count} visible",
 
+  // Settings appearance
+  Appearance: "Apariencia",
+  Theme: "Tema",
+  "How the screens look for all members. Each person still chooses light or dark. The artifacts do not change.":
+    "La apariencia de las pantallas para todos los miembros. Cada persona sigue eligiendo claro u oscuro. Los artefactos no cambian.",
+  "Loading the appearance…": "Cargando la apariencia…",
+  "The appearance could not be loaded.": "No se pudo cargar la apariencia.",
+  "The appearance could not be saved.": "No se pudo guardar la apariencia.",
+  "Save for all members": "Guardar para todos los miembros",
+  "Use the default of this server": "Usar el valor predeterminado de este servidor",
+  "Only you see this look until you save it.":
+    "Solo tú ves esta apariencia hasta que la guardes.",
+  "Original##theme": "Original",
+  "Violet on a warm ground": "Violeta sobre un fondo cálido",
+  Graphite: "Grafito",
+  "Neutral grays": "Grises neutros",
+  Tide: "Marea",
+  "Blue, almost square corners": "Azul, esquinas casi rectas",
+  Forest: "Bosque",
+  "Green, round corners": "Verde, esquinas redondas",
+  Editorial: "Editorial",
+  "Paper, serif titles, ochre": "Papel, títulos con serifa, ocre",
+  Terminal: "Terminal",
+  "One monospaced font, no round corners":
+    "Una fuente monoespaciada, sin esquinas redondas",
+  "High contrast": "Alto contraste",
+  "Black, white, and strong lines": "Negro, blanco y líneas fuertes",
+  "Brand color": "Color de la marca",
+  "The main buttons and the links use this color. Where a text would be difficult to read, the app makes the color darker or lighter.":
+    "Los botones principales y los enlaces usan este color. Donde el texto sería difícil de leer, la aplicación oscurece o aclara el color.",
+  "Select the brand color": "Seleccionar el color de la marca",
+  "Brand color, such as #1a7f5a": "Color de la marca, como #1a7f5a",
+  "Color of the theme": "Color del tema",
+  "Use the color of the theme": "Usar el color del tema",
+  "Write a color such as #1a7f5a.": "Escribe un color como #1a7f5a.",
+  "Bar of the open artifact": "Barra del artefacto abierto",
+  "This bar appears over each artifact that a member opens. It shows the logo only if the image is square.":
+    "Esta barra aparece sobre cada artefacto que abre un miembro. Solo muestra el logo si la imagen es cuadrada.",
+  Logo: "Logo",
+  "It replaces the logo of Artifact Lib at the top of the screens, and changes for all members immediately. A square image also appears in the full-screen bar. SVG, PNG, JPEG, or WebP.":
+    "Reemplaza el logo de Artifact Lib en la parte superior de las pantallas y cambia para todos los miembros de inmediato. Una imagen cuadrada también aparece en la barra de pantalla completa. SVG, PNG, JPEG o WebP.",
+  "No logo": "Sin logo",
+  "Uses the logo for dark": "Usa el logo del modo oscuro",
+  "Uses the logo for light": "Usa el logo del modo claro",
+  "Logo for light": "Logo para el modo claro",
+  "Logo for dark": "Logo para el modo oscuro",
+  "The logo could not be saved.": "No se pudo guardar el logo.",
+  "Select an image": "Seleccionar una imagen",
+  Replace: "Reemplazar",
+  "The logo is empty.": "El archivo del logo está vacío.",
+  "A logo can have a maximum of 256 KiB.": "Un logo puede tener como máximo 256 KiB.",
+  "A logo must be an SVG, PNG, JPEG, or WebP image.":
+    "El logo debe ser una imagen SVG, PNG, JPEG o WebP.",
+  "This SVG file has a script, an external reference, or content that the server does not accept. Save it as a plain SVG or as a PNG.":
+    "Este archivo SVG tiene un script, una referencia externa o contenido que el servidor no acepta. Guárdalo como SVG simple o como PNG.",
+
   // Settings statistics
   "An artifact appears here after another person opens it.":
     "Un artefacto aparece aquí después de que otra persona lo abre.",
@@ -1654,8 +1710,8 @@ export const es: Translations = {
   // Theme choice
   Dark: "Oscuro",
   Light: "Claro",
-  Theme: "Tema",
-  "Use the theme of this device": "Usar el tema de este dispositivo",
+  Mode: "Modo",
+  "Use the mode of this device": "Usar el modo de este dispositivo",
 
   // Use artifact catalog
   "Artifact list failed.": "No se pudo cargar la lista de artefactos.",

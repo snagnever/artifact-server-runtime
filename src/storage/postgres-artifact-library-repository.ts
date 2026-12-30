@@ -29,6 +29,13 @@ import type {
   TemplateOrigin,
 } from "../core/artifact-template.js";
 import {type ArtifactActionKind, artifactActionKinds} from "../core/model.js";
+import type {ThemeMode} from "../core/app-theme-colors.js";
+import type {
+  AppLogo,
+  ChosenAppearance,
+  SetAppearance,
+  SetAppearanceLogo,
+} from "../core/appearance.js";
 import type {DesignSystem, SetDesignSystem} from "../core/design-system.js";
 import type {SavedGenerator, SaveGenerator} from "../core/generator.js";
 import type {PageReport, SavePageReport} from "../core/page-report.js";
@@ -53,6 +60,16 @@ import {
   viewerActivityValue,
   viewersFrom,
 } from "./artifact-statistics-statements.js";
+import {
+  appearanceFrom,
+  type AppearanceSetting,
+  appearanceSettings,
+  appearanceValueCharacters,
+  changedLogo,
+  changedSettings,
+  logoFrom,
+  logoSetting,
+} from "./appearance-statements.js";
 import {designSystemRowSchema} from "./design-system-statements.js";
 import {pageReportFrom} from "./page-report-statements.js";
 import type {PostgresDatabase} from "./postgres-database.js";
@@ -395,10 +412,63 @@ export class PostgresArtifactLibraryRepository
   }
 
   async findViewerActivity(): Promise<boolean> {
-    return viewerActivityFrom(await this.#query(
-      "SELECT value FROM installation_settings WHERE installation_id = $1 AND name = $2",
-      [this.#installationId, viewerActivitySetting],
+    return viewerActivityFrom(await this.#findSetting(viewerActivitySetting));
+  }
+
+  async findAppearance(): Promise<ChosenAppearance> {
+    return appearanceFrom(await this.#query(
+      `SELECT name, substr(value, 1, ${appearanceValueCharacters}) AS value
+         FROM installation_settings
+        WHERE installation_id = $1
+          AND name IN (${appearanceSettings.map((_name, index) => `$${index + 2}`).join(", ")})`,
+      [this.#installationId, ...appearanceSettings],
     ));
+  }
+
+  async findAppearanceLogo(mode: ThemeMode): Promise<AppLogo | null> {
+    return logoFrom(await this.#findSetting(logoSetting(mode)));
+  }
+
+  setAppearance(command: SetAppearance): Promise<void> {
+    return this.#saveSettings(changedSettings(command), command);
+  }
+
+  setAppearanceLogo(command: SetAppearanceLogo): Promise<void> {
+    return this.#saveSettings([changedLogo(command)], command);
+  }
+
+  #findSetting(name: string) {
+    return this.#query(
+      "SELECT value FROM installation_settings WHERE installation_id = $1 AND name = $2",
+      [this.#installationId, name],
+    );
+  }
+
+  /** Write the rows in one transaction. A null value removes its row. */
+  async #saveSettings(
+    settings: readonly AppearanceSetting[],
+    {changedAt, principalId}: {
+      readonly changedAt: string;
+      readonly principalId: string;
+    },
+  ): Promise<void> {
+    const installationId = this.#installationId;
+    await this.#database.run(Effect.gen(function*() {
+      const sql = yield* SqlClient;
+      yield* sql.withTransaction(Effect.forEach(settings, ({name, value}) =>
+        value === null
+          ? sql`DELETE FROM installation_settings
+              WHERE installation_id = ${installationId} AND name = ${name}`
+          : sql`INSERT INTO installation_settings (
+                installation_id, name, value, changed_at, changed_by_principal_id
+              ) VALUES (
+                ${installationId}, ${name}, ${value}, ${changedAt}, ${principalId}
+              )
+              ON CONFLICT (installation_id, name) DO UPDATE SET value = excluded.value,
+                changed_at = excluded.changed_at,
+                changed_by_principal_id = excluded.changed_by_principal_id`
+      ));
+    }));
   }
 
   async findStatistics(artifactId: string): Promise<ArtifactStatistics> {
@@ -485,20 +555,9 @@ export class PostgresArtifactLibraryRepository
   async setViewerActivity(
     {changedAt, principalId, shown}: SetViewerActivity,
   ): Promise<void> {
-    await this.#query(
-      `INSERT INTO installation_settings (
-         installation_id, name, value, changed_at, changed_by_principal_id
-       ) VALUES ($1, $2, $3, $4, $5)
-       ON CONFLICT (installation_id, name) DO UPDATE SET value = excluded.value,
-         changed_at = excluded.changed_at,
-         changed_by_principal_id = excluded.changed_by_principal_id`,
-      [
-        this.#installationId,
-        viewerActivitySetting,
-        viewerActivityValue(shown),
-        changedAt,
-        principalId,
-      ],
+    await this.#saveSettings(
+      [{name: viewerActivitySetting, value: viewerActivityValue(shown)}],
+      {changedAt, principalId},
     );
   }
 

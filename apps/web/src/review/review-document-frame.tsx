@@ -17,6 +17,7 @@ import {
 import type {ScrollDirection} from "@/review-frame/page-scroll";
 import {refusePort} from "@/page-runtime/protocol";
 
+import {subscribeToAppearance} from "./app-appearance.ts";
 import type {PageTypedFields} from "./page-typed-fields.ts";
 import type {ThemeChoice} from "./review-theme.ts";
 import type {PageReportBinding} from "./use-page-report.ts";
@@ -326,16 +327,25 @@ export function ReviewDocumentFrame({
 
   useEffect(() => {
     if (!initialisedRef.current) return undefined;
-    const frame = window.requestAnimationFrame(() => {
-      postToFrame({
-        isLight,
-        pageTheme,
-        themeTokens: reviewThemeTokens(),
-        type: "as-review-theme",
-        v: reviewProtocolVersion,
+    let frame = 0;
+    const send = () => {
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(() => {
+        postToFrame({
+          isLight,
+          pageTheme,
+          themeTokens: reviewThemeTokens(),
+          type: "as-review-theme",
+          v: reviewProtocolVersion,
+        });
       });
-    });
-    return () => window.cancelAnimationFrame(frame);
+    };
+    send();
+    const unsubscribe = subscribeToAppearance(send);
+    return () => {
+      unsubscribe();
+      window.cancelAnimationFrame(frame);
+    };
   }, [isLight, pageTheme, postToFrame]);
 
   useEffect(() => {

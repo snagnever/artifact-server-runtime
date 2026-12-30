@@ -13,6 +13,7 @@ import {
 } from "../core/session-lifetime.js";
 import {defaultDocumentLimits, type DocumentLimits} from
   "../core/artifact-data.js";
+import {type Appearance, readDefaultAppearance} from "../core/appearance.js";
 import {readDocumentLimits} from "../core/document-limits.js";
 import {managedApiKeyCredentialPattern} from
   "../core/installation-identity.js";
@@ -112,6 +113,8 @@ export interface CompactRuntimeConfiguration {
   readonly bootstrapAdministratorEmail: string;
   readonly completedRequestLogSampleRate: number;
   readonly contentDomain: string;
+  /** The look of the screens where nobody chose one. */
+  readonly defaultAppearance: Appearance;
   readonly dataDirectory: string;
   readonly deploymentMode: "compact";
   readonly documentLimits: DocumentLimits;
@@ -134,6 +137,8 @@ export interface ExternalStorageRuntimeConfiguration {
   readonly bootstrapAdministratorEmail: string;
   readonly completedRequestLogSampleRate: number;
   readonly contentDomain: string;
+  /** The look of the screens where nobody chose one. */
+  readonly defaultAppearance: Appearance;
   readonly credentialSources: Readonly<Record<
     "apiToken" | "database" | "objectStorageAccessKey" | "objectStorageSecret",
     CredentialSource
@@ -304,6 +309,7 @@ export const parseCompactRuntimeConfiguration = Effect.fn(
     bootstrapAdministratorEmail: installation.bootstrapAdministratorEmail,
     completedRequestLogSampleRate: yield* parseSampleRate(input.environment),
     contentDomain,
+    defaultAppearance: yield* parseDefaultAppearance(input.environment),
     dataDirectory: layout.dataDirectory,
     deploymentMode: "compact",
     documentLimits: yield* parseDocumentLimits(input.environment),
@@ -512,6 +518,7 @@ const parseServiceLimits = Effect.fn("parseServiceLimits")(function*(
   Pick<
     ExternalStorageRuntimeConfiguration,
     | "completedRequestLogSampleRate"
+    | "defaultAppearance"
     | "documentLimits"
     | "hostname"
     | "port"
@@ -525,6 +532,7 @@ const parseServiceLimits = Effect.fn("parseServiceLimits")(function*(
 > {
   return {
     completedRequestLogSampleRate: yield* parseSampleRate(environment),
+    defaultAppearance: yield* parseDefaultAppearance(environment),
     documentLimits: yield* parseDocumentLimits(environment),
     hostname: yield* parseHostname(hostname),
     port: yield* parsePort(port),
@@ -965,6 +973,16 @@ export function parseDocumentLimits(
     .pipe(
       Effect.catch(({field, message}) => invalidValue(field, message)),
     );
+}
+
+/** Parse the default appearance for any server entry point. */
+export function parseDefaultAppearance(
+  environment: NodeJS.ProcessEnv,
+): Effect.Effect<Appearance, RuntimeConfigurationError> {
+  const read = readDefaultAppearance(environment);
+  return "problem" in read
+    ? invalidValue(read.problem.field, read.problem.message)
+    : Effect.succeed(read.appearance);
 }
 
 function parsePostgresMaxConnections(

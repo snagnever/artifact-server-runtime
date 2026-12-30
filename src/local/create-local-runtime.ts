@@ -8,6 +8,7 @@ import type {
   ExternalMcpBearerVerifier,
 } from "../application/authentication.js";
 import type { InteractiveIdentityProvider } from "../application/interactive-login.js";
+import {type Appearance, originalAppearance} from "../core/appearance.js";
 import type { Clock } from "../core/ports.js";
 import {defaultDocumentLimits, type DocumentLimits} from
   "../core/artifact-data.js";
@@ -105,6 +106,8 @@ export interface LocalRuntimeConfig {
   readonly clock?: Clock;
   readonly completedRequestLogSampleRate?: number;
   readonly contentDomain: string;
+  /** The look of the screens where nobody chose one; absent keeps the original look. */
+  readonly defaultAppearance?: Appearance;
   readonly dataDirectory: string;
   /** Server-only credential shared with a co-launched development proxy. */
   readonly developmentProxyCredential?: string;
@@ -351,6 +354,7 @@ export async function createLocalRuntime(
         config.completedRequestLogSampleRate ??
           defaultCompletedRequestLogSampleRate,
       contentDomain: config.contentDomain,
+      defaultAppearance: config.defaultAppearance ?? originalAppearance,
       gitHistory: gitHistoryMonitor?.reader ??
         fixedGitHistoryCapabilityReader(gitHistory.capability),
       linkedArtifacts: linkedFilesEnabled,
