@@ -246,6 +246,7 @@
         "batchSize",
         "concurrency",
         "settleDelayMilliseconds",
+        "deletedDataRetentionDays",
         "activeDeadlineSeconds",
         "backoffLimit"
       ],
@@ -255,6 +256,12 @@
         "schedule": {"type": "string", "minLength": 1},
         "batchSize": {"type": "integer", "minimum": 1, "maximum": 1000},
         "concurrency": {"type": "integer", "minimum": 1, "maximum": 32},
+        "deletedDataRetentionDays": {
+          "oneOf": [
+            {"type": "integer", "minimum": 0, "maximum": 3650},
+            {"const": "forever"}
+          ]
+        },
         "settleDelayMilliseconds": {"type": "integer", "minimum": 1000, "maximum": 86400000},
         "activeDeadlineSeconds": {"type": "integer", "minimum": 10, "maximum": 3600},
         "backoffLimit": {"type": "integer", "minimum": 0, "maximum": 10}

@@ -271,7 +271,7 @@
   /* The bar cuts its own shadow while it opens. */
   .as-focus-controls-dock[data-entrance="first"][data-collapsed="false"]::before {
     animation: as-fade-in 160ms ease-out 640ms backwards;
-    border-radius: 14px;
+    border-radius: calc(14px * var(--as-round));
     box-shadow: 0 6px 28px rgb(0 0 0 / 24%);
     content: "";
     inset: 0;

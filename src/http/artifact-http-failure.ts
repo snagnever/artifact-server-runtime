@@ -89,6 +89,7 @@ function singleFailureResponse(
     case "InvalidManifestFile":
     case "InvalidFileInput":
     case "InvalidFolderName":
+    case "InvalidLogo":
     case "InvalidTemplateDescription":
     case "UploadedFileMismatch":
       return {code: errorCodes.invalidInput, message: failure.message, status: 422};

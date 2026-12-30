@@ -717,6 +717,7 @@ export const pt = {
 
   // Owner
   "Another member": "Outro membro",
+  "Deleted person": "Pessoa excluída",
   Change: "Mudar",
   "Change owner": "Mudar o dono",
   "Choose a member": "Escolha um membro",
@@ -1480,6 +1481,60 @@ export const pt = {
   "{count} visible##links": "{count} visíveis",
   "{count} visible##one link": "{count} visível",
 
+  // Settings appearance
+  Appearance: "Aparência",
+  Theme: "Tema",
+  "How the screens look for all members. Each person still chooses light or dark. The artifacts do not change.":
+    "A aparência das telas para todos os membros. Cada pessoa continua escolhendo claro ou escuro. Os artefatos não mudam.",
+  "Loading the appearance…": "Carregando a aparência…",
+  "The appearance could not be loaded.": "Não foi possível carregar a aparência.",
+  "The appearance could not be saved.": "Não foi possível salvar a aparência.",
+  "Save for all members": "Salvar para todos os membros",
+  "Use the default of this server": "Usar o padrão deste servidor",
+  "Only you see this look until you save it.": "Só você vê esta aparência até salvar.",
+  "Original##theme": "Original",
+  "Violet on a warm ground": "Violeta sobre um fundo quente",
+  Graphite: "Grafite",
+  "Neutral grays": "Cinzas neutros",
+  Tide: "Maré",
+  "Blue, almost square corners": "Azul, cantos quase retos",
+  Forest: "Bosque",
+  "Green, round corners": "Verde, cantos redondos",
+  Editorial: "Editorial",
+  "Paper, serif titles, ochre": "Papel, títulos com serifa, ocre",
+  Terminal: "Terminal",
+  "One monospaced font, no round corners": "Uma fonte monoespaçada, sem cantos redondos",
+  "High contrast": "Alto contraste",
+  "Black, white, and strong lines": "Preto, branco e linhas fortes",
+  "Brand color": "Cor da marca",
+  "The main buttons and the links use this color. Where a text would be difficult to read, the app makes the color darker or lighter.":
+    "Os botões principais e os links usam esta cor. Onde o texto ficaria difícil de ler, o app escurece ou clareia a cor.",
+  "Select the brand color": "Selecionar a cor da marca",
+  "Brand color, such as #1a7f5a": "Cor da marca, como #1a7f5a",
+  "Color of the theme": "Cor do tema",
+  "Use the color of the theme": "Usar a cor do tema",
+  "Write a color such as #1a7f5a.": "Escreva uma cor como #1a7f5a.",
+  "Bar of the open artifact": "Barra do artefato aberto",
+  "This bar appears over each artifact that a member opens. It shows the logo only if the image is square.":
+    "Esta barra aparece sobre cada artefato que um membro abre. Ela só mostra o logo se a imagem for quadrada.",
+  Logo: "Logo",
+  "It replaces the logo of Artifact Lib at the top of the screens, and changes for all members immediately. A square image also appears in the full-screen bar. SVG, PNG, JPEG, or WebP.":
+    "Substitui o logo do Artifact Lib no topo das telas e muda para todos os membros imediatamente. Uma imagem quadrada também aparece na barra de tela cheia. SVG, PNG, JPEG ou WebP.",
+  "No logo": "Sem logo",
+  "Uses the logo for dark": "Usa o logo do modo escuro",
+  "Uses the logo for light": "Usa o logo do modo claro",
+  "Logo for light": "Logo para o modo claro",
+  "Logo for dark": "Logo para o modo escuro",
+  "The logo could not be saved.": "Não foi possível salvar o logo.",
+  "Select an image": "Selecionar uma imagem",
+  Replace: "Substituir",
+  "The logo is empty.": "O arquivo do logo está vazio.",
+  "A logo can have a maximum of 256 KiB.": "Um logo pode ter no máximo 256 KiB.",
+  "A logo must be an SVG, PNG, JPEG, or WebP image.":
+    "O logo precisa ser uma imagem SVG, PNG, JPEG ou WebP.",
+  "This SVG file has a script, an external reference, or content that the server does not accept. Save it as a plain SVG or as a PNG.":
+    "Este arquivo SVG tem um script, uma referência externa ou um conteúdo que o servidor não aceita. Salve como SVG simples ou como PNG.",
+
   // Settings statistics
   "An artifact appears here after another person opens it.":
     "Um artefato aparece aqui depois que outra pessoa abre o artefato.",
@@ -1652,8 +1707,8 @@ export const pt = {
   // Theme choice
   Dark: "Escuro",
   Light: "Claro",
-  Theme: "Tema",
-  "Use the theme of this device": "Usar o tema deste dispositivo",
+  Mode: "Modo",
+  "Use the mode of this device": "Usar o modo deste dispositivo",
 
   // Use artifact catalog
   "Artifact list failed.": "Não foi possível carregar a lista de artefatos.",

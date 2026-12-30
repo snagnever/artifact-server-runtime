@@ -4,6 +4,7 @@ import {Cause, Effect, Fiber, ManagedRuntime, type Redacted, Schedule} from
 import type {InteractiveIdentityProvider} from
   "../application/interactive-login.js";
 import {accountHostName} from "../core/account.js";
+import {type Appearance, originalAppearance} from "../core/appearance.js";
 import type {BrowserAccess} from "../core/browser-access.js";
 import {deletedBefore} from "../core/deleted-data.js";
 import {type ErrorCode, errorCodes} from "../core/errors.js";
@@ -74,6 +75,8 @@ export interface WorkspaceServiceConfig extends Required<Pick<
     readonly applicationOrigin: string;
   }) => Promise<WorkspaceAuthentication>;
   readonly databaseAuthentication?: PostgresAuthentication;
+  /** The look of the accounts, and of each workspace that chose none. */
+  readonly defaultAppearance?: Appearance;
   readonly databaseUrl: Redacted.Redacted;
   /** The parent origin. The workspace `acme` is at `acme.` below its host. */
   readonly origin: string;
@@ -178,8 +181,10 @@ export async function createWorkspaceService(
       ));
     },
   });
+  const defaultAppearance = config.defaultAppearance ?? originalAppearance;
   const accountApp = createAccountApp({
     accounts,
+    appearance: defaultAppearance,
     deletedDataRetentionDays: cleanupPolicy.deletedDataRetentionDays,
     reportFailure: (cause) => {
       observability.runFork(
@@ -215,6 +220,7 @@ export async function createWorkspaceService(
       browserAccess: config.browserAccess,
       completedRequestLogSampleRate: config.completedRequestLogSampleRate,
       contentDomain: config.contentDomain,
+      defaultAppearance,
       documentLimits: config.documentLimits,
       installationId: workspace.installationId,
       logAnnotations: {workspace: workspace.name},

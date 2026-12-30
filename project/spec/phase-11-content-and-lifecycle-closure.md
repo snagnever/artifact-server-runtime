@@ -28,6 +28,8 @@ a second product, or a new deployment abstraction.
 
 ### Do not add permanent deletion
 
+[Decision 0071](./decisions/0071-deletion-of-data.md) later added the removal of deleted artifacts. This section describes phase 11.
+
 Artifact deletion is already implemented as a tombstone. It stops application
 and content access while retaining the artifact's committed versions and
 files. That is the accepted initial-release behavior.

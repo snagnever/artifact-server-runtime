@@ -281,7 +281,7 @@ const accountStyles = [
   ".address{align-items:center;display:flex;gap:0.4rem}",
   ".address span{color:var(--subtle);font-size:0.82rem}",
   ".problem{border-left:3px solid var(--iris);font-size:0.82rem;line-height:1.5;margin:1rem 0 0;padding-left:0.6rem}",
-  ".danger{background:#b3261e;color:#fff}",
+  ".danger{background:#b3261e;color:#fff;margin-right:1rem}",
   "button{cursor:pointer;font-family:inherit}",
   "button.button{border:0}",
   ".quiet+.quiet{margin-left:1.25rem}",

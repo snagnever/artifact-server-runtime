@@ -65,7 +65,10 @@ export function ArtifactOwner({
         ? t("Another member")
         : ownerId === localAgentId
           ? t(localAgentName)
-          : ownerMember?.displayName ?? ownerId;
+          : ownerMember?.displayName ??
+            (members !== null && ownerId.startsWith("member_")
+              ? t("Deleted person")
+              : ownerId);
   const showsId = ownerName === ownerId;
 
   return (

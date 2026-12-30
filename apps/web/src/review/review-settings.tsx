@@ -14,10 +14,11 @@ import {
   mayCreateProject,
   mayManageProjects,
 } from "./artifact-ownership.ts";
-import {ArtifactMark} from "./artifact-mark.tsx";
+import {AppMark} from "./app-mark.tsx";
 import {forgetReview, parseSettingsRoute, reviewDestination, type SettingsRoute} from "./review-routes.ts";
 import {LanguageMenu} from "./review-language-choice.tsx";
 import {ThemeMenu} from "./review-theme-choice.tsx";
+import {AppearanceScreen} from "./settings-appearance.tsx";
 import {ApiKeysScreen} from "./settings-api-keys.tsx";
 import {ConnectScreen} from "./settings-connect.tsx";
 import {HelpScreen} from "./settings-help.tsx";
@@ -76,7 +77,7 @@ export function ReviewSettings({
         <div className="as-settings__header-inner">
           <a aria-label="Artifact Lib" className="as-settings__brand" href={href}>
             <span className="as-settings__brand-mark">
-              <ArtifactMark className="as-settings__mark" />
+              <AppMark className="as-settings__mark" />
             </span>
             <span className="as-settings__brand-label">{t("Settings")}</span>
           </a>
@@ -197,6 +198,8 @@ function SettingsContent({
       return <PublicLinksScreen reports={session.capabilities.workspaces} />;
     case "statistics":
       return <StatisticsScreen />;
+    case "appearance":
+      return <AppearanceScreen />;
   }
   return <AdministratorPermissionRequired />;
 }
@@ -226,6 +229,7 @@ function settingsGroups({
         ...(administrator ? [
           {label: t("People"), href: "/review/settings/members", route: "members"},
           {label: t("Shared links"), href: "/review/settings/public-links", route: "publicLinks"},
+          {label: t("Appearance"), href: "/review/settings/appearance", route: "appearance"},
           {label: t("Statistics"), href: "/review/settings/statistics", route: "statistics"},
         ] as const : []),
         ...(canCreateProjects

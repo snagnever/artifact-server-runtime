@@ -8,6 +8,7 @@ import {
   identitySecretsEqual,
 } from "../application/installation-access.js";
 import {type Account, accountHostName} from "../core/account.js";
+import type {Appearance} from "../core/appearance.js";
 import {membershipRoles} from "../core/identity.js";
 import {workspaceOrigin} from "../core/workspace.js";
 import {publicLinkReportReasons} from "../core/public-link-report.js";
@@ -26,6 +27,7 @@ import {
   accountProblemPageHtml,
   accountSignInPageHtml,
 } from "./account-pages.js";
+import {withAppearance} from "./server-page.js";
 import {
   accountReportPageHtml,
   accountReportReceivedPageHtml,
@@ -40,6 +42,8 @@ import {selectAccountPrompt} from "./sign-in-denied-page.js";
 
 export interface AccountAppDependencies {
   readonly accounts: AccountService;
+  /** The look of the pages. */
+  readonly appearance: Appearance;
   /** How long the data of a deleted workspace stays. Null keeps it. */
   readonly deletedDataRetentionDays: number | null;
   /** Tell the operator about a request that failed. */
@@ -133,7 +137,7 @@ export function createAccountApp(dependencies: AccountAppDependencies): Hono {
     "X-Robots-Tag": "noindex, nofollow",
   };
   const page = (html: string, status = 200): Response =>
-    new Response(html, {headers: pageHeaders, status});
+    new Response(withAppearance(html, dependencies.appearance), {headers: pageHeaders, status});
   const problem = (
     context: Context,
     kind: AccountProblem,

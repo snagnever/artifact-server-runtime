@@ -220,6 +220,8 @@ CronJob receives its settings and secret; serving pods never do.
   value: {{ .Values.configuration.s3.region | quote }}
 - name: ARTIFACT_SERVER_SHUTDOWN_DEADLINE_MS
   value: {{ .Values.configuration.shutdownDeadlineMilliseconds | quote }}
+- name: ARTIFACT_SERVER_DELETED_DATA_RETENTION_DAYS
+  value: {{ .Values.cleanup.deletedDataRetentionDays | quote }}
 - name: ARTIFACT_SERVER_STAGING_CLEANUP_BATCH_SIZE
   value: {{ .Values.cleanup.batchSize | quote }}
 - name: ARTIFACT_SERVER_STAGING_CLEANUP_CONCURRENCY

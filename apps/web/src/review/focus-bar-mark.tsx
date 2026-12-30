@@ -2,7 +2,7 @@ import {type MouseEvent, type ReactNode, type RefObject, useEffect, useLayoutEff
 
 import {t} from "@/language/language";
 
-import {ArtifactMark} from "./artifact-mark.tsx";
+import {AppMark} from "./app-mark.tsx";
 import {ReviewHint} from "./review-hint.tsx";
 
 /** The long entry of the bar appears one time in each load of Review. */
@@ -90,7 +90,7 @@ export function FocusBarMark({barHidden, href, menuMarkRef, menuOpen, onSelect}:
       }}
       ref={markRef}
     >
-      <ArtifactMark />
+      <AppMark square />
     </span>
   );
   if (href === null) return <span aria-hidden="true" className="as-focus-controls__mark">{mark}</span>;
@@ -117,7 +117,7 @@ export function FocusBarMark({barHidden, href, menuMarkRef, menuOpen, onSelect}:
 export function FocusMenuMark({markRef}: {readonly markRef: RefObject<HTMLSpanElement | null>}) {
   return (
     <span aria-hidden="true" className="as-focus-mark as-focus-mark--menu" ref={markRef}>
-      <ArtifactMark />
+      <AppMark square />
     </span>
   );
 }

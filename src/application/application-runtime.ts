@@ -22,6 +22,7 @@ import type {ArtifactTextService} from "./artifact-text.js";
 import type {PageMessageService} from "./page-messages.js";
 import type {PagePublicationService} from "./page-publication.js";
 import type {PageQuestionService} from "./page-questions.js";
+import type {AppearanceService} from "./appearance.js";
 import type {DesignSystemService} from "./design-systems.js";
 import type {ArtifactStatisticsService} from "./artifact-statistics.js";
 import type {GeneratorService} from "./generators.js";
@@ -56,6 +57,7 @@ export type ApplicationServices =
   | PageMessageService
   | PagePublicationService
   | PageQuestionService
+  | AppearanceService
   | DesignSystemService
   | ArtifactStatisticsService
   | GeneratorService

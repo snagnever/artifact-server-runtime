@@ -25,13 +25,14 @@ function storedChoice(stored: string | null): ThemeChoice {
   return stored === "dark" ? "dark" : "auto";
 }
 
-function isDark(): boolean {
+/** Whether Review is dark now, from the choice or from the device. */
+export function reviewIsDark(): boolean {
   return choice === "auto" ? darkDevice.matches : choice === "dark";
 }
 
 /** Give the document the theme, and tell each component that reads it. */
 function applyTheme(): void {
-  const dark = isDark();
+  const dark = reviewIsDark();
   document.documentElement.dataset["reviewTheme"] = dark ? "moon" : "dawn";
   document.documentElement.classList.toggle("dark", dark);
   for (const listener of listeners) listener();
@@ -59,14 +60,15 @@ export function chooseTheme(next: ThemeChoice): void {
   applyTheme();
 }
 
-function subscribe(listener: () => void): () => void {
+/** Call the listener after each change between light and dark. */
+export function subscribeToReviewTheme(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
 
 export function useReviewTheme() {
   return {
-    choice: useSyncExternalStore(subscribe, () => choice),
-    dark: useSyncExternalStore(subscribe, isDark),
+    choice: useSyncExternalStore(subscribeToReviewTheme, () => choice),
+    dark: useSyncExternalStore(subscribeToReviewTheme, reviewIsDark),
   };
 }

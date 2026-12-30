@@ -7,6 +7,8 @@ import path from "node:path";
 
 import {z} from "zod";
 
+import type {Appearance} from "../../src/core/appearance.js";
+
 import {
   type LocalServerConfig,
   startLocalServer,
@@ -99,6 +101,7 @@ export async function startTestServer(
     readonly apiOAuthResource?: ApiOAuthResourceConfiguration;
     readonly clock?: Clock;
     readonly completedRequestLogSampleRate?: number;
+    readonly defaultAppearance?: Appearance;
     readonly developmentProxyCredential?: string;
     readonly documentLimits?: DocumentLimits;
     readonly externalApiBearerVerifier?: BearerCredentialVerifier;
@@ -143,6 +146,9 @@ export async function startTestServer(
   }
   if (options.clock !== undefined) {
     config = {...config, clock: options.clock};
+  }
+  if (options.defaultAppearance !== undefined) {
+    config = {...config, defaultAppearance: options.defaultAppearance};
   }
   if (options.apiOAuthResource !== undefined) {
     config = {...config, apiOAuthResource: options.apiOAuthResource};

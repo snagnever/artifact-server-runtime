@@ -1,7 +1,7 @@
 /* The editor of a new comment, over the page in full screen. */
 .as-comments.as-page-comment {
   background: var(--as-surface);
-  border-radius: 13px;
+  border-radius: calc(13px * var(--as-round));
   box-shadow: 0 6px 24px rgb(0 0 0 / 20%), 0 0 0 1px var(--as-border);
   display: flex;
   flex-direction: column;
@@ -113,7 +113,7 @@
 }
 
 .as-page-comment > .as-comment-card {
-  border-radius: 13px;
+  border-radius: calc(13px * var(--as-round));
   padding: 8px 8px 8px 12px;
 }
 
@@ -176,7 +176,7 @@
   align-items: flex-start;
   background: transparent;
   border: 0;
-  border-radius: 8px;
+  border-radius: calc(8px * var(--as-round));
   color: var(--as-text);
   cursor: pointer;
   display: flex;

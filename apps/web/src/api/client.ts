@@ -16,6 +16,8 @@ import {
   type MentionInput,
   ownMentionsSchema,
 } from "./mentions.ts";
+import {authorName} from "@/language/server-text";
+import {type AppearanceSettings, appearanceSchema} from "./appearance.ts";
 import {folderEnvelopeSchema, listedFolderSchema, placementSchema} from "./library.ts";
 
 const accessSettingSchema = z.enum(["account_required", "public_link", "restricted"]);
@@ -624,7 +626,7 @@ const commentThreadStateSchema = z.enum(["open", "resolved"]);
 
 const commentAuthorSchema = z.object({
   authorizedByPrincipalId: z.string().nullable(),
-  displayName: z.string(),
+  displayName: z.string().transform(authorName),
   principalId: z.string(),
   principalKind: principalKindSchema,
 });
@@ -1304,6 +1306,26 @@ export const api = {
   statistics: (projectId: string, artifactId: string) => request(
     visibleStatisticsSchema,
     `/api/v1/artifacts/${encodeURIComponent(artifactId)}/statistics?${projectQuery(projectId)}`,
+  ),
+  /** How the screens look. It needs no login. */
+  appearance: () => request(appearanceSchema, "/api/v1/appearance"),
+  /** Change the theme, the brand color, or both, for everyone. Null uses the default. */
+  setAppearance: (look: Partial<AppearanceSettings["chosen"]>) => request(
+    appearanceSchema,
+    "/api/v1/appearance",
+    {body: JSON.stringify(look), headers: mutationHeaders(), method: "PUT"},
+  ),
+  /** Replace the logo of one mode for everyone. Null removes it. */
+  setAppearanceLogo: (mode: "dark" | "light", image: Blob | null) => request(
+    appearanceSchema,
+    `/api/v1/appearance/logos/${mode}`,
+    image === null
+      ? {headers: mutationHeaders(), method: "DELETE"}
+      : {
+        body: image,
+        headers: {"Content-Type": "application/octet-stream", "X-CSRF-Token": readCsrfToken()},
+        method: "PUT",
+      },
   ),
   installationStatistics: () => request(
     installationStatisticsSchema,

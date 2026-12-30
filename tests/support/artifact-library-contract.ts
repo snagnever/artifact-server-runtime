@@ -458,6 +458,35 @@ export function defineArtifactLibraryContract({name, openStorage}: {
       expect(await fixture.storage.rows("SELECT artifact_id FROM artifact_public_views")).toEqual([]);
     });
 
+    test("the appearance keeps each choice until its removal, and its read has no image", async () => {
+      const [{library}, {library: other}] = connections;
+      const change = {changedAt: now, principalId: owner.id};
+      const nothing = {color: null, logos: {dark: null, light: null}, theme: null};
+      expect(await library.findAppearance()).toEqual(nothing);
+      expect(await library.findAppearanceLogo("light")).toBeNull();
+
+      await library.setAppearance({...change, color: "#1a7f5a", theme: "tide"});
+      const bytes = Uint8Array.from({length: 40_000}, (_value, index) => index % 256);
+      await library.setAppearanceLogo({
+        ...change,
+        logo: {bytes, mediaType: "image/webp", version: "0123456789abcdef"},
+        mode: "dark",
+      });
+      expect(await other.findAppearance()).toEqual({
+        color: "#1a7f5a",
+        logos: {dark: "0123456789abcdef", light: null},
+        theme: "tide",
+      });
+      expect(await other.findAppearanceLogo("dark")).toEqual({bytes, mediaType: "image/webp"});
+      expect(await other.findAppearanceLogo("light")).toBeNull();
+
+      await other.setAppearance({...change, theme: "forest"});
+      expect(await library.findAppearance()).toMatchObject({color: "#1a7f5a", theme: "forest"});
+      await other.setAppearance({...change, color: null, theme: null});
+      await other.setAppearanceLogo({...change, logo: null, mode: "dark"});
+      expect(await library.findAppearance()).toEqual(nothing);
+    });
+
     test("a version has one generator, a later version uses it, and a delete removes all", async () => {
       const {library} = connections[0];
       const {currentVersionId: firstVersionId} = fixture.artifact;

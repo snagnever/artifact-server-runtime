@@ -1,7 +1,10 @@
+import {deletedPersonName} from "../../../../src/core/account-deletion.js";
 import {currentLanguage, type PlainMessage, t} from "./language.ts";
 
 /** Explanations of the server that a person can get, with their exact text. */
 const knownTexts = [
+  "A logo can have a maximum of 256 KiB.",
+  "A logo must be an SVG, PNG, JPEG, or WebP image.",
   "A revoked API key cannot be rotated.",
   "A revoked or expired API key cannot be rotated.",
   "A valid email address is required.",
@@ -11,7 +14,9 @@ const knownTexts = [
   "New public requests are blocked for successful items. Copies already downloaded or cached outside Artifact Lib cannot be recalled.",
   "A workspace has a maximum of 100 invitations that wait for an answer.",
   "This address is already in the list of people. Activate the person there if they have no access.",
+  "The logo is empty.",
   "This invitation does not exist any more.",
+  "This SVG file has a script, an external reference, or content that the server does not accept. Save it as a plain SVG or as a PNG.",
   "An admin blocked the public link of this artifact.",
   "The operator of the service blocked the public link of this artifact.",
   "The operator of the service blocked this public link. Only the operator can end the block.",
@@ -66,6 +71,11 @@ const knownMessages: ReadonlyMap<string, PlainMessage> = new Map(
   knownTexts.map((text) => [text, text]),
 );
 const codeMessages: ReadonlyMap<string, PlainMessage> = new Map(Object.entries(codeTexts));
+
+/** The name of an author. The server writes one fixed name after a deletion. */
+export function authorName(name: string): string {
+  return name === deletedPersonName ? t(deletedPersonName) : name;
+}
 
 /**
  * Translate an explanation of the server, which writes in English. English

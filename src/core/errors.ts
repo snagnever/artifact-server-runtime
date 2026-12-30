@@ -254,6 +254,12 @@ export class InvalidArtifactIcon extends Schema.TaggedError<InvalidArtifactIcon>
   messageField,
 ) {}
 
+/** An uploaded logo is too large, or is not an image that the server accepts. */
+export class InvalidLogo extends Schema.TaggedError<InvalidLogo>()(
+  "InvalidLogo",
+  messageField,
+) {}
+
 /** The artifact is not a template. */
 export class TemplateNotFound extends Schema.TaggedError<TemplateNotFound>()(
   "TemplateNotFound",
@@ -694,6 +700,10 @@ export class ArtifactRepositoryFailure extends Schema.TaggedError<ArtifactReposi
       "recordPublicView",
       "recordView",
       "setViewerActivity",
+      "findAppearance",
+      "findAppearanceLogo",
+      "setAppearance",
+      "setAppearanceLogo",
       "listDesignSystems",
       "setDesignSystem",
       "deleteGenerators",
@@ -861,6 +871,7 @@ const artifactServerFailureSchema = Schema.Union([
   FolderNotFound,
   InvalidArtifactIcon,
   InvalidFolderName,
+  InvalidLogo,
   InvalidTemplateDescription,
   TemplateNotFound,
   LibraryLimitReached,

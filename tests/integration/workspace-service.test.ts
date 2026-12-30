@@ -10,6 +10,7 @@ import {Effect, Redacted} from "effect";
 import {afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi} from "vitest";
 import {z} from "zod";
 
+import type {Appearance} from "../../src/core/appearance.js";
 import {browserLoginKinds, privateTeamBrowserAccess} from
   "../../src/core/browser-access.js";
 import {defaultDocumentLimits} from "../../src/core/artifact-data.js";
@@ -850,6 +851,45 @@ describe.sequential("the workspace service", () => {
     expect(visitor.cookies(accountOrigin)).toBe("");
   });
 
+  test("ADM-024: the look of one workspace changes no other one, and the account pages keep the look of the service", async () => {
+    const {catalog, port} = await startService({
+      defaultAppearance: {color: "#0055aa", theme: "tide"},
+    });
+    const [first, second] = await openTwo(catalog, port);
+    const route = "/api/v1/appearance";
+    const read = async ({origin}: OpenWorkspace) =>
+      z.object({color: z.string().nullable(), theme: z.string()}).loose()
+        .parse(await (await send(port, `${origin}${route}`)).json());
+    const change = (open: OpenWorkspace, origin: string) => send(port, `${origin}${route}`, {
+      body: JSON.stringify({color: "#1a7f5a", theme: "forest"}),
+      headers: mutationHeaders({...open, origin}),
+      method: "PUT",
+    });
+
+    expect((await change(first, first.origin)).status).toBe(200);
+    // The session of an owner is valid only in its own workspace.
+    expect((await change(first, second.origin)).status).toBe(401);
+    const logo = "<svg xmlns=\"http://www.w3.org/2000/svg\"/>";
+    expect((await send(port, `${first.origin}${route}/logos/light`, {
+      body: logo,
+      headers: mutationHeaders(first),
+      method: "PUT",
+    })).status).toBe(200);
+
+    expect(await read(first)).toMatchObject({color: "#1a7f5a", theme: "forest"});
+    expect(await (await send(port, `${first.origin}${route}/logos/light`)).text()).toBe(logo);
+    expect(await read(second)).toMatchObject({
+      color: "#0055aa",
+      logos: {dark: null, light: null},
+      theme: "tide",
+    });
+    expect((await send(port, `${second.origin}${route}/logos/light`)).status).toBe(404);
+
+    const home = await new WorkspaceBrowser(port).open(`${accountOrigin}/auth/login`);
+    expect(home.text).toContain("--action:#0055aa");
+    expect(home.text).not.toContain("#1a7f5a");
+  });
+
   test("one account creates a maximum of 5 workspaces", async () => {
     const {catalog, port} = await startService({signUp: true});
     signInAs("ana");
@@ -1666,6 +1706,7 @@ describe.sequential("the workspace service", () => {
   async function startService(options: {
     readonly authenticationFor?: (origin: string) => Promise<never> | null;
     readonly catalogCacheMilliseconds?: number;
+    readonly defaultAppearance?: Appearance;
     readonly objectStorage?: ObjectStorageProviderFactory;
     readonly postgresMaxConnections?: number;
     readonly signUp?: boolean;

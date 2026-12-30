@@ -1,3 +1,8 @@
+import {originalAppTheme} from "../core/app-theme.js";
+import {appThemeColors, type ThemeMode} from "../core/app-theme-colors.js";
+import type {Appearance} from "../core/appearance.js";
+import {brandColors} from "../core/brand-color.js";
+
 /**
  * Self-contained styles mirroring the application's sign-in gate (`.as-gate`
  * in apps/web/src/review/review.css) with its theme tokens resolved, so a
@@ -20,6 +25,33 @@ const pageStyles = [
   ".button{align-items:center;background:var(--action);color:var(--on-action);border-radius:0.5rem;display:inline-flex;font-size:0.875rem;font-weight:600;justify-content:center;min-height:2.15rem;padding:0.35rem 0.7rem;text-decoration:none}",
   ".button:focus-visible{outline:2px solid var(--iris);outline-offset:2px}",
 ].join("");
+
+/**
+ * Give a page the colors and the shape of a theme. The page has no script and
+ * loads no font, so only the fonts of the device apply.
+ */
+export function withAppearance(html: string, {color, theme}: Appearance): string {
+  if (color === null && theme === originalAppTheme) return html;
+  const variables = (mode: ThemeMode): string => {
+    const colors = appThemeColors[theme][mode];
+    const {accent, action, onAction} = color === null
+      ? colors
+      : brandColors(color, theme, mode);
+    return [
+      `color-scheme:${mode}`,
+      `--canvas:${colors.canvas}`,
+      `--text:${colors.text}`,
+      `--subtle:${colors.subtle}`,
+      `--border:${colors.border}`,
+      `--iris:${accent}`,
+      `--action:${action}`,
+      `--on-action:${onAction}`,
+    ].join(";");
+  };
+  const styles = `:root{${variables("dark")}}` +
+    `@media (prefers-color-scheme:light){:root{${variables("light")}}}`;
+  return html.replace("</style>", () => `${styles}</style>`);
+}
 
 /** The mark and the product name above the title of a page. */
 export const serverPageBrand = [

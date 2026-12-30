@@ -118,7 +118,7 @@ export function defineDeletedDataContract({name, openStorage}: {
       return versionId;
     };
 
-    test("the server removes each record and each stored file 30 days after the deletion", async () => {
+    test("OPS-013-B: the server removes each record and each stored file 30 days after the deletion", async () => {
       const {id: artifactId, currentVersionId: firstVersionId} = fixture.artifact;
       const secondVersionId = await fill();
       const other = await fixture.sibling(owner);
@@ -149,7 +149,7 @@ export function defineDeletedDataContract({name, openStorage}: {
       expect(await fixture.rows("SELECT sha256 FROM blob_removals")).toEqual([]);
     });
 
-    test("a stored file that a record names again stays, and a removed file can return", async () => {
+    test("OPS-013-F: a stored file that a record names again stays, and a removed file can return", async () => {
       const {id: artifactId, currentVersionId} = fixture.artifact;
       await fixture.deleteArtifact(owner);
       await removals().removeArtifact(artifactId);

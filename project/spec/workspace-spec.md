@@ -135,7 +135,7 @@ This part is only for the hosted service, on Postgres. Without its configuration
 - Each workspace has one address, such as `acme.example.com`. The name has 3 to 40 lowercase letters, digits, and hyphens. It starts and ends with a letter or a digit. A list keeps names such as `www`, `app`, and `api` for the service.
 - The host of the request selects the workspace, through the catalog. No header, query, body, path, or token selects it.
 - An unknown host gives one fixed answer without data. A host outside the two domains of the service, such as the IP address of a container, gives only the health and the readiness of the process.
-- An operator creates, removes, and restores a workspace with a command until the sign-up exists. A removal closes the address and the pages, and deletes no data.
+- An operator creates, removes, and restores a workspace with a command until the sign-up exists. A removal closes the address and the pages. The service deletes the data after the [retention time](#deletion-of-data).
 - A credential of one workspace is an unknown credential in another.
 - The address of MCP is `/mcp` on the host of the workspace. A token is valid only for that host.
 
@@ -213,6 +213,17 @@ This part is only for the hosted service, on Postgres. Without its configuration
 
 [Decision 0069](./decisions/0069-control-of-public-links.md) has the reasons, the block, and the public pages of a deactivated person.
 
+### Deletion of data
+
+- An owner deletes a workspace at the account host and writes its address name to confirm. It closes at once. A member, an admin, and a person of another workspace get the page of an unknown address.
+- The service deletes the rows, the files, and the name of a removed workspace after the retention time of the operator, 30 days without a value, and a minimum of 10 minutes after the removal. The operator can restore the workspace until then, or delete it with a command.
+- After the deletion starts, nobody can restore the workspace. A deletion that stops continues at the next cleanup.
+- A person deletes the account and writes the email to confirm. One transaction deletes the account, the sessions, the memberships, the keys, the private artifacts, and the personal records in each workspace.
+- The shared work stays without the name and the email of the person, and the public links of the person close.
+- The only owner of an active workspace cannot delete the account.
+
+[Decision 0071](./decisions/0071-deletion-of-data.md) has the reasons and the limits.
+
 ## Order of the pull requests
 
 | Plan PR | Content | Requirements |
@@ -226,6 +237,7 @@ This part is only for the hosted service, on Postgres. Without its configuration
 | 49 | Second barrier in the database | `WSP-004` |
 | 50 | Invitations | `WSP-007` |
 | 51 | Control of public links | `AUTH-046`, `AUTH-047`, `WSP-009` |
+| 52 | Deletion of data | `OPS-013`, `WSP-010`, `WSP-011` |
 
 ## Conformance
 

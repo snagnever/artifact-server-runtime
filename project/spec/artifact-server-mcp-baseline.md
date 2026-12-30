@@ -465,7 +465,7 @@ The publish commit requires:
 
 Persist the successful idempotency result and request digest. If the HTTP response is lost after commit, retrying the same key and input returns the same result. Reusing that key with different input is rejected. A concurrent publish returns a tool-level conflict with the actual current version.
 
-A new idempotency key is an intentional new publish and creates a new version even when the canonical manifest digest matches an earlier version. The initial release deletes only expired staging uploads. It retains committed and orphaned blobs until a lease-based or mark-and-sweep garbage collector passes concurrency and crash-recovery tests.
+A new idempotency key is an intentional new publish and creates a new version even when the canonical manifest digest matches an earlier version. The cleanup deletes expired staging uploads, and a committed blob only after the last record that names it is gone ([decision 0071](./decisions/0071-deletion-of-data.md)).
 
 ## Subscriptions and progress
 

@@ -98,8 +98,9 @@ share the selector labels, and could leave a migration Pending. Set
 `migration.affinity`, `cleanup.affinity`, or `directorySync.affinity` for a
 workload that needs one.
 
-The chart also creates a `CronJob` that runs one bounded expired-staging cleanup
-pass every 15 minutes. It uses the same image, Secret, service account, workload
+The chart also creates a `CronJob` that runs one bounded cleanup pass every 15
+minutes. A pass removes expired staging uploads, and deleted artifacts after
+`cleanup.deletedDataRetentionDays`. It uses the same image, Secret, service account, workload
 identity, Postgres database, and object-store configuration as the application.
 Serving Pods set the cleanup schedule to `external`, so they do not run a
 second background loop. Configure or disable this trigger under `cleanup` in

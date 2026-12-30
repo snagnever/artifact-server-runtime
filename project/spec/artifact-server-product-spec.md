@@ -296,13 +296,13 @@ Publishing uses this order:
 5. In one database transaction, create the version, its manifest entries, the idempotency result, and the conditional current-version update.
 6. When the configured provider is non-off and this project's durable Git-history switch is on, queue its optional copy after the version is committed.
 
-The initial release deletes only expired staging uploads that were never committed. It does not automatically delete committed blobs or blobs left by a publish race. This may waste storage, but it cannot delete bytes referenced by an immutable version. A later garbage collector requires a durable lease or mark-and-sweep design with a concurrency and crash-recovery test before it is enabled.
+The cleanup deletes expired staging uploads. It deletes a committed blob only after the last record that names it is gone, with a durable claim that a publication waits for ([decision 0071](./decisions/0071-deletion-of-data.md)). It does not delete a blob that no record ever named, such as one left by a publish race. This may waste storage, but it cannot delete bytes referenced by an immutable version.
 
 Initial lifecycle rules:
 
 - A committed version cannot be edited or individually deleted.
 - Deleting an artifact tombstones its ID and stops all application and origin access.
-- Physical blob reclamation waits for a backup-aware garbage collector.
+- The cleanup removes the records and the files of a deleted artifact 30 days after the deletion. The operator can change this time or keep the data.
 - Automatic version expiry is not part of the initial release.
 - Backup and restore must preserve installation, project, artifact, version, and action IDs.
 - The one-server release requires a documented, tested database-and-blob backup and restore procedure before it is supported for teams.
@@ -529,7 +529,7 @@ A requirement is complete only when both tests pass on every applicable deployme
 - `artifactserver connect`, the credential-hidden local stdio bridge, HTTP API, modern MCP, and `artifact-server` skill.
 - Unique `*.localhost` version origins and the browser security tests.
 - Git handoff disabled by default; an independently configured Cloudflare Artifacts provider is optional.
-- No automatic committed-blob garbage collection.
+- No deletion of a committed blob that a record names.
 
 ### Private team
 
