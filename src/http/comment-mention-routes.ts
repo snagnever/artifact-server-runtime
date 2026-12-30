@@ -85,6 +85,7 @@ function ownMentionsResponse({items, unread}: MemberMentions) {
   return {
     items: items.map(({author, ...mention}) => ({
       ...mention,
+      authorId: author.principalId,
       authorName: author.displayName,
     })),
     unread,

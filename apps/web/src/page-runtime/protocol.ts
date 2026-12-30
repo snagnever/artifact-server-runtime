@@ -396,6 +396,15 @@ export interface PagePresenceEvent {
 /** A message that the application sends without a request. */
 export type PageEvent = PageMotionEvent | PagePresenceEvent | PageWatchEvent;
 
+/**
+ * Accept a port and answer no request. A picture of a page then shows its text
+ * for loading, and not its text for a missing connection.
+ */
+export function holdPort(port: MessagePort): void {
+  const answer: ConnectionAnswer = {type: "ready"};
+  port.postMessage(answer);
+}
+
 /** Refuse one port, so that its page does not wait for an answer. */
 export function refusePort(port: MessagePort): void {
   const answer: ConnectionAnswer = {type: "refused"};

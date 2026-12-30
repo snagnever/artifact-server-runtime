@@ -33,6 +33,7 @@ const ownMentionsSchema = z.object({
   items: z.array(z.object({
     artifactId: z.string(),
     artifactName: z.string(),
+    authorId: z.string(),
     authorName: z.string(),
     body: z.string(),
     commentId: z.string(),
@@ -268,6 +269,46 @@ describe("mentions in comments", () => {
     expect(dispatch.content).toMatchObject({kind: "comment_mention", replyId});
     expect(dispatch.note).toContain(`${thread.id}, reply ${replyId}`);
     expect(dispatch.note).toContain("Thanks, @agent.");
+  });
+
+  test("CMT-033-B: the reply of an agent answers a mention that the agent read without its inbox", async () => {
+    const thread = await comment(ana, "@claude, check the total.", [claude]);
+    await reply(ana, thread, "It is on page 2.", []);
+    expect(await states()).toEqual([["claude", {displayName: null, state: "waiting"}]]);
+    await reply(ana.key, thread, "The total is 14 now.", []);
+    expect(await states()).toEqual([["claude", {displayName: null, state: "answered"}]]);
+    expect(await nudge(ana.key)).not.toContain("mentions");
+    expect((await inbox(ana.key, {agentName: "Claude", operation: "list"})).inbox).toEqual([]);
+    expect(await claim(ana.key, "Claude")).toBeNull();
+
+    // A new mention in the same conversation waits.
+    await reply(ana, thread, "And the date, @claude?", [claude]);
+    expect(await states()).toContainEqual(["claude", {displayName: null, state: "waiting"}]);
+    const claimed = await claim(ana.key, "Claude");
+    expect(claimed).toMatchObject({threadId: thread});
+    const {message} = z.object({message: z.string()}).loose().parse(claimed);
+    expect(message).toContain(`Use projectId ${projectId} in each tool call`);
+    // The agent writes its name in each call, also in a report.
+    await inbox(ana.key, {
+      agentName: "Claude",
+      dispatchId: claimed?.dispatchId ?? "",
+      operation: "delivered",
+    });
+    expect(await states()).toContainEqual(["claude", {displayName: "Claude", state: "delivered"}]);
+  });
+
+  test("CMT-033-F: a mention of two agents and a reply of a person still wait", async () => {
+    const thread = await comment(ana, "@claude and @codex, check the total.", [
+      claude,
+      {kind: "agent", name: "codex"},
+    ]);
+    await reply(ana.key, thread, "The total is 14 now.", []);
+    await reply(bruno, thread, "Thanks.", []);
+    expect((await states()).map(([, agent]) => agent)).toEqual([
+      {displayName: null, state: "waiting"},
+      {displayName: null, state: "waiting"},
+    ]);
+    expect(await claim(ana.key, "Codex")).toMatchObject({threadId: thread});
   });
 
   test("CMT-024-F: an agent gets no mention from another person for a personal key, no text without the name, no old, resolved, or hidden comment, and no agent mentions an agent", async () => {

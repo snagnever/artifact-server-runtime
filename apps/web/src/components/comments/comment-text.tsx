@@ -12,6 +12,9 @@ function agentNotice({agent, label}: ArtifactMention): string | null {
   if (agent === null) return null;
   const name = agent.displayName ?? label;
   switch (agent.state) {
+    // The answer is in the thread, below the comment.
+    case "answered":
+      return null;
     case "waiting":
       return t("Waiting for an agent that answers to @{name}.", {name: label});
     case "claimed":

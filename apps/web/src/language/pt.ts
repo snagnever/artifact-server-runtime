@@ -249,7 +249,8 @@ export const pt = {
   "{count} connected": "{count} conectados",
   "{count} replies": "{count} respostas",
   "{count} reply": "{count} resposta",
-  "{link} to send it these comments.": "{link} para enviar estes comentários a ela.",
+  "Ask your AI to read these comments. If it is not connected, {link}.": "Peça à sua IA para ler estes comentários. Se ela não estiver conectada, {link}.",
+  "connect your AI": "conecte a sua IA",
 
   // Comparison
   Added: "Adicionado",
@@ -1815,9 +1816,11 @@ export const pt = {
   "Sent comments could not be refreshed.": "Não foi possível atualizar os comentários enviados.",
 
   // Version notice
+  "Another version": "Outra versão",
   "Another version is current": "Outra versão é a atual",
   "Another version is current.": "Outra versão é a atual.",
   "Open current version": "Abrir a versão atual",
+  "Open its version": "Abrir a versão dele",
   "Open version {number}": "Abrir a versão {number}",
   "Stay here": "Ficar aqui",
   "There is a new version: version {number}.": "Há uma nova versão: versão {number}.",

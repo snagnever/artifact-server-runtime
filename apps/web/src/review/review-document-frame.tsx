@@ -15,7 +15,7 @@ import {
   type ReviewLink,
 } from "@/review-frame/protocol";
 import type {ScrollDirection} from "@/review-frame/page-scroll";
-import {refusePort} from "@/page-runtime/protocol";
+import {holdPort, refusePort} from "@/page-runtime/protocol";
 
 import {subscribeToAppearance} from "./app-appearance.ts";
 import type {PageTypedFields} from "./page-typed-fields.ts";
@@ -137,7 +137,8 @@ export function ReviewDocumentFrame({
   readonly fragment?: PageFragment | null;
   readonly linkRelay?: boolean;
   readonly onOpenLink?: (link: ReviewLink) => void;
-  readonly pageData?: PageDataBinding | null;
+  /** "picture" shows the page before its data comes, and gives it no data. */
+  readonly pageData?: PageDataBinding | "picture" | null;
   readonly pageReport?: PageReportBinding | null;
   readonly previewDocument: PreviewDocument | null;
   readonly suspended?: boolean;
@@ -201,6 +202,7 @@ export function ReviewDocumentFrame({
         const [port] = event.ports;
         if (port === undefined) return;
         if (pageData === null) refusePort(port);
+        else if (pageData === "picture") holdPort(port);
         else pageData.onConnect(port);
         return;
       }
@@ -388,7 +390,7 @@ export function ReviewDocumentFrame({
       data-opened={frameReady && previewDocument !== null}
       data-pending={previewDocument === null}
       ref={frameRef}
-      src={pageData === null
+      src={pageData === null || pageData === "picture"
         ? "/review-frame"
         : `/review-frame?dataLease=${encodeURIComponent(pageData.leaseToken)}`}
       title={title}

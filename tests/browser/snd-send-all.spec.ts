@@ -236,7 +236,7 @@ test.describe("Review send-all", () => {
       await page.getByRole("tab", {name: "Comments"}).click();
       const connect = page.getByRole("link", {name: "Connect your AI"});
       await expect(connect).toHaveAttribute("href", "/review/settings/mcp");
-      await expect(page.getByText("Connect your AI to send it these comments.")).toBeVisible();
+      await expect(page.getByText("Ask your AI to read these comments. If it is not connected, connect your AI.")).toBeVisible();
       await expect(page.getByRole("button", {name: /^Send/u})).toHaveCount(0);
 
       await connectAgent(fixture, {

@@ -35,7 +35,7 @@ import {Text} from "@/language/text";
 import {errorText, formatTimestamp} from "@/lib/presentation";
 import {reviewAnchorSchema} from "@/review-frame/protocol";
 
-import {CommentHeader, CommentReplies} from "./review-comment-parts.tsx";
+import {CommentHeader, CommentReplies, isOnOtherVersion, OpenOtherVersion, versionLabel} from "./review-comment-parts.tsx";
 import {ReviewDraftComposer} from "./review-draft-composer.tsx";
 import {SelectionComposer, selectionExcerpt, type SelectionEditor} from "./review-selection.tsx";
 import {useCommentListMotion, useRoomForNotice} from "./use-comment-list-motion.ts";
@@ -161,7 +161,9 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
   }, [loadAgents]);
   useCommentPoll(loadAgents, session.projectId !== "");
 
-  const openThreads = session.threads.filter((thread) => thread.state === "open");
+  // The current version also has the open comments of the other versions, after its own.
+  const allThreads = [...session.threads, ...session.otherThreads];
+  const openThreads = allThreads.filter((thread) => thread.state === "open");
   const showSent = () => {
     setView("sent");
     setResolved(null);
@@ -185,7 +187,7 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
     const state = receipts.get(id)?.state;
     return state === "canceled" || state === "failed";
   });
-  const resolvedThreads = session.threads.filter((thread) => thread.state === "resolved");
+  const resolvedThreads = allThreads.filter((thread) => thread.state === "resolved");
   const visibleThreads = view === "sent"
     ? sentThreads
     : view === "all"
@@ -219,7 +221,7 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
   }, [session.selectedThreadId, session.selectionRequest]);
 
   const undoAvailable = resolved !== null && canComment && view !== "sent" &&
-    session.threads.some((item) => item.id === resolved.id && item.state === "resolved" &&
+    allThreads.some((item) => item.id === resolved.id && item.state === "resolved" &&
       item.updatedAt === resolved.updatedAt);
   useRoomForNotice(conversation, undoAvailable);
 
@@ -274,8 +276,8 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
             <option value="open">{t("Open ({count})", {count: openThreads.length})}</option>
             <option value="all">
               {showsSent
-                ? t("All unsent ({count})", {count: session.threads.length})
-                : t("All ({count})", {count: session.threads.length})}
+                ? t("All unsent ({count})", {count: allThreads.length})
+                : t("All ({count})", {count: allThreads.length})}
             </option>
             <option value="resolved">{t("Resolved ({count})", {count: resolvedThreads.length})}</option>
             {showsSent ? <option value="sent">{t("Sent ({count})", {count: sentThreads.length})}</option> : null}
@@ -413,6 +415,7 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
             const lost = view !== "sent" && thread.state === "open" && target !== null
               && session.activePath === thread.path && unanchored.has(thread.id);
             const number = numbering.get(thread.id);
+            const other = isOnOtherVersion(session, thread);
             return (
               <li data-comment={`${thread.id} ${thread.state}`} data-leaving={leaving ? "true" : undefined} inert={leaving} key={thread.id}>
                 <article
@@ -429,6 +432,10 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
                         className="as-comment-quote"
                         disabled={view === "sent" || thread.state !== "open" || lost}
                         onClick={() => {
+                          if (other) {
+                            session.openOther(thread);
+                            return;
+                          }
                           if (thread.path !== null && thread.path !== session.activePath) session.openPath(thread.path);
                           session.selectThread(thread.id);
                         }}
@@ -448,6 +455,7 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
                             {formatTimestamp(thread.updatedAt)}
                           </time>
                         </span>
+                        {other ? <span>{versionLabel(session, thread)}</span> : null}
                         <span className={target !== null && !lost && session.activePath === thread.path ? "as-visually-hidden" : undefined}>
                           {thread.path === null ? t("Whole version") : (
                             <>{t("Page")}{" "}<code>{thread.path}</code></>
@@ -527,7 +535,8 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
                             />
                           </CommentOptions>
                         ) : null}
-                        {thread.path === null || (target !== null && !lost && thread.state === "open") ? null : (
+                        {other ? <OpenOtherVersion session={session} thread={thread} />
+                          : thread.path === null || (target !== null && !lost && thread.state === "open") ? null : (
                           <button
                             className="as-button"
                             onClick={() => {
@@ -562,8 +571,8 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
         {canDispatch && agents !== null && agentError === null && !hasDestination && openThreads.length > 0 && view !== "sent" ? (
           <p className="as-comments__connect">
             <Text
-              message="{link} to send it these comments."
-              values={{link: <a href="/review/settings/mcp">{t("Connect your AI")}</a>}}
+              message="Ask your AI to read these comments. If it is not connected, {link}."
+              values={{link: <a href="/review/settings/mcp">{t("connect your AI")}</a>}}
             />
           </p>
         ) : null}

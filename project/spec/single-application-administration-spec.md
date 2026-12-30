@@ -356,7 +356,7 @@ Review has three screens:
    [icon that the agent chose or that the page declares](./artifact-page-behavior-spec.md#the-icon-of-a-page), or
    the first letter of the name, on a color that the ID selects. From a width of 1,000 pixels, the page of the artifact under the pointer or
    the focus shows beside the list. That page takes no input, and it gets no data and no
-   permission. The library opens no artifact by itself.
+   permission. A page that waits for its data shows its text for loading, and not an error. The library opens no artifact by itself.
 2. **The page** fills the window when a person opens an artifact. The bar has the mark,
    the name, the icon of the level, the comments, **Share**, and **More**. It
    is 46 pixels high, and it is the only thing over the page.

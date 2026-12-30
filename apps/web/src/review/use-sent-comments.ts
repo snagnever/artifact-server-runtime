@@ -6,7 +6,8 @@ import {loadDispatchIndex} from "@/components/dispatch/dispatch-index";
 import {dispatchIsCancelable} from "@/components/dispatch/dispatch-state";
 import {t} from "@/language/language";
 
-import {loadAllThreads, loadConversations, type ReviewCommentSession} from "./use-review-comments.ts";
+import {loadAllThreads, loadConversations} from "./load-comments.ts";
+import type {ReviewCommentSession} from "./use-review-comments.ts";
 
 interface SentComments {
   readonly threads: readonly CommentThread[];
@@ -18,10 +19,10 @@ function emptySent(): SentComments {
   return {threads: [], replies: new Map(), receipts: new Map()};
 }
 
-/** Track a version’s held threads and remember how a send left this view.
- * Only look up sends for this version, including its just-released threads. */
+/** Track the held threads of the list and remember how a send left this view.
+ * Only look up sends of this list, including its just-released threads. */
 export function useSentComments(
-  {artifactId, projectId, reload}: ReviewCommentSession,
+  {artifactId, projectId, reload, showsOthers}: ReviewCommentSession,
   versionId: string | null,
   visible: boolean,
 ) {
@@ -36,7 +37,10 @@ export function useSentComments(
     const current = ++request.current;
     setLoading(true);
     try {
-      const {threads} = await loadAllThreads(projectId, artifactId, versionId, null, "only");
+      const {threads} = await loadAllThreads(projectId, artifactId, {
+        dispatched: "only",
+        versionId: showsOthers ? null : versionId,
+      });
       if (current !== request.current) return;
       const ids = threads.map((thread) => thread.id);
       const present = new Set(ids);
@@ -71,7 +75,7 @@ export function useSentComments(
     } finally {
       if (current === request.current) setLoading(false);
     }
-  }, [artifactId, projectId, reload, versionId]);
+  }, [artifactId, projectId, reload, showsOthers, versionId]);
 
   useEffect(() => {
     held.current = [];

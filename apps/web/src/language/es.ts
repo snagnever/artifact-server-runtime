@@ -246,7 +246,8 @@ export const es: Translations = {
   "{count} connected": "{count} conectados",
   "{count} replies": "{count} respuestas",
   "{count} reply": "{count} respuesta",
-  "{link} to send it these comments.": "{link} para enviarle estos comentarios.",
+  "Ask your AI to read these comments. If it is not connected, {link}.": "Pide a tu IA que lea estos comentarios. Si no está conectada, {link}.",
+  "connect your AI": "conecta tu IA",
 
   // Comparison
   Added: "Agregado",
@@ -1821,9 +1822,11 @@ export const es: Translations = {
   "Sent comments could not be refreshed.": "No se pudieron actualizar los comentarios enviados.",
 
   // Version notice
+  "Another version": "Otra versión",
   "Another version is current": "Otra versión es la actual",
   "Another version is current.": "Otra versión es la actual.",
   "Open current version": "Abrir la versión actual",
+  "Open its version": "Abrir su versión",
   "Open version {number}": "Abrir la versión {number}",
   "Stay here": "Quedarse aquí",
   "There is a new version: version {number}.": "Hay una versión nueva: versión {number}.",

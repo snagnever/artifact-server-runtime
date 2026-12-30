@@ -6,8 +6,6 @@ import {
   type CommentAnchor,
   type CommentReply,
   type CommentThread,
-  type CommentThreadDetails,
-  type CommentThreadQuery,
 } from "@/api/client";
 import type {MentionInput} from "@/api/mentions";
 import {
@@ -18,59 +16,9 @@ import {
 } from "@/components/comments/comment-poll";
 import {t} from "@/language/language";
 import {reviewAnchorSchema, type ReviewAnchor, type ReviewAnnotation} from "@/review-frame/protocol";
-
-const threadPageSize = 100;
-const conversationLoadConcurrency = 6;
-
-function threadQuery(
-  versionId: string,
-  since: string | null,
-  cursor: string | null,
-  dispatched: "exclude" | "include" | "only" | null = null,
-): CommentThreadQuery {
-  return {
-    cursor,
-    dispatched,
-    limit: threadPageSize,
-    since,
-    state: null,
-    versionId,
-  };
-}
-
-/** The threads of one version, and the current version of the artifact. */
-interface ListedThreads {
-  readonly currentVersionId: string;
-  readonly threads: readonly CommentThread[];
-}
-
-export async function loadAllThreads(
-  projectId: string,
-  artifactId: string,
-  versionId: string,
-  since: string | null,
-  dispatched: "exclude" | "include" | "only" | null = null,
-  cursor: string | null = null,
-  collected: readonly CommentThread[] = [],
-): Promise<ListedThreads> {
-  const page = await api.comments(
-    projectId,
-    artifactId,
-    threadQuery(versionId, since, cursor, dispatched),
-  );
-  const next = [...collected, ...page.items];
-  return page.nextCursor === null
-    ? {currentVersionId: page.currentVersionId, threads: next}
-    : loadAllThreads(
-      projectId,
-      artifactId,
-      versionId,
-      since,
-      dispatched,
-      page.nextCursor,
-      next,
-    );
-}
+import {loadAllThreads, loadConversations} from "./load-comments.ts";
+import type {VersionListItem} from "./review-history.tsx";
+import {useOtherVersionComments} from "./use-other-version-comments.ts";
 
 function toAnnotation(thread: CommentThread, activePath: string | null): ReviewAnnotation {
   const parsed = reviewAnchorSchema.safeParse(thread.anchor);
@@ -81,30 +29,6 @@ function toAnnotation(thread: CommentThread, activePath: string | null): ReviewA
     state: thread.state,
     threadId: thread.id,
   };
-}
-
-export async function loadConversations(
-  projectId: string,
-  artifactId: string,
-  threads: readonly CommentThread[],
-): Promise<readonly CommentThreadDetails[]> {
-  // The listing already has the entire conversation for roots without replies.
-  const withReplies = threads.filter((thread) => thread.replyCount > 0);
-  const conversations = new Map<string, CommentThreadDetails>();
-  const worker = async (index: number): Promise<void> => {
-    const thread = withReplies[index];
-    if (thread === undefined) return;
-    const details = await api.comment(projectId, artifactId, thread.id);
-    conversations.set(thread.id, details);
-    await worker(index + conversationLoadConcurrency);
-  };
-  await Promise.all(
-    Array.from(
-      {length: Math.min(conversationLoadConcurrency, withReplies.length)},
-      (_, index) => worker(index),
-    ),
-  );
-  return threads.map((thread) => conversations.get(thread.id) ?? {thread, replies: []});
 }
 
 export interface ReviewCommentSession {
@@ -123,6 +47,15 @@ export interface ReviewCommentSession {
   readonly error: Error | null;
   readonly loadError: Error | null;
   readonly loading: boolean;
+  /**
+   * The open comments of the other versions, while the current version is on
+   * the screen. The functions of this session also change these comments.
+   */
+  readonly otherThreads: readonly CommentThread[];
+  /** Whether the comments of the other versions are here too. */
+  readonly showsOthers: boolean;
+  /** Show a comment of another version on its own version. */
+  readonly openOther: (thread: CommentThread) => void;
   readonly projectId: string;
   readonly reload: () => Promise<void>;
   readonly repliesByThread: ReadonlyMap<string, readonly CommentReply[]>;
@@ -139,6 +72,10 @@ export interface ReviewCommentSession {
   readonly threads: readonly CommentThread[];
   readonly unanchoredIds: readonly string[];
   readonly updateUnanchored: (threadIds: readonly string[]) => void;
+  /** The version on the screen. */
+  readonly versionId: string | null;
+  /** The number of the version of a comment, or null while it is not known. */
+  readonly versionNumber: (thread: CommentThread) => number | null;
   readonly updateReply: (
     reply: CommentReply,
     body: string,
@@ -154,8 +91,11 @@ export function useReviewComments({
   onCurrentVersion,
   onOpenChanged,
   onVersionChanged,
+  openOther,
   projectId,
+  showsOthers,
   versionId,
+  versions,
 }: {
   readonly artifactId: string | null;
   readonly activePath: string | null;
@@ -165,8 +105,12 @@ export function useReviewComments({
   /** Receives how many more open comments the artifact has, or fewer with a negative number. */
   readonly onOpenChanged: (artifactId: string, difference: number) => void;
   readonly onVersionChanged: (versionId: string) => void;
+  readonly openOther: (thread: CommentThread) => void;
   readonly projectId: string;
+  /** Whether the version is the current one, which also has the open comments of the others. */
+  readonly showsOthers: boolean;
   readonly versionId: string | null;
+  readonly versions: readonly VersionListItem[];
 }): ReviewCommentSession {
   const [threads, setThreads] = useState<readonly CommentThread[]>([]);
   /** The version that `threads` belongs to, or null before the first answer. */
@@ -193,7 +137,15 @@ export function useReviewComments({
   const ownership = useCommentListOwnership();
   const active = artifactId !== null && projectId !== "" && versionId !== null;
 
-  const reload = useCallback(async (): Promise<void> => {
+  const others = useOtherVersionComments({
+    artifactId: showsOthers ? artifactId : null,
+    onOpenChanged,
+    projectId,
+    versionId,
+  });
+  const {keep: keepOther, reload: reloadOthers} = others;
+
+  const reloadOwn = useCallback(async (): Promise<void> => {
     if (!isCurrent()) return;
     const generation = reloadGenerationRef.current + 1;
     reloadGenerationRef.current = generation;
@@ -213,8 +165,7 @@ export function useReviewComments({
         const {threads: listedThreads} = await loadAllThreads(
           projectId,
           artifactId,
-          versionId,
-          null,
+          {versionId},
         );
         const conversations = await loadConversations(
           projectId,
@@ -247,12 +198,16 @@ export function useReviewComments({
     setRepliesByThread(new Map());
     setSelectedThreadId(null);
     setUnanchoredIds([]);
-    void reload();
+    void reloadOwn();
     return () => {
       visibleVersion.current = null;
       reloadGenerationRef.current += 1;
     };
-  }, [reload, versionId]);
+  }, [reloadOwn, versionId]);
+
+  const reload = useCallback(async (): Promise<void> => {
+    await Promise.all([reloadOwn(), reloadOthers()]);
+  }, [reloadOthers, reloadOwn]);
 
   useEffect(() => {
     watermarkRef.current = threadWatermark(threads);
@@ -289,8 +244,7 @@ export function useReviewComments({
       const {currentVersionId, threads: listedThreads} = await loadAllThreads(
         projectId,
         artifactId,
-        versionId,
-        watermarkRef.current,
+        {since: watermarkRef.current, versionId},
       );
       if (!ownership.settled(token) || !isCurrent()) return;
       onCurrentVersion(currentVersionId);
@@ -367,7 +321,7 @@ export function useReviewComments({
   }, [artifactId, isCurrent, onOpenChanged, onVersionChanged, ownership, projectId, reload, versionId]);
 
   const changeState = useCallback(async (thread: CommentThread): Promise<CommentThread | null> => {
-    if (artifactId === null || projectId === "" || versionId !== thread.versionId || !isCurrent()) return null;
+    if (artifactId === null || projectId === "" || !isCurrent()) return null;
     setError(null);
     try {
       const updated = await ownership.own(() =>
@@ -378,13 +332,14 @@ export function useReviewComments({
       if (!isCurrent()) return null;
       // The write response is authoritative even if the subsequent read fails.
       setThreads((current) => current.map((item) => item.id === updated.id ? updated : item));
+      keepOther(updated);
       await reload();
       return isCurrent() ? updated : null;
     } catch (caught) {
       if (isCurrent()) setError(caught instanceof Error ? caught : new Error(t("The comment could not be updated.")));
       return null;
     }
-  }, [artifactId, isCurrent, ownership, projectId, reload, versionId]);
+  }, [artifactId, isCurrent, keepOther, ownership, projectId, reload]);
 
   const createReply = useCallback(async (
     thread: CommentThread,
@@ -462,6 +417,11 @@ export function useReviewComments({
     [activePath, threads, versionId],
   );
   useEffect(() => setUnanchoredIds([]), [activePath]);
+  const {repliesByThread: otherReplies} = others;
+  const allReplies = useMemo(
+    () => otherReplies.size === 0 ? repliesByThread : new Map([...repliesByThread, ...otherReplies]),
+    [otherReplies, repliesByThread],
+  );
 
   return {
     activePath,
@@ -472,22 +432,28 @@ export function useReviewComments({
     createReply,
     deleteReply,
     error,
-    loadError: loadError ?? pollError,
-    loading,
+    loadError: loadError ?? pollError ?? others.error,
+    loading: loading || others.loading,
+    openOther,
+    otherThreads: others.threads,
     projectId,
     reload,
-    repliesByThread,
+    repliesByThread: allReplies,
     selectedThreadId,
     selectionRequest,
     selectThread: (threadId) => {
       setSelectedThreadId(threadId);
       setSelectionRequest((current) => current + 1);
     },
+    showsOthers,
     submit,
     threads,
     unanchoredIds,
     updateUnanchored: setUnanchoredIds,
     updateReply,
+    versionId,
+    versionNumber: ({versionId: id}) =>
+      versions.find(({version}) => version.id === id)?.version.number ?? null,
   };
 }
 

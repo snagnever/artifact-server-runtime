@@ -101,6 +101,8 @@ export interface MentionCandidates {
 
 /** What happened to a comment that mentions an agent. */
 export const agentMentionStates = {
+  /** An agent answered in the thread before it got the comment from its inbox. */
+  answered: "answered",
   claimed: "claimed",
   delivered: "delivered",
   expired: "expired",
@@ -426,13 +428,15 @@ function startsWithName(text: string, name: string): boolean {
 }
 
 function agentState(
-  {createdAt, dispatch}: ArtifactMention,
+  {answered, createdAt, dispatch}: ArtifactMention,
   oldestWaiting: number,
 ): ArtifactMentionView["agent"] {
   if (dispatch === null || dispatch.failureReason === "agent_unavailable") {
     return {
       displayName: null,
-      state: Date.parse(createdAt) < oldestWaiting
+      state: answered
+        ? agentMentionStates.answered
+        : Date.parse(createdAt) < oldestWaiting
         ? agentMentionStates.expired
         : agentMentionStates.waiting,
     };

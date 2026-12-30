@@ -217,6 +217,7 @@ export function defineCommentMentionContract({name, openStorage}: {
       await save(thread, thread, 7, []);
       expect(await mentions().listForArtifact(fixture.artifact.id)).toEqual([{
         ...claude,
+        answered: false,
         commentId: thread,
         createdAt: at(5),
         dispatch: {agentDisplayName: agent, failureReason: null, state: "queued"},
@@ -360,6 +361,27 @@ export function defineCommentMentionContract({name, openStorage}: {
         reason: "The agent cannot do it.",
       });
       expect(await waitingIds(2 * late)).toEqual([]);
+    });
+
+    test("CMT-033: the reply of an agent answers an earlier mention of one agent", async () => {
+      const thread = await openThread(1, [claude]);
+      const both = await openThread(2, [claude, {kind: "agent", label: "codex", target: "codex"}]);
+      const answers = async () => (await mentions().listForArtifact(fixture.artifact.id))
+        .map(({answered, commentId}) => [commentId, answered]);
+      await reply(both, 3);
+      expect(await waitingIds(4)).toEqual([thread, both]);
+      const mention = await firstWaiting(4);
+      const answer = await reply(thread, 5);
+      expect(await waitingIds(6)).toEqual([both]);
+      expect(await assign(await registerAgent("claude"), 6, mention)).toBe(false);
+      expect(await answers()).toEqual(expect.arrayContaining([[thread, true], [both, false]]));
+
+      // An agent does not answer its own comment.
+      const asked = await reply(thread, 7, [claude]);
+      await reply(thread, 8);
+      expect(await answers()).toEqual(expect.arrayContaining([[thread, true], [asked, false]]));
+      await connection.repository.deleteReply({...change(9), replyId: answer, threadId: thread});
+      expect(await waitingIds(10)).toEqual([both, asked]);
     });
 
     test("only an open comment that the agent can read waits, for a limited time", async () => {

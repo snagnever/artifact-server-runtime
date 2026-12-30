@@ -7,7 +7,7 @@ import {Icon} from "@/components/icon";
 import {t} from "@/language/language";
 import {reviewAnchorSchema} from "@/review-frame/protocol";
 
-import {CommentHeader, CommentReplies} from "./review-comment-parts.tsx";
+import {CommentHeader, CommentReplies, isOnOtherVersion, OpenOtherVersion, versionLabel} from "./review-comment-parts.tsx";
 import {ReviewDraftComposer} from "./review-draft-composer.tsx";
 import type {ReviewCommentSession} from "./use-review-comments.ts";
 
@@ -33,6 +33,7 @@ export function PageCommentThread({
   const card = useRef<HTMLElement>(null);
   const open = thread.state === "open";
   const lost = open && thread.path !== null && session.unanchoredIds.includes(thread.id);
+  const other = isOnOtherVersion(session, thread);
   const byPage = reviewAnchorSchema.safeParse(thread.anchor).data?.proposedBy === "page";
   const changeState = async (): Promise<void> => {
     setChanging(true);
@@ -56,8 +57,9 @@ export function PageCommentThread({
       </div>
       <div className="as-comment-card__body">
         <CommentText authorId={thread.author.principalId} body={thread.body} commentId={thread.id} />
-        {thread.path === null || lost || byPage ? (
+        {thread.path === null || lost || byPage || other ? (
           <footer>
+            {other ? <span>{versionLabel(session, thread)}</span> : null}
             {thread.path === null ? <span>{t("Whole version")}</span> : null}
             {byPage ? <span>{t("Proposed by the page")}</span> : null}
             {lost ? <small>{t("Location unavailable in this version. The saved selection could not be found.")}</small> : null}
@@ -72,18 +74,21 @@ export function PageCommentThread({
         principalId={principalId}
         replies={session.repliesByThread.get(thread.id) ?? []}
       />
-      {canComment ? (
+      {canComment || other ? (
         <div className="as-comment-card__actions">
-          {open && session.artifactId !== null ? (
+          {canComment && open && session.artifactId !== null ? (
             <ReviewDraftComposer
               context={{artifactId: session.artifactId, principalId, threadId: thread.id, versionId: null}}
               submit={(body, key, mentions) => session.createReply(thread, body, key, mentions)}
             />
           ) : null}
-          <button className="as-button" disabled={changing} onClick={() => void changeState()} type="button">
-            {open ? <Icon icon={CheckIcon} size={15} /> : null}
-            {changing ? open ? t("Resolving…") : t("Reopening…") : open ? t("Resolve") : t("Reopen")}
-          </button>
+          {other ? <OpenOtherVersion session={session} thread={thread} /> : null}
+          {canComment ? (
+            <button className="as-button" disabled={changing} onClick={() => void changeState()} type="button">
+              {open ? <Icon icon={CheckIcon} size={15} /> : null}
+              {changing ? open ? t("Resolving…") : t("Reopening…") : open ? t("Resolve") : t("Reopen")}
+            </button>
+          ) : null}
         </div>
       ) : null}
     </article>

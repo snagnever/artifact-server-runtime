@@ -10,7 +10,7 @@ import {
   startBrowserFixture,
   stopBrowserFixture,
 } from "./browser-fixture.js";
-import {PageDataFixture, previewOf} from "./page-data-fixture.js";
+import {htmlPage, PageDataFixture, previewOf} from "./page-data-fixture.js";
 import {htmlFile, publishFiles} from "./review-files-fixture.js";
 
 const guests = {data: {collections: {guests: {read: "member", write: "member"}}}, version: 1};
@@ -150,6 +150,26 @@ test.describe("The layout of Review", () => {
     await panelOf(page).getByRole("button", {name: /^Version 1/u}).click();
     await expect(headerOf(page)).toContainText("Version 1");
     await expect(headerOf(page)).toContainText("Past");
+  });
+
+  test("ADM-019-F: a page beside the list keeps its text for loading, and does not show an error for its data", async () => {
+    const {page} = fixture;
+    const poll = await pages.publish([htmlPage("index.html", `
+      <script src="/.artifactserver/runtime.js"></script>
+      <h1>Lunch poll</h1><p id="state">Loading</p>
+      <script>
+        const show = (text) => { document.getElementById("state").textContent = text; };
+        window.artifactServer.data.shared("guests").list()
+          .then(() => show("Ready"), (error) => show("Error: " + error.code));
+      </script>`)], guests);
+    await openLibrary();
+    const peeked = peekedPageOf(page);
+    await expect(peeked.getByRole("heading", {name: "Lunch poll"})).toBeVisible();
+    // The page of a refused connection has its error in a moment.
+    await page.waitForTimeout(500);
+    await expect(peeked.locator("#state")).toHaveText("Loading");
+    const opened = await pages.open(poll);
+    await expect(opened.locator("#state")).toHaveText("Ready");
   });
 
   test("ADM-019-F: the Data tab leaves with the page that has data, and a member without the right has no Data tab", async () => {

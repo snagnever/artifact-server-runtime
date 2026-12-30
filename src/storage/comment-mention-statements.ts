@@ -15,6 +15,7 @@ import {
   type MentionTarget,
   type WaitingMention,
 } from "../core/comment-mention.js";
+import {principalKinds} from "../core/identity.js";
 import {agentDispatchStates} from "../core/model.js";
 import type {RestrictedArtifactScope} from "../core/ports.js";
 import {agentUnavailableStalenessMilliseconds} from "../core/publishing-limits.js";
@@ -52,6 +53,7 @@ const waitingRowSchema = z.object({
 const countRowSchema = z.object({unread: z.number()});
 const artifactRowSchema = z.object({
   agentDisplayName: z.string().nullable(),
+  answered: z.number().transform((value) => value === 1),
   commentId: z.string(),
   createdAt: z.string(),
   dispatchState: z.enum(agentDispatchStates).nullable(),
@@ -154,12 +156,14 @@ export function createCommentMentionRepository(
   const commentExists =
     "(mention.comment_id = mention.thread_id OR reply.id IS NOT NULL)";
   const authorId = "coalesce(reply.author_principal_id, thread.author_principal_id)";
-
   // One column of an author can be null, so `coalesce` cannot select its row.
+  const authorizedBy = `CASE WHEN reply.id IS NULL
+    THEN thread.author_authorized_by_principal_id
+    ELSE reply.author_authorized_by_principal_id END`;
+
   const commentColumns = `artifact.id AS "artifactId", artifact.name AS "artifactName",
     artifact.project_id AS "projectId",
-    CASE WHEN reply.id IS NULL THEN thread.author_authorized_by_principal_id
-      ELSE reply.author_authorized_by_principal_id END AS "authorAuthorizedBy",
+    ${authorizedBy} AS "authorAuthorizedBy",
     coalesce(reply.author_display_name, thread.author_display_name)
       AS "authorDisplayName",
     ${authorId} AS "authorId",
@@ -196,7 +200,29 @@ export function createCommentMentionRepository(
   )`;
   const abandonedValues = (now: string): Values =>
     [now, before(now, agentUnavailableStalenessMilliseconds)];
+  // An agent can read the comment without the inbox and answer it. The answer
+  // does not say which name the agent has, so a comment for two agents waits.
+  // An agent that wrote the comment does not answer itself.
+  const answered = `(
+    EXISTS (
+      SELECT 1 FROM comment_replies AS answer
+      WHERE answer.thread_id = mention.thread_id ${sameInstallation("answer")}
+        AND answer.id <> mention.comment_id
+        AND answer.created_at >= mention.created_at
+        AND (answer.author_principal_kind = '${principalKinds.service}'
+          OR answer.author_authorized_by_principal_id IS NOT NULL)
+        AND NOT (answer.author_principal_id = ${authorId}
+          AND coalesce(answer.author_authorized_by_principal_id, '') =
+            coalesce(${authorizedBy}, ''))
+    ) AND NOT EXISTS (
+      SELECT 1 FROM comment_mentions AS other
+      WHERE other.installation_id = mention.installation_id
+        AND other.comment_id = mention.comment_id
+        AND other.kind = '${mentionKinds.agent}' AND other.target <> mention.target
+    )
+  )`;
   const waits = `mention.kind = '${mentionKinds.agent}' AND thread.state = 'open'
+    AND NOT ${answered}
     AND mention.created_at >= ? AND NOT EXISTS (
       SELECT 1 FROM agent_dispatches AS dispatch
       WHERE dispatch.id = mention.dispatch_id
@@ -299,6 +325,7 @@ export function createCommentMentionRepository(
         `SELECT mention.comment_id AS "commentId", mention.kind AS kind,
            mention.target AS target, mention.label AS label,
            mention.thread_id AS "threadId", mention.created_at AS "createdAt",
+           CASE WHEN ${answered} THEN 1 ELSE 0 END AS answered,
            dispatch.state AS "dispatchState",
            dispatch.agent_display_name AS "agentDisplayName",
            dispatch.failure_reason AS "failureReason"
