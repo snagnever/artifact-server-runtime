@@ -113,6 +113,8 @@ describe("Effect OTLP observability", () => {
       expect.arrayContaining(["/v1/logs", "/v1/metrics", "/v1/traces"]),
     );
     const serialized = JSON.stringify(signals);
+    expect(serialized).toContain("artifact_server_process_memory");
+    expect(serialized).toContain("artifact_server_event_loop_delay");
     expect(serialized).toContain("artifact_server_http_requests_total");
     expect(serialized).toContain("artifact_server_http_request_duration");
     expect(serialized).toContain("http.request.completed");

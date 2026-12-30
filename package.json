@@ -54,6 +54,7 @@
     "lint": "oxlint --type-aware --type-check --deny-warnings --ignore-pattern 'apps/site/**' --ignore-pattern 'deploy/cloudflare/**' .",
     "perf:baseline": "node --expose-gc --import tsx project/performance/run-local-baseline.ts",
     "perf:capacity": "pnpm build && node --import tsx project/performance/run-server-capacity-baseline.ts",
+    "perf:load": "node --import tsx project/performance/run-service-load.ts",
     "perf:external-storage-baseline": "bash scripts/run-external-storage-performance-baseline.sh",
     "predev": "pnpm --filter @artifact-server/web build",
     "qualify:cloud:create-abandoned-upload": "pnpm build && node --import tsx scripts/create-deployed-abandoned-upload.ts",

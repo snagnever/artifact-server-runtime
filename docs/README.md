@@ -6,6 +6,7 @@ Use these guides to install, connect, operate, and extend Artifact Server.
 
 - [Deployment](./deployment.md)
 - [Workspace service](./workspace-service.md)
+- [Operation: backup, monitoring, and load test](./operations.md)
 - [MCP and AI agents](./mcp.md)
 - [Connect each AI app](./mcp-clients.md)
 - [Pi live feedback extension](../integrations/pi/README.md)

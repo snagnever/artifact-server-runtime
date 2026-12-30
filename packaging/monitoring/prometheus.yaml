@@ -1,0 +1,13 @@
+global:
+  evaluation_interval: 15s
+
+rule_files:
+  - /etc/prometheus/alerts.yaml
+
+# Artifact Server sends its metrics, so Prometheus reads no address.
+otlp:
+  promote_resource_attributes:
+    - deployment.mode
+    - installation.id
+
+# Add `alerting` with the address of your Alertmanager. It sends the messages.

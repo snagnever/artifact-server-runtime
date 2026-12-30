@@ -14,6 +14,8 @@ import {
   defaultDeletedDataRetentionDays,
   maximumDeletedDataRetentionDays,
 } from "../core/deleted-data.js";
+import {announceBackgroundWork, observeBackgroundWork} from
+  "../observability/background-work-metrics.js";
 
 const batchSizeSchema = Schema.NumberFromString.check(
   Schema.isInt(),
@@ -130,14 +132,19 @@ export function startStagingCleanupSchedule(
   policy: StagingCleanupPolicy,
 ): () => Promise<void> {
   const pass = cleanupPass(policy.batchSize).pipe(
+    Effect.flatMap(({deletedData, failed}) =>
+      observeBackgroundWork(
+        "cleanup",
+        failed + deletedData.failed === 0 ? "succeeded" : "failed",
+      )),
     Effect.catch((error) =>
       Effect.logError("Cleanup pass failed.").pipe(
         Effect.annotateLogs({cleanup_failure: error._tag}),
+        Effect.andThen(observeBackgroundWork("cleanup", "failed")),
       )),
   );
-  const fiber = runtime.runFork(Effect.repeat(
-    pass,
-    Schedule.spaced(policy.intervalMilliseconds),
+  const fiber = runtime.runFork(announceBackgroundWork("cleanup").pipe(
+    Effect.andThen(Effect.repeat(pass, Schedule.spaced(policy.intervalMilliseconds))),
   ));
   return () => runtime.runPromise(Fiber.interrupt(fiber));
 }

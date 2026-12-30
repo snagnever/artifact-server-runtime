@@ -30,6 +30,7 @@ import {defaultCompletedRequestLogSampleRate} from
   "../observability/application-observability.js";
 import {runCliEffect} from "./run-cli-effect.js";
 import {localOwnerBrowserAccess} from "../core/browser-access.js";
+import {configureBackupCommands} from "./backup-commands.js";
 import {configureLifecycleCommands} from "./lifecycle-commands.js";
 import {configureWorkspaceCommands} from "./workspace-commands.js";
 import {configureCliAuthCommands} from "./cli-auth-commands.js";
@@ -95,6 +96,7 @@ configureOpenManagementCommand(program, defaultUserDataDirectory);
 configureDirectLocalStart(program);
 configureLifecycleCommands(program, {build: productBuild});
 configureWorkspaceCommands(program, productBuild.productVersion);
+configureBackupCommands(program, productBuild.productVersion);
 configureMcpOnboardingCommands(program, {
   defaultDataDirectory: defaultUserDataDirectory,
   productVersion: packageMetadata.version,

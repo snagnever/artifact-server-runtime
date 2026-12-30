@@ -34,6 +34,7 @@ import {
   otlpLayer,
   structuredLoggingLayer,
 } from "../observability/application-observability.js";
+import {processMetricsLayer} from "../observability/process-metrics.js";
 import {createApplicationLayer} from "../local/create-local-application-layer.js";
 import {PostgresArtifactLibraryRepository} from
   "../storage/postgres-artifact-library-repository.js";
@@ -284,11 +285,11 @@ export async function createInstallationRuntime(
         await Promise.all([connectedObjectStorage.close(), closeDatabase()]);
       }),
     ));
-    const telemetry = otlpLayer({
+    const telemetry = Layer.mergeAll(processMetricsLayer(), otlpLayer({
       deploymentMode: "external-storage",
       installationId: config.installationId,
       serviceVersion: config.serviceVersion ?? "0.0.0",
-    }).pipe(Layer.provideMerge(structuredLoggingLayer));
+    })).pipe(Layer.provideMerge(structuredLoggingLayer));
     const logAnnotations = Layer.succeed(
       References.CurrentLogAnnotations,
       config.logAnnotations ?? {},

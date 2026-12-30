@@ -30,7 +30,7 @@ export interface HttpRequestObservation {
 
 /** Resource identity shared by structured logs, metrics, and exported spans. */
 export interface ObservabilityResource {
-  readonly deploymentMode: "external-storage" | "local";
+  readonly deploymentMode: "backup" | "external-storage" | "local";
   readonly installationId: string;
   readonly serviceVersion: string;
 }
@@ -102,7 +102,9 @@ export function otlpLayer(
   const resourceConfiguration = {
     attributes: {
       "deployment.mode": resource.deploymentMode,
-      "service.instance.id": resource.installationId,
+      "installation.id": resource.installationId,
+      // Two processes of one installation must not write to the same series.
+      "service.instance.id": crypto.randomUUID(),
     },
     serviceName: "artifact-server",
     serviceVersion: resource.serviceVersion,
