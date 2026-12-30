@@ -1,6 +1,7 @@
 @import "../theme-tokens.css";
 @import "./app-themes.css";
 @import "./review-share.css";
+@import "./review-library.css";
 @import "./page-comment-card.css";
 @import "./review-delivery.css";
 @import "./review-files.css";
@@ -1029,10 +1030,6 @@ ul.as-project-list {
   overflow-wrap: anywhere;
 }
 
-.as-catalog-empty > button {
-  margin: 0 6px;
-}
-
 .as-catalog-pinned,
 .as-catalog-period > h2 {
   color: var(--as-muted);
@@ -1138,14 +1135,18 @@ ul.as-project-list {
   }
 }
 
+/* A long name shows its end, because names often differ only there. */
 .as-artifact-card strong {
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  display: -webkit-box;
   flex: 1;
   font-size: 0.9375rem;
   font-weight: 550;
+  line-height: 1.3;
   min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .as-artifact-card[data-selected="true"] strong {
@@ -1510,7 +1511,6 @@ ul.as-project-list {
   .as-artifact-card[data-large="true"] > strong {
     color: var(--as-text);
     font-size: 1.3125rem;
-    white-space: normal;
   }
 }
 
@@ -2293,7 +2293,6 @@ ul.as-project-list {
 :root[data-review-theme="dawn"] .as-agent-logo img[data-agent-theme="light"] {
   display: block;
 }
-
 
 :root[data-review-theme="dawn"] .as-catalog-filter-popover {
   box-shadow:

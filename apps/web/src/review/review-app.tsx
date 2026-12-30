@@ -53,6 +53,8 @@ import {scrollReader} from "@/review-frame/page-scroll";
 import {fragmentSchema} from "@/review-frame/protocol";
 import {CatalogBrowser, InlineState} from "./review-catalog.tsx";
 import {useArtifactCatalog} from "./use-artifact-catalog.ts";
+import {useFolderSteps} from "./use-folder-steps.ts";
+import {useOtherProjects} from "./use-other-projects.ts";
 import {ArtifactName} from "./artifact-name.tsx";
 import {AppMark, AppName} from "./app-mark.tsx";
 import {FocusBarMark, FocusControlsDock, FocusMenuMark} from "./focus-bar-mark.tsx";
@@ -598,7 +600,9 @@ function ArtifactReview({
   const catalog = useArtifactCatalog(
     projectId, details, inLibrary || (catalogOpen && !focusMode), session.principal,
   );
-  const {changeProject: changeCatalogProject, items: catalogItems} = catalog;
+  const {changeProject: changeCatalogProject, items: catalogItems, keepSearch, setFolderFilter} = catalog;
+  const otherProjects = useOtherProjects(projects, projectId, catalog);
+  const folderSteps = useFolderSteps(setFolderFilter);
   const comments = useReviewComments({
     onCreated: catalog.incrementCommentTotal,
     onCurrentVersion: (versionId) => void checkCurrentVersion(versionId),
@@ -947,9 +951,14 @@ function ArtifactReview({
     const restored = readReviewLocation();
     setNamedView({fragment: hash, pageKey: `${restored.artifactId} ${restored.path}`});
     if (restored.projectId !== null) {
-      if (restored.projectId !== projectId) changeCatalogProject();
+      // A result of another project returns to the search that found it.
+      if (restored.projectId !== projectId) {
+        if (otherProjects.wanted) keepSearch();
+        else changeCatalogProject();
+      }
       setProjectId(restored.projectId);
     }
+    if (restored.artifactId === null) folderSteps.follow(event);
     if (phoneScreen.matches) {
       setCatalogOpen(event.state === "review-catalog");
       setInspectorOpen(false);
@@ -1046,14 +1055,16 @@ function ArtifactReview({
    * phone, it fills the window. The panels stay around it when the person
    * chooses it in the catalog beside the page.
    */
-  const openArtifact = useCallback((artifactId: string, versionId?: string): void => {
+  const openArtifact = useCallback((
+    {currentVersionId: versionId, id: artifactId, projectId: nextProjectId}: ArtifactDetails["artifact"],
+  ): void => {
     openedForSelection.current = false;
     const fullScreen = inLibrary || phoneScreen.matches;
     const href = reviewHref({
       artifactId,
       mode: modeOverride,
       path: null,
-      projectId,
+      projectId: nextProjectId,
       versionId: null,
       view: fullScreen ? "focus" : null,
     });
@@ -1062,6 +1073,10 @@ function ArtifactReview({
     if (new URL(href, window.location.origin).href !== documentAddress()) {
       window.history.pushState(null, "", href);
     }
+    if (nextProjectId !== projectId) {
+      keepSearch();
+      setProjectId(nextProjectId);
+    }
     selectArtifact(artifactId, versionId);
     if (!fullScreen) return;
     if (phoneScreen.matches) setCatalogOpen(false);
@@ -1069,10 +1084,10 @@ function ArtifactReview({
     setFocusControlsCollapsed(false);
     setFocusMode(true);
     previewPanelRef.current?.focus({preventScroll: true});
-  }, [inLibrary, modeOverride, previewPanelRef, projectId, selectArtifact, setCatalogOpen]);
-  const selectProject = (nextProjectId: string): void => {
+  }, [inLibrary, keepSearch, modeOverride, previewPanelRef, projectId, selectArtifact, setCatalogOpen]);
+  const selectProject = (nextProjectId: string, leaveCatalog = changeCatalogProject): void => {
     if (nextProjectId !== projectId) {
-      changeCatalogProject();
+      leaveCatalog();
       setSelectedArtifactId(null);
       setSelectedVersionId(null);
       setSelectedPath(null);
@@ -1758,7 +1773,7 @@ function ArtifactReview({
         <ReviewProjectPicker
           canCreate={mayCreateProject(session.principal)}
           onCreate={onCreateProject}
-          onSelect={selectProject}
+          onSelect={(nextProjectId) => selectProject(nextProjectId)}
           projects={projects}
           selectedProjectId={projectId}
         />
@@ -1820,10 +1835,15 @@ function ArtifactReview({
     <ReviewLibraryScreen
       actions={headerActions}
       brand={brand}
+      canManage={canManageArtifacts}
       catalog={catalog}
       key={projectId}
       lastOpenedId={lastOpenedId.current}
+      onEnterProject={(nextProjectId) => selectProject(nextProjectId, keepSearch)}
       onOpen={openArtifact}
+      onOpenFolder={folderSteps.open}
+      others={otherProjects}
+      projectId={projectId}
       screenRef={libraryRef}
     />
   );
@@ -1880,11 +1900,14 @@ function ArtifactReview({
             catalog={catalog}
             details={details}
             layout="panel"
+            onEnterProject={(nextProjectId) => selectProject(nextProjectId, keepSearch)}
+            onOpenFolder={setFolderFilter}
             onReveal={() => {
               if (phoneScreen.matches) setCatalogOpen(false);
               previewPanelRef.current?.focus({preventScroll: true});
             }}
             onSelect={openArtifact}
+            others={otherProjects}
             selectedArtifactId={selectedArtifactId}
           />
         </ReviewSidePanel>

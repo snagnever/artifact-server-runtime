@@ -16,7 +16,8 @@ export function useProjectFolders(projectId: string) {
     try {
       const folders = await api.folders(projectId);
       if (request !== generation.current) return;
-      setItems(folders);
+      // The same folders keep their identity, so nothing that depends on them loads again.
+      setItems((current) => JSON.stringify(current) === JSON.stringify(folders) ? current : folders);
       setError(null);
     } catch (caught) {
       if (request !== generation.current) return;
