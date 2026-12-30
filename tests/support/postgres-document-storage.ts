@@ -10,6 +10,7 @@ import {PostgresDatabase} from "../../src/storage/postgres-database.js";
 import {PostgresPagePresenceRepository} from "../../src/storage/postgres-page-presence-repository.js";
 import {PostgresUploadedFileRepository} from "../../src/storage/postgres-uploaded-file-repository.js";
 import {PostgresIdentityRepository} from "../../src/storage/postgres-identity-repository.js";
+import {serverDatabaseUrl} from "./postgres-service-role.js";
 import {
   documentInstallationId,
   type DocumentStorage,
@@ -43,12 +44,13 @@ export function attachPostgresDocumentStorage(databaseUrl: string): DocumentStor
   return {
     close: async () => undefined,
     connect: async () => {
-      const database = await PostgresDatabase.open({
+      const pool = await PostgresDatabase.open({
         maxConnections: 10,
-        url: Redacted.make(databaseUrl),
+        url: Redacted.make(await serverDatabaseUrl(databaseUrl)),
       }, "validate");
+      const database = await pool.forInstallation(documentInstallationId);
       return {
-        close: () => database.close(),
+        close: () => pool.close(),
         documents: new PostgresArtifactDataRepository(
           database,
           documentInstallationId,

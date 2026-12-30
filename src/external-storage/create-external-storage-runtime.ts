@@ -172,7 +172,7 @@ export async function createExternalStorageRuntime(
  */
 export async function createInstallationRuntime(
   config: InstallationRuntimeConfig,
-  {close: closeDatabase, database}: {
+  {close: closeDatabase, database: pool}: {
     readonly close: () => Promise<void>;
     readonly database: PostgresDatabase;
   },
@@ -193,6 +193,7 @@ export async function createInstallationRuntime(
       config.installationId,
     );
     objectStorage = connectedObjectStorage;
+    const database = await pool.forInstallation(config.installationId);
     await Promise.all([
       database.health(),
       connectedObjectStorage.readiness(AbortSignal.timeout(3_000)),

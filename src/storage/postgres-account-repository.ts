@@ -5,8 +5,9 @@ import {z} from "zod";
 import type {Account} from "../core/account.js";
 import {type MembershipRole, membershipRoles} from "../core/identity.js";
 import type {LoginAttempt, LoginSession} from "../core/installation-identity.js";
-import {type Workspace, workspaceStatuses} from "../core/workspace.js";
+import type {Workspace} from "../core/workspace.js";
 import type {PostgresDatabase} from "./postgres-database.js";
+import {enterInstallation, serviceFunctions} from "./postgres-row-security.js";
 
 const accountRowSchema = z.object({
   createdAt: z.string(),
@@ -200,7 +201,7 @@ export class PostgresAccountRepository {
           WHERE token_digest = ${tokenDigest} FOR UPDATE`;
         const rows = yield* sql.unsafe<object>(
           `SELECT installation_id AS "installationId", token_digest AS "tokenDigest"
-           FROM application_sessions WHERE account_session_digest = $1`,
+           FROM ${serviceFunctions.accountSessionWorkspaces}($1)`,
           [tokenDigest],
         );
         yield* sql`DELETE FROM account_sessions WHERE token_digest = ${tokenDigest}`;
@@ -216,16 +217,19 @@ export class PostgresAccountRepository {
   ): Promise<AccountLoginSession | null> {
     return this.#database.run(Effect.gen(function*() {
       const sql = yield* SqlClient;
-      return firstLogin(yield* sql.unsafe<object>(
-        `SELECT ${accountColumns}, ${loginSessionColumns}
-         FROM application_sessions AS entered
-         JOIN account_sessions AS session
-           ON session.token_digest = entered.account_session_digest
-         JOIN accounts AS account ON account.id = session.account_id
-         WHERE entered.installation_id = $1 AND entered.token_digest = $2
-           AND session.expires_at > $3`,
-        [session.installationId, session.tokenDigest, now.toISOString()],
-      ));
+      return yield* sql.withTransaction(Effect.gen(function*() {
+        yield* enterInstallation(session.installationId);
+        return firstLogin(yield* sql.unsafe<object>(
+          `SELECT ${accountColumns}, ${loginSessionColumns}
+           FROM application_sessions AS entered
+           JOIN account_sessions AS session
+             ON session.token_digest = entered.account_session_digest
+           JOIN accounts AS account ON account.id = session.account_id
+           WHERE entered.installation_id = $1 AND entered.token_digest = $2
+             AND session.expires_at > $3`,
+          [session.installationId, session.tokenDigest, now.toISOString()],
+        ));
+      }));
     }));
   }
 
@@ -237,22 +241,9 @@ export class PostgresAccountRepository {
     return this.#database.run(Effect.gen(function*() {
       const sql = yield* SqlClient;
       const rows = yield* sql.unsafe<object>(
-        `SELECT workspace.installation_id AS "installationId", workspace.name,
-           workspace.title, member.role
-         FROM installation_members AS member
-         JOIN workspaces AS workspace
-           ON workspace.installation_id = member.installation_id
-         WHERE member.email = $1 AND member.status = 'active' AND workspace.status = $2
-         UNION ALL
-         SELECT workspace.installation_id, workspace.name, workspace.title, '${membershipRoles.owner}'
-         FROM workspaces AS workspace
-         WHERE workspace.owner_email = $1 AND workspace.status = $2
-           AND NOT EXISTS (
-             SELECT 1 FROM installation_members AS member
-             WHERE member.installation_id = workspace.installation_id
-           )
-         ORDER BY title, name`,
-        [account.email, workspaceStatuses.active],
+        `SELECT installation_id AS "installationId", name, title, role
+         FROM ${serviceFunctions.memberships}($1) ORDER BY title, name`,
+        [account.email],
       );
       return z.array(membershipRowSchema).parse(rows);
     }));

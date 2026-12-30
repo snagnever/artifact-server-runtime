@@ -42,7 +42,8 @@ docker run --detach \
   --network-alias postgres \
   --publish 127.0.0.1::5432 \
   --volume "${postgres_volume}:/var/lib/postgresql/data" \
-  "${postgres_image}" >/dev/null
+  "${postgres_image}" \
+  postgres -c max_connections=300 >/dev/null
 
 docker run --detach \
   --name "${minio_container}" \

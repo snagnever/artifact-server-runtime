@@ -19,6 +19,7 @@ import {definePagePublicationContract} from "../support/page-publication-contrac
 import {definePageQuestionContract} from "../support/page-question-contract.js";
 import {defineUploadedFileContract} from "../support/uploaded-file-contract.js";
 import {createPostgresDocumentStorage} from "../support/postgres-document-storage.js";
+import {serverDatabaseUrl} from "../support/postgres-service-role.js";
 
 const writerProcess = path.resolve(
   import.meta.dirname,
@@ -199,6 +200,8 @@ test("RTM-003: a Postgres database from before the document tables keeps its dec
       url: Redacted.make(storage.databaseUrl),
     }, "apply");
     await migrated.close();
+    // A limited role gets the new tables after each migration.
+    await serverDatabaseUrl(storage.databaseUrl);
     expect(await fixture.set(reader, "board", "first", {})).toMatchObject({revision: 1});
     expect(await fixture.delete(owner, "board", "first")).toEqual({existed: true});
     expect(await fixture.usage(owner)).toMatchObject({documentBytes: 0, documentCount: 0});
@@ -246,6 +249,8 @@ test("RTM-004: a visitor of a Postgres database from before the consent columns 
       url: Redacted.make(storage.databaseUrl),
     }, "apply");
     await migrated.close();
+    // A limited role gets the new tables after each migration.
+    await serverDatabaseUrl(storage.databaseUrl);
     expect(await fixture.consent(owner)).toBe("required");
     expect(await fixture.answer(owner, true)).toMatchObject({consent: "granted"});
     expect(await fixture.set(owner, "board", "second", {})).toMatchObject({revision: 2});
@@ -288,6 +293,8 @@ test("RTM-005: a document of a Postgres database from before the last write key 
       url: Redacted.make(storage.databaseUrl),
     }, "apply");
     await migrated.close();
+    // A limited role gets the new tables after each migration.
+    await serverDatabaseUrl(storage.databaseUrl);
     expect(await fixture.get(owner, "board", "first")).toEqual(before);
     // The answer from before the email question stays valid.
     expect(await fixture.consent(owner)).toBe("granted");

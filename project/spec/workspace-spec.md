@@ -1,6 +1,6 @@
 # Workspaces, roles, and closed projects
 
-**Status:** The roles (ROL-001 and ROL-002) and the closed projects (PRJ-005 through PRJ-010) are implemented. Many workspaces in one process (WSP-001, WSP-002, WSP-003, and WSP-008) the accounts with the sign-up (WSP-005), and the change of workspace (WSP-006) are implemented. The other parts of the hosted service (WSP-004 and WSP-007) are specified, not implemented. The [conformance ledger](./conformance.yml) has the status of each requirement.
+**Status:** The roles (ROL-001 and ROL-002) and the closed projects (PRJ-005 through PRJ-010) are implemented. Many workspaces in one process (WSP-001, WSP-002, WSP-003, and WSP-008), the second barrier in the database (WSP-004), the accounts with the sign-up (WSP-005), and the change of workspace (WSP-006) are implemented. The invitations (WSP-007) are specified, not implemented. The [conformance ledger](./conformance.yml) has the status of each requirement.
 **Owner:** Authorization and projects
 **Companion documents:** [Decision 0062](./decisions/0062-workspaces-roles-and-closed-projects.md), [Decision 0035](./decisions/0035-artifact-owner-and-restricted-access.md), [Administration spec](./single-application-administration-spec.md), [Conformance ledger](./conformance.yml)
 
@@ -156,6 +156,12 @@ This part is only for the hosted service, on Postgres. Without its configuration
 - Each table with `installation_id` has row-level security. The policy compares the column with a value that the server sets for each transaction.
 - A query without this value returns no row and changes no row.
 - The database role of the server does not own the tables and cannot bypass the policies. Migrations use another role.
+- The service does not start with a role that Postgres does not limit, with a table that has no policy, or without the rights on a table.
+- The value ends with its transaction, so the next user of the connection does not get it.
+- The service needs a few reads before it knows the workspace, such as the workspace of a content token and the workspaces of an account. Each one is a function of the database that gives only this result. The role of the server can run the functions but not change them.
+- The tables `workspaces` and `workspace_entry_codes` belong to the service. Without a value, the service reads and changes them. With a value, a transaction uses only the row of its workspace.
+- The tables of the accounts have no `installation_id`, so this barrier does not apply to them.
+- The owner of the tables has no limit. A standalone installation can use one role for its migrations and its server.
 - The filters of the repositories stay. The policy does not replace them.
 
 ## Accounts

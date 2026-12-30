@@ -193,7 +193,9 @@ export async function checkExternalStorageIntegrity(
     });
   }
   try {
-    const catalog = await database.health().then(() => database.run(
+    const catalog = await database.health().then(async () => (
+      await database.forInstallation(configuration.installationId)
+    ).run(
       readExternalCatalog(configuration.installationId),
     )).catch(() => {
       throw new IntegrityCheckError({
