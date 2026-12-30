@@ -19,6 +19,7 @@ import {startLocalServer} from "../local/start-local-server.js";
 import {
   parseDefaultAppearance,
   parseDocumentLimits,
+  parseLimits,
   parseLinkRoots,
   parseLinkedFilesMode,
   refuseWorkspaceService,
@@ -143,6 +144,9 @@ function configureDirectLocalStart(programToConfigure: Command): void {
       const documentLimits = await runCliEffect(
         parseDocumentLimits(process.env),
       );
+      const limits = await runCliEffect(
+        parseLimits(process.env, {workspaces: false}),
+      );
       const defaultAppearance = await runCliEffect(
         parseDefaultAppearance(process.env),
       );
@@ -159,6 +163,7 @@ function configureDirectLocalStart(programToConfigure: Command): void {
         dataDirectory,
         defaultAppearance,
         documentLimits,
+        limits,
         gitHistory,
         linkedFiles,
         linkRoots,

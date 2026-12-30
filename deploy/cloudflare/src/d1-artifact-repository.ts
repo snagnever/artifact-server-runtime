@@ -181,6 +181,8 @@ import {
 } from "../../../src/storage/public-link-block-statements.js";
 import {createDeletedDataRepository} from
   "../../../src/storage/deleted-data-statements.js";
+import {createStorageUsageRepository} from
+  "../../../src/storage/storage-usage-statements.js";
 import {createCommentMentionRepository} from
   "../../../src/storage/comment-mention-statements.js";
 import {newArtifactStatements} from
@@ -1693,6 +1695,7 @@ export function createD1ArtifactRepository(
     commentWatches: createSqliteCommentWatchRepository(batch),
     projectAccess: createProjectAccessRepository(batch, installationId),
     deletedData: createDeletedDataRepository(batch, installationId),
+    storageUsage: createStorageUsageRepository(batch, installationId),
     publicLinkBlocks: createPublicLinkBlockRepository(batch, installationId),
     close: () => undefined,
 

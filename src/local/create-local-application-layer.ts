@@ -59,6 +59,9 @@ import {createPageQuestionLayer} from "./create-page-question-layer.js";
 import {createArtifactTemplateLayer} from "./create-artifact-template-layer.js";
 import {createAppearanceLayer} from "./create-appearance-layer.js";
 import {createDesignSystemLayer} from "./create-design-system-layer.js";
+import type {StorageQuota} from "../core/service-limits.js";
+import {makeStorageSpace} from "../application/storage-space.js";
+import type {CredentialAccepted} from "../application/authentication.js";
 import {createGeneratorLayer} from "./create-generator-layer.js";
 import {createArtifactStatisticsLayer} from "./create-artifact-statistics-layer.js";
 import {createPageReportLayer} from "./create-page-report-layer.js";
@@ -224,6 +227,8 @@ export interface ApplicationAdapters {
    * so omitting the slot is a compile error rather than a runtime failure.
    */
   readonly dispatches: AgentDispatchRepository;
+  /** Learns which person a credential belongs to, after each valid check. */
+  readonly credentialAccepted?: CredentialAccepted | undefined;
   /** Limits for the documents of each artifact; absent keeps the defaults. */
   readonly documentLimits?: DocumentLimits;
   /** Persistence for the documents of artifacts. */
@@ -263,6 +268,8 @@ export interface ApplicationAdapters {
   /** Absolute lifetime of a browser application session. */
   readonly sessionLifetimeMilliseconds?: number | undefined;
   readonly staging: StagingStore;
+  /** What the stored files of the installation can use; absent is no quota. */
+  readonly storageQuota?: StorageQuota | null;
   readonly stagingCleanupPolicy?: {
     readonly concurrency: number;
     readonly deletedDataRetentionDays: number | null;
@@ -339,7 +346,15 @@ export function createApplicationLayer(
     try: () => readBlobRange(adapters.blobs, entry, range),
     catch: (cause) => new BlobStorageFailure({cause, operation: "open"}),
   });
+  const storage = makeStorageSpace(
+    adapters.storageQuota ?? null,
+    Effect.tryPromise({
+      try: () => adapters.repository.storageUsage.readStorageUsage(),
+      catch: (cause) => repositoryFailure("readStorageUsage", cause),
+    }),
+  );
   const publishDependencies: PublishArtifactDependencies = {
+    storage,
     blobs: {
       put: (write) =>
         storeBlob(adapters.blobs, adapters.repository.deletedData, write),
@@ -446,6 +461,7 @@ export function createApplicationLayer(
     },
   };
   const stagedDependencies: StagedUploadDependencies = {
+    storage,
     clock,
     ids: adapters.ids,
     secrets: {
@@ -1222,12 +1238,27 @@ export function createApplicationLayer(
           scopes: ["mcp"],
         };
       });
+      const authenticateApiBearer = authenticateBearerWith(
+        adapters.externalApiBearerVerifier,
+      );
+      /** Report each accepted credential, so its person has their own limit. */
+      const accepted = <Result extends {readonly principal: Principal}, Failure>(
+        credential: Redacted.Redacted,
+        check: Effect.Effect<Result, Failure>,
+      ) =>
+        Effect.tap(check, ({principal}) => Effect.sync(() =>
+          adapters.credentialAccepted?.(Redacted.value(credential), principal.id)
+        ));
       return Effect.succeed(AuthenticationService.of({
-        authenticateApiBearer: authenticateBearerWith(
-          adapters.externalApiBearerVerifier,
-        ),
-        authenticateApplicationSession: installationAccess.authenticateSession,
-        authenticateMcpBearer,
+        authenticateApiBearer: (credential) =>
+          accepted(
+            credential,
+            Effect.map(authenticateApiBearer(credential), (principal) => ({principal})),
+          ).pipe(Effect.map(({principal}) => principal)),
+        authenticateApplicationSession: (credential) =>
+          accepted(credential, installationAccess.authenticateSession(credential)),
+        authenticateMcpBearer: (credential) =>
+          accepted(credential, authenticateMcpBearer(credential)),
       }));
     }),
   ).pipe(Layer.provideMerge(identityLayer));
@@ -1355,6 +1386,7 @@ export function createApplicationLayer(
       ids: adapters.ids,
       limits: documentLimits,
       secrets: stagedDependencies.secrets,
+      storage,
     },
     identityRepository: adapters.identityRepository,
     installationId: adapters.installationId,
@@ -1506,6 +1538,7 @@ export function createApplicationLayer(
     },
     clock: adapters.clock,
     generators: adapters.library,
+    space: storage,
     staging: stagedDependencies.staging,
     uploads: stagedDependencies.uploads,
   }).pipe(Layer.provideMerge(Layer.mergeAll(policyLayer, projectLayer)));

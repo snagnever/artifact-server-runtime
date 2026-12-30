@@ -7,6 +7,7 @@ import {
   type ArtifactRepositoryFailure,
   type AuthorizationDenied,
   type BlobStorageFailure,
+  type DataQuotaExceeded,
   FileNotFound,
   FileRefused,
   FileTooLarge,
@@ -58,6 +59,7 @@ import {
   ProjectManagementService,
 } from "./project-management.js";
 import type {StagedUploadRepositoryPort} from "./staged-upload.js";
+import type {StorageSpace} from "./storage-space.js";
 import {makeVersionBases} from "./version-base.js";
 
 /** The most problems that one refusal names. */
@@ -146,6 +148,7 @@ export interface GeneratorDependencies {
       file: StagedUpload["files"][number],
     ) => Effect.Effect<Uint8Array, StagingStorageFailure>;
   };
+  readonly space: Pick<StorageSpace, "requireSpace">;
   readonly storage: GeneratorStorage;
   readonly uploads: Pick<StagedUploadRepositoryPort, "findStagedUpload">;
 }
@@ -156,6 +159,7 @@ export type GeneratorFailure =
   | ArtifactRepositoryFailure
   | AuthorizationDenied
   | BlobStorageFailure
+  | DataQuotaExceeded
   | FileNotFound
   | FileRefused
   | FileTooLarge
@@ -235,7 +239,7 @@ export class GeneratorService extends Context.Service<
 }
 
 function makeGeneratorService(
-  {blobs, clock, staging, storage, uploads}: GeneratorDependencies,
+  {blobs, clock, space, staging, storage, uploads}: GeneratorDependencies,
   authorization: AuthorizationOperations,
   projects: ProjectManagementService["Service"],
   visibility: ArtifactVisibilityService["Service"],
@@ -414,6 +418,10 @@ function makeGeneratorService(
         ],
       };
       const {version} = base.saved;
+      yield* space.requireSpace({
+        bytes: checked.files.reduce((total, {size}) => total + size, 0),
+        files: 0,
+      });
       const saved = yield* retryAfterBlobRemoval(Effect.forEach(
         checked.files,
         ({bytes, sha256, size}) => blobs.put({body: byteStream(bytes), sha256, size}),

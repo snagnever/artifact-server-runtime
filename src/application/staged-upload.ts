@@ -4,6 +4,7 @@ import {
   type ArtifactRepositoryFailure,
   AuthenticationRequired,
   type AuthorizationDenied,
+  type DataQuotaExceeded,
   StagingStorageFailure,
   type InvalidFileInput,
   type InvalidRuntimeDeclaration,
@@ -53,6 +54,7 @@ import {
   ProjectManagementService,
 } from "./project-management.js";
 import {ArtifactVisibilityService} from "./artifact-visibility.js";
+import type {StorageSpace} from "./storage-space.js";
 import {
   makeVersionBases,
   type PreparedVersion,
@@ -196,6 +198,7 @@ export interface StagedUploadDependencies {
   readonly ids: IdGenerator;
   readonly secrets: UploadGrantSecretProvider;
   readonly staging: StagingStoragePort;
+  readonly storage: StorageSpace;
   readonly uploads: StagedUploadRepositoryPort;
 }
 
@@ -212,6 +215,7 @@ export type StagedUploadFailure =
   | UploadIncomplete
   | UploadedFileMismatch
   | ArtifactRepositoryFailure
+  | DataQuotaExceeded
   | StagingStorageFailure
   | PublishArtifactFailure
   | ProjectManagementFailure
@@ -309,12 +313,17 @@ function makeStagedUploadService(
         files: command.files,
         routingMode: command.routingMode ?? "static",
       });
+      yield* dependencies.storage.requireSpace({
+        bytes: 0,
+        files: manifest.entries.length,
+      });
       const created = yield* dependencies.clock.now;
-      return yield* dependencies.uploads.createStagedUpload({
+      const expiresAt = DateTime.formatIso(
+        DateTime.addDuration(created, uploadLifetimeMilliseconds),
+      );
+      const upload = yield* dependencies.uploads.createStagedUpload({
         createdAt: DateTime.formatIso(created),
-        expiresAt: DateTime.formatIso(
-          DateTime.addDuration(created, uploadLifetimeMilliseconds),
-        ),
+        expiresAt,
         files: manifest.entries.map((entry) => ({
           entry,
           storageToken: dependencies.ids.stagedFileToken(),
@@ -325,6 +334,14 @@ function makeStagedUploadService(
         principalId: command.principal.id,
         projectId: project.id,
       });
+      // The plan is the reservation, and nobody knows its ID before the check.
+      yield* dependencies.storage.requireReservedSpace().pipe(
+        Effect.onError(() =>
+          dependencies.uploads.removeExpiredStagedUpload(upload.id, expiresAt)
+            .pipe(Effect.ignore)
+        ),
+      );
+      return upload;
     },
   );
 

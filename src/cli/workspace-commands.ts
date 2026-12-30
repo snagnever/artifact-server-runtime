@@ -192,6 +192,7 @@ async function startWorkspaces(
     databaseAuthentication: parsed.databaseAuthentication,
     databaseUrl: parsed.databaseUrl,
     documentLimits: parsed.documentLimits,
+    limits: parsed.limits,
     objectStorage: parsed.objectStorage,
     origin: parsed.workspacesOrigin,
     postgresMaxConnections: parsed.postgresMaxConnections,
@@ -201,7 +202,7 @@ async function startWorkspaces(
     signUp: parsed.signUp,
     stagingCleanupPolicy: parsed.stagingCleanupPolicy,
   });
-  const server = await serveHttp(parsed, {
+  const server = await serveHttp({...parsed, proxyCount: parsed.limits.proxyCount}, {
     close: () => service.close(),
     fetch: service.fetch,
     lifecycle,
