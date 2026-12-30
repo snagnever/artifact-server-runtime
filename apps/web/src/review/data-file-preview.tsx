@@ -111,7 +111,7 @@ export function DataFilePreview({
   const notes = [
     ...(complete ? [] : [t("This is only the first {size} of the file. Download it to read all of it.", {size: formatBytes(shownBytes)})]),
     ...(file.encoding === "Windows-1252"
-      ? [t("This file is not UTF-8. Review reads it as Windows-1252, so some characters can be wrong.")]
+      ? [t("This file is not UTF-8. Artifact Lib reads it as Windows-1252, so some characters can be wrong.")]
       : []),
   ];
   if (table === null) {

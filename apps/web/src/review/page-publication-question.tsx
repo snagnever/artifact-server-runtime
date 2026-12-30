@@ -74,7 +74,7 @@ function Change({change}: {readonly change: FileChange}) {
           <strong>{t(changeNames[kind])}: <bdi>{visibleText(path)}</bdi></strong>
           <span>
             {unreadable
-              ? t("Review cannot show the text of the saved file.")
+              ? t("Artifact Lib cannot show the text of the saved file.")
               : [
                 plural(count("added"), "{count} line added", "{count} lines added"),
                 plural(count("removed"), "{count} line removed", "{count} lines removed"),

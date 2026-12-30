@@ -16,6 +16,7 @@ import {MoveNotice, SelectionBar} from "./library-selection.tsx";
 import {type ListPicture, ListPictureChoice, useListPicture} from "./list-picture-choice.tsx";
 import {ownsArtifact} from "./artifact-ownership.ts";
 import {OtherProjectResults, SearchEverywhere} from "./other-project-results.tsx";
+import {projectName} from "./project-name.ts";
 import {AccessIcon} from "./review-icons.tsx";
 import {CatalogLibraryFilters} from "./review-library.tsx";
 import type {ArtifactCatalog} from "./use-artifact-catalog.ts";
@@ -96,7 +97,7 @@ export function CatalogBrowser({
     && catalog.tagFilters.length === 0 && !catalog.pinnedOnly;
   const noResults = others.current === null || !others.available
     ? t("No results for “{query}”.", {query: query.trim()})
-    : t("No results for “{query}” in the project {project}.", {project: others.current.name, query: query.trim()});
+    : t("No results for “{query}” in the project {project}.", {project: projectName(others.current), query: query.trim()});
   const row = (
     {artifact, commentCount, description, folderId, icon, pinned}: ArtifactPage["artifacts"][number],
     dated: boolean,

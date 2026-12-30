@@ -36,16 +36,17 @@ That is a security boundary, not a second application.
 | Route | Purpose | Who can use it |
 | --- | --- | --- |
 | `/review` | Browse, inspect, review, and share artifacts. | Admitted humans and authorized service principals. |
+| `/review/settings` | **Overview**: the account in use, and each section that the person can use, with its use in one sentence. | Admitted users. |
 | `/review/settings/projects` | List active and archived projects; create a project. | Admitted humans and principals with `project:manage`. |
 | `/review/settings/projects/:projectId` | Rename a project, change who can enter it, and archive or unarchive it. Manage its optional Git history. | Each person who enters the project. The server says which controls the person has. |
 | `/review/settings/mcp` | **Connect your AI**: show the steps for one AI app. **Advanced** has the exact MCP address, the diagnostic commands, and the agent skill. | Admitted users. |
 | `/review/settings/webmcp` | Change the WebMCP preference of this browser. | Admitted users. |
 | `/review/settings/help` | Show the keyboard shortcuts, turn single-key shortcuts on and off, and link to the guides and the source code. | Admitted users. |
-| `/review/settings/members` | List, admit, and deactivate installation members. | Installation administrators. |
+| `/review/settings/members` | List, admit, and deactivate installation members. A member sees only the owners and admins, whom they can ask. | Installation administrators; each other person with a login for the owners and admins. |
 | `/review/settings/api-keys` | Issue, rotate, and revoke scoped API keys; a member lists and rotates only the keys issued to them. | Installation administrators; members signed in through the browser for their own keys. |
 | `/review/settings/public-links` | Inventory active public links and make selected links account-required. | Installation administrators. |
 
-`/review/settings` shows **Connect your AI**. Unknown settings
+`/review/settings` shows **Overview**. Unknown settings
 routes show the application's normal not-found state and do not fall back to
 Review or another settings page.
 
@@ -70,14 +71,15 @@ sees the list there without the project settings.
 A compact settings entry in the Review header opens the settings shell. It
 does not add a permanent sidebar to Review. Installation-administration links
 are shown only to an installation administrator, except that a member signed in
-through the browser also sees **API keys** for their own keys. The MCP
+through the browser also sees **API keys** for their own keys and **People** with
+the owners and admins. The MCP
 connection page is available to every admitted user. Hidden navigation is not
 an authorization boundary.
 
 Settings uses a simple page shell with:
 
 - the Artifact Lib mark;
-- a **Back to Review** action that preserves the last valid Review URL during
+- a **Back to artifacts** action that preserves the last valid Review URL during
   the current browser session;
 - a compact settings section navigation;
 - one page title and one primary action at most.
@@ -146,8 +148,8 @@ Review uses words that a person knows without a guide to Artifact Server:
 
 ### Connection and help
 
-**Settings** has this order: **Connect your AI**, **People**, **Shared links**,
-**Statistics**, **Projects**, and **Help**. A group with the name **Advanced** has **API keys** and
+**Settings** has this order: **Overview**, **Connect your AI**, **People**,
+**Shared links**, **Appearance**, **Statistics**, **Projects**, and **Help**. A group with the name **Advanced** has **API keys** and
 **WebMCP**. A person sees only the sections that the person can use.
 
 **Connect your AI** asks which app the person uses: Claude Desktop, Claude Code,
@@ -166,6 +168,52 @@ original project; **Help** has the links to this project and to the original one
 connected AI, a link below the comments opens **Connect your AI**.
 
 [Decision 0050](decisions/0050-connect-your-ai-by-app.md) records the reasons.
+
+### The account and the person without access
+
+In an installation for a team, the header has a button with the initials of the
+person. It opens the name, the email, the role, and **Sign out**. **Overview** in
+**Settings** shows the same account. A local server without accounts has neither.
+In the [workspace service](./workspace-spec.md), both also show the workspace and a
+link to all workspaces. The header shows the name of the workspace also to a person
+with one workspace. With two or more, the name opens the menu of workspaces.
+
+Each member finds the owners and admins in **Settings**, **People**, with their names
+and emails, because only they add people. Owners come first, then admins, the oldest
+member first. The complete list of people stays with the administrators.
+
+A person without a session sees one of four screens, each with **Sign in**:
+
+| Situation | Title |
+| --- | --- |
+| The person opened a link of an artifact | **This page is only for invited people** |
+| The person signed out in this tab | **You signed out** |
+| The server ended the session that this tab used | **Your session ended** |
+| Each other visit | **Sign in to continue** |
+
+The screen of a link tells the person to ask who sent the link, and shows the address
+of the server. It is the same for each link, so it does not tell if the page exists.
+
+| Method | Route | Access |
+| --- | --- | --- |
+| `GET` | `/api/v1/membership` | A person with a login, for their own name, email, and role |
+| `GET` | `/api/v1/administrators` | A person with a login; active owners and admins only |
+
+A key gets `403` from both.
+
+### Names in the interface
+
+- **Artifact Lib** is the only name of the product in the interface. "Review" and
+  "Settings" name the two modes in this specification and in the code. Texts for an
+  agent keep `artifact-server`, because the MCP server has that name.
+- The first project has the name **Default**, or **General** in the workspace service.
+  The interface translates this name until a person renames the project. The APIs and
+  the tools of an agent give the stored name.
+- The pages that the server makes, such as the sign-in of the account host and an
+  invitation, have the logo of Artifact Lib.
+
+[Decision 0075](decisions/0075-account-people-and-first-page-of-settings.md) records the
+reasons.
 
 ### Open source licenses
 
@@ -515,7 +563,7 @@ an invitation email.
 
 An administrator can:
 
-- list active and inactive members;
+- list active and inactive members, and see who has not signed in yet;
 - admit a person by display name, verified-provider email, and role;
 - deactivate an active member after confirmation.
 

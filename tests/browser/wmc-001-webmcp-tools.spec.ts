@@ -259,7 +259,7 @@ test.describe("WMC-001 WebMCP review tools", () => {
         await expect(toggle).not.toBeChecked();
         await expect(page.getByText(/Tools are off for this browser profile/u)).toBeVisible();
         await toggle.check();
-        await expect(page.getByText(/Tools are enabled when you open Review/u)).toBeVisible();
+        await expect(page.getByText(/Tools are enabled when you open/u)).toBeVisible();
         await page.goto(reviewUrl);
         await expect(page.getByRole("tab", {name: "Comments"})).toBeVisible();
         await expect.poll(() => registeredToolNames(page)).toEqual([...expectedToolNames]);

@@ -2,6 +2,7 @@ import type {ReactNode} from "react";
 
 import type {ArtifactPage} from "@/api/client";
 import {plural, t} from "@/language/language";
+import {projectName} from "./project-name.ts";
 import type {ArtifactCatalog} from "./use-artifact-catalog.ts";
 import type {OtherProjects} from "./use-other-projects.ts";
 
@@ -38,16 +39,16 @@ export function OtherProjectResults({onEnter, others, row}: {
   return (
     <>
       {results.map(({items, more, project}) => (
-        <section aria-label={project.name} className="as-catalog-period" key={project.id}>
+        <section aria-label={projectName(project)} className="as-catalog-period" key={project.id}>
           <h2>
             {project.archivedAt === null
-              ? t("In the project {project}", {project: project.name})
-              : t("In the archived project {project}", {project: project.name})}
+              ? t("In the project {project}", {project: projectName(project)})
+              : t("In the archived project {project}", {project: projectName(project)})}
           </h2>
           {items.map((item) => row(item))}
           {more ? (
             <button className="as-catalog__more" onClick={() => onEnter(project.id)} type="button">
-              {t("Show all results of {project}", {project: project.name})}
+              {t("Show all results of {project}", {project: projectName(project)})}
             </button>
           ) : null}
         </section>

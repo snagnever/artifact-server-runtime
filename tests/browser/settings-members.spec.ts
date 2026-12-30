@@ -83,7 +83,7 @@ test("ADM-003-B ADM-003-F: admitted identities stay distinct, searchable and edi
     await expect(dialog).toContainText(address);
     await expect(dialog).toContainText("all projects");
     await page.keyboard.press("Escape");
-    await expect(row.getByText("active", {exact: true})).toBeVisible();
+    await expect(row.getByText("Has not signed in yet", {exact: true})).toBeVisible();
     await row.getByRole("button", {name: "Deactivate"}).tap();
     await dialog.getByRole("button", {name: "Deactivate member"}).tap();
     await expect(row.getByText("inactive", {exact: true})).toBeVisible();
@@ -94,7 +94,7 @@ test("ADM-003-B ADM-003-F: admitted identities stay distinct, searchable and edi
     await row.getByRole("button", {name: "Activate", exact: true}).tap();
     await dialog.getByRole("button", {name: "Activate member"}).tap();
     await expect(memberRole).toHaveValue("administrator");
-    await expect(row.getByText("active", {exact: true})).toBeVisible();
+    await expect(row.getByText("Has not signed in yet", {exact: true})).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   } finally {
     await stopBrowserFixture(fixture);

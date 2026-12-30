@@ -179,6 +179,7 @@ import {
   projectAccessModeSchema,
   registerProjectAccessRoutes,
 } from "./project-access-routes.js";
+import {registerMembershipRoutes} from "./membership-routes.js";
 import {registerGeneratorRoutes} from "./generator-routes.js";
 import {
   type PageCapabilityRouteContext,
@@ -2876,6 +2877,7 @@ export function createHttpApp(
   registerArtifactApplicationRoutes(app, routeContext);
   registerArtifactLibraryRoutes(app, routeContext);
   registerProjectAccessRoutes(app, routeContext);
+  registerMembershipRoutes(app, routeContext);
   registerCommentMentionRoutes(app, routeContext);
   registerArtifactStatisticsRoutes(app, routeContext);
   registerAppearanceChangeRoutes(app, defaultAppearance, routeContext);

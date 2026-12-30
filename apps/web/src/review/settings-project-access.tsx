@@ -46,7 +46,7 @@ export function ProjectAccessSection({deletesGitCopies, onChanged, project, summ
         <h2 className="font-heading text-lg font-semibold" id="project-access-heading">{t("Who can enter")}</h2>
         <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
           {closed
-            ? t("This project is closed. Only the people in this list can enter. Admins and owners also enter.")
+            ? t("This project is closed. Only the people in this list, admins, and owners can enter. Other people do not see its name.")
             : t("This project is open. Each member can enter.")}
           {summary.mayClose ? null : ` ${t("The default project is always open.")}`}
         </p>
