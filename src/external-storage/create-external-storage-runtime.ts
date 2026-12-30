@@ -5,7 +5,9 @@ import type {
   BearerCredentialVerifier,
   ExternalMcpBearerVerifier,
 } from "../application/authentication.js";
+import {InstallationAccessService} from "../application/installation-access.js";
 import type {InteractiveIdentityProvider} from "../application/interactive-login.js";
+import type {WorkspaceAccess} from "../application/workspace-access.js";
 import type {Clock} from "../core/ports.js";
 import {defaultDocumentLimits, type DocumentLimits} from
   "../core/artifact-data.js";
@@ -129,6 +131,8 @@ export interface InstallationRuntimeConfig {
   readonly serviceVersion?: string;
   readonly sessionLifetimeMilliseconds?: number;
   readonly stagingCleanupPolicy?: StagingCleanupPolicy;
+  /** The accounts of the workspace service, when this is one workspace of it. */
+  readonly workspaceAccess?: WorkspaceAccess;
 }
 
 /** One ready external-storage runtime and its protocol adapter. */
@@ -136,6 +140,8 @@ export interface ExternalStorageRuntime {
   readonly app: ReturnType<typeof createHttpApp>;
   cleanupStaging(limit: number): Promise<ExpiredStagingCleanupReport>;
   close(): Promise<void>;
+  /** Stop to accept a browser session that ended outside this runtime. */
+  forgetSession(tokenDigest: string): Promise<void>;
   /** Make the members match one directory under the given group roles. */
   syncDirectory(
     directory: MemberDirectory,
@@ -333,6 +339,12 @@ export async function createInstallationRuntime(
         mcpOAuthResource: config.mcpOAuthResource,
       };
     }
+    if (config.workspaceAccess !== undefined) {
+      appDependencies = {
+        ...appDependencies,
+        workspaceAccess: config.workspaceAccess,
+      };
+    }
     const closeCleanupSchedule = stagingCleanupPolicy.schedule === "background"
       ? startStagingCleanupSchedule(readyRuntime, stagingCleanupPolicy)
       : null;
@@ -341,6 +353,9 @@ export async function createInstallationRuntime(
         ? appDependencies
         : {...appDependencies, runtimeLifecycle: config.runtimeLifecycle}),
       cleanupStaging: (limit) => runStagingCleanupPass(readyRuntime, limit),
+      forgetSession: (tokenDigest) => readyRuntime.runPromise(
+        InstallationAccessService.use((access) => access.forgetSession(tokenDigest)),
+      ),
       syncDirectory: (directory, policy) =>
         runDirectorySyncPass(readyRuntime, directory, policy),
       close: async () => {

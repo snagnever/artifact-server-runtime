@@ -76,15 +76,27 @@ const gitHistoryCapabilitySchema = z.object({
 const deploymentCapabilitiesSchema = z.object({
   gitHistory: gitHistoryCapabilitySchema.default(disabledGitHistoryCapability),
   linkedArtifacts: z.boolean(),
+  workspaces: z.boolean().default(false),
 }).default({
   gitHistory: disabledGitHistoryCapability,
   linkedArtifacts: false,
+  workspaces: false,
 });
 
 const sessionSchema = z.object({
   authenticationMethod: z.enum(["bearer", "session"]),
   capabilities: deploymentCapabilitiesSchema,
   principal: principalSchema,
+});
+
+const workspaceChoicesSchema = z.object({
+  accountUrl: z.url(),
+  workspaces: z.array(z.object({
+    current: z.boolean(),
+    enterUrl: z.url(),
+    name: z.string(),
+    title: z.string(),
+  })),
 });
 
 const accessContextSchema = z.discriminatedUnion("accessMode", [
@@ -233,6 +245,7 @@ export type SourceBinding = z.infer<typeof sourceBindingSchema>;
 export type PrincipalCapability = z.infer<typeof capabilitySchema>;
 export type Principal = z.infer<typeof principalSchema>;
 export type Session = z.infer<typeof sessionSchema>;
+export type WorkspaceChoices = z.infer<typeof workspaceChoicesSchema>;
 export type AccessContext = z.infer<typeof accessContextSchema>;
 export type MembershipRole = z.infer<typeof membershipRoleSchema>;
 export type Project = z.infer<typeof projectSchema>;
@@ -1220,6 +1233,8 @@ export const api = {
     method: "POST",
   }),
   session: () => request(sessionSchema, "/api/v1/session"),
+  /** The workspaces of the person. Only the workspace service has them. */
+  workspaces: () => request(workspaceChoicesSchema, "/api/v1/workspaces"),
   logout: async () => {
     await requestNoContent("/api/v1/session/logout", {
       headers: mutationHeaders(),

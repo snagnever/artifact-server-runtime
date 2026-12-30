@@ -27,6 +27,7 @@ import {
   type IssuedApplicationSession,
   type IssuedManagedApiKey,
   type LoginAttempt,
+  type LoginSession,
   managedApiKeyCredentialPattern,
   type ManagedApiKey,
   memberStatuses,
@@ -411,6 +412,8 @@ export interface InstallationAccessOperations {
     ManagedApiKey,
     AuthorizationDenied | IdentityNotFound | IdentityRepositoryFailure
   >;
+  /** Stop to accept a session that ended outside this service. */
+  readonly forgetSession: (tokenDigest: string) => Effect.Effect<void>;
   readonly revokeSession: (
     credential: Redacted.Redacted,
   ) => Effect.Effect<void, IdentityRepositoryFailure>;
@@ -578,16 +581,23 @@ function makeInstallationAccessService(
 
   const issueSession = Effect.fn(
     "InstallationAccessService.issueSession",
-  )(function*(member: InstallationMember) {
+  )(function*(member: InstallationMember, loginSession?: LoginSession) {
     const now = dependencies.clock.now();
     const token = dependencies.secrets.issue();
     const csrfToken = dependencies.secrets.issue();
+    const expiresAt = new Date(
+      now.getTime() + dependencies.sessionLifetimeMilliseconds,
+    ).toISOString();
+    const lifetime = loginSession === undefined ? {expiresAt} : {
+      accountSessionDigest: loginSession.tokenDigest,
+      expiresAt: loginSession.expiresAt < expiresAt
+        ? loginSession.expiresAt
+        : expiresAt,
+    };
     const session = yield* dependencies.repository.createApplicationSession({
+      ...lifetime,
       createdAt: now.toISOString(),
       csrfDigest: dependencies.secrets.digest(csrfToken),
-      expiresAt: new Date(
-        now.getTime() + dependencies.sessionLifetimeMilliseconds,
-      ).toISOString(),
       id: dependencies.ids.sessionId(),
       installationId: dependencies.installationId,
       memberId: member.id,
@@ -698,7 +708,7 @@ function makeInstallationAccessService(
     "InstallationAccessService.completeExternalIdentity",
   )(function*(identity: ExternalIdentity) {
     const member = yield* resolveExternalMember(identity, true);
-    return yield* issueSession(member);
+    return yield* issueSession(member, identity.loginSession);
   });
 
   /**
@@ -1330,6 +1340,10 @@ function makeInstallationAccessService(
     sessionCache?.evict(cacheKey(tokenDigest));
   });
 
+  const forgetSession = (tokenDigest: string) => Effect.sync(() => {
+    sessionCache?.evict(cacheKey(tokenDigest));
+  });
+
   const reconcileDirectoryMembers = Effect.fn(
     "InstallationAccessService.reconcileDirectoryMembers",
   )(function*(entries: readonly DirectoryMemberEntry[]) {
@@ -1442,6 +1456,7 @@ function makeInstallationAccessService(
     completeExternalIdentity,
     activateMember,
     deactivateMember,
+    forgetSession,
     issueApiKey,
     issueLocalBrowserLogin,
     loginAsLocalOwner,

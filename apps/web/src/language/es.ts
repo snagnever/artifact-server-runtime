@@ -1760,4 +1760,9 @@ export const es: Translations = {
     "{count} enlaces públicos siguen abiertos. Quien tiene un enlace puede abrir su artefacto.",
   "{name} can enter this project now.": "{name} ya puede entrar en este proyecto.",
   "{name} is not in the list any more.": "{name} ya no está en la lista.",
+
+  // The menu to change the workspace
+  "All workspaces": "Todos los workspaces",
+  "Current workspace: {name}": "Workspace actual: {name}",
+  Workspaces: "Workspaces",
 };

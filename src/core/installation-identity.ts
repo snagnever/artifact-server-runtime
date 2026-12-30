@@ -48,8 +48,16 @@ export interface ExternalIdentity {
    * or any non-boolean value never counts.
    */
   readonly emailVerifiedAsserted: boolean;
+  /** The login that the new session depends on, when it is not independent. */
+  readonly loginSession?: LoginSession;
   readonly provider: string;
   readonly subject: string;
+}
+
+/** The session of an account that a session of one workspace cannot outlive. */
+export interface LoginSession {
+  readonly expiresAt: string;
+  readonly tokenDigest: string;
 }
 
 /**

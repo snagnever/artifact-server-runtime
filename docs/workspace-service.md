@@ -2,7 +2,7 @@
 
 One process can serve many customers from one Postgres database and one object store. Each customer is a **workspace** with its own address, such as `acme.example.com`. A standalone installation does not need this page and does not change.
 
-A person has one **account** for all workspaces. An operator creates a workspace with a command, or each person creates one when the sign-up is open. Invitations by email, a menu to change the workspace, and row-level security do not exist yet. Do not open the service to the public before row-level security exists (`WSP-004`).
+A person has one **account** for all workspaces. An operator creates a workspace with a command, or each person creates one when the sign-up is open. Invitations by email and row-level security do not exist yet. Do not open the service to the public before row-level security exists (`WSP-004`).
 
 ## Prepare the addresses
 
@@ -43,8 +43,9 @@ artifactserver start-workspaces --host 0.0.0.0 --port 8787
 - An account needs an email that the provider confirms as verified (`email_verified` is `true` in the ID token). A provider that does not send this claim cannot serve the accounts.
 - The person who creates a workspace is its owner and gets the project **General**. One account creates a maximum of 5 workspaces.
 - A login with another provider and the same verified email uses the same account. A second login of the same provider with this email is refused.
-- To enter a workspace, the account host gives the browser a code. The code works once, for 60 seconds, in one workspace. The workspace then starts its own session.
-- A sign-out of a workspace ends only the session of this workspace.
+- To enter a workspace, the account host gives the browser a code. The code works once, for 60 seconds, in one workspace. The workspace then starts its own session, which ends with the session of the account at the latest.
+- A person with two or more workspaces has a menu at the top left to change the workspace. The change does not ask for the login again, and the service checks the membership at each change.
+- A sign-out in a workspace or at the account host ends each session of that browser. The sessions of other browsers continue. With more than one process, another process can accept an ended session for 30 seconds.
 
 Each workspace keeps its own members and roles. A person without an active membership gets the same page as for an address that does not exist.
 

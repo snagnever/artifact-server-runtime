@@ -220,6 +220,7 @@ export function createAccountApp(dependencies: AccountAppDependencies): Hono {
     }
     const entry = await accounts.enter(session.account, {
       codeChallenge,
+      token: session.token,
       workspaceName: workspace,
     });
     if (entry === null) {
