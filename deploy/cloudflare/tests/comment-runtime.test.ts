@@ -1,5 +1,5 @@
 import {createHash} from "node:crypto";
-import {mkdtemp, readdir, rm} from "node:fs/promises";
+import {mkdtemp, rm} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {DatabaseSync} from "node:sqlite";
@@ -7,6 +7,8 @@ import {DatabaseSync} from "node:sqlite";
 import {z} from "zod";
 import {unstable_dev, type Unstable_DevWorker} from "wrangler";
 import {afterAll, beforeAll, describe, expect, it} from "vitest";
+
+import {findD1DatabaseFile} from "./d1-database-file.js";
 
 const apiToken = "cloudflare-comment-test-api-token-00000001";
 const origin = "https://artifacts.example.test";
@@ -665,34 +667,6 @@ async function readThread(
   const response = await authenticatedFetch(target, `${threadsUrl}/${threadId}`);
   expect(response.status).toBe(200);
   return threadDetailsSchema.parse(await response.json());
-}
-
-async function findD1DatabaseFile(directory: string): Promise<string> {
-  const entries = await readdir(directory, {
-    recursive: true,
-    withFileTypes: true,
-  });
-  const found = entries
-    .filter((entry) =>
-      entry.isFile() && entry.name.endsWith(".sqlite") &&
-      entry.parentPath.includes("D1")
-    )
-    .map((entry) => join(entry.parentPath, entry.name))
-    .find((candidate) => {
-      const database = new DatabaseSync(candidate, {readOnly: true});
-      try {
-        return database.prepare(`
-          SELECT name FROM sqlite_master
-          WHERE type = 'table' AND name = 'artifact_server_schema'
-        `).get() !== undefined;
-      } finally {
-        database.close();
-      }
-    });
-  if (found === undefined) {
-    throw new Error("The Worker did not persist a local D1 database file.");
-  }
-  return found;
 }
 
 async function publishArtifact(

@@ -1,5 +1,5 @@
 import {createHash} from "node:crypto";
-import {mkdtemp, readdir, rm} from "node:fs/promises";
+import {mkdtemp, rm} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {DatabaseSync} from "node:sqlite";
@@ -7,6 +7,8 @@ import {DatabaseSync} from "node:sqlite";
 import {z} from "zod";
 import {unstable_dev, type Unstable_DevWorker} from "wrangler";
 import {afterAll, beforeAll, describe, expect, it} from "vitest";
+
+import {findD1DatabaseFile} from "./d1-database-file.js";
 
 const apiToken = "cloudflare-fanout-test-api-token-00000001";
 const origin = "https://artifacts.example.test";
@@ -236,21 +238,6 @@ async function uploadPlannedFiles(
   if (remaining.length > 0) {
     await uploadPlannedFiles(remaining, sourceByPath);
   }
-}
-
-async function findD1DatabaseFile(directory: string): Promise<string> {
-  const entries = await readdir(directory, {
-    recursive: true,
-    withFileTypes: true,
-  });
-  const found = entries.find((entry) =>
-    entry.isFile() && entry.name.endsWith(".sqlite") &&
-    entry.parentPath.includes("D1")
-  );
-  if (found === undefined) {
-    throw new Error("The Worker did not persist a local D1 database file.");
-  }
-  return join(found.parentPath, found.name);
 }
 
 function bearerHeaders() {
