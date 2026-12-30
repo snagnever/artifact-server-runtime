@@ -1,3 +1,9 @@
+import type {AssignedRole, Principal} from "../core/identity.js";
+import type {
+  IssuedWorkspaceInvitation,
+  WorkspaceInvitation,
+} from "../core/workspace-invitation.js";
+
 /** One workspace in the menu of a person. */
 export interface WorkspaceChoice {
   /** If this is the workspace of the request. */
@@ -15,11 +21,22 @@ export interface WorkspaceChoices {
   readonly workspaces: readonly WorkspaceChoice[];
 }
 
+/** The invitations of one workspace. Only an admin with a login uses them. */
+export interface WorkspaceInvitationAccess {
+  readonly cancel: (principal: Principal, invitationId: string) => Promise<void>;
+  readonly create: (principal: Principal, request: {
+    readonly email: string;
+    readonly role: AssignedRole;
+  }) => Promise<IssuedWorkspaceInvitation>;
+  readonly list: (principal: Principal) => Promise<readonly WorkspaceInvitation[]>;
+}
+
 /**
  * What a workspace asks from the accounts of the workspace service. Each call
  * names the browser session of the person in this workspace.
  */
 export interface WorkspaceAccess {
+  readonly invitations: WorkspaceInvitationAccess;
   readonly list: (sessionToken: string) => Promise<WorkspaceChoices>;
   /** End the login of this browser in the account and in each workspace. */
   readonly signOut: (sessionToken: string) => Promise<void>;

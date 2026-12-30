@@ -190,7 +190,7 @@ function SettingsContent({
   if (!administrator) return <AdministratorPermissionRequired />;
   switch (route.kind) {
     case "members":
-      return <MembersScreen viewerId={viewerId} />;
+      return <MembersScreen invites={session.capabilities.workspaces} viewerId={viewerId} />;
     case "apiKeys":
       return <ApiKeysScreen administrator />;
     case "publicLinks":

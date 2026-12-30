@@ -13,6 +13,8 @@ import type {AccountService} from "../external-storage/account-service.js";
 import {
   type AccountHome,
   accountHomePageHtml,
+  accountInvitationPageHtml,
+  accountInvitationSignInPageHtml,
   type AccountProblem,
   accountProblemPageHtml,
   accountSignInPageHtml,
@@ -47,13 +49,18 @@ const enterQuerySchema = z.object({
   state: z.string().regex(/^[A-Za-z0-9_-]{16,128}$/u),
   workspace: z.string().min(1).max(63),
 });
+const invitationSecretSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/u);
 const workspaceFormSchema = z.object({
   name: z.string().max(200),
   title: z.string().max(400),
 });
 const csrfFormSchema = z.object({csrf: z.string().min(1).max(200)});
 const loginHandshakeMaxAgeSeconds = 10 * 60;
+const invitationCookieMaxAgeSeconds = 60 * 60;
 const maximumFormBytes = 8 * 1_024;
+
+/** The page of one invitation. Its address has the secret only one time. */
+export const invitationPath = "/invitation";
 
 /**
  * The pages of the account host: one login, the workspaces of the person, and
@@ -66,6 +73,7 @@ export function createAccountApp(dependencies: AccountAppDependencies): Hono {
   const cookiePrefix = secure ? "__Host-" : "";
   const cookies = {
     handshake: `${cookiePrefix}artifact_account_login`,
+    invitation: `${cookiePrefix}artifact_invitation`,
     session: `${cookiePrefix}artifact_account`,
   };
   const {host: serviceHost, protocol} = new URL(serviceOrigin);
@@ -259,6 +267,70 @@ export function createAccountApp(dependencies: AccountAppDependencies): Hono {
     return redirect(context, `${workspace}/auth/login?returnTo=/`);
   });
 
+  /** Read the secret that this browser keeps while its person signs in. */
+  const invitationSecretOf = (context: Context): string | null =>
+    invitationSecretSchema.safeParse(getCookie(context, cookies.invitation)).data ?? null;
+  const invitationEnded = (context: Context): Response => {
+    deleteCookie(context, cookies.invitation, {path: "/", secure});
+    return problem(context, "invitation_ended", 404);
+  };
+
+  app.get(invitationPath, async (context) => {
+    const token = context.req.query("token");
+    if (token !== undefined) {
+      // The secret leaves the address, so the history, the provider, and the
+      // stored login attempt do not get it.
+      const secret = invitationSecretSchema.safeParse(token);
+      if (!secret.success) return invitationEnded(context);
+      setCookie(context, cookies.invitation, secret.data, {
+        ...cookieOptions,
+        maxAge: invitationCookieMaxAgeSeconds,
+      });
+      return redirect(context, invitationPath);
+    }
+    const secret = invitationSecretOf(context);
+    if (secret === null) return invitationEnded(context);
+    const session = await sessionOf(context);
+    if (session === null) {
+      return page(accountInvitationSignInPageHtml(
+        invitationPath,
+        context.req.header("accept-language"),
+      ));
+    }
+    const offer = await accounts.findInvitation(secret);
+    if (offer === null) return invitationEnded(context);
+    if (offer.email !== session.account.email) {
+      return problem(context, "invitation_other_email", 403, {
+        email: session.account.email,
+        returnTo: invitationPath,
+      });
+    }
+    return page(accountInvitationPageHtml({
+      account: session.account,
+      action: invitationPath,
+      csrfToken: csrfTokenOf(session.token),
+      invitedBy: offer.invitedBy,
+      role: offer.role,
+      title: offer.workspaceTitle,
+    }, context.req.header("accept-language")));
+  });
+
+  app.post(invitationPath, formLimit, async (context) => {
+    const session = await sessionOf(context);
+    if (session === null) return redirect(context, invitationPath);
+    if (await readForm(context, session.token) === null) {
+      return problem(context, "form_expired", 403);
+    }
+    const secret = invitationSecretOf(context);
+    const joined = secret === null
+      ? null
+      : await accounts.acceptInvitation(session.account, secret);
+    if (joined === null) return invitationEnded(context);
+    deleteCookie(context, cookies.invitation, {path: "/", secure});
+    const workspace = workspaceOrigin(serviceOrigin, joined.workspaceName);
+    return redirect(context, `${workspace}/auth/login?returnTo=/`);
+  });
+
   app.post("/sign-out", formLimit, async (context) => {
     const session = await sessionOf(context);
     if (session === null) return redirect(context, "/");
@@ -284,7 +356,7 @@ function csrfTokenOf(sessionToken: string): string {
   return digestIdentitySecret(`account-form:${sessionToken}`);
 }
 
-/** The path to open after a login. Only two pages of this host can be it. */
+/** The path to open after a login. Only three pages of this host can be it. */
 function accountPath(value: string): string {
-  return /^\/enter\?[A-Za-z0-9_=&%.-]*$/u.test(value) ? value : "/";
+  return value === invitationPath || /^\/enter\?[A-Za-z0-9_=&%.-]*$/u.test(value) ? value : "/";
 }

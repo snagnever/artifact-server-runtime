@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState} from "react";
 
-import {api, type InstallationMember, type MembershipRole} from "@/api/client";
+import {api, type AssignedRole, type InstallationMember, type MembershipRole} from "@/api/client";
 import {Button} from "@/components/ui/button";
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/components/ui/dialog";
 import {Input} from "@/components/ui/input";
@@ -9,9 +9,6 @@ import {NativeSelect, NativeSelectOption} from "@/components/ui/native-select";
 import {type PlainMessage, t} from "@/language/language";
 import {Text} from "@/language/text";
 import {errorMessage} from "@/lib/presentation";
-
-/** An admission gives one of these. An owner chooses another owner later. */
-type AdmittedRole = Exclude<MembershipRole, "owner">;
 
 /** The name of each role on the screen. */
 export const memberRoleLabels = {
@@ -82,7 +79,7 @@ function describeAction(action: MemberAction, groupsDecide: boolean) {
   );
 }
 
-function saveMember(action: MemberAction, name: string, email: string, role: AdmittedRole) {
+function saveMember(action: MemberAction, name: string, email: string, role: AssignedRole) {
   switch (action.kind) {
     case "admit":
       return api.admitMember(name.trim(), email.trim(), role);
@@ -94,6 +91,31 @@ function saveMember(action: MemberAction, name: string, email: string, role: Adm
       return api.deactivateMember(action.member.id);
   }
   return api.setMemberRole(action.member.id, action.role);
+}
+
+/** The role of a new person, with what the role can do. */
+export function AssignedRoleField({disabled, onChange, role}: {
+  readonly disabled: boolean;
+  readonly onChange: (role: AssignedRole) => void;
+  readonly role: AssignedRole;
+}) {
+  return (
+    <div className="grid gap-2">
+      <Label htmlFor="member-role">{t("Role")}</Label>
+      <NativeSelect
+        aria-describedby="member-access"
+        className="w-full"
+        disabled={disabled}
+        id="member-role"
+        onChange={(event) => onChange(event.currentTarget.value === "administrator" ? "administrator" : "member")}
+        value={role}
+      >
+        <NativeSelectOption value="member">{t(memberRoleLabels.member)}</NativeSelectOption>
+        <NativeSelectOption value="administrator">{t(memberRoleLabels.administrator)}</NativeSelectOption>
+      </NativeSelect>
+      <p className="text-sm text-muted-foreground" id="member-access">{accessFor(role)}</p>
+    </div>
+  );
 }
 
 export function MemberDialog({action, groupsDecide, onClose, onSaved, origin}: {
@@ -108,7 +130,7 @@ export function MemberDialog({action, groupsDecide, onClose, onSaved, origin}: {
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState(action.kind === "rename" ? action.member.displayName : "");
   const [email, setEmail] = useState("");
-  const [role, setRole] = useState<AdmittedRole>("member");
+  const [role, setRole] = useState<AssignedRole>("member");
   const savedId = useRef<string | null>(null);
   const problem = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
@@ -185,21 +207,7 @@ export function MemberDialog({action, groupsDecide, onClose, onSaved, origin}: {
                   value={email}
                 />
               </div>
-              <div className="grid gap-2">
-                <Label htmlFor="member-role">{t("Role")}</Label>
-                <NativeSelect
-                  aria-describedby="member-access"
-                  className="w-full"
-                  disabled={pending}
-                  id="member-role"
-                  onChange={(event) => setRole(event.currentTarget.value === "administrator" ? "administrator" : "member")}
-                  value={role}
-                >
-                  <NativeSelectOption value="member">{t(memberRoleLabels.member)}</NativeSelectOption>
-                  <NativeSelectOption value="administrator">{t(memberRoleLabels.administrator)}</NativeSelectOption>
-                </NativeSelect>
-                <p className="text-sm text-muted-foreground" id="member-access">{accessFor(role)}</p>
-              </div>
+              <AssignedRoleField disabled={pending} onChange={setRole} role={role} />
             </>
           ) : null}
           {error === null ? null : <p className="text-sm text-destructive" ref={problem} role="alert" tabIndex={-1}>{error}</p>}

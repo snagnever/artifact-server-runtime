@@ -105,6 +105,19 @@ const workspaceChoicesSchema = z.object({
   })),
 });
 
+const invitationSchema = z.object({
+  createdAt: z.string(),
+  email: z.string(),
+  expiresAt: z.string(),
+  id: z.string(),
+  invitedBy: z.string(),
+  role: z.enum(["administrator", "member"]),
+});
+const issuedInvitationSchema = z.object({
+  invitation: invitationSchema,
+  url: z.url(),
+});
+
 const accessContextSchema = z.discriminatedUnion("accessMode", [
   z.object({
     accessMode: z.literal("local_owner"),
@@ -254,6 +267,10 @@ export type Session = z.infer<typeof sessionSchema>;
 export type WorkspaceChoices = z.infer<typeof workspaceChoicesSchema>;
 export type AccessContext = z.infer<typeof accessContextSchema>;
 export type MembershipRole = z.infer<typeof membershipRoleSchema>;
+/** The role of a new person. An owner chooses another owner later. */
+export type AssignedRole = Exclude<MembershipRole, "owner">;
+export type IssuedInvitation = z.infer<typeof issuedInvitationSchema>;
+export type WorkspaceInvitation = z.infer<typeof invitationSchema>;
 export type Project = z.infer<typeof projectSchema>;
 export type ProjectAccess = z.infer<typeof projectAccessSchema>;
 export type ProjectAccessSummary = z.infer<typeof projectAccessSummarySchema>;
@@ -1828,7 +1845,7 @@ export const api = {
   admitMember: (
     displayName: string,
     email: string,
-    role: "administrator" | "member",
+    role: AssignedRole,
   ) => request(
     z.object({ member: memberSchema }),
     "/api/v1/members",
@@ -1838,6 +1855,24 @@ export const api = {
       method: "POST",
     },
   ).then(({ member }) => member),
+  /** The invitations of the workspace. Only the workspace service has them. */
+  invitations: () => request(
+    z.object({ invitations: z.array(invitationSchema) }),
+    "/api/v1/invitations",
+  ).then(({ invitations }) => invitations),
+  invite: (email: string, role: AssignedRole) => request(
+    issuedInvitationSchema,
+    "/api/v1/invitations",
+    {
+      body: JSON.stringify({ email, role }),
+      headers: mutationHeaders(),
+      method: "POST",
+    },
+  ),
+  cancelInvitation: (invitationId: string) => requestNoContent(
+    `/api/v1/invitations/${encodeURIComponent(invitationId)}/cancel`,
+    { headers: mutationHeaders(), method: "POST" },
+  ),
   deactivateMember: (memberId: string) => request(
     z.object({ member: memberSchema }),
     `/api/v1/members/${encodeURIComponent(memberId)}/deactivate`,

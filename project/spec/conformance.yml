@@ -2252,7 +2252,8 @@ requirements:
       behavior: {id: WSP-007-B, description: "The invited person accepts, with a new or an existing account, and goes directly to the workspace with the role of the invitation; no other workspace is created."}
       failure: {id: WSP-007-F, description: "An invitation that is old, used, cancelled, or for another verified address gives no access; a member cannot invite, and nobody invites an owner; the server stores no secret of an invitation in plain text; the answer does not tell if the address has an account."}
     deployments: *workspace_service
-    status: specified
+    status: implementing
+    proof_gap: WSP-007-B and WSP-007-F pass against Postgres and S3-compatible storage with an OpenID Connect provider of the test. A browser test shows the screen with fixed answers of the server. Live deployments have no evidence.
     depends_on: [WSP-005]
     evidence: []
 

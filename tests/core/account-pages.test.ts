@@ -4,6 +4,7 @@ import {membershipRoles} from "../../src/core/identity.js";
 import {
   type AccountHome,
   accountHomePageHtml,
+  accountInvitationPageHtml,
   accountProblemPageHtml,
   accountSignInPageHtml,
 } from "../../src/http/account-pages.js";
@@ -43,6 +44,15 @@ describe("the pages of the account host", () => {
   test("write what a person typed as text", () => {
     const pages = [
       accountHomePageHtml(home, "en"),
+      accountInvitationPageHtml({
+        account: home.account,
+        action: "/invitation",
+        csrfToken: home.csrfToken,
+        // A value with the name of another place stays as the person wrote it.
+        invitedBy: `{workspace}${hostile}`,
+        role: membershipRoles.member,
+        title: hostile,
+      }, "en"),
       accountProblemPageHtml("no_access", home.account.email, `/enter?${hostile}`, "en"),
     ];
     for (const html of pages) {

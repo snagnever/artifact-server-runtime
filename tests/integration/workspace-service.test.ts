@@ -93,6 +93,20 @@ const workspaceChoicesSchema = z.object({
     title: z.string(),
   }).strict()),
 }).strict();
+// These schemas are strict, so an answer with a digest or a secret fails.
+const invitationSchema = z.object({
+  createdAt: z.string(),
+  email: z.string(),
+  expiresAt: z.string(),
+  id: z.string(),
+  invitedBy: z.string(),
+  role: z.string(),
+}).strict();
+const issuedInvitationSchema = z.object({
+  invitation: invitationSchema,
+  url: z.url(),
+}).strict();
+type IssuedInvitation = z.infer<typeof issuedInvitationSchema>;
 const openedContentSchema = z.object({bootstrapUrl: z.url()}).loose();
 
 /** The answers that must not differ for two hosts that the service refuses. */
@@ -166,6 +180,7 @@ describe.sequential("the workspace service", () => {
     await Promise.all(closers.splice(0).map((close) => close()));
     await storage.execute(`DO $$ BEGIN
       DELETE FROM workspace_entry_codes;
+      DELETE FROM workspace_invitations;
       DELETE FROM workspaces;
       DELETE FROM account_sessions;
       DELETE FROM account_logins;
@@ -836,6 +851,198 @@ describe.sequential("the workspace service", () => {
     expect(await catalog.list()).toHaveLength(5);
   });
 
+  test("WSP-007-B: an invited person accepts with a new or an existing account and enters the workspace with that role", async () => {
+    const {catalog, port} = await startService({signUp: true});
+    const acme = await openWorkspace(port, await catalog.create({
+      name: "acme", now: new Date(), ownerEmail, title: "Acme <Research>",
+    }));
+
+    // A person without an account goes from the invitation to the workspace.
+    const invited = await invite(port, acme, "Gabi@Example.test", "administrator");
+    expect(invited.invitation).toMatchObject({
+      email: "gabi@example.test",
+      invitedBy: administrator.name,
+      role: "administrator",
+    });
+    expect(Date.parse(invited.invitation.expiresAt) - Date.parse(invited.invitation.createdAt))
+      .toBe(7 * 24 * 60 * 60 * 1_000);
+    expect(await waitingEmails(port, acme)).toEqual(["gabi@example.test"]);
+    signInAs("gabi");
+    const gabi = new WorkspaceBrowser(port, "pt-BR");
+    const start = await gabi.open(invited.url);
+    expect(start.url).toBe(`${accountOrigin}/invitation`);
+    expect(start.text).toContain("Entre com o e-mail que recebeu o convite.");
+    expect(start.text).not.toContain("Acme");
+    const offer = await gabi.open(`${accountOrigin}/auth/login?returnTo=%2Finvitation`);
+    expect(offer.url).toBe(`${accountOrigin}/invitation`);
+    expect(offer.text).toContain("<strong>Acme &lt;Research&gt;</strong>");
+    expect(offer.text).toContain("<strong>Admin</strong>");
+    expect(await countOf("installation_members", "email", "gabi@example.test")).toBe(0);
+    const arrived = await acceptInvitation(gabi, offer);
+    expect(arrived.url).toBe(`${acme.origin}/review`);
+    expect(await readRole(port, acme.origin, gabi)).toBe("administrator");
+    expect(await catalog.list()).toHaveLength(1);
+    expect(await waitingEmails(port, acme)).toEqual([]);
+
+    // A person with an account and a session needs one click and no login.
+    const bruno = signInAs("bruno");
+    const beta = await openWorkspace(port, await catalog.create({
+      name: "beta", now: new Date(), ownerEmail: bruno, title: "Beta",
+    }));
+    const second = await invite(port, beta, "gabi@example.test", "member");
+    const before = oidcProvider.authorizationRequests().length;
+    const joined = await acceptInvitation(gabi, await gabi.open(second.url));
+    expect(joined.url).toBe(`${beta.origin}/review`);
+    expect(oidcProvider.authorizationRequests()).toHaveLength(before);
+    expect(await readRole(port, beta.origin, gabi)).toBe("member");
+    expect(await readRole(port, acme.origin, gabi)).toBe("administrator");
+  });
+
+  test("WSP-007-F: an invitation that is old, used, cancelled, or for another address gives no access", async () => {
+    const {catalog, port} = await startService({signUp: true});
+    const [first, second] = await openTwo(catalog, port);
+    const carla = signInAs("carla");
+    const browser = new WorkspaceBrowser(port);
+    await browser.open(`${accountOrigin}/auth/login`);
+    const isMember = () => countOf("installation_members", "email", carla);
+
+    // The database and the login attempt have no secret.
+    const old = await invite(port, first, carla);
+    const secret = new URL(old.url).searchParams.get("token") ?? "";
+    expect(secret).toHaveLength(43);
+    await new WorkspaceBrowser(port).open(old.url);
+    await new WorkspaceBrowser(port).open(
+      `${accountOrigin}/auth/login?returnTo=%2Finvitation`,
+      `${accountOrigin}/auth/callback`,
+    );
+    expect(JSON.stringify([
+      await storage.rows("SELECT * FROM workspace_invitations"),
+      await storage.rows("SELECT * FROM account_login_attempts"),
+    ])).not.toContain(secret);
+
+    // Only the last invitation of an address is valid, and only for 7 days.
+    const next = await invite(port, first, carla, "administrator");
+    expect(await statusOf(browser, old.url)).toBe(404);
+    expect(await statusOf(browser, next.url)).toBe(200);
+    await storage.execute(
+      "UPDATE workspace_invitations SET expires_at = '2020-01-01T00:00:00.000Z'",
+    );
+    expect(await statusOf(browser, next.url)).toBe(404);
+    expect(await waitingEmails(port, first)).toEqual([]);
+
+    // A cancelled one stops also a person who has its page open.
+    const cancelled = await invite(port, first, carla);
+    const open = await browser.open(cancelled.url);
+    expect(await cancelInvitation(port, second, cancelled.invitation.id)).toBe(404);
+    expect(await cancelInvitation(port, first, cancelled.invitation.id)).toBe(204);
+    expect((await acceptInvitation(browser, open)).response.status).toBe(404);
+    expect(await isMember()).toBe(0);
+
+    // A forwarded invitation gives nothing to another address.
+    const forwarded = await invite(port, first, carla);
+    signInAs("diego");
+    const diego = new WorkspaceBrowser(port);
+    const home = await diego.open(`${accountOrigin}/auth/login`);
+    const refused = await diego.open(forwarded.url);
+    expect(refused.response.status).toBe(403);
+    expect(refused.text).not.toContain(carla);
+    expect(refused.text).not.toContain("first");
+    const csrf = csrfOf(home) || csrfOf(await diego.open(`${accountOrigin}/`));
+    expect((await diego.submit(`${accountOrigin}/invitation`, {csrf})).response.status).toBe(404);
+    expect(await countOf("installation_members", "email", "diego@example.test")).toBe(0);
+
+    // A form of another page does not accept, and one invitation works once.
+    const offer = await browser.open(forwarded.url);
+    expect((await browser.submit(
+      `${accountOrigin}/invitation`, {csrf: csrfOf(offer)}, "https://first.example.com",
+    )).response.status).toBe(403);
+    expect((await browser.submit(`${accountOrigin}/invitation`, {csrf: "0".repeat(64)}))
+      .response.status).toBe(403);
+    expect(await isMember()).toBe(0);
+    const accepted = await Promise.all([1, 2].map(() => send(port, `${accountOrigin}/invitation`, {
+      body: new URLSearchParams({csrf: csrfOf(offer)}).toString(),
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        Cookie: browser.cookies(accountOrigin),
+        Origin: accountOrigin,
+      },
+      method: "POST",
+    })));
+    expect(accepted.map(({status}) => status).toSorted((left, right) => left - right))
+      .toEqual([303, 404]);
+    expect(await isMember()).toBe(1);
+    expect(await statusOf(browser, forwarded.url)).toBe(404);
+
+    // A person in the list gets no invitation, also after a deactivation.
+    expect(await inviteStatus(port, first, {email: carla})).toBe(409);
+    const [member] = await storage.rows(
+      `SELECT id FROM installation_members WHERE email = '${carla}'`,
+    );
+    const memberId = z.string().parse(member?.["id"]);
+    await send(port, `${first.origin}/api/v1/members/${memberId}/deactivate`, {
+      headers: mutationHeaders(first), method: "POST",
+    });
+    expect(await inviteStatus(port, first, {email: carla})).toBe(409);
+
+    // Nobody invites an owner, and neither a member nor a key invites.
+    expect(await inviteStatus(port, first, {email: "x@example.test", role: "owner"})).toBe(422);
+    expect(await inviteStatus(port, first, {email: "not an address"})).toBe(422);
+    const withKey = await send(port, `${first.origin}/api/v1/invitations`, {
+      headers: {Authorization: `Bearer ${first.apiKey}`},
+    });
+    expect(withKey.status).toBe(403);
+    signInAs("elisa");
+    await admit(port, second, "elisa@example.test");
+    const elisa = new WorkspaceBrowser(port);
+    await elisa.open(`${second.origin}/auth/login`);
+    const asMember = {origin: second.origin, session: readSession(elisa.cookies(second.origin))};
+    expect(await inviteStatus(port, asMember, {email: "x@example.test"})).toBe(403);
+    expect((await send(port, `${second.origin}/api/v1/invitations`, {
+      headers: {Cookie: asMember.session.cookies},
+    })).status).toBe(403);
+
+    // An invitation ends with the rights of the person who sent it.
+    await storage.execute(
+      "UPDATE installation_members SET role = 'administrator' WHERE email = 'elisa@example.test'",
+    );
+    await elisa.open(`${second.origin}/auth/login`);
+    const asAdmin = {origin: second.origin, session: readSession(elisa.cookies(second.origin))};
+    const orphan = await invite(port, asAdmin, carla);
+    expect(await statusOf(browser, orphan.url)).toBe(200);
+    await storage.execute(
+      "UPDATE installation_members SET role = 'member' WHERE email = 'elisa@example.test'",
+    );
+    expect(await statusOf(browser, orphan.url)).toBe(404);
+    expect(await waitingEmails(port, second)).toEqual([]);
+
+    // The answer is the same for an address with an account and without one.
+    const [known, unknown] = [
+      await invite(port, second, "diego@example.test"),
+      await invite(port, second, "nobody@example.test"),
+    ];
+    expect(withoutIdentity(known)).toEqual(withoutIdentity(unknown));
+
+    // A removed workspace accepts nobody.
+    await catalog.changeStatus("second", "removed", new Date());
+    expect(await statusOf(diego, known.url)).toBe(404);
+    Object.assign(oidcProvider.claims, administrator);
+  });
+
+  test("one workspace on Postgres has a maximum of 100 invitations that wait", async () => {
+    const {catalog, port} = await startService();
+    const [first] = await openTwo(catalog, port);
+    const {invitation} = await invite(port, first, "first@example.test");
+    await storage.execute(`INSERT INTO workspace_invitations
+      SELECT installation_id, id || n, n || email, role, secret_digest || n, invited_by,
+        created_at, expires_at
+      FROM workspace_invitations, generate_series(1, 99) AS n
+      WHERE id = '${invitation.id}'`);
+    expect(await inviteStatus(port, first, {email: "other@example.test"})).toBe(409);
+    // A new invitation of a waiting address replaces the last one.
+    expect(await inviteStatus(port, first, {email: "first@example.test"})).toBe(201);
+    expect(await waitingEmails(port, first)).toHaveLength(100);
+  });
+
   test("WSP-008-B: an installation on Postgres starts on the new version and keeps its members, keys, and links", async () => {
     const installation = await createPostgresDocumentStorage(
       requiredVariable("ARTIFACT_SERVER_TEST_DATABASE_URL"),
@@ -875,7 +1082,7 @@ describe.sequential("the workspace service", () => {
       "ALTER TABLE application_sessions DROP COLUMN account_session_digest",
     );
     await installation.execute(
-      "DROP TABLE workspace_entry_codes, account_sessions, account_login_attempts, account_logins, workspaces, accounts",
+      "DROP TABLE workspace_invitations, workspace_entry_codes, account_sessions, account_login_attempts, account_logins, workspaces, accounts",
     );
     await installation.execute("DROP TABLE comment_mentions");
     await installation.execute(
@@ -1114,6 +1321,76 @@ async function admit(port: number, open: OpenWorkspace, email: string): Promise<
   expect(response.status).toBe(201);
   return z.object({member: z.object({id: z.string()}).loose()}).loose()
     .parse(await response.json()).member.id;
+}
+
+type InvitingSession = Pick<OpenWorkspace, "origin" | "session">;
+
+function sendInvitation(
+  port: number,
+  from: InvitingSession,
+  body: {readonly email: string; readonly role?: string},
+): Promise<Response> {
+  return send(port, `${from.origin}/api/v1/invitations`, {
+    body: JSON.stringify(body),
+    headers: mutationHeaders(from),
+    method: "POST",
+  });
+}
+
+async function inviteStatus(
+  port: number,
+  from: InvitingSession,
+  body: {readonly email: string; readonly role?: string},
+): Promise<number> {
+  return (await sendInvitation(port, from, body)).status;
+}
+
+async function invite(
+  port: number,
+  from: InvitingSession,
+  email: string,
+  role = "member",
+): Promise<IssuedInvitation> {
+  const response = await sendInvitation(port, from, {email, role});
+  expect(response.status).toBe(201);
+  return issuedInvitationSchema.parse(await response.json());
+}
+
+/** Read the addresses with an invitation that waits, as an admin sees them. */
+async function waitingEmails(port: number, open: InvitingSession) {
+  const response = await send(port, `${open.origin}/api/v1/invitations`, {
+    headers: {Cookie: open.session.cookies},
+  });
+  return z.object({invitations: z.array(invitationSchema)}).strict()
+    .parse(await response.json()).invitations.map(({email}) => email);
+}
+
+async function cancelInvitation(
+  port: number,
+  open: InvitingSession,
+  id: string,
+): Promise<number> {
+  return (await send(port, `${open.origin}/api/v1/invitations/${id}/cancel`, {
+    headers: mutationHeaders(open),
+    method: "POST",
+  })).status;
+}
+
+/** What an answer says that is not the address or the time. */
+function withoutIdentity({invitation}: IssuedInvitation) {
+  return {...invitation, createdAt: "", email: "", expiresAt: "", id: ""};
+}
+
+async function statusOf(browser: WorkspaceBrowser, url: string): Promise<number> {
+  return (await browser.open(url)).response.status;
+}
+
+/** Click the button of the page of an invitation. */
+function acceptInvitation(
+  browser: WorkspaceBrowser,
+  offer: OpenedPage,
+): Promise<OpenedPage> {
+  return browser.submit(`${accountOrigin}/invitation`, {csrf: csrfOf(offer)});
 }
 
 /** Read the workspaces that the menu of one workspace has. */

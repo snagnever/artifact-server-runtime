@@ -19,6 +19,10 @@ import {
   type PostgresAccountRepository,
   type WorkspaceSession,
 } from "../storage/postgres-account-repository.js";
+import type {
+  InvitationOffer,
+  PostgresInvitationRepository,
+} from "../storage/postgres-invitation-repository.js";
 import {
   type PostgresWorkspaceCatalog,
   WorkspaceCatalogError,
@@ -28,6 +32,7 @@ export interface AccountServiceDependencies {
   readonly accounts: PostgresAccountRepository;
   readonly catalog: PostgresWorkspaceCatalog;
   readonly clock: {readonly now: () => Date};
+  readonly invitations: PostgresInvitationRepository;
   /** The one login provider of the service, at the origin of the accounts. */
   readonly loginProvider: () => Promise<InteractiveIdentityProvider>;
   readonly sessionLifetimeMilliseconds: number;
@@ -237,6 +242,27 @@ export class AccountService {
       codeDigest: digestIdentitySecret(code),
       installationId,
       now: this.#dependencies.clock.now(),
+    });
+  }
+
+  /** Read what one invitation offers. The caller compares its address. */
+  findInvitation(secret: string): Promise<InvitationOffer | null> {
+    return this.#dependencies.invitations.find(
+      digestIdentitySecret(secret),
+      this.#dependencies.clock.now(),
+    );
+  }
+
+  /** Join the workspace of one invitation that names the address of the account. */
+  acceptInvitation(
+    account: Account,
+    secret: string,
+  ): Promise<InvitationOffer | null> {
+    return this.#dependencies.invitations.accept({
+      account,
+      memberId: `member_${randomUUID()}`,
+      now: this.#dependencies.clock.now(),
+      secretDigest: digestIdentitySecret(secret),
     });
   }
 
