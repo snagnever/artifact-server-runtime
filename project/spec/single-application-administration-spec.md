@@ -393,6 +393,38 @@ pixels, and its smallest width is 240 pixels.
 
 The reasons are in [decision 0059](./decisions/0059-the-page-fills-the-window.md).
 
+#### The search, the folders, and the selection
+
+The search finds artifacts of the open project. When it finds none, the text names the
+project. A person with more than one project has the button **Search in all projects**,
+also after the last result. It keeps the text and the filters, except the folder, because a
+folder belongs to one project. The results of each other project come under its name, after
+those of the open project. Archived projects are last, and their title says that they are
+archived. A project shows its first 25 results, and a button continues the search in that
+project. When a project does not answer, the list says so and offers **Try again**. The
+wider search ends when the person clears the text. Back from a result returns to the
+search.
+
+Without a search or a filter, the list shows the folders of the project before its
+artifacts, also the empty ones, with the number of artifacts that the person can read. It
+shows eight folders, and a button shows the rest. A click opens the folder in the list, and
+Back returns to all artifacts. The address does not change. The library also has **Manage
+folders** beside the title, and each row has the name of its folder after the date.
+
+**Select artifacts** at the end of the library changes each row to a check box. A click then
+selects the row and opens nothing. The selection stays while the person searches or changes
+a filter. **Move to a folder** puts the selected artifacts in a folder, in a new folder, or
+in no folder, and a message leads to the folder. An artifact that the server refuses stays
+selected, and the message has its name. **Cancel** and **Escape** end the selection. A
+person who cannot change the artifacts, and an archived project, have no selection.
+
+A row shows a name in up to three lines. The search field has one button that clears it.
+The window of **Manage folders** keeps its top in place when a folder is added, so no
+**Delete** comes under **Create**.
+
+The reasons are in
+[decision 0074](./decisions/0074-search-of-all-projects-and-folders-in-the-list.md).
+
 #### The name and the access in the bar
 
 A click on the name of the open artifact changes it to a field in the same place, in the

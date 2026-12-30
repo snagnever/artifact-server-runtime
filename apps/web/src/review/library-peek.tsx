@@ -110,7 +110,8 @@ function PeekedPage({artifact, icon, peek}: {
 export function LibraryPeek({artifact, icon, onOpen}: {
   readonly artifact: ArtifactDetails["artifact"];
   readonly icon: PictureIcon | null;
-  readonly onOpen: () => void;
+  /** Null while the list selects artifacts, so a click does not leave the selection. */
+  readonly onOpen: (() => void) | null;
 }) {
   // The former page stays until the next one is ready, so the area does not flash.
   const peek = usePeek(artifact, true);
@@ -120,13 +121,15 @@ export function LibraryPeek({artifact, icon, onOpen}: {
         {peek === null ? null : <PeekedPage artifact={artifact} icon={icon} peek={peek} />}
       </div>
       {/* The row of the list does the same for the keyboard. */}
-      <button
-        aria-label={t("Open {name}", {name: artifact.name})}
-        className="as-home__open"
-        onClick={onOpen}
-        tabIndex={-1}
-        type="button"
-      />
+      {onOpen === null ? null : (
+        <button
+          aria-label={t("Open {name}", {name: artifact.name})}
+          className="as-home__open"
+          onClick={onOpen}
+          tabIndex={-1}
+          type="button"
+        />
+      )}
     </div>
   );
 }

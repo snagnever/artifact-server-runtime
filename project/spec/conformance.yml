@@ -3760,6 +3760,62 @@ requirements:
     depends_on: [ADM-024, ADM-025, ADM-026]
     evidence: []
 
+  - id: ADM-036
+    kind: behavior
+    behavior: A search without a result names the project that it searched, and continues in the other projects of the person.
+    owner: web-application
+    source: {file: single-application-administration-spec.md, anchor: the-search-the-folders-and-the-selection}
+    acceptance:
+      behavior: {id: ADM-036-B, description: "Search for an artifact of another project, observe the name of the open project and no result, select Search in all projects, observe the artifact under the name of its project, open it, and return with Back to the same search."}
+      failure: {id: ADM-036-F, description: "A person with one project gets no wider search; a project that does not answer shows a message and Try again while the results of the others stay; an archived project has a title that says so; and a text without a result in any project says so."}
+    deployments: *all
+    status: implementing
+    proof_gap: ADM-036-B and ADM-036-F pass against a local server with SQLite and in Chromium. Other browsers, durable evidence, and team-deployment runs remain unrecorded.
+    depends_on: [ADM-019]
+    evidence: []
+
+  - id: ADM-037
+    kind: behavior
+    behavior: The list shows the folders of the project before its artifacts, and a folder opens in the list.
+    owner: web-application
+    source: {file: single-application-administration-spec.md, anchor: the-search-the-folders-and-the-selection}
+    acceptance:
+      behavior: {id: ADM-037-B, description: "Create two folders and move an artifact into one, observe both folders with their numbers and the name of the folder in the row, open the folder, open its artifact, and return with Back to the folder and then to all artifacts; and open the folder in the list beside an artifact."}
+      failure: {id: ADM-037-F, description: "An empty folder says that it is empty and leads to all artifacts, a search hides the folders, an archived project shows its folders without a control that changes them, and a project without folders shows no title for them."}
+    deployments: *all
+    status: implementing
+    proof_gap: ADM-037-B and ADM-037-F pass against a local server with SQLite and in Chromium. Other browsers, durable evidence, and team-deployment runs remain unrecorded.
+    depends_on: [ADM-019, AGT-006]
+    evidence: []
+
+  - id: ADM-038
+    kind: behavior
+    behavior: A person selects more than one artifact in the library and moves them to a folder in one step.
+    owner: web-application
+    source: {file: single-application-administration-spec.md, anchor: the-search-the-folders-and-the-selection}
+    acceptance:
+      behavior: {id: ADM-038-B, description: "Select three artifacts, one of them after a search, create a folder for them with Create and move, open the folder from the message, and take one artifact out of the folder again."}
+      failure: {id: ADM-038-F, description: "A selection opens no artifact, and Escape ends it; a folder name that exists shows the reason and moves nothing; and an artifact that the server refuses stays selected, with its name in a message, while the others move."}
+    deployments: *all
+    status: implementing
+    proof_gap: ADM-038-B and ADM-038-F pass against a local server with SQLite and in Chromium. Other browsers, durable evidence, and team-deployment runs remain unrecorded.
+    depends_on: [ADM-037]
+    evidence: []
+
+  - id: ADM-039
+    kind: behavior
+    behavior: The lists show names that differ only at their end, and the controls of the search and of the folders do not mislead a click.
+    owner: web-application
+    source: {file: single-application-administration-spec.md, anchor: the-search-the-folders-and-the-selection}
+    acceptance:
+      behavior: {id: ADM-039-B, description: "Publish three artifacts with long names that differ in the last word, and observe each complete name in the library and in the list beside an open artifact."}
+      failure: {id: ADM-039-F, description: "The search field has one button that clears it, and after a new folder the button Create is in the same place, so a second click there deletes nothing."}
+    deployments: *all
+    status: implementing
+    proof_gap: ADM-039-B and ADM-039-F pass against a local server with SQLite and in Chromium. Other browsers, durable evidence, and team-deployment runs remain unrecorded.
+    depends_on: [ADM-019, AGT-006]
+    evidence: []
+
   - id: ADM-040
     kind: behavior
     behavior: A person without a session reads why the page is closed and whom to ask, and the screen never tells if the page of a link exists.

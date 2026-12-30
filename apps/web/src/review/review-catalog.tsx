@@ -3,34 +3,49 @@ import {CheckIcon, FunnelIcon, PinIcon, SearchIcon, XIcon} from "lucide-react";
 import {Icon} from "@/components/icon";
 import {type ReactNode, useId, useLayoutEffect, useRef} from "react";
 
-import type {ArtifactDetails} from "@/api/client";
+import type {ArtifactDetails, ArtifactPage} from "@/api/client";
 import {currentLocale, formatNumber, plural, t} from "@/language/language";
 import {accessSettingLabel, errorText, formatTimestamp} from "@/lib/presentation";
 import {AdvancedSection} from "./advanced-section.tsx";
 import type {ArtifactPicture as PictureIcon} from "../../../../src/core/drawn-icon.js";
 import {ArtifactPicture} from "./artifact-picture.tsx";
 import {formatDay, groupByPeriod} from "./catalog-periods.ts";
+import {LibraryFolders} from "./library-folders.tsx";
 import {ArtifactThumbnail} from "./library-peek.tsx";
+import {MoveNotice, SelectionBar} from "./library-selection.tsx";
 import {type ListPicture, ListPictureChoice, useListPicture} from "./list-picture-choice.tsx";
 import {ownsArtifact} from "./artifact-ownership.ts";
+import {OtherProjectResults, SearchEverywhere} from "./other-project-results.tsx";
+import {projectName} from "./project-name.ts";
 import {AccessIcon} from "./review-icons.tsx";
 import {CatalogLibraryFilters} from "./review-library.tsx";
 import type {ArtifactCatalog} from "./use-artifact-catalog.ts";
+import type {LibrarySelection} from "./use-library-selection.ts";
+import type {OtherProjects} from "./use-other-projects.ts";
 
 export function CatalogBrowser({
-  actions, catalog, details, layout, onPoint, onSelect, onReveal, selectedArtifactId,
+  actions, catalog, details, folderAction = null, layout, onEnterProject, onOpenFolder, onPoint, onSelect, onReveal,
+  others, selectedArtifactId, selection = null,
 }: {
   /** The controls at the end of the last row, or after the search of the library. */
   readonly actions: ReactNode;
   readonly catalog: ArtifactCatalog;
   readonly details: ArtifactDetails | null;
+  /** The control beside the title of the folders. */
+  readonly folderAction?: ReactNode;
   /** The library fills the window. The panel is beside an open artifact. */
   readonly layout: "library" | "panel";
+  /** Continue the search in another project. */
+  readonly onEnterProject: (projectId: string) => void;
+  readonly onOpenFolder: (folderId: string) => void;
   /** The pointer or the focus came to a row. */
   readonly onPoint?: (id: string) => void;
-  readonly onSelect: (id: string, version: string) => void;
+  readonly onSelect: (artifact: ArtifactDetails["artifact"]) => void;
   readonly onReveal: () => void;
+  readonly others: OtherProjects;
   readonly selectedArtifactId: string | null;
+  /** Null for a list without a selection, and for a person who moves no artifact. */
+  readonly selection?: LibrarySelection | null;
 }) {
   const {items, query, searchInput, setQuery, constrained, loading, nextCursor, error, scrollTop, viewer} = catalog;
   const openOutside = !constrained && details !== null && !items.some(({artifact}) => artifact.id === details.artifact.id);
@@ -55,22 +70,54 @@ export function CatalogBrowser({
     newRow?.scrollIntoView({block: "nearest"});
   }, [loading, error, items.length]);
   const more = nextCursor !== null;
+  const selected = selection?.selected ?? null;
+  const selecting = selected !== null;
+  const selectButton = useRef<HTMLButtonElement>(null);
+  const wasSelecting = useRef(selecting);
+  useLayoutEffect(() => {
+    if (wasSelecting.current === selecting) return;
+    wasSelecting.current = selecting;
+    // The control that had the focus is not there any more.
+    const place = selecting
+      ? list.current?.querySelector<HTMLElement>('[data-result][aria-current="true"], [data-result]')
+      : selectButton.current;
+    place?.focus({preventScroll: true});
+  }, [selecting]);
+  // Another project adds its results to those of this one.
+  const everywhere = others.available && others.wanted && !selecting;
+  const found = items.length + (everywhere ? others.results.reduce((total, project) => total + project.items.length, 0) : 0);
+  const moreFound = more || (everywhere && others.results.some((project) => project.more));
   const firstLoad = loading && items.length === 0;
   const empty = !loading && error === null && items.length === 0;
   const reset = (): void => {
     catalog.clearSearchAndFilters();
     searchInput.current?.focus();
   };
-  const row = ({artifact, commentCount, description, icon, pinned}: (typeof items)[number], dated: boolean) => (
+  const emptyFolder = catalog.folderFilter !== null && query.trim() === "" && catalog.commentFilter === "all"
+    && catalog.tagFilters.length === 0 && !catalog.pinnedOnly;
+  const noResults = others.current === null || !others.available
+    ? t("No results for “{query}”.", {query: query.trim()})
+    : t("No results for “{query}” in the project {project}.", {project: projectName(others.current), query: query.trim()});
+  const row = (
+    {artifact, commentCount, description, folderId, icon, pinned}: ArtifactPage["artifacts"][number],
+    dated: boolean,
+  ) => (
     <CatalogRow
       artifact={artifact}
       commentCount={commentCount}
+      chosen={selected?.has(artifact.id) ?? null}
       dated={dated}
       description={description}
+      folder={catalog.folderFilter === null
+        ? catalog.folders.items.find(({id}) => id === folderId)?.name ?? null
+        : null}
       icon={icon}
       key={artifact.id}
       large={layout === "library"}
-      onClick={() => onSelect(artifact.id, artifact.currentVersionId)}
+      onClick={() => {
+        if (selection === null || selected === null) onSelect(artifact);
+        else selection.toggle(artifact);
+      }}
       onPoint={() => onPoint?.(artifact.id)}
       owned={ownsArtifact(viewer, artifact)}
       picture={picture}
@@ -113,7 +160,15 @@ export function CatalogBrowser({
         </div>
         <ActiveCriteria catalog={catalog} />
       </div>
-      <div className="as-catalog-results">
+      <div
+        className="as-catalog-results"
+        onKeyDown={(event) => {
+          if (event.key !== "Escape" || !selecting || event.defaultPrevented) return;
+          event.preventDefault();
+          event.stopPropagation();
+          selection?.cancel();
+        }}
+      >
         <div
           className="as-catalog__list"
           onScroll={(event) => { scrollTop.current = event.currentTarget.scrollTop; }}
@@ -134,16 +189,27 @@ export function CatalogBrowser({
               />
             </>
           ) : null}
+          {constrained || firstLoad ? null : (
+            <LibraryFolders action={folderAction} catalog={catalog} onOpen={onOpenFolder} />
+          )}
           {empty && !openOutside ? (
-            constrained ? (
+            constrained ? everywhere ? <p className="as-catalog-pinned">{noResults}</p> : (
               <div className="as-catalog-empty">
-                <InlineState
-                  description={query.trim() === ""
-                    ? t("No artifacts match these filters.")
-                    : t("No results for “{query}”.", {query: query.trim()})}
-                  title={t("No matching artifacts")}
-                />
-                <button className="as-button" onClick={reset} type="button">{t("Clear search and filters")}</button>
+                {emptyFolder ? (
+                  <InlineState
+                    description={t("Select artifacts in the list of all artifacts, and move them to this folder.")}
+                    title={t("This folder is empty")}
+                  />
+                ) : (
+                  <InlineState
+                    description={query.trim() === "" ? t("No artifacts match these filters.") : noResults}
+                    title={t("No matching artifacts")}
+                  />
+                )}
+                {others.available ? <SearchEverywhere catalog={catalog} others={others} /> : null}
+                <button className="as-button" onClick={reset} type="button">
+                  {emptyFolder ? t("Show all artifacts") : t("Clear search and filters")}
+                </button>
               </div>
             ) : (
               <InlineState description={t("Publish an artifact to see it here.")} title={t("No artifacts yet")} />
@@ -157,20 +223,42 @@ export function CatalogBrowser({
               </section>
             ))
             : items.map((item) => row(item, true))}
+          {items.length > 0 && others.available && !others.wanted && !selecting
+            ? <SearchEverywhere catalog={catalog} others={others} />
+            : null}
+          {everywhere && !firstLoad ? (
+            <OtherProjectResults onEnter={onEnterProject} others={others} row={(item) => row(item, true)} />
+          ) : null}
         </div>
         <footer className="as-catalog-pagination">
+          {selection === null ? null : (
+            <MoveNotice
+              onOpenFolder={(folderId) => {
+                selection.dismissResult();
+                onOpenFolder(folderId);
+              }}
+              selection={selection}
+            />
+          )}
+          {selection === null || !selecting ? null : <SelectionBar catalog={catalog} selection={selection} />}
           {error === null ? null : (
             <p role="alert">
               <strong>{error.cursor === null ? t("Catalog unavailable") : t("Couldn’t load more")}</strong>
               {errorText(error.error)}
             </p>
           )}
-          <span role="status">
-            {loading ? t("Loading…") : more || error !== null
-              ? t("{count} loaded", {count: formatNumber(items.length)})
-              : plural(items.length, "{count} artifact", "{count} artifacts")}
+          {/* The number of the selected artifacts has this place. */}
+          <span className={selecting && !moreFound ? "as-visually-hidden" : undefined} role="status">
+            {loading ? t("Loading…") : moreFound || error !== null
+              ? t("{count} loaded", {count: formatNumber(found)})
+              : plural(found, "{count} artifact", "{count} artifacts")}
             {!loading && error === null && !more ? <span className="as-visually-hidden"> · {t("End of results")}</span> : null}
           </span>
+          {selection === null || selecting || items.length === 0 ? null : (
+            <button className="as-catalog__more" onClick={selection.start} ref={selectButton} type="button">
+              {t("Select artifacts")}
+            </button>
+          )}
           {!more && error === null ? null : (
             <button
               aria-disabled={loading}
@@ -240,13 +328,17 @@ function ActiveCriteria({catalog}: {readonly catalog: ArtifactCatalog}) {
 }
 
 function CatalogRow({
-  artifact, commentCount, dated, description = null, icon = null, large = false, onClick, onPoint, owned, picture, pinned = false, selected,
+  artifact, chosen = null, commentCount, dated, description = null, folder = null, icon = null, large = false, onClick, onPoint, owned, picture, pinned = false, selected,
 }: {
   readonly artifact: ArtifactDetails["artifact"];
+  /** Whether the selection has the artifact. Null when a click opens it. */
+  readonly chosen?: boolean | null;
   readonly commentCount: number | null;
   /** Whether the row shows its date, because no period above it does. */
   readonly dated: boolean;
   readonly description?: string | null;
+  /** The name of the folder, when the list shows more than one. */
+  readonly folder?: string | null;
   readonly icon?: PictureIcon | null;
   /** A row of the library has the name in large letters, with the facts under it. */
   readonly large?: boolean;
@@ -262,10 +354,14 @@ function CatalogRow({
   const discussionLabel = commentCount === null
     ? t("Comment total unavailable")
     : plural(commentCount, "{count} open comment across versions", "{count} open comments across versions");
+  const folderLabel = folder === null ? null : t("Folder: {name}", {name: folder});
   return (
     <button
+      aria-checked={chosen ?? undefined}
       aria-current={selected ? "true" : undefined}
-      aria-label={`${artifact.name} · ${access} · ${discussionLabel}${pinned ? ` · ${t("Pinned by you")}` : ""}`}
+      aria-label={[
+        artifact.name, access, discussionLabel, folderLabel, pinned ? t("Pinned by you") : null,
+      ].filter((part) => part !== null).join(" · ")}
       className="as-artifact-card"
       data-selected={selected}
       data-large={large}
@@ -273,9 +369,13 @@ function CatalogRow({
       onClick={onClick}
       onFocus={onPoint}
       onPointerEnter={onPoint}
-      title={[artifact.name, description, `${access} · ${created}`, commentCount === 0 ? null : discussionLabel].filter((line) => line !== null).join("\n")}
+      role={chosen === null ? undefined : "checkbox"}
+      title={[artifact.name, description, folderLabel, `${access} · ${created}`, commentCount === 0 ? null : discussionLabel].filter((line) => line !== null).join("\n")}
       type="button"
     >
+      {chosen === null ? null : (
+        <span className="as-row-check">{chosen ? <Icon icon={CheckIcon} size={16} /> : null}</span>
+      )}
       {picture === "icon" ? <ArtifactPicture artifact={artifact} icon={icon} /> : <ArtifactThumbnail artifact={artifact} icon={icon} />}
       <strong>{artifact.name}</strong>
       {pinned ? (
@@ -288,6 +388,7 @@ function CatalogRow({
       {large ? (
         <span className="as-artifact-card__facts">
           <time dateTime={artifact.createdAt}>{formatDay(artifact.createdAt)}</time>
+          {folder === null ? null : <span className="as-artifact-card__folder">{folder}</span>}
         </span>
       ) : null}
       {artifact.accessSetting === "account_required" ? null : <AccessIcon access={artifact.accessSetting} />}
