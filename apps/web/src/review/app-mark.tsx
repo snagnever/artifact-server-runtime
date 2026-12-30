@@ -1,3 +1,4 @@
+import type {ThemeMode} from "../../../../src/core/app-theme-colors.js";
 import {ArtifactMark} from "./artifact-mark.tsx";
 import {useAppLogo} from "./app-appearance.ts";
 
@@ -5,11 +6,13 @@ import {useAppLogo} from "./app-appearance.ts";
  * The logo that an administrator chose, or the mark of Artifact Lib. A square
  * place cannot show a wide logo, so it keeps the mark.
  */
-export function AppMark({className, square = false}: {
+export function AppMark({className, mode, square = false}: {
   readonly className?: string;
+  /** The mode of a sample. Without it, the mark has the current mode. */
+  readonly mode?: ThemeMode;
   readonly square?: boolean;
 }) {
-  const logo = useAppLogo();
+  const logo = useAppLogo(mode);
   if (logo === null || (square && logo.wide)) {
     return className === undefined ? <ArtifactMark /> : <ArtifactMark className={className} />;
   }

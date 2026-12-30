@@ -1611,11 +1611,13 @@ ul.as-project-list {
 }
 
 /* The mark is in the row of the bar, so the bar covers less of the page. */
-.as-focus-controls-dock {
+.as-focus-controls-dock,
+.as-bar-sample__bar {
   --as-mark-size: 40px;
 }
 
-.as-focus-controls-dock .as-focus-controls {
+.as-focus-controls-dock .as-focus-controls,
+.as-bar-sample__bar .as-focus-controls {
   padding-inline-start: calc(var(--as-mark-size) + 5px);
 }
 
@@ -4987,11 +4989,13 @@ ul.as-project-list {
     transform: none;
   }
 
-  .as-focus-controls-dock {
+  .as-focus-controls-dock,
+  .as-bar-sample__bar {
     --as-mark-size: 44px;
   }
 
-  .as-focus-controls-dock .as-focus-controls {
+  .as-focus-controls-dock .as-focus-controls,
+  .as-bar-sample__bar .as-focus-controls {
     border-radius: calc(16px * var(--as-round));
     gap: 2px;
     padding: 4px;

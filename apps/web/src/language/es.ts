@@ -1517,6 +1517,9 @@ export const es: Translations = {
   "Color of the theme": "Color del tema",
   "Use the color of the theme": "Usar el color del tema",
   "Write a color such as #1a7f5a.": "Escribe un color como #1a7f5a.",
+  "Bar of the open artifact": "Barra del artefacto abierto",
+  "This bar appears over each artifact that a member opens. It shows the logo only if the image is square.":
+    "Esta barra aparece sobre cada artefacto que abre un miembro. Solo muestra el logo si la imagen es cuadrada.",
   Logo: "Logo",
   "It replaces the logo of Artifact Lib at the top of the screens, and changes for all members immediately. A square image also appears in the full-screen bar. SVG, PNG, JPEG, or WebP.":
     "Reemplaza el logo de Artifact Lib en la parte superior de las pantallas y cambia para todos los miembros de inmediato. Una imagen cuadrada también aparece en la barra de pantalla completa. SVG, PNG, JPEG o WebP.",

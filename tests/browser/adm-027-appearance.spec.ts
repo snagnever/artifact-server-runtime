@@ -28,6 +28,13 @@ const lookOf = (page: Page) => page.evaluate(() => {
   };
 });
 
+/** The main button in the sample of the bar, in light and in dark. */
+const barActions = (page: Page) => page.locator(".as-bar-sample .as-focus-controls__share")
+  .evaluateAll((buttons) => buttons.map((button) => getComputedStyle(button).backgroundColor));
+
+const rgb = (color: string) =>
+  `rgb(${[1, 3, 5].map((start) => Number.parseInt(color.slice(start, start + 2), 16)).join(", ")})`;
+
 test("ADM-027-B: an administrator tries a theme and a brand color, saves them, and adds a logo that each member then sees", async ({browser}) => {
   const fixture = await startBrowserFixture(browser, {colorScheme: "light"});
   const {context, page, server} = fixture;
@@ -57,6 +64,8 @@ test("ADM-027-B: an administrator tries a theme and a brand color, saves them, a
     expect(light.accent).not.toBe(brand);
     await expect.poll(() => lookOf(page))
       .toEqual({accent: light.accent, action: brand, theme: "tide"});
+    // The sample of the bar has both modes, before the look is saved.
+    await expect.poll(() => barActions(page)).toEqual([rgb(light.action), rgb(dark.action)]);
     await save.click();
     await expect(save).toBeDisabled();
     // Another tab of the same browser gets the look without a reload.
@@ -76,6 +85,8 @@ test("ADM-027-B: an administrator tries a theme and a brand color, saves them, a
     });
     await expect(lightLogo.getByRole("img")).toBeVisible();
     await expect(page.getByRole("group", {name: "Logo for dark"})).toContainText("Uses the logo for light");
+    // The place in the bar is square, so a wide logo does not go there.
+    await expect(page.locator(".as-bar-sample img")).toHaveCount(0);
 
     const memberContext = await browser.newContext({colorScheme: "dark"});
     try {
@@ -140,6 +151,7 @@ test("ADM-027-F: a refused image and a wrong color change nothing, the first scr
       buffer: squareLogo, mimeType: "image/svg+xml", name: "logo.svg",
     });
     await expect(logo.getByRole("img")).toBeVisible();
+    await expect(page.locator(".as-bar-sample img")).toHaveCount(2);
 
     // The sign-in screen of a person without a session has the look too.
     const visitor = await browser.newContext({colorScheme: "light"});

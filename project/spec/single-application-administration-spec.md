@@ -625,6 +625,8 @@ Rules:
   runs nothing.
 - A wide logo has a name in it, so the name Artifact Lib is not beside it. The mark on
   the full-screen bar is square, so a wide logo does not replace it.
+- A sample shows the full-screen bar in light and in dark with the look that the
+  administrator tries and with the saved logo.
 - The artifacts and their public pages do not change. **Help** keeps the name and the
   licenses of Artifact Lib.
 

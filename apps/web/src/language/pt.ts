@@ -1513,6 +1513,9 @@ export const pt = {
   "Color of the theme": "Cor do tema",
   "Use the color of the theme": "Usar a cor do tema",
   "Write a color such as #1a7f5a.": "Escreva uma cor como #1a7f5a.",
+  "Bar of the open artifact": "Barra do artefato aberto",
+  "This bar appears over each artifact that a member opens. It shows the logo only if the image is square.":
+    "Esta barra aparece sobre cada artefato que um membro abre. Ela só mostra o logo se a imagem for quadrada.",
   Logo: "Logo",
   "It replaces the logo of Artifact Lib at the top of the screens, and changes for all members immediately. A square image also appears in the full-screen bar. SVG, PNG, JPEG, or WebP.":
     "Substitui o logo do Artifact Lib no topo das telas e muda para todos os membros imediatamente. Uma imagem quadrada também aparece na barra de tela cheia. SVG, PNG, JPEG ou WebP.",

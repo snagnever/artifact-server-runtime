@@ -268,10 +268,12 @@ const styleNames = {
   border: "border",
   canvas: "canvas",
   field: "field",
+  fold: "iris-fold",
   ground: "ground",
   muted: "muted",
   onAction: "on-action",
   raised: "surface-raised",
+  soft: "iris-soft",
   subtle: "subtle",
   text: "text",
 } as const satisfies Record<keyof ThemeColors, string>;

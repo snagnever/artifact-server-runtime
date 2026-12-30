@@ -13,6 +13,7 @@ import {type Appearance, appliedAppearance} from "../../../../src/core/appearanc
 import {brandColors, readBrandColor} from "../../../../src/core/brand-color.js";
 import {previewAppearance, showSavedAppearance} from "./app-appearance.ts";
 import {logoFileTypes, preparedLogo} from "./app-logo-file.ts";
+import {FocusBarSample} from "./focus-bar-sample.tsx";
 import {useReviewTheme} from "./review-theme.ts";
 import "./settings-appearance.css";
 
@@ -120,6 +121,7 @@ function LookForm({onSaved, saved}: {
           theme: color === null && saved.default.color !== null ? applied.theme : draft.theme,
         })}
       />
+      <BarSection look={applied} />
       <div className="as-appearance__actions" data-changed={changed}>
         <Button disabled={!changed || pending} type="submit">
           {pending ? t("Saving…") : t("Save for all members")}
@@ -282,6 +284,24 @@ function ColorField({look, onChange}: {
         ))}
       </div>
     </fieldset>
+  );
+}
+
+/** The bar of an open artifact in both modes, with the look and with the saved logo. */
+function BarSection({look}: {readonly look: Appearance}) {
+  return (
+    <section className="as-appearance__section">
+      <h2>{t("Bar of the open artifact")}</h2>
+      <p>{t("This bar appears over each artifact that a member opens. It shows the logo only if the image is square.")}</p>
+      <div className="as-bar-samples">
+        {themeModes.map((mode) => (
+          <figure key={mode}>
+            <FocusBarSample look={look} mode={mode} />
+            <figcaption>{t(modeNames[mode])}</figcaption>
+          </figure>
+        ))}
+      </div>
+    </section>
   );
 }
 

@@ -5,7 +5,7 @@ import {api} from "@/api/client";
 import {type AppearanceSettings, appearanceSchema} from "@/api/appearance";
 
 import {originalAppTheme} from "../../../../src/core/app-theme.js";
-import type {ThemeMode} from "../../../../src/core/app-theme-colors.js";
+import {type ThemeMode, themeModes} from "../../../../src/core/app-theme-colors.js";
 import {type Appearance, originalAppearance} from "../../../../src/core/appearance.js";
 import {brandColors, type BrandColors} from "../../../../src/core/brand-color.js";
 import {reviewIsDark, subscribeToReviewTheme} from "./review-theme.ts";
@@ -52,11 +52,19 @@ export interface AppLogoImage {
   readonly url: string;
 }
 
+/** The logo of each mode, or null for the mark of Artifact Lib. */
+interface ShownLogos {
+  dark: AppLogoImage | null;
+  light: AppLogoImage | null;
+}
+
 const listeners = new Set<() => void>();
 let current: Stored | null = null;
 /** The look that an administrator tries before they save it. */
 let preview: Appearance | null = null;
-let logo: AppLogoImage | null = null;
+let currentMode: ThemeMode = "light";
+/** Each image keeps its identity while it does not change. */
+const shownLogos: ShownLogos = {dark: null, light: null};
 
 /** Apply the look before the first component renders. */
 export async function startAppearance(): Promise<void> {
@@ -113,8 +121,11 @@ function applyAppearance(): void {
     if (brand === null) root.style.removeProperty(style);
     else root.style.setProperty(style, brand[name]);
   }
-  const next = logoOf(mode);
-  if (next?.url !== logo?.url || next?.wide !== logo?.wide) logo = next;
+  currentMode = mode;
+  for (const each of themeModes) {
+    const next = logoOf(each);
+    if (next?.url !== shownLogos[each]?.url || next?.wide !== shownLogos[each]?.wide) shownLogos[each] = next;
+  }
   for (const listener of listeners) listener();
 }
 
@@ -174,7 +185,7 @@ export function subscribeToAppearance(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-/** The logo of the current mode, or null for the mark of Artifact Lib. */
-export function useAppLogo(): AppLogoImage | null {
-  return useSyncExternalStore(subscribeToAppearance, () => logo);
+/** The logo of one mode, or null for the mark of Artifact Lib. The usual mode is the current one. */
+export function useAppLogo(mode?: ThemeMode): AppLogoImage | null {
+  return useSyncExternalStore(subscribeToAppearance, () => shownLogos[mode ?? currentMode]);
 }
