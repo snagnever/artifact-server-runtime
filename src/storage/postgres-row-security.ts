@@ -1,5 +1,5 @@
 import * as PgClient from "@effect/sql-pg/PgClient";
-import {Effect, Option, Schema} from "effect";
+import {Effect, Option, Schema, Semaphore} from "effect";
 import * as Reactivity from "effect/unstable/reactivity/Reactivity";
 import {make as makeSqlClient, SqlClient} from "effect/unstable/sql/SqlClient";
 import {z} from "zod";
@@ -217,20 +217,23 @@ export const enterInstallation = Effect.fn("PostgresRowSecurity.enterInstallatio
 /**
  * Make a client that runs each statement in a transaction of one installation.
  * The value ends with the transaction, so the next user of the connection does
- * not get it. A statement outside a transaction gets its own one.
+ * not get it. A statement outside a transaction gets its own one. More
+ * transactions than `connections` wait, so one installation cannot use all
+ * connections of the pool.
  */
 export const makeInstallationClient = Effect.fn("PostgresRowSecurity.makeInstallationClient")(
-  function*(installationId: string) {
+  function*(installationId: string, connections: number) {
     const pool = yield* SqlClient;
+    const turns = yield* Semaphore.make(connections);
     const enter = enterInstallation(installationId).pipe(
       Effect.provideService(SqlClient, pool),
     );
     const withTransaction: SqlClient["withTransaction"] = (effect) =>
       Effect.flatMap(
         Effect.serviceOption(pool.transactionService),
-        (current) => pool.withTransaction(
-          Option.isSome(current) ? effect : Effect.andThen(enter, effect),
-        ),
+        (current) => Option.isSome(current)
+          ? pool.withTransaction(effect)
+          : turns.withPermit(pool.withTransaction(Effect.andThen(enter, effect))),
       );
     const client = yield* makeSqlClient({
       // Only a stream uses this connection, and a stream has no transaction here.

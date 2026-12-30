@@ -8,12 +8,14 @@ import {type Appearance, originalAppearance} from "../core/appearance.js";
 import type {BrowserAccess} from "../core/browser-access.js";
 import {deletedBefore} from "../core/deleted-data.js";
 import {type ErrorCode, errorCodes} from "../core/errors.js";
+import type {ServiceLimits} from "../core/service-limits.js";
 import {
   readWorkspaceHost,
   type Workspace,
   workspaceOrigin,
   workspaceStatuses,
 } from "../core/workspace.js";
+import {type ClientAddress, createRequestGate} from "../http/request-gate.js";
 import {createAccountApp, invitationPath, reportPath} from
   "../http/create-account-app.js";
 import {createAccountIdentityProvider} from
@@ -78,6 +80,8 @@ export interface WorkspaceServiceConfig extends Required<Pick<
   /** The look of the accounts, and of each workspace that chose none. */
   readonly defaultAppearance?: Appearance;
   readonly databaseUrl: Redacted.Redacted;
+  /** Limits of each workspace and of the requests; absent is no limit. */
+  readonly limits?: ServiceLimits;
   /** The parent origin. The workspace `acme` is at `acme.` below its host. */
   readonly origin: string;
   /** The maximum for all workspaces of this process together. */
@@ -106,7 +110,7 @@ export interface WorkspaceService {
    */
   cleanupStaging(limit: number): Promise<WorkspaceCleanupReport>;
   close(): Promise<void>;
-  readonly fetch: (request: Request) => Promise<Response>;
+  readonly fetch: (request: Request, address?: ClientAddress) => Promise<Response>;
 }
 
 const maximumCatalogAnswers = 10_000;
@@ -139,6 +143,7 @@ export async function createWorkspaceService(
   const catalog = new PostgresWorkspaceCatalog(database);
   const answers = new CatalogAnswers(config.catalogCacheMilliseconds ?? 10_000);
   const runtimes = new Map<string, Promise<ExternalStorageRuntime>>();
+  const gate = createRequestGate(config.limits?.requestLimits ?? null);
   let closed = false;
 
   const accountOrigin = workspaceOrigin(config.origin, accountHostName);
@@ -158,6 +163,7 @@ export async function createWorkspaceService(
   const deletion = new WorkspaceDeletion({database, objectStorage: config.objectStorage});
   const accounts = new AccountService({
     accounts: new PostgresAccountRepository(database),
+    credentialAccepted: gate?.accept,
     catalog,
     clock,
     invitations,
@@ -222,6 +228,9 @@ export async function createWorkspaceService(
       contentDomain: config.contentDomain,
       defaultAppearance,
       documentLimits: config.documentLimits,
+      credentialAccepted: gate === null ? undefined : (credential, personId) =>
+        gate.accept(credential, `${workspace.installationId}:${personId}`),
+      storageQuota: config.limits?.storageQuota ?? null,
       installationId: workspace.installationId,
       logAnnotations: {workspace: workspace.name},
       objectStorage: config.objectStorage,
@@ -392,6 +401,27 @@ export async function createWorkspaceService(
     );
   };
 
+  const respond = async (request: Request): Promise<Response> => {
+    const host = readWorkspaceHost(new URL(request.url).hostname, domains);
+    if (host.kind === "service") return serviceResponse(request);
+    if (host.kind === "unknown") return unknownAddress();
+    if (host.kind === "account") return accountApp.fetch(request);
+    let runtime: ExternalStorageRuntime;
+    try {
+      const workspace = await (host.kind === "content"
+        ? answers.read(`content:${host.token}`, () =>
+          catalog.findByContentToken(host.token))
+        : answers.read(`name:${host.name}`, () => catalog.findByName(host.name)));
+      if (workspace === null) return unknownAddress();
+      const refused = gate?.enterWorkspace(request, workspace.installationId) ?? null;
+      if (refused !== null) return refused;
+      runtime = await runtimeOf(workspace);
+    } catch {
+      return unavailable();
+    }
+    return runtime.app.fetch(request);
+  };
+
   return {
     cleanupStaging,
     close: async () => {
@@ -403,24 +433,10 @@ export async function createWorkspaceService(
       await observability.dispose();
       await Promise.all([probeStorage.close(), database.close()]);
     },
-    fetch: async (request) => {
-      const host = readWorkspaceHost(new URL(request.url).hostname, domains);
-      if (host.kind === "service") return serviceResponse(request);
-      if (host.kind === "unknown") return unknownAddress();
-      if (host.kind === "account") return accountApp.fetch(request);
-      let runtime: ExternalStorageRuntime;
-      try {
-        const workspace = await (host.kind === "content"
-          ? answers.read(`content:${host.token}`, () =>
-            catalog.findByContentToken(host.token))
-          : answers.read(`name:${host.name}`, () => catalog.findByName(host.name)));
-        if (workspace === null) return unknownAddress();
-        runtime = await runtimeOf(workspace);
-      } catch {
-        return unavailable();
-      }
-      return runtime.app.fetch(request);
-    },
+    fetch: (request, address = null) =>
+      gate === null
+        ? respond(request)
+        : gate.answer(request, address, () => respond(request)),
   };
 }
 

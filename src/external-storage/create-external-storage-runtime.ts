@@ -1,3 +1,5 @@
+import type {CredentialAccepted} from "../application/authentication.js";
+import type {StorageQuota} from "../core/service-limits.js";
 import {Effect, Layer, ManagedRuntime, type Redacted, References} from "effect";
 
 import type {ApplicationRuntime} from "../application/application-runtime.js";
@@ -110,6 +112,10 @@ export interface InstallationRuntimeConfig {
   readonly contentDomain: string;
   /** The look of the screens where nobody chose one; absent keeps the original look. */
   readonly defaultAppearance?: Appearance;
+  /** Learns the person of each accepted credential, for the request limits. */
+  readonly credentialAccepted?: CredentialAccepted | undefined;
+  /** What the stored files can use; absent is no quota. */
+  readonly storageQuota?: StorageQuota | null;
   /** Limits for the documents of each artifact; absent keeps the defaults. */
   readonly documentLimits?: DocumentLimits;
   readonly externalApiBearerVerifier?: BearerCredentialVerifier;
@@ -237,6 +243,8 @@ export async function createInstallationRuntime(
       clock: runtimeClock,
       dispatches: repository,
       documentLimits: config.documentLimits ?? defaultDocumentLimits,
+    credentialAccepted: config.credentialAccepted,
+    storageQuota: config.storageQuota ?? null,
       documents: new PostgresArtifactDataRepository(
         database,
         config.installationId,

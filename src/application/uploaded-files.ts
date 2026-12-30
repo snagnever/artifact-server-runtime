@@ -19,6 +19,7 @@ import {
   requirePartSize,
 } from "./file-part.js";
 import {ProjectManagementService} from "./project-management.js";
+import type {StorageSpace} from "./storage-space.js";
 import type {UploadGrantSecretProvider} from "./staged-upload.js";
 import {
   dataRoles,
@@ -194,6 +195,7 @@ export interface UploadedFileDependencies {
     ) => Effect.Effect<boolean, ArtifactRepositoryFailure | DataQuotaExceeded>;
   };
   readonly secrets: UploadGrantSecretProvider;
+  readonly storage: Pick<StorageSpace, "requireReservedSpace">;
 }
 
 /** Expected failures of a read of uploaded files. */
@@ -295,7 +297,7 @@ export class UploadedFileService extends Context.Service<
         const {requireCapability} = yield* ArtifactCapabilityService;
         const projects = yield* ProjectManagementService;
         const visibility = yield* ArtifactVisibilityService;
-        const {blobs, clock, ids, limits, repository, secrets} = dependencies;
+        const {blobs, clock, ids, limits, repository, secrets, storage} = dependencies;
 
         const admit = Effect.fnUntraced(function*(command: FileCommand) {
           const {artifact, declarationHash, manager, settings} =
@@ -371,6 +373,11 @@ export class UploadedFileService extends Context.Service<
               message: "The declaration of the artifact changed during the upload. Try again.",
             });
           }
+          yield* storage.requireReservedSpace().pipe(
+            Effect.onError(() =>
+              repository.deleteFile(artifact.id, fileId).pipe(Effect.ignore)
+            ),
+          );
           return {artifactId: artifact.id, expiresAt, fileId};
         });
 

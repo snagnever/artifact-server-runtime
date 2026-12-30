@@ -9,7 +9,7 @@ A person has one **account** for all workspaces. An operator creates a workspace
 1. Choose the parent origin of the workspaces, for example `https://example.com`. The workspace `acme` is at `https://acme.example.com`.
 2. Choose a content domain with a different registrable domain, for example `pages.example.net`. All workspaces use it.
 3. Point `*.example.com` and `*.pages.example.net` to the service, and get a wildcard certificate for each one.
-4. Configure the proxy to keep the `Host` header and to set `X-Forwarded-Proto: https`. The host selects the workspace. The service uses no other header, query, path, or token for this.
+4. Configure the proxy to keep the `Host` header and to set `X-Forwarded-Proto: https`. The host selects the workspace. The service uses no other header, query, path, or token for this. The proxy must also add the address of the visitor to `X-Forwarded-For`. If a request passes more than one proxy, set `ARTIFACT_SERVER_PROXY_COUNT` to their number.
 5. Register one address at the identity provider: `https://account.example.com/auth/callback`. Each login of the service uses it. A new workspace needs no change at the provider.
 
 ## Configure the service
@@ -24,7 +24,7 @@ A person has one **account** for all workspaces. An operator creates a workspace
 | `ARTIFACT_SERVER_THEME`, `ARTIFACT_SERVER_THEME_COLOR` | The look of the account pages, and of each workspace that chose none. The themes are in the [administration spec](../project/spec/single-application-administration-spec.md#appearance). |
 | `ARTIFACT_SERVER_SIGN_UP` | `open` lets each person with a verified email create a workspace. The default is `closed`. |
 
-The variables of the object store, the limits, and the session are the same as in a standalone installation. Each limit applies to each workspace.
+The variables of the object store, the limits, and the session are the same as in a standalone installation. Each limit applies to each workspace. The service also limits the stored files and the requests, see [Limits of each workspace](#limits-of-each-workspace).
 
 The service refuses the settings of one installation: `ARTIFACT_SERVER_ORIGIN`, `ARTIFACT_SERVER_INSTALLATION_ID`, `ARTIFACT_SERVER_API_TOKEN`, and `ARTIFACT_SERVER_BOOTSTRAP_ADMIN_EMAIL`. It also refuses automatic admission, issuer groups, a directory, and Git history. A standalone server refuses `ARTIFACT_SERVER_WORKSPACES_ORIGIN`.
 
@@ -54,6 +54,14 @@ artifactserver start-workspaces --host 0.0.0.0 --port 8787
 Run `workspace grant-role` again after each `migrate apply`, because a new version can add tables. The service does not start when Postgres does not limit its role, or when the role cannot use a table. The message names the cause.
 
 `/health` and `/ready` answer only at a host that is not below one of the two domains, such as the IP address of the container. Configure the health check to use this address.
+
+## Limits of each workspace
+
+Without a setting, a workspace can store 10 GiB and receive 12,000 requests in one minute. One person can send 1,200 requests in one minute, and one network address without a login 3,000. [Limit stored files and requests](./deployment.md#limit-stored-files-and-requests) has the variables and the exact rules.
+
+- A workspace at its limit does not change the other workspaces. Its visitors and members wait together.
+- One workspace uses at most half of the database connections of a process at the same time. Set `ARTIFACT_SERVER_POSTGRES_MAX_CONNECTIONS` to 4 or more.
+- All workspaces have the same limits. A limit for one customer does not exist yet.
 
 ## Accounts and sign-up
 
@@ -96,7 +104,7 @@ artifactserver workspace unblock-link https://acme.example.com/artifacts/art_...
 - `block-link` closes the public link. An admin of the workspace cannot open it again. The command also accepts the address of the content host.
 - `unblock-link` ends the block. The link stays closed until a person of the workspace opens it.
 
-To close all pages of a workspace, use `workspace remove`. One page keeps a maximum of 20 open reports and one workspace a maximum of 1,000. The service does not limit the number of requests of one visitor, so configure this limit in the proxy.
+To close all pages of a workspace, use `workspace remove`. One page keeps a maximum of 20 open reports and one workspace a maximum of 1,000.
 
 ## Manage the workspaces
 

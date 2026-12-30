@@ -457,7 +457,7 @@ export const es: Translations = {
   "The server did not accept this comment.": "El servidor no aceptó este comentario.",
   "The status of this send changed. Check Sent for the latest status.":
     "El estado de este envío cambió. Consulta el estado actual en Enviados.",
-  "The storage of this artifact is full.": "El almacenamiento de este artefacto está lleno.",
+  "The storage is full. Delete some files, or ask for more space.": "El almacenamiento está lleno. Elimina algunos archivos o pide más espacio.",
   "There were too many requests. Wait a moment, and try again.":
     "Hubo demasiadas solicitudes. Espera un momento e intenta de nuevo.",
   "This agent is no longer registered.": "Este agente ya no está registrado.",

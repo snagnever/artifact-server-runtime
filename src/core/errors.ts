@@ -13,6 +13,7 @@ export const errorCodes = {
   dataAccessDenied: "DATA_ACCESS_DENIED",
   dataQuotaExceeded: "DATA_QUOTA_EXCEEDED",
   dataRateLimited: "DATA_RATE_LIMITED",
+  requestRateLimited: "REQUEST_RATE_LIMITED",
   dispatchNotFound: "DISPATCH_NOT_FOUND",
   dispatchStateConflict: "DISPATCH_STATE_CONFLICT",
   documentConflict: "DOCUMENT_CONFLICT",
@@ -400,7 +401,7 @@ export class DocumentConflict extends Schema.TaggedError<DocumentConflict>()(
   messageField,
 ) {}
 
-/** A write exceeds the document quota of the artifact or of the installation. */
+/** A write exceeds the quota of the artifact or of the installation, for documents or for stored files. */
 export class DataQuotaExceeded extends Schema.TaggedError<DataQuotaExceeded>()(
   "DataQuotaExceeded",
   messageField,
@@ -662,6 +663,7 @@ export class ArtifactRepositoryFailure extends Schema.TaggedError<ArtifactReposi
       "findVersionContent",
       "deleteArtifact",
       "removeDeletedData",
+      "readStorageUsage",
       "listAgentDispatches",
       "listArtifactActions",
       "listArtifactAcceptedVisitors",

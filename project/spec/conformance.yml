@@ -2341,6 +2341,20 @@ requirements:
     depends_on: [WSP-005, WSP-007, WSP-010]
     evidence: []
 
+  - id: WSP-012
+    kind: security
+    behavior: The use of one workspace, up to its limits and above them, stops no request, publication, or login of another workspace.
+    owner: operations
+    source: {file: workspace-spec.md, anchor: quotas-and-limits}
+    acceptance:
+      behavior: {id: WSP-012-B, description: "Fill the storage of one workspace and use all its requests, then see HTTP 409 and HTTP 429 there, while another workspace plans an upload and answers."}
+      failure: {id: WSP-012-F, description: "While twenty requests of one workspace wait for a locked row and the process has four connections, another workspace publishes a page."}
+    deployments: *workspace_service
+    status: implementing
+    proof_gap: WSP-012-B and WSP-012-F pass against Postgres and S3-compatible storage. A run with production load remains unrecorded.
+    depends_on: [WSP-003, WSP-004, OPS-014, OPS-015]
+    evidence: []
+
   - id: SEC-001
     kind: security
     behavior: Published websites are treated as untrusted arbitrary browser JavaScript.
@@ -5086,6 +5100,34 @@ requirements:
     status: implementing
     proof_gap: The contract passes with SQLite, Postgres in both database roles, and D1 in the local Workers runtime. The removal of objects passes with MinIO and the emulators of Google Cloud Storage and Azure. Durable evidence and live provider runs remain unrecorded.
     depends_on: [PUB-009, OPS-006]
+    evidence: []
+
+  - id: OPS-014
+    kind: security
+    behavior: The stored files of an installation stay below the quota of the operator, on each way to store a file, and equal files count one time.
+    owner: operations
+    source: {file: artifact-server-product-spec.html, anchor: architecture}
+    acceptance:
+      behavior: {id: OPS-014-B, description: "Publish below the quota, publish the same file again, and then get a refusal from an upload, a text publication, a generator, and the upload of a page, while a new name still works."}
+      failure: {id: OPS-014-F, description: "A plan of a very large file, a plan above the quota, and four plans at the same time do not pass the quota, and a refused plan holds no space."}
+    deployments: *all
+    status: implementing
+    proof_gap: The use of the storage passes the same contract with SQLite, Postgres, and D1. The refusals pass with SQLite and in the workspace service on Postgres. Durable evidence and live provider runs remain unrecorded.
+    depends_on: [PUB-008, OPS-013]
+    evidence: []
+
+  - id: OPS-015
+    kind: security
+    behavior: A Node server refuses the requests of a person, an address, or a workspace above the limits of the operator, with the time to wait, and before it uses the database.
+    owner: operations
+    source: {file: artifact-server-product-spec.html, anchor: architecture}
+    acceptance:
+      behavior: {id: OPS-015-B, description: "Send more requests than the limit of a person, an address, a sign-in, and a workspace, receive HTTP 429 with the time to wait, and send again after this time."}
+      failure: {id: OPS-015-F, description: "Changed credentials, an invented address, and requests at the same time give no more requests, and the wrong key of one agent stops no other person of its network."}
+    deployments: *workspace_service
+    status: implementing
+    proof_gap: The limits pass as a component and in the workspace service with Postgres. The numbers belong to one process. A run with production load remains unrecorded.
+    depends_on: [WSP-001]
     evidence: []
 
   - id: REL-001
