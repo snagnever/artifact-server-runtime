@@ -98,9 +98,13 @@ export const es: Translations = {
   "View files": "Ver archivos",
   "View projects": "Ver proyectos",
   Viewing: "En pantalla",
+  "You are viewing": "Estás viendo",
   Views: "Visualizaciones",
   "Rename “{name}”": "Renombrar “{name}”",
   "Name of the artifact": "Nombre del artefacto",
+  "Close message": "Cerrar mensaje",
+  "Rename artifact": "Renombrar artefacto",
+  "“{name}” was deleted.": "“{name}” se eliminó.",
   "The name could not be changed.": "No se pudo cambiar el nombre.",
   "Who can open it: {access}": "Quién puede abrirlo: {access}",
   "Who can open it: {access}. Select to change it.":
@@ -121,7 +125,7 @@ export const es: Translations = {
   "Artifact Lib could not open this link.": "Artifact Lib no pudo abrir este enlace.",
 
   // Artifact ownership
-  "Local agent": "Agente local",
+  "AI agent of this server": "Agente de IA de este servidor",
 
   // Artifact statistics
   "Former member": "Miembro anterior",
@@ -518,6 +522,7 @@ export const es: Translations = {
   "Use this version": "Usar esta versión",
   "Version details": "Detalles de la versión",
   "current##version": "actual",
+  "Everyone sees this one": "Todos ven esta",
   "from the page": "desde la página",
   "link to version {number}": "enlace de la versión {number}",
   "{count} events loaded": "{count} eventos cargados",
@@ -750,6 +755,7 @@ export const es: Translations = {
   // Owner
   "Another member": "Otro miembro",
   "Deleted person": "Persona eliminada",
+  "Local administrator": "Administrador local",
   Change: "Cambiar",
   "Change owner": "Cambiar propietario",
   "Choose a member": "Elige un miembro",
@@ -1654,8 +1660,11 @@ export const es: Translations = {
 
   // Share access
   "Access could not be changed.": "No se pudo cambiar el acceso.",
-  "Anyone can forward the link. It does not make a local server reachable from the internet.":
-    "Cualquier persona puede reenviar el enlace. El enlace no hace que un servidor local sea accesible desde internet.",
+  "Anyone can forward the link.": "Cualquier persona puede reenviar el enlace.",
+  "This link opens only on this computer. It does not open for another person.":
+    "Este enlace solo se abre en esta computadora. No se abre para otra persona.",
+  "Your AI cannot open or change the page with this choice.":
+    "Tu IA no puede abrir ni cambiar la página con esta opción.",
   "Anyone who can reach this server can open the page without an account. Members can also comment.":
     "Cualquier persona que llega a este servidor puede abrir la página sin cuenta. Los miembros también pueden comentar.",
   "Public: anyone with the link": "Público: cualquier persona con el enlace",

@@ -21,6 +21,7 @@ export function VersionsInspector({
   current,
   onMakeCurrent,
   onSelect,
+  restricted,
   selectedVersionId,
   versions,
 }: {
@@ -31,6 +32,8 @@ export function VersionsInspector({
     expectedCurrentVersionId: string,
   ) => Promise<boolean>;
   readonly onSelect: (versionId: string) => void;
+  /** No other person sees the current version. */
+  readonly restricted: boolean;
   readonly selectedVersionId: string | null;
   readonly versions: readonly VersionListItem[];
 }) {
@@ -56,10 +59,10 @@ export function VersionsInspector({
                   {selectedVersionId === version.id ? (
                     <span className="as-viewing">
                       <Icon icon={CheckIcon} size={14} />
-                      {t("Viewing")}
+                      {t("You are viewing")}
                     </span>
                   ) : null}
-                  {version.id === current.id ? <span>{t("current##version")}</span> : null}
+                  {version.id === current.id ? <span>{restricted ? t("current##version") : t("Everyone sees this one")}</span> : null}
                 </span>
               </button>
               <div className="as-version-list__actions">

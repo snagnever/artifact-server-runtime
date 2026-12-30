@@ -68,6 +68,8 @@ test.describe("A new comment in full screen", () => {
     expect(card.width * card.height).toBeLessThan(1280 * 720 * 0.08);
 
     await field.fill("Use the name of the harbor.");
+    // The button changes from pale to full color. The check reads the colors that stay.
+    await expect(page.getByRole("button", {name: "Post comment"})).toHaveCSS("opacity", "1");
     const accessibility = await new AxeBuilder({page}).include(".as-page-comment")
       .withTags(["wcag2a", "wcag2aa", "wcag22aa"]).analyze();
     expect(accessibility.violations).toEqual([]);
@@ -102,6 +104,7 @@ test.describe("A new comment in full screen", () => {
     await expect(page.locator(".as-preview-panel")).toBeFocused();
     await page.keyboard.press("c");
     await expect(note).toHaveValue("Add a map.");
+    await expect(note).toBeFocused();
 
     await page.locator(".as-preview-panel").focus();
     await page.keyboard.press("]");

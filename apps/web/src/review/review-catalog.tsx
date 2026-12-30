@@ -14,7 +14,7 @@ import {LibraryFolders} from "./library-folders.tsx";
 import {ArtifactThumbnail} from "./library-peek.tsx";
 import {MoveNotice, SelectionBar} from "./library-selection.tsx";
 import {type ListPicture, ListPictureChoice, useListPicture} from "./list-picture-choice.tsx";
-import {ownsArtifact} from "./artifact-ownership.ts";
+import {restrictsToSelf} from "./artifact-ownership.ts";
 import {OtherProjectResults, SearchEverywhere} from "./other-project-results.tsx";
 import {projectName} from "./project-name.ts";
 import {AccessIcon} from "./review-icons.tsx";
@@ -119,7 +119,7 @@ export function CatalogBrowser({
         else selection.toggle(artifact);
       }}
       onPoint={() => onPoint?.(artifact.id)}
-      owned={ownsArtifact(viewer, artifact)}
+      owned={restrictsToSelf(viewer, artifact)}
       picture={picture}
       pinned={pinned}
       selected={artifact.id === selectedArtifactId}
@@ -183,7 +183,7 @@ export function CatalogBrowser({
                 commentCount={null}
                 dated
                 onClick={onReveal}
-                owned={ownsArtifact(viewer, details.artifact)}
+                owned={restrictsToSelf(viewer, details.artifact)}
                 picture={picture}
                 selected
               />

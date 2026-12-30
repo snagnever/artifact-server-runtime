@@ -3760,6 +3760,48 @@ requirements:
     depends_on: [ADM-024, ADM-025, ADM-026]
     evidence: []
 
+  - id: ADM-030
+    kind: behavior
+    behavior: The menu of an artifact changes its name, opens the data of its page, and deletes it with a message at the end, also on a phone.
+    owner: web-application
+    source: {file: single-application-administration-spec.md, anchor: the-actions-of-an-artifact-in-the-menu}
+    acceptance:
+      behavior: {id: ADM-030-B, description: "On a phone, select Rename in More, write another name, and observe it in the title of the tab; select Page data on a page that declares a list and observe the tab Data; and delete the artifact from More and observe the library with a message that has the name."}
+      failure: {id: ADM-030-F, description: "An empty name cannot be saved; a refused name stays in the dialog with the reason; Escape changes nothing; the deletion needs the exact name; and an artifact without data has no item for it."}
+    deployments: *all
+    status: implementing
+    proof_gap: ADM-030-B and ADM-030-F pass against a local server with SQLite and in Chromium. Other browsers, durable evidence, and team-deployment runs remain unrecorded.
+    depends_on: [ADM-023, VIS-002]
+    evidence: []
+
+  - id: ADM-031
+    kind: behavior
+    behavior: Share says that the link of a local server opens only on this computer, and that Only me takes the access from the local agent.
+    owner: web-application
+    source: {file: single-application-administration-spec.md, anchor: clear-results-of-sharing-and-of-versions}
+    acceptance:
+      behavior: {id: ADM-031-B, description: "Open Share on a local server, observe that the link opens only on this computer, make the artifact public, and observe the same text after the save."}
+      failure: {id: ADM-031-F, description: "An administrator sees Only me on an artifact of the local agent, reads that the AI cannot open the page, saves, and observes that the key of the local agent gets not found."}
+    deployments: *all
+    status: implementing
+    proof_gap: ADM-031-B and ADM-031-F pass against a local server with SQLite and in Chromium. Other browsers, durable evidence, and team-deployment runs remain unrecorded.
+    depends_on: [ADM-023, VIS-002]
+    evidence: []
+
+  - id: ADM-032
+    kind: behavior
+    behavior: The version that a person makes current is also the version that the page shows, and History says which version the person sees and which one everyone sees.
+    owner: web-application
+    source: {file: single-application-administration-spec.md, anchor: clear-results-of-sharing-and-of-versions}
+    acceptance:
+      behavior: {id: ADM-032-B, description: "View version 2, make version 1 current, and observe the page of version 1 with both marks on version 1."}
+      failure: {id: ADM-032-F, description: "A person who cancels, and a person whose change is refused because another version became current, keep the version that they viewed."}
+    deployments: *all
+    status: implementing
+    proof_gap: ADM-032-B and ADM-032-F pass against a local server with SQLite and in Chromium. Other browsers, durable evidence, and team-deployment runs remain unrecorded.
+    depends_on: [ADM-023, ART-010]
+    evidence: []
+
   - id: ADM-036
     kind: behavior
     behavior: A search without a result names the project that it searched, and continues in the other projects of the person.

@@ -6,8 +6,9 @@ import {api, ApiError, type AccessSetting, type ArtifactDetails, type Principal}
 import {t} from "@/language/language";
 import {serverText} from "@/language/server-text";
 import {errorText} from "@/lib/presentation";
-import {mayChangeRestriction, ownsArtifact} from "./artifact-ownership.ts";
+import {belongsToLocalAgent, mayChangeRestriction, restrictsToSelf} from "./artifact-ownership.ts";
 import {CopyField} from "./copy-field.tsx";
+import {opensOnlyHere} from "./link-reach.ts";
 import {AccessIcon} from "./review-icons.tsx";
 
 interface AccessChoice {
@@ -35,7 +36,7 @@ export function ShareAccess({
   readonly setBusy: (busy: boolean) => void;
 }) {
   const {artifact, current} = details;
-  const owner = ownsArtifact(principal, artifact);
+  const owner = restrictsToSelf(principal, artifact);
   const explanation = useId();
   const [choice, setChoice] = useState<AccessChoice | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -47,6 +48,10 @@ export function ShareAccess({
   );
   const selection = choice === null || changed ? artifact.accessSetting : choice.selected;
   const unsaved = selection !== artifact.accessSetting;
+  const local = opensOnlyHere(link);
+  const effect = unsaved ? consequence(artifact.accessSetting, selection, local) : "";
+  // A key of a person keeps its access. The local agent has no person.
+  const agentLosesIt = selection === "restricted" && (belongsToLocalAgent(artifact) || local);
 
   useEffect(() => {
     if (copy !== "copied") return undefined;
@@ -134,9 +139,17 @@ export function ShareAccess({
       ) : null}
       <div className="as-share-access__audience">
         <AccessIcon access={selection} />
-        <p id={explanation}>{audience(selection, owner)}</p>
+        <p id={explanation}>
+          {audience(selection, owner)}
+          {agentLosesIt ? ` ${t("Your AI cannot open or change the page with this choice.")}` : null}
+        </p>
       </div>
-      {unsaved ? <p className="as-share-access__warning">{consequence(artifact.accessSetting, selection)}</p> : null}
+      {local && selection !== "restricted" ? (
+        <p className="as-share-access__warning">
+          {t("This link opens only on this computer. It does not open for another person.")}
+        </p>
+      ) : null}
+      {effect === "" ? null : <p className="as-share-access__warning">{effect}</p>}
       {error !== null || changed ? (
         <div className="as-share-message" data-tone="error" role="alert">
           <p>{error ?? t("The current version changed.")}</p>
@@ -159,7 +172,7 @@ export function ShareAccess({
           onClick={() => void share()}
           type="button"
         >
-          <Icon icon={copied ? CheckIcon : CopyIcon} size={16} />
+          {unsaved && selection === "restricted" ? null : <Icon icon={copied ? CheckIcon : CopyIcon} size={16} />}
           {busy ? t("Working…") : copied ? t("Link copied") : !unsaved
             ? t("Copy link")
             : selection === "restricted" ? t("Save") : t("Save and copy link")}
@@ -190,7 +203,7 @@ function audience(setting: AccessSetting, owner: boolean): string {
 }
 
 /** What the change does that the person cannot see in the new setting. */
-function consequence(from: AccessSetting, to: AccessSetting): string {
+function consequence(from: AccessSetting, to: AccessSetting, local: boolean): string {
   if (to === "restricted") {
     return t("The other people in the project will lose access. Any copy in the Git history mirror will be removed.");
   }
@@ -198,7 +211,7 @@ function consequence(from: AccessSetting, to: AccessSetting): string {
     ? `${t("Each person in the project will also see previous versions and comments.")} `
     : "";
   return to === "public_link"
-    ? `${discussion}${t("Anyone can forward the link. It does not make a local server reachable from the internet.")}`
+    ? `${discussion}${local ? "" : t("Anyone can forward the link.")}`.trim()
     : from === "public_link"
       ? t("Copies that people already downloaded cannot be recalled.")
       : discussion.trim();

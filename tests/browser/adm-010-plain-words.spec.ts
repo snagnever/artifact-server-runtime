@@ -100,7 +100,7 @@ test.describe("ADM-010: words for a person who is not technical", () => {
     const history = page.getByRole("tabpanel", {name: "Details"});
     await openAdvanced(history);
     const action = history.locator("summary").filter({hasText: "Published version"});
-    await expect(action).toContainText("Local agent");
+    await expect(action).toContainText("AI agent of this server");
     await expect(action).not.toContainText("local-api-token");
   });
 });
