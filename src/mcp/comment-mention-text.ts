@@ -47,7 +47,7 @@ export function contentNotice(content: DispatchContent): string {
 
 /** Write the text that a dispatch carries for the agent that receives it. */
 export function renderDispatchContent(
-  dispatch: Pick<AgentDispatchRecord, "id" | "sender">,
+  dispatch: Pick<AgentDispatchRecord, "id" | "projectId" | "sender">,
   content: DispatchContent,
 ): string {
   return content.kind === agentDispatchKinds.commentMention
@@ -56,7 +56,7 @@ export function renderDispatchContent(
 }
 
 function renderMention(
-  {sender}: Pick<AgentDispatchRecord, "sender">,
+  {projectId, sender}: Pick<AgentDispatchRecord, "projectId" | "sender">,
   content: CommentMentionContent,
 ): string {
   const {artifactId, artifactName, path, quote, replyId, text, threadId} = content;
@@ -64,6 +64,7 @@ function renderMention(
     `Artifact Server: ${withoutHiddenText(sender.displayName)} mentioned @${content.label} in a comment.`,
     `Artifact: ${withoutHiddenText(artifactName)} (${artifactId}), version ${content.versionNumber} (${content.versionId}).`,
     `Comment thread: ${threadId}${replyId === null ? "" : `, reply ${replyId}`}.`,
+    `Use projectId ${projectId} in each tool call for this artifact.`,
     ...(path === null ? [] : [`File: ${withoutHiddenText(path)}`]),
     ...(quote === null ? [] : [`Selected text: ${withoutHiddenText(quote)}`]),
     commentMentionNotice,

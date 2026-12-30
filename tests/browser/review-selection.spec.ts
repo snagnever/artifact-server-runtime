@@ -478,7 +478,8 @@ test("DRF-001-B CMT-003-F: a failed pin stays with its version and a slow retry 
     await expect(page.getByRole("article")).toHaveText(/Only on the first version/u);
     await expect(field).toHaveValue("Unrelated first version draft");
     await view(2);
-    await expect(page.getByRole("article")).toHaveText(/Only on the second version/u);
+    // The current version also lists the open comment of the first version, after its own.
+    await expect(page.getByRole("article")).toHaveText([/Only on the second version/u, /Version 1/u]);
     await heading.click();
     await expect(field).toHaveValue("");
     const threads = await listThreadsOverApi(fixture, first.artifact.id);

@@ -249,7 +249,8 @@ export const pt = {
   "{count} connected": "{count} conectados",
   "{count} replies": "{count} respostas",
   "{count} reply": "{count} resposta",
-  "{link} to send it these comments.": "{link} para enviar estes comentários a ela.",
+  "Ask your AI to read these comments. If it is not connected, {link}.": "Peça à sua IA para ler estes comentários. Se ela não estiver conectada, {link}.",
+  "connect your AI": "conecte a sua IA",
 
   // Comparison
   Added: "Adicionado",
@@ -1659,6 +1660,12 @@ export const pt = {
   "The page opens without an account.": "A página abre sem conta.",
   "To show the page to someone, send its file. Download file is in the ··· menu.":
     "Para mostrar a página a alguém, envie o arquivo dela. “Baixar arquivo” está no menu ···.",
+  "This page keeps data. A person without an account sees the data, but cannot change it.":
+    "Esta página guarda dados. Uma pessoa sem conta vê os dados, mas não pode mudá-los.",
+  "This page keeps data. A person without an account sees only a part of the data, and cannot change it.":
+    "Esta página guarda dados. Uma pessoa sem conta vê só uma parte dos dados e não pode mudá-los.",
+  "This page keeps data. A person without an account does not see the data.":
+    "Esta página guarda dados. Uma pessoa sem conta não vê os dados.",
   "This link opens only on this computer. It does not open for another person.":
     "Este link só abre neste computador. Ele não abre para outra pessoa.",
   "Your AI cannot open or change the page with this choice.":
@@ -1815,9 +1822,11 @@ export const pt = {
   "Sent comments could not be refreshed.": "Não foi possível atualizar os comentários enviados.",
 
   // Version notice
+  "Another version": "Outra versão",
   "Another version is current": "Outra versão é a atual",
   "Another version is current.": "Outra versão é a atual.",
   "Open current version": "Abrir a versão atual",
+  "Open its version": "Abrir a versão dele",
   "Open version {number}": "Abrir a versão {number}",
   "Stay here": "Ficar aqui",
   "There is a new version: version {number}.": "Há uma nova versão: versão {number}.",

@@ -24,6 +24,30 @@ export function CommentHeader({thread}: {readonly thread: CommentThread}) {
   );
 }
 
+/** The version of a comment that is not on the version on the screen. */
+export function versionLabel({versionNumber}: ReviewCommentSession, thread: CommentThread): string {
+  const number = versionNumber(thread);
+  return number === null ? t("Another version") : t("Version {number}", {number});
+}
+
+/** Whether the comment is on another version than the one on the screen. */
+export function isOnOtherVersion(session: ReviewCommentSession, {versionId}: CommentThread): boolean {
+  return versionId !== session.versionId;
+}
+
+/** Show a comment of another version beside the page that it is about. */
+export function OpenOtherVersion({session, thread}: {
+  readonly session: ReviewCommentSession;
+  readonly thread: CommentThread;
+}) {
+  const number = session.versionNumber(thread);
+  return (
+    <button className="as-button" onClick={() => session.openOther(thread)} type="button">
+      {number === null ? t("Open its version") : t("Open version {number}", {number})}
+    </button>
+  );
+}
+
 /** The answers to a comment, which their authors can change. */
 export function CommentReplies({canDeleteAny, canMutate, onDelete, onUpdate, principalId, replies}: {
   readonly canDeleteAny: boolean;

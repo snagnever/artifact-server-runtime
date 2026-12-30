@@ -2904,16 +2904,19 @@ export function createArtifactMcpServer(
           operation: z.literal("claim"),
         }).strict(),
         z.object({
+          agentName: mailboxAgentNameSchema.optional(),
           dispatchId: mailboxDispatchIdSchema,
           operation: z.literal("delivered"),
         }).strict(),
         z.object({
+          agentName: mailboxAgentNameSchema.optional(),
           dispatchId: mailboxDispatchIdSchema,
           operation: z.literal("failed"),
           reason: z.string().trim().min(1)
             .max(maximumDispatchFailureReasonCharacters),
         }).strict(),
         z.object({
+          agentName: mailboxAgentNameSchema.optional(),
           dispatchId: mailboxDispatchIdSchema,
           operation: z.literal("answer"),
           text: z.string().min(1).max(maximumAnswerBytes).describe(

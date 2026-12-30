@@ -3189,6 +3189,48 @@ requirements:
     depends_on: [ART-011, CMT-005]
     evidence: []
 
+  - id: CMT-031
+    kind: behavior
+    behavior: The current version lists the open comments of the other versions with their replies and the number of their version, and a person answers, resolves, and reopens them there.
+    owner: artifact-comments
+    source: {file: artifact-comments-spec.md, anchor: comments-of-other-versions}
+    acceptance:
+      behavior: {id: CMT-031-B, description: "Comment on version 1, publish version 2 with a reply of an agent, and observe the comment and the reply on version 2 in the panel, in the list of full screen, and in its card. Answer it, resolve it, undo it, and open it on version 1."}
+      failure: {id: CMT-031-F, description: "Version 1 shows only its own comments, the comments of the version on the screen come first, and a resolved comment of version 1 is not on version 2 after a reload."}
+    deployments: *all
+    status: implementing
+    proof_gap: A local Chromium test proves the behavior. Firefox, WebKit, and team-deployment runs remain unrecorded.
+    depends_on: [CMT-001, CMT-030]
+    evidence: []
+
+  - id: CMT-032
+    kind: behavior
+    behavior: A comment keeps its place on a text that the page writes after it loads, and its mark is beside the text.
+    owner: artifact-comments
+    source: {file: artifact-comments-spec.md, anchor: the-place-of-a-comment-in-a-page-that-changes}
+    acceptance:
+      behavior: {id: CMT-032-B, description: "Open a page that writes a commented list item 150 ms and 1.5 seconds after it loads, and observe the mark beside the item and no text about a location that is unavailable. In a narrow window, the mark of a task with a check box is in the free part of its row and not on the button of the row."}
+      failure: {id: CMT-032-F, description: "A comment on a text that never comes says that its location is unavailable, and the mark of a word at the start of a long line does not cover the line. The mark of a table cell does not go in the next column."}
+    deployments: *all
+    status: implementing
+    proof_gap: A local Chromium test proves the behavior. Firefox, WebKit, and team-deployment runs remain unrecorded.
+    depends_on: [CMT-003]
+    evidence: []
+
+  - id: CMT-033
+    kind: behavior
+    behavior: The reply of an agent answers an earlier mention of one agent, so the mention does not wait and no agent gets it from its inbox.
+    owner: artifact-comments
+    source: {file: artifact-comments-spec.md, anchor: mentions}
+    acceptance:
+      behavior: {id: CMT-033-B, description: "Mention @claude, answer the comment with a key and without the inbox, and observe the state answered, an empty inbox, and no notice on the next tool call. A new mention in the same thread waits, and its report accepts the name of the agent."}
+      failure: {id: CMT-033-F, description: "The reply of a person, and any reply to a comment that mentions two agents, leaves the mention in the inbox."}
+    deployments: *all
+    status: implementing
+    proof_gap: SQLite storage and HTTP tests prove the behavior, and D1 and Postgres run the same storage tests. Team-deployment runs remain unrecorded.
+    depends_on: [CMT-024]
+    evidence: []
+
   - id: ADM-001
     kind: behavior
     behavior: Artifact Server ships one canonical React application for Review and settings, plus the isolated Review frame; every former application route redirects to the equivalent canonical destination without serving or loading a legacy application bundle.
@@ -3796,6 +3838,20 @@ requirements:
     status: implementing
     proof_gap: ADM-049-B and ADM-049-F pass against a local server with SQLite and in Chromium. Other browsers, durable evidence, and team-deployment runs remain unrecorded.
     depends_on: [ADM-030, RTM-036]
+    evidence: []
+
+  - id: ADM-050
+    kind: behavior
+    behavior: Before a page with stored data gets a public link, Share says what a person without an account sees of the data.
+    owner: web-application
+    source: {file: single-application-administration-spec.md, anchor: share-of-a-page-with-data}
+    acceptance:
+      behavior: {id: ADM-050-B, description: "Select the public link for a page with data for members, for a page with public data, and for a page with both, and observe before the save a different text for each about what a person without an account sees and that this person changes nothing."}
+      failure: {id: ADM-050-F, description: "Share says nothing about data for a page without data, and saves the public link when the server does not answer about the data."}
+    deployments: *all
+    status: implementing
+    proof_gap: ADM-050-B and ADM-050-F pass against a local server with SQLite and in Chromium. Other browsers, durable evidence, and team-deployment runs remain unrecorded.
+    depends_on: [ADM-031, RTM-007]
     evidence: []
 
   - id: DSP-001
@@ -6517,7 +6573,7 @@ requirements:
     source: {file: agent-tools-spec.md, anchor: conformance}
     acceptance:
       behavior: {id: AGT-018-B, description: "The example of the guide simple works in the local test with the files that its commands download, shows the change of another person, and keeps an item after a reload in Review when one call publishes it with the declaration of the guide."}
-      failure: {id: AGT-018-F, description: "After a refusal and after a failed write, the example names the problem, keeps the typed text and the earlier state of an item, works again after a new try, and fits a narrow screen."}
+      failure: {id: AGT-018-F, description: "After a refusal and after a failed write, the example names the problem, keeps the typed text and the earlier state of an item, works again after a new try, and fits a narrow screen. A person without an account reads a public list without controls that write, and a list for members says that the person must sign in."}
     deployments: *all
     status: implementing
     proof_gap: AGT-018-B and AGT-018-F pass in Chromium against a local server. They do not measure the time of an agent. Other browsers and live deployments have no evidence.

@@ -47,7 +47,6 @@ import {
   type ReviewMode,
   type Session,
 } from "@/api/client";
-import type {OwnMention} from "@/api/mentions";
 import {plural, type PlainMessage, t} from "@/language/language";
 import {useLanguage} from "@/language/use-language";
 import {errorText} from "@/lib/presentation";
@@ -160,6 +159,14 @@ const inspectorMaximumWidth = 480;
 const markdownSourceAnnotationLabel: PlainMessage = "Comments are paused while Source is shown. Switch to Preview to comment.";
 
 /** Start the artifact-first Artifact Server review application. */
+/** A comment, and the version that it is on. */
+interface PlacedThread {
+  readonly artifactId: string;
+  readonly projectId: string;
+  readonly threadId: string;
+  readonly versionId: string;
+}
+
 export function ReviewApp() {
   // Each component translates its texts, so all of them render again.
   useLanguage();
@@ -623,18 +630,23 @@ function ArtifactReview({
     artifactId: selectedArtifactId,
     openPath: (path) => selectManifestPath(path),
     onVersionChanged: followCommentVersion,
+    openOther: (thread) => openThread({...thread, threadId: thread.id}),
     projectId,
+    showsOthers: selectedVersionId === currentVersionId && versions.length > 1,
     versionId: selectedVersionId,
+    versions,
   });
+  const {otherThreads, threads: versionThreads} = comments;
+  const shownThreads = useMemo(() => [...versionThreads, ...otherThreads], [otherThreads, versionThreads]);
   const commentMentions = useCommentMentions({
     artifactId: selectedArtifactId,
     principalId: session.principal.id,
     projectId,
-    threads: comments.threads,
+    threads: shownThreads,
   });
-  /** The comment that the person opened from the list of mentions. */
-  const [requestedThread, setRequestedThread] = useState<OwnMention | null>(null);
-  const showRequestedThread = useEffectEvent((mention: OwnMention): void => {
+  /** The comment that the person opened on its own version. */
+  const [requestedThread, setRequestedThread] = useState<PlacedThread | null>(null);
+  const showRequestedThread = useEffectEvent((mention: PlacedThread): void => {
     const path = comments.threads.find(({id}) => id === mention.threadId)?.path ?? null;
     if (path !== null) selectManifestPath(path);
     comments.selectThread(mention.threadId);
@@ -647,7 +659,7 @@ function ArtifactReview({
     if (requestedThreadLoaded && requestedThread !== null) showRequestedThread(requestedThread);
   }, [requestedThread, requestedThreadLoaded]);
   const cardThread = chosenCard?.shows === "thread"
-    ? comments.threads.find(({id}) => id === chosenCard.threadId) ?? null : null;
+    ? shownThreads.find(({id}) => id === chosenCard.threadId) ?? null : null;
   // Another version, and a comment that someone removed, have no card.
   const pageCard = chosenCard === null || chosenCard.versionId !== selectedVersionId
     || (chosenCard.shows === "thread" && cardThread === null) ? null : chosenCard;
@@ -678,7 +690,7 @@ function ArtifactReview({
   }, []);
   const [shareRequest, setShareRequest] = useState<ShareRequest | null>(null);
   const clearShareRequest = useCallback(() => setShareRequest(null), []);
-  const openCommentCount = comments.threads.filter(
+  const openCommentCount = shownThreads.filter(
     (thread) => thread.state === "open",
   ).length;
 
@@ -1829,7 +1841,7 @@ function ArtifactReview({
     </div>
   );
   /** Open the version that the comment is on, with the comment beside it. */
-  const openMention = (mention: OwnMention): void => {
+  const openThread = (mention: PlacedThread): void => {
     const href = reviewHref({
       artifactId: mention.artifactId,
       mode: null,
@@ -1873,7 +1885,7 @@ function ArtifactReview({
   );
   const headerActions = (
     <div className="as-header-actions">
-      <ReviewMentions hasMembers={hasMembers} onOpen={openMention} />
+      <ReviewMentions hasMembers={hasMembers} onOpen={openThread} />
       {settingsLink}
       {hasMembers ? <ReviewAccountMenu workspaces={workspaces} /> : null}
     </div>
@@ -2137,9 +2149,11 @@ function ArtifactReview({
                       onClose={closePageCard}
                       onCompose={canComment ? composeNote : null}
                       onOpenPanel={openCommentsPanel}
-                      onSelect={({id, path}) => {
-                        if (path !== null) selectManifestPath(path);
-                        comments.selectThread(id);
+                      onSelect={({id, path, versionId}) => {
+                        if (versionId === selectedVersionId) {
+                          if (path !== null) selectManifestPath(path);
+                          comments.selectThread(id);
+                        }
                         showCommentCard(id);
                       }}
                       session={comments}

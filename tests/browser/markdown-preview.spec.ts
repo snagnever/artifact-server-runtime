@@ -296,7 +296,9 @@ test.describe("Native Markdown review", () => {
       await fixture.page.goto(reviewUrl(fixture, next));
       await expect(document.getByRole("heading", {name: "New document"})).toBeVisible();
       await fixture.page.getByRole("tab", {name: /^Comments/u}).click();
-      await expect(fixture.page.getByText("Markdown anchored feedback", {exact: true})).toHaveCount(0);
+      // The new version lists the open comment with its version, and marks nothing in the page.
+      await expect(fixture.page.getByRole("article").filter({hasText: "Markdown anchored feedback"}))
+        .toContainText("Version 1");
       await expect(document.locator("button[data-plannotator-marker]")).toHaveCount(0);
 
       await fixture.page.goto(`${reviewUrl(fixture, publication)}&view=focus`);

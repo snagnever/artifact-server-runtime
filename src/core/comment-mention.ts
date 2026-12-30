@@ -145,6 +145,8 @@ export interface SaveMentions {
 
 /** One mention in the comments of an artifact, with the state of its dispatch. */
 export interface ArtifactMention extends NewMention {
+  /** Whether an agent answered in the thread after the mention. */
+  readonly answered: boolean;
   readonly commentId: string;
   readonly createdAt: string;
   /** Null while no agent claimed the mention, and for a member. */

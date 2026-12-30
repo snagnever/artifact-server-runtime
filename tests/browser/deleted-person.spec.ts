@@ -26,7 +26,8 @@ test("the work of a person who deleted the account shows a deleted person in the
     );
     try {
       database.exec(`
-        UPDATE comment_threads SET author_display_name = 'Deleted person';
+        UPDATE comment_threads SET author_display_name = 'Deleted person',
+          author_principal_id = 'member_00000000-0000-4000-8000-000000000001';
         UPDATE artifacts SET owner_principal_id = 'member_00000000-0000-4000-8000-000000000001';
       `);
     } finally {

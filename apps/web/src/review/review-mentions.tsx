@@ -2,6 +2,7 @@ import {Popover} from "@base-ui/react/popover";
 import {BellIcon} from "lucide-react";
 import {useCallback, useEffect, useRef, useState} from "react";
 
+import {authorName} from "@/api/author-name";
 import {api} from "@/api/client";
 import type {OwnMention, OwnMentions} from "@/api/mentions";
 import {useCommentPoll} from "@/components/comments/comment-poll";
@@ -110,7 +111,7 @@ export function ReviewMentions({hasMembers, onOpen}: {
                             : "{author} mentioned you in {artifact}"}
                           values={{
                             artifact: <strong>{mention.artifactName}</strong>,
-                            author: <strong>{mention.authorName}</strong>,
+                            author: <strong>{authorName(mention.authorId, mention.authorName)}</strong>,
                           }}
                         />
                       </span>

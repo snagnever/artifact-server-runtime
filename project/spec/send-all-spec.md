@@ -38,7 +38,7 @@ already polls (`GET /api/v1/agents`: `connected`, `activity`,
 
 | Connected agents | Control | Click |
 | --- | --- | --- |
-| None | No send control. With an open comment, a link below the list: `Connect your AI to send it these comments.` | Opens **Connect your AI** in Settings. |
+| None | No send control. With an open comment, a link below the list: `Ask your AI to read these comments. If it is not connected, connect your AI.` | Opens **Connect your AI** in Settings. |
 | One | `Send all open (N) to ‹name›` with its presence avatar | Sends at once (PRS-004 rule: no dialog; undo toast). |
 | Several, default known | Split button: main part `Send all open (N) to ‹default›`; caret opens an inline menu of the others, each with its presence avatar | Main part sends to the default; picking from the menu makes that agent the default and sends. |
 | Several, no default yet | `Send all open (N)…`; the caret menu is the one-time prompt | Choosing sets the default and sends. |

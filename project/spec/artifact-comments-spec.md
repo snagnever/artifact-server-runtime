@@ -471,6 +471,12 @@ before its report, the mention waits again. After 7 days without an agent, and w
 the thread is resolved, no agent gets it. Work that a person sent to one agent comes
 first.
 
+An agent can also read the comment with `comment_list` and answer it, without its
+inbox. After the reply of an agent, the mention does not wait, so no agent does the
+work again. The reply of a person and the reply of the agent that wrote the comment
+answer nothing. A comment that mentions two agents continues to wait, because the server
+does not know which of them answered.
+
 **What a member gets.** A list of the newest 50 comments that mention the member or
 reply to a comment of the member, with the number of unread ones. Each reply gives the
 author of the thread one notice, also when it mentions the author, and an edit of the
@@ -486,7 +492,8 @@ name, only a selection in the list mentions one of them. Below the field, Review
 names the agents that the comment mentions and the members who will get a notice, and
 it says when no connected agent answers to a name. After the comment is stored, only
 its author reads which members got a notice. A stored comment marks its mentions and shows what happened to each agent:
-waiting, getting the comment, got it, failed, or no agent in 7 days.
+waiting, getting the comment, got it, failed, or no agent in 7 days. A mention that an
+agent answered shows no state, because the answer is below it.
 
 A comment that a page proposes mentions nobody, because the page wrote the text. The
 browser tools for agents (WebMCP) also mention nobody.
@@ -521,10 +528,35 @@ The viewer shows the name of an element, such as "Paragraph", in the language of
 person. A stored comment keeps the English name, so its text and its draft do not
 depend on the language.
 
+### Comments of other versions
+
+A comment stays on the version that the person read. The current version also lists the
+open comments of the other versions, after its own, because a new version often comes
+from an agent that answers them. Each one names its version. A person can answer,
+resolve, reopen, and send it there, and **Open version** shows it beside the page that it
+is about. The page has no mark for it, because its passage can be different now. An
+earlier version lists only its own comments. The browser tools for agents (WebMCP) read
+only the comments of the version on the screen.
+
+### The place of a comment in a page that changes
+
+A page can write its text after it gets its data. The viewer keeps a comment whose text
+is not there yet, and searches again when the page changes. Until then, the comment says
+that its location is unavailable. The mark goes beside the text. It can use the free space
+of the boxes around the text, such as the end of the line of a list item, and it covers no
+other text and no control. The empty part of the label around the text is also free space,
+because a task with a check box usually has its text in a label.
+
+### The name of the local agent
+
+The agent that uses the token of a local server has the name **AI agent of this server**
+in each part of Review, also in comments, replies, and notices. The API keeps the name of
+the account.
+
 ### Numbers and times
 
-The list of artifacts and the bar count the same comments: open ones that no agent has
-now. The list adds all versions of the artifact. The filter for artifacts with comments
+The list of artifacts and the bar of the current version count the same comments: open
+ones that no agent has now. The list adds all versions of the artifact. The filter for artifacts with comments
 also finds an artifact that has only resolved comments. A comment and a reply show the
 time when the person wrote them. A later reply or edit does not change that time.
 
@@ -607,6 +639,9 @@ Module `artifact-comments` (new entry in `allowed_modules`). Deployments `*all`.
 | CMT-028 | behavior | The author of a comment gets one notice for each reply of another person or of an agent. | An own reply, a reply to a third person, a deleted reply, and an artifact that the author cannot open give no notice. |
 | CMT-029 | behavior | The author of a mention reads which members get a notice, before and after the comment is stored. | An edit promises no second notice, and a mention of an agent promises none. |
 | CMT-030 | behavior | The list of artifacts and the bar count the same open comments, and a comment shows when the person wrote it. | A resolved comment does not count, and its artifact still has comments in the filter. |
+| CMT-031 | behavior | The current version lists the open comments of the other versions with their replies, and a person answers and resolves them there. | An earlier version lists only its own comments, and a resolved comment does not go to the new version. |
+| CMT-032 | behavior | A comment keeps its place on a text that the page writes later, and its mark is beside the text. | A comment on a text that never comes says so, and a mark covers no other text. |
+| CMT-033 | behavior | The reply of an agent answers a mention that the agent read without its inbox. | A mention of two agents, and a mention that only a person answered, still wait. |
 
 `SCP-003` is edited to keep notifications and workspace collaboration excluded. `PLN-003` moves comments and replies to Artifact Server's column and its acceptance tests are rewritten. `AUD-001` gains the six comment action kinds in its behavior test.
 

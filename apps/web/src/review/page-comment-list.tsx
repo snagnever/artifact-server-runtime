@@ -6,6 +6,7 @@ import {Icon} from "@/components/icon";
 import {plural, t} from "@/language/language";
 import {errorText} from "@/lib/presentation";
 
+import {versionLabel} from "./review-comment-parts.tsx";
 import type {ReviewCommentSession} from "./use-review-comments.ts";
 
 /** The open comments in full screen. Each row goes to the place of its comment. */
@@ -22,6 +23,8 @@ export function PageCommentList({onClose, onCompose, onOpenPanel, onSelect, sess
     const thread = session.threads.find(({id}) => id === threadId);
     return thread?.state === "open" ? [{number: index + 1, thread}] : [];
   });
+  const others = session.otherThreads.filter(({state}) => state === "open")
+    .map((thread) => ({number: null, thread}));
   return (
     <div className="as-page-comments" tabIndex={-1}>
       <div className="as-page-comment__top">
@@ -41,7 +44,7 @@ export function PageCommentList({onClose, onCompose, onOpenPanel, onSelect, sess
           </button>
         </p>
       )}
-      {threads.length === 0 ? session.loadError !== null ? null : (
+      {threads.length === 0 && others.length === 0 ? session.loadError !== null ? null : (
         <p className="as-inspector-empty">
           {session.loading ? t("Loading comments…")
             : session.threads.length > 0 ? t("All comments on this version are resolved.")
@@ -49,10 +52,10 @@ export function PageCommentList({onClose, onCompose, onOpenPanel, onSelect, sess
         </p>
       ) : (
         <ol>
-          {threads.map(({number, thread}) => (
+          {[...threads, ...others].map(({number, thread}) => (
             <li key={thread.id}>
               <button data-comment-row onClick={() => onSelect(thread)} type="button">
-                {thread.path === null
+                {thread.path === null || number === null
                   ? <Icon icon={MessageSquareIcon} size={18} />
                   : <span className="as-comment-pin">{number}</span>}
                 <span className="as-page-comments__text">
@@ -60,6 +63,7 @@ export function PageCommentList({onClose, onCompose, onOpenPanel, onSelect, sess
                   <small>
                     {[
                       thread.author.displayName,
+                      number === null ? versionLabel(session, thread) : null,
                       thread.path !== null && thread.path !== session.activePath ? thread.path : null,
                       thread.replyCount === 0 ? null : plural(thread.replyCount, "{count} reply", "{count} replies"),
                     ].filter((part) => part !== null).join(" · ")}

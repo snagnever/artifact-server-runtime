@@ -253,7 +253,7 @@ A client puts the instructions of the server in the context of each conversation
 
 `artifact_guide` returns a guide for an agent that writes an HTML page. Its input is an optional `topic`. Without a topic, the result is the list of topics with the reason to read each one.
 
-- The topic `simple` is for a small page with one job. It is sufficient alone: it has a complete page with stored data, the necessary rules, the commands of the local test, and the publication (`AGT-018`). `artifact_guide` puts the address of the server before it, because the commands need it.
+- The topic `simple` is for a small page with one job. It is sufficient alone: it has a complete page with stored data, the necessary rules, the commands of the local test, and the publication (`AGT-018`). `artifact_guide` puts the address of the server before it, because the commands need it. Its page also works for a person who has the public link and no account: that person sees no controls that write, and a list for members says that the person must sign in.
 - The other topics are for a larger page: `pages` (what a page can load and what Review blocks), `libraries` (web fonts and JavaScript libraries), `design` (the design language), `layouts` (the order and the form of the content), `kit` (a base style sheet), `themes`, `charts`, `diagrams`, and `check` (how to look at the published page).
 - The source of the texts is the skill in `skills/artifact-design/`. `pnpm build:guides` writes them into `src/mcp/artifact-guide-content.ts`, because the Cloudflare Worker has no file system. A test fails if the two differ.
 - One guide has at most 8 KiB. The result is the text of the guide, without structured content, so a client does not get it twice.

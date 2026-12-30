@@ -97,6 +97,7 @@ function PeekedPage({artifact, icon, peek}: {
     <ReviewDocumentFrame
       bindings={{...pictureBindings, isLight: !theme.dark, pageTheme: theme.choice}}
       key={peek.versionId}
+      pageData="picture"
       previewDocument={peek.document}
       title={t("Preview of {name}", {name: artifact.name})}
     />

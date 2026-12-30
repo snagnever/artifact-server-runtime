@@ -8,7 +8,7 @@ const mentionableAgentSchema = z.enum(mentionableAgentNames);
 export const artifactMentionSchema = z.object({
   agent: z.object({
     displayName: z.string().nullable(),
-    state: z.enum(["claimed", "delivered", "expired", "failed", "waiting"]),
+    state: z.enum(["answered", "claimed", "delivered", "expired", "failed", "waiting"]),
   }).nullable(),
   commentId: z.string(),
   kind: z.enum(["agent", "member"]),
@@ -35,6 +35,7 @@ export const ownMentionsSchema = z.object({
   items: z.array(z.object({
     artifactId: z.string(),
     artifactName: z.string(),
+    authorId: z.string(),
     authorName: z.string(),
     body: z.string(),
     commentId: z.string(),

@@ -18,6 +18,8 @@ const panelOf = (page: Page) => page.getByRole("complementary", {name: "Artifact
 const renameOf = (page: Page) => page.getByRole("dialog", {name: "Rename artifact"});
 const shareOf = (page: Page) => page.getByRole("dialog", {name: "Share artifact"});
 const moreOf = (page: Page) => page.getByRole("dialog", {name: "Viewer options"});
+/** A collection of page data, and who can read it. */
+const items = (read: string) => ({read, write: "member"});
 const pageOf = (title: string) => `<!doctype html><html lang="en"><title>${title}</title><h1>${title}</h1></html>`;
 
 test.describe("The menu of an artifact, its link, and its versions", () => {
@@ -123,6 +125,42 @@ test.describe("The menu of an artifact, its link, and its versions", () => {
     await expect(shareOf(page).getByRole("status")).toHaveText("Saved. Link copied.");
     await expect(shareOf(page).locator(".as-share-message")).toHaveText("Saved. Link copied.");
     await expect(shareOf(page)).toContainText(local);
+  });
+
+  for (const [collections, text] of [
+    [{items: items("member")}, "A person without an account does not see the data."],
+    [{items: items("public")}, "A person without an account sees the data, but cannot change it."],
+    [
+      {items: items("public"), notes: items("manager")},
+      "A person without an account sees only a part of the data, and cannot change it.",
+    ],
+  ] as const) {
+    test(`ADM-050-B: Share says before the save: ${text}`, async () => {
+      const {page} = fixture;
+      const pages = await PageDataFixture.start(fixture);
+      const list = await pages.publish(
+        [htmlPage("index.html", "<title>List</title><h1>List</h1>")],
+        {data: {collections}, version: 1},
+      );
+      await page.goto(currentReviewLink(list));
+      await barOf(page).getByRole("button", {name: "Share"}).click();
+      await expect(shareOf(page)).not.toContainText("This page keeps data.");
+      await shareOf(page).getByRole("combobox", {name: "Who can open it"}).selectOption("public_link");
+      await expect(shareOf(page)).toContainText(`This page keeps data. ${text}`);
+      await expect(shareOf(page).getByRole("button", {name: "Save and copy link"})).toBeEnabled();
+    });
+  }
+
+  test("ADM-050-F: Share says nothing about data for a page without data, and works when the server gives no answer", async () => {
+    const {page} = fixture;
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.goto(currentReviewLink(guide));
+    await page.route("**/api/v1/artifacts/*/runtime?*", (route) => route.abort());
+    await barOf(page).getByRole("button", {name: "Share"}).click();
+    await shareOf(page).getByRole("combobox", {name: "Who can open it"}).selectOption("public_link");
+    await shareOf(page).getByRole("button", {name: "Save and copy link"}).click();
+    await expect(shareOf(page).getByRole("status")).toHaveText("Saved. Link copied.");
+    await expect(shareOf(page)).not.toContainText("This page keeps data.");
   });
 
   test("ADM-031-F: Only me names the person and says that the local agent loses the page", async () => {
