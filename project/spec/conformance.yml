@@ -749,7 +749,7 @@ requirements:
 
   - id: PUB-009
     kind: behavior
-    behavior: The first release deletes expired uncommitted staging uploads but does not garbage-collect committed or orphaned blobs.
+    behavior: The cleanup deletes expired staging uploads, also the staged copy of a finished publication, and does not delete a committed blob that a record names.
     owner: operations
     source: {file: artifact-server-product-spec.html, anchor: architecture}
     acceptance:
@@ -2311,6 +2311,34 @@ requirements:
     status: implementing
     proof_gap: WSP-009-B and WSP-009-F pass against Postgres and S3-compatible storage. A browser test shows the screen and the viewer with fixed answers of the server. Live deployments have no evidence.
     depends_on: [WSP-005, AUTH-046]
+    evidence: []
+
+  - id: WSP-010
+    kind: behavior
+    behavior: An owner deletes a workspace, the operator can restore it until the end of the retention time, and then the database and the storage have nothing of it.
+    owner: operations
+    source: {file: workspace-spec.md, anchor: deletion-of-data}
+    acceptance:
+      behavior: {id: WSP-010-B, description: "Delete a workspace on the page of the account and observe that its address and its public page close; restore it as the operator; and after the retention time find no row and no object of it, use its name again, and read the page of another workspace."}
+      failure: {id: WSP-010-F, description: "A member, another site, and a wrong confirmation delete nothing; a workspace that a process can still serve waits; and a deletion that the storage stops refuses a restore and continues at the next cleanup."}
+    deployments: *workspace_service
+    status: implementing
+    proof_gap: WSP-010-B and WSP-010-F pass against Postgres and S3-compatible storage with both database roles. Live deployments have no evidence.
+    depends_on: [WSP-001, WSP-005, OPS-013]
+    evidence: []
+
+  - id: WSP-011
+    kind: behavior
+    behavior: A person deletes the account with the own records in each workspace, and the shared work stays without the name and the email.
+    owner: authorization
+    source: {file: workspace-spec.md, anchor: deletion-of-data}
+    acceptance:
+      behavior: {id: WSP-011-B, description: "Delete the account of a person with a private page, a public page, a comment, a key, invitations, and a report, and find no table with the name, the email, or the private page; the team keeps the page without its public link, and the comment has no name."}
+      failure: {id: WSP-011-F, description: "The only owner of an active workspace cannot delete the account and nothing changes; another site cannot send the form; and of two owners who delete at the same time, one stays."}
+    deployments: *workspace_service
+    status: implementing
+    proof_gap: WSP-011-B and WSP-011-F pass against Postgres and S3-compatible storage with both database roles, and a storage test fills each table of a member. Live deployments have no evidence.
+    depends_on: [WSP-005, WSP-007, WSP-010]
     evidence: []
 
   - id: SEC-001
@@ -4930,12 +4958,12 @@ requirements:
 
   - id: OPS-006
     kind: constraint
-    behavior: The initial release has no automatic expiry of committed versions and no automatic reclamation of committed or race-left blobs.
+    behavior: No committed version expires, and no cleanup reclaims a blob that a record names or a blob that a publish race left.
     owner: operations
     source: {file: artifact-server-product-spec.html, anchor: architecture}
     acceptance:
       behavior: {id: OPS-006-B, description: "Publish, race, restore, restart, and wait beyond staging expiry and confirm every committed version and referenced byte remains."}
-      failure: {id: OPS-006-F, description: "Cleanup may delete only expired uncommitted staging records and cannot select a committed or possibly referenced blob."}
+      failure: {id: OPS-006-F, description: "The cleanup of staging deletes only expired staging records and cannot select a committed or possibly referenced blob."}
     deployments: *all
     status: implementing
     proof_gap: Cleanup-selection failure evidence exists, but no one OPS-006-B acceptance run combines publication, a concurrent publish race, restore, process restart, and retention beyond staging expiry.
@@ -4964,7 +4992,7 @@ requirements:
 
   - id: OPS-007
     kind: release_gate
-    behavior: Committed-blob garbage collection remains disabled until a backup-aware durable lease or mark-and-sweep design passes concurrency, crash, restore, and replica tests.
+    behavior: A search for blobs that no record ever named remains disabled until a backup-aware durable lease or mark-and-sweep design passes concurrency, crash, restore, and replica tests. OPS-013 covers the blobs of deleted records.
     owner: operations
     source: {file: artifact-server-product-spec.html, anchor: decisions}
     acceptance:
@@ -5044,6 +5072,20 @@ requirements:
     status: implementing
     proof_gap: Configuration validation (password in URL, missing user, TLS off, host, port, user and password overrides, region), the local token signature shape, and pool behavior against a real Postgres are tested. No test connects to a real Amazon RDS instance with an IAM token, because a local Postgres cannot verify an AWS signature; that evidence needs a live AWS run. Helm chart rendering for the new values is checked by hand and is not part of the static chart gate.
     depends_on: [OPS-003, DEP-006]
+    evidence: []
+
+  - id: OPS-013
+    kind: behavior
+    behavior: The cleanup removes the records of a deleted artifact after the retention time of the operator, and each stored file that no other record names, and no record ever names a removed file.
+    owner: operations
+    source: {file: artifact-server-product-spec.html, anchor: architecture}
+    acceptance:
+      behavior: {id: OPS-013-B, description: "Fill each table of an artifact, delete it, run the cleanup one second before and at the end of the retention time, and find no record and no file of it, while another artifact with the same page keeps the file."}
+      failure: {id: OPS-013-F, description: "A file that a new record names stays; a publication during a removal waits or stores its bytes again; a removal of a stopped process continues in another one; and an artifact that a person deleted before the update waits from the update."}
+    deployments: *all
+    status: implementing
+    proof_gap: The contract passes with SQLite, Postgres in both database roles, and D1 in the local Workers runtime. The removal of objects passes with MinIO and the emulators of Google Cloud Storage and Azure. Durable evidence and live provider runs remain unrecorded.
+    depends_on: [PUB-009, OPS-006]
     evidence: []
 
   - id: REL-001

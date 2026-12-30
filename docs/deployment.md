@@ -77,6 +77,22 @@ Write each value as an integer without separators. The writes per minute are at 
 
 The Compose package passes these variables to the server. The Helm chart and the cloud deployment programs do not set them yet. See [Operate page data](./page-data-operations.md) for access, backup, and deletion.
 
+## Set the time to keep deleted data
+
+The server removes a deleted artifact from the database and the storage 30 days after its deletion. The background cleanup does this work. It removes an uploaded file that a person deleted at its next pass.
+
+| Variable | Default | Values |
+| --- | --- | --- |
+| `ARTIFACT_SERVER_DELETED_DATA_RETENTION_DAYS` | `30` | `0` to `3650` days, or `forever` to keep the data |
+
+- After an upgrade from a version without this removal, the time of older deletions starts at the first cleanup.
+- A file stays while another artifact or version uses the same content.
+- The identity of the server at the object store needs the permissions to list and to delete objects. The AWS and Google Cloud programs give them.
+- The removal does not change backups, old object versions, or soft-deleted objects. With versioning, add a lifecycle rule that deletes old versions.
+- The [backup procedure](#back-up-the-installation) stops the application. If you make a backup of a running installation, the storage must keep a removed file as long as the database backup.
+
+The Compose package and the Helm chart pass this variable to the server. In a workspace service, the time also applies to a removed workspace.
+
 ## Configure authentication
 
 Local-owner access works only on an exact loopback origin. Do not use it for remote access.

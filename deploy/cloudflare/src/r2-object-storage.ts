@@ -49,6 +49,7 @@ export function createR2ObjectStorageAdapters(
         write.sha256,
         "blob",
       ),
+      remove: (digest) => objects.remove(keyspace.blob(digest)),
     },
     staging: {
       remove: (uploadId, storageToken) => objects.remove(

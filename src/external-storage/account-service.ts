@@ -10,8 +10,10 @@ import {
 import type {InteractiveIdentityProvider} from
   "../application/interactive-login.js";
 import {type Account, entryCodeLifetimeMilliseconds} from "../core/account.js";
+import type {AccountDeletion} from "../core/account-deletion.js";
+import {membershipRoles} from "../core/identity.js";
 import {randomBase64Url} from "../core/random.js";
-import type {Workspace} from "../core/workspace.js";
+import {type Workspace, workspaceStatuses} from "../core/workspace.js";
 import {
   AccountLoginConflict,
   type AccountLoginSession,
@@ -19,6 +21,8 @@ import {
   type PostgresAccountRepository,
   type WorkspaceSession,
 } from "../storage/postgres-account-repository.js";
+import type {PostgresPersonDeletion} from
+  "../storage/postgres-person-deletion.js";
 import type {
   InvitationOffer,
   PostgresInvitationRepository,
@@ -35,9 +39,10 @@ export interface AccountServiceDependencies {
   readonly invitations: PostgresInvitationRepository;
   /** The one login provider of the service, at the origin of the accounts. */
   readonly loginProvider: () => Promise<InteractiveIdentityProvider>;
+  readonly people: PostgresPersonDeletion;
   readonly sessionLifetimeMilliseconds: number;
-  /** Make this process forget the workspace sessions that a sign-out ended. */
-  readonly sessionsEnded: (sessions: readonly WorkspaceSession[]) => Promise<void>;
+  /** Make this process forget the sessions and the keys that an account ended. */
+  readonly credentialsEnded: (credentials: readonly WorkspaceSession[]) => Promise<void>;
 }
 
 /** What a login at the account host gives to the browser. */
@@ -195,7 +200,7 @@ export class AccountService {
   }
 
   async #endLogin(tokenDigest: string): Promise<void> {
-    await this.#dependencies.sessionsEnded(
+    await this.#dependencies.credentialsEnded(
       await this.#dependencies.accounts.removeSession(tokenDigest),
     );
   }
@@ -264,6 +269,37 @@ export class AccountService {
       now: this.#dependencies.clock.now(),
       secretDigest: digestIdentitySecret(secret),
     });
+  }
+
+  /** Read one workspace that the account owns. */
+  async findOwnedWorkspace(
+    account: Account,
+    name: string,
+  ): Promise<AccountMembership | null> {
+    return (await this.memberships(account)).find((membership) =>
+      membership.name === name && membership.role === membershipRoles.owner) ?? null;
+  }
+
+  /** Close one workspace that the account owns. Its data goes at a later time. */
+  async removeWorkspace(account: Account, name: string): Promise<Workspace | null> {
+    if (await this.findOwnedWorkspace(account, name) === null) return null;
+    return this.#dependencies.catalog.changeStatus(
+      name,
+      workspaceStatuses.removed,
+      this.#dependencies.clock.now(),
+    );
+  }
+
+  /** Delete the account and its person from each workspace. */
+  async deleteAccount(account: Account): Promise<AccountDeletion<WorkspaceSession>> {
+    const deletion = await this.#dependencies.people.delete({
+      email: account.email,
+      now: this.#dependencies.clock.now(),
+    });
+    if (deletion.kind === "deleted") {
+      await this.#dependencies.credentialsEnded(deletion.credentials);
+    }
+    return deletion;
   }
 
   /** Create one workspace with the account as its owner. */

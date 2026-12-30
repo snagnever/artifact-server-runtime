@@ -11,6 +11,7 @@ const NATIVE_PROVIDER_IO_TEST_TIMEOUT_MS = 90_000;
 /** Storage ports required by the shared native-provider contract. */
 export interface NativeStorageAdapters {
   readonly blobs: BlobStore;
+  readonly removeAll: () => Promise<void>;
   readonly staging: StagingStore;
 }
 
@@ -125,6 +126,45 @@ export function defineNativeObjectStorageContract(
         .rejects.toThrow(/matching the RegExp/u);
       await expect(second.staging.open(`upl_${randomUUID()}`, "../outside"))
         .rejects.toThrow(/matching the RegExp/u);
+    });
+
+    test("a removal deletes one file or all files of one installation", async () => {
+      const removed = contract.create("installation-removed");
+      const kept = contract.create("installation-kept");
+      const contents = Array.from({length: 20}, (_, index) =>
+        new TextEncoder().encode(`file ${index}`));
+      const store = (storage: NativeStorageAdapters) =>
+        Promise.all(contents.map((bytes) => storage.blobs.put({
+          body: chunkedBody(bytes, 4),
+          sha256: digest(bytes),
+          size: bytes.byteLength,
+        })));
+      await Promise.all([store(removed), store(kept)]);
+      const [first = "", second = ""] = contents.map(digest);
+
+      await removed.blobs.remove(first);
+      await expect(removed.blobs.inspect(first)).rejects.toBeDefined();
+      await expect(removed.blobs.remove(first)).resolves.toBeUndefined();
+      await expect(removed.blobs.inspect(second)).resolves.toBeDefined();
+      await expect(kept.blobs.inspect(first)).resolves.toBeDefined();
+
+      const uploadId = `upl_${randomUUID()}`;
+      const storageToken = stagedFileToken();
+      const [staged = new Uint8Array()] = contents;
+      await removed.staging.put({
+        body: chunkedBody(staged, 4),
+        sha256: first,
+        size: staged.byteLength,
+        storageToken,
+        uploadId,
+      });
+      await removed.removeAll();
+      await expect(removed.staging.open(uploadId, storageToken)).rejects.toBeDefined();
+      const left = await Promise.allSettled(contents.map((bytes) =>
+        removed.blobs.inspect(digest(bytes))));
+      expect(left.every(({status}) => status === "rejected")).toBe(true);
+      await expect(removed.removeAll()).resolves.toBeUndefined();
+      await Promise.all(contents.map((bytes) => kept.blobs.inspect(digest(bytes))));
     });
 
     test("an interrupted staging write settles before cleanup removes it", async () => {

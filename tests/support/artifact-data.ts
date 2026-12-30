@@ -20,6 +20,10 @@ import {
 } from "../../src/application/staged-upload.js";
 import {PagePresenceService} from "../../src/application/page-presence.js";
 import {UploadedFileService} from "../../src/application/uploaded-files.js";
+import type {DeletedDataRemovalService} from
+  "../../src/application/deleted-data-removal.js";
+import type {ExpiredStagingCleanupService} from
+  "../../src/application/expired-staging-cleanup.js";
 import type {
   DocumentLimits,
   SelectableRole,
@@ -35,7 +39,9 @@ import {
   principalKinds,
 } from "../../src/core/identity.js";
 import type {ArtifactRecord} from "../../src/core/model.js";
-import type {Clock} from "../../src/core/ports.js";
+import type {BlobStore, Clock} from "../../src/core/ports.js";
+import {cleanupPass, defaultStagingCleanupPolicy} from
+  "../../src/lifecycle/staging-cleanup.js";
 import {SystemClock, SystemIdGenerator} from "../../src/core/system.js";
 import {createApplicationLayer} from "../../src/local/create-local-application-layer.js";
 import {LocalBlobStore} from "../../src/storage/local-blob-store.js";
@@ -88,6 +94,8 @@ export interface ChangeOptions {
 
 type DocumentServices =
   | ArtifactDataService
+  | DeletedDataRemovalService
+  | ExpiredStagingCleanupService
   | ArtifactManagementService
   | ArtifactRuntimeService
   | PagePresenceService
@@ -97,6 +105,7 @@ type DocumentServices =
 type DataRuntime = ManagedRuntime.ManagedRuntime<DocumentServices, never>;
 
 interface DocumentServer {
+  readonly blobs: BlobStore;
   readonly close: () => Promise<void>;
   readonly runtime: DataRuntime;
 }
@@ -122,6 +131,9 @@ export class TestClock implements Clock {
     this.#time = new Date(time);
   }
 }
+
+/** The page of an artifact when a test does not choose another one. */
+export const pollPage = "<!doctype html><title>Poll</title>";
 
 /** The document service of one server process, with one artifact. */
 export class ArtifactDataFixture {
@@ -179,11 +191,11 @@ export class ArtifactDataFixture {
   }
 
   /** Publish one more artifact in the installation, on the same server. */
-  async sibling(owner: Principal): Promise<ArtifactDataFixture> {
+  async sibling(owner: Principal, page = pollPage): Promise<ArtifactDataFixture> {
     const [server] = this.#servers;
     if (server === undefined) throw new Error("The fixture has no server.");
     return new ArtifactDataFixture(
-      await publishPage(server.runtime, owner),
+      await publishPage(server.runtime, owner, undefined, page),
       this.storage,
       this.#limits,
       server,
@@ -232,6 +244,18 @@ export class ArtifactDataFixture {
     const server = await startDocumentServer(this.storage, limits, clock);
     this.#servers.push(server);
     return new ArtifactDataFixture(this.artifact, this.storage, limits, server);
+  }
+
+  /** Remove expired uploads and deleted data as the background work does. */
+  cleanup(limit = 100) {
+    return this.#runtime.runPromise(cleanupPass(limit));
+  }
+
+  /** The stored files of the first server. */
+  get blobs(): BlobStore {
+    const [server] = this.#servers;
+    if (server === undefined) throw new Error("The fixture has no server.");
+    return server.blobs;
   }
 
   async close(): Promise<void> {
@@ -295,12 +319,13 @@ export class ArtifactDataFixture {
   publishVersion(
     owner: Principal,
     expectedCurrentVersionId = this.artifact.currentVersionId,
+    page = pollPage,
   ): Promise<ArtifactRecord> {
     return publishPage(this.#runtime, owner, {
       artifactId: this.artifact.id,
       expectedCurrentVersionId,
       kind: "new_version",
-    });
+    }, page);
   }
 
   async deleteArtifact(
@@ -559,9 +584,10 @@ async function startDocumentServer(
   const directory = await mkdtemp(path.join(tmpdir(), "document-server-"));
   const {close, documents, files, identityRepository, library, presence, repository} =
     await storage.connect();
+  const blobs = new LocalBlobStore(path.join(directory, "blobs"));
   const runtime = ManagedRuntime.make(createApplicationLayer({
     apiToken: Redacted.make("document-api-token"),
-    blobs: new LocalBlobStore(path.join(directory, "blobs")),
+    blobs,
     bootstrapAdministratorEmail: "admin@example.test",
     clock,
     dispatches: repository,
@@ -581,8 +607,10 @@ async function startDocumentServer(
     protectBootstrapAdministrator: false,
     repository,
     staging: new LocalStagingStore(path.join(directory, "staging")),
+    stagingCleanupPolicy: defaultStagingCleanupPolicy,
   }));
   return {
+    blobs,
     close: async () => {
       await runtime.dispose();
       await close();
@@ -600,8 +628,9 @@ async function publishPage(
     kind: "new_artifact",
     name: "Poll",
   },
+  page = pollPage,
 ): Promise<ArtifactRecord> {
-  const bytes = new TextEncoder().encode("<!doctype html><title>Poll</title>");
+  const bytes = new TextEncoder().encode(page);
   const published = await runtime.runPromise(StagedUploadService.use((uploads) =>
     Effect.gen(function*() {
       const target = {principal: owner, projectId: null};

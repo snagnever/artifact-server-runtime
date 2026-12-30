@@ -1,8 +1,8 @@
 import {Effect, Layer, ManagedRuntime, Option, Redacted, Result, Schema} from "effect";
 
 import type {ApplicationRuntime} from "../../../src/application/application-runtime.js";
-import {ExpiredStagingCleanupService} from
-  "../../../src/application/expired-staging-cleanup.js";
+import {loadStagingCleanupPolicy, runStagingCleanupPass} from
+  "../../../src/lifecycle/staging-cleanup.js";
 import {
   maximumSessionLifetimeHours,
   SessionLifetimeHours,
@@ -73,6 +73,7 @@ export interface WorkerEnvironment {
   readonly ARTIFACT_SERVER_CLOUDFLARE_ARTIFACTS_ACCOUNT_ID?: string;
   readonly ARTIFACT_SERVER_CLOUDFLARE_ARTIFACTS_NAMESPACE?: string;
   readonly ARTIFACT_SERVER_D1_DATABASE: D1Database;
+  readonly ARTIFACT_SERVER_DELETED_DATA_RETENTION_DAYS?: string | number;
   readonly ARTIFACT_SERVER_DOCUMENT_COUNT_LIMIT?: string | number;
   readonly ARTIFACT_SERVER_DOCUMENT_INSTALLATION_LIMIT_BYTES?: string | number;
   readonly ARTIFACT_SERVER_DOCUMENT_SIZE_LIMIT_BYTES?: string | number;
@@ -240,6 +241,7 @@ async function createCloudflareRuntime(
     repository,
     sessionLifetimeMilliseconds: sessionLifetime,
     staging,
+    stagingCleanupPolicy: await stagingCleanupPolicy(environment),
   };
   if (admissionPolicy !== null) {
     Object.assign(applicationAdapters, {
@@ -284,12 +286,9 @@ async function createCloudflareRuntime(
     app,
     applicationHostname: origin.hostname,
     cleanupStaging: async () => {
-      const report = await applicationRuntime.runPromise(
-        ExpiredStagingCleanupService.use((cleanup) =>
-          cleanup.runPass({limit: 100})),
-      );
-      if (report.failed > 0) {
-        throw new Error("One or more expired staging uploads could not be removed.");
+      const {deletedData, failed} = await runStagingCleanupPass(applicationRuntime, 100);
+      if (failed + deletedData.failed > 0) {
+        throw new Error("One or more expired uploads or deleted artifacts could not be removed.");
       }
     },
     drainGitHistory: gitHistory.drain,
@@ -297,6 +296,16 @@ async function createCloudflareRuntime(
     qualificationMode:
       environment.ARTIFACT_SERVER_QUALIFICATION_MODE === "enabled",
   };
+}
+
+/** Read how long a deleted artifact stays. Wrangler can give a number. */
+function stagingCleanupPolicy(environment: WorkerEnvironment) {
+  const days = environment.ARTIFACT_SERVER_DELETED_DATA_RETENTION_DAYS;
+  return Effect.runPromise(loadStagingCleanupPolicy(
+    days === undefined
+      ? {}
+      : {ARTIFACT_SERVER_DELETED_DATA_RETENTION_DAYS: String(days)},
+  ));
 }
 
 async function initializeGitHistory(

@@ -10,6 +10,8 @@ import {
   ArtifactDataFixture,
   browserPerson,
 } from "../../../tests/support/artifact-data.js";
+import {defineDeletedDataContract} from
+  "../../../tests/support/deleted-data-contract.js";
 import {definePublicLinkBlockContract} from
   "../../../tests/support/public-link-block-contract.js";
 import {defineCommentMentionContract} from
@@ -105,6 +107,11 @@ defineArtifactLibraryContract({
 });
 
 defineUploadedFileContract({
+  name: "Cloudflare D1",
+  openStorage: openD1DocumentStorage,
+});
+
+defineDeletedDataContract({
   name: "Cloudflare D1",
   openStorage: openD1DocumentStorage,
 });

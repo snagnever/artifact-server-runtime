@@ -48,6 +48,7 @@ import {
 } from "./authorization.js";
 import {ArtifactVisibilityService} from "./artifact-visibility.js";
 import type { ApplicationClock } from "./application-clock.js";
+import {retryAfterBlobRemoval} from "./blob-removal-guard.js";
 import {parseChosenIcon} from "./artifact-icons.js";
 import {readPageHead, type StoredRangeReader} from "./page-head.js";
 import { parseIdempotencyKey } from "./idempotency-key.js";
@@ -313,36 +314,38 @@ function makePublishArtifactService(
       command.manifest.digest,
       sourceCheckTime,
     );
-    yield* storeFiles(command.manifest, command.files);
-    const {description, icon} = yield* readPageHead(
-      command.manifest,
-      dependencies.readRange,
-    );
+    return yield* retryAfterBlobRemoval(Effect.gen(function*() {
+      yield* storeFiles(command.manifest, command.files);
+      const {description, icon} = yield* readPageHead(
+        command.manifest,
+        dependencies.readRange,
+      );
 
-    const createdAt = DateTime.formatIso(yield* dependencies.clock.now);
+      const createdAt = DateTime.formatIso(yield* dependencies.clock.now);
 
-    return yield* dependencies.repository.commitNewArtifact({
-      accessSetting: command.accessSetting,
-      artifactId: dependencies.ids.artifactId(),
-      chosenIcon,
-      contentToken: dependencies.ids.contentToken(),
-      createdAt,
-      description,
-      icon,
-      idempotencyKey,
-      inputDigest,
-      manifest: command.manifest,
-      name,
-      principalId: command.principal.id,
-      projectId: command.projectId,
-      authorizedByPrincipalId: command.principal.authorizedByPrincipalId,
-      source: command.source,
-      reviewMode,
-      runtime,
-      tags,
-      template: command.template,
-      versionId: dependencies.ids.versionId(),
-    });
+      return yield* dependencies.repository.commitNewArtifact({
+        accessSetting: command.accessSetting,
+        artifactId: dependencies.ids.artifactId(),
+        chosenIcon,
+        contentToken: dependencies.ids.contentToken(),
+        createdAt,
+        description,
+        icon,
+        idempotencyKey,
+        inputDigest,
+        manifest: command.manifest,
+        name,
+        principalId: command.principal.id,
+        projectId: command.projectId,
+        authorizedByPrincipalId: command.principal.authorizedByPrincipalId,
+        source: command.source,
+        reviewMode,
+        runtime,
+        tags,
+        template: command.template,
+        versionId: dependencies.ids.versionId(),
+      });
+    }));
   });
 
   const publishPreparedVersion = Effect.fn(
@@ -382,31 +385,33 @@ function makePublishArtifactService(
       command.manifest.digest,
       sourceCheckTime,
     );
-    yield* storeFiles(command.manifest, command.files);
-    const {description, icon} = yield* readPageHead(
-      command.manifest,
-      dependencies.readRange,
-    );
+    return yield* retryAfterBlobRemoval(Effect.gen(function*() {
+      yield* storeFiles(command.manifest, command.files);
+      const {description, icon} = yield* readPageHead(
+        command.manifest,
+        dependencies.readRange,
+      );
 
-    const createdAt = DateTime.formatIso(yield* dependencies.clock.now);
+      const createdAt = DateTime.formatIso(yield* dependencies.clock.now);
 
-    return yield* dependencies.repository.commitVersion({
-      artifactId: command.artifactId,
-      chosenIcon,
-      contentToken: dependencies.ids.contentToken(),
-      createdAt,
-      description,
-      icon,
-      expectedCurrentVersionId: command.expectedCurrentVersionId,
-      idempotencyKey,
-      inputDigest,
-      manifest: command.manifest,
-      principalId: command.principal.id,
-      projectId: command.projectId,
-      authorizedByPrincipalId: command.principal.authorizedByPrincipalId,
-      source: command.source,
-      versionId: dependencies.ids.versionId(),
-    });
+      return yield* dependencies.repository.commitVersion({
+        artifactId: command.artifactId,
+        chosenIcon,
+        contentToken: dependencies.ids.contentToken(),
+        createdAt,
+        description,
+        icon,
+        expectedCurrentVersionId: command.expectedCurrentVersionId,
+        idempotencyKey,
+        inputDigest,
+        manifest: command.manifest,
+        principalId: command.principal.id,
+        projectId: command.projectId,
+        authorizedByPrincipalId: command.principal.authorizedByPrincipalId,
+        source: command.source,
+        versionId: dependencies.ids.versionId(),
+      });
+    }));
   });
 
   return PublishArtifactService.of({

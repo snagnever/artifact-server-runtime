@@ -16,6 +16,7 @@ import {
   type MentionInput,
   ownMentionsSchema,
 } from "./mentions.ts";
+import {authorName} from "@/language/server-text";
 import {type AppearanceSettings, appearanceSchema} from "./appearance.ts";
 import {folderEnvelopeSchema, listedFolderSchema, placementSchema} from "./library.ts";
 
@@ -625,7 +626,7 @@ const commentThreadStateSchema = z.enum(["open", "resolved"]);
 
 const commentAuthorSchema = z.object({
   authorizedByPrincipalId: z.string().nullable(),
-  displayName: z.string(),
+  displayName: z.string().transform(authorName),
   principalId: z.string(),
   principalKind: principalKindSchema,
 });

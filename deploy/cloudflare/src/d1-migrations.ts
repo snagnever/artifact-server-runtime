@@ -53,6 +53,12 @@ import {artifactTemplateTableStatements} from
   "../../../src/storage/artifact-template-schema.js";
 import {publicLinkBlockTableStatements} from
   "../../../src/storage/public-link-block-schema.js";
+import {
+  blobRemovalTableStatements,
+  blobRemovalTriggerStatements,
+} from "../../../src/storage/blob-removal-schema.js";
+import {removalStartStatement} from
+  "../../../src/storage/deleted-data-statements.js";
 import {commentMentionTableStatements} from
   "../../../src/storage/comment-mention-schema.js";
 import {commentWatchTableStatements} from
@@ -62,7 +68,7 @@ import {commentWatchTableStatements} from
 const interactDefaultVersion = 29;
 
 /** D1 schema revision required by the Cloudflare runtime. */
-export const requiredD1SchemaVersion = 40;
+export const requiredD1SchemaVersion = 41;
 
 /** SQL literal list of every action kind the ledger accepts. */
 const actionKindList = [
@@ -732,6 +738,7 @@ export async function migrateD1(
     await addProjectAccessIfMissing(database);
     await addAgentDispatchContentIfMissing(database);
     await addAgentPrincipalKindIfMissing(database);
+    await addBlobRemovalIfMissing(database);
     // A later run would also change an artifact that was published for comments.
     if (current === null || current < interactDefaultVersion) {
       await database.prepare(openUnchosenArtifactsInInteractStatement).run();
@@ -1135,6 +1142,18 @@ async function addAgentDispatchContentIfMissing(database: D1Database): Promise<v
   await database.batch(
     agentDispatchContentStatements.map((statement) => database.prepare(statement)),
   );
+}
+
+/** Let the server remove deleted data. A rebuild of a table drops its triggers. */
+async function addBlobRemovalIfMissing(database: D1Database): Promise<void> {
+  const columns = await database
+    .prepare("PRAGMA table_info(blob_removals)")
+    .all<{name: string}>();
+  await database.batch([
+    ...blobRemovalTableStatements,
+    ...blobRemovalTriggerStatements,
+    ...hasColumn(columns, "sha256") ? [] : [removalStartStatement],
+  ].map((statement) => database.prepare(statement)));
 }
 
 /** Tell the agent of a person from an agent that each member can use. */
