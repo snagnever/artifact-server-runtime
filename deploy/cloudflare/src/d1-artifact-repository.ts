@@ -172,6 +172,12 @@ import {
   newProjectAccessStatements,
   projectAccessSchema,
 } from "../../../src/storage/project-access-statements.js";
+import {
+  activeBlockStatement,
+  assertNotBlocked,
+  createPublicLinkBlockRepository,
+  hasActiveBlock,
+} from "../../../src/storage/public-link-block-statements.js";
 import {createCommentMentionRepository} from
   "../../../src/storage/comment-mention-statements.js";
 import {newArtifactStatements} from
@@ -1676,6 +1682,7 @@ export function createD1ArtifactRepository(
     commentMentions: createCommentMentionRepository(batch, installationId),
     commentWatches: createSqliteCommentWatchRepository(batch),
     projectAccess: createProjectAccessRepository(batch, installationId),
+    publicLinkBlocks: createPublicLinkBlockRepository(batch, installationId),
     close: () => undefined,
 
     createProject: async (command: CreateProject) => {
@@ -2926,6 +2933,10 @@ export function createD1ArtifactRepository(
       if (replay !== null) return replay;
       const artifact = await readArtifact(command.projectId, command.artifactId);
       assertCurrent(artifact, command.expectedCurrentVersionId);
+      const [blocks = []] = await batch([
+        activeBlockStatement(installationId, command.artifactId),
+      ]);
+      assertNotBlocked(command.accessSetting, blocks);
       const stored = storedAccessSetting(command.accessSetting);
       // Content opened by anyone but the owner stops serving, and the artifact
       // leaves the Git history mirror, in the same batch.
@@ -2954,8 +2965,17 @@ export function createD1ArtifactRepository(
           `access:${command.projectId}:${command.idempotencyKey}`,
           `SELECT 1 FROM artifacts
            WHERE project_id = ? AND id = ? AND current_version_id = ?
-             AND deleted_at IS NULL AND ${accessSettingSql()} = ?`,
-          [command.projectId, command.artifactId, command.expectedCurrentVersionId, command.expectedAccessSetting],
+             AND deleted_at IS NULL AND ${accessSettingSql()} = ?
+             AND (? <> '${accessSettings.publicLink}' OR NOT ${hasActiveBlock})`,
+          [
+            command.projectId,
+            command.artifactId,
+            command.expectedCurrentVersionId,
+            command.expectedAccessSetting,
+            command.accessSetting,
+            installationId,
+            command.artifactId,
+          ],
         ),
         database.prepare(`
           UPDATE artifacts SET access_setting = ?, restricted = ?

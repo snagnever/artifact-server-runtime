@@ -1,6 +1,6 @@
 # Workspaces, roles, and closed projects
 
-**Status:** The roles (ROL-001 and ROL-002) and the closed projects (PRJ-005 through PRJ-010) are implemented. Many workspaces in one process (WSP-001, WSP-002, WSP-003, and WSP-008), the second barrier in the database (WSP-004), the accounts with the sign-up (WSP-005), the change of workspace (WSP-006), and the invitations (WSP-007) are implemented. The [conformance ledger](./conformance.yml) has the status of each requirement.
+**Status:** The roles (ROL-001 and ROL-002) and the closed projects (PRJ-005 through PRJ-010) are implemented. Many workspaces in one process (WSP-001, WSP-002, WSP-003, and WSP-008), the second barrier in the database (WSP-004), the accounts with the sign-up (WSP-005), the change of workspace (WSP-006), the invitations (WSP-007), and the reports of public pages (WSP-009) are implemented. The [conformance ledger](./conformance.yml) has the status of each requirement.
 **Owner:** Authorization and projects
 **Companion documents:** [Decision 0062](./decisions/0062-workspaces-roles-and-closed-projects.md), [Decision 0035](./decisions/0035-artifact-owner-and-restricted-access.md), [Administration spec](./single-application-administration-spec.md), [Conformance ledger](./conformance.yml)
 
@@ -202,6 +202,17 @@ This part is only for the hosted service, on Postgres. Without its configuration
 - Only a login manages the invitations. An API key does not.
 - The secret leaves the address of the page at the first request. A cookie of the account host keeps it for a maximum of 1 hour, so the login provider and the stored login attempt do not get it.
 
+### Reports of public pages
+
+- Each public link of the service opens in the [public viewer](./artifact-runtime-spec.md#public-viewer), with the link **Report this page** below the page.
+- The form at `account.<domain>/report` needs no account and has no script. It asks for the address, the reason, and a text of a maximum of 2,000 characters. The email of the visitor is optional.
+- The answer for a private page is the answer for a page that does not exist. Another site cannot send the form.
+- One page keeps a maximum of 20 open reports, and one workspace a maximum of 1,000.
+- The admins and owners of the workspace read the reports with a login: `GET /api/v1/public-link-reports`. They dismiss one with `POST /api/v1/public-link-reports/:id/dismiss`. An API key does neither. These answers do not have the email of the visitor.
+- The operator reads the reports of all workspaces with the email of the visitor, and blocks a public link. An admin of the workspace cannot end this block.
+
+[Decision 0069](./decisions/0069-control-of-public-links.md) has the reasons, the block, and the public pages of a deactivated person.
+
 ## Order of the pull requests
 
 | Plan PR | Content | Requirements |
@@ -214,6 +225,7 @@ This part is only for the hosted service, on Postgres. Without its configuration
 | 48 | Change of workspace | `WSP-006` |
 | 49 | Second barrier in the database | `WSP-004` |
 | 50 | Invitations | `WSP-007` |
+| 51 | Control of public links | `AUTH-046`, `AUTH-047`, `WSP-009` |
 
 ## Conformance
 

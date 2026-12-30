@@ -53,8 +53,8 @@ export async function prepareRetry(failure: LinkFailure): Promise<LinkChange | n
 }
 
 /** Only remove rows acknowledged by the server. Reuse the original commands if a response is lost. */
-export async function applyChanges(changes: readonly LinkChange[]) {
-  const {results, warning} = await api.makePublicLinksPrivate(changes.map(({command}) => command));
+export async function applyChanges(changes: readonly LinkChange[], block: boolean) {
+  const {results, warning} = await api.makePublicLinksPrivate(changes.map(({command}) => command), block);
   const requested = new Map(changes.map((change) => [linkKey(change.item), change]));
   const succeeded = new Set<string>();
   const failed: LinkFailure[] = [];

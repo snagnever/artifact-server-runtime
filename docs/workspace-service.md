@@ -77,6 +77,26 @@ An admin or an owner opens **Settings > People > Invite person**, writes an emai
 - The list of people shows the invitations that wait, and an admin can cancel each one. A workspace has a maximum of 100.
 - An invitation ends when the person who sent it loses the role Admin or Owner, or the access.
 
+## Control the public pages
+
+Each public link of a workspace opens in a viewer with the link **Report this page**. The form is at `https://account.example.com/report`. A visitor needs no account.
+
+An admin of the workspace sees the reports in **Settings > Shared links**. The admin can close the public link or dismiss the report. With **Keep closed**, the author cannot open the link again. When an admin deactivates a person, all public pages of this person go offline.
+
+The operator has three commands. They work with each of the two roles.
+
+```sh
+artifactserver workspace reports
+artifactserver workspace block-link https://acme.example.com/artifacts/art_...
+artifactserver workspace unblock-link https://acme.example.com/artifacts/art_...
+```
+
+- `reports` lists the open and the dismissed reports about pages that are public now. Only this list has the email of the visitor. The service sends no message about a new report, so run the command regularly.
+- `block-link` closes the public link. An admin of the workspace cannot open it again. The command also accepts the address of the content host.
+- `unblock-link` ends the block. The link stays closed until a person of the workspace opens it.
+
+To close all pages of a workspace, use `workspace remove`. One page keeps a maximum of 20 open reports and one workspace a maximum of 1,000. The service does not limit the number of requests of one visitor, so configure this limit in the proxy.
+
 ## Manage the workspaces
 
 These commands work with each of the two roles.

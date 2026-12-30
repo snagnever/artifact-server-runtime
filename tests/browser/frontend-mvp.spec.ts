@@ -1558,7 +1558,8 @@ test.describe("Artifact Server frontend MVP", () => {
 
       await expect(fixture.page.getByText("1 link was not changed")).toBeVisible();
       await expect(fixture.page.getByText(/1 public link is now closed/u)).toBeVisible();
-      await expect(fixture.page.getByText("First public link")).toHaveCount(0);
+      await expect(fixture.page.getByRole("row", {name: /First public link/u})).toHaveCount(0);
+      await expect(fixture.page.getByRole("region", {name: "Blocked links"})).toContainText("First public link");
       await expect(fixture.page.getByRole("link", {name: "Stale public link"})).toBeVisible();
       const retry = fixture.page.getByRole("button", {name: "Retry failed"});
       const confirmRetry = fixture.page.getByRole("dialog", {name: "Close 1 public link?"});

@@ -16,7 +16,6 @@ import {
 } from "../core/errors.js";
 import type { Principal } from "../core/identity.js";
 import {
-  accessSettings,
   type ContentBootstrapRecord,
   type ContentSessionRecord,
   type PublishedVersion,
@@ -109,6 +108,12 @@ export interface ContentAccessRepository {
 export interface PreviewContent extends VersionContent {
   /** Whether the artifact has a runtime declaration, so pages can use data. */
   readonly declaresRuntime: boolean;
+}
+
+/** One file of a version that the reader can get. */
+export interface AuthorizedVersionContent extends VersionContent {
+  /** Whether the public link gives the file to each person. */
+  readonly opensPublicly: boolean;
 }
 
 /** Input for authorizing the uploaded files of the artifact of one content host. */
@@ -238,7 +243,7 @@ interface ContentAccessOperations {
   ) => Effect.Effect<PreviewContent | null, ContentAccessFailure>;
   readonly authorizeVersionContent: (
     command: AuthorizeVersionContentCommand,
-  ) => Effect.Effect<VersionContent | null, ContentAccessFailure>;
+  ) => Effect.Effect<AuthorizedVersionContent | null, ContentAccessFailure>;
   readonly exchangeContentBootstrap: (
     command: ExchangeContentBootstrapCommand,
   ) => Effect.Effect<IssuedContentSession, ContentAccessFailure>;
@@ -426,10 +431,7 @@ function makeContentAccessService(
       );
       if (content === null) return null;
       yield* Effect.annotateCurrentSpan({"artifact.project.id": content.projectId});
-      if (
-        content.accessSetting === accessSettings.publicLink &&
-        content.isCurrent
-      ) {
+      if (content.isCurrent && (yield* visibility.opensPublicly(content))) {
         return {content, holderPrincipalId: null};
       }
       if (command.sessionToken === null) {
@@ -451,7 +453,11 @@ function makeContentAccessService(
   const authorizeVersionContent = Effect.fn(
     "ContentAccessService.authorizeVersionContent",
   )(function*(command: AuthorizeVersionContentCommand) {
-    return (yield* admitVersionRead(command))?.content ?? null;
+    const admitted = yield* admitVersionRead(command);
+    // Only the public link admits a reader without a holder.
+    return admitted === null
+      ? null
+      : {...admitted.content, opensPublicly: admitted.holderPrincipalId === null};
   });
 
   /** Admit one read through a Review lease, and name the person who reads. */

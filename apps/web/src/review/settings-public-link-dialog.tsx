@@ -2,6 +2,8 @@ import {useRef, useState} from "react";
 
 import {Button} from "@/components/ui/button";
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/components/ui/dialog";
+import {Checkbox} from "@/components/ui/checkbox";
+import {Label} from "@/components/ui/label";
 import {plural, t} from "@/language/language";
 import {errorMessage} from "@/lib/presentation";
 import {applyChanges, linkKey, type LinkChange} from "./settings-public-link-changes.ts";
@@ -15,6 +17,7 @@ export function PublicLinkDialog({changes, origin, onClose, onResult}: {
 }) {
   const [open, setOpen] = useState(true);
   const [pending, setPending] = useState(false);
+  const [block, setBlock] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const finished = useRef(false);
   const updated = changes.some(({previousVersion}) => previousVersion !== undefined);
@@ -22,7 +25,7 @@ export function PublicLinkDialog({changes, origin, onClose, onResult}: {
     if (pending) return;
     setPending(true);
     try {
-      const result = await applyChanges(changes);
+      const result = await applyChanges(changes, block);
       finished.current = true;
       onResult(result);
       setOpen(false);
@@ -58,6 +61,23 @@ export function PublicLinkDialog({changes, origin, onClose, onResult}: {
             </li>
           ))}
         </ul>
+        <div className="flex items-start gap-2.5">
+          <Checkbox
+            aria-describedby="block-links-help"
+            checked={block}
+            className="mt-0.5"
+            // A repeated request must send the same command.
+            disabled={pending || error !== null}
+            id="block-links"
+            onCheckedChange={setBlock}
+          />
+          <div className="grid gap-1">
+            <Label htmlFor="block-links">{t("Keep closed")}</Label>
+            <p className="text-sm text-muted-foreground" id="block-links-help">
+              {t("Only an admin can allow a public link again.")}
+            </p>
+          </div>
+        </div>
         {error === null ? (
           <p className="text-sm text-muted-foreground">{t("We’ll skip any release that changes before you confirm.")}</p>
         ) : (

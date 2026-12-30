@@ -11,6 +11,7 @@ import {
   pageSearchDescriptionStatement,
 } from "./page-head-schema.js";
 import {postgresCommentMentionTableStatements} from "./comment-mention-schema.js";
+import {postgresPublicLinkBlockTableStatements} from "./public-link-block-schema.js";
 import {postgresDesignSystemTableStatement} from "./design-system-schema.js";
 import {postgresArtifactStatisticsTableStatements} from "./artifact-statistics-schema.js";
 import {postgresGeneratorTableStatement} from "./generator-schema.js";
@@ -1402,6 +1403,38 @@ const addWorkspaceInvitations = Effect.gen(function*() {
   }
 });
 
+/**
+ * Add the blocks of public links, and the reports of the visitors of the
+ * workspace service. A report stays as a record after an admin dismisses it.
+ */
+const addPublicLinkControl = Effect.gen(function*() {
+  const sql = yield* SqlClient;
+  for (const statement of [
+    ...postgresPublicLinkBlockTableStatements,
+    ...installationPolicy("public_link_blocks"),
+    `CREATE TABLE public_link_reports (
+      installation_id TEXT NOT NULL,
+      id TEXT NOT NULL,
+      artifact_id TEXT NOT NULL,
+      reason TEXT NOT NULL
+        CHECK (reason IN ('deception', 'personal_data', 'copyright', 'other')),
+      details TEXT NOT NULL,
+      reporter_email TEXT,
+      created_at TEXT NOT NULL,
+      dismissed_by_principal_id TEXT,
+      dismissed_at TEXT,
+      PRIMARY KEY (installation_id, id),
+      FOREIGN KEY (installation_id, artifact_id)
+        REFERENCES artifacts(installation_id, id)
+    )`,
+    `CREATE INDEX public_link_reports_artifact
+      ON public_link_reports (installation_id, artifact_id, created_at)`,
+    ...installationPolicy("public_link_reports"),
+  ]) {
+    yield* sql.unsafe(statement);
+  }
+});
+
 const migrationLoader = Migrator.fromRecord({
   "0001_initial_shared_schema": initialSchema,
   "0002_project_scoped_artifacts": addProjectScope,
@@ -1449,10 +1482,11 @@ const migrationLoader = Migrator.fromRecord({
   "0044_comment_mentions": addCommentMentions,
   "0045_row_security": addRowSecurity,
   "0046_workspace_invitations": addWorkspaceInvitations,
+  "0047_public_link_control": addPublicLinkControl,
 });
 
 /** Schema revision required by this Artifact Server build. */
-export const requiredPostgresSchemaVersion = 46;
+export const requiredPostgresSchemaVersion = 47;
 
 /** Migration compatibility observed without changing Postgres. */
 export interface PostgresMigrationStatus {
@@ -1645,6 +1679,9 @@ export const readPostgresMigrationStatus = Effect.gen(function*() {
   }, {
     migration_id: 46,
     name: "workspace_invitations",
+  }, {
+    migration_id: 47,
+    name: "public_link_control",
   }] as const;
   const observedRequiredHistory = rows.filter(
     (row) => row.migration_id <= requiredPostgresSchemaVersion,

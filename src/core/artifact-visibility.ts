@@ -100,6 +100,15 @@ export function managesAsHolder(
 }
 
 /**
+ * Report whether a public link opens the pages of this owner. The pages of a
+ * deactivated person are offline. An owner without a membership is a service or
+ * the installation, and it has no person to deactivate.
+ */
+export function mayServePublicly(owner: ContentHolder["membership"]): boolean {
+  return owner === null || owner.status === memberStatuses.active;
+}
+
+/**
  * Report whether a derived copy outside Artifact Server, such as the Git
  * history mirror, may hold an artifact's bytes. A restricted artifact never
  * leaves the server through a derived copy.
