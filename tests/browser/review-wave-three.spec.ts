@@ -228,7 +228,7 @@ test.describe("Artifact Server Review wave three", () => {
         .toBeVisible();
 
       await search.fill("HIDDEN-TARGET");
-      await expect(fixture.page.getByRole("button", {name: /Selected historical plan/u}))
+      await expect(fixture.page.getByRole("button", {name: /^Selected historical plan ·/u}))
         .toBeVisible();
       await search.fill("hidden");
       await expect(fixture.page.getByText("No matching artifacts", {exact: true})).toBeVisible();
