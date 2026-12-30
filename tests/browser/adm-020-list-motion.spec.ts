@@ -56,7 +56,11 @@ async function takeStarted(page: Page): Promise<z.infer<typeof startedSchema>> {
   return startedSchema.parse(await page.evaluate("window.startedMotion.splice(0)"));
 }
 
-/** Resolve the second of three comments and read the third in each frame. */
+/**
+ * Resolve the second of three comments and read the third in each frame, until
+ * the comment is gone and no motion runs. A fixed time can end before the
+ * answer of the server on a slow computer.
+ */
 async function resolveSecond(page: Page): Promise<z.infer<typeof framesSchema>> {
   return framesSchema.parse(await page.evaluate(`new Promise((resolve) => {
     const list = document.querySelector(".as-comment-list");
@@ -65,11 +69,17 @@ async function resolveSecond(page: Page): Promise<z.infer<typeof framesSchema>> 
     const start = performance.now();
     function read() {
       seen.push({height: list.offsetHeight, top: third.offsetTop});
-      if (performance.now() - start < 900) requestAnimationFrame(read);
-      else resolve(seen);
     }
+    function next() {
+      read();
+      const ended = list.children.length === 2
+        && list.getAnimations({subtree: true}).length === 0;
+      if (ended || performance.now() - start > 10_000) resolve(seen);
+      else requestAnimationFrame(next);
+    }
+    read();
     [...second.querySelectorAll("button")].find((button) => button.textContent === "Resolve").click();
-    requestAnimationFrame(read);
+    requestAnimationFrame(next);
   })`));
 }
 
