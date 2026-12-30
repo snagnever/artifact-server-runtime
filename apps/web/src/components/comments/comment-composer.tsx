@@ -1,19 +1,25 @@
-import { useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 
+import type {MentionInput} from "@/api/mentions";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import {formatNumber, t} from "@/language/language";
+import {currentLocale, formatNumber, t} from "@/language/language";
+
+import {MentionList, mentionOptionId} from "./mention-list.tsx";
+import {useMentionSearch} from "./use-mention-search.ts";
 
 /**
  * Bounded comment body editor.
  *
  * A retry of the same text reuses the original key. Changing the text
- * after a failure starts a new request, as required by the API.
+ * after a failure starts a new request, as required by the API. An at sign
+ * offers the people and the agents that the comment can mention.
  */
 export function CommentComposer({
   autoFocus = false,
   cancelLabel,
+  commentId,
   draftRestored = false,
   initialBody,
   inputId,
@@ -28,6 +34,8 @@ export function CommentComposer({
 }: {
   readonly autoFocus?: boolean;
   readonly cancelLabel: string | null;
+  /** The stored comment that the person edits. */
+  readonly commentId?: string;
   /** True when `initialBody` came out of the draft store, not the caller. */
   readonly draftRestored?: boolean;
   readonly initialBody: string;
@@ -38,25 +46,59 @@ export function CommentComposer({
   readonly onBodyChange?: (body: string) => void;
   readonly onCancel: (() => void) | null;
   readonly onDiscardDraft?: () => void;
-  readonly onSubmit: (body: string, idempotencyKey: string) => Promise<boolean>;
+  readonly onSubmit: (
+    body: string,
+    idempotencyKey: string,
+    mentions: readonly MentionInput[],
+  ) => Promise<boolean>;
   /** The text can change, but a click or a key does not post it yet. */
   readonly submitDisabled?: boolean;
   readonly submitLabel: string;
 }) {
   const [body, setBody] = useState(initialBody);
   const [pending, setPending] = useState(false);
+  const [unchecked, setUnchecked] = useState(false);
   const attempt = useRef<{body: string; key: string} | null>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
+  const nextCaret = useRef<number | null>(null);
+  const listId = useId();
+  const change = (next: string): void => {
+    setBody(next);
+    setUnchecked(false);
+    onBodyChange?.(next);
+  };
+  const search = useMentionSearch({
+    body,
+    commentId,
+    onInsert: (next, caret) => {
+      nextCaret.current = caret;
+      change(next);
+    },
+  });
+  useLayoutEffect(() => {
+    // The browser moves the caret to the end when the value changes.
+    if (nextCaret.current === null) return;
+    field.current?.setSelectionRange(nextCaret.current, nextCaret.current);
+    nextCaret.current = null;
+  }, [body]);
   const trimmed = body.trim();
   const tooLong = trimmed.length > maximumCharacters;
 
   const submit = async () => {
     if (pending || submitDisabled || trimmed === "" || tooLong) return;
-    if (attempt.current?.body !== trimmed) {
-      attempt.current = {body: trimmed, key: crypto.randomUUID()};
-    }
     setPending(true);
+    setUnchecked(false);
     try {
-      if (await onSubmit(trimmed, attempt.current.key)) {
+      const mentions = await search.resolve(trimmed).catch(() => null);
+      if (mentions === null) {
+        setUnchecked(true);
+        return;
+      }
+      const written = JSON.stringify([trimmed, mentions]);
+      if (attempt.current?.body !== written) {
+        attempt.current = {body: written, key: crypto.randomUUID()};
+      }
+      if (await onSubmit(trimmed, attempt.current.key, mentions)) {
         attempt.current = null;
         setBody("");
       }
@@ -96,6 +138,11 @@ export function CommentComposer({
         ) : null}
       </div>
       <Textarea
+        aria-activedescendant={search.highlighted === undefined
+          ? undefined
+          : mentionOptionId(listId, search.highlighted.key)}
+        aria-autocomplete="list"
+        aria-controls={search.highlighted === undefined ? undefined : listId}
         aria-describedby={tooLong ? `${inputId}-limit` : undefined}
         aria-invalid={tooLong}
         aria-keyshortcuts="Control+Enter Meta+Enter"
@@ -103,12 +150,18 @@ export function CommentComposer({
         className="as-comment-composer__input"
         disabled={pending}
         id={inputId}
-        onChange={(event) => {
-          setBody(event.currentTarget.value);
-          onBodyChange?.(event.currentTarget.value);
+        onBlur={() => search.onCaret(body, null)}
+        onChange={({currentTarget}) => {
+          change(currentTarget.value);
+          search.onCaret(currentTarget.value, caretOf(currentTarget));
         }}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing || pending) return;
+          if (search.onKeyDown(event)) {
+            event.preventDefault();
+            event.stopPropagation();
+            return;
+          }
           if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
             event.preventDefault();
             // A key that the person holds down is not a new decision.
@@ -120,9 +173,35 @@ export function CommentComposer({
             onCancel();
           }
         }}
+        onSelect={({currentTarget}) => search.onCaret(currentTarget.value, caretOf(currentTarget))}
         placeholder={t("Describe what should change and why.")}
+        ref={field}
         value={body}
       />
+      <MentionList
+        anchor={field}
+        highlighted={search.highlighted}
+        id={listId}
+        onClose={search.close}
+        onPoint={search.setActive}
+        onSelect={search.select}
+        options={search.options}
+      />
+      {search.mentions.length === 0 ? null : (
+        <p className="as-mention-summary text-xs text-muted-foreground" role="status">
+          {t("Mentions {names}.", {names: listed(search.mentions.map((mention) => `@${mention.label}`))})}
+          {search.waiting.length === 0 ? null : ` ${
+            t("No connected agent answers to {names} now. The comment waits for up to 7 days.", {
+              names: listed(search.waiting),
+            })
+          }`}
+        </p>
+      )}
+      {unchecked ? (
+        <p className="text-xs text-destructive" role="alert">
+          {t("Couldn’t check who this comment mentions. Try again.")}
+        </p>
+      ) : null}
       {tooLong
         ? (
           <p className="text-xs text-destructive" id={`${inputId}-limit`} role="alert">
@@ -160,4 +239,13 @@ export function CommentComposer({
       </div>
     </div>
   );
+}
+
+/** The caret of a text field, or null while the person selects a text. */
+function caretOf({selectionEnd, selectionStart}: HTMLTextAreaElement): number | null {
+  return selectionStart === selectionEnd ? selectionStart : null;
+}
+
+function listed(names: readonly string[]): string {
+  return new Intl.ListFormat(currentLocale()).format(names);
 }

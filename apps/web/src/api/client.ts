@@ -10,6 +10,12 @@ import {
 } from "@/page-runtime/protocol";
 
 import {type ArtifactPicture, iconFromText} from "../../../../src/core/drawn-icon.js";
+import {
+  artifactMentionSchema,
+  mentionCandidatesSchema,
+  type MentionInput,
+  ownMentionsSchema,
+} from "./mentions.ts";
 import {folderEnvelopeSchema, listedFolderSchema, placementSchema} from "./library.ts";
 
 const accessSettingSchema = z.enum(["account_required", "public_link", "restricted"]);
@@ -652,6 +658,7 @@ export interface CommentThreadQuery {
 export interface CommentDraft {
   readonly anchor: CommentAnchor;
   readonly body: string;
+  readonly mentions: readonly MentionInput[];
   /** One manifest entry path, or null to anchor the whole version. */
   readonly path: string | null;
 }
@@ -1692,8 +1699,8 @@ export const api = {
     {
       body: JSON.stringify(
         draft.path === null
-          ? { anchor: draft.anchor, body: draft.body }
-          : { anchor: draft.anchor, body: draft.body, path: draft.path },
+          ? { anchor: draft.anchor, body: draft.body, mentions: draft.mentions }
+          : draft,
       ),
       headers: mutationHeaders(idempotencyKey),
       method: "POST",
@@ -1724,11 +1731,12 @@ export const api = {
     threadId: string,
     body: string,
     idempotencyKey: string,
+    mentions: readonly MentionInput[],
   ) => request(
     createdCommentReplySchema,
     `/api/v1/artifacts/${encodeURIComponent(artifactId)}/comments/${encodeURIComponent(threadId)}/replies?${projectQuery(projectId)}`,
     {
-      body: JSON.stringify({ body }),
+      body: JSON.stringify({ body, mentions }),
       headers: mutationHeaders(idempotencyKey),
       method: "POST",
     },
@@ -1739,11 +1747,12 @@ export const api = {
     threadId: string,
     replyId: string,
     body: string,
+    mentions: readonly MentionInput[],
   ) => request(
     z.object({ reply: commentReplySchema }),
     `/api/v1/artifacts/${encodeURIComponent(artifactId)}/comments/${encodeURIComponent(threadId)}/replies/${encodeURIComponent(replyId)}?${projectQuery(projectId)}`,
     {
-      body: JSON.stringify({ body }),
+      body: JSON.stringify({ body, mentions }),
       headers: mutationHeaders(),
       method: "PATCH",
     },
@@ -1756,6 +1765,24 @@ export const api = {
   ) => requestNoContent(
     `/api/v1/artifacts/${encodeURIComponent(artifactId)}/comments/${encodeURIComponent(threadId)}/replies/${encodeURIComponent(replyId)}?${projectQuery(projectId)}`,
     { headers: mutationHeaders(), method: "DELETE" },
+  ),
+  /** Who and what the comments of an artifact mention. */
+  commentMentions: (projectId: string, artifactId: string) => request(
+    z.object({ mentions: z.array(artifactMentionSchema) }),
+    `/api/v1/artifacts/${encodeURIComponent(artifactId)}/comment-mentions?${projectQuery(projectId)}`,
+  ).then(({ mentions }) => mentions),
+  /** Find who a comment can mention, by a part of a name or by a text that starts with it. */
+  findMentionCandidates: (projectId: string, artifactId: string, text: string) => request(
+    mentionCandidatesSchema,
+    `/api/v1/artifacts/${encodeURIComponent(artifactId)}/comment-mentions/find?${projectQuery(projectId)}`,
+    { body: JSON.stringify({ text }), headers: mutationHeaders(), method: "POST" },
+  ),
+  ownMentions: () => request(ownMentionsSchema, "/api/v1/mentions"),
+  /** Mark one comment that mentions the person as read, or each of them. */
+  readOwnMentions: (commentId: string | null) => request(
+    ownMentionsSchema,
+    "/api/v1/mentions/read",
+    { body: JSON.stringify({ commentId }), headers: mutationHeaders(), method: "POST" },
   ),
   agents: () => request(
     z.object({ items: z.array(registeredAgentSchema) }),

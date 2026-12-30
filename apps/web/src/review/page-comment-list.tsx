@@ -1,6 +1,7 @@
 import {MessageSquareIcon, MessageSquarePlusIcon, PanelRightIcon, XIcon} from "lucide-react";
 
 import type {CommentThread} from "@/api/client";
+import {MarkedText} from "@/components/comments/comment-text";
 import {Icon} from "@/components/icon";
 import {plural, t} from "@/language/language";
 import {errorText} from "@/lib/presentation";
@@ -55,7 +56,7 @@ export function PageCommentList({onClose, onCompose, onOpenPanel, onSelect, sess
                   ? <Icon icon={MessageSquareIcon} size={18} />
                   : <span className="as-comment-pin">{number}</span>}
                 <span className="as-page-comments__text">
-                  <span className="as-page-comments__body">{thread.body}</span>
+                  <span className="as-page-comments__body"><MarkedText body={thread.body} commentId={thread.id} /></span>
                   <small>
                     {[
                       thread.author.displayName,

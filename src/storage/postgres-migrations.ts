@@ -10,6 +10,7 @@ import {
   pageIconStatement,
   pageSearchDescriptionStatement,
 } from "./page-head-schema.js";
+import {postgresCommentMentionTableStatements} from "./comment-mention-schema.js";
 import {postgresDesignSystemTableStatement} from "./design-system-schema.js";
 import {postgresArtifactStatisticsTableStatements} from "./artifact-statistics-schema.js";
 import {postgresGeneratorTableStatement} from "./generator-schema.js";
@@ -1156,6 +1157,12 @@ const addCommentWatches = Effect.gen(function*() {
     ON comment_watch_items (installation_id, thread_id)`;
 });
 
+/** Add the people and the agents that comments mention. */
+const addCommentMentions = Effect.gen(function*() {
+  const sql = yield* SqlClient;
+  for (const statement of postgresCommentMentionTableStatements) yield* sql.unsafe(statement);
+});
+
 /** Let a dispatch carry the message of a page in place of comment threads. */
 const addAgentDispatchContent = Effect.gen(function*() {
   const sql = yield* SqlClient;
@@ -1413,11 +1420,12 @@ const migrationLoader = Migrator.fromRecord({
   "0041_workspaces": addWorkspaces,
   "0042_accounts": addAccounts,
   "0043_account_session_links": addAccountSessionLinks,
-  "0044_row_security": addRowSecurity,
+  "0044_comment_mentions": addCommentMentions,
+  "0045_row_security": addRowSecurity,
 });
 
 /** Schema revision required by this Artifact Server build. */
-export const requiredPostgresSchemaVersion = 44;
+export const requiredPostgresSchemaVersion = 45;
 
 /** Migration compatibility observed without changing Postgres. */
 export interface PostgresMigrationStatus {
@@ -1603,6 +1611,9 @@ export const readPostgresMigrationStatus = Effect.gen(function*() {
     name: "account_session_links",
   }, {
     migration_id: 44,
+    name: "comment_mentions",
+  }, {
+    migration_id: 45,
     name: "row_security",
   }] as const;
   const observedRequiredHistory = rows.filter(

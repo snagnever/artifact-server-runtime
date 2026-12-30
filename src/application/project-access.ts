@@ -7,6 +7,7 @@ import {
   projectManagersOnly,
   type ReadProjectCommand,
 } from "./project-management.js";
+import {searchable} from "./searchable-text.js";
 import {
   type ArtifactRepositoryFailure,
   AuthorizationDenied,
@@ -330,9 +331,4 @@ function makeProjectAccessService(
     listPeople,
     removePerson,
   });
-}
-
-/** Letter case, accents, and compatible forms of a character do not change a match. */
-function searchable(text: string): string {
-  return text.normalize("NFKD").replaceAll(/\p{M}/gu, "").toLowerCase().trim();
 }

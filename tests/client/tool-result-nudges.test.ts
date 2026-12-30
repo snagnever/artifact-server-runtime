@@ -26,16 +26,19 @@ describe("tool-result nudge composition", () => {
     expect.hasAssertions();
     expect(composeToolResultNudge({
       activeBundle: {dispatchId: "dsp_active"},
+      mentionedName: null,
       queuedBundles: 2,
       settledBundle: {dispatchId: "dsp_settled", threadCount: 3},
     })).toContain("2 items are queued");
     expect(composeToolResultNudge({
       activeBundle: {dispatchId: "dsp_active"},
+      mentionedName: null,
       queuedBundles: 0,
       settledBundle: {dispatchId: "dsp_settled", threadCount: 3},
     })).toContain("Your claimed bundle dsp_active is not fully resolved");
     const settled = composeToolResultNudge({
       activeBundle: null,
+      mentionedName: null,
       queuedBundles: 0,
       settledBundle: {dispatchId: "dsp_settled", threadCount: 1},
     });
@@ -43,6 +46,13 @@ describe("tool-result nudge composition", () => {
     expect(settled?.startsWith(nudgeHeading)).toBe(true);
     expect(composeToolResultNudge({
       activeBundle: null,
+      mentionedName: "claude",
+      queuedBundles: 0,
+      settledBundle: {dispatchId: "dsp_settled", threadCount: 3},
+    })).toContain("A comment mentions @claude and waits for that agent.");
+    expect(composeToolResultNudge({
+      activeBundle: null,
+      mentionedName: null,
       queuedBundles: 0,
       settledBundle: null,
     })).toBeNull();
@@ -53,11 +63,13 @@ describe("tool-result nudge composition", () => {
     for (const nudge of [
       composeToolResultNudge({
         activeBundle: {dispatchId: hostileDispatchId},
+        mentionedName: null,
         queuedBundles: 0,
         settledBundle: null,
       }),
       composeToolResultNudge({
         activeBundle: null,
+        mentionedName: null,
         queuedBundles: 0,
         settledBundle: {dispatchId: hostileDispatchId, threadCount: 2},
       }),
@@ -73,6 +85,7 @@ describe("tool-result nudge composition", () => {
     expect.hasAssertions();
     const nudge = composeToolResultNudge({
       activeBundle: {dispatchId: "x".repeat(2_000)},
+      mentionedName: null,
       queuedBundles: 0,
       settledBundle: null,
     });

@@ -8,6 +8,7 @@ import type { AuthorizationService } from "./authorization.js";
 import type { ContentAccessService } from "./content-access.js";
 import type { ArtifactCommentService } from "./artifact-comments.js";
 import type { ArtifactManagementService } from "./artifact-management.js";
+import type {CommentMentionService} from "./comment-mentions.js";
 import type {CommentWatchService} from "./comment-watch.js";
 import type {ArtifactTemplateService} from "./artifact-template.js";
 import type {ArtifactLibraryService} from "./artifact-library.js";
@@ -47,6 +48,7 @@ export type ApplicationServices =
   | ArtifactDataService
   | ArtifactLibraryService
   | ArtifactTemplateService
+  | CommentMentionService
   | CommentWatchService
   | ArtifactManagementService
   | ArtifactPeopleService

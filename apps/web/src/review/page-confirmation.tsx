@@ -2,6 +2,7 @@ import {useId, useRef, useState} from "react";
 
 import {formatBytes} from "@/lib/presentation";
 import {CommentComposer} from "@/components/comments/comment-composer";
+import {CommentMentions} from "@/components/comments/comment-mentions";
 import {maximumCommentBodyCharacters} from "@/components/comments/comment-limits";
 import {t} from "@/language/language";
 import type {ProposedComment} from "@/page-runtime/comments";
@@ -77,23 +78,26 @@ function CommentQuestion({answer, comment}: {
         </li>
       </ul>
       {failed ? <p role="alert">{t("The comment could not be posted. Try again.")}</p> : null}
-      <CommentComposer
-        autoFocus
-        cancelLabel={t("Don’t post")}
-        initialBody={withoutHiddenText(body)}
-        inputId={inputId}
-        label={t("Comment")}
-        maximumCharacters={maximumCommentBodyCharacters}
-        onCancel={() => answer({code: "declined"})}
-        onSubmit={async (text, idempotencyKey) => {
-          const stored = await post(text, idempotencyKey);
-          if (stored) answer({result: {stored}});
-          setFailed(!stored);
-          return stored;
-        }}
-        submitDisabled={!settled}
-        submitLabel={t("Post comment")}
-      />
+      {/* A page cannot call a person or an agent in the name of the person. */}
+      <CommentMentions value={null}>
+        <CommentComposer
+          autoFocus
+          cancelLabel={t("Don’t post")}
+          initialBody={withoutHiddenText(body)}
+          inputId={inputId}
+          label={t("Comment")}
+          maximumCharacters={maximumCommentBodyCharacters}
+          onCancel={() => answer({code: "declined"})}
+          onSubmit={async (text, idempotencyKey) => {
+            const stored = await post(text, idempotencyKey);
+            if (stored) answer({result: {stored}});
+            setFailed(!stored);
+            return stored;
+          }}
+          submitDisabled={!settled}
+          submitLabel={t("Post comment")}
+        />
+      </CommentMentions>
     </>
   );
 }

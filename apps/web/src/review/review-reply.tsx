@@ -5,8 +5,10 @@ import {Icon} from "@/components/icon";
 import {useId, useRef, useState} from "react";
 
 import type {CommentReply} from "@/api/client";
+import type {MentionInput} from "@/api/mentions";
 import {CommentComposer} from "@/components/comments/comment-composer";
 import {maximumCommentBodyCharacters} from "@/components/comments/comment-limits";
+import {CommentText} from "@/components/comments/comment-text";
 import {currentLocale, t} from "@/language/language";
 import {Text} from "@/language/text";
 import {formatTimestamp} from "@/lib/presentation";
@@ -22,7 +24,11 @@ export function ReviewReply({
   readonly canDeleteAny: boolean;
   readonly canMutate: boolean;
   readonly onDelete: (reply: CommentReply) => Promise<boolean>;
-  readonly onUpdate: (reply: CommentReply, body: string) => Promise<boolean>;
+  readonly onUpdate: (
+    reply: CommentReply,
+    body: string,
+    mentions: readonly MentionInput[],
+  ) => Promise<boolean>;
   readonly principalId: string;
   readonly reply: CommentReply;
 }) {
@@ -96,19 +102,20 @@ export function ReviewReply({
         <CommentComposer
           autoFocus
           cancelLabel={t("Cancel")}
+          commentId={reply.id}
           initialBody={reply.body}
           inputId={editorId}
           label={t("Edit reply")}
           maximumCharacters={maximumCommentBodyCharacters}
           onCancel={finishEdit}
-          onSubmit={async (body) => {
-            const changed = await onUpdate(reply, body);
+          onSubmit={async (body, _key, mentions) => {
+            const changed = await onUpdate(reply, body, mentions);
             if (changed) finishEdit();
             return changed;
           }}
           submitLabel={t("Save reply")}
         />
-      ) : <p>{reply.body}</p>}
+      ) : <CommentText body={reply.body} commentId={reply.id} />}
       {canDelete ? (
         <Dialog.Root open={confirming} onOpenChange={(next) => {
           if (!deleting) setConfirming(next);

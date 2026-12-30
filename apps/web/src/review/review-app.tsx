@@ -45,6 +45,7 @@ import {
   type ReviewMode,
   type Session,
 } from "@/api/client";
+import type {OwnMention} from "@/api/mentions";
 import {plural, type PlainMessage, t} from "@/language/language";
 import {useLanguage} from "@/language/use-language";
 import {errorText} from "@/lib/presentation";
@@ -61,6 +62,8 @@ import {
   mayCreateProject,
   ownsArtifact,
 } from "./artifact-ownership.ts";
+import {CommentMentions, useCommentMentions} from "@/components/comments/comment-mentions";
+import {ReviewMentions} from "./review-mentions.tsx";
 import {useReviewComments} from "./use-review-comments.ts";
 import {dataFileKind} from "./data-file-kind.ts";
 import {
@@ -157,6 +160,7 @@ export function ReviewApp() {
   const accessContextRef = useRef<AccessContext | null>(null);
   const bootstrapInFlightRef = useRef(false);
   const [projects, setProjects] = useState<readonly Project[]>([]);
+  const [hasMembers, setHasMembers] = useState(false);
   const [sessionState, setSessionState] = useState<
     "loading" | "ready" | "unauthenticated"
   >("loading");
@@ -176,6 +180,7 @@ export function ReviewApp() {
         ),
       ]);
       accessContextRef.current = loadedAccessContext;
+      setHasMembers(loadedAccessContext.accessMode === "private_team");
       let loadedSession: Session;
       if (initialSession.kind === "authenticated") {
         loadedSession = initialSession.value;
@@ -320,6 +325,7 @@ export function ReviewApp() {
 
   return (
     <ArtifactReview
+      hasMembers={hasMembers}
       onCreateProject={createProject}
       projects={projects}
       session={session}
@@ -393,10 +399,13 @@ function isWritingInReview(): boolean {
 }
 
 function ArtifactReview({
+  hasMembers,
   onCreateProject,
   projects,
   session,
 }: {
+  /** Whether other people use this installation, so that they can mention this one. */
+  readonly hasMembers: boolean;
   readonly onCreateProject: (name: string, access: ProjectAccess) => Promise<Project>;
   readonly projects: readonly Project[];
   readonly session: Session;
@@ -600,6 +609,26 @@ function ArtifactReview({
     projectId,
     versionId: selectedVersionId,
   });
+  const commentMentions = useCommentMentions({
+    artifactId: selectedArtifactId,
+    principalId: session.principal.id,
+    projectId,
+    threads: comments.threads,
+  });
+  /** The comment that the person opened from the list of mentions. */
+  const [requestedThread, setRequestedThread] = useState<OwnMention | null>(null);
+  const showRequestedThread = useEffectEvent((mention: OwnMention): void => {
+    const path = comments.threads.find(({id}) => id === mention.threadId)?.path ?? null;
+    if (path !== null) selectManifestPath(path);
+    comments.selectThread(mention.threadId);
+    setRequestedThread(null);
+  });
+  const requestedThreadLoaded = requestedThread !== null && activePath !== null
+    && requestedThread.artifactId === selectedArtifactId
+    && comments.threads.some(({id}) => id === requestedThread.threadId);
+  useEffect(() => {
+    if (requestedThreadLoaded && requestedThread !== null) showRequestedThread(requestedThread);
+  }, [requestedThread, requestedThreadLoaded]);
   const cardThread = chosenCard?.shows === "thread"
     ? comments.threads.find(({id}) => id === chosenCard.threadId) ?? null : null;
   // Another version, and a comment that someone removed, have no card.
@@ -1009,6 +1038,7 @@ function ArtifactReview({
     setDetailError(null);
     setSelectedArtifactId(artifactId);
     setSelectedVersionId(versionId ?? null);
+    setRequestedThread(null);
     setSelectedPath(null);
   }, []);
   /**
@@ -1735,6 +1765,39 @@ function ArtifactReview({
       )}
     </div>
   );
+  /** Open the version that the comment is on, with the comment beside it. */
+  const openMention = (mention: OwnMention): void => {
+    const href = reviewHref({
+      artifactId: mention.artifactId,
+      mode: null,
+      path: null,
+      projectId: mention.projectId,
+      versionId: mention.versionId,
+      view: null,
+    });
+    // The person got access to this project after the application started.
+    if (!projects.some(({id}) => id === mention.projectId)) {
+      window.location.assign(href);
+      return;
+    }
+    if (new URL(href, window.location.origin).href !== documentAddress()) {
+      window.history.pushState(null, "", href);
+    }
+    openedForSelection.current = false;
+    if (mention.projectId !== projectId) {
+      changeCatalogProject();
+      setProjectId(mention.projectId);
+    }
+    setModeOverride(null);
+    setExactVersionId(mention.versionId);
+    selectArtifact(mention.artifactId, mention.versionId);
+    setRequestedThread(mention);
+    setFocusCommentsOpen(false);
+    setFocusMode(false);
+    if (phoneScreen.matches) setCatalogOpen(false);
+    setInspectorTab("comments");
+    setInspectorOpen(true);
+  };
   const settingsLink = (
     <a
       aria-label={t("Open settings")}
@@ -1745,11 +1808,17 @@ function ArtifactReview({
       <Icon icon={SettingsIcon} />
     </a>
   );
+  const headerActions = (
+    <div className="as-header-actions">
+      <ReviewMentions hasMembers={hasMembers} onOpen={openMention} />
+      {settingsLink}
+    </div>
+  );
   const isCurrent = selectedVersionId === currentVersionId;
   const otherFile = activePath !== null && selectedVersion !== null && activePath !== selectedVersion.manifest.entryPath;
   const library = (
     <ReviewLibraryScreen
-      actions={settingsLink}
+      actions={headerActions}
       brand={brand}
       catalog={catalog}
       key={projectId}
@@ -1807,7 +1876,7 @@ function ArtifactReview({
           </header>
 
           <CatalogBrowser
-            actions={settingsLink}
+            actions={headerActions}
             catalog={catalog}
             details={details}
             layout="panel"
@@ -1994,7 +2063,7 @@ function ArtifactReview({
                         threadId: null, versionId: selectedVersionId,
                       }}
                       onClose={() => setPageCard(null)}
-                      submit={(body, key) => comments.submit(body, null, null, key)}
+                      submit={(body, key, mentions) => comments.submit(body, null, null, key, mentions)}
                     />
                   ) : (
                     <SelectionComposer
@@ -2375,8 +2444,10 @@ function ArtifactReview({
   return (
     <SingleKeyShortcuts value={shortcuts.enabled}>
       <ReviewHintProvider>
-        <ReviewKeyboardShortcuts shortcuts={shortcuts} />
-        {inLibrary ? library : workspace}
+        <CommentMentions value={commentMentions}>
+          <ReviewKeyboardShortcuts shortcuts={shortcuts} />
+          {inLibrary ? library : workspace}
+        </CommentMentions>
       </ReviewHintProvider>
     </SingleKeyShortcuts>
   );

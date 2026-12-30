@@ -2,6 +2,7 @@ import {CheckIcon, ListIcon, XIcon} from "lucide-react";
 import {useRef, useState} from "react";
 
 import type {CommentThread} from "@/api/client";
+import {CommentText} from "@/components/comments/comment-text";
 import {Icon} from "@/components/icon";
 import {t} from "@/language/language";
 import {reviewAnchorSchema} from "@/review-frame/protocol";
@@ -54,7 +55,7 @@ export function PageCommentThread({
         </button>
       </div>
       <div className="as-comment-card__body">
-        <p>{thread.body}</p>
+        <CommentText body={thread.body} commentId={thread.id} />
         {thread.path === null || lost || byPage ? (
           <footer>
             {thread.path === null ? <span>{t("Whole version")}</span> : null}
@@ -76,7 +77,7 @@ export function PageCommentThread({
           {open && session.artifactId !== null ? (
             <ReviewDraftComposer
               context={{artifactId: session.artifactId, principalId, threadId: thread.id, versionId: null}}
-              submit={(body, key) => session.createReply(thread, body, key)}
+              submit={(body, key, mentions) => session.createReply(thread, body, key, mentions)}
             />
           ) : null}
           <button className="as-button" disabled={changing} onClick={() => void changeState()} type="button">
