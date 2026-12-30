@@ -169,6 +169,7 @@ export interface ArtifactActionRecord {
 
 /** One active artifact with exact aggregate data needed by list surfaces. */
 export interface ArtifactListItem extends ArtifactRecord {
+  /** The open comments of each version, without those that an agent has now. */
   readonly commentCount: number;
   /** The description that the current version declares, or null. */
   readonly description: string | null;

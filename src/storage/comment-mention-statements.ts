@@ -2,12 +2,14 @@ import {z} from "zod";
 
 import {
   agentMentionWaitMilliseconds,
+  answerLabel,
   type ArtifactMention,
   type AssignMention,
   type CommentMentionRepository,
   maximumArtifactMentions,
   maximumListedMentions,
   type MemberMention,
+  memberNoticeReasons,
   type MentionedComment,
   mentionKinds,
   type MentionTarget,
@@ -87,8 +89,13 @@ function mentionedComment(
   };
 }
 
-const memberMention = (row: z.infer<typeof memberRowSchema>): MemberMention =>
-  ({...mentionedComment(row), readAt: row.readAt});
+const memberMention = (row: z.infer<typeof memberRowSchema>): MemberMention => ({
+  ...mentionedComment(row),
+  readAt: row.readAt,
+  reason: row.label === answerLabel
+    ? memberNoticeReasons.reply
+    : memberNoticeReasons.mention,
+});
 
 const waitingMention = (row: z.infer<typeof waitingRowSchema>): WaitingMention => ({
   ...mentionedComment(row),
@@ -300,7 +307,7 @@ export function createCommentMentionRepository(
            ON dispatch.id = mention.dispatch_id
            AND dispatch.installation_id = mention.installation_id
          WHERE mention.installation_id = ? AND mention.artifact_id = ?
-           AND ${commentExists}
+           AND mention.label <> '${answerLabel}' AND ${commentExists}
          ORDER BY mention.created_at DESC, mention.comment_id, mention.kind,
            mention.target
          LIMIT ?`,
@@ -401,15 +408,35 @@ export function createCommentMentionRepository(
 
     save: async (command) => {
       const {artifactId, commentId, createdAt, threadId} = command;
+      const omitted = command.mentions
+        .map(() => "AND NOT (kind = ? AND target = ?)").join(" ");
+      const omittedValues = command.mentions.flatMap(({kind, target}) => [kind, target]);
       await batch([
+        // A reply without the name of the author of the thread still answers that
+        // author, so an edit removes the name and not the notice.
+        statement(
+          `UPDATE comment_mentions SET label = '${answerLabel}'
+           WHERE installation_id = ? AND comment_id = ? AND comment_id <> thread_id
+             AND kind = '${mentionKinds.member}' ${omitted}
+             AND target = (
+               SELECT thread.author_principal_id FROM comment_threads AS thread
+               WHERE thread.id = comment_mentions.thread_id
+                 ${dialect === "postgres"
+                   ? "AND thread.installation_id = comment_mentions.installation_id"
+                   : ""}
+             )`,
+          installationId,
+          commentId,
+          ...omittedValues,
+        ),
         // A mention that an agent claimed stays, so its state stays visible.
         statement(
           `DELETE FROM comment_mentions
            WHERE installation_id = ? AND comment_id = ? AND dispatch_id IS NULL
-             ${command.mentions.map(() => "AND NOT (kind = ? AND target = ?)").join(" ")}`,
+             AND label <> '${answerLabel}' ${omitted}`,
           installationId,
           commentId,
-          ...command.mentions.flatMap(({kind, target}) => [kind, target]),
+          ...omittedValues,
         ),
         ...command.mentions.map(({kind, label, target}) => statement(
           `INSERT INTO comment_mentions (

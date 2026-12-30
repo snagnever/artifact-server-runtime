@@ -152,8 +152,8 @@ test.describe("Review send-all", () => {
       await expect(allComments).toHaveAttribute("aria-expanded", "false");
       await page.setViewportSize({width: 1280, height: 720});
       await showFrame(page);
-      const catalogRow = page.getByRole("button", {name: /Send all fixture.*101 comments across versions/u});
-      await expect(catalogRow).toBeVisible();
+      const catalogRow = page.getByRole("button", {name: /Send all fixture.*across versions/u});
+      await expect(catalogRow).toHaveAccessibleName(/ 101 open comments across versions/u);
       await expect(page.locator(".as-comment-card")).toHaveCount(101);
       const preview = page.frameLocator(".as-artifact-frame")
         .frameLocator("iframe");
@@ -161,7 +161,7 @@ test.describe("Review send-all", () => {
 
       await page.getByRole("button", {name: "Send all open (101) to builder"}).click();
       await expect(page.getByText("Sent 101 threads to builder")).toBeVisible();
-      await expect(catalogRow).toBeVisible();
+      await expect(catalogRow).toHaveAccessibleName(/ 0 open comments across versions/u);
       await expect(page.locator(".as-comment-card")).toHaveCount(0);
       await expect(preview.locator("button[data-plannotator-marker]")).toHaveCount(0);
 

@@ -66,6 +66,7 @@ import {
 } from "./artifact-ownership.ts";
 import {CommentMentions, useCommentMentions} from "@/components/comments/comment-mentions";
 import {ReviewMentions} from "./review-mentions.tsx";
+import {PassageHint, passageHintText, usePassageChoice} from "./passage-hint.tsx";
 import {useReviewComments} from "./use-review-comments.ts";
 import {dataFileKind} from "./data-file-kind.ts";
 import {
@@ -605,8 +606,8 @@ function ArtifactReview({
   const otherProjects = useOtherProjects(projects, projectId, catalog);
   const folderSteps = useFolderSteps(setFolderFilter);
   const comments = useReviewComments({
-    onCreated: catalog.incrementCommentTotal,
     onCurrentVersion: (versionId) => void checkCurrentVersion(versionId),
+    onOpenChanged: catalog.changeOpenComments,
     activePath,
     artifactId: selectedArtifactId,
     openPath: (path) => selectManifestPath(path),
@@ -1249,9 +1250,12 @@ function ArtifactReview({
       setInspectorOpen(true);
     }
   };
+  const annotating = htmlAnnotateModeActive && !annotationPaused;
+  const passageChoice = usePassageChoice(annotating, editor.active !== null);
   const showSelection = (selection: PageSelection | null): void => {
     editor.receive(selection);
     if (editor.isPending()) return;
+    if (selection !== null) passageChoice.select(selection);
     if (selection === null) {
       if (openedForSelection.current) {
         // The sheet opened only for this comment, so the page returns.
@@ -1652,7 +1656,6 @@ function ArtifactReview({
     }
   });
   const covered = overlay !== null && !(overlay === "inspector" && targeting);
-  const annotating = htmlAnnotateModeActive && !annotationPaused;
   const commentHint = annotationPaused
     ? t(markdownSourceAnnotationLabel)
     : annotating
@@ -1668,7 +1671,11 @@ function ArtifactReview({
           className={className}
           data-active={annotating}
           disabled={annotationPaused}
-          onClick={() => changeHtmlAnnotateMode((active) => !active)}
+          onClick={({detail}) => {
+            changeHtmlAnnotateMode(!annotating);
+            // A click without a pointer comes from the keyboard.
+            if (!annotating) passageChoice.start(detail === 0 ? "keyboard" : "pointer");
+          }}
           type="button"
         >
           <Icon icon={PencilIcon} />
@@ -1676,7 +1683,8 @@ function ArtifactReview({
         </button>
       </ReviewHint>
       <span className="as-visually-hidden" role="status">
-        {annotationPaused ? t(markdownSourceAnnotationLabel) : annotating ? commentHint : null}
+        {annotationPaused ? t(markdownSourceAnnotationLabel) : !annotating ? null
+          : passageChoice.hint === "keyboard" ? passageHintText("keyboard") : commentHint}
       </span>
     </>
   ) : null;
@@ -2321,6 +2329,7 @@ function ArtifactReview({
                 }}
                 onSelectionChange={showSelection}
                 onSelectionPlace={placeSelection}
+                passageRequest={passageChoice.request}
                 selectionRequest={comments.selectionRequest}
                 onUnanchoredChange={comments.updateUnanchored}
                 opening={opening}
@@ -2335,6 +2344,8 @@ function ArtifactReview({
                 version={selectedVersion}
               />
             )}
+            {passageChoice.hint === null || !annotating
+              ? null : <PassageHint input={passageChoice.hint} />}
           </div>
         </section>
 

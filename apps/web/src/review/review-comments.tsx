@@ -440,7 +440,7 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
                           ? <small>+{target.htmlAdditionalTargets.length}</small> : null}
                       </button>
                     )}
-                    <CommentText body={thread.body} commentId={thread.id} />
+                    <CommentText authorId={thread.author.principalId} body={thread.body} commentId={thread.id} />
                     <footer>
                       <div className="as-comment-card__meta">
                         <span className="as-visually-hidden">

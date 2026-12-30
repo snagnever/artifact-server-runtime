@@ -1,4 +1,8 @@
-import {principalKinds} from "./identity.js";
+import {
+  isDirectHumanPrincipal,
+  type Principal,
+  principalKinds,
+} from "./identity.js";
 import type {
   AgentDispatchState,
   CommentAuthor,
@@ -93,8 +97,40 @@ export interface MentionTarget {
 
 /** One mention to store with a comment. */
 export interface NewMention extends MentionTarget {
-  /** The name in the comment, without the at sign. */
+  /**
+   * The name in the comment, without the at sign. It is {@link answerLabel} when
+   * the comment answers the member and does not contain the name.
+   */
   readonly label: string;
+}
+
+/** The label of a member who gets a notice because a reply answers the member. */
+export const answerLabel = "";
+
+/** Why the list of a member has a comment. */
+export const memberNoticeReasons = {mention: "mention", reply: "reply"} as const;
+
+/** One reason why the list of a member has a comment. */
+export type MemberNoticeReason =
+  (typeof memberNoticeReasons)[keyof typeof memberNoticeReasons];
+
+/**
+ * Add the author of a thread to the people who learn about a reply. A mention of
+ * the author is already a notice. A person gets no notice of an own reply, but an
+ * agent with a key of the person can answer that person.
+ */
+export function withAnsweredAuthor(
+  mentions: readonly NewMention[],
+  author: CommentAuthor,
+  principal: Principal,
+): readonly NewMention[] {
+  const {principalId: target, principalKind} = author;
+  const own = isDirectHumanPrincipal(principal) && principal.id === target;
+  const mentioned = mentions.some((mention) =>
+    mention.kind === mentionKinds.member && mention.target === target);
+  return principalKind !== principalKinds.human || own || mentioned
+    ? mentions
+    : [...mentions, {kind: mentionKinds.member, label: answerLabel, target}];
 }
 
 /** Values used to store the mentions of one comment. */
@@ -134,12 +170,13 @@ export interface MentionedComment {
   readonly versionId: string;
 }
 
-/** One comment that mentions a member. */
+/** One comment that mentions a member, or one reply to a comment of the member. */
 export interface MemberMention extends MentionedComment {
   readonly readAt: string | null;
+  readonly reason: MemberNoticeReason;
 }
 
-/** The newest comments that mention a member. */
+/** The newest comments that mention a member or answer the member. */
 export interface MemberMentions {
   readonly items: readonly MemberMention[];
   readonly unread: number;
@@ -205,8 +242,8 @@ export interface CommentMentionRepository {
   ): Promise<void>;
   /**
    * Make these the mentions of a comment. A mention that stays keeps its state,
-   * and a mention that an agent claimed stays. Nothing changes if the comment
-   * does not exist.
+   * and a mention that an agent claimed stays. The author of the thread keeps the
+   * notice of a reply. Nothing changes if the comment does not exist.
    */
   save(command: SaveMentions): Promise<void>;
 }

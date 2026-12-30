@@ -62,8 +62,8 @@ test("English shows the key without its note, and puts the values in it", () => 
   expect.hasAssertions();
   expect(t("Review##a group of permissions")).toBe("Review");
   expect(t("Copy {name}", {name: "$& {count}"})).toBe("Copy $& {count}");
-  expect(plural(1, "{count} comment across versions", "{count} comments across versions"))
-    .toBe("1 comment across versions");
-  expect(plural(1_200, "{count} comment across versions", "{count} comments across versions"))
-    .toBe("1,200 comments across versions");
+  expect(plural(1, "{count} open comment across versions", "{count} open comments across versions"))
+    .toBe("1 open comment across versions");
+  expect(plural(1_200, "{count} open comment across versions", "{count} open comments across versions"))
+    .toBe("1,200 open comments across versions");
 });

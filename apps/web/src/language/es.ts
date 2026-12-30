@@ -172,8 +172,8 @@ export const es: Translations = {
   unknown: "desconocida",
   "{count} artifact": "{count} artefacto",
   "{count} artifacts": "{count} artefactos",
-  "{count} comment across versions": "{count} comentario en todas las versiones",
-  "{count} comments across versions": "{count} comentarios en todas las versiones",
+  "{count} open comment across versions": "{count} comentario abierto en todas las versiones",
+  "{count} open comments across versions": "{count} comentarios abiertos en todas las versiones",
   "{count} loaded": "{count} cargados",
 
   // Comment composer
@@ -183,6 +183,7 @@ export const es: Translations = {
   Discard: "Descartar",
   Draft: "Borrador",
   "Post with Control or Command + Enter": "Publicar con Control o Command + Enter",
+  "Write your reply.": "Escribe tu respuesta.",
 
   // Comments
   "Agent presence": "Estado de los agentes",
@@ -378,15 +379,20 @@ export const es: Translations = {
   "{name}, connected": "{name}, conectado",
   "The first agent that connects": "El primer agente que se conecte",
   "Not connected now": "No conectado ahora",
-  "Mentions of you": "Menciones a ti",
-  "Mentions of you, {count} unread": "Menciones a ti, {count} sin leer",
-  "Mentions of you, {count} unread##one mention": "Menciones a ti, {count} sin leer",
+  "{names} will get a notice.": "{names} recibirán un aviso.",
+  "{names} will get a notice.##one person": "{names} recibirá un aviso.",
+  "{names} got a notice.": "{names} recibieron un aviso.",
+  "{names} got a notice.##one person": "{names} recibió un aviso.",
+  "Mentions and replies": "Menciones y respuestas",
+  "Mentions and replies, {count} unread": "Menciones y respuestas, {count} sin leer",
+  "Mentions and replies, {count} unread##one comment": "Menciones y respuestas, {count} sin leer",
   "Couldn’t load the mentions.": "No se pudieron cargar las menciones.",
   "Mark all as read": "Marcar todas como leídas",
-  "When a person writes @ and your name in a comment, it appears here.":
-    "Cuando una persona escribe @ y tu nombre en un comentario, aparece aquí.",
+  "When a person answers your comment or writes @ and your name, it appears here.":
+    "Cuando una persona responde a tu comentario o escribe @ y tu nombre, el texto aparece aquí.",
   Unread: "Sin leer",
-  "{author} in {artifact}": "{author} en {artifact}",
+  "{author} mentioned you in {artifact}": "{author} te mencionó en {artifact}",
+  "{author} replied to you in {artifact}": "{author} te respondió en {artifact}",
 
   // Dispatch toast
   "Canceled for {threads}.": "Cancelado: {threads}.",
@@ -1090,6 +1096,41 @@ export const es: Translations = {
   "Save reply": "Guardar respuesta",
   "This permanently removes the reply by {author} from the conversation.":
     "Esta acción quita de la conversación la respuesta de {author}. No se puede deshacer.",
+
+  // Parts of a page
+  "Article##a part of a page": "Artículo",
+  "Button##a part of a page": "Botón",
+  "Caption##a part of a page": "Pie de imagen",
+  "Cell##a part of a page": "Celda",
+  "Code##a part of a page": "Código",
+  "Figure##a part of a page": "Figura",
+  "Footer##a part of a page": "Pie de página",
+  "Form##a part of a page": "Formulario",
+  "Header##a part of a page": "Encabezado de página",
+  "Header cell##a part of a page": "Celda de encabezado",
+  "Heading##a part of a page": "Título",
+  "Illustration##a part of a page": "Ilustración",
+  "Image##a part of a page": "Imagen",
+  "Input##a part of a page": "Campo",
+  "Label##a part of a page": "Etiqueta",
+  "Link##a part of a page": "Enlace",
+  "List##a part of a page": "Lista",
+  "List item##a part of a page": "Elemento de la lista",
+  "Main##a part of a page": "Contenido principal",
+  "Navigation##a part of a page": "Navegación",
+  "Paragraph##a part of a page": "Párrafo",
+  "Quote##a part of a page": "Cita",
+  "Row##a part of a page": "Fila",
+  "Section##a part of a page": "Sección",
+  "Sidebar##a part of a page": "Barra lateral",
+  "Table##a part of a page": "Tabla",
+  "Comment {number}": "Comentario {number}",
+  "Comments here": "Comentarios aquí",
+  "{number} comments here": "{number} comentarios aquí",
+  "Click the passage that you want to comment on.": "Haz clic en el fragmento que quieres comentar.",
+  "Tap the passage that you want to comment on.": "Toca el fragmento que quieres comentar.",
+  "Press Tab to choose a passage and Enter to comment on it. Press Escape to use the page.":
+    "Usa Tab para elegir el fragmento y Enter para comentarlo. Usa Escape para volver a la página.",
 
   // Selection
   "Add target": "Agregar lugar",
