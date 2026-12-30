@@ -21,6 +21,7 @@ const memberSchema = z.object({
   email: z.string(),
   id: z.string(),
   role: z.enum(["administrator", "member", "owner"]),
+  signedIn: z.boolean().optional(),
   status: z.enum(["active", "inactive"]),
 }).loose();
 const memberEnvelopeSchema = z.object({member: memberSchema});
@@ -149,6 +150,29 @@ describe("Cloudflare D1 member administration", () => {
     expect((await listMembers(firstAdministrator)).find(({id}) =>
       id === reactivatedMember.id
     )?.displayName).toBe("Corrected member name");
+  });
+
+  it("names the people who signed in, and tells a member whom to ask", async () => {
+    const admitted = await mutate(firstAdministrator, "/api/v1/members", {
+      displayName: "Waiting person",
+      email: "waiting@example.test",
+    });
+    expect(admitted.status).toBe(201);
+    const {id} = memberEnvelopeSchema.parse(await admitted.json()).member;
+    const listed = await listMembers(firstAdministrator);
+    expect(listed.find((member) => member.id === id)?.signedIn).toBe(false);
+    expect(listed.find((member) => member.id === plainMember.id)?.signedIn).toBe(true);
+
+    const read = await worker.fetch(`${origin}/api/v1/administrators`, {
+      headers: {Cookie: sessionCookie(plainMember)},
+    });
+    expect(read.status).toBe(200);
+    const asked = z.object({administrators: z.array(memberSchema.pick({id: true, role: true}))})
+      .parse(await read.json()).administrators;
+    const expected = listed.filter(({role, status}) => role !== "member" && status === "active")
+      .toSorted((left, right) => right.role.localeCompare(left.role)).map(({id: person}) => person);
+    expect(asked.map(({id: person}) => person)).toEqual(expected);
+    expect(expected).toContain(firstAdministrator.id);
   });
 
   it("changes roles and never demotes the last active administrator from a stale isolate", async () => {

@@ -1,4 +1,4 @@
-# 0072: Clear results in the menu, in Share, and in History
+# 0077: Clear results in the menu, in Share, and in History
 
 **Status:** Accepted
 **Date:** December 30, 2026

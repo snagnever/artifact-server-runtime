@@ -117,7 +117,7 @@ function reviewNotice(reviewUrl: string, opensAsOwner: boolean): HTMLElement {
   notice.className = "review-notice";
   const link = document.createElement("a");
   link.href = reviewUrl;
-  link.textContent = t("Open in Review");
+  link.textContent = t("Open in Artifact Lib");
   // Another site can embed the viewer, but not Review.
   link.target = "_top";
   const message: Message = opensAsOwner

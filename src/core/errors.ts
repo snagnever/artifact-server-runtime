@@ -780,6 +780,7 @@ export class IdentityRepositoryFailure extends Schema.TaggedError<IdentityReposi
       "hasMembers",
       "listApiKeys",
       "listMembers",
+      "listSignedInMemberIds",
       "revokeApiKey",
       "revokeApplicationSession",
       "rotateApiKey",

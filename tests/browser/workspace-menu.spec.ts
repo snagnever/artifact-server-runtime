@@ -51,7 +51,7 @@ test("a person with one workspace and a standalone installation have no menu of 
     const answered = page.waitForResponse("**/api/v1/workspaces");
     await page.reload();
     await answered;
-    await expect(page.getByText("Artifact Lib", {exact: true})).toBeVisible();
+    await expect(page.getByText("Acme", {exact: true})).toBeVisible();
     await expect(page.getByRole("button", {name: /^Current workspace/u})).toHaveCount(0);
   } finally {
     await stopBrowserFixture(fixture);

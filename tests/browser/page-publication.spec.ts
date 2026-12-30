@@ -173,7 +173,7 @@ test.describe("Publication by a page", () => {
       await expect(shown.getByRole("listitem")).toHaveText(["Milk", "Bread \u202Edaerb"]);
       await shown.getByRole("button", {exact: true, name: "Save"}).click();
       await expect(shown.locator("#result")).toHaveText('1 "Error: access_denied"');
-      await expect(viewer.getByRole("link", {name: "Open in Review"})).toBeVisible();
+      await expect(viewer.getByRole("link", {name: "Open in Artifact Lib"})).toBeVisible();
     } finally {
       await visitor.close();
     }
