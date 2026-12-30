@@ -10,6 +10,9 @@ PRJ-001, PRJ-003, AUTH-001, AUTH-002, AUTH-008, SCP-008, and ADM-002. Amends
 [decision 0035](./0035-artifact-owner-and-restricted-access.md) where this record names them.
 The contract is in the [workspace spec](../workspace-spec.md).
 
+[Decision 0076](./0076-open-and-commercial-parts.md) moved the parts for many workspaces to another
+repository, with their requirements: WSP-001 through WSP-007 and WSP-009 through WSP-012.
+
 ## Decision
 
 1. The product has four levels: **User > Workspace > Project > Artifact**.

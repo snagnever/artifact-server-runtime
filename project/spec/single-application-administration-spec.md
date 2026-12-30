@@ -174,7 +174,7 @@ connected AI, a link below the comments opens **Connect your AI**.
 In an installation for a team, the header has a button with the initials of the
 person. It opens the name, the email, the role, and **Sign out**. **Overview** in
 **Settings** shows the same account. A local server without accounts has neither.
-In the [workspace service](./workspace-spec.md), both also show the workspace and a
+In the [hosted service](./workspace-spec.md#many-workspaces-in-one-process), both also show the workspace and a
 link to all workspaces. The header shows the name of the workspace also to a person
 with one workspace. With two or more, the name opens the menu of workspaces.
 
@@ -677,7 +677,7 @@ it off, no person sees the names, and the numbers continue.
 
 **Appearance** in **Settings** is for administrators. It decides how the screens look for
 each member of the installation, or of the workspace. In the
-[workspace service](./workspace-spec.md), one workspace does not change another one.
+[hosted service](./workspace-spec.md#many-workspaces-in-one-process), one workspace does not change another one.
 
 An administrator can choose three things:
 

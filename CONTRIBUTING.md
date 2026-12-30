@@ -2,6 +2,8 @@
 
 Artifact Lib is an independent fork of [Artifact Server](https://github.com/plannotator/artifact-server). A change that is useful without the additions of this fork can also go to the original project, under its own rules.
 
+This repository is the open part of the product, for one person or one company. A function that only a service with many customers uses does not belong here. Read [decision 0076](./project/spec/decisions/0076-open-and-commercial-parts.md).
+
 Artifact Lib accepts bug fixes, documentation corrections, tests, and focused feature changes.
 
 Do not use a public issue for a suspected security vulnerability. Read the [security policy](./SECURITY.md) for private reporting instructions.

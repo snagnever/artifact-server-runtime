@@ -96,11 +96,17 @@ Read [Deployment](./docs/deployment.md) first. It explains sign-in, the two doma
 
 - **There is no release yet.** Build the package or the container image from the source, with `pnpm package:local` or `pnpm package:oci`. A release of Artifact Server does not have the functions of this fork.
 - **The additions have no test on a live cloud deployment.** Automatic tests cover them on a local installation, and the page data also on PostgreSQL and D1. The records of live deployments in this repository come from the original project.
-- **One installation is for one team.** It is not ready for a public service where anyone can create an account.
+- **One installation is for one team.** It is not a public service where anyone can create an account. See [the open part and the commercial part](#the-open-part-and-the-commercial-part).
 - **On your computer, there is no sign-in.** Each person who uses that computer is the owner of the local server.
 - **A page is code.** Each page runs isolated from the application. A page can load scripts and fonts from a [list of public hosts](./docs/page-data.md#public-hosts-for-code-and-fonts), so allow the use of data only for a page that you trust.
 
 To report a security problem, read [SECURITY.md](./SECURITY.md).
+
+## The open part and the commercial part
+
+This repository is the complete product for one person or one company, on your computer, on an internal network, or in your cloud. It has no function that asks for a paid license.
+
+A service for many separate customers is a commercial product, with one account for many workspaces, sign-up, and billing. Its code is not in this repository. [Decision 0076](./project/spec/decisions/0076-open-and-commercial-parts.md) says which function goes where.
 
 ## Documentation
 

@@ -21,10 +21,6 @@ deployment_sets:
     [kubernetes, cloudflare, aws, gcp]
   hosted: &hosted
     [cloudflare]
-  # One service with many workspaces on Postgres (decision 0062). It is a
-  # separate deployment, so a standalone installation does not need its proof.
-  workspace_service: &workspace_service
-    [workspace_service]
   direct_clouds: &direct_clouds
     [aws, gcp]
   plannotator_capable: &plannotator_capable
@@ -146,7 +142,7 @@ requirements:
 
   - id: PRJ-001
     kind: behavior
-    behavior: One installation represents one person, team, or company and contains projects; a new installation creates one default project without adding an organization switcher or Artifact Store object. Only the workspace service (WSP-001) adds a switcher, above the installations.
+    behavior: One installation represents one person, team, or company and contains projects; a new installation creates one default project without adding an organization switcher or Artifact Store object. Only the hosted service, which is not in this repository, adds a switcher above the installations.
     owner: project-core
     source: {file: artifact-server-product-spec.html, anchor: artifact}
     acceptance:
@@ -1374,7 +1370,7 @@ requirements:
 
   - id: AUTH-001
     kind: behavior
-    behavior: A standalone installation represents one person, team, or company and has no public self-sign-up or organization switcher; all projects use that installation membership group, except a closed project (PRJ-005). Only the workspace service has sign-up and a switcher (WSP-005, WSP-006).
+    behavior: A standalone installation represents one person, team, or company and has no public self-sign-up or organization switcher; all projects use that installation membership group, except a closed project (PRJ-005). Only the hosted service, which is not in this repository, has sign-up and a switcher.
     owner: authorization
     source: {file: artifact-server-product-spec.html, anchor: sharing}
     acceptance:
@@ -2187,104 +2183,6 @@ requirements:
     depends_on: [ROL-001, PRJ-001, ADM-002]
     evidence: []
 
-  - id: WSP-001
-    kind: security
-    behavior: One process serves many workspaces, and the host of the request selects the workspace through a trusted catalog. A workspace is one installation.
-    owner: operations
-    source: {file: workspace-spec.md, anchor: address}
-    acceptance:
-      behavior: {id: WSP-001-B, description: "One process serves 100 workspaces from one Postgres database, each at its own host in the browser, over HTTP, and through MCP, and each sees only its own data."}
-      failure: {id: WSP-001-F, description: "A header, a query, a body, a path, a token, or a cookie of another workspace does not change the workspace; a credential of one workspace fails in another as an unknown credential; an unknown host gets one fixed answer; a reserved, invalid, or used name creates no workspace."}
-    deployments: *workspace_service
-    status: implementing
-    proof_gap: WSP-001-B and WSP-001-F pass against Postgres and S3-compatible storage with requests that carry the public host, as a proxy sends them. A check with Chromium and two workspaces passed once by hand. Live deployments have no evidence.
-    depends_on: [AUTH-017, PRJ-001]
-    evidence: []
-
-  - id: WSP-002
-    kind: security
-    behavior: All workspaces can publish on one content domain, and a trusted record gives the workspace of a content token.
-    owner: content-delivery
-    source: {file: workspace-spec.md, anchor: published-pages}
-    acceptance:
-      behavior: {id: WSP-002-B, description: "Public and private pages of two workspaces open on the same content domain with the rules of the content host that apply today."}
-      failure: {id: WSP-002-F, description: "A content session of one workspace opens no page of another, and an unknown token and a token of a removed workspace get the same answer."}
-    deployments: *workspace_service
-    status: implementing
-    proof_gap: WSP-002-B and WSP-002-F pass against Postgres and S3-compatible storage. Live deployments have no evidence.
-    depends_on: [WSP-001, AUTH-010]
-    evidence: []
-
-  - id: WSP-003
-    kind: behavior
-    behavior: All workspaces share one bounded pool of database connections, and background work runs for each workspace.
-    owner: operations
-    source: {file: workspace-spec.md, anchor: shared-work}
-    acceptance:
-      behavior: {id: WSP-003-B, description: "With 100 workspaces, the number of connections stays below the configured maximum, and the cleanup of uploads completes for each workspace."}
-      failure: {id: WSP-003-F, description: "A workspace whose start or background work fails does not stop the requests or the work of the others, and the failure is reported with its workspace."}
-    deployments: *workspace_service
-    status: implementing
-    proof_gap: WSP-003-B and WSP-003-F pass against Postgres and S3-compatible storage with 100 workspaces in one process. The load of many people at the same time is not measured.
-    depends_on: [WSP-001]
-    evidence: []
-
-  - id: WSP-004
-    kind: security
-    behavior: Row-level security limits each table with an installation ID to the workspace of the current transaction, in addition to the filters of the repositories.
-    owner: database-adapters
-    source: {file: workspace-spec.md, anchor: second-barrier}
-    acceptance:
-      behavior: {id: WSP-004-B, description: "Each operation of the product passes its tests with the policies on and with a database role that cannot bypass them."}
-      failure: {id: WSP-004-F, description: "A query without a workspace returns and changes no row; a query without its repository filter reads no row of another workspace; a new table with an installation ID and without a policy fails a check; a value of one transaction does not reach the next one on the same connection."}
-    deployments: *workspace_service
-    status: implementing
-    proof_gap: WSP-004-B and WSP-004-F pass against Postgres. The tests of the external-storage runtime and of the documents pass a second time with a limited role, and the workspace service uses one in each test. A managed Postgres has no evidence.
-    depends_on: [WSP-001, SEC-002]
-    evidence: []
-
-  - id: WSP-005
-    kind: security
-    behavior: An account is the login of one person with one verified email address, and it can belong to many workspaces with one role in each.
-    owner: authorization
-    source: {file: workspace-spec.md, anchor: accounts}
-    acceptance:
-      behavior: {id: WSP-005-B, description: "A person signs up, names a workspace, becomes its owner, gets the project General, and publishes an artifact; the same account belongs to a second workspace with another role."}
-      failure: {id: WSP-005-F, description: "An unverified address gets no account; a repeated sign-up creates no second account or workspace; a person reaches no workspace without a membership; a workspace that failed during its creation is not left without an owner; the deactivation in one workspace does not change another."}
-    deployments: *workspace_service
-    status: implementing
-    proof_gap: WSP-005-B and WSP-005-F pass against Postgres and S3-compatible storage with an OpenID Connect provider of the test. Live deployments and a real provider have no evidence.
-    depends_on: [WSP-001, ROL-001, AUTH-019]
-    evidence: []
-
-  - id: WSP-006
-    kind: security
-    behavior: A person changes between their workspaces without another login, and each workspace keeps its own session.
-    owner: authorization
-    source: {file: workspace-spec.md, anchor: change-of-workspace}
-    acceptance:
-      behavior: {id: WSP-006-B, description: "A person with two workspaces selects the other one in the menu and works there with the role of that workspace; a person with one workspace sees no switcher; a sign-out ends each session of that browser."}
-      failure: {id: WSP-006-F, description: "A code that is used, old, or for another account or host gives no session; the menu names no workspace of other people; a person who was removed from a workspace cannot change to it; a session cookie of one host is not valid on another."}
-    deployments: *workspace_service
-    status: implementing
-    proof_gap: WSP-006-B and WSP-006-F pass against Postgres and S3-compatible storage with an OpenID Connect provider of the test. A browser test shows the menu with fixed answers of the server. Live deployments have no evidence.
-    depends_on: [WSP-005]
-    evidence: []
-
-  - id: WSP-007
-    kind: security
-    behavior: An admin or an owner invites one email address to the workspace as Member or Admin, with an invitation that works once and for 7 days.
-    owner: authorization
-    source: {file: workspace-spec.md, anchor: invitations}
-    acceptance:
-      behavior: {id: WSP-007-B, description: "The invited person accepts, with a new or an existing account, and goes directly to the workspace with the role of the invitation; no other workspace is created."}
-      failure: {id: WSP-007-F, description: "An invitation that is old, used, cancelled, or for another verified address gives no access; a member cannot invite, and nobody invites an owner; the server stores no secret of an invitation in plain text; the answer does not tell if the address has an account."}
-    deployments: *workspace_service
-    status: implementing
-    proof_gap: WSP-007-B and WSP-007-F pass against Postgres and S3-compatible storage with an OpenID Connect provider of the test. A browser test shows the screen with fixed answers of the server. Live deployments have no evidence.
-    depends_on: [WSP-005]
-    evidence: []
-
   - id: WSP-008
     kind: release_gate
     behavior: A standalone installation does not change. It has one workspace, no sign-up, no catalog, and no switcher.
@@ -2292,67 +2190,11 @@ requirements:
     source: {file: workspace-spec.md, anchor: many-workspaces-in-one-process}
     acceptance:
       behavior: {id: WSP-008-B, description: "An existing installation on SQLite, Postgres, and D1 starts on the new version without new configuration and keeps its address, members, keys, and links."}
-      failure: {id: WSP-008-F, description: "Without the configuration of the workspace service, no route for sign-up, accounts, or change of workspace exists, and the configuration on SQLite or D1 stops the start with a clear message."}
+      failure: {id: WSP-008-F, description: "No route for sign-up, accounts, or change of workspace exists, and the setting of the hosted service stops the start with a clear message."}
     deployments: *all
     status: implementing
-    proof_gap: WSP-008-B passes on Postgres with the migration of the catalog. SQLite and D1 have no migration, and their existing tests start without new configuration. WSP-008-F passes on SQLite, on the Postgres configuration, and on the Cloudflare deployment input. Live deployments have no evidence.
-    depends_on: [WSP-001, PRJ-004]
-    evidence: []
-
-  - id: WSP-009
-    kind: security
-    behavior: A visitor without an account reports a public page of the workspace service, and the admins of the workspace and the operator read the report.
-    owner: authorization
-    source: {file: workspace-spec.md, anchor: reports-of-public-pages}
-    acceptance:
-      behavior: {id: WSP-009-B, description: "Open a public link, follow the link of the viewer to the form, and send a report; the admin of that workspace reads it, closes the page, or dismisses the report, and the operator also sees the email of the visitor."}
-      failure: {id: WSP-009-F, description: "The form gives one answer for a private and an unknown page, another site cannot send it, a wrong form and a report above the limit are not stored, and a member, a key, or an admin of another workspace neither reads nor dismisses a report."}
-    deployments: *workspace_service
-    status: implementing
-    proof_gap: WSP-009-B and WSP-009-F pass against Postgres and S3-compatible storage. A browser test shows the screen and the viewer with fixed answers of the server. Live deployments have no evidence.
-    depends_on: [WSP-005, AUTH-046]
-    evidence: []
-
-  - id: WSP-010
-    kind: behavior
-    behavior: An owner deletes a workspace, the operator can restore it until the end of the retention time, and then the database and the storage have nothing of it.
-    owner: operations
-    source: {file: workspace-spec.md, anchor: deletion-of-data}
-    acceptance:
-      behavior: {id: WSP-010-B, description: "Delete a workspace on the page of the account and observe that its address and its public page close; restore it as the operator; and after the retention time find no row and no object of it, use its name again, and read the page of another workspace."}
-      failure: {id: WSP-010-F, description: "A member, another site, and a wrong confirmation delete nothing; a workspace that a process can still serve waits; and a deletion that the storage stops refuses a restore and continues at the next cleanup."}
-    deployments: *workspace_service
-    status: implementing
-    proof_gap: WSP-010-B and WSP-010-F pass against Postgres and S3-compatible storage with both database roles. Live deployments have no evidence.
-    depends_on: [WSP-001, WSP-005, OPS-013]
-    evidence: []
-
-  - id: WSP-011
-    kind: behavior
-    behavior: A person deletes the account with the own records in each workspace, and the shared work stays without the name and the email.
-    owner: authorization
-    source: {file: workspace-spec.md, anchor: deletion-of-data}
-    acceptance:
-      behavior: {id: WSP-011-B, description: "Delete the account of a person with a private page, a public page, a comment, a key, invitations, and a report, and find no table with the name, the email, or the private page; the team keeps the page without its public link, and the comment has no name."}
-      failure: {id: WSP-011-F, description: "The only owner of an active workspace cannot delete the account and nothing changes; another site cannot send the form; and of two owners who delete at the same time, one stays."}
-    deployments: *workspace_service
-    status: implementing
-    proof_gap: WSP-011-B and WSP-011-F pass against Postgres and S3-compatible storage with both database roles, and a storage test fills each table of a member. Live deployments have no evidence.
-    depends_on: [WSP-005, WSP-007, WSP-010]
-    evidence: []
-
-  - id: WSP-012
-    kind: security
-    behavior: The use of one workspace, up to its limits and above them, stops no request, publication, or login of another workspace.
-    owner: operations
-    source: {file: workspace-spec.md, anchor: quotas-and-limits}
-    acceptance:
-      behavior: {id: WSP-012-B, description: "Fill the storage of one workspace and use all its requests, then see HTTP 409 and HTTP 429 there, while another workspace plans an upload and answers."}
-      failure: {id: WSP-012-F, description: "While twenty requests of one workspace wait for a locked row and the process has four connections, another workspace publishes a page."}
-    deployments: *workspace_service
-    status: implementing
-    proof_gap: WSP-012-B and WSP-012-F pass against Postgres and S3-compatible storage. A run with production load remains unrecorded.
-    depends_on: [WSP-003, WSP-004, OPS-014, OPS-015]
+    proof_gap: WSP-008-B passes on Postgres in the tests of the hosted service, which are not in this repository. The tests of the migrations here start from earlier schemas. WSP-008-F passes on SQLite and on the Cloudflare deployment input. Live deployments have no evidence.
+    depends_on: [PRJ-004]
     evidence: []
 
   - id: SEC-001
@@ -5334,10 +5176,10 @@ requirements:
     acceptance:
       behavior: {id: OPS-015-B, description: "Send more requests than the limit of a person, an address, a sign-in, and a workspace, receive HTTP 429 with the time to wait, and send again after this time."}
       failure: {id: OPS-015-F, description: "Changed credentials, an invented address, and requests at the same time give no more requests, and the wrong key of one agent stops no other person of its network."}
-    deployments: *workspace_service
+    deployments: [local, single_server, kubernetes, aws, gcp]
     status: implementing
-    proof_gap: The limits pass as a component and in the workspace service with Postgres. The numbers belong to one process. A run with production load remains unrecorded.
-    depends_on: [WSP-001]
+    proof_gap: The limits pass as a component. The hosted service also tests them with Postgres in its own repository. The numbers belong to one process. A run with production load remains unrecorded.
+    depends_on: [AUTH-017]
     evidence: []
 
   - id: REL-001

@@ -7,6 +7,9 @@ Adds OPS-014, OPS-015, and WSP-012. Amends
 [decision 0062](./0062-workspaces-roles-and-closed-projects.md). HOST-001 and HOST-002 of the
 original product stay out of the scope.
 
+[Decision 0076](./0076-open-and-commercial-parts.md) moved the parts for many workspaces to another
+repository, with their requirements: WSP-001 through WSP-007 and WSP-009 through WSP-012.
+
 ## Context
 
 The server limited only the documents and the uploaded files of a page. It accepted published
