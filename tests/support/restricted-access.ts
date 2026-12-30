@@ -206,6 +206,18 @@ export class RestrictedAccessClient {
     name: string,
     toolArguments: JsonObject,
   ): Promise<McpToolAnswer> {
+    const result = await this.#callTool(actor, name, toolArguments);
+    return {
+      isError: result.isError ?? false,
+      structured: result.structuredContent ?? result.content,
+    };
+  }
+
+  async #callTool(
+    actor: KeyActor,
+    name: string,
+    toolArguments: JsonObject,
+  ): Promise<z.infer<typeof mcpResponseSchema>["result"]> {
     const protocolVersion = "2026-07-28";
     const response = await fetch(new URL("/mcp", this.server.baseUrl), {
       body: JSON.stringify({
@@ -235,11 +247,17 @@ export class RestrictedAccessClient {
     if (response.status !== 200) {
       throw new Error(`MCP ${name} failed with HTTP ${response.status}.`);
     }
-    const result = mcpResponseSchema.parse(await response.json()).result;
-    return {
-      isError: result.isError ?? false,
-      structured: result.structuredContent ?? result.content,
-    };
+    return mcpResponseSchema.parse(await response.json()).result;
+  }
+
+  /** The text items that a tool gives to a model. The last one can be a nudge. */
+  async mcpTexts(
+    actor: KeyActor,
+    name: string,
+    toolArguments: JsonObject,
+  ): Promise<readonly string[]> {
+    const {content} = await this.#callTool(actor, name, toolArguments);
+    return content.map(({text}) => text ?? "");
   }
 
   headersFor(actor: Actor, options: CallOptions = {}): Headers {
@@ -263,7 +281,7 @@ export class RestrictedAccessClient {
 const mcpResponseSchema = z.object({
   result: z.object({
     isError: z.boolean().optional(),
-    content: z.unknown(),
+    content: z.array(z.object({text: z.string().optional()}).loose()).default([]),
     structuredContent: z.unknown().optional(),
   }).loose(),
 }).loose();

@@ -36,7 +36,12 @@ v1 nudge kinds, in priority order (at most ONE block per result):
 2. **Unfinished claim.** The principal's mailbox agent holds a claimed or
    delivered dispatch with unresolved threads → "N threads from your
    claimed bundle remain open; reply and resolve them, or report failed."
-3. **Progress echo.** Immediately after `comment_reply` or
+3. **Waiting mention.** A comment mentions the agent by name, and no agent
+   claimed it → the name and the claim instruction (decision 0068). An agent
+   that never opened its mailbox also sees it, because the claim registers the
+   mailbox. The text says which product the comment calls, so another product
+   ignores it.
+4. **Progress echo.** Immediately after `comment_reply` or
    `comment_resolve` on a dispatched thread → "M threads remain in this
    bundle." (Doop's review-nudge shape; keeps multi-thread bundles from
    stalling after the first reply.)
@@ -45,7 +50,8 @@ v1 nudge kinds, in priority order (at most ONE block per result):
 
 - Derived at read time from existing dispatch/thread state. No new
   storage, no timers, no background jobs.
-- Read-bounded: one registry read for every principal; for one with a
+- Read-bounded: one registry read and one read of the waiting mentions for
+  every principal; for one with a
   mailbox agent, one project listing plus a first-page queue read for at
   most the first 10 of its projects (the dispatch port lists per project),
   the presence derivation's active dispatch at no extra cost, and one
@@ -73,7 +79,8 @@ v1 nudge kinds, in priority order (at most ONE block per result):
 Guideline/etiquette nudges (Doop's other use) — we have no guidelines
 model; revisit if one appears. Unaddressed-feedback claiming (any agent
 takes any note) — conflicts with our addressed-dispatch model; explicitly
-rejected. HTTP-response nudges — humans have the UI; agents on HTTP are
+rejected. Decision 0068 permits it only for a comment in which a person writes
+`@agent`. HTTP-response nudges — humans have the UI; agents on HTTP are
 the bridges, which need none.
 
 ## 5. Conformance sketch (IDs reserved; ledger entries land with the build)

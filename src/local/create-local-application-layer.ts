@@ -41,6 +41,7 @@ import {
   ArtifactManagementService,
 } from "../application/artifact-management.js";
 import type {ArtifactDataService} from "../application/artifact-data.js";
+import type {CommentMentionService} from "../application/comment-mentions.js";
 import type {CommentWatchService} from "../application/comment-watch.js";
 import type {ArtifactTemplateService} from "../application/artifact-template.js";
 import type {DesignSystemService} from "../application/design-systems.js";
@@ -51,6 +52,7 @@ import type {PageReportService} from "../application/page-reports.js";
 import type {ArtifactLibraryService} from "../application/artifact-library.js";
 import type {ArtifactLibraryRepository} from "../core/artifact-library.js";
 import {createArtifactLibraryLayer} from "./create-artifact-library-layer.js";
+import {createCommentMentionLayer} from "./create-comment-mention-layer.js";
 import {createCommentWatchLayer} from "./create-comment-watch-layer.js";
 import {createPageQuestionLayer} from "./create-page-question-layer.js";
 import {createArtifactTemplateLayer} from "./create-artifact-template-layer.js";
@@ -284,6 +286,7 @@ export function createApplicationLayer(
   | ArtifactDataService
   | ArtifactLibraryService
   | ArtifactTemplateService
+  | CommentMentionService
   | CommentWatchService
   | ArtifactPeopleService
   | PagePresenceService
@@ -785,6 +788,10 @@ export function createApplicationLayer(
     ids: adapters.ids,
     installationId: adapters.installationId,
     repository: {
+      assignMention: (command) => dispatchEffect(
+        "assignCommentMention",
+        () => dispatchStore.commentMentions.assign(command),
+      ),
       cancelDispatch: (command) => dispatchEffect(
         "cancelAgentDispatch",
         () => dispatchStore.cancelDispatch(command),
@@ -816,6 +823,10 @@ export function createApplicationLayer(
       listDispatches: (command) => dispatchEffect(
         "listAgentDispatches",
         () => dispatchStore.listDispatches(command),
+      ),
+      listWaitingMentions: (filter) => dispatchEffect(
+        "listCommentMentions",
+        () => dispatchStore.commentMentions.listWaiting(filter),
       ),
       markDelivered: (command) => dispatchEffect(
         "markAgentDispatchDelivered",
@@ -1363,13 +1374,14 @@ export function createApplicationLayer(
         Layer.mergeAll(policyLayer, projectLayer, stagedLayer),
       ),
     );
-  const commentLayer = ArtifactCommentService.layer(commentDependencies).pipe(
-    Layer.provideMerge(
-      Layer.mergeAll(policyLayer, projectLayer, linkedLayer),
-    ),
-  );
   const dispatchLayer = AgentDispatchService.layer(dispatchDependencies).pipe(
     Layer.provideMerge(Layer.mergeAll(policyLayer, projectLayer)),
+  );
+  const mentionLayer = createCommentMentionLayer(adapters).pipe(
+    Layer.provideMerge(dispatchLayer),
+  );
+  const commentLayer = ArtifactCommentService.layer(commentDependencies).pipe(
+    Layer.provideMerge(Layer.mergeAll(mentionLayer, linkedLayer)),
   );
   const publicLinkAdministrationLayer = PublicLinkAdministrationService.layer(
     publicLinkAdministrationRepository,
@@ -1449,6 +1461,7 @@ export function createApplicationLayer(
     capabilityLayer,
     commentLayer,
     commentWatchLayer,
+    mentionLayer,
     dataLayer,
     dispatchLayer,
     fileLayer,

@@ -33,7 +33,7 @@ export const commentWatchCapability = {
 export const mailboxAgentNameSchema = z.string().trim().min(1).max(120)
   .nullable().default(null)
   .describe(
-    "The name that people see for your mailbox. Send the same name in each list and claim call of dispatch_inbox; without it, the name becomes \"mailbox agent\".",
+    "The name that people see for your mailbox. Start it with the name of your product, for example Claude or Codex, because a comment that mentions @claude goes only to an agent with that name. Send the same name in each list and claim call of dispatch_inbox; without it, the name becomes \"mailbox agent\".",
   );
 
 /** One waiting notice in the list of `dispatch_inbox`. */

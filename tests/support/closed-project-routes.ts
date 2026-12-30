@@ -72,6 +72,8 @@ export function projectReads(target: ProjectTarget): readonly ProjectRequest[] {
     ["GET", `${artifact}/application/icon.svg?${inProject}`],
     ["GET", `${artifact}/comments?${inProject}`],
     ["GET", `${artifact}/comments/${threadId}?${inProject}`],
+    ["GET", `${artifact}/comment-mentions?${inProject}`],
+    ["POST", `${artifact}/comment-mentions/find?${inProject}`, {text: ""}],
     ["GET", `${artifact}/data/shared?${inProject}`],
     ["GET", `${artifact}/data/shared/board?${inProject}`],
     ["GET", `${artifact}/data/shared/board/first?${inProject}`],

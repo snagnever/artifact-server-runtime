@@ -9,6 +9,7 @@ import {
   type CommentThreadDetails,
   type CommentThreadQuery,
 } from "@/api/client";
+import type {MentionInput} from "@/api/mentions";
 import {
   mergeThreads,
   threadWatermark,
@@ -116,6 +117,7 @@ export interface ReviewCommentSession {
     thread: CommentThread,
     body: string,
     idempotencyKey: string,
+    mentions: readonly MentionInput[],
   ) => Promise<boolean>;
   readonly deleteReply: (reply: CommentReply) => Promise<boolean>;
   readonly error: Error | null;
@@ -132,11 +134,16 @@ export interface ReviewCommentSession {
     anchor: ReviewAnchor | null,
     path: string | null,
     idempotencyKey?: string,
+    mentions?: readonly MentionInput[],
   ) => Promise<boolean>;
   readonly threads: readonly CommentThread[];
   readonly unanchoredIds: readonly string[];
   readonly updateUnanchored: (threadIds: readonly string[]) => void;
-  readonly updateReply: (reply: CommentReply, body: string) => Promise<boolean>;
+  readonly updateReply: (
+    reply: CommentReply,
+    body: string,
+    mentions: readonly MentionInput[],
+  ) => Promise<boolean>;
 }
 
 /** Keep one Review version's saved threads and Plannotator projections in sync. */
@@ -306,6 +313,7 @@ export function useReviewComments({
     anchor: ReviewAnchor | null,
     path: string | null,
     idempotencyKey: string = crypto.randomUUID(),
+    mentions: readonly MentionInput[] = [],
   ): Promise<boolean> => {
     if (artifactId === null || projectId === "" || versionId === null) return false;
     setError(null);
@@ -316,7 +324,7 @@ export function useReviewComments({
           projectId,
           artifactId,
           versionId,
-          {anchor: storedAnchor, body, path},
+          {anchor: storedAnchor, body, mentions, path},
           idempotencyKey,
         )
       );
@@ -359,6 +367,7 @@ export function useReviewComments({
     thread: CommentThread,
     body: string,
     idempotencyKey: string,
+    mentions: readonly MentionInput[],
   ): Promise<boolean> => {
     if (artifactId === null || projectId === "" || thread.state !== "open") return false;
     setError(null);
@@ -369,6 +378,7 @@ export function useReviewComments({
         thread.id,
         body,
         idempotencyKey,
+        mentions,
       ));
       await reload();
       return true;
@@ -381,6 +391,7 @@ export function useReviewComments({
   const updateReply = useCallback(async (
     reply: CommentReply,
     body: string,
+    mentions: readonly MentionInput[],
   ): Promise<boolean> => {
     if (artifactId === null || projectId === "") return false;
     setError(null);
@@ -391,6 +402,7 @@ export function useReviewComments({
         reply.threadId,
         reply.id,
         body,
+        mentions,
       ));
       await reload();
       return true;

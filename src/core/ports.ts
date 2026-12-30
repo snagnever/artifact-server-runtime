@@ -6,6 +6,7 @@ import type {ProjectAccessRepository} from "./project-access.js";
 import type {PageEvent, PresenceEntry, StoredPageEvent} from "./page-presence.js";
 import type {StoredUploadedFile, UploadedFilePosition} from "./uploaded-files.js";
 import type {TemplateSource} from "./artifact-template.js";
+import type {CommentMentionRepository} from "./comment-mention.js";
 import type {CommentWatchRepository} from "./comment-watch.js";
 import type {
   CollectionReference,
@@ -41,7 +42,7 @@ import type {
   CanonicalManifest,
   CommentAuthor,
   DispatchedThreadFilter,
-  PageDispatchContent,
+  DispatchContent,
   CommentReplyCreation,
   CommentReplyRecord,
   CommentThreadCreation,
@@ -589,7 +590,7 @@ export interface CreateAgentDispatch {
   readonly agentDisplayName: string;
   readonly agentId: string;
   /** Null for a bundle of comment threads. */
-  readonly content: PageDispatchContent | null;
+  readonly content: DispatchContent | null;
   readonly createdAt: string;
   readonly id: string;
   readonly idempotencyKey: string;
@@ -662,6 +663,8 @@ export interface ListAgentDispatches {
  * agent_unavailable failure, addressed inference) before shaping.
  */
 export interface AgentDispatchRepository {
+  /** The people and the agents that comments mention. */
+  readonly commentMentions: CommentMentionRepository;
   /** The subscriptions of the mailboxes to artifact comments. */
   readonly commentWatches: CommentWatchRepository;
   /** The questions that dispatches carry from a page to an agent. */

@@ -163,6 +163,11 @@ import {
 import {registerArtifactApplicationRoutes} from "./artifact-application-routes.js";
 import {registerArtifactStatisticsRoutes} from "./artifact-statistics-routes.js";
 import {registerArtifactLibraryRoutes} from "./artifact-library-routes.js";
+import type {MentionInput} from "../application/comment-mentions.js";
+import {
+  mentionInputsSchema,
+  registerCommentMentionRoutes,
+} from "./comment-mention-routes.js";
 import {
   projectAccessModeSchema,
   registerProjectAccessRoutes,
@@ -199,7 +204,7 @@ import {
   parseManifestPath,
 } from "../manifest/create-manifest.js";
 import {createMcpHttpAdapter} from "../mcp/create-mcp-http-adapter.js";
-import {renderPageMessage} from "../mcp/page-message-text.js";
+import {renderDispatchContent} from "../mcp/comment-mention-text.js";
 import {
   artifactBrowserUrl,
   artifactCurrentReviewUrl,
@@ -425,15 +430,18 @@ const commentStateSchema = z.enum([
 const createCommentThreadSchema = z.object({
   anchor: z.unknown().optional(),
   body: commentBodySchema,
+  mentions: mentionInputsSchema.optional(),
   path: manifestEntryPathSchema.optional(),
 }).strict();
 const updateCommentThreadSchema = z.object({
   anchor: z.unknown().optional(),
   body: commentBodySchema.optional(),
+  mentions: mentionInputsSchema.optional(),
   state: commentStateSchema.optional(),
 }).strict();
 const createCommentReplySchema = z.object({
   body: commentBodySchema,
+  mentions: mentionInputsSchema.optional(),
 }).strict();
 const updateCommentReplySchema = createCommentReplySchema;
 const dispatchedThreadFilterSchema = z.enum([
@@ -2357,6 +2365,7 @@ export function createHttpApp(
             idempotencyKey: requiredIdempotencyKey(
               context.req.header("idempotency-key"),
             ),
+            mentions: body.mentions,
             path: body.path ?? null,
             principal: context.get("principal"),
             projectId: requestedProjectId(context),
@@ -2459,6 +2468,7 @@ export function createHttpApp(
             idempotencyKey: requiredIdempotencyKey(
               context.req.header("idempotency-key"),
             ),
+            mentions: body.mentions,
             principal: context.get("principal"),
             projectId: requestedProjectId(context),
             threadId: context.req.param("threadId"),
@@ -2484,6 +2494,7 @@ export function createHttpApp(
           comments.updateReply({
             artifactId: context.req.param("artifactId"),
             body: body.body,
+            mentions: body.mentions,
             principal: context.get("principal"),
             projectId: requestedProjectId(context),
             replyId: context.req.param("replyId"),
@@ -2764,6 +2775,7 @@ export function createHttpApp(
   registerArtifactApplicationRoutes(app, routeContext);
   registerArtifactLibraryRoutes(app, routeContext);
   registerProjectAccessRoutes(app, routeContext);
+  registerCommentMentionRoutes(app, routeContext);
   registerArtifactStatisticsRoutes(app, routeContext);
   registerGeneratorRoutes(app, routeContext);
   registerUploadedFileRoutes(app, routeContext);
@@ -4205,10 +4217,10 @@ function agentDispatchResponse(dispatch: AgentDispatchRecord) {
     id: dispatch.id,
     idempotencyKey: dispatch.idempotencyKey,
     leaseExpiresAt: dispatch.leaseExpiresAt,
-    // A bridge that does not know page messages delivers the note.
+    // A bridge that does not know this kind of content delivers the note.
     note: dispatch.content === null
       ? dispatch.note
-      : renderPageMessage(dispatch, dispatch.content),
+      : renderDispatchContent(dispatch, dispatch.content),
     projectId: dispatch.projectId,
     sender: dispatch.sender,
     state: dispatch.state,
@@ -4344,6 +4356,7 @@ interface CommentThreadUpdate {
   anchor?: unknown;
   artifactId: string;
   body?: string;
+  mentions?: readonly MentionInput[];
   principal: Principal;
   projectId: string | null;
   state?: CommentThreadState;
@@ -4362,6 +4375,7 @@ function updateCommentThreadCommand(
   };
   if (changes.anchor !== undefined) command.anchor = changes.anchor;
   if (changes.body !== undefined) command.body = changes.body;
+  if (changes.mentions !== undefined) command.mentions = changes.mentions;
   if (changes.state !== undefined) command.state = changes.state;
   return command;
 }

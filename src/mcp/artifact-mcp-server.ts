@@ -208,7 +208,14 @@ import {
   type BundleItem,
   type RenderableBundle,
 } from "./dispatch-bundle-message.js";
-import {pageNotice, renderPageMessage} from "./page-message-text.js";
+import {CommentMentionService} from "../application/comment-mentions.js";
+import {agentMentionNames} from "../core/comment-mention.js";
+import {
+  contentNotice,
+  renderDispatchContent,
+  waitingMentionProjection,
+  waitingMentionSchema,
+} from "./comment-mention-text.js";
 import {
   initialRuntimeSchema,
   runtimeDeclarationSchema,
@@ -459,6 +466,12 @@ const commentReplySchema = z.object({
   threadId: z.string(),
   updatedAt: z.string(),
 }).strict();
+const noNudge: ToolResultNudgeFacts = {
+  activeBundle: null,
+  mentionedName: null,
+  queuedBundles: 0,
+  settledBundle: null,
+};
 const mailboxAgentKind = "mcp-mailbox";
 const defaultMailboxAgentName = "mailbox agent";
 /** A mailbox agent runs wherever its MCP client runs; no directory is known. */
@@ -522,6 +535,7 @@ const mailboxInboxItemSchema = z.discriminatedUnion("kind", [
   mailboxDispatchItemSchema,
   pageMessageItemSchema,
   pageMessageItemSchema.extend({kind: z.literal(agentDispatchKinds.pageQuestion)}),
+  waitingMentionSchema,
   waitingNoticeSchema,
 ]);
 const pageMessageClaimSchema = z.object({
@@ -543,6 +557,15 @@ const pageQuestionClaimSchema = pageMessageClaimSchema.extend({
     "The JSON Schema that the answer must match. Null accepts each text.",
   ),
 });
+const commentMentionClaimSchema = pageMessageClaimSchema.extend({
+  kind: z.literal(agentDispatchKinds.commentMention),
+  message: z.string().describe("The comment for the agent, with its author, its artifact, its thread, and its text."),
+  path: z.string().nullable(),
+  replyId: z.string().nullable().describe(
+    "The reply that mentions you. Null for the comment that opened the thread.",
+  ),
+  threadId: z.string(),
+});
 const mailboxDispatchClaimSchema = z.object({
   dispatchId: z.string(),
   kind: z.literal("dispatch"),
@@ -560,6 +583,7 @@ const mailboxClaimSchema = z.discriminatedUnion("kind", [
   mailboxDispatchClaimSchema,
   pageMessageClaimSchema,
   pageQuestionClaimSchema,
+  commentMentionClaimSchema,
   claimedNoticeSchema,
 ]);
 const mailboxReportSchema = z.object({
@@ -733,9 +757,22 @@ export function createArtifactMcpServer(
   }
 
   /**
+   * The name in the oldest waiting mention for the caller. A mailbox without a
+   * known product name can belong to any of them, so it reads each name.
+   */
+  async function mentionedName(
+    agent: RegisteredAgentRecord | null,
+  ): Promise<string | null> {
+    const known = agent !== null && agentMentionNames(agent).length > 1;
+    const [oldest] = await listWaitingMentions(known ? agent : null);
+    return oldest?.target ?? null;
+  }
+
+  /**
    * Gather nudge facts in priority order, stopping as soon as a higher
    * priority kind applies so lower kinds cost no queries. Read budget per
-   * successful call: one registry read for every principal; for one with a
+   * successful call: one registry read and one read of the waiting mentions
+   * for every principal; for one with a
    * mailbox agent, one project listing plus at most `nudgeProjectScanLimit`
    * first-page queue reads, the presence-derived active dispatch for free,
    * and one addressed-page read on a reply or resolve.
@@ -754,7 +791,8 @@ export function createArtifactMcpServer(
       candidate.agent.connectionKey === connectionKey &&
       candidate.agent.principalId === identity.principal.id
     );
-    if (own === undefined) return null;
+    // An agent that never opened its mailbox learns about a mention here.
+    if (own === undefined) return {...noNudge, mentionedName: await mentionedName(null)};
     const firstPage = (projectId: string | null, state: AgentDispatchState) =>
       runMcpApplicationEffect(
         dependencies,
@@ -785,31 +823,28 @@ export function createArtifactMcpServer(
       queuedBundles += (await firstPage(project.id, agentDispatchStates.queued)).items.length;
     }
     if (queuedBundles > 0) {
-      return {activeBundle: null, queuedBundles, settledBundle: null};
+      return {...noNudge, queuedBundles};
     }
 
     // Kind 2: the unfinished claim is exactly the presence derivation's
     // active dispatch, already computed by the registry read.
     if (own.activeDispatchId !== null) {
-      return {
-        activeBundle: {dispatchId: own.activeDispatchId},
-        queuedBundles: 0,
-        settledBundle: null,
-      };
+      return {...noNudge, activeBundle: {dispatchId: own.activeDispatchId}};
     }
 
-    // Kind 3: the settling call names the thread's project, so the addressed
+    // Kind 3: a comment that calls this agent and that no agent claimed.
+    const mentioned = await mentionedName(own.agent);
+    if (mentioned !== null) return {...noNudge, mentionedName: mentioned};
+
+    // Kind 4: the settling call names the thread's project, so the addressed
     // bundle is one newest-first page away.
-    if (progress === null) {
-      return {activeBundle: null, queuedBundles: 0, settledBundle: null};
-    }
+    if (progress === null) return null;
     const addressed = await firstPage(progress.projectId, agentDispatchStates.addressed);
     const settled = addressed.items.find((dispatch) =>
       dispatch.threadIds.includes(progress.threadId)
     );
     return {
-      activeBundle: null,
-      queuedBundles: 0,
+      ...noNudge,
       settledBundle: settled === undefined
         ? null
         : {dispatchId: settled.id, threadCount: settled.threadIds.length},
@@ -2648,24 +2683,43 @@ export function createArtifactMcpServer(
           ? (left.id < right.id ? -1 : 1)
           : (left.createdAt < right.createdAt ? -1 : 1)
       )
-      .map((dispatch): z.infer<typeof mailboxInboxItemSchema> =>
-        dispatch.content === null
-          ? {
-            createdAt: dispatch.createdAt,
-            id: dispatch.id,
+      .map((dispatch): z.infer<typeof mailboxInboxItemSchema> => {
+        const {content, createdAt, id} = dispatch;
+        if (content === null) {
+          return {
+            createdAt,
+            id,
             kind: "dispatch",
             note: dispatch.note,
             threadCount: dispatch.threadIds.length,
+          };
+        }
+        const {artifactId} = content;
+        const senderDisplayName = dispatch.sender.displayName;
+        return content.kind === agentDispatchKinds.commentMention
+          ? {
+            artifactId,
+            createdAt,
+            kind: content.kind,
+            mentions: content.label,
+            projectId: dispatch.projectId,
+            senderDisplayName,
+            threadId: content.threadId,
           }
-          : {
-            artifactId: dispatch.content.artifactId,
-            createdAt: dispatch.createdAt,
-            id: dispatch.id,
-            kind: dispatch.content.kind,
-            senderDisplayName: dispatch.sender.displayName,
-          }
-      );
+          : {artifactId, createdAt, id, kind: content.kind, senderDisplayName};
+      });
   };
+
+  /** The mentions that an agent can claim. Null reads each name of an agent. */
+  const listWaitingMentions = (
+    agent: Pick<RegisteredAgentRecord, "displayName" | "kind"> | null,
+  ) =>
+    runMcpApplicationEffect(
+      dependencies,
+      CommentMentionService.use((mentions) =>
+        mentions.listWaiting({agent, principal: identity.principal})
+      ),
+    );
 
   const notices = mailboxNotices(toolGroup);
   registerCommentWatchTools(toolGroup, registerMailboxAgent);
@@ -2839,7 +2893,7 @@ export function createArtifactMcpServer(
     {
       title: "Agent dispatch inbox",
       description:
-        "This caller's mailbox for annotation bundles a reviewer dispatched to it, for messages and questions that a person sent to it from a page, and for notices about new comments on artifacts from artifact_watch. list registers the caller as a passive mailbox-tier agent and shows its queued dispatches and notices; people can send to you only in the 90 seconds after your last list or claim; claim takes the oldest queued dispatch, or the oldest notice if no dispatch waits, and returns its message; delivered and failed report the outcome of a claimed item with its dispatchId. A claim lasts 5 minutes, and you hold one claim at a time. After reporting a dispatch delivered, address every thread in the bundle: comment_reply with what you did, then comment_resolve. A page_message has no threads: report it delivered, then do what the person asks. If you cannot do it, report failed in place of delivered, because delivered is the last report. The page gets no answer, so give the result in a place that the person can see, such as the artifact. A page_question waits for your answer: use the operation answer with its dispatchId and the complete answer in text. The page and its other readers can store the answer, so only answer the question, with no private data that it does not ask for. If it has a schema, text must be only JSON that matches it; after a refusal, correct the answer and send it again. If you need more than 5 minutes, report it delivered first; you can then still answer if you call list or claim at least every 10 minutes. If you cannot answer, report failed. A notice collects the new comments of one artifact and gets its dispatchId at the claim. Read its threads with comment_get, and report delivered to say that you read them; an answer is your choice. The list does not contain the text of an item; claim the item to read it. An item without a report in 5 minutes returns to the queue. The server knows the ID of a notice only until its report or the end of its claim.",
+        "This caller's mailbox for annotation bundles a reviewer dispatched to it, for messages and questions that a person sent to it from a page, for comments that mention it by name, and for notices about new comments on artifacts from artifact_watch. list registers the caller as a passive mailbox-tier agent and shows its queued dispatches and notices; people can send to you only in the 90 seconds after your last list or claim; claim takes the oldest queued dispatch, or the oldest notice if no dispatch waits, and returns its message; delivered and failed report the outcome of a claimed item with its dispatchId. A claim lasts 5 minutes, and you hold one claim at a time. After reporting a dispatch delivered, address every thread in the bundle: comment_reply with what you did, then comment_resolve. A page_message has no threads: report it delivered, then do what the person asks. If you cannot do it, report failed in place of delivered, because delivered is the last report. The page gets no answer, so give the result in a place that the person can see, such as the artifact. A comment_mention is a comment that calls you by name, for example with @claude or @agent: it can be older than your connection, and the first agent that claims it gets it. Report it delivered, read the thread with comment_get, do what the comment asks, and answer with comment_reply. A page_question waits for your answer: use the operation answer with its dispatchId and the complete answer in text. The page and its other readers can store the answer, so only answer the question, with no private data that it does not ask for. If it has a schema, text must be only JSON that matches it; after a refusal, correct the answer and send it again. If you need more than 5 minutes, report it delivered first; you can then still answer if you call list or claim at least every 10 minutes. If you cannot answer, report failed. A notice collects the new comments of one artifact and gets its dispatchId at the claim. Read its threads with comment_get, and report delivered to say that you read them; an answer is your choice. The list does not contain the text of an item; claim the item to read it. An item without a report in 5 minutes returns to the queue. The server knows the ID of a notice only until its report or the end of its claim.",
       inputSchema: z.discriminatedUnion("operation", [
         z.object({
           agentName: mailboxAgentNameSchema,
@@ -2885,6 +2939,7 @@ export function createArtifactMcpServer(
             claimed: null,
             inbox: [
               ...await listMailboxInbox(agent.id),
+              ...(await listWaitingMentions(agent)).map(waitingMentionProjection),
               ...(await notices.list({
                 agentId: agent.id,
                 principal: identity.principal,
@@ -2922,8 +2977,8 @@ export function createArtifactMcpServer(
             const claimed = {
               artifactId: content.artifactId,
               dispatchId: dispatch.id,
-              message: renderPageMessage(dispatch, content),
-              notice: pageNotice(content),
+              message: renderDispatchContent(dispatch, content),
+              notice: contentNotice(content),
               projectId: dispatch.projectId,
               senderDisplayName: dispatch.sender.displayName,
               text: withoutHiddenText(content.text),
@@ -2938,6 +2993,14 @@ export function createArtifactMcpServer(
                   schema: content.schemaJson === null
                     ? null
                     : answerSchemaSchema.parse(JSON.parse(withoutHiddenText(content.schemaJson))),
+                }
+                : content.kind === agentDispatchKinds.commentMention
+                ? {
+                  ...claimed,
+                  kind: content.kind,
+                  path: content.path,
+                  replyId: content.replyId,
+                  threadId: content.threadId,
                 }
                 : {...claimed, kind: content.kind},
               inbox: null,

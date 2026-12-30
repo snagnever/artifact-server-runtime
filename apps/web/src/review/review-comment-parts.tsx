@@ -3,6 +3,7 @@ import {currentLocale, plural, t} from "@/language/language";
 import {formatTimestamp} from "@/lib/presentation";
 
 import {ReviewReply} from "./review-reply.tsx";
+import type {ReviewCommentSession} from "./use-review-comments.ts";
 
 /** Who wrote a comment, when it changed, and its state. */
 export function CommentHeader({thread}: {readonly thread: CommentThread}) {
@@ -28,7 +29,7 @@ export function CommentReplies({canDeleteAny, canMutate, onDelete, onUpdate, pri
   readonly canDeleteAny: boolean;
   readonly canMutate: boolean;
   readonly onDelete: (reply: CommentReply) => Promise<boolean>;
-  readonly onUpdate: (reply: CommentReply, body: string) => Promise<boolean>;
+  readonly onUpdate: ReviewCommentSession["updateReply"];
   readonly principalId: string;
   readonly replies: readonly CommentReply[];
 }) {

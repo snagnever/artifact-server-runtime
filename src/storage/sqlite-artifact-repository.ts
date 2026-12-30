@@ -172,6 +172,7 @@ import {
   newProjectAccessStatements,
   projectAccessSchema,
 } from "./project-access-statements.js";
+import type {CommentMentionRepository} from "../core/comment-mention.js";
 import type {ProjectAccessRepository} from "../core/project-access.js";
 import {actionByPageSql, publishedByPageStatement} from "./page-publication-schema.js";
 import {artifactTemplateTableStatements} from "./artifact-template-schema.js";
@@ -179,6 +180,8 @@ import {openUnchosenArtifactsInInteractStatement} from "./review-mode-default.js
 import {chosenIconColumn, iconColumnSchema} from "./artifact-library-row.js";
 import {newArtifactStatements} from "./artifact-template-statements.js";
 import type {WatchedComment} from "./comment-watch-row.js";
+import {commentMentionTableStatements} from "./comment-mention-schema.js";
+import {createCommentMentionRepository} from "./comment-mention-statements.js";
 import {commentWatchTableStatements} from "./comment-watch-schema.js";
 import {
   chosenIconStatement,
@@ -673,6 +676,7 @@ export class SqliteArtifactRepository implements
   readonly #installationId: string;
   readonly #batch: SqliteBatch = async (statements) =>
     this.#transaction(() => this.#runStatements(statements));
+  readonly commentMentions: CommentMentionRepository;
   readonly commentWatches = createSqliteCommentWatchRepository(this.#batch);
   readonly pageQuestions = createSqlitePageQuestionRepository(this.#batch);
   readonly projectAccess: ProjectAccessRepository;
@@ -688,6 +692,7 @@ export class SqliteArtifactRepository implements
     this.#database.exec("PRAGMA journal_mode = WAL;");
     this.#database.exec("PRAGMA synchronous = FULL;");
     this.#migrate(installationId);
+    this.commentMentions = createCommentMentionRepository(this.#batch, installationId);
     this.projectAccess = createProjectAccessRepository(this.#batch, installationId);
   }
 
@@ -5564,6 +5569,7 @@ export class SqliteArtifactRepository implements
     this.#addProjectAccessIfMissing();
     this.#database.exec(artifactTemplateTableStatements.join(";\n"));
     this.#database.exec(commentWatchTableStatements.join(";\n"));
+    this.#database.exec(commentMentionTableStatements.join(";\n"));
     this.#database.exec(pageReportTableStatements.join(";\n"));
     this.#database.exec(designSystemTableStatements.join(";\n"));
     this.#database.exec(generatorTableStatements.join(";\n"));

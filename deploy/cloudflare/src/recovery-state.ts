@@ -37,6 +37,7 @@ const stateQueries: readonly NamedQuery[] = [
   {name: "artifact_pins", sql: "SELECT * FROM artifact_pins ORDER BY principal_id, artifact_id"},
   {name: "comment_watches", sql: "SELECT * FROM comment_watches ORDER BY agent_id, artifact_id"},
   {name: "comment_watch_items", sql: "SELECT * FROM comment_watch_items ORDER BY agent_id, artifact_id, comment_id"},
+  {name: "comment_mentions", sql: "SELECT * FROM comment_mentions ORDER BY comment_id, kind, target"},
   {name: "artifact_runtime", sql: "SELECT * FROM artifact_runtime ORDER BY artifact_id"},
   {name: "artifact_files", sql: "SELECT * FROM artifact_files ORDER BY artifact_id, file_id"},
   {name: "artifact_runtime_changes", sql: "SELECT * FROM artifact_runtime_changes ORDER BY project_id, idempotency_key"},

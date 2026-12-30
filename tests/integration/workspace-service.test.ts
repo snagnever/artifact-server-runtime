@@ -876,6 +876,7 @@ describe.sequential("the workspace service", () => {
     await installation.execute(
       "DROP TABLE workspace_entry_codes, account_sessions, account_login_attempts, account_logins, workspaces, accounts",
     );
+    await installation.execute("DROP TABLE comment_mentions");
     await installation.execute(
       "DROP INDEX versions_content_token, content_sessions_token_digest, installation_members_email",
     );

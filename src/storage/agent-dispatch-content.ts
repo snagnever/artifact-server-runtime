@@ -5,7 +5,7 @@ import {
   agentDispatchKinds,
   type AgentDispatchState,
   agentDispatchStates,
-  type PageDispatchContent,
+  type DispatchContent,
 } from "../core/model.js";
 
 const pageText = {
@@ -16,6 +16,15 @@ const pageText = {
   versionNumber: z.number().int().positive(),
 } as const;
 const contentSchema = z.discriminatedUnion("kind", [
+  z.object({
+    ...pageText,
+    kind: z.literal(agentDispatchKinds.commentMention),
+    label: z.string(),
+    path: z.string().nullable(),
+    quote: z.string().nullable(),
+    replyId: z.string().nullable(),
+    threadId: z.string(),
+  }),
   z.object({...pageText, kind: z.literal(agentDispatchKinds.pageMessage)}),
   z.object({
     ...pageText,
@@ -33,7 +42,7 @@ export const agentDispatchContentStatements: readonly string[] = [
 
 /** The values of the columns `kind` and `content_json`. */
 export function dispatchContentColumns(
-  content: PageDispatchContent | null,
+  content: DispatchContent | null,
 ): readonly [AgentDispatchKind, string | null] {
   return content === null
     ? [agentDispatchKinds.comments, null]
@@ -42,8 +51,9 @@ export function dispatchContentColumns(
 
 /**
  * The values of the columns `state` and `addressed_at` after a delivery. The text
- * of a page has no threads to resolve, so its delivery also completes it. The
- * row of a question has the state of its answer.
+ * of a page has no threads to resolve, and the comment of a mention stays with
+ * its author, so the delivery also completes the dispatch. The row of a question
+ * has the state of its answer.
  */
 export function deliveredDispatchColumns(
   contentJson: string | null,
@@ -57,6 +67,6 @@ export function deliveredDispatchColumns(
 /** Read the column `content_json`. */
 export function dispatchContentFromColumn(
   contentJson: string | null,
-): PageDispatchContent | null {
+): DispatchContent | null {
   return contentJson === null ? null : contentSchema.parse(JSON.parse(contentJson));
 }

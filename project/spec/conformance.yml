@@ -3163,6 +3163,34 @@ requirements:
     depends_on: [CMT-014]
     evidence: []
 
+  - id: CMT-024
+    kind: behavior
+    behavior: A comment of a person can mention an agent by its product name, or each agent with @agent. The first agent that answers to the name and can read the artifact gets the comment, also when it connects within 7 days, and the thread stays open.
+    owner: artifact-comments
+    source: {file: artifact-comments-spec.md, anchor: mentions}
+    acceptance:
+      behavior: {id: CMT-024-B, description: "Mention @claude while no agent is connected, and observe that Review shows the waiting state, that the next tool result of an agent names the mention, and that the claim of Claude gets the text, the passage, and the thread, which stays open. A second agent gets nothing."}
+      failure: {id: CMT-024-F, description: "A key cannot mention an agent, a label that the body does not contain is refused, an agent with the key of another person or without access to the artifact gets nothing, and a mention in a resolved thread or after 7 days reaches nobody."}
+    deployments: *all
+    status: implementing
+    proof_gap: SQLite, D1, and Postgres storage tests, HTTP and MCP tests, and a local Chromium test prove the behavior. A run with the real applications Claude and Codex remains unrecorded.
+    depends_on: [CMT-012, DSP-001]
+    evidence: []
+
+  - id: CMT-025
+    kind: behavior
+    behavior: A comment can mention another member who can open the artifact, and that member reads a list of these comments with the number of unread ones.
+    owner: artifact-comments
+    source: {file: artifact-comments-spec.md, anchor: mentions}
+    acceptance:
+      behavior: {id: CMT-025-B, description: "Write an at sign, select a member with the keyboard, and post the comment. The member sees one unread mention, opens the comment on its version, and the mention becomes read."}
+      failure: {id: CMT-025-F, description: "The search and the request refuse a member who is inactive, who cannot enter the project, or who cannot read a restricted artifact. A member who loses access no longer sees the mention, and a key of the member reads an empty list."}
+    deployments: *all
+    status: implementing
+    proof_gap: SQLite, D1, and Postgres storage tests, HTTP tests, and a local Chromium test prove the behavior. Firefox, WebKit, and team-deployment runs remain unrecorded.
+    depends_on: [CMT-012, PRJ-005]
+    evidence: []
+
   - id: ADM-001
     kind: behavior
     behavior: Artifact Server ships one canonical React application for Review and settings, plus the isolated Review frame; every former application route redirects to the equivalent canonical destination without serving or loading a legacy application bundle.
@@ -5037,12 +5065,12 @@ requirements:
 
   - id: SCP-003
     kind: exclusion
-    behavior: Artifact Server does not store notifications for people, workspace collaboration, or workspace membership. The mailbox of an agent (AGT-008) and the temporary presence of a page (RTM-020) are not such records.
+    behavior: Artifact Server does not store notifications for people, workspace collaboration, or workspace membership. The mailbox of an agent (AGT-008) and the temporary presence of a page (RTM-020) are not such records. The mentions of a member in comments (CMT-025) are the one exception for people, and the server sends nothing outside the application.
     owner: product-core
     source: {file: artifact-server-product-spec.html, anchor: scope}
     acceptance:
-      behavior: {id: SCP-003-B, description: "Inspect product records and APIs and observe artifact metadata, versions, storage, access, audit, comment threads on its own versions, agent mailboxes, page data, and pairing references only."}
-      failure: {id: SCP-003-F, description: "No Artifact Server endpoint or database table can create or become the authority for a person's notification, workspace collaboration, or workspace membership records."}
+      behavior: {id: SCP-003-B, description: "Inspect product records and APIs and observe artifact metadata, versions, storage, access, audit, comment threads on its own versions with their mentions, agent mailboxes, page data, and pairing references only."}
+      failure: {id: SCP-003-F, description: "No Artifact Server endpoint or database table can create or become the authority for a person's notification other than a mention in a comment, workspace collaboration, or workspace membership records."}
     deployments: *all
     status: specified
     depends_on: [PLN-003]

@@ -168,7 +168,10 @@ import {
   newProjectAccessStatements,
   projectAccessSchema,
 } from "./project-access-statements.js";
+import type {CommentMentionRepository} from "../core/comment-mention.js";
 import type {ProjectAccessRepository} from "../core/project-access.js";
+import {createCommentMentionRepository} from "./comment-mention-statements.js";
+import type {SqliteBatch} from "./sqlite-statement.js";
 import {
   accessSettingSql,
   enterableProject,
@@ -607,6 +610,7 @@ export class PostgresArtifactRepository implements
 {
   readonly #database: PostgresDatabase;
   readonly #installationId: string;
+  readonly commentMentions: CommentMentionRepository;
   readonly commentWatches: PostgresCommentWatchRepository;
   readonly pageQuestions: PostgresPageQuestionRepository;
   readonly projectAccess: ProjectAccessRepository;
@@ -622,12 +626,15 @@ export class PostgresArtifactRepository implements
       database,
       installationId,
     );
-    this.projectAccess = createProjectAccessRepository(
-      (statements) => database.run(Effect.gen(function*() {
-        const sql = yield* SqlClient;
-        return yield* sql.withTransaction(runStatements(statements));
-      })),
+    const batch: SqliteBatch = (statements) => database.run(Effect.gen(function*() {
+      const sql = yield* SqlClient;
+      return yield* sql.withTransaction(runStatements(statements));
+    }));
+    this.projectAccess = createProjectAccessRepository(batch, installationId);
+    this.commentMentions = createCommentMentionRepository(
+      batch,
       installationId,
+      "postgres",
     );
   }
 

@@ -601,6 +601,7 @@ export function dispatchHoldsCommentThread(
 
 /** What a dispatch carries to an agent. */
 export const agentDispatchKinds = {
+  commentMention: "comment_mention",
   comments: "comments",
   pageMessage: "page_message",
   pageQuestion: "page_question",
@@ -610,7 +611,7 @@ export const agentDispatchKinds = {
 export type AgentDispatchKind =
   (typeof agentDispatchKinds)[keyof typeof agentDispatchKinds];
 
-/** A text that a page proposed and a person sent. The names are from the send time. */
+/** A text about one version of an artifact. The names are from the send time. */
 interface PageText {
   readonly artifactId: string;
   readonly artifactName: string;
@@ -636,6 +637,23 @@ export interface PageQuestionContent extends PageText {
 /** What a page sends to an agent. */
 export type PageDispatchContent = PageMessageContent | PageQuestionContent;
 
+/** A comment that names an agent. The names and the text are from the claim time. */
+export interface CommentMentionContent extends PageText {
+  readonly kind: typeof agentDispatchKinds.commentMention;
+  /** The name of the agent in the comment, without the at sign. */
+  readonly label: string;
+  /** The file of the version that the thread is about, or null. */
+  readonly path: string | null;
+  /** The passage of the artifact that the thread is about, or null. */
+  readonly quote: string | null;
+  /** Null if the comment that opened the thread names the agent. */
+  readonly replyId: string | null;
+  readonly threadId: string;
+}
+
+/** What a dispatch carries when it has no bundle of comment threads. */
+export type DispatchContent = CommentMentionContent | PageDispatchContent;
+
 /** What a person sent to one registered agent. */
 export interface AgentDispatchRecord {
   readonly addressedAt: string | null;
@@ -646,7 +664,7 @@ export interface AgentDispatchRecord {
   readonly canceledAt: string | null;
   readonly claimedAt: string | null;
   /** Null for a bundle of comment threads. */
-  readonly content: PageDispatchContent | null;
+  readonly content: DispatchContent | null;
   readonly createdAt: string;
   readonly deliveredAt: string | null;
   readonly failedAt: string | null;

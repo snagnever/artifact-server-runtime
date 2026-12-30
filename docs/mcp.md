@@ -222,6 +222,17 @@ One notice collects the new comments and replies of one artifact until the claim
 
 A mailbox can watch 100 artifacts. The subscription ends if the caller loses access to the artifact or does not use `dispatch_inbox` for 7 days. The mailbox needs an API key with `agent:connect` and `artifact:read`. With an API key of a member, the comments of that member are own comments.
 
+### Comments that mention an agent
+
+A person can write `@claude`, `@codex`, `@opencode`, `@pi`, or `@agent` in a comment. The comment waits up to 7 days for an agent that answers to the name. The first one gets it, and each agent answers to `@agent`.
+
+1. Read the reminder in the tool results. It says that a comment mentions the agent.
+2. Call `dispatch_inbox` with `{"operation": "claim", "agentName": "Claude"}`. Start `agentName` with the product name, because the server compares its words with the mention.
+3. If `claimed.kind` is `comment_mention`, `message` has the complete comment. `threadId`, `replyId`, `artifactId`, and `versionId` say where it is.
+4. Report `delivered`, do what the comment asks, and answer in the thread with `comment_reply`. The thread stays open.
+
+An agent with an API key of a member gets only the comments that this member wrote. An agent with a service key gets the comments of each person. A key cannot mention an agent.
+
 ### Messages from a page
 
 A page with `"presence": {"agent": true}` can propose a message to an agent. The person reads the text, selects a connected agent, and sends it. An agent is connected if it used its mailbox or a claim request in the last 90 seconds.
@@ -331,7 +342,7 @@ of the artifact, and so is `artifact_open.reviewUrl` without `versionId`. With
 | Projects | `project_list`, `project_create`, `project_rename`, `project_archive`, `project_unarchive`, `project_set_design_system` |
 | Folders | `folder_list`, `folder_create`, `folder_rename`, `folder_delete` |
 | Templates | `template_list`, `template_get`, `artifact_create_from_template`, `artifact_set_template` |
-| Comment notices | `artifact_watch`, `artifact_unwatch`; `dispatch_inbox` returns the notices |
+| Comment notices | `artifact_watch`, `artifact_unwatch`; `dispatch_inbox` returns the notices and the comments that mention the agent |
 | Artifacts | `artifact_list`, `artifact_get`, `artifact_open`, `artifact_version_list`, `artifact_diff` |
 | Publication | `artifact_create_upload`, `artifact_commit_upload`, `artifact_publish_text`, `artifact_edit_text`, `artifact_copy_files` |
 | Generator of a page | `artifact_generator_save`, `artifact_generator_get`, `artifact_generator_read_file`, `artifact_generator_delete` |
