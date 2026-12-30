@@ -9,10 +9,10 @@ export function registerMembershipRoutes(
   app: Hono<HttpEnvironment>,
   {run}: PageCapabilityRouteContext,
 ): void {
-  app.get("/api/v1/account", async (context) => {
+  app.get("/api/v1/membership", async (context) => {
     context.header("Cache-Control", "private, no-store");
     return context.json({
-      account: await run(context, InstallationAccessService.use((access) =>
+      membership: await run(context, InstallationAccessService.use((access) =>
         access.describeSelf(context.get("principal"))
       )),
     });

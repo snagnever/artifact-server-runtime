@@ -160,15 +160,18 @@ test("ADM-006-F: a team member cannot inherit an administrator’s navigation or
     provider.claims.subject = "guest-session";
     await page.goto(members);
     await login.click();
-    await expect(page.getByRole("heading", {name: "Administrator permission required"})).toBeVisible();
+    // A member learns who manages the people, and gets none of the controls.
+    await expect(page.getByRole("list", {name: "Owners and admins"}).getByRole("listitem")).toHaveCount(1);
+    await expect(page.getByRole("button", {name: "Admit member"})).toHaveCount(0);
+    await expect(page.getByRole("table")).toHaveCount(0);
     await expect(back).toHaveAttribute("href", "/review");
     const nav = page.getByRole("navigation", {name: "Settings"});
-    await expect(nav.getByRole("link", {name: "People"})).toHaveCount(0);
+    await expect(nav.getByRole("link", {name: "People"})).toBeVisible();
     await expect(nav.getByRole("link", {name: "Shared links"})).toHaveCount(0);
     await expect(nav.getByRole("link", {name: "API keys"})).toBeVisible();
     await page.setViewportSize({width: 320, height: 640});
     const picker = nav.getByRole("combobox");
-    await expect(picker.locator("option")).toHaveText(["Choose a section", "Connect your AI", "Projects", "Help", "API keys", "WebMCP"]);
+    await expect(picker.locator("option")).toHaveText(["Overview", "Connect your AI", "People", "Projects", "Help", "API keys", "WebMCP"]);
     await page.goto(`${server.baseUrl}/review/settings/public-links`);
     await expect(page.getByRole("heading", {name: "Administrator permission required"})).toBeVisible();
     await logout.click();

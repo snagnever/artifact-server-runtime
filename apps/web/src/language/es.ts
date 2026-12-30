@@ -1429,8 +1429,8 @@ export const es: Translations = {
   "No public links left on this page. Check another page or reload the list.":
     "No quedan enlaces públicos en esta página. Consulta otra página o recarga la lista.",
   "Public links inventory": "Lista de enlaces públicos",
-  "Open {artifact} in {project}, version {number}":
-    "Abrir {artifact} en {project}, versión {number}",
+  "Review {artifact} in {project}, version {number}":
+    "Revisar {artifact} en {project}, versión {number}",
   "Review##open the page to examine it": "Revisar",
   "Saved {when}": "Guardado {when}",
   "Select all visible public links": "Seleccionar todos los enlaces públicos visibles",

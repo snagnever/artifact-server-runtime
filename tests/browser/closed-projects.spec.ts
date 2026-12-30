@@ -46,7 +46,7 @@ test("PRJ-009-B: a member creates a closed project, adds a person, and finds it 
     const project = await createProject(fixture, "Contract review", "Closed");
 
     // The settings of the new project have its people.
-    await expect(page.getByText("Admins and owners also enter.")).toBeVisible();
+    await expect(page.getByText("This project is closed. Only the people in this list, admins, and owners can enter. Other people do not see its name.")).toBeVisible();
     await expect(peopleOf(page).getByRole("listitem")).toHaveText([/^Ada\s*You · Created this project/u]);
     await page.getByLabel("Add a person").fill("ben@");
     await page.getByRole("button", {name: "Add Ben"}).click();

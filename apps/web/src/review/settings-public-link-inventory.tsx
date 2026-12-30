@@ -91,7 +91,7 @@ function LinkRow({item, checked, disabled, onChange, onConfirm}: InventoryAction
       <td>
         <div className="as-public-links__actions">
           <ButtonLink
-            aria-label={t("Open {artifact} in {project}, version {number}", {
+            aria-label={t("Review {artifact} in {project}, version {number}", {
               artifact: item.artifact.name,
               number: item.currentVersion.number,
               project: projectName(item.project),

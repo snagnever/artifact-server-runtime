@@ -1427,8 +1427,8 @@ export const pt = {
   "No public links left on this page. Check another page or reload the list.":
     "Não há mais links públicos nesta página. Veja outra página ou recarregue a lista.",
   "Public links inventory": "Lista de links públicos",
-  "Open {artifact} in {project}, version {number}":
-    "Abrir {artifact} em {project}, versão {number}",
+  "Review {artifact} in {project}, version {number}":
+    "Conferir {artifact} em {project}, versão {number}",
   "Review##open the page to examine it": "Conferir",
   "Saved {when}": "Salvo {when}",
   "Select all visible public links": "Selecionar todos os links públicos visíveis",

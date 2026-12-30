@@ -1918,9 +1918,9 @@ export const api = {
   ).then(({ dispatch }) => dispatch),
   /** The account of the person who reads. */
   ownAccount: () => request(
-    z.object({ account: ownAccountSchema }),
-    "/api/v1/account",
-  ).then(({ account }) => account),
+    z.object({ membership: ownAccountSchema }),
+    "/api/v1/membership",
+  ).then(({ membership }) => membership),
   /** The owners and admins, whom a member can ask. */
   administrators: () => request(
     z.object({ administrators: z.array(listedAdministratorSchema) }),

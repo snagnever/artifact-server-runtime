@@ -710,7 +710,7 @@ test.describe("Artifact Server frontend MVP", () => {
       await expect(fixture.page).toHaveURL(
         `${fixture.server.baseUrl}/review/settings`,
       );
-      await expect(fixture.page.getByRole("heading", {name: "Connect your AI"})).toBeVisible();
+      await expect(fixture.page.getByRole("heading", {level: 1, name: "Settings"})).toBeVisible();
       const backToReview = fixture.page.getByRole("link", {name: "Back to artifacts"});
       await expect(backToReview).toHaveAttribute("href", canonicalReviewUrl);
       await expect(fixture.page.getByRole("link", {name: "Artifact Lib"}))

@@ -43,7 +43,7 @@ export function AdministratorsScreen({invites}: {
               <div>
                 <strong><bdi>{displayName}</bdi></strong>
                 <span>{t(memberRoleLabels[role])}</span>
-                <a href={`mailto:${encodeURIComponent(email)}`}><bdi>{email}</bdi></a>
+                <a href={`mailto:${encodeURIComponent(email).replace("%40", "@")}`}><bdi>{email}</bdi></a>
               </div>
             </li>
           ))}
