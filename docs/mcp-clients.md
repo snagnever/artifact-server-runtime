@@ -29,6 +29,8 @@ With a real model on macOS, through the local bridge:
 | OpenCode 2 | 2.6.7 | Passed | Showed the document |
 | Claude Desktop, Code tab | 20.3155.1 | Passed | Showed the document |
 
+These tests used the configuration file of Claude Desktop. The installer came later. Its launcher passed on Linux with a client of the MCP SDK and in a Node.js process of Electron.
+
 Not tested: a remote server with Claude Desktop, browser sign-in, and Windows. The remote server of the test used HTTP on the same computer. The instructions for a remote server in Claude Desktop come from its public documentation.
 
 ## After an update of the server
@@ -123,32 +125,21 @@ Limits:
 
 ## Claude Desktop
 
-Local bridge:
+Local server, with the installer:
 
-1. Find the absolute paths of Node.js and of the command. The app does not read the settings of your terminal:
+1. In Artifact Lib, open **Settings → Connect your AI** on the computer of the server. Select **Claude Desktop** and download the installer, `artifact-lib.mcpb`.
+2. Open the file. Claude Desktop shows **Artifact Lib**. If nothing opens, go to **Settings → Desktop app** in Claude Desktop, select **Manage** next to **Extensions**, and drag the file to that page. Some versions have **Extensions** directly in **Settings**.
+3. Select **Install**, and confirm.
 
-   ```sh
-   command -v node
-   command -v artifactserver
-   ```
+The installer contains the paths of the program, of Node.js, and of your data directory. It contains no credential. It works only on the computer that made it. Download and install it again after you move the program or the data directory. An update in the same place needs no new installer. To remove the connection, remove **Artifact Lib** on the **Extensions** page.
 
-2. In Claude Desktop, open **Settings → Developer** and select **Edit Config**.
-3. Add the server with the two paths from step 1:
+If the server is already in the configuration file of Claude Desktop, remove that entry. If you do not, Claude has each tool two times.
 
-   ```json
-   {
-     "mcpServers": {
-       "artifact-server": {
-         "command": "/absolute/path/to/node",
-         "args": ["/absolute/path/to/artifactserver", "mcp"]
-       }
-     }
-   }
-   ```
+An organization can turn off extensions or permit only its own list. In that case, use the configuration file:
 
-4. Quit Claude Desktop completely, and start it again.
-
-On Windows, `artifactserver` is a command script. Use the path of `dist/cli/main.js` in the installed package as the first argument.
+1. In Artifact Lib, open **Settings → Connect your AI → Advanced** and copy the text under **Claude Desktop without the installer**. It has the paths of your computer.
+2. In Claude Desktop, open **Settings → Developer** and select **Edit Config**. Put the text in the file. If the file has other servers, add only the part of `artifact-server`.
+3. Quit Claude Desktop completely, and start it again.
 
 Remote server: open **Customize → Connectors**, select **Add custom connector**, and enter `https://artifacts.example.com/mcp`. In a Team or Enterprise organization, an owner adds the connector.
 
@@ -158,7 +149,7 @@ Limits from the documentation of Claude:
 - API keys need the **Request headers** field, which is a beta for some organizations. If you do not have it, the server needs browser sign-in.
 - The local bridge works only in Claude Desktop. It is not available on claude.ai or in the mobile app.
 
-Sources: [custom connectors](https://claude.com/docs/connectors/custom), [use of connectors](https://support.claude.com/en/articles/11175166-use-connectors-to-extend-claude-s-capabilities), and [local MCP servers](https://modelcontextprotocol.io/docs/develop/connect-local-servers).
+Sources: [custom connectors](https://claude.com/docs/connectors/custom), [use of connectors](https://support.claude.com/en/articles/11175166-use-connectors-to-extend-claude-s-capabilities), [local MCP servers](https://modelcontextprotocol.io/docs/develop/connect-local-servers), and [desktop extensions](https://claude.com/docs/connectors/custom/add-unlisted).
 
 ### The skill in the Code tab
 

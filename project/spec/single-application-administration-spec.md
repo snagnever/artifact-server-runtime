@@ -155,7 +155,7 @@ Review uses words that a person knows without a guide to Artifact Server:
 **Connect your AI** asks which app the person uses: Claude Desktop, Claude Code,
 Codex, OpenCode, Cursor, or VS Code. It shows only the steps of that app, and the
 last step is a message that tests the connection. On the computer of the server,
-the steps use the local commands. At each other address, the steps use the address
+the steps use the local commands, and Claude Desktop has an installer. At each other address, the steps use the address
 of the server and the sign-in of the app, and a note says when the app needs an API
 key.
 
@@ -168,6 +168,37 @@ original project; **Help** has the links to this project and to the original one
 connected AI, a link below the comments opens **Connect your AI**.
 
 [Decision 0050](decisions/0050-connect-your-ai-by-app.md) records the reasons.
+
+#### Installer for Claude Desktop
+
+A server that a person starts on their computer with `artifactserver start` makes a file
+for Claude Desktop, `artifact-lib.mcpb`. The person downloads it on **Connect your AI**,
+opens it, and selects **Install** in Claude Desktop. No step needs a terminal or a change
+of a configuration file.
+
+The file is an MCP bundle of version 0.3. It contains a manifest, the icon, a launcher,
+and the paths of the program, of Node.js, and of the data directory. It contains no
+credential. The launcher starts `artifactserver mcp` for that data directory. If Node.js
+is not at its path, the launcher looks for version 24 or later in the usual places. If the
+program is not at its path, the launcher stops with a message that names the path.
+
+`artifactserver start` writes the record of the local service, so that the bridge uses
+that server and does not start a second one for the same data. It writes no record when
+a different server for the same data already answers.
+
+The other servers have no installer. At a local address, such as the address of a
+container, **Connect your AI** then shows the steps for a remote server. When the answer
+of the server fails, the screen shows the error and **Try again** for Claude Desktop only.
+
+For a Claude Desktop where the company turned off the extensions, **Advanced** has the
+text for the configuration file, with the paths of this computer.
+
+| Method | Route | Access | Answer |
+| --- | --- | --- | --- |
+| `GET` | `/api/v1/local-connection` | Each signed-in person | The command that an app on this computer starts, or null |
+| `GET` | `/api/v1/local-connection/claude-desktop` | Each signed-in person | The installer, or `CAPABILITY_UNAVAILABLE` |
+
+[Decision 0076](decisions/0076-installer-for-claude-desktop.md) records the reasons.
 
 ### The account and the person without access
 

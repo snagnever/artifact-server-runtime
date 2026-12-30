@@ -7,6 +7,7 @@ import path from "node:path";
 
 import {z} from "zod";
 
+import type {CliInvocation} from "../../src/cli/current-cli-invocation.js";
 import type {Appearance} from "../../src/core/appearance.js";
 
 import {
@@ -115,6 +116,7 @@ export async function startTestServer(
     readonly hostname?: string;
     readonly interactiveIdentityProvider?: InteractiveIdentityProvider;
     readonly linkedFiles?: "off" | "on";
+    readonly localInvocation?: CliInvocation;
     readonly linkRoots?: readonly string[];
     readonly mcpOAuthResource?: McpOAuthResourceConfiguration;
     readonly observability?: boolean;
@@ -215,6 +217,9 @@ export async function startTestServer(
   }
   if (options.linkRoots !== undefined) {
     config = {...config, linkRoots: options.linkRoots};
+  }
+  if (options.localInvocation !== undefined) {
+    config = {...config, localInvocation: options.localInvocation};
   }
   if (options.mcpOAuthResource !== undefined) {
     config = {...config, mcpOAuthResource: options.mcpOAuthResource};

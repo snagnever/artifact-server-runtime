@@ -1,6 +1,9 @@
-import {type ReactNode, useState} from "react";
+import {DownloadIcon} from "lucide-react";
+import {type ReactNode, useCallback, useEffect, useState} from "react";
 
-import {PageHeader} from "@/components/product";
+import {api, claudeDesktopInstallerPath, type LocalCommand} from "@/api/client";
+import {Icon} from "@/components/icon";
+import {ErrorPanel, PageHeader} from "@/components/product";
 import {ButtonLink} from "@/components/ui/button";
 import {t} from "@/language/language";
 import {Text} from "@/language/text";
@@ -11,6 +14,8 @@ import {CopyField} from "./copy-field.tsx";
 /** The commands and labels of these steps come from `docs/mcp-clients.md`. */
 type Step = {
   readonly text: ReactNode;
+  /** The control of the step, below its text. */
+  readonly control?: ReactNode;
   readonly copy?: {readonly label: string; readonly value: string};
 };
 
@@ -49,38 +54,51 @@ function addressSteps(name: string): AiApp["remote"] {
   ];
 }
 
-const desktopConfiguration = `{
-  "mcpServers": {
-    "artifact-server": {
-      "command": "/absolute/path/to/node",
-      "args": ["/absolute/path/to/artifactserver", "mcp"]
-    }
-  }
-}`;
+/** Download the installer, open it, and accept it in Claude Desktop. */
+function installerSteps(): readonly Step[] {
+  return [
+    {
+      control: (
+        <ButtonLink className="as-connect__download" download href={claudeDesktopInstallerPath}>
+          <Icon icon={DownloadIcon} size={16} />
+          {t("Download the installer")}
+        </ButtonLink>
+      ),
+      text: t("Download the installer for Claude Desktop:"),
+    },
+    {
+      control: (
+        <p className="as-connect__hint">
+          <Text
+            message="If nothing opens, open {settings} in Claude Desktop, find {extensions}, and drag the file to that page."
+            values={{extensions: named(t("Extensions")), settings: named(t("Settings"))}}
+          />
+        </p>
+      ),
+      text: t("Open the file that you downloaded. Claude Desktop shows Artifact Lib."),
+    },
+    {
+      control: (
+        <p className="as-connect__hint">
+          {t("Claude can show a warning, because the installer comes from this computer and not from its own list.")}
+        </p>
+      ),
+      text: <Text message="Select {install}, and confirm." values={{install: named(t("Install"))}} />,
+    },
+  ];
+}
+
+/** The complete text for the configuration file of Claude Desktop, with the paths of this computer. */
+function desktopConfiguration(command: LocalCommand): string {
+  const {args, command: program} = command;
+  return JSON.stringify({mcpServers: {"artifact-server": {command: program, args}}}, null, 2);
+}
 
 /** The steps are made at each render, because the language can change. */
 const aiApps = (): readonly AiApp[] => [
   {
     id: "claude-desktop",
-    local: [
-      {
-        copy: {label: t("path command"), value: "which node artifactserver"},
-        text: t("Open a terminal on this computer, and run this command. It shows two paths:"),
-      },
-      {
-        text: (
-          <Text
-            message="In Claude Desktop, open {first}, then {second}, and select {third}."
-            values={{first: named("Settings"), second: named("Developer"), third: named("Edit Config")}}
-          />
-        ),
-      },
-      {
-        copy: {label: t("Claude Desktop configuration"), value: desktopConfiguration},
-        text: t("Put this text in the file, and replace the two paths with the paths from step 1. If the file has other servers, add only the part of artifact-server:"),
-      },
-      {text: t("Quit Claude Desktop completely, and open it again.")},
-    ],
+    local: installerSteps(),
     name: "Claude Desktop",
     remote: (address) => [
       {
@@ -176,14 +194,39 @@ function onThisComputer(hostname: string): boolean {
     || hostname === "[::1]" || hostname.startsWith("127.");
 }
 
+/**
+ * Read how an app on this computer starts the server. The command is undefined until
+ * the server answers, and null when the server has none.
+ */
+function useLocalCommand(local: boolean) {
+  const [command, setCommand] = useState<LocalCommand | null | undefined>(local ? undefined : null);
+  const [error, setError] = useState<Error | null>(null);
+  const load = useCallback(async (): Promise<void> => {
+    if (!local) return;
+    setError(null);
+    try {
+      setCommand((await api.localConnection()).command);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught : new Error(t("The steps could not be loaded.")));
+    }
+  }, [local]);
+  useEffect(() => { void load(); }, [load]);
+  return {command, error, retry: () => void load()};
+}
+
 /** Show the steps for one AI app, and keep the other commands in Advanced. */
 export function ConnectScreen({administrator}: {readonly administrator: boolean}) {
   const [selectedId, setSelectedId] = useState("claude-desktop");
   const address = `${window.location.origin}/mcp`;
   const local = onThisComputer(window.location.hostname);
+  const {command, error, retry} = useLocalCommand(local);
   const apps = aiApps();
   const selected = apps.find(({id}) => id === selectedId);
-  const steps = selected === undefined ? [] : local ? selected.local : selected.remote(address);
+  // A team server can also have a local address, for example in a container. It has no installer.
+  const forDesktop = selectedId === "claude-desktop";
+  const usesLocalSteps = local && (!forDesktop || command !== null);
+  const waiting = forDesktop && command === undefined;
+  const steps = selected === undefined ? [] : usesLocalSteps ? selected.local : selected.remote(address);
 
   return (
     <div className="as-connect">
@@ -208,20 +251,24 @@ export function ConnectScreen({administrator}: {readonly administrator: boolean}
         ))}
       </fieldset>
 
-      <ol aria-label={t("Steps")} className="as-connect__steps" key={selectedId}>
-        {steps.map(({copy, text}, index) => (
-          // The steps of one app never change their order.
-          // eslint-disable-next-line react/no-array-index-key
-          <li key={index}>
-            <span>{text}</span>
-            {copy === undefined ? null : <CopyField format="code" {...copy} />}
+      {forDesktop && error !== null ? <ErrorPanel error={error} onRetry={retry} /> : null}
+      {waiting ? null : (
+        <ol aria-label={t("Steps")} className="as-connect__steps" key={selectedId}>
+          {steps.map(({control, copy, text}, index) => (
+            // The steps of one app never change their order.
+            // eslint-disable-next-line react/no-array-index-key
+            <li key={index}>
+              <span>{text}</span>
+              {control}
+              {copy === undefined ? null : <CopyField format="code" {...copy} />}
+            </li>
+          ))}
+          <li>
+            <span>{t("Check the connection. Send this message to your AI:")}</span>
+            <CopyField format="code" label={t("test message")} value={t("List my artifacts in Artifact Server.")} />
           </li>
-        ))}
-        <li>
-          <span>{t("Check the connection. Send this message to your AI:")}</span>
-          <CopyField format="code" label={t("test message")} value={t("List my artifacts in Artifact Server.")} />
-        </li>
-      </ol>
+        </ol>
+      )}
       {local ? null : (
         <p className="as-connect__note">
           {t("If the app does not open a sign-in page, it needs an API key.")}{" "}
@@ -240,6 +287,28 @@ export function ConnectScreen({administrator}: {readonly administrator: boolean}
           >
             <CopyField format="code" label={t("MCP server address")} value={address} />
           </ConnectItem>
+          {command === null || command === undefined ? null : (
+            <ConnectItem
+              description={(
+                <Text
+                  message="For a Claude Desktop without {extensions}, for example when your company turned it off. Open {first}, then {second}, and select {third}. Put this text in the file, and then quit Claude Desktop and open it again. If the file has other servers, add only the part of artifact-server."
+                  values={{
+                    extensions: named(t("Extensions")),
+                    first: named(t("Settings")),
+                    second: named("Developer"),
+                    third: named("Edit Config"),
+                  }}
+                />
+              )}
+              title={t("Claude Desktop without the installer")}
+            >
+              <CopyField
+                format="code"
+                label={t("Claude Desktop configuration")}
+                value={desktopConfiguration(command)}
+              />
+            </ConnectItem>
+          )}
           <ConnectItem
             description={t("This command finds Codex, Claude Code, Cursor, or VS Code on the computer of the server, changes its configuration, and checks the connection.")}
             title={t("Find the app automatically")}

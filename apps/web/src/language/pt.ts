@@ -1159,28 +1159,36 @@ export const pt = {
   "Check the connection. Send this message to your AI:":
     "Verifique a conexão. Envie esta mensagem para a sua IA:",
   "Claude Desktop configuration": "configuração do Claude Desktop",
+  "Claude Desktop without the installer": "Claude Desktop sem o instalador",
+  "Claude can show a warning, because the installer comes from this computer and not from its own list.":
+    "O Claude pode mostrar um aviso, porque o instalador vem deste computador e não da lista dele.",
   "Close {name} and open it again.": "Feche {name} e abra de novo.",
+  "Download the installer": "Baixar o instalador",
+  "Download the installer for Claude Desktop:": "Baixe o instalador para o Claude Desktop:",
   "Enter this address:": "Digite este endereço:",
+  Extensions: "Extensões",
   "Find a problem": "Encontrar um problema",
   "Find the app automatically": "Encontrar o aplicativo automaticamente",
+  "For a Claude Desktop without {extensions}, for example when your company turned it off. Open {first}, then {second}, and select {third}. Put this text in the file, and then quit Claude Desktop and open it again. If the file has other servers, add only the part of artifact-server.":
+    "Para um Claude Desktop sem {extensions}, por exemplo quando sua empresa desativou essa opção. Abra {first}, depois {second}, e selecione {third}. Coloque este texto no arquivo, encerre o Claude Desktop e abra de novo. Se o arquivo tem outros servidores, adicione só a parte de artifact-server.",
+  "If nothing opens, open {settings} in Claude Desktop, find {extensions}, and drag the file to that page.":
+    "Se nada abrir, abra {settings} no Claude Desktop, procure {extensions} e arraste o arquivo para essa página.",
   "If the app does not open a sign-in page, it needs an API key.":
     "Se o aplicativo não abrir uma página para entrar, ele precisa de uma chave de API.",
   "In Claude Desktop, open {first}, then {second}, and select {third}.":
     "No Claude Desktop, abra {first}, depois {second}, e selecione {third}.",
   "In {name}, open the MCP settings and add a server with this address:":
     "Em {name}, abra as configurações de MCP e adicione um servidor com este endereço:",
+  Install: "Instalar",
   "Issue an API key": "Emitir uma chave de API",
   "List my artifacts in Artifact Server.": "Liste meus artefatos no Artifact Server.",
   "Manage API keys": "Gerenciar chaves de API",
   "Never paste a key into a chat.": "Nunca cole uma chave em uma conversa.",
-  "Open a terminal on this computer, and run this command. It shows two paths:":
-    "Abra um terminal neste computador e execute este comando. Ele mostra dois caminhos:",
   "Open a terminal on this computer, and run this command:":
     "Abra um terminal neste computador e execute este comando:",
-  "Put this text in the file, and replace the two paths with the paths from step 1. If the file has other servers, add only the part of artifact-server:":
-    "Coloque este texto no arquivo e troque os dois caminhos pelos caminhos do passo 1. Se o arquivo tem outros servidores, adicione só a parte de artifact-server:",
-  "Quit Claude Desktop completely, and open it again.":
-    "Encerre o Claude Desktop completamente e abra de novo.",
+  "Open the file that you downloaded. Claude Desktop shows Artifact Lib.":
+    "Abra o arquivo que você baixou. O Claude Desktop mostra o Artifact Lib.",
+  "Select {install}, and confirm.": "Selecione {install} e confirme.",
   "Server address": "Endereço do servidor",
   "Sign in when Claude asks. Claude can use only a server with a public HTTPS address.":
     "Entre quando o Claude pedir. O Claude só pode usar um servidor com um endereço HTTPS público.",
@@ -1192,6 +1200,7 @@ export const pt = {
     "O endereço para cada aplicativo que usa MCP por HTTP.",
   "The optional skill teaches an agent to use MCP for the data of the server and the command line for files on its computer.":
     "A skill opcional ensina o agente a usar o MCP para os dados do servidor e a linha de comando para os arquivos do computador dele.",
+  "The steps could not be loaded.": "Não foi possível carregar os passos.",
   "Then sign in:": "Depois, entre na conta:",
   "This command examines the server and the connection, and changes nothing. To remove a connection, run {command}.":
     "Este comando examina o servidor e a conexão, e não muda nada. Para remover uma conexão, execute {command}.",
@@ -1202,7 +1211,6 @@ export const pt = {
     "Sua IA pode então publicar páginas aqui, mudar essas páginas e ler seus comentários.",
   "connection check command": "comando de verificação da conexão",
   "connection command": "comando de conexão",
-  "path command": "comando dos caminhos",
   "server address": "endereço do servidor",
   "sign-in command": "comando para entrar",
   "skill installation command": "comando de instalação da skill",

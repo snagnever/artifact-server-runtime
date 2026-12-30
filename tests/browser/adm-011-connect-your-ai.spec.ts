@@ -33,7 +33,7 @@ test("ADM-011-B: Settings opens the steps for one AI app, and Help has the short
       await expect(steps.getByText(text, {exact: true})).toBeVisible();
     };
     await expect(page.getByRole("radio", {name: "Claude Desktop"})).toBeChecked();
-    await expect(steps).toContainText("Edit Config");
+    await expect(steps).toContainText("Download the installer");
     await command("Claude Code", "artifactserver connect claude");
     await command("Codex", "artifactserver connect codex");
     await command("OpenCode", "opencode mcp add artifact-server -- artifactserver mcp");

@@ -1,6 +1,7 @@
 import {expect, type Browser, type BrowserContext, type Locator, type Page} from "@playwright/test";
 import {z} from "zod";
 
+import type {CliInvocation} from "../../src/cli/current-cli-invocation.js";
 import {defaultDocumentLimits, type DocumentLimits} from "../../src/core/artifact-data.js";
 import type {Clock} from "../../src/core/ports.js";
 import {SystemClock} from "../../src/core/system.js";
@@ -16,6 +17,12 @@ import {
 
 const memberEnvelopeSchema = z.object({member: z.object({id: z.string()})});
 
+/** A program that no test starts. */
+export const testInvocation: CliInvocation = {
+  command: "/opt/artifact-server/node",
+  prefixArguments: ["/opt/artifact-server/main.js"],
+};
+
 /** One browser test's own installation, server, and signed-in page. */
 export interface BrowserFixture {
   readonly context: BrowserContext;
@@ -26,8 +33,10 @@ export interface BrowserFixture {
 
 export async function startBrowserFixture(
   browser: Browser,
-  {clock = new SystemClock(), documentLimits = defaultDocumentLimits, ...options}: {
+  {clock = new SystemClock(), documentLimits = defaultDocumentLimits, installer = true, ...options}: {
     readonly clock?: Clock;
+    /** False is a server that no person starts for their own computer. */
+    readonly installer?: boolean;
     readonly documentLimits?: DocumentLimits;
     readonly colorScheme?: "dark" | "light";
     readonly hasTouch?: boolean;
@@ -36,7 +45,10 @@ export async function startBrowserFixture(
   } = {},
 ): Promise<BrowserFixture> {
   const installation = await createTestInstallation();
-  const server = await startTestServer(installation, {clock, documentLimits});
+  const server = await startTestServer(
+    installation,
+    installer ? {clock, documentLimits, localInvocation: testInvocation} : {clock, documentLimits},
+  );
   // Review follows the device until a person chooses a theme.
   const context = await browser.newContext({colorScheme: "dark", ...options});
   const page = await context.newPage();
