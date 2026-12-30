@@ -11,7 +11,7 @@ import type {Clock} from "../core/ports.js";
 
 /** Concrete adapters behind the generators of pages. */
 export interface GeneratorAdapters
-  extends Pick<GeneratorDependencies, "blobs" | "uploads">
+  extends Pick<GeneratorDependencies, "blobs" | "space" | "uploads">
 {
   readonly clock: Clock;
   readonly generators: GeneratorRepository;
@@ -20,10 +20,11 @@ export interface GeneratorAdapters
 
 /** Build the generator service over the selected storage adapters. */
 export function createGeneratorLayer(
-  {blobs, clock, generators, staging, uploads}: GeneratorAdapters,
+  {blobs, clock, generators, space, staging, uploads}: GeneratorAdapters,
 ): ReturnType<typeof GeneratorService.layer> {
   return GeneratorService.layer({
     blobs,
+    space,
     clock: {now: Effect.sync(() => DateTime.makeUnsafe(clock.now()))},
     staging: {
       readBytes: Effect.fnUntraced(function*(upload, {entry, storageToken}) {

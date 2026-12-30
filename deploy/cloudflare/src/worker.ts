@@ -28,6 +28,8 @@ import {
 import {cloudflareDocumentLimits, type DocumentLimits} from
   "../../../src/core/artifact-data.js";
 import {readDocumentLimits} from "../../../src/core/document-limits.js";
+import {readStorageQuota, type StorageQuota} from
+  "../../../src/core/service-limits.js";
 import {createD1ArtifactLibraryRepository} from
   "./d1-artifact-library-repository.js";
 import {createD1ArtifactDataRepository} from "./d1-artifact-data-repository.js";
@@ -82,6 +84,8 @@ export interface WorkerEnvironment {
   readonly ARTIFACT_SERVER_FILE_COUNT_LIMIT?: string | number;
   readonly ARTIFACT_SERVER_FILE_SIZE_LIMIT_BYTES?: string | number;
   readonly ARTIFACT_SERVER_FILE_TOTAL_LIMIT_BYTES?: string | number;
+  readonly ARTIFACT_SERVER_STORAGE_QUOTA_BYTES?: string | number;
+  readonly ARTIFACT_SERVER_STORAGE_QUOTA_FILES?: string | number;
   readonly ARTIFACT_SERVER_INSTALLATION_ID: string;
   readonly ARTIFACT_SERVER_OIDC_AUTO_ADMIT?: string;
   readonly ARTIFACT_SERVER_OIDC_ALLOWED_EMAIL_DOMAINS?: string;
@@ -214,6 +218,7 @@ async function createCloudflareRuntime(
     clock: new SystemClock(),
     dispatches: repository,
     documentLimits: documentLimits(environment),
+    storageQuota: storageQuota(environment),
     documents: createD1ArtifactDataRepository(
       environment.ARTIFACT_SERVER_D1_DATABASE,
     ),
@@ -607,6 +612,19 @@ function documentLimits(environment: WorkerEnvironment): DocumentLimits {
   const limits = readDocumentLimits(environment, cloudflareDocumentLimits);
   if (Result.isFailure(limits)) throw new Error(limits.failure.message);
   return limits.success;
+}
+
+function storageQuota(environment: WorkerEnvironment): StorageQuota | null {
+  const {
+    ARTIFACT_SERVER_STORAGE_QUOTA_BYTES: bytes = "",
+    ARTIFACT_SERVER_STORAGE_QUOTA_FILES: files = "",
+  } = environment;
+  const quota = readStorageQuota({
+    ARTIFACT_SERVER_STORAGE_QUOTA_BYTES: String(bytes),
+    ARTIFACT_SERVER_STORAGE_QUOTA_FILES: String(files),
+  }, null);
+  if (Result.isFailure(quota)) throw new Error(quota.failure.message);
+  return quota.success;
 }
 
 const decodeConfiguredSessionLifetimeHours = Schema.decodeUnknownOption(

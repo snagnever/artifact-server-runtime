@@ -205,6 +205,47 @@ describe.sequential("S3-compatible object storage", () => {
     ).rejects.toThrow(/matching the RegExp/u);
   }, integrationTestTimeoutMs);
 
+  test("a removal deletes one file or all files of one installation", async () => {
+    const removed = createStorage(client, "installation-removal");
+    const other = createStorage(client, "installation-removal-other");
+    const contents = ["first removed file", "second removed file"].map((text) => {
+      const bytes = new TextEncoder().encode(text);
+      return {bytes, fingerprint: digest(bytes)};
+    });
+    const uploadId = `upl_${randomUUID()}`;
+    const storageToken = stagedFileToken();
+    await Promise.all(contents.flatMap(({bytes, fingerprint}) =>
+      [removed, other].map(({blobs}) => blobs.put({
+        body: chunkedBody(bytes, 8),
+        sha256: fingerprint,
+        size: bytes.byteLength,
+      }))
+    ));
+    const [first, second] = contents;
+    if (first === undefined || second === undefined) throw new Error("Two files are necessary.");
+    await removed.staging.put({
+      body: chunkedBody(first.bytes, 8),
+      sha256: first.fingerprint,
+      size: first.bytes.byteLength,
+      storageToken,
+      uploadId,
+    });
+    const missing = {$metadata: {httpStatusCode: 404}};
+
+    await removed.blobs.remove(first.fingerprint);
+    await removed.blobs.remove(first.fingerprint);
+    await expect(removed.blobs.inspect(first.fingerprint)).rejects.toMatchObject(missing);
+    await expect(readBlob(removed.blobs, second.fingerprint)).resolves.toEqual(second.bytes);
+
+    await removed.removeAll();
+    await removed.removeAll();
+    await expect(removed.blobs.inspect(second.fingerprint)).rejects.toMatchObject(missing);
+    await expect(removed.staging.open(uploadId, storageToken)).rejects.toMatchObject(missing);
+    await expect(Promise.all(contents.map(({fingerprint}) =>
+      readBlob(other.blobs, fingerprint)
+    ))).resolves.toEqual(contents.map(({bytes}) => bytes));
+  }, integrationTestTimeoutMs);
+
   test("provider metadata corruption fails closed", async () => {
     const installationId = "installation-metadata-corruption";
     const storage = createStorage(client, installationId);

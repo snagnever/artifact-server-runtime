@@ -14,11 +14,16 @@ import path from "node:path";
 import {DatabaseSync} from "node:sqlite";
 
 import {afterEach, describe, expect, test} from "vitest";
-import {Effect} from "effect";
+import {Effect, Result} from "effect";
 import {z} from "zod";
 
 import {defaultDocumentLimits, type DocumentLimits} from
   "../../src/core/artifact-data.js";
+import {
+  defaultRequestLimits,
+  defaultStorageQuota,
+  readServiceLimits,
+} from "../../src/core/service-limits.js";
 import {
   parseCompactRuntimeConfiguration,
   parseExternalStorageRuntimeConfiguration,
@@ -618,6 +623,11 @@ describe("Artifact Server lifecycle CLI", () => {
         ["ARTIFACT_SERVER_DOCUMENT_INSTALLATION_LIMIT_BYTES", "0"],
         ["ARTIFACT_SERVER_DOCUMENT_WRITES_PER_MINUTE", "49"],
         ["ARTIFACT_SERVER_DOCUMENT_WRITES_PER_MINUTE", "1000001"],
+        ["ARTIFACT_SERVER_REQUEST_LIMITS", "yes"],
+        ["ARTIFACT_SERVER_PROXY_COUNT", "11"],
+        ["ARTIFACT_SERVER_STORAGE_QUOTA_BYTES", "10GB"],
+        ["ARTIFACT_SERVER_STORAGE_QUOTA_FILES", "none"],
+        ["ARTIFACT_SERVER_PERSON_REQUESTS_PER_MINUTE", "0"],
       ] as const;
       await Promise.all(refusedValues.map(async ([field, value]) => {
         const refused = {
@@ -626,6 +636,35 @@ describe("Artifact Server lifecycle CLI", () => {
         };
         expect(await parseBoth({[field]: value})).toMatchObject([refused, refused]);
       }));
+
+      const bothServiceLimits = async (values: Readonly<Record<string, string>>) =>
+        (await parseBoth(values)).map((result) =>
+          result.status === "fulfilled" ? result.value.limits : null
+        );
+      const unlimited = {proxyCount: 1, requestLimits: null, storageQuota: null};
+      expect(await bothServiceLimits({ARTIFACT_SERVER_STORAGE_QUOTA_BYTES: ""}))
+        .toEqual([unlimited, unlimited]);
+      const limited = {
+        proxyCount: 2,
+        requestLimits: {...defaultRequestLimits, visitor: 50},
+        storageQuota: {...defaultStorageQuota, bytes: 1_000},
+      };
+      expect(await bothServiceLimits({
+        ARTIFACT_SERVER_PROXY_COUNT: "2",
+        ARTIFACT_SERVER_REQUEST_LIMITS: "on",
+        ARTIFACT_SERVER_STORAGE_QUOTA_BYTES: "1000",
+        ARTIFACT_SERVER_VISITOR_REQUESTS_PER_MINUTE: "50",
+      })).toEqual([limited, limited]);
+      const workspaces = {workspaces: true};
+      expect(readServiceLimits({}, workspaces)).toEqual(Result.succeed({
+        proxyCount: 1,
+        requestLimits: defaultRequestLimits,
+        storageQuota: defaultStorageQuota,
+      }));
+      expect(readServiceLimits({
+        ARTIFACT_SERVER_REQUEST_LIMITS: "off",
+        ARTIFACT_SERVER_STORAGE_QUOTA_BYTES: "none",
+      }, workspaces)).toEqual(Result.succeed(unlimited));
 
       const refusedStart = await runCli([
         "start",

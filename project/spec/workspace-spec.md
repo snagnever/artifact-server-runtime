@@ -224,6 +224,16 @@ This part is only for the hosted service, on Postgres. Without its configuration
 
 [Decision 0071](./decisions/0071-deletion-of-data.md) has the reasons and the limits.
 
+### Quotas and limits
+
+- A workspace has a quota for the size and the number of its stored files. An upload plan reserves its space before the first byte. The server refuses a plan above the quota.
+- The service limits the requests of one minute: of one person, of one network address without a login, of one address that starts logins or sends wrong keys, and of one workspace.
+- A refused request gets HTTP 429 with the time to wait, before it uses the database of the workspace.
+- One workspace uses at most half of the database connections of a process, so slow requests of one workspace leave connections for the others.
+- The operator sets one value of each limit for all workspaces.
+
+[Decision 0072](./decisions/0072-quotas-and-request-limits.md) has the reasons and the limits.
+
 ## Order of the pull requests
 
 | Plan PR | Content | Requirements |
@@ -238,6 +248,7 @@ This part is only for the hosted service, on Postgres. Without its configuration
 | 50 | Invitations | `WSP-007` |
 | 51 | Control of public links | `AUTH-046`, `AUTH-047`, `WSP-009` |
 | 52 | Deletion of data | `OPS-013`, `WSP-010`, `WSP-011` |
+| 53 | Quotas and limits | `OPS-014`, `OPS-015`, `WSP-012` |
 
 ## Conformance
 

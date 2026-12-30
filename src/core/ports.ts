@@ -3,6 +3,7 @@ import type {ArtifactPicture} from "./drawn-icon.js";
 import type {PrincipalKind} from "./identity.js";
 import type {PageQuestionRepository} from "./page-questions.js";
 import type {DeletedDataRepository} from "./deleted-data.js";
+import type {StorageUsageRepository} from "./service-limits.js";
 import type {PublicLinkBlockRepository} from "./public-link-block.js";
 import type {ProjectAccessRepository} from "./project-access.js";
 import type {PageEvent, PresenceEntry, StoredPageEvent} from "./page-presence.js";
@@ -784,6 +785,7 @@ export interface ProjectRepository {
 
 export interface ArtifactRepository {
   readonly deletedData: DeletedDataRepository;
+  readonly storageUsage: StorageUsageRepository;
   readonly publicLinkBlocks: PublicLinkBlockRepository;
   assertPublicationSourceReady(
     source: PublicationSource,

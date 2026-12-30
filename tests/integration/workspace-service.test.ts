@@ -1,4 +1,4 @@
-import {createHash, randomUUID} from "node:crypto";
+import {createHash, randomInt, randomUUID} from "node:crypto";
 
 import {CreateBucketCommand, ListObjectsV2Command, S3Client} from "@aws-sdk/client-s3";
 import {
@@ -14,6 +14,8 @@ import type {Appearance} from "../../src/core/appearance.js";
 import {browserLoginKinds, privateTeamBrowserAccess} from
   "../../src/core/browser-access.js";
 import {defaultDocumentLimits} from "../../src/core/artifact-data.js";
+import {defaultRequestLimits, type ServiceLimits} from
+  "../../src/core/service-limits.js";
 import {type Workspace, workspaceOrigin, workspaceStatuses} from
   "../../src/core/workspace.js";
 import {serveHttp} from "../../src/external-storage/serve-http.js";
@@ -1600,6 +1602,102 @@ describe.sequential("the workspace service", () => {
     expect(again.text).toContain("You do not belong to a workspace yet.");
   });
 
+  test("WSP-012-B: a workspace that uses all its requests or its storage does not change the other one", async () => {
+    const {catalog, port} = await startService({
+      limits: {
+        proxyCount: 1,
+        requestLimits: {...defaultRequestLimits, workspace: 60},
+        storageQuota: {bytes: page("Report 1").length, files: 10},
+      },
+    });
+    const [first, second] = await openTwo(catalog, port);
+    await publish(port, first, "Report 1", "public_link");
+    expect(await planStatus(port, first, "Report 2")).toBe(409);
+    expect(await planStatus(port, second, "Report 2")).toBe(201);
+
+    const read = ({apiKey, origin}: OpenWorkspace) =>
+      send(port, `${origin}/api/v1/artifacts`, {
+        headers: {Authorization: `Bearer ${apiKey}`},
+      });
+    const answers = await Promise.all(Array.from({length: 70}, () => read(first)));
+    const refused = answers.filter(({status}) => status === 429);
+    expect(refused.length).toBeGreaterThan(5);
+    expect(failureSchema.parse(await refused[0]?.json()).error.code)
+      .toBe("REQUEST_RATE_LIMITED");
+    expect(Number(refused[0]?.headers.get("Retry-After"))).toBeGreaterThan(0);
+    // A visitor of the busy workspace waits also, on each of its hosts.
+    expect((await send(port, `${first.origin}/review`)).status).toBe(429);
+    expect((await read(second)).status).toBe(200);
+  });
+
+  test("WSP-012-F: many slow requests of one workspace leave database connections for the other one", async () => {
+    const {catalog, port} = await startService({postgresMaxConnections: 4});
+    const [first, second] = await openTwo(catalog, port);
+    // The rows of the first workspace stay locked for some seconds.
+    const locked = storage.execute(`DO $$ BEGIN
+      PERFORM 1 FROM projects
+      WHERE installation_id = '${first.workspace.installationId}' FOR UPDATE;
+      PERFORM pg_sleep(4);
+    END $$`);
+    await vi.waitFor(async () => {
+      expect(await storage.rows(
+        "SELECT 1 AS found FROM pg_stat_activity WHERE wait_event = 'PgSleep'",
+      )).toHaveLength(1);
+    }, {interval: 50, timeout: 3_000});
+    let ended = 0;
+    const waiting = Array.from({length: 20}, async (_, index) => {
+      const status = await planStatus(port, first, `Slow ${index}`);
+      ended += 1;
+      return status;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await publish(port, second, "Quick", "public_link");
+    expect(ended).toBe(0);
+    await locked;
+    expect(new Set(await Promise.all(waiting))).toEqual(new Set([201]));
+  });
+
+  test("a visitor behind the proxy has a limit for sign-ins and wrong keys, and a signed-in person does not wait", async () => {
+    const {catalog, port} = await startService({
+      limits: {
+        proxyCount: 1,
+        requestLimits: {...defaultRequestLimits, signIn: 10},
+        storageQuota: null,
+      },
+    });
+    const [open] = await openTwo(catalog, port);
+    const from = (address: string, path: string, headers = {}) =>
+      send(port, `${open.origin}${path}`, {
+        // The visitor writes the first entry, and the proxy adds the last one.
+        headers: {...headers, "X-Forwarded-For": `203.0.113.${randomInt(250)}, ${address}`},
+      });
+    const signIns = await inParallel(
+      Array.from({length: 12}, () => "198.51.100.7"),
+      (address) => from(address, "/auth/login"),
+    );
+    expect(signIns.filter(({status}) => status === 302)).toHaveLength(10);
+    expect(signIns.filter(({status}) => status === 429)).toHaveLength(2);
+    expect((await from("198.51.100.8", "/auth/login")).status).toBe(302);
+    // The account host counts the same address.
+    expect((await send(port, `${accountOrigin}/auth/login`, {
+      headers: {"X-Forwarded-For": "198.51.100.7"},
+    })).status).toBe(429);
+
+    const withKey = (key: string) =>
+      from("198.51.100.9", "/api/v1/artifacts", {Authorization: `Bearer ${key}`});
+    const wrongKeys = Array.from({length: 20}, () =>
+      `as_key_key_${randomUUID().replaceAll("-", "")}_${"b".repeat(43)}`);
+    const statuses = (await Promise.all(wrongKeys.map(withKey))).map(({status}) => status);
+    expect(statuses.filter((status) => status === 401)).toHaveLength(10);
+    expect(statuses.filter((status) => status === 429)).toHaveLength(10);
+    // The server knows this key, so the wrong keys of its network stop nothing.
+    expect((await withKey(open.apiKey)).status).toBe(429);
+    expect((await from("198.51.100.10", "/api/v1/artifacts", {
+      Authorization: `Bearer ${open.apiKey}`,
+    })).status).toBe(200);
+    expect((await withKey(open.apiKey)).status).toBe(200);
+  });
+
   test("WSP-011-F: the only owner of a workspace cannot delete the account, and two owners cannot leave it together", async () => {
     const {catalog, port} = await startService({signUp: true});
     const quentin = signInAs("quentin");
@@ -1707,6 +1805,7 @@ describe.sequential("the workspace service", () => {
     readonly authenticationFor?: (origin: string) => Promise<never> | null;
     readonly catalogCacheMilliseconds?: number;
     readonly defaultAppearance?: Appearance;
+    readonly limits?: ServiceLimits;
     readonly objectStorage?: ObjectStorageProviderFactory;
     readonly postgresMaxConnections?: number;
     readonly signUp?: boolean;
@@ -1736,7 +1835,11 @@ describe.sequential("the workspace service", () => {
       ...settings,
     };
     const service = await createWorkspaceService(config);
-    const server = await serveHttp({hostname: "127.0.0.1", port: 0}, {
+    const server = await serveHttp({
+      hostname: "127.0.0.1",
+      port: 0,
+      proxyCount: options.limits?.proxyCount ?? 0,
+    }, {
       close: () => service.close(),
       fetch: service.fetch,
       lifecycle,
@@ -2183,6 +2286,20 @@ function uploadPlan(title: string) {
       size: bytes.byteLength,
     }],
   };
+}
+
+/** Plan an upload that stores nothing yet, and read only its status. */
+async function planStatus(
+  port: number,
+  {apiKey, origin}: OpenWorkspace,
+  title: string,
+): Promise<number> {
+  const {status} = await send(port, `${origin}/api/v1/uploads`, {
+    body: JSON.stringify(uploadPlan(title)),
+    headers: {Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json"},
+    method: "POST",
+  });
+  return status;
 }
 
 async function stageUpload(port: number, open: OpenWorkspace, title: string) {

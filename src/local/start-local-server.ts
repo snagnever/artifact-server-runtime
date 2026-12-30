@@ -9,6 +9,9 @@ import {createGracefulHttpShutdown} from
   "../lifecycle/graceful-http-shutdown.js";
 import {withNodeResponseCompression} from
   "../http/node-response-compression.js";
+import type {ServiceLimits} from "../core/service-limits.js";
+import {withClientAddress} from "../http/client-address.js";
+import {createRequestGate, withRequestLimits} from "../http/request-gate.js";
 import {createRuntimeLifecycle} from "../lifecycle/runtime-readiness.js";
 import {browserAccessModes} from "../core/browser-access.js";
 
@@ -18,7 +21,10 @@ const serverAddressSchema = z.object({
   port: z.number().int().positive(),
 });
 
-export interface LocalServerConfig extends LocalRuntimeConfig {
+export interface LocalServerConfig
+  extends Omit<LocalRuntimeConfig, "credentialAccepted" | "storageQuota"> {
+  /** Limits for the requests and the stored files; absent is no limit. */
+  readonly limits?: ServiceLimits;
   readonly hostname?: string;
   readonly port: number;
   readonly readinessWithdrawalMilliseconds?: number;
@@ -60,13 +66,20 @@ export async function startLocalServer(
   ) {
     throw new Error("A local-owner server must bind to an exact loopback address.");
   }
+  const {limits} = config;
+  const gate = createRequestGate(limits?.requestLimits ?? null);
   const runtime = await createLocalRuntime({
     ...config,
+    credentialAccepted: gate?.accept,
+    storageQuota: limits?.storageQuota ?? null,
     observability: config.observability ?? true,
     runtimeLifecycle: lifecycle,
   });
   const server = createServer(
-    getRequestListener(withNodeResponseCompression(runtime.app.fetch), {
+    getRequestListener(withNodeResponseCompression(withClientAddress(
+      withRequestLimits(gate, "installation", (request) => runtime.app.fetch(request)),
+      limits?.proxyCount ?? 0,
+    )), {
       hostname,
     }),
   );

@@ -15,6 +15,7 @@ import {
   type FileDisposition,
   type ManifestEntry,
 } from "../core/model.js";
+import {maximumPublishedFileBytes} from "../core/service-limits.js";
 
 export interface DeclaredManifestFile {
   readonly mediaType: string;
@@ -138,6 +139,11 @@ function createManifestEntry(file: DeclaredManifestFile): ManifestEntry {
     throw new InvalidManifestFile({
       message:
         "Each manifest file requires a media type, safe byte length, and SHA-256 fingerprint.",
+    });
+  }
+  if (file.size > maximumPublishedFileBytes) {
+    throw new InvalidManifestFile({
+      message: "One published file can have at most 5 GiB.",
     });
   }
   return {

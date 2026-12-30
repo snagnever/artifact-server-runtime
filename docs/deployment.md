@@ -77,6 +77,39 @@ Write each value as an integer without separators. The writes per minute are at 
 
 The Compose package passes these variables to the server. The Helm chart and the cloud deployment programs do not set them yet. See [Operate page data](./page-data-operations.md) for access, backup, and deletion.
 
+## Limit stored files and requests
+
+These limits are on in the [workspace service](./workspace-service.md), where each customer has the same ones. Another installation has no such limit until you set the variables. Turn the limits on before you open an installation to the public web.
+
+| Variable | Workspace service | Limit |
+| --- | --- | --- |
+| `ARTIFACT_SERVER_STORAGE_QUOTA_BYTES` | 10,737,418,240 | The size of all stored files of a workspace: published files, uploaded files of pages, private generators, and open uploads. `none` removes both storage limits. |
+| `ARTIFACT_SERVER_STORAGE_QUOTA_FILES` | 500,000 | The files that all versions of a workspace name. A file in two versions counts two times. |
+| `ARTIFACT_SERVER_REQUEST_LIMITS` | `on` | `on` or `off`, for the limits below. |
+| `ARTIFACT_SERVER_PERSON_REQUESTS_PER_MINUTE` | 1,200 | The requests of one person or service key, with all their sessions and keys. |
+| `ARTIFACT_SERVER_VISITOR_REQUESTS_PER_MINUTE` | 3,000 | The requests of one network address without a valid login. |
+| `ARTIFACT_SERVER_SIGN_INS_PER_MINUTE` | 120 | The logins that one network address starts, and also its refused API keys. |
+| `ARTIFACT_SERVER_WORKSPACE_REQUESTS_PER_MINUTE` | 12,000 | All requests to one workspace. |
+| `ARTIFACT_SERVER_PROXY_COUNT` | 1 | The number of proxies that add an address to `X-Forwarded-For`, from 0 to 10. |
+
+Storage:
+
+- The store keeps one copy of equal files, so they count one time in the size.
+- The server refuses an upload plan above the quota with HTTP 409 and the code `DATA_QUOTA_EXCEEDED`. A plan reserves its space for a maximum of one hour. The plans of one hour together also stay below the size.
+- A deleted artifact gives its space back when the server [removes its data](#set-the-time-to-keep-deleted-data).
+- A full storage still accepts reads, deletions, comments, and changes without new files.
+- One published file can have at most 5 GiB, with or without a quota.
+
+Requests:
+
+- The server refuses a request above a limit with HTTP 429, a `Retry-After` header, and the code `REQUEST_RATE_LIMITED`. A person sees a page with the time to wait.
+- Each number is also the largest group of requests that can arrive together. After that, the requests come back in equal parts of the minute.
+- Each process counts its own requests. With three processes, the real limit can be three times the number.
+- Set the correct number of proxies. If it is too small, all visitors have the address of a proxy and share one limit. If it is too large, a visitor can invent an address. For example, a content delivery network in front of a load balancer is 2.
+- The limits do not replace the protection of the network against an attack from many addresses.
+
+The Compose package passes these variables to the server. The Helm chart does not set them yet. Cloudflare Workers use the two storage variables only: limit the requests there with the [rate limiting rules](https://developers.cloudflare.com/waf/rate-limiting-rules/) of Cloudflare.
+
 ## Set the time to keep deleted data
 
 The server removes a deleted artifact from the database and the storage 30 days after its deletion. The background cleanup does this work. It removes an uploaded file that a person deleted at its next pass.

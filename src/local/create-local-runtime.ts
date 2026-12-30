@@ -1,3 +1,5 @@
+import type {CredentialAccepted} from "../application/authentication.js";
+import type {StorageQuota} from "../core/service-limits.js";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 
@@ -110,6 +112,10 @@ export interface LocalRuntimeConfig {
   readonly dataDirectory: string;
   /** Server-only credential shared with a co-launched development proxy. */
   readonly developmentProxyCredential?: string;
+  /** Learns the person of each accepted credential, for the request limits. */
+  readonly credentialAccepted?: CredentialAccepted | undefined;
+  /** What the stored files can use; absent is no quota. */
+  readonly storageQuota?: StorageQuota | null;
   /** Limits for the documents of each artifact; absent keeps the defaults. */
   readonly documentLimits?: DocumentLimits;
   readonly externalApiBearerVerifier?: BearerCredentialVerifier;
@@ -271,6 +277,8 @@ export async function createLocalRuntime(
     clock: runtimeClock,
     dispatches: repository,
     documentLimits: config.documentLimits ?? defaultDocumentLimits,
+    credentialAccepted: config.credentialAccepted,
+    storageQuota: config.storageQuota ?? null,
     documents,
     library: library.repository,
     files,
