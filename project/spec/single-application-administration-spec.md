@@ -212,7 +212,7 @@ A key gets `403` from both.
 - The pages that the server makes, such as the sign-in of the account host and an
   invitation, have the logo of Artifact Lib.
 
-[Decision 0072](decisions/0072-account-people-and-first-page-of-settings.md) records the
+[Decision 0075](decisions/0075-account-people-and-first-page-of-settings.md) records the
 reasons.
 
 ### Open source licenses
