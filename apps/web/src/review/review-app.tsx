@@ -72,6 +72,7 @@ import {
 import {CompareVersions, useVersionComparison} from "./review-comparison.tsx";
 import {ReviewPreview} from "./review-preview.tsx";
 import {ReviewProjectPicker} from "./review-project-picker.tsx";
+import {ReviewWorkspaceMenu, useWorkspaceChoices} from "./review-workspace-menu.tsx";
 import {PageTypedFields} from "./page-typed-fields.ts";
 import {
   isSettingsPath,
@@ -496,6 +497,7 @@ function ArtifactReview({
     context: reviewModeContext,
     initialized: initialLocation.mode !== null,
   });
+  const workspaceChoices = useWorkspaceChoices(session.capabilities.workspaces);
   const changeHtmlAnnotateMode = useCallback((
     active: boolean | ((current: boolean) => boolean),
   ): void => {
@@ -1717,8 +1719,13 @@ function ArtifactReview({
   const brand = (
     <div className="as-catalog__context">
       {brandMark}
+      {workspaceChoices === null ? null : (
+        <ReviewWorkspaceMenu choices={workspaceChoices} />
+      )}
       {projects.length === 1 ? (
-        <strong className="as-catalog__title">Artifact Lib</strong>
+        workspaceChoices === null
+          ? <strong className="as-catalog__title">Artifact Lib</strong>
+          : null
       ) : (
         <ReviewProjectPicker
           canCreate={mayCreateProject(session.principal)}

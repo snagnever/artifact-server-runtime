@@ -145,6 +145,11 @@ export async function createWorkspaceService(
       return loginProvider;
     },
     sessionLifetimeMilliseconds: config.sessionLifetimeMilliseconds,
+    sessionsEnded: async (sessions) => {
+      await Promise.allSettled(sessions.map(async ({installationId, tokenDigest}) =>
+        (await runtimes.get(installationId))?.forgetSession(tokenDigest)
+      ));
+    },
   });
   const accountApp = createAccountApp({
     accounts,
@@ -189,6 +194,26 @@ export async function createWorkspaceService(
       sessionLifetimeMilliseconds: config.sessionLifetimeMilliseconds,
       // One loop of the service does this work for each workspace.
       stagingCleanupPolicy: {...cleanupPolicy, schedule: "external"},
+      workspaceAccess: {
+        list: async (sessionToken) => {
+          const account = await accounts.accountInWorkspace(
+            workspace.installationId,
+            sessionToken,
+          );
+          const memberships = account === null ? [] : await accounts.memberships(account);
+          return {
+            accountUrl: `${accountOrigin}/`,
+            workspaces: memberships.map(({installationId, name, title}) => ({
+              current: installationId === workspace.installationId,
+              enterUrl: `${workspaceOrigin(config.origin, name)}/auth/login?returnTo=/review`,
+              name,
+              title,
+            })),
+          };
+        },
+        signOut: (sessionToken) =>
+          accounts.signOutInWorkspace(workspace.installationId, sessionToken),
+      },
     }, {close: () => Promise.resolve(), database});
   };
 

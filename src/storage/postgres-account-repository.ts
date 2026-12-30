@@ -4,7 +4,7 @@ import {z} from "zod";
 
 import type {Account} from "../core/account.js";
 import {type MembershipRole, membershipRoles} from "../core/identity.js";
-import type {LoginAttempt} from "../core/installation-identity.js";
+import type {LoginAttempt, LoginSession} from "../core/installation-identity.js";
 import {type Workspace, workspaceStatuses} from "../core/workspace.js";
 import type {PostgresDatabase} from "./postgres-database.js";
 
@@ -37,6 +37,30 @@ const membershipRowSchema = z.object({
   ]),
   title: z.string(),
 });
+
+const loginSessionRowSchema = accountRowSchema.extend({
+  sessionExpiresAt: z.string(),
+  sessionTokenDigest: z.string(),
+});
+const loginSessionColumns = `session.token_digest AS "sessionTokenDigest",
+  session.expires_at AS "sessionExpiresAt"`;
+
+const workspaceSessionRowSchema = z.object({
+  installationId: z.string(),
+  tokenDigest: z.string(),
+});
+
+/** One account and the browser session of its login. */
+export interface AccountLoginSession {
+  readonly account: Account;
+  readonly loginSession: LoginSession;
+}
+
+/** One browser session in one workspace. */
+export interface WorkspaceSession {
+  readonly installationId: string;
+  readonly tokenDigest: string;
+}
 
 /** One workspace that a person can enter, with the role in it. */
 export interface AccountMembership extends
@@ -162,11 +186,46 @@ export class PostgresAccountRepository {
     }));
   }
 
-  /** End one browser session of the account host. */
-  removeSession(tokenDigest: string): Promise<void> {
+  /**
+   * End one browser session of the account. The database also removes each
+   * session and each code that it gave. The answer names the workspace
+   * sessions, because a process can still remember them.
+   */
+  removeSession(tokenDigest: string): Promise<readonly WorkspaceSession[]> {
     return this.#database.run(Effect.gen(function*() {
       const sql = yield* SqlClient;
-      yield* sql`DELETE FROM account_sessions WHERE token_digest = ${tokenDigest}`;
+      return yield* sql.withTransaction(Effect.gen(function*() {
+        // The lock stops a workspace that uses a code of this session now.
+        yield* sql`SELECT token_digest FROM account_sessions
+          WHERE token_digest = ${tokenDigest} FOR UPDATE`;
+        const rows = yield* sql.unsafe<object>(
+          `SELECT installation_id AS "installationId", token_digest AS "tokenDigest"
+           FROM application_sessions WHERE account_session_digest = $1`,
+          [tokenDigest],
+        );
+        yield* sql`DELETE FROM account_sessions WHERE token_digest = ${tokenDigest}`;
+        return z.array(workspaceSessionRowSchema).parse(rows);
+      }));
+    }));
+  }
+
+  /** Read the account and its session behind one session of a workspace. */
+  findWorkspaceSession(
+    session: WorkspaceSession,
+    now: Date,
+  ): Promise<AccountLoginSession | null> {
+    return this.#database.run(Effect.gen(function*() {
+      const sql = yield* SqlClient;
+      return firstLogin(yield* sql.unsafe<object>(
+        `SELECT ${accountColumns}, ${loginSessionColumns}
+         FROM application_sessions AS entered
+         JOIN account_sessions AS session
+           ON session.token_digest = entered.account_session_digest
+         JOIN accounts AS account ON account.id = session.account_id
+         WHERE entered.installation_id = $1 AND entered.token_digest = $2
+           AND session.expires_at > $3`,
+        [session.installationId, session.tokenDigest, now.toISOString()],
+      ));
     }));
   }
 
@@ -199,9 +258,9 @@ export class PostgresAccountRepository {
     }));
   }
 
-  /** Keep one code that takes this account into one workspace. */
+  /** Keep one code that takes the person of this session into one workspace. */
   createEntryCode(code: {
-    readonly accountId: string;
+    readonly accountSessionDigest: string;
     readonly codeChallenge: string;
     readonly codeDigest: string;
     readonly expiresAt: Date;
@@ -212,9 +271,9 @@ export class PostgresAccountRepository {
       const sql = yield* SqlClient;
       yield* sql`DELETE FROM workspace_entry_codes WHERE expires_at <= ${code.now.toISOString()}`;
       yield* sql`INSERT INTO workspace_entry_codes (
-        code_digest, account_id, installation_id, code_challenge, expires_at
+        code_digest, account_session_digest, installation_id, code_challenge, expires_at
       ) VALUES (
-        ${code.codeDigest}, ${code.accountId}, ${code.installationId},
+        ${code.codeDigest}, ${code.accountSessionDigest}, ${code.installationId},
         ${code.codeChallenge}, ${code.expiresAt.toISOString()}
       )`;
     }));
@@ -229,18 +288,21 @@ export class PostgresAccountRepository {
     readonly codeDigest: string;
     readonly installationId: string;
     readonly now: Date;
-  }): Promise<Account | null> {
+  }): Promise<AccountLoginSession | null> {
     return this.#database.run(Effect.gen(function*() {
       const sql = yield* SqlClient;
-      return firstAccount(yield* sql.unsafe<object>(
+      return firstLogin(yield* sql.unsafe<object>(
         `WITH taken AS (
            DELETE FROM workspace_entry_codes
            WHERE code_digest = $1 AND installation_id = $2
-           RETURNING account_id, code_challenge, expires_at
+           RETURNING account_session_digest, code_challenge, expires_at
          )
-         SELECT ${accountColumns} FROM taken
-         JOIN accounts AS account ON account.id = taken.account_id
-         WHERE taken.code_challenge = $3 AND taken.expires_at > $4`,
+         SELECT ${accountColumns}, ${loginSessionColumns} FROM taken
+         JOIN account_sessions AS session
+           ON session.token_digest = taken.account_session_digest
+         JOIN accounts AS account ON account.id = session.account_id
+         WHERE taken.code_challenge = $3 AND taken.expires_at > $4
+           AND session.expires_at > $4`,
         [
           code.codeDigest,
           code.installationId,
@@ -254,4 +316,16 @@ export class PostgresAccountRepository {
 
 function firstAccount(rows: readonly object[]): Account | null {
   return z.array(accountRowSchema).parse(rows)[0] ?? null;
+}
+
+function firstLogin(
+  rows: readonly object[],
+): AccountLoginSession | null {
+  const row = z.array(loginSessionRowSchema).parse(rows)[0];
+  if (row === undefined) return null;
+  const {sessionExpiresAt, sessionTokenDigest, ...account} = row;
+  return {
+    account,
+    loginSession: {expiresAt: sessionExpiresAt, tokenDigest: sessionTokenDigest},
+  };
 }

@@ -83,6 +83,15 @@ const artifactListSchema = z.object({
     artifact: z.object({id: z.string(), name: z.string()}).loose(),
   }).loose()),
 }).loose();
+const workspaceChoicesSchema = z.object({
+  accountUrl: z.url(),
+  workspaces: z.array(z.object({
+    current: z.boolean(),
+    enterUrl: z.url(),
+    name: z.string(),
+    title: z.string(),
+  }).strict()),
+}).strict();
 const openedContentSchema = z.object({bootstrapUrl: z.url()}).loose();
 
 /** The answers that must not differ for two hosts that the service refuses. */
@@ -515,12 +524,7 @@ describe.sequential("the workspace service", () => {
       port,
       await catalog.create({name: "beta", now: new Date(), ownerEmail: bruno, title: "Beta"}),
     );
-    const admitted = await send(port, `${beta.origin}/api/v1/members`, {
-      body: JSON.stringify({displayName: "Ana", email: ana, role: "member"}),
-      headers: mutationHeaders(beta),
-      method: "POST",
-    });
-    expect(admitted.status).toBe(201);
+    await admit(port, beta, ana);
 
     // The same browser of Ana enters the second workspace without a new login.
     const before = oidcProvider.authorizationRequests().length;
@@ -618,18 +622,12 @@ describe.sequential("the workspace service", () => {
     const [, carolWorkspace] = await catalog.list();
     if (carolWorkspace === undefined) throw new Error("The workspace of Carol is absent.");
     const owned = await openSession(port, carolWorkspace, carol);
-    const admitted = await send(port, `${owned.origin}/api/v1/members`, {
-      body: JSON.stringify({displayName: "Ana", email: ana, role: "member"}),
-      headers: mutationHeaders(owned),
-      method: "POST",
-    });
-    const {member} = z.object({member: z.object({id: z.string()}).loose()}).loose()
-      .parse(await admitted.json());
+    const memberId = await admit(port, owned, ana);
     expect((await browser.open(`${owned.origin}/auth/login?returnTo=/`)).url)
       .toBe(`${owned.origin}/review`);
     const deactivated = await send(
       port,
-      `${owned.origin}/api/v1/members/${member.id}/deactivate`,
+      `${owned.origin}/api/v1/members/${memberId}/deactivate`,
       {headers: mutationHeaders(owned), method: "POST"},
     );
     expect(deactivated.status).toBe(200);
@@ -641,7 +639,76 @@ describe.sequential("the workspace service", () => {
     expect(await readRole(port, "https://acme.example.com", browser)).toBe("owner");
   });
 
-  test("a code of the account host gives one session, in one workspace, to one browser", async () => {
+  test("WSP-006-B: a person changes the workspace without a login, and one sign-out ends each session of the browser", async () => {
+    const {catalog, port} = await startService();
+    const ana = signInAs("ana");
+    const first = await catalog.create({
+      name: "first",
+      now: new Date(),
+      ownerEmail: ana,
+      title: "First team",
+    });
+    const browser = new WorkspaceBrowser(port);
+    await browser.open("https://first.example.com/auth/login");
+    // The interface shows no menu for a list with one workspace.
+    expect((await readChoices(port, "https://first.example.com", browser)).workspaces)
+      .toEqual([{
+        current: true,
+        enterUrl: "https://first.example.com/auth/login?returnTo=/review",
+        name: "first",
+        title: "First team",
+      }]);
+
+    signInAs("bruno");
+    const second = await openWorkspace(port, await catalog.create({
+      name: "second",
+      now: new Date(),
+      ownerEmail: "bruno@example.test",
+      title: "Second team",
+    }));
+    await admit(port, second, ana);
+    const choices = await readChoices(port, "https://first.example.com", browser);
+    expect(choices.accountUrl).toBe(`${accountOrigin}/`);
+    expect(choices.workspaces.map(({current, title}) => [title, current]))
+      .toEqual([["First team", true], ["Second team", false]]);
+    const logins = oidcProvider.authorizationRequests().length;
+    const entered = await browser.open(choices.workspaces[1]?.enterUrl ?? "");
+    expect(entered.url).toBe("https://second.example.com/review");
+    expect(oidcProvider.authorizationRequests()).toHaveLength(logins);
+    expect(await readRole(port, "https://first.example.com", browser)).toBe("owner");
+    expect(await readRole(port, "https://second.example.com", browser)).toBe("member");
+
+    signInAs("ana");
+    const phone = new WorkspaceBrowser(port);
+    await phone.open("https://first.example.com/auth/login");
+    // A code that waits during the sign-out gives no session after it.
+    const waiting = await browser.open(
+      "https://first.example.com/auth/login",
+      "https://first.example.com/auth/callback",
+    );
+    const cookies = ["first", "second"].map((name) => {
+      const origin = `https://${name}.example.com`;
+      return {origin, value: browser.cookies(origin)};
+    });
+    expect(await signOut(port, second.origin, browser)).toBe(204);
+    const after = await Promise.all(cookies.map(({origin, value}) =>
+      send(port, `${origin}/api/v1/session`, {headers: {Cookie: value}})));
+    expect(after.map(({status}) => status)).toEqual([401, 401]);
+    expect((await browser.open(waiting.url)).response.status).toBeGreaterThanOrEqual(400);
+    expect((await browser.open(`${accountOrigin}/`)).text)
+      .toContain("Sign in to Artifact Lib");
+    expect(await storage.rows(
+      `SELECT count(*)::int AS open FROM application_sessions
+       WHERE installation_id = '${first.installationId}' AND revoked_at IS NULL`,
+    )).toEqual([{open: 1}]);
+    // Another browser of the same person continues.
+    expect(await readRole(port, "https://first.example.com", phone)).toBe("owner");
+    const before = oidcProvider.authorizationRequests().length;
+    await browser.open("https://first.example.com/auth/login");
+    expect(oidcProvider.authorizationRequests()).toHaveLength(before + 1);
+  });
+
+  test("WSP-006-F: a code, a cookie, or a menu gives nothing of another account, workspace, or time", async () => {
     const {catalog, port} = await startService();
     await Promise.all(["first", "second"].map((name) =>
       catalog.create({name, now: new Date(), ownerEmail})));
@@ -681,6 +748,41 @@ describe.sequential("the workspace service", () => {
     expect(outcomes[0]?.[0]).toBeGreaterThanOrEqual(400);
     expect(outcomes[0]?.[1]).toBe(false);
     expect(await attempt("first", (address) => address)).toEqual([200, true]);
+
+    // The menu has only the workspaces of the person, and a key has no menu.
+    signInAs("bruno");
+    const third = await openWorkspace(port, await catalog.create({
+      name: "third",
+      now: new Date(),
+      ownerEmail: "bruno@example.test",
+    }));
+    const own = await readChoices(port, "https://first.example.com", browser);
+    expect(own.workspaces.map(({name}) => name)).toEqual(["first", "second"]);
+    const withKey = await send(port, `${third.origin}/api/v1/workspaces`, {
+      headers: {Authorization: `Bearer ${third.apiKey}`},
+    });
+    expect(withKey.status).toBe(403);
+
+    // The cookies of one host are not valid on another.
+    const foreignCookies = await send(port, `${third.origin}/api/v1/session`, {
+      headers: {Cookie: browser.cookies("https://first.example.com")},
+    });
+    expect(foreignCookies.status).toBe(401);
+
+    // A person who was removed does not see the workspace and cannot enter it.
+    const memberId = await admit(port, third, ownerEmail);
+    expect((await readChoices(port, "https://first.example.com", browser)).workspaces)
+      .toHaveLength(3);
+    expect((await browser.open(`${third.origin}/auth/login`)).response.status).toBe(200);
+    await send(port, `${third.origin}/api/v1/members/${memberId}/deactivate`, {
+      headers: mutationHeaders(third),
+      method: "POST",
+    });
+    expect((await readChoices(port, "https://first.example.com", browser)).workspaces)
+      .toHaveLength(2);
+    expect(await readRole(port, third.origin, browser)).toBeNull();
+    expect((await browser.open(`${third.origin}/auth/login`)).response.status).toBe(403);
+    Object.assign(oidcProvider.claims, administrator);
 
     // The way back opens only pages of the account host.
     const redirected = await new WorkspaceBrowser(port)
@@ -768,6 +870,9 @@ describe.sequential("the workspace service", () => {
     const published = await publish(old.port, open, "Old report", "public_link");
     await old.close();
     // The previous version ends here: it has no catalog and no accounts.
+    await installation.execute(
+      "ALTER TABLE application_sessions DROP COLUMN account_session_digest",
+    );
     await installation.execute(
       "DROP TABLE workspace_entry_codes, account_sessions, account_login_attempts, account_logins, workspaces, accounts",
     );
@@ -996,6 +1101,38 @@ function sendWorkspaceForm(
     },
     method: "POST",
   });
+}
+
+/** Add one person as a member, and return the ID of the member. */
+async function admit(port: number, open: OpenWorkspace, email: string): Promise<string> {
+  const response = await send(port, `${open.origin}/api/v1/members`, {
+    body: JSON.stringify({displayName: "Ana", email, role: "member"}),
+    headers: mutationHeaders(open),
+    method: "POST",
+  });
+  expect(response.status).toBe(201);
+  return z.object({member: z.object({id: z.string()}).loose()}).loose()
+    .parse(await response.json()).member.id;
+}
+
+/** Read the workspaces that the menu of one workspace has. */
+async function readChoices(port: number, origin: string, browser: WorkspaceBrowser) {
+  const response = await send(port, `${origin}/api/v1/workspaces`, {
+    headers: {Cookie: browser.cookies(origin)},
+  });
+  return workspaceChoicesSchema.parse(await response.json());
+}
+
+async function signOut(
+  port: number,
+  origin: string,
+  browser: WorkspaceBrowser,
+): Promise<number> {
+  const response = await send(port, `${origin}/api/v1/session/logout`, {
+    headers: mutationHeaders({origin, session: readSession(browser.cookies(origin))}),
+    method: "POST",
+  });
+  return response.status;
 }
 
 /** Read the role of the person in one workspace, or null without a session. */

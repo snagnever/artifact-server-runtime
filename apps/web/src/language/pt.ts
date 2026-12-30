@@ -1787,4 +1787,9 @@ export const pt = {
     "{count} links públicos continuam abertos. Quem tem um link pode abrir o artefato dele.",
   "{name} can enter this project now.": "{name} já pode entrar neste projeto.",
   "{name} is not in the list any more.": "{name} não está mais na lista.",
+
+  // The menu to change the workspace
+  "All workspaces": "Todos os workspaces",
+  "Current workspace: {name}": "Workspace atual: {name}",
+  Workspaces: "Workspaces",
 } as const;

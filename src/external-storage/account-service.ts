@@ -14,8 +14,10 @@ import {randomBase64Url} from "../core/random.js";
 import type {Workspace} from "../core/workspace.js";
 import {
   AccountLoginConflict,
+  type AccountLoginSession,
   type AccountMembership,
   type PostgresAccountRepository,
+  type WorkspaceSession,
 } from "../storage/postgres-account-repository.js";
 import {
   type PostgresWorkspaceCatalog,
@@ -29,6 +31,8 @@ export interface AccountServiceDependencies {
   /** The one login provider of the service, at the origin of the accounts. */
   readonly loginProvider: () => Promise<InteractiveIdentityProvider>;
   readonly sessionLifetimeMilliseconds: number;
+  /** Make this process forget the workspace sessions that a sign-out ended. */
+  readonly sessionsEnded: (sessions: readonly WorkspaceSession[]) => Promise<void>;
 }
 
 /** What a login at the account host gives to the browser. */
@@ -152,9 +156,43 @@ export class AccountService {
       .findSessionAccount(digestIdentitySecret(token), this.#dependencies.clock.now());
   }
 
-  /** End the session of this browser at the account host. */
+  /** End the session of this browser in the account and in each workspace. */
   signOut(token: string): Promise<void> {
-    return this.#dependencies.accounts.removeSession(digestIdentitySecret(token));
+    return this.#endLogin(digestIdentitySecret(token));
+  }
+
+  /** Read the account behind the session of this browser in one workspace. */
+  async accountInWorkspace(
+    installationId: string,
+    sessionToken: string,
+  ): Promise<Account | null> {
+    const login = await this.#loginInWorkspace(installationId, sessionToken);
+    return login === null ? null : login.account;
+  }
+
+  /** End the same sessions as {@link signOut}, from one workspace. */
+  async signOutInWorkspace(
+    installationId: string,
+    sessionToken: string,
+  ): Promise<void> {
+    const login = await this.#loginInWorkspace(installationId, sessionToken);
+    if (login !== null) await this.#endLogin(login.loginSession.tokenDigest);
+  }
+
+  #loginInWorkspace(
+    installationId: string,
+    sessionToken: string,
+  ): Promise<AccountLoginSession | null> {
+    return this.#dependencies.accounts.findWorkspaceSession({
+      installationId,
+      tokenDigest: digestIdentitySecret(sessionToken),
+    }, this.#dependencies.clock.now());
+  }
+
+  async #endLogin(tokenDigest: string): Promise<void> {
+    await this.#dependencies.sessionsEnded(
+      await this.#dependencies.accounts.removeSession(tokenDigest),
+    );
   }
 
   /** Read the workspaces that the account can enter. */
@@ -168,6 +206,8 @@ export class AccountService {
    */
   async enter(account: Account, request: {
     readonly codeChallenge: string;
+    /** The session cookie of this browser at the account host. */
+    readonly token: string;
     readonly workspaceName: string;
   }): Promise<{readonly code: string; readonly workspaceName: string} | null> {
     const membership = (await this.memberships(account)).find(({name}) =>
@@ -176,7 +216,7 @@ export class AccountService {
     const code = randomBase64Url(32);
     const now = this.#dependencies.clock.now();
     await this.#dependencies.accounts.createEntryCode({
-      accountId: account.id,
+      accountSessionDigest: digestIdentitySecret(request.token),
       codeChallenge: request.codeChallenge,
       codeDigest: digestIdentitySecret(code),
       expiresAt: new Date(now.getTime() + entryCodeLifetimeMilliseconds),
@@ -191,7 +231,7 @@ export class AccountService {
     installationId: string,
     code: string,
     codeChallenge: string,
-  ): Promise<Account | null> {
+  ): Promise<AccountLoginSession | null> {
     return this.#dependencies.accounts.takeEntryCode({
       codeChallenge,
       codeDigest: digestIdentitySecret(code),

@@ -373,9 +373,10 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
         const sql = yield* SqlClient;
         yield* sql.withTransaction(Effect.gen(function*() {
           // Migrations 14 (artifact owners), 15 (artifact runtime), 16
-          // (artifact documents), 20 (document batches), 21 (library), 22 (document write counts), 23 (uploaded files), 24 (collection revisions), 25 (page publications), 26 (artifact templates), 27 (page presence), 28 (comment watches), 29 (content of dispatches), 30 (page questions), 31 (Interact as the default, which changes only rows), 32 (page reports), 33 (page descriptions), 34 (design systems), 35 (generators), 36 (statistics), 37 (page icons), 38 (chosen icons), 39 (owner role), 40 (access of projects), 41 (workspaces), 42 (accounts), and 43 (comment mentions) follow review mode, so roll them back first.
+          // (artifact documents), 20 (document batches), 21 (library), 22 (document write counts), 23 (uploaded files), 24 (collection revisions), 25 (page publications), 26 (artifact templates), 27 (page presence), 28 (comment watches), 29 (content of dispatches), 30 (page questions), 31 (Interact as the default, which changes only rows), 32 (page reports), 33 (page descriptions), 34 (design systems), 35 (generators), 36 (statistics), 37 (page icons), 38 (chosen icons), 39 (owner role), 40 (access of projects), 41 (workspaces), 42 (accounts), 43 (links of account sessions), and 44 (comment mentions) follow review mode, so roll them back first.
           yield* sql.unsafe("ALTER TABLE registered_agents DROP COLUMN principal_kind");
           yield* sql.unsafe("ALTER TABLE agent_dispatches DROP COLUMN kind, DROP COLUMN content_json");
+          yield* sql.unsafe("ALTER TABLE application_sessions DROP COLUMN account_session_digest");
           yield* sql.unsafe("DROP TABLE workspace_entry_codes, account_sessions, account_login_attempts, account_logins, workspaces, accounts");
           yield* sql.unsafe("DROP INDEX versions_content_token, content_sessions_token_digest, installation_members_email");
           yield* sql.unsafe("DROP TABLE comment_mentions");
@@ -778,6 +779,7 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
           "DROP TABLE git_history_repositories",
           "DROP TABLE git_history_provider_identity",
           "DROP TABLE git_history_project_settings",
+          "ALTER TABLE application_sessions DROP COLUMN account_session_digest",
           "DROP TABLE workspace_entry_codes, account_sessions, account_login_attempts, account_logins, workspaces, accounts",
           "DROP INDEX versions_content_token, content_sessions_token_digest, installation_members_email",
           "DROP TABLE project_people, project_access_actions",
@@ -1503,6 +1505,7 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
       await database.run(Effect.gen(function*() {
         const sql = yield* SqlClient;
         yield* sql.withTransaction(Effect.gen(function*() {
+          yield* sql.unsafe("ALTER TABLE application_sessions DROP COLUMN account_session_digest");
           yield* sql.unsafe("DROP TABLE workspace_entry_codes, account_sessions, account_login_attempts, account_logins, workspaces, accounts");
           yield* sql.unsafe("DROP INDEX versions_content_token, content_sessions_token_digest, installation_members_email");
           yield* sql.unsafe("DROP TABLE comment_mentions");
@@ -1512,7 +1515,7 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
           yield* sql.unsafe(`ALTER TABLE installation_members
             DROP CONSTRAINT installation_members_role_check,
             ADD CONSTRAINT installation_members_role_check CHECK (role IN ('administrator', 'member'))`);
-          yield* sql.unsafe("DELETE FROM artifact_server_postgres_migrations WHERE name IN ('owner_role', 'project_access', 'workspaces', 'accounts', 'comment_mentions')");
+          yield* sql.unsafe("DELETE FROM artifact_server_postgres_migrations WHERE name IN ('owner_role', 'project_access', 'workspaces', 'accounts', 'account_session_links', 'comment_mentions')");
         }));
       }));
       const applied = await runExternalCli(["migrate", "apply"], {

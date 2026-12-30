@@ -2237,7 +2237,8 @@ requirements:
       behavior: {id: WSP-006-B, description: "A person with two workspaces selects the other one in the menu and works there with the role of that workspace; a person with one workspace sees no switcher; a sign-out ends each session of that browser."}
       failure: {id: WSP-006-F, description: "A code that is used, old, or for another account or host gives no session; the menu names no workspace of other people; a person who was removed from a workspace cannot change to it; a session cookie of one host is not valid on another."}
     deployments: *workspace_service
-    status: specified
+    status: implementing
+    proof_gap: WSP-006-B and WSP-006-F pass against Postgres and S3-compatible storage with an OpenID Connect provider of the test. A browser test shows the menu with fixed answers of the server. Live deployments have no evidence.
     depends_on: [WSP-005]
     evidence: []
 
