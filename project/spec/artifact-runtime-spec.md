@@ -348,7 +348,7 @@ Each version origin and preview lease delivers the base style sheet of the page 
 - The page script offers a port without a key, because the review frame did not mount the page. The viewer accepts a port only from its own frame and from the origin of the version. Each other port is refused.
 - A page that opens another page of the same version connects again. The new port replaces the earlier one.
 - `list`, `query`, and `get` work for `public` collections. `whoami` returns `{visitorId: null, manager: false}`. Each other operation, and each other declared collection, fails with `access_denied`.
-- In the workspace service, each public link opens in the viewer, also without a declaration, because the viewer has the link **Report this page** below the page (`WSP-009`). `?path=` opens one file of the version.
+- In the hosted service, each public link opens in the viewer, also without a declaration, because the viewer has the link **Report this page** below the page. `?path=` opens one file of the version.
 - The viewer sends no cookie. A signed-in person is anonymous there, so the viewer needs no consent.
 - A part needs a sign-in if the viewer refuses it: a personal area, a collection that members or authors can write, a collection without `read` `public`, or a capability that works only in Review. The viewer then shows a link to the current version in Review.
 - On a local-owner server, Review gives each person on the computer of the server the session of the owner, without a sign-in. The text next to the link says so. `opensAsOwner` in the answer of `GET /api/v1/public/artifacts/:artifactId` is `true` only if the server is in local-owner mode, the request names a loopback host, and the request has no forwarded header.

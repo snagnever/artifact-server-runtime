@@ -13,7 +13,7 @@ Artifact Server supports local, single-server, Kubernetes, and managed-cloud dep
 | AWS | ECS, RDS, and S3 | [AWS Pulumi](../deploy/pulumi/aws/README.md) |
 | Google Cloud | Cloud Run, Cloud SQL, and Cloud Storage | [Google Cloud Pulumi](../deploy/pulumi/gcp/README.md) |
 
-One process can also serve many separate customers from one PostgreSQL database. See [Operate the workspace service](./workspace-service.md).
+Each deployment serves one person, team, or company. A service for many separate customers is a commercial product and is not in this repository. See [the open part and the commercial part](../README.md#the-open-part-and-the-commercial-part).
 
 ## Configure the shared boundaries
 
@@ -79,9 +79,9 @@ The Compose package passes these variables to the server. The Helm chart and the
 
 ## Limit stored files and requests
 
-These limits are on in the [workspace service](./workspace-service.md), where each customer has the same ones. Another installation has no such limit until you set the variables. Turn the limits on before you open an installation to the public web.
+An installation has no such limit until you set the variables. Turn the limits on before you open an installation to the public web.
 
-| Variable | Workspace service | Limit |
+| Variable | Suggested value | Limit |
 | --- | --- | --- |
 | `ARTIFACT_SERVER_STORAGE_QUOTA_BYTES` | 10,737,418,240 | The size of all stored files of a workspace: published files, uploaded files of pages, private generators, and open uploads. `none` removes both storage limits. |
 | `ARTIFACT_SERVER_STORAGE_QUOTA_FILES` | 500,000 | The files that all versions of a workspace name. A file in two versions counts two times. |

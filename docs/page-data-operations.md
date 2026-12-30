@@ -83,7 +83,7 @@ The people who have a page open and the events between pages are temporary rows.
 
 After a deletion, no address returns the uploaded file. The next cleanup removes its bytes from the blob storage if no other file has the same content. The data of a deleted artifact goes [after 30 days](./deployment.md#set-the-time-to-keep-deleted-data). A person who can read a backup can still read them.
 
-In the workspace service, a person who [deletes the account](./workspace-service.md#delete-data) also deletes their personal documents. A standalone installation has no action that deletes all documents of one person. An administrator who must do this deletes the artifacts that contain them, or asks the person to delete their personal documents before their access ends.
+An installation has no action that deletes all documents of one person. An administrator who must do this deletes the artifacts that contain them, or asks the person to delete their personal documents before their access ends.
 
 ## Upgrade
 
