@@ -2210,7 +2210,8 @@ requirements:
       behavior: {id: WSP-004-B, description: "Each operation of the product passes its tests with the policies on and with a database role that cannot bypass them."}
       failure: {id: WSP-004-F, description: "A query without a workspace returns and changes no row; a query without its repository filter reads no row of another workspace; a new table with an installation ID and without a policy fails a check; a value of one transaction does not reach the next one on the same connection."}
     deployments: *workspace_service
-    status: specified
+    status: implementing
+    proof_gap: WSP-004-B and WSP-004-F pass against Postgres. The tests of the external-storage runtime and of the documents pass a second time with a limited role, and the workspace service uses one in each test. A managed Postgres has no evidence.
     depends_on: [WSP-001, SEC-002]
     evidence: []
 

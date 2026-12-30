@@ -65,6 +65,7 @@ import {
   attachPostgresDocumentStorage,
   createPostgresDocumentStorage,
 } from "../support/postgres-document-storage.js";
+import {serverDatabaseUrl} from "../support/postgres-service-role.js";
 
 const repositoryRoot = path.resolve(import.meta.dirname, "../..");
 const externalStorageCli = path.join(repositoryRoot, "dist/cli/main.js");
@@ -1515,7 +1516,7 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
           yield* sql.unsafe(`ALTER TABLE installation_members
             DROP CONSTRAINT installation_members_role_check,
             ADD CONSTRAINT installation_members_role_check CHECK (role IN ('administrator', 'member'))`);
-          yield* sql.unsafe("DELETE FROM artifact_server_postgres_migrations WHERE name IN ('owner_role', 'project_access', 'workspaces', 'accounts', 'account_session_links', 'comment_mentions')");
+          yield* sql.unsafe("DELETE FROM artifact_server_postgres_migrations WHERE name IN ('owner_role', 'project_access', 'workspaces', 'accounts', 'account_session_links', 'comment_mentions', 'row_security')");
         }));
       }));
       const applied = await runExternalCli(["migrate", "apply"], {
@@ -2221,7 +2222,7 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
     await server.stop();
 
     const configuration = {
-      databaseUrl: Redacted.make(environment.databaseUrl),
+      databaseUrl: Redacted.make(await serverDatabaseUrl(environment.databaseUrl)),
       installationId: identity.installationId,
       objectStorage: createS3ObjectStorageProviderFactory({
         accessKeyId: environment.accessKey,
@@ -2460,9 +2461,9 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
 
     const databaseUrl = new URL(environment.databaseUrl);
     databaseUrl.password = "wrong-postgres-password";
-    const invalidDatabase = {...environment, databaseUrl: databaseUrl.toString()};
-    await expect(startExternalStorageProcess(invalidDatabase, {
+    await expect(startExternalStorageProcess(environment, {
       apiToken: managedTestKey("invalid-database"),
+      databaseUrl: databaseUrl.toString(),
       installationId: "invalid-database-installation",
     })).rejects.toThrow(/exited before readiness/u);
 
@@ -3561,15 +3562,18 @@ function managedTestPrincipal(token: string) {
   } as const;
 }
 
-function startExternalStorageProcess(
+async function startExternalStorageProcess(
   environment: IntegrationEnvironment,
   identity: {
     readonly apiToken: string;
     readonly installationId: string;
     readonly storageBucket?: string;
     readonly autoAdmit?: boolean;
+    readonly databaseUrl?: string;
   },
 ): Promise<ExternalStorageProcess> {
+  const databaseUrl = identity.databaseUrl ??
+    await serverDatabaseUrl(environment.databaseUrl);
   const child = spawn(
     process.execPath,
     [externalStorageCli, "start-external-storage", "--host", "127.0.0.1", "--port", "0"],
@@ -3581,7 +3585,7 @@ function startExternalStorageProcess(
         ARTIFACT_SERVER_API_TOKEN: identity.apiToken,
         ARTIFACT_SERVER_BOOTSTRAP_ADMIN_EMAIL: oidcAdministratorEmail,
         ARTIFACT_SERVER_CONTENT_DOMAIN: "content.example.net",
-        ARTIFACT_SERVER_DATABASE_URL: environment.databaseUrl,
+        ARTIFACT_SERVER_DATABASE_URL: databaseUrl,
         ARTIFACT_SERVER_INSTALLATION_ID: identity.installationId,
         ARTIFACT_SERVER_OIDC_CLIENT_ID: "external-storage-integration",
         ARTIFACT_SERVER_OIDC_ISSUER: oidcProvider.issuer,
@@ -3637,7 +3641,7 @@ async function startInProcessExternalStorageServer(
     bootstrapAdministratorEmail: oidcAdministratorEmail,
     browserAccess: privateTeamBrowserAccess(browserLoginKinds.oidc),
     contentDomain: "content.example.net",
-    databaseUrl: Redacted.make(environment.databaseUrl),
+    databaseUrl: Redacted.make(await serverDatabaseUrl(environment.databaseUrl)),
     hostname: "127.0.0.1",
     installationId: identity.installationId,
     interactiveIdentityProvider: createOidcIdentityProvider({

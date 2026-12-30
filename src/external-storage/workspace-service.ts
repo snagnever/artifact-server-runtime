@@ -110,6 +110,12 @@ export async function createWorkspaceService(
     maxConnections: config.postgresMaxConnections ?? 10,
     url: config.databaseUrl,
   }, "validate");
+  try {
+    await database.requireRowSecurity();
+  } catch (cause) {
+    await database.close();
+    throw cause;
+  }
   const probeStorage = config.objectStorage.create("workspace-service-readiness");
   const observability = ManagedRuntime.make(structuredLoggingLayer);
   const catalog = new PostgresWorkspaceCatalog(database);

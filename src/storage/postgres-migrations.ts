@@ -23,6 +23,10 @@ import {
   projectAccessStatement,
 } from "./project-access-schema.js";
 import {postgresPageReportTableStatement} from "./page-report-schema.js";
+import {
+  installationPolicy,
+  serviceFunctionStatements,
+} from "./postgres-row-security.js";
 import {postgresPageQuestionTableStatements} from
   "./postgres-page-question-repository.js";
 import {normalizeArtifactSearchText} from "../application/artifact-tags.js";
@@ -1351,6 +1355,27 @@ const addAccountSessionLinks = Effect.gen(function*() {
   }
 });
 
+/** Limit each table with an installation ID to the installation of a transaction. */
+const addRowSecurity = Effect.gen(function*() {
+  const sql = yield* SqlClient;
+  const tables = yield* sql<{readonly name: string}>`
+    SELECT relation.relname AS name
+    FROM pg_class AS relation
+    JOIN pg_attribute AS attribute ON attribute.attrelid = relation.oid
+    WHERE relation.relnamespace = 'public'::regnamespace
+      AND relation.relkind = 'r' AND attribute.attname = 'installation_id'
+      AND NOT attribute.attisdropped
+    ORDER BY relation.relname
+  `.withoutTransform;
+  for (const statement of [
+    ...tables.flatMap(({name}) => installationPolicy(name)),
+    ...installationPolicy("artifact_installations", "id"),
+    ...serviceFunctionStatements,
+  ]) {
+    yield* sql.unsafe(statement);
+  }
+});
+
 const migrationLoader = Migrator.fromRecord({
   "0001_initial_shared_schema": initialSchema,
   "0002_project_scoped_artifacts": addProjectScope,
@@ -1396,10 +1421,11 @@ const migrationLoader = Migrator.fromRecord({
   "0042_accounts": addAccounts,
   "0043_account_session_links": addAccountSessionLinks,
   "0044_comment_mentions": addCommentMentions,
+  "0045_row_security": addRowSecurity,
 });
 
 /** Schema revision required by this Artifact Server build. */
-export const requiredPostgresSchemaVersion = 44;
+export const requiredPostgresSchemaVersion = 45;
 
 /** Migration compatibility observed without changing Postgres. */
 export interface PostgresMigrationStatus {
@@ -1586,6 +1612,9 @@ export const readPostgresMigrationStatus = Effect.gen(function*() {
   }, {
     migration_id: 44,
     name: "comment_mentions",
+  }, {
+    migration_id: 45,
+    name: "row_security",
   }] as const;
   const observedRequiredHistory = rows.filter(
     (row) => row.migration_id <= requiredPostgresSchemaVersion,

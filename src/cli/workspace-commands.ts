@@ -24,6 +24,7 @@ import {
 } from "../lifecycle/runtime-configuration.js";
 import {createRuntimeLifecycle} from "../lifecycle/runtime-readiness.js";
 import {PostgresDatabase} from "../storage/postgres-database.js";
+import {grantServiceRole} from "../storage/postgres-row-security.js";
 import {PostgresWorkspaceCatalog} from "../storage/postgres-workspace-catalog.js";
 import {
   hostOption,
@@ -94,6 +95,13 @@ export function configureWorkspaceCommands(
     .command("restore <name>")
     .description("Open the address and the pages of a removed workspace again.")
     .action((name: string) => changeStatus(name, workspaceStatuses.active));
+  workspace
+    .command("grant-role <role>")
+    .description("Let one database role serve the workspaces. Run it with the owner of the tables after each migration.")
+    .action((role: string) => withDatabase(async (database) => {
+      await database.run(grantServiceRole(role));
+      return {granted: true, role};
+    }));
 }
 
 function changeStatus(name: string, status: WorkspaceStatus): Promise<void> {
@@ -174,11 +182,24 @@ async function workspaceLogin(
 }
 
 /** Use the catalog, and print the result with the address of each workspace. */
-async function withCatalog<Result>(
+function withCatalog<Result>(
   use: (
     catalog: PostgresWorkspaceCatalog,
     withOrigin: (workspace: Workspace) => WorkspaceWithOrigin,
   ) => Promise<Result>,
+): Promise<void> {
+  return withDatabase((database, workspacesOrigin) => use(
+    new PostgresWorkspaceCatalog(database),
+    (workspace) => ({
+      ...workspace,
+      origin: workspaceOrigin(workspacesOrigin, workspace.name),
+    }),
+  ));
+}
+
+/** Use the database of the service, and print the result. */
+async function withDatabase<Result>(
+  use: (database: PostgresDatabase, workspacesOrigin: string) => Promise<Result>,
 ): Promise<void> {
   const configuration = await parseConfiguration("127.0.0.1", "8787");
   const database = await PostgresDatabase.open({
@@ -188,13 +209,7 @@ async function withCatalog<Result>(
     url: configuration.databaseUrl,
   }, "validate");
   try {
-    const result = await use(
-      new PostgresWorkspaceCatalog(database),
-      (workspace) => ({
-        ...workspace,
-        origin: workspaceOrigin(configuration.workspacesOrigin, workspace.name),
-      }),
-    );
+    const result = await use(database, configuration.workspacesOrigin);
     console.log(JSON.stringify(result, null, 2));
   } finally {
     await database.close();

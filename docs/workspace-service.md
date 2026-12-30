@@ -2,7 +2,7 @@
 
 One process can serve many customers from one Postgres database and one object store. Each customer is a **workspace** with its own address, such as `acme.example.com`. A standalone installation does not need this page and does not change.
 
-A person has one **account** for all workspaces. An operator creates a workspace with a command, or each person creates one when the sign-up is open. Invitations by email and row-level security do not exist yet. Do not open the service to the public before row-level security exists (`WSP-004`).
+A person has one **account** for all workspaces. An operator creates a workspace with a command, or each person creates one when the sign-up is open. Invitations by email do not exist yet.
 
 ## Prepare the addresses
 
@@ -18,7 +18,7 @@ A person has one **account** for all workspaces. An operator creates a workspace
 | --- | --- |
 | `ARTIFACT_SERVER_WORKSPACES_ORIGIN` | The parent origin, for example `https://example.com` |
 | `ARTIFACT_SERVER_CONTENT_DOMAIN` | The content domain of all workspaces |
-| `ARTIFACT_SERVER_DATABASE_URL` or `_FILE` | One Postgres database |
+| `ARTIFACT_SERVER_DATABASE_URL` or `_FILE` | One Postgres database. The service uses the role `artifact_service`, and the migrations use the owner of the tables. |
 | `ARTIFACT_SERVER_POSTGRES_MAX_CONNECTIONS` | The maximum for all workspaces of one process together. The default is 10. |
 | `ARTIFACT_SERVER_OIDC_*` or `ARTIFACT_SERVER_WORKOS_*` | One login provider |
 | `ARTIFACT_SERVER_SIGN_UP` | `open` lets each person with a verified email create a workspace. The default is `closed`. |
@@ -27,12 +27,30 @@ The variables of the object store, the limits, and the session are the same as i
 
 The service refuses the settings of one installation: `ARTIFACT_SERVER_ORIGIN`, `ARTIFACT_SERVER_INSTALLATION_ID`, `ARTIFACT_SERVER_API_TOKEN`, and `ARTIFACT_SERVER_BOOTSTRAP_ADMIN_EMAIL`. It also refuses automatic admission, issuer groups, a directory, and Git history. A standalone server refuses `ARTIFACT_SERVER_WORKSPACES_ORIGIN`.
 
+## Create the two database roles
+
+Each query of the service names its workspace, and Postgres hides the rows of the other workspaces (row-level security). Postgres does not limit the owner of the tables, so the service needs a second role:
+
+- The **owner** runs the migrations and the `workspace grant-role` command. It can be the role that you have now.
+- The **service role** serves the workspaces. It does not own the tables, is not a superuser, and has no `BYPASSRLS`.
+
+Create the service role one time, with a password of your own:
+
+```sql
+CREATE ROLE artifact_service LOGIN PASSWORD '...';
+```
+
 ## Start the service
+
+Run the first two commands with the address of the owner in `ARTIFACT_SERVER_DATABASE_URL`, and the last one with the address of the service role:
 
 ```sh
 artifactserver migrate apply
+artifactserver workspace grant-role artifact_service
 artifactserver start-workspaces --host 0.0.0.0 --port 8787
 ```
+
+Run `workspace grant-role` again after each `migrate apply`, because a new version can add tables. The service does not start when Postgres does not limit its role, or when the role cannot use a table. The message names the cause.
 
 `/health` and `/ready` answer only at a host that is not below one of the two domains, such as the IP address of the container. Configure the health check to use this address.
 
@@ -50,6 +68,8 @@ artifactserver start-workspaces --host 0.0.0.0 --port 8787
 Each workspace keeps its own members and roles. A person without an active membership gets the same page as for an address that does not exist.
 
 ## Manage the workspaces
+
+These commands work with each of the two roles.
 
 ```sh
 artifactserver workspace create acme --title "Acme Research" --owner-email owner@acme.example

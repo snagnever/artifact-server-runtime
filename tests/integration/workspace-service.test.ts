@@ -45,6 +45,7 @@ import {createS3ObjectStorageProviderFactory} from
 import type {DocumentStorage} from "../support/document-storage.js";
 import {createPostgresDocumentStorage} from
   "../support/postgres-document-storage.js";
+import {limitedDatabaseUrl} from "../support/postgres-service-role.js";
 import {
   type RunningStubOidcProvider,
   type StubOidcClaims,
@@ -996,7 +997,7 @@ describe.sequential("the workspace service", () => {
         if (replaced !== null) return replaced;
         return {interactiveIdentityProvider: identityProvider(applicationOrigin)};
       },
-      databaseUrl: Redacted.make(storage.databaseUrl),
+      databaseUrl: Redacted.make(await limitedDatabaseUrl(storage.databaseUrl)),
       documentLimits: defaultDocumentLimits,
       objectStorage,
       origin: serviceOrigin,

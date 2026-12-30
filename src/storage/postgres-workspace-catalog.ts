@@ -22,6 +22,7 @@ import {
   workspaceTitle,
 } from "../core/workspace.js";
 import type {PostgresDatabase} from "./postgres-database.js";
+import {enterInstallation, serviceFunctions} from "./postgres-row-security.js";
 
 const workspaceRowSchema = z.object({
   createdAt: z.string(),
@@ -119,6 +120,7 @@ export class PostgresWorkspaceCatalog {
             const repeated = yield* repeatedCreation(founder.account.id, workspace.name);
             if (repeated !== null) return repeated;
           }
+          yield* enterInstallation(workspace.installationId);
           yield* sql`INSERT INTO artifact_installations (id, created_at)
             VALUES (${workspace.installationId}, ${createdAt})`;
           yield* sql`INSERT INTO workspaces (
@@ -155,11 +157,9 @@ export class PostgresWorkspaceCatalog {
   /** Read the active workspaces that have an expired upload to remove. */
   listWithExpiredUploads(now: Date): Promise<readonly Workspace[]> {
     return this.#select(
-      `WHERE workspace.status = $1 AND EXISTS (
-         SELECT 1 FROM staged_uploads AS upload
-         WHERE upload.installation_id = workspace.installation_id
-           AND upload.status = 'open' AND upload.expires_at <= $2
-       ) ORDER BY workspace.name`,
+      `JOIN ${serviceFunctions.expiredUploadWorkspaces}($2) AS waiting
+         ON waiting.installation_id = workspace.installation_id
+       WHERE workspace.status = $1 ORDER BY workspace.name`,
       [workspaceStatuses.active, now.toISOString()],
     );
   }
@@ -180,15 +180,15 @@ export class PostgresWorkspaceCatalog {
   async findByContentToken(token: string): Promise<Workspace | null> {
     const found = isPreviewLeaseToken(token)
       ? await this.#select(
-        `JOIN content_sessions AS lease
+        `JOIN ${serviceFunctions.leaseWorkspaces}($1) AS lease
           ON lease.installation_id = workspace.installation_id
-        WHERE lease.token_digest = $1 AND workspace.status = $2`,
+        WHERE workspace.status = $2`,
         [createHash("sha256").update(token).digest("hex"), workspaceStatuses.active],
       )
       : await this.#select(
-        `JOIN versions AS version
+        `JOIN ${serviceFunctions.versionTokenWorkspaces}($1) AS version
           ON version.installation_id = workspace.installation_id
-        WHERE version.content_token = $1 AND workspace.status = $2`,
+        WHERE workspace.status = $2`,
         [token, workspaceStatuses.active],
       );
     // Tokens are random. Two owners of one token is a defect, so serve neither.
