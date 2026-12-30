@@ -70,6 +70,11 @@ export function parseSettingsRoute(pathname: string): SettingsRoute {
   return {kind: "notFound"};
 }
 
+/** The library of one project. */
+export function projectAddress(projectId: string): string {
+  return `/review?${new URLSearchParams({project: projectId}).toString()}`;
+}
+
 /** Build the canonical settings URL for one project. */
 export function projectSettingsHref(projectId: string): string {
   return `/review/settings/projects/${encodeURIComponent(projectId)}`;

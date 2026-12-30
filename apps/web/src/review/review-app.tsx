@@ -87,6 +87,7 @@ import {forgetSignOut, SignInGate} from "./sign-in-gate.tsx";
 import {PageTypedFields} from "./page-typed-fields.ts";
 import {
   isSettingsPath,
+  projectAddress,
   readApplicationArtifactId,
   readReviewLocation,
   rememberReview,
@@ -612,6 +613,8 @@ function ArtifactReview({
   );
   const {changeProject: changeCatalogProject, items: catalogItems, keepSearch, setFolderFilter} = catalog;
   const otherProjects = useOtherProjects(projects, projectId, catalog);
+  /** The project of the search that found an artifact of another project. */
+  const searchedFrom = useRef<string | null>(null);
   const folderSteps = useFolderSteps(setFolderFilter);
   const comments = useReviewComments({
     onCurrentVersion: (versionId) => void checkCurrentVersion(versionId),
@@ -968,6 +971,7 @@ function ArtifactReview({
       }
       setProjectId(restored.projectId);
     }
+    if (restored.artifactId === null) searchedFrom.current = null;
     if (restored.artifactId === null) folderSteps.follow(event);
     if (phoneScreen.matches) {
       setCatalogOpen(event.state === "review-catalog");
@@ -1084,6 +1088,7 @@ function ArtifactReview({
       window.history.pushState(null, "", href);
     }
     if (nextProjectId !== projectId) {
+      searchedFrom.current ??= projectId;
       keepSearch();
       setProjectId(nextProjectId);
     }
@@ -1096,6 +1101,7 @@ function ArtifactReview({
     previewPanelRef.current?.focus({preventScroll: true});
   }, [inLibrary, keepSearch, modeOverride, previewPanelRef, projectId, selectArtifact, setCatalogOpen]);
   const selectProject = (nextProjectId: string, leaveCatalog = changeCatalogProject): void => {
+    searchedFrom.current = null;
     if (nextProjectId !== projectId) {
       leaveCatalog();
       setSelectedArtifactId(null);
@@ -1713,11 +1719,21 @@ function ArtifactReview({
       </span>
     </>
   ) : null;
-  const projectHref = `/review?${new URLSearchParams({project: projectId}).toString()}`;
+  const projectHref = projectAddress(projectId);
   /** Show the library, without a reload of the application. */
   const showLibrary = (): void => {
     openedForSelection.current = false;
-    if (selectedArtifactId !== null) window.history.pushState(null, "", projectHref);
+    // A result of another project returns to the search that found it, as Back does.
+    const origin = searchedFrom.current;
+    searchedFrom.current = null;
+    const returns = origin !== null && origin !== projectId && otherProjects.wanted;
+    if (selectedArtifactId !== null) {
+      window.history.pushState(null, "", returns ? projectAddress(origin) : projectHref);
+    }
+    if (returns) {
+      keepSearch();
+      setProjectId(origin);
+    }
     setSelectedArtifactId(null);
     setSelectedVersionId(null);
     setSelectedPath(null);

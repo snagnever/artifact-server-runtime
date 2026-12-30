@@ -1526,6 +1526,11 @@ ul.as-project-list {
     clip-path: inset(50%);
     position: absolute;
   }
+
+  /* A person who searches reads the text, so the other controls leave their room. */
+  .as-home .as-search-group:has(input:focus, input:not(:placeholder-shown)) > :is(.as-list-picture, .as-header-actions) {
+    display: none;
+  }
 }
 
 .as-workspace {
@@ -5609,6 +5614,12 @@ ul.as-project-list {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* In a narrow list, the name of the workspace becomes shorter before the project does. */
+:is(.as-workspace-name, .as-workspace-trigger) + .as-project-trigger {
+  flex: 1 0 auto;
+  max-width: 60%;
 }
 
 .as-gate small + small {

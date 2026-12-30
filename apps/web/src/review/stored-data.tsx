@@ -17,6 +17,7 @@ import {downloadName, saveFile} from "@/page-runtime/downloads";
 import {InspectorSection} from "./inspector-section.tsx";
 import {StoredRecordDeletion, StoredRecordEditor} from "./stored-record-change.tsx";
 import {
+  isText,
   maximumColumns,
   numberAuthors,
   recordField,
@@ -196,7 +197,7 @@ export function DataInspector({artifactId, artifactName, canChange, projectId, r
   );
 }
 
-/** The first records of one list: the first field, then the next fields in one line. */
+/** The first records of one list: the first text, then the next fields in one line. */
 function CollectionSummary({artifactId, collection: {collection, documentCount}, projectId, stored}: {
   readonly artifactId: string;
   readonly collection: StoredCollection;
@@ -229,9 +230,16 @@ function CollectionSummary({artifactId, collection: {collection, documentCount},
       {records === null ? null : (
         <ul className="as-data-records">
           {records.slice(0, recordsInPanel).map(({id, value}) => {
-            const [first, ...rest] = recordFields([{value}])
-              .map((field) => ({field: visibleText(field), text: shownText(recordField(value, field))}))
+            const shown = recordFields([{value}])
+              .map((field) => ({
+                field: visibleText(field),
+                named: isText(recordField(value, field)),
+                text: shownText(recordField(value, field)),
+              }))
               .filter(({text}) => text !== "");
+            // A title such as "No" does not tell one record from another.
+            const first = shown.find(({named}) => named) ?? shown[0];
+            const rest = shown.filter((item) => item !== first);
             return (
               <li key={id}>
                 <strong>{first?.text ?? id}</strong>
@@ -529,7 +537,7 @@ function RecordTable({canChange, collection, onChange, page, visitorId}: {
               {columns.map((field) => <th key={field} scope="col">{visibleText(field)}</th>)}
               <th scope="col">{t("Written by")}</th>
               <th scope="col">{t("Changed")}</th>
-              {canChange ? <th scope="col"><span className="sr-only">{t("Actions")}</span></th> : null}
+              {canChange ? <th className="as-stored-data__actions" scope="col"><span className="sr-only">{t("Actions")}</span></th> : null}
             </tr>
           </thead>
           <tbody>

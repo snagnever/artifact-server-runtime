@@ -107,14 +107,21 @@ test.describe("The menu of an artifact, its link, and its versions", () => {
   test("ADM-031-B: Share says that the link of a local server opens only on this computer, before and after the save", async () => {
     const {page} = fixture;
     const local = "This link opens only on this computer. It does not open for another person.";
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
     await page.goto(currentReviewLink(guide));
     await barOf(page).getByRole("button", {name: "Share"}).click();
     await expect(shareOf(page)).toContainText(local);
     const access = shareOf(page).getByRole("combobox", {name: "Who can open it"});
     await access.selectOption("public_link");
     await expect(shareOf(page)).toContainText(local);
+    // The text for a server on the internet says the opposite.
+    await expect(shareOf(page)).not.toContainText("Anyone who can reach this server");
     await shareOf(page).getByRole("button", {name: "Save and copy link"}).click();
-    await expect(shareOf(page)).toContainText("Saved.");
+    await expect(shareOf(page).getByRole("button", {name: "Link copied"})).toBeVisible();
+    // The words of the button come back, and the message stays.
+    await expect(shareOf(page).getByRole("button", {name: "Copy link"})).toBeVisible();
+    await expect(shareOf(page).getByRole("status")).toHaveText("Saved. Link copied.");
+    await expect(shareOf(page).locator(".as-share-message")).toHaveText("Saved. Link copied.");
     await expect(shareOf(page)).toContainText(local);
   });
 

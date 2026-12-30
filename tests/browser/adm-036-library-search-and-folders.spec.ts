@@ -6,6 +6,7 @@ import {signInAdministrator} from "../support/agent-dispatch.js";
 import {publishNew} from "../support/publishing.js";
 import {
   type BrowserFixture,
+  chooseInMore,
   libraryOf,
   showFrame,
   startBrowserFixture,
@@ -110,6 +111,14 @@ test("ADM-036-B: a search without a result names its project, and continues in t
   await page.goBack();
   await expect(library.getByRole("searchbox")).toHaveValue("horizon");
   await expect(found.getByRole("button", {name: /^Horizon proposal/u})).toBeVisible();
+
+  // All artifacts returns to the same search, and not to the other project.
+  await found.getByRole("button", {name: /^Horizon proposal/u}).click();
+  await expect(page).toHaveTitle(/^Horizon proposal · Sales/u);
+  await chooseInMore(page, "All artifacts");
+  await expect(library.getByRole("searchbox")).toHaveValue("horizon");
+  await expect(found.getByRole("button", {name: /^Horizon proposal/u})).toBeVisible();
+  expect(new URL(page.url()).searchParams.get("project")).toBe("prj_default");
   await library.getByRole("button", {name: "Clear search"}).click();
   await expect(library.getByRole("button", {name: /^Invitation/u})).toBeVisible();
   await expect(found).toHaveCount(0);
@@ -353,4 +362,22 @@ test("ADM-039-F: the search has one button that clears it, and a new folder puts
   await page.mouse.click(before.x + before.width / 2, before.y + before.height / 2);
   await expect(dialog.getByRole("button", {name: /^Confirm/u})).toHaveCount(0);
   await expect(dialog.getByRole("button", {name: /^Delete folder/u})).toHaveCount(2);
+});
+
+test("ADM-039-F: on a phone, the search has room for its text", async () => {
+  const {page} = fixture;
+  await publish("Invitation");
+  await createProject("Sales");
+  await page.setViewportSize({height: 915, width: 412});
+  const library = await openLibrary();
+  const search = library.getByRole("searchbox");
+  const settings = page.getByRole("link", {name: "Open settings"});
+  await expect(settings).toBeVisible();
+  await search.fill("invitation");
+  await expect(settings).toBeHidden();
+  expect((await search.boundingBox())?.width ?? 0).toBeGreaterThan(110);
+  expect(await search.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+  await library.getByRole("button", {name: "Clear search"}).click();
+  await search.blur();
+  await expect(settings).toBeVisible();
 });
