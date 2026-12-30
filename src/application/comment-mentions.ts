@@ -159,7 +159,10 @@ interface CommentMentionOperations {
   readonly listForArtifact: (
     command: ArtifactMentionsCommand,
   ) => Effect.Effect<readonly ArtifactMentionView[], CommentMentionFailure>;
-  /** Read the comments that mention the caller, on artifacts it can read now. */
+  /**
+   * Read the comments that mention the caller and the replies to its comments,
+   * on artifacts it can read now.
+   */
   readonly listOwn: (
     principal: Principal,
   ) => Effect.Effect<MemberMentions, CommentMentionFailure>;

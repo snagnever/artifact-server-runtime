@@ -66,9 +66,9 @@ export function useArtifactCatalog(
     });
   }, []);
 
-  const incrementCommentTotal = useCallback((artifactId: string) => {
+  const changeOpenComments = useCallback((artifactId: string, difference: number) => {
     editItems((current) => current.map((item) => item.artifact.id === artifactId
-      ? {...item, commentCount: item.commentCount + 1}
+      ? {...item, commentCount: Math.max(0, item.commentCount + difference)}
       : item));
   }, [editItems]);
 
@@ -133,6 +133,8 @@ export function useArtifactCatalog(
     if (projectId === "" || listLoading || refreshingRef.current) return;
     const requestGeneration = catalogRequestGenerationRef.current;
     const editGeneration = editGenerationRef.current;
+    // Agents and other people also change the folders that the list shows.
+    void folders.reload();
     const fresh = new Map<string, CatalogItems[number]>();
     // A new artifact must not push the last row out of a complete list.
     const rowsToRead = nextCursor === null ? items.length + 1 : items.length;
@@ -186,6 +188,11 @@ export function useArtifactCatalog(
     clearSearchAndFilters();
     setCatalogSort("newest");
   }, [clearSearchAndFilters]);
+  /** Keep the search in another project. A folder belongs to one project. */
+  const keepSearch = useCallback((): void => {
+    setCatalogKnownTags([]);
+    setCatalogFolder(null);
+  }, []);
   const replaceArtifact = (artifact: ArtifactDetails["artifact"]): void => {
     editItems((current) => current.map((item) => item.artifact.id === artifact.id
       ? {...item, artifact}
@@ -196,19 +203,25 @@ export function useArtifactCatalog(
       ? {...item, artifact: {...item.artifact, name}}
       : item));
   };
-  /** Show a new folder or pin, and drop the row if it left a filter. */
-  const placementChanged = ({artifactId, folder, pinned}: ArtifactPlacement): void => {
-    editItems((current) => current.map((item) => item.artifact.id === artifactId
-      ? {...item, folderId: folder?.id ?? null, pinned}
-      : item));
+  /** Show new folders and pins, and drop each row that left a filter. */
+  const placementsChanged = (placements: readonly ArtifactPlacement[]): void => {
+    const changed = new Map(placements.map((placement) => [placement.artifactId, placement]));
+    editItems((current) => current.map((item) => {
+      const placement = changed.get(item.artifact.id);
+      return placement === undefined
+        ? item
+        : {...item, folderId: placement.folder?.id ?? null, pinned: placement.pinned};
+    }));
     void folders.reload();
     if (catalogFolder !== null || pinnedOnly) void loadArtifacts(null);
   };
   const removeArtifact = (id: string): void => {
     editItems((current) => current.filter(({artifact}) => artifact.id !== id));
+    void folders.reload();
     void loadArtifacts(null);
   };
   return {
+    changeOpenComments,
     changeProject,
     clearFilters,
     clearSearchAndFilters,
@@ -217,14 +230,14 @@ export function useArtifactCatalog(
     error: listError,
     folderFilter: catalogFolder,
     folders,
-    incrementCommentTotal,
     items,
+    keepSearch,
     knownTags: catalogKnownTags,
     loadMore: () => nextCursor === null || listLoading ? undefined : loadArtifacts(nextCursor),
     loading: listLoading,
     nextCursor,
     pinnedOnly,
-    placementChanged,
+    placementsChanged,
     query,
     removeArtifact,
     renameArtifact,

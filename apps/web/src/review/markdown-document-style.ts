@@ -1,3 +1,4 @@
+import {keyboardPassagesScript} from "@/review-frame/page-keyboard-passages";
 import {markPlaceScript} from "@/review-frame/page-mark-place";
 import {pageScrollScript} from "@/review-frame/page-scroll";
 
@@ -119,7 +120,7 @@ th { font-weight: 650; background: var(--md-subtle); }
 
 /**
  * The script of the document. It also reports the scroll of the document and the
- * place of a mark, as the scripts of an HTML page do. The sandbox cannot open tabs or navigate away
+ * place of a mark, and gives the passages to the keyboard, as the scripts of an HTML page do. The sandbox cannot open tabs or navigate away
  * usefully, so a plain click on an external or bundled-file link is handed to
  * the review frame, which validates it and asks Review to act. Clicks that the
  * annotation layer already claimed (Annotate mode) are left alone.
@@ -137,5 +138,6 @@ export function markdownDocumentScript(): string {
   });
 })();
 ${pageScrollScript()}
-${markPlaceScript()}`;
+${markPlaceScript()}
+${keyboardPassagesScript()}`;
 }

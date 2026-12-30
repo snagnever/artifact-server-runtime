@@ -55,7 +55,7 @@ export function PageCommentThread({
         </button>
       </div>
       <div className="as-comment-card__body">
-        <CommentText body={thread.body} commentId={thread.id} />
+        <CommentText authorId={thread.author.principalId} body={thread.body} commentId={thread.id} />
         {thread.path === null || lost || byPage ? (
           <footer>
             {thread.path === null ? <span>{t("Whole version")}</span> : null}

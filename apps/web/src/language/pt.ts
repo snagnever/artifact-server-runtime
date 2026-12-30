@@ -102,9 +102,13 @@ export const pt = {
   "View files": "Ver arquivos",
   "View projects": "Ver projetos",
   Viewing: "Em exibição",
+  "You are viewing": "Você está vendo",
   Views: "Visualizações",
   "Rename “{name}”": "Renomear “{name}”",
   "Name of the artifact": "Nome do artefato",
+  "Close message": "Fechar mensagem",
+  "Rename artifact": "Renomear artefato",
+  "“{name}” was deleted.": "“{name}” foi excluído.",
   "The name could not be changed.": "Não foi possível mudar o nome.",
   "Who can open it: {access}": "Quem pode abrir: {access}",
   "Who can open it: {access}. Select to change it.":
@@ -125,7 +129,7 @@ export const pt = {
   "Artifact Lib could not open this link.": "O Artifact Lib não conseguiu abrir este link.",
 
   // Artifact ownership
-  "Local agent": "Agente local",
+  "AI agent of this server": "Agente de IA deste servidor",
 
   // Artifact statistics
   "Former member": "Ex-membro",
@@ -175,8 +179,8 @@ export const pt = {
   unknown: "desconhecida",
   "{count} artifact": "{count} artefato",
   "{count} artifacts": "{count} artefatos",
-  "{count} comment across versions": "{count} comentário em todas as versões",
-  "{count} comments across versions": "{count} comentários em todas as versões",
+  "{count} open comment across versions": "{count} comentário aberto em todas as versões",
+  "{count} open comments across versions": "{count} comentários abertos em todas as versões",
   "{count} loaded": "{count} carregados",
 
   // Comment composer
@@ -186,6 +190,7 @@ export const pt = {
   Discard: "Descartar",
   Draft: "Rascunho",
   "Post with Control or Command + Enter": "Publicar com Control ou Command + Enter",
+  "Write your reply.": "Escreva a sua resposta.",
 
   // Comments
   "Agent presence": "Situação dos agentes",
@@ -381,15 +386,20 @@ export const pt = {
   "{name}, connected": "{name}, conectado",
   "The first agent that connects": "O primeiro agente que conectar",
   "Not connected now": "Não conectado agora",
-  "Mentions of you": "Citações a você",
-  "Mentions of you, {count} unread": "Citações a você, {count} não lidas",
-  "Mentions of you, {count} unread##one mention": "Citações a você, {count} não lida",
+  "{names} will get a notice.": "{names} vão receber um aviso.",
+  "{names} will get a notice.##one person": "{names} vai receber um aviso.",
+  "{names} got a notice.": "{names} receberam um aviso.",
+  "{names} got a notice.##one person": "{names} recebeu um aviso.",
+  "Mentions and replies": "Citações e respostas",
+  "Mentions and replies, {count} unread": "Citações e respostas, {count} não lidas",
+  "Mentions and replies, {count} unread##one comment": "Citações e respostas, {count} não lida",
   "Couldn’t load the mentions.": "Não foi possível carregar as citações.",
   "Mark all as read": "Marcar todas como lidas",
-  "When a person writes @ and your name in a comment, it appears here.":
-    "Quando uma pessoa escreve @ e o seu nome em um comentário, ele aparece aqui.",
+  "When a person answers your comment or writes @ and your name, it appears here.":
+    "Quando uma pessoa responde ao seu comentário ou escreve @ e o seu nome, o texto aparece aqui.",
   Unread: "Não lida",
-  "{author} in {artifact}": "{author} em {artifact}",
+  "{author} mentioned you in {artifact}": "{author} citou você em {artifact}",
+  "{author} replied to you in {artifact}": "{author} respondeu a você em {artifact}",
 
   // Dispatch toast
   "Canceled for {threads}.": "Cancelado: {threads}.",
@@ -514,6 +524,7 @@ export const pt = {
   "Use this version": "Usar esta versão",
   "Version details": "Detalhes da versão",
   "current##version": "atual",
+  "Everyone sees this one": "Todos veem esta",
   "from the page": "pela página",
   "link to version {number}": "link da versão {number}",
   "{count} events loaded": "{count} eventos carregados",
@@ -590,6 +601,35 @@ export const pt = {
   "The change failed.": "A mudança falhou.",
   "The folder and the pin did not load.": "Não foi possível carregar a pasta e a marcação de fixado.",
   Unpin: "Desafixar",
+
+  // Folders in the list, selection, and search of all projects
+  "Create and move": "Criar e mover",
+  "In the archived project {project}": "No projeto arquivado {project}",
+  "In the project {project}": "No projeto {project}",
+  "Move to a folder": "Mover para uma pasta",
+  "No results for “{query}” in the project {project}.": "Nenhum resultado para “{query}” no projeto {project}.",
+  "No results in the other projects.": "Nenhum resultado nos outros projetos.",
+  "Open the folder": "Abrir a pasta",
+  "Search in all projects": "Buscar em todos os projetos",
+  "Searching the other projects…": "Buscando nos outros projetos…",
+  "Select artifacts": "Selecionar artefatos",
+  "Select artifacts in the list of all artifacts, and move them to this folder.":
+    "Selecione artefatos na lista de todos os artefatos e mova-os para esta pasta.",
+  "Select the artifacts that you want to put in a folder.": "Selecione os artefatos que você quer pôr em uma pasta.",
+  "Selected artifacts": "Artefatos selecionados",
+  "Show all artifacts": "Mostrar todos os artefatos",
+  "Show all folders ({count})": "Mostrar todas as pastas ({count})",
+  "Show all results of {project}": "Mostrar todos os resultados de {project}",
+  "The search failed in {count} project.": "A busca falhou em {count} projeto.",
+  "The search failed in {count} projects.": "A busca falhou em {count} projetos.",
+  "These artifacts did not move: {names}": "Estes artefatos não foram movidos: {names}",
+  "This folder is empty": "Esta pasta está vazia",
+  "{count} artifact is now in no folder.": "{count} artefato agora está sem pasta.",
+  "{count} artifact is now in {folder}.": "{count} artefato agora está em {folder}.",
+  "{count} artifact selected": "{count} artefato selecionado",
+  "{count} artifacts are now in no folder.": "{count} artefatos agora estão sem pasta.",
+  "{count} artifacts are now in {folder}.": "{count} artefatos agora estão em {folder}.",
+  "{count} artifacts selected": "{count} artefatos selecionados",
 
   // Main screen of Review
   "Add comment": "Comentar",
@@ -715,6 +755,7 @@ export const pt = {
   // Owner
   "Another member": "Outro membro",
   "Deleted person": "Pessoa excluída",
+  "Local administrator": "Administrador local",
   Change: "Mudar",
   "Change owner": "Mudar o dono",
   "Choose a member": "Escolha um membro",
@@ -1057,6 +1098,41 @@ export const pt = {
   "Save reply": "Salvar resposta",
   "This permanently removes the reply by {author} from the conversation.":
     "Esta ação remove da conversa a resposta de {author}. Não é possível desfazer.",
+
+  // Parts of a page
+  "Article##a part of a page": "Artigo",
+  "Button##a part of a page": "Botão",
+  "Caption##a part of a page": "Legenda",
+  "Cell##a part of a page": "Célula",
+  "Code##a part of a page": "Código",
+  "Figure##a part of a page": "Figura",
+  "Footer##a part of a page": "Rodapé",
+  "Form##a part of a page": "Formulário",
+  "Header##a part of a page": "Cabeçalho",
+  "Header cell##a part of a page": "Célula de título",
+  "Heading##a part of a page": "Título",
+  "Illustration##a part of a page": "Ilustração",
+  "Image##a part of a page": "Imagem",
+  "Input##a part of a page": "Campo",
+  "Label##a part of a page": "Rótulo",
+  "Link##a part of a page": "Link",
+  "List##a part of a page": "Lista",
+  "List item##a part of a page": "Item da lista",
+  "Main##a part of a page": "Conteúdo principal",
+  "Navigation##a part of a page": "Navegação",
+  "Paragraph##a part of a page": "Parágrafo",
+  "Quote##a part of a page": "Citação",
+  "Row##a part of a page": "Linha",
+  "Section##a part of a page": "Seção",
+  "Sidebar##a part of a page": "Barra lateral",
+  "Table##a part of a page": "Tabela",
+  "Comment {number}": "Comentário {number}",
+  "Comments here": "Comentários aqui",
+  "{number} comments here": "{number} comentários aqui",
+  "Click the passage that you want to comment on.": "Clique no trecho que você quer comentar.",
+  "Tap the passage that you want to comment on.": "Toque no trecho que você quer comentar.",
+  "Press Tab to choose a passage and Enter to comment on it. Press Escape to use the page.":
+    "Use Tab para escolher o trecho e Enter para comentar. Use Escape para voltar à página.",
 
   // Selection
   "Add target": "Adicionar local",
@@ -1579,8 +1655,11 @@ export const pt = {
 
   // Share access
   "Access could not be changed.": "Não foi possível mudar o acesso.",
-  "Anyone can forward the link. It does not make a local server reachable from the internet.":
-    "Qualquer pessoa pode encaminhar o link. O link não torna um servidor local acessível pela internet.",
+  "Anyone can forward the link.": "Qualquer pessoa pode encaminhar o link.",
+  "This link opens only on this computer. It does not open for another person.":
+    "Este link só abre neste computador. Ele não abre para outra pessoa.",
+  "Your AI cannot open or change the page with this choice.":
+    "A sua IA não consegue abrir nem mudar a página com esta escolha.",
   "Anyone who can reach this server can open the page without an account. Members can also comment.":
     "Qualquer pessoa que alcança este servidor pode abrir a página sem conta. Os membros também podem comentar.",
   "Public: anyone with the link": "Público: qualquer pessoa com o link",

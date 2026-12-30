@@ -486,11 +486,11 @@ requirements:
 
   - id: ART-011
     kind: behavior
-    behavior: The Review catalog shows exact comment totals and can filter artifacts by comment presence or order them by newest and most commented before pagination.
+    behavior: The Review catalog shows the exact number of open comments and can filter artifacts by comment presence or order them by newest and most open comments before pagination.
     owner: artifact-core
     source: {file: artifact-server-product-spec.html, anchor: artifact}
     acceptance:
-      behavior: {id: ART-011-B, description: "Show exact per-artifact comment totals, filter the complete project catalog to artifacts with or without comments, and page a deterministic most-commented ordering."}
+      behavior: {id: ART-011-B, description: "Show the exact number of open comments of each artifact, filter the complete project catalog to artifacts with or without comments, and page a deterministic most-commented ordering."}
       failure: {id: ART-011-F, description: "Reject a cursor from another ordering, preserve the selected Review when filtering hides it, and never reduce filtering or sorting to the artifacts already loaded in the browser."}
     deployments: *all
     status: implementing
@@ -3277,6 +3277,76 @@ requirements:
     depends_on: [CMT-012, PRJ-005]
     evidence: []
 
+  - id: CMT-026
+    kind: behavior
+    behavior: In Comment mode, a person selects a passage of the page, opens the editor, and returns to that passage with the keyboard only.
+    owner: artifact-comments
+    source: {file: artifact-comments-spec.md, anchor: choose-the-passage-of-a-comment}
+    acceptance:
+      behavior: {id: CMT-026-B, description: "Start Comment mode with Enter, move through the texts and the illustration with Tab, the arrow keys, Home, and End, open the editor with Enter, and post the comment. Observe the outline and the name of each passage, and that the focus returns to the same passage after a post and after Escape."}
+      failure: {id: CMT-026-F, description: "Outside Comment mode the keys keep their function in the page. In Comment mode, Shift+Tab before the first passage and Tab after the last one leave the page, hidden text is no passage, and Escape leaves no attribute on the page."}
+    deployments: *all
+    status: implementing
+    proof_gap: Local Chromium tests prove the behavior. Firefox, WebKit, a screen reader, and team-deployment runs remain unrecorded.
+    depends_on: [CMT-014, CMT-015]
+    evidence: []
+
+  - id: CMT-027
+    kind: behavior
+    behavior: Comment mode says over the page what the person does next, and the viewer names the elements of the page in the language of the person.
+    owner: artifact-comments
+    source: {file: artifact-comments-spec.md, anchor: choose-the-passage-of-a-comment}
+    acceptance:
+      behavior: {id: CMT-027-B, description: "Start Comment mode in Portuguese and observe the hint above the bar, then the Portuguese name of a paragraph and of an illustration. Select the illustration and observe that the hint goes away."}
+      failure: {id: CMT-027-F, description: "The hint takes no click and does not stay after Escape, and a stored comment keeps the English name of the element."}
+    deployments: *all
+    status: implementing
+    proof_gap: Local Chromium tests prove the behavior. Firefox, WebKit, a screen reader, and team-deployment runs remain unrecorded.
+    depends_on: [CMT-014]
+    evidence: []
+
+  - id: CMT-028
+    kind: behavior
+    behavior: The author of a comment gets one notice for each reply of another person or of an agent, in the list of mentions and replies.
+    owner: artifact-comments
+    source: {file: artifact-comments-spec.md, anchor: mentions}
+    acceptance:
+      behavior: {id: CMT-028-B, description: "Reply to the comment of another member. The author sees one unread notice with the reply, opens the conversation from it, and the notice becomes read. A mention of the author in the reply and a later edit give no second notice."}
+      failure: {id: CMT-028-F, description: "An own reply and a reply to a third person give no notice. An author who loses access to the artifact and an author whose reply was deleted see none, and a key reads an empty list."}
+    deployments: *all
+    status: implementing
+    proof_gap: SQLite, D1, and Postgres storage tests, HTTP tests, and a local Chromium test prove the behavior. Firefox, WebKit, and team-deployment runs remain unrecorded.
+    depends_on: [CMT-012, CMT-025]
+    evidence: []
+
+  - id: CMT-029
+    kind: behavior
+    behavior: The author of a mention reads which members get a notice, before and after the comment is stored, and the field of a reply asks for a reply.
+    owner: artifact-comments
+    source: {file: artifact-comments-spec.md, anchor: mentions}
+    acceptance:
+      behavior: {id: CMT-029-B, description: "Mention two members and observe their names in the text about the notice under the field. Post the comment and observe that the same names got a notice. Open the field of a reply and observe that it asks for a reply."}
+      failure: {id: CMT-029-F, description: "Another member does not see this text. An edit that keeps a mention promises no second notice, and a mention of an agent promises none."}
+    deployments: *all
+    status: implementing
+    proof_gap: Local Chromium tests prove the behavior. Firefox, WebKit, and team-deployment runs remain unrecorded.
+    depends_on: [CMT-025]
+    evidence: []
+
+  - id: CMT-030
+    kind: behavior
+    behavior: The list of artifacts and the bar count the same open comments, and a comment and a reply show the time when the person wrote them.
+    owner: artifact-comments
+    source: {file: artifact-comments-spec.md, anchor: numbers-and-times}
+    acceptance:
+      behavior: {id: CMT-030-B, description: "Post two comments, reply to the first one later, and resolve the second one. The time of the first comment stays, and the list and the tab show one open comment, also after a reload. Reopen the comment and observe two."}
+      failure: {id: CMT-030-F, description: "A resolved comment does not count and does not change the order by comments, and the filter for artifacts with comments still finds its artifact."}
+    deployments: *all
+    status: implementing
+    proof_gap: SQLite HTTP tests and a local Chromium test prove the behavior. The D1 and Postgres tests prove the count only for open comments. Firefox, WebKit, and team-deployment runs remain unrecorded.
+    depends_on: [ART-011, CMT-005]
+    evidence: []
+
   - id: ADM-001
     kind: behavior
     behavior: Artifact Server ships one canonical React application for Review and settings, plus the isolated Review frame; every former application route redirects to the equivalent canonical destination without serving or loading a legacy application bundle.
@@ -3688,6 +3758,104 @@ requirements:
     status: implementing
     proof_gap: Local Chromium browser tests prove the screen. Other browsers, durable evidence, and team-deployment runs remain unrecorded.
     depends_on: [ADM-024, ADM-025, ADM-026]
+    evidence: []
+
+  - id: ADM-030
+    kind: behavior
+    behavior: The menu of an artifact changes its name, opens the data of its page, and deletes it with a message at the end, also on a phone.
+    owner: web-application
+    source: {file: single-application-administration-spec.md, anchor: the-actions-of-an-artifact-in-the-menu}
+    acceptance:
+      behavior: {id: ADM-030-B, description: "On a phone, select Rename in More, write another name, and observe it in the title of the tab; select Page data on a page that declares a list and observe the tab Data; and delete the artifact from More and observe the library with a message that has the name."}
+      failure: {id: ADM-030-F, description: "An empty name cannot be saved; a refused name stays in the dialog with the reason; Escape changes nothing; the deletion needs the exact name; and an artifact without data has no item for it."}
+    deployments: *all
+    status: implementing
+    proof_gap: ADM-030-B and ADM-030-F pass against a local server with SQLite and in Chromium. Other browsers, durable evidence, and team-deployment runs remain unrecorded.
+    depends_on: [ADM-023, VIS-002]
+    evidence: []
+
+  - id: ADM-031
+    kind: behavior
+    behavior: Share says that the link of a local server opens only on this computer, and that Only me takes the access from the local agent.
+    owner: web-application
+    source: {file: single-application-administration-spec.md, anchor: clear-results-of-sharing-and-of-versions}
+    acceptance:
+      behavior: {id: ADM-031-B, description: "Open Share on a local server, observe that the link opens only on this computer, make the artifact public, and observe the same text after the save."}
+      failure: {id: ADM-031-F, description: "An administrator sees Only me on an artifact of the local agent, reads that the AI cannot open the page, saves, and observes that the key of the local agent gets not found."}
+    deployments: *all
+    status: implementing
+    proof_gap: ADM-031-B and ADM-031-F pass against a local server with SQLite and in Chromium. Other browsers, durable evidence, and team-deployment runs remain unrecorded.
+    depends_on: [ADM-023, VIS-002]
+    evidence: []
+
+  - id: ADM-032
+    kind: behavior
+    behavior: The version that a person makes current is also the version that the page shows, and History says which version the person sees and which one everyone sees.
+    owner: web-application
+    source: {file: single-application-administration-spec.md, anchor: clear-results-of-sharing-and-of-versions}
+    acceptance:
+      behavior: {id: ADM-032-B, description: "View version 2, make version 1 current, and observe the page of version 1 with both marks on version 1."}
+      failure: {id: ADM-032-F, description: "A person who cancels, and a person whose change is refused because another version became current, keep the version that they viewed."}
+    deployments: *all
+    status: implementing
+    proof_gap: ADM-032-B and ADM-032-F pass against a local server with SQLite and in Chromium. Other browsers, durable evidence, and team-deployment runs remain unrecorded.
+    depends_on: [ADM-023, ART-010]
+    evidence: []
+
+  - id: ADM-036
+    kind: behavior
+    behavior: A search without a result names the project that it searched, and continues in the other projects of the person.
+    owner: web-application
+    source: {file: single-application-administration-spec.md, anchor: the-search-the-folders-and-the-selection}
+    acceptance:
+      behavior: {id: ADM-036-B, description: "Search for an artifact of another project, observe the name of the open project and no result, select Search in all projects, observe the artifact under the name of its project, open it, and return with Back to the same search."}
+      failure: {id: ADM-036-F, description: "A person with one project gets no wider search; a project that does not answer shows a message and Try again while the results of the others stay; an archived project has a title that says so; and a text without a result in any project says so."}
+    deployments: *all
+    status: implementing
+    proof_gap: ADM-036-B and ADM-036-F pass against a local server with SQLite and in Chromium. Other browsers, durable evidence, and team-deployment runs remain unrecorded.
+    depends_on: [ADM-019]
+    evidence: []
+
+  - id: ADM-037
+    kind: behavior
+    behavior: The list shows the folders of the project before its artifacts, and a folder opens in the list.
+    owner: web-application
+    source: {file: single-application-administration-spec.md, anchor: the-search-the-folders-and-the-selection}
+    acceptance:
+      behavior: {id: ADM-037-B, description: "Create two folders and move an artifact into one, observe both folders with their numbers and the name of the folder in the row, open the folder, open its artifact, and return with Back to the folder and then to all artifacts; and open the folder in the list beside an artifact."}
+      failure: {id: ADM-037-F, description: "An empty folder says that it is empty and leads to all artifacts, a search hides the folders, an archived project shows its folders without a control that changes them, and a project without folders shows no title for them."}
+    deployments: *all
+    status: implementing
+    proof_gap: ADM-037-B and ADM-037-F pass against a local server with SQLite and in Chromium. Other browsers, durable evidence, and team-deployment runs remain unrecorded.
+    depends_on: [ADM-019, AGT-006]
+    evidence: []
+
+  - id: ADM-038
+    kind: behavior
+    behavior: A person selects more than one artifact in the library and moves them to a folder in one step.
+    owner: web-application
+    source: {file: single-application-administration-spec.md, anchor: the-search-the-folders-and-the-selection}
+    acceptance:
+      behavior: {id: ADM-038-B, description: "Select three artifacts, one of them after a search, create a folder for them with Create and move, open the folder from the message, and take one artifact out of the folder again."}
+      failure: {id: ADM-038-F, description: "A selection opens no artifact, and Escape ends it; a folder name that exists shows the reason and moves nothing; and an artifact that the server refuses stays selected, with its name in a message, while the others move."}
+    deployments: *all
+    status: implementing
+    proof_gap: ADM-038-B and ADM-038-F pass against a local server with SQLite and in Chromium. Other browsers, durable evidence, and team-deployment runs remain unrecorded.
+    depends_on: [ADM-037]
+    evidence: []
+
+  - id: ADM-039
+    kind: behavior
+    behavior: The lists show names that differ only at their end, and the controls of the search and of the folders do not mislead a click.
+    owner: web-application
+    source: {file: single-application-administration-spec.md, anchor: the-search-the-folders-and-the-selection}
+    acceptance:
+      behavior: {id: ADM-039-B, description: "Publish three artifacts with long names that differ in the last word, and observe each complete name in the library and in the list beside an open artifact."}
+      failure: {id: ADM-039-F, description: "The search field has one button that clears it, and after a new folder the button Create is in the same place, so a second click there deletes nothing."}
+    deployments: *all
+    status: implementing
+    proof_gap: ADM-039-B and ADM-039-F pass against a local server with SQLite and in Chromium. Other browsers, durable evidence, and team-deployment runs remain unrecorded.
+    depends_on: [ADM-019, AGT-006]
     evidence: []
 
   - id: ADM-040
@@ -5361,12 +5529,12 @@ requirements:
 
   - id: SCP-003
     kind: exclusion
-    behavior: Artifact Server does not store notifications for people, workspace collaboration, or workspace membership. The mailbox of an agent (AGT-008) and the temporary presence of a page (RTM-020) are not such records. The mentions of a member in comments (CMT-025) are the one exception for people, and the server sends nothing outside the application.
+    behavior: Artifact Server does not store notifications for people, workspace collaboration, or workspace membership. The mailbox of an agent (AGT-008) and the temporary presence of a page (RTM-020) are not such records. The mentions of a member in comments (CMT-025) and the replies to a comment of the member (CMT-028) are the one exception for people, and the server sends nothing outside the application.
     owner: product-core
     source: {file: artifact-server-product-spec.html, anchor: scope}
     acceptance:
       behavior: {id: SCP-003-B, description: "Inspect product records and APIs and observe artifact metadata, versions, storage, access, audit, comment threads on its own versions with their mentions, agent mailboxes, page data, and pairing references only."}
-      failure: {id: SCP-003-F, description: "No Artifact Server endpoint or database table can create or become the authority for a person's notification other than a mention in a comment, workspace collaboration, or workspace membership records."}
+      failure: {id: SCP-003-F, description: "No Artifact Server endpoint or database table can create or become the authority for a person's notification other than a mention in a comment or a reply to a comment of the person, workspace collaboration, or workspace membership records."}
     deployments: *all
     status: specified
     depends_on: [PLN-003]

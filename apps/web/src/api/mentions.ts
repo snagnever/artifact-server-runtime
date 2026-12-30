@@ -30,7 +30,7 @@ export const mentionCandidatesSchema = z.object({
   })),
 });
 
-/** Validates the comments that mention the person who reads. */
+/** Validates the comments that mention the person who reads, and the replies to that person. */
 export const ownMentionsSchema = z.object({
   items: z.array(z.object({
     artifactId: z.string(),
@@ -41,6 +41,7 @@ export const ownMentionsSchema = z.object({
     createdAt: z.string(),
     projectId: z.string(),
     readAt: z.string().nullable(),
+    reason: z.enum(["mention", "reply"]),
     threadId: z.string(),
     versionId: z.string(),
   })),
@@ -51,9 +52,9 @@ export const ownMentionsSchema = z.object({
 export type ArtifactMention = z.infer<typeof artifactMentionSchema>;
 /** Who a comment can mention. */
 export type MentionCandidates = z.infer<typeof mentionCandidatesSchema>;
-/** The comments that mention the person who reads. */
+/** The comments that mention the person who reads, and the replies to that person. */
 export type OwnMentions = z.infer<typeof ownMentionsSchema>;
-/** One comment that mentions the person who reads. */
+/** One comment that mentions the person who reads, or one reply to that person. */
 export type OwnMention = OwnMentions["items"][number];
 
 /** One mention to store with a comment. */

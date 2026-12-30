@@ -301,7 +301,7 @@ test("CMT-015-B: changes in panel visibility settle in one frame size and preser
   }
 });
 
-test("CMT-001-B DRF-001-B ART-010-B: posting and resolving obey the viewed version while the catalog retains its total", async ({browser}) => {
+test("CMT-001-B DRF-001-B ART-010-B: posting and resolving obey the viewed version while the catalog counts the open comments of each version", async ({browser}) => {
   const fixture = await startBrowserFixture(browser);
   const {page} = fixture;
   try {
@@ -319,7 +319,7 @@ test("CMT-001-B DRF-001-B ART-010-B: posting and resolving obey the viewed versi
     await localLogin(fixture);
     await openInWorkspace(page, currentReviewLink(second));
     const rail = page.getByRole("button", {name: /Survey history.*across versions/u});
-    await expect(rail).toHaveAccessibleName(/1 comment across versions/u);
+    await expect(rail).toHaveAccessibleName(/1 open comment across versions/u);
     await page.keyboard.press("c");
     const comment = page.getByRole("textbox", {name: "Add a comment"});
     await expect(comment).toBeFocused();
@@ -339,28 +339,29 @@ test("CMT-001-B DRF-001-B ART-010-B: posting and resolving obey the viewed versi
     await comment.fill("  " + "x".repeat(8192) + " ");
     await expect(post).toBeEnabled();
     await page.keyboard.press("Control+Enter");
-    await expect(rail).toHaveAccessibleName(/2 comments across versions/u);
+    await expect(rail).toHaveAccessibleName(/2 open comments across versions/u);
     await expect(page.getByRole("tab", {name: "Comments 2"})).toBeVisible();
     await page.getByRole("tab", {name: "Details"}).click();
     await page.getByRole("button", {name: /^Version 1/u}).click();
     await expect(page.getByRole("button", {name: "View history for v1, past version"})).toBeVisible();
     await expect(page.getByRole("tab", {name: "Comments 0"})).toBeVisible();
-    await expect(rail).toHaveAccessibleName(/2 comments across versions/u);
+    await expect(rail).toHaveAccessibleName(/2 open comments across versions/u);
     await page.getByRole("button", {name: "Use this version"}).click();
     await page.getByRole("button", {name: "Cancel"}).click();
-    await expect(page.getByRole("button", {name: /^Version 2/u})).toContainText("current");
+    await expect(page.getByRole("button", {name: /^Version 2/u})).toContainText("Everyone sees this one");
     await page.getByRole("button", {name: /^Version 2/u}).click();
     await page.getByRole("tab", {name: "Comments 2"}).click();
     await page.getByRole("article").filter({hasText: "Check the total"}).getByRole("button", {name: "Resolve"}).click();
     const filter = page.getByRole("combobox", {name: "Comment filter"});
     await expect(filter.locator("option")).toHaveText(["Open (1)", "All (2)", "Resolved (1)"]);
+    await expect(rail).toHaveAccessibleName(/1 open comment across versions/u);
     await filter.selectOption("resolved");
     await page.getByRole("button", {name: "Reopen"}).click();
     await filter.selectOption("open");
     await expect(page.getByRole("article")).toHaveCount(2);
-    await expect(rail).toHaveAccessibleName(/2 comments across versions/u);
+    await expect(rail).toHaveAccessibleName(/2 open comments across versions/u);
     await page.reload();
-    await expect(rail).toHaveAccessibleName(/2 comments across versions/u);
+    await expect(rail).toHaveAccessibleName(/2 open comments across versions/u);
     await expect(page.getByRole("tab", {name: "Comments 2"})).toBeVisible();
   } finally {
     await stopBrowserFixture(fixture);

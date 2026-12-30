@@ -91,6 +91,7 @@ export function ReviewDraftComposer({
             }
             return posted;
           }}
+          placeholder={reply ? t("Write your reply.") : t("Describe what should change and why.")}
           submitLabel={reply ? t("Post reply") : t("Post comment")}
         />
       )}

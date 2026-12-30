@@ -151,8 +151,8 @@ export function useReviewComments({
   activePath,
   artifactId,
   openPath,
-  onCreated,
   onCurrentVersion,
+  onOpenChanged,
   onVersionChanged,
   projectId,
   versionId,
@@ -160,14 +160,18 @@ export function useReviewComments({
   readonly artifactId: string | null;
   readonly activePath: string | null;
   readonly openPath: (path: string) => void;
-  readonly onCreated: (artifactId: string) => void;
   /** Receives the current version of the artifact with each poll. */
   readonly onCurrentVersion: (versionId: string) => void;
+  /** Receives how many more open comments the artifact has, or fewer with a negative number. */
+  readonly onOpenChanged: (artifactId: string, difference: number) => void;
   readonly onVersionChanged: (versionId: string) => void;
   readonly projectId: string;
   readonly versionId: string | null;
 }): ReviewCommentSession {
   const [threads, setThreads] = useState<readonly CommentThread[]>([]);
+  /** The version that `threads` belongs to, or null before the first answer. */
+  const [loadedVersionId, setLoadedVersionId] = useState<string | null>(null);
+  const openTotal = useRef<number | null>(null);
   const [repliesByThread, setRepliesByThread] = useState<ReadonlyMap<
     string,
     readonly CommentReply[]
@@ -220,6 +224,7 @@ export function useReviewComments({
         if (reloadGenerationRef.current !== generation) return;
         setPollError(null);
         setLoadError(null);
+        setLoadedVersionId(versionId);
         setThreads(conversations.map(({thread}) => thread));
         setRepliesByThread(new Map(
           conversations.map(({replies, thread}) => [thread.id, replies]),
@@ -237,6 +242,7 @@ export function useReviewComments({
     visibleVersion.current = versionId;
     setLoadError(null);
     setPollError(null);
+    setLoadedVersionId(null);
     setThreads([]);
     setRepliesByThread(new Map());
     setSelectedThreadId(null);
@@ -260,6 +266,20 @@ export function useReviewComments({
       setSelectedThreadId(null);
     }
   }, [selectedThreadId, threads]);
+
+  // The list of artifacts shows the open comments. Each change of this list also
+  // changes that number: a new, resolved, reopened, or sent comment, and the
+  // changes of other people.
+  useEffect(() => {
+    if (artifactId === null || loadedVersionId === null || loadedVersionId !== versionId) {
+      openTotal.current = null;
+      return;
+    }
+    const before = openTotal.current;
+    const open = threads.filter(({state}) => state === "open").length;
+    openTotal.current = open;
+    if (before !== null && before !== open) onOpenChanged(artifactId, open - before);
+  }, [artifactId, loadedVersionId, onOpenChanged, threads, versionId]);
 
   const poll = useCallback(async (): Promise<void> => {
     if (artifactId === null || projectId === "" || versionId === null) return;
@@ -328,7 +348,10 @@ export function useReviewComments({
           idempotencyKey,
         )
       );
-      if (!created.replayed) onCreated(artifactId);
+      // The list on the screen counts its own new comments.
+      if (!created.replayed && (!isCurrent() || created.thread.versionId !== versionId)) {
+        onOpenChanged(artifactId, 1);
+      }
       if (!isCurrent()) return true;
       if (created.thread.versionId !== versionId) {
         onVersionChanged(created.thread.versionId);
@@ -341,7 +364,7 @@ export function useReviewComments({
       if (isCurrent()) setError(caught instanceof Error ? caught : new Error(t("Comment creation failed.")));
       return false;
     }
-  }, [artifactId, isCurrent, onCreated, onVersionChanged, ownership, projectId, reload, versionId]);
+  }, [artifactId, isCurrent, onOpenChanged, onVersionChanged, ownership, projectId, reload, versionId]);
 
   const changeState = useCallback(async (thread: CommentThread): Promise<CommentThread | null> => {
     if (artifactId === null || projectId === "" || versionId !== thread.versionId || !isCurrent()) return null;

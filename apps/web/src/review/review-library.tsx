@@ -20,7 +20,7 @@ export function LibraryInspector({artifact, canManage, catalog}: {
   readonly catalog: ArtifactCatalog;
 }) {
   const {id, projectId} = artifact;
-  const {folders, placementChanged} = catalog;
+  const {folders, placementsChanged} = catalog;
   const [placement, setPlacement] = useState<ArtifactPlacement | null>(null);
   const [error, setError] = useState<Error | null>(null);
   const [pending, setPending] = useState(false);
@@ -48,7 +48,7 @@ export function LibraryInspector({artifact, canManage, catalog}: {
     try {
       const changed = await operation();
       setPlacement(changed);
-      placementChanged(changed);
+      placementsChanged([changed]);
     } catch (caught) {
       setError(errorFrom(caught instanceof Error ? caught : null, t("The change failed.")));
     } finally {
@@ -95,7 +95,8 @@ export function LibraryInspector({artifact, canManage, catalog}: {
   );
 }
 
-function ManageFoldersDialog({catalog, projectId}: {
+/** Create, rename, and delete the folders of one project. */
+export function ManageFoldersDialog({catalog, projectId}: {
   readonly catalog: ArtifactCatalog;
   readonly projectId: string;
 }) {
@@ -122,7 +123,7 @@ function ManageFoldersDialog({catalog, projectId}: {
       <Dialog.Trigger className="as-inspector-section__action">{t("Manage folders")}</Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Backdrop className="as-confirm-dialog__backdrop" />
-        <Dialog.Popup className="as-confirm-dialog">
+        <Dialog.Popup className="as-confirm-dialog as-folders-dialog">
           <Dialog.Title>{t("Folders")}</Dialog.Title>
           <Dialog.Description>
             {t("Each person in this project can see folder names. A folder does not change who can read an artifact.")}

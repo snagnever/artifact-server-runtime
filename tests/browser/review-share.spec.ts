@@ -214,7 +214,7 @@ test("AUTH-004-B AUTH-004-F CMT-017-F: access follows the release, recovers a re
     await page.keyboard.press("Escape");
     await expect(page).toHaveURL(new RegExp(first.version.id, "u"));
     await page.getByRole("tab", {name: "Details"}).click();
-    await expect(page.getByRole("button", {name: /^Version 3/u})).toHaveText(/current/u);
+    await expect(page.getByRole("button", {name: /^Version 3/u})).toHaveText(/Everyone sees this one/u);
   } finally {
     await stopBrowserFixture(fixture);
   }

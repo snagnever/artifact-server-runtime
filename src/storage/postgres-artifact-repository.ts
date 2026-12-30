@@ -173,6 +173,7 @@ import type {ProjectAccessRepository} from "../core/project-access.js";
 import type {DeletedDataRepository} from "../core/deleted-data.js";
 import type {PublicLinkBlockRepository} from "../core/public-link-block.js";
 import {createCommentMentionRepository} from "./comment-mention-statements.js";
+import {isOpenComment} from "./open-comments.js";
 import type {StorageUsageRepository} from "../core/service-limits.js";
 import {createStorageUsageRepository} from "./storage-usage-statements.js";
 import {createDeletedDataRepository} from "./deleted-data-statements.js";
@@ -2088,9 +2089,9 @@ export class PostgresArtifactRepository implements
     return this.#database.run(Effect.gen({self: this}, function*() {
       const sql = yield* SqlClient;
       const commentFilterSql = command.comments === "with"
-        ? `"commentCount" > 0`
+        ? `"hasComments"`
         : command.comments === "without"
-          ? `"commentCount" = 0`
+          ? `NOT "hasComments"`
           : "TRUE";
       const cursorSql = command.sort === "comments"
         ? `($7::int IS NULL OR "commentCount" < $7
@@ -2151,7 +2152,14 @@ export class PostgresArtifactRepository implements
               WHERE comment_threads.installation_id = artifacts.installation_id
                 AND comment_threads.project_id = artifacts.project_id
                 AND comment_threads.artifact_id = artifacts.id
+                AND ${isOpenComment}
             ) AS "commentCount",
+            EXISTS (
+              SELECT 1 FROM comment_threads
+              WHERE comment_threads.installation_id = artifacts.installation_id
+                AND comment_threads.project_id = artifacts.project_id
+                AND comment_threads.artifact_id = artifacts.id
+            ) AS "hasComments",
             (
               SELECT description FROM versions
               WHERE versions.installation_id = artifacts.installation_id

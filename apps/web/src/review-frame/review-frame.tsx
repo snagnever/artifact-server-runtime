@@ -7,6 +7,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 
+import { viewerNames } from "@/components/comments/element-names";
 import { t } from "@/language/language";
 import { useLanguage } from "@/language/use-language";
 import { refusePort } from "@/page-runtime/protocol";
@@ -15,6 +16,11 @@ import { withBaseHref } from "./base-href.ts";
 import {fragmentMessageType, setFragmentPrefix} from "./page-fragment.ts";
 import {lineInFile, pageErrorMessageType} from "./page-errors.ts";
 import { readFieldsMessageType } from "./page-fields.ts";
+import {
+  choosePassageMessage,
+  keyboardPassagesPrefix,
+  passageChosenMessageType,
+} from "./page-keyboard-passages.ts";
 import {followMarkPrefix, markPlaceMessageType} from "./page-mark-place.ts";
 import {scrollMessageType} from "./page-scroll.ts";
 import {setThemePrefix} from "./page-theme.ts";
@@ -87,6 +93,9 @@ const markPlaceSchema = z.object({
 
 /** The viewer in the page can draw marks. It says this one time for each document. */
 const viewerReadySchema = z.object({type: z.literal("plannotator-bridge-ready")});
+
+/** The next comment on the page comes from the keyboard. */
+const passageChosenSchema = z.object({type: z.literal(passageChosenMessageType)}).strict();
 
 /** An error that a page reports from its opaque sandbox. */
 const pageErrorMessageSchema = z.object({
@@ -194,7 +203,7 @@ function applyTheme(theme: ReviewInit | ReviewTheme): void {
  * learns everything it renders from one validated `as-review-init` message.
  */
 export function ReviewFrame(): React.ReactNode {
-  useLanguage();
+  const {language} = useLanguage();
   const [session, setSession] = useState<ReviewSession | null>(null);
   const [selectedThreadId, setSelectedThreadId] = useState<string | null>(null);
   const viewerRef = useRef<ViewerHandle | null>(null);
@@ -202,6 +211,13 @@ export function ReviewFrame(): React.ReactNode {
   const selectedRef = useRef<string | null>(null);
   const paintedIdsRef = useRef<ReadonlySet<string>>(new Set<string>());
   const connectionKeyRef = useRef<string | null>(null);
+  /** How many times the document of the viewer was ready. */
+  const [viewerLoads, setViewerLoads] = useState(0);
+  /** How many times the host moved the keyboard to a passage. */
+  const [passageRequests, setPassageRequests] = useState(0);
+  const answeredPassageRequests = useRef(0);
+  const passageChosen = useRef(false);
+  const keyboardSerial = useRef<number | null>(null);
   const pageFileRef = useRef<PageFile>({baseHref: null, html: ""});
 
   const send = useCallback((
@@ -268,6 +284,10 @@ export function ReviewFrame(): React.ReactNode {
       if (message.type === "as-review-set-fragment") {
         document.querySelector("iframe")?.contentWindow
           ?.postMessage(`${setFragmentPrefix}${message.fragment}`, "*");
+        return;
+      }
+      if (message.type === "as-review-choose-passage") {
+        setPassageRequests((current) => current + 1);
         return;
       }
       if (message.type === "as-review-read-fields") {
@@ -348,6 +368,11 @@ export function ReviewFrame(): React.ReactNode {
       }
       if (viewerReadySchema.safeParse(event.data).success) {
         followMark(selectedRef.current);
+        setViewerLoads((current) => current + 1);
+        return;
+      }
+      if (passageChosenSchema.safeParse(event.data).success) {
+        passageChosen.current = true;
         return;
       }
       const parsed = pageFragmentSchema.safeParse(event.data);
@@ -379,6 +404,25 @@ export function ReviewFrame(): React.ReactNode {
 
   useEffect(() => followMark(selectedThreadId), [selectedThreadId]);
 
+  useEffect(() => {
+    if (viewerLoads === 0) return;
+    document.querySelector("iframe")?.contentWindow
+      ?.postMessage({names: viewerNames(), type: "plannotator-bridge-set-element-names"}, "*");
+  }, [language, viewerLoads]);
+
+  // The effects of the viewer run first, so it is in Comment mode before the
+  // keyboard moves to a passage.
+  const choosesPassages = session !== null && session.annotateModeActive && !session.readOnly;
+  useEffect(() => {
+    const page = document.querySelector("iframe");
+    if (viewerLoads === 0 || page === null) return;
+    page.contentWindow?.postMessage(`${keyboardPassagesPrefix}${choosesPassages ? "on" : "off"}`, "*");
+    if (!choosesPassages || answeredPassageRequests.current === passageRequests) return;
+    answeredPassageRequests.current = passageRequests;
+    page.focus();
+    page.contentWindow?.postMessage(choosePassageMessage, "*");
+  }, [choosesPassages, passageRequests, viewerLoads]);
+
   // The viewer paints marks for its initial prop set when the bridge reports
   // ready. Reconcile subsequent changes by id, including resolved threads.
   const annotations = session?.annotations;
@@ -401,6 +445,8 @@ export function ReviewFrame(): React.ReactNode {
   const handleDraft = useCallback((draft: HtmlDraft | null): void => {
     if (draft === null && draftRef.current === null) return;
     draftRef.current = draft;
+    if (draft !== null && passageChosen.current) keyboardSerial.current = draft.serial;
+    passageChosen.current = false;
     send({
       selection: draft === null ? null : {
         anchor: reviewAnchorFrom(
@@ -413,6 +459,7 @@ export function ReviewFrame(): React.ReactNode {
             return {text};
           }),
         ),
+        byKeyboard: draft.serial === keyboardSerial.current,
         draftPositions: draft.targets.map(({draftPosition}) => draftPosition ?? null),
         keys: draft.targets.map(({key}) => key),
         label: draft.targets[0]?.label,

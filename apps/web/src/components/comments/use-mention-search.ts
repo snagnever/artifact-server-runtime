@@ -180,6 +180,8 @@ export function useMentionSearch({body, commentId, onInsert}: {
     close,
     highlighted,
     mentions,
+    /** The members that the stored comment does not mention, so they get a notice. */
+    newMembers: mentions.filter(({input, key}) => input.kind === "member" && !stored.has(key)),
     /** Receives the caret of the text field, or null for a selection and no focus. */
     onCaret: (written: string, position: number | null) => {
       setCaret(position);

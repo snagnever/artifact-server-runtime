@@ -14,9 +14,9 @@ import {ReviewHint} from "./review-hint.tsx";
 
 const pollIntervalMilliseconds = 30_000;
 
-/** The comments that mention the person, with the number that they did not read. */
+/** The comments that mention or answer the person, with the number that they did not read. */
 export function ReviewMentions({hasMembers, onOpen}: {
-  /** Without other people, nobody mentions this person, and an empty list has no use. */
+  /** Without other people, nobody mentions or answers this person, and an empty list has no use. */
   readonly hasMembers: boolean;
   readonly onOpen: (mention: OwnMention) => void;
 }) {
@@ -46,8 +46,8 @@ export function ReviewMentions({hasMembers, onOpen}: {
   const unread = mentions?.unread ?? 0;
   const items = mentions?.items ?? [];
   const label = unread === 0
-    ? t("Mentions of you")
-    : plural(unread, "Mentions of you, {count} unread##one mention", "Mentions of you, {count} unread");
+    ? t("Mentions and replies")
+    : plural(unread, "Mentions and replies, {count} unread##one comment", "Mentions and replies, {count} unread");
   if (!hasMembers && items.length === 0) return null;
   return (
     <Popover.Root
@@ -57,7 +57,7 @@ export function ReviewMentions({hasMembers, onOpen}: {
       }}
       open={open}
     >
-      <ReviewHint hint={t("Mentions of you")}>
+      <ReviewHint hint={t("Mentions and replies")}>
         <Popover.Trigger aria-label={label} className="as-icon-button">
           <Icon icon={BellIcon} />
           {unread === 0 ? null : (
@@ -71,7 +71,7 @@ export function ReviewMentions({hasMembers, onOpen}: {
         <Popover.Positioner align="end" className="as-focus-options" sideOffset={6}>
           <Popover.Popup className="as-own-mentions">
             <header>
-              <Popover.Title>{t("Mentions of you")}</Popover.Title>
+              <Popover.Title>{t("Mentions and replies")}</Popover.Title>
               {unread === 0 ? null : (
                 <button
                   className="as-button"
@@ -84,7 +84,7 @@ export function ReviewMentions({hasMembers, onOpen}: {
             </header>
             {error === null ? null : <p role="alert">{errorText(error)}</p>}
             {items.length > 0 || error !== null ? null : (
-              <p>{mentions === null ? t("Loading…") : t("When a person writes @ and your name in a comment, it appears here.")}</p>
+              <p>{mentions === null ? t("Loading…") : t("When a person answers your comment or writes @ and your name, it appears here.")}</p>
             )}
             {items.length === 0 ? null : (
               <ul>
@@ -105,7 +105,9 @@ export function ReviewMentions({hasMembers, onOpen}: {
                         {mention.readAt === null
                           ? <span className="as-visually-hidden">{t("Unread")}{" "}</span> : null}
                         <Text
-                          message="{author} in {artifact}"
+                          message={mention.reason === "reply"
+                            ? "{author} replied to you in {artifact}"
+                            : "{author} mentioned you in {artifact}"}
                           values={{
                             artifact: <strong>{mention.artifactName}</strong>,
                             author: <strong>{mention.authorName}</strong>,

@@ -73,9 +73,13 @@ const knownMessages: ReadonlyMap<string, PlainMessage> = new Map(
 );
 const codeMessages: ReadonlyMap<string, PlainMessage> = new Map(Object.entries(codeTexts));
 
-/** The name of an author. The server writes one fixed name after a deletion. */
-export function authorName(name: string): string {
-  return name === deletedPersonName ? t(deletedPersonName) : name;
+/** The names that the server gives to a person who wrote no name. */
+const fixedNames = [deletedPersonName, "Local administrator"] as const satisfies readonly PlainMessage[];
+
+/** The name of a person. The server writes one name after a deletion, and one for the first administrator. */
+export function personName(name: string): string {
+  const fixed = fixedNames.find((known) => known === name);
+  return fixed === undefined ? name : t(fixed);
 }
 
 /**

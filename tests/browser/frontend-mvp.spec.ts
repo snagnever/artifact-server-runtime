@@ -288,7 +288,7 @@ test.describe("Artifact Server frontend MVP", () => {
         .getByRole("button", {name: "Reload comments"})).toBeVisible();
       await fixture.page.keyboard.press("Escape");
       await expect(fixture.page.getByRole("button", {
-        name: /Review fixture.*1 comment/u,
+        name: /Review fixture.*1 open comment/u,
       })).toBeVisible();
       await expect(async () => {
         const stored = await listThreadsOverApi(
@@ -1386,7 +1386,7 @@ test.describe("Artifact Server frontend MVP", () => {
       await fixture.page.getByRole("tab", {name: "Details"}).click();
       await fixture.page.getByRole("button", {name: "Use this version"}).click();
       await fixture.page.getByRole("button", {name: "Use this version", exact: true}).last().click();
-      await expect(fixture.page.getByText("current", {exact: true})).toBeVisible();
+      await expect(fixture.page.getByText("Everyone sees this one", {exact: true})).toBeVisible();
 
       // Advanced stays open, because the browser keeps the choice.
       await expect(fixture.page.getByText("Restored version")).toBeVisible();

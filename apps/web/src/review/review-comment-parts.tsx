@@ -5,7 +5,7 @@ import {formatTimestamp} from "@/lib/presentation";
 import {ReviewReply} from "./review-reply.tsx";
 import type {ReviewCommentSession} from "./use-review-comments.ts";
 
-/** Who wrote a comment, when it changed, and its state. */
+/** Who wrote a comment, when that person wrote it, and its state. */
 export function CommentHeader({thread}: {readonly thread: CommentThread}) {
   const {displayName} = thread.author;
   return (
@@ -14,8 +14,8 @@ export function CommentHeader({thread}: {readonly thread: CommentThread}) {
         {displayName.trim().split(/\s+/u).slice(0, 2).map((word) => word[0]).join("").toUpperCase()}
       </span>
       <strong title={displayName}>{displayName}</strong>
-      <time dateTime={thread.updatedAt} title={formatTimestamp(thread.updatedAt)}>
-        {new Date(thread.updatedAt).toLocaleTimeString(currentLocale(), {hour: "numeric", minute: "2-digit"})}
+      <time dateTime={thread.createdAt} title={formatTimestamp(thread.createdAt)}>
+        {new Date(thread.createdAt).toLocaleTimeString(currentLocale(), {hour: "numeric", minute: "2-digit"})}
       </time>
       <span className={thread.state === "open" ? "as-visually-hidden" : undefined} data-state={thread.state}>
         {thread.state === "open" ? t("open##a comment that is not resolved") : t("resolved##a comment")}

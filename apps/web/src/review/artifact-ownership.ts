@@ -13,7 +13,7 @@ import type {PlainMessage} from "@/language/language";
  * (`src/local/create-local-application-layer.ts`), and its name in Review.
  */
 export const localAgentId = "local-api-token";
-export const localAgentName = "Local agent" satisfies PlainMessage;
+export const localAgentName = "AI agent of this server" satisfies PlainMessage;
 
 /** A person acting directly, not through a delegated API key. */
 export function isDirectHuman(principal: Principal): boolean {
@@ -44,6 +44,23 @@ export function ownsArtifact(
   return principal.kind === "human"
     && artifact.ownerPrincipalId !== null
     && artifact.ownerPrincipalId === principal.id;
+}
+
+/** Whether the server made the local agent the owner. That agent loses an artifact with "Only me". */
+export function belongsToLocalAgent(artifact: Pick<Artifact, "ownerPrincipalId">): boolean {
+  return artifact.ownerPrincipalId === localAgentId;
+}
+
+/**
+ * Whether "Only me" is correct for the principal. The local agent works for the
+ * administrator, who keeps the artifact when the agent loses it.
+ */
+export function restrictsToSelf(
+  principal: Principal,
+  artifact: Pick<Artifact, "ownerPrincipalId">,
+): boolean {
+  return ownsArtifact(principal, artifact)
+    || (isDirectAdministrator(principal) && belongsToLocalAgent(artifact));
 }
 
 /** Whether the principal may move the artifact to or from restricted. */

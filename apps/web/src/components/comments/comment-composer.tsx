@@ -4,7 +4,8 @@ import type {MentionInput} from "@/api/mentions";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import {currentLocale, formatNumber, t} from "@/language/language";
+import {formatNumber, plural, t} from "@/language/language";
+import {listed} from "@/language/listed";
 
 import {MentionList, mentionOptionId} from "./mention-list.tsx";
 import {useMentionSearch} from "./use-mention-search.ts";
@@ -29,6 +30,7 @@ export function CommentComposer({
   onCancel,
   onDiscardDraft,
   onSubmit,
+  placeholder = t("Describe what should change and why."),
   submitDisabled = false,
   submitLabel,
 }: {
@@ -51,6 +53,8 @@ export function CommentComposer({
     idempotencyKey: string,
     mentions: readonly MentionInput[],
   ) => Promise<boolean>;
+  /** What to write in the empty field. */
+  readonly placeholder?: string;
   /** The text can change, but a click or a key does not post it yet. */
   readonly submitDisabled?: boolean;
   readonly submitLabel: string;
@@ -81,6 +85,9 @@ export function CommentComposer({
     field.current?.setSelectionRange(nextCaret.current, nextCaret.current);
     nextCaret.current = null;
   }, [body]);
+  const agents = search.mentions.flatMap(({input, label: name}) =>
+    input.kind === "agent" ? [`@${name}`] : []);
+  const noticed = search.newMembers.map(({label: name}) => name);
   const trimmed = body.trim();
   const tooLong = trimmed.length > maximumCharacters;
 
@@ -174,7 +181,7 @@ export function CommentComposer({
           }
         }}
         onSelect={({currentTarget}) => search.onCaret(currentTarget.value, caretOf(currentTarget))}
-        placeholder={t("Describe what should change and why.")}
+        placeholder={placeholder}
         ref={field}
         value={body}
       />
@@ -187,9 +194,15 @@ export function CommentComposer({
         onSelect={search.select}
         options={search.options}
       />
-      {search.mentions.length === 0 ? null : (
+      {agents.length === 0 && noticed.length === 0 ? null : (
         <p className="as-mention-summary text-xs text-muted-foreground" role="status">
-          {t("Mentions {names}.", {names: listed(search.mentions.map((mention) => `@${mention.label}`))})}
+          {noticed.length === 0 ? null : plural(
+            noticed.length,
+            "{names} will get a notice.##one person",
+            "{names} will get a notice.",
+            {names: listed(noticed)},
+          )}
+          {agents.length === 0 ? null : ` ${t("Mentions {names}.", {names: listed(agents)})}`}
           {search.waiting.length === 0 ? null : ` ${
             t("No connected agent answers to {names} now. The comment waits for up to 7 days.", {
               names: listed(search.waiting),
@@ -244,8 +257,4 @@ export function CommentComposer({
 /** The caret of a text field, or null while the person selects a text. */
 function caretOf({selectionEnd, selectionStart}: HTMLTextAreaElement): number | null {
   return selectionStart === selectionEnd ? selectionStart : null;
-}
-
-function listed(names: readonly string[]): string {
-  return new Intl.ListFormat(currentLocale()).format(names);
 }

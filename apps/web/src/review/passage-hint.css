@@ -1,0 +1,28 @@
+/* The hint of Comment mode, over the page. A click goes through it. */
+.as-passage-hint {
+  background: var(--as-surface);
+  border-radius: calc(13px * var(--as-round));
+  box-shadow: 0 6px 24px rgb(0 0 0 / 20%), 0 0 0 1px var(--as-border);
+  color: var(--as-text);
+  font-size: 0.875rem;
+  font-weight: 600;
+  left: 50%;
+  line-height: 1.35;
+  margin: 0;
+  max-width: calc(100% - 2rem);
+  padding: 0.5rem 0.875rem;
+  pointer-events: none;
+  position: absolute;
+  text-align: center;
+  text-wrap: balance;
+  top: 0.75rem;
+  transform: translateX(-50%);
+  width: max-content;
+  z-index: 20;
+}
+
+/* In full screen, the button is in the bar at the bottom. */
+.as-app[data-focus-mode="true"] .as-passage-hint {
+  bottom: calc(5.25rem + env(safe-area-inset-bottom));
+  top: auto;
+}

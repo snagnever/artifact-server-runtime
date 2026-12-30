@@ -42,7 +42,7 @@ export function ReviewReply({
   const canEdit = canMutate && ownReply;
   const canDelete = canMutate && (ownReply || canDeleteAny);
   const author = reply.author.displayName;
-  const updated = new Date(reply.updatedAt);
+  const written = new Date(reply.createdAt);
   const finishEdit = () => {
     setEditing(false);
     window.requestAnimationFrame(() => {
@@ -72,8 +72,8 @@ export function ReviewReply({
     <li>
       <header>
         <strong title={author}>{author}</strong>
-        <time dateTime={reply.updatedAt} title={formatTimestamp(reply.updatedAt)}>
-          {updated.toLocaleTimeString(currentLocale(), {hour: "numeric", minute: "2-digit"})}
+        <time dateTime={reply.createdAt} title={formatTimestamp(reply.createdAt)}>
+          {written.toLocaleTimeString(currentLocale(), {hour: "numeric", minute: "2-digit"})}
         </time>
         {canDelete && !editing ? (
           <Menu.Root>
@@ -113,9 +113,10 @@ export function ReviewReply({
             if (changed) finishEdit();
             return changed;
           }}
+          placeholder={t("Write your reply.")}
           submitLabel={t("Save reply")}
         />
-      ) : <CommentText body={reply.body} commentId={reply.id} />}
+      ) : <CommentText authorId={reply.author.principalId} body={reply.body} commentId={reply.id} />}
       {canDelete ? (
         <Dialog.Root open={confirming} onOpenChange={(next) => {
           if (!deleting) setConfirming(next);

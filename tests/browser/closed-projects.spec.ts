@@ -192,19 +192,19 @@ test("PRJ-009-F: a change that the server refuses keeps the entered values", asy
 
 for (const {levels, locale, save, share} of [
   {
-    levels: ["Only the owner", "Project: each person in this project", "Public: anyone with the link"],
+    levels: ["Only me", "Project: each person in this project", "Public: anyone with the link"],
     locale: "en-US",
     save: /^Save/u,
     share: "Share",
   },
   {
-    levels: ["Só o dono", "Projeto: todas as pessoas deste projeto", "Público: qualquer pessoa com o link"],
+    levels: ["Só eu", "Projeto: todas as pessoas deste projeto", "Público: qualquer pessoa com o link"],
     locale: "pt-BR",
     save: /^Salvar/u,
     share: "Compartilhar",
   },
   {
-    levels: ["Solo el propietario", "Proyecto: todas las personas de este proyecto", "Público: cualquier persona con el enlace"],
+    levels: ["Solo yo", "Proyecto: todas las personas de este proyecto", "Público: cualquier persona con el enlace"],
     locale: "es-MX",
     save: /^Guardar/u,
     share: "Compartir",
