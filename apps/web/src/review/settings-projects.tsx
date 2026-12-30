@@ -26,6 +26,7 @@ import {type PlainMessage, t} from "@/language/language";
 import {errorText, formatBytes, formatTimestamp} from "@/lib/presentation";
 import {arrangeProjects} from "./project-list.ts";
 import {ClosedProjectMark, ProjectAccessChoice} from "./project-access-choice.tsx";
+import {projectName} from "./project-name.ts";
 import {projectSettingsHref} from "./review-routes.ts";
 import {ProjectAccessSection} from "./settings-project-access.tsx";
 
@@ -185,7 +186,7 @@ function ProjectTable({label, projects}: {
             <tr className="border-b last:border-b-0" key={project.id}>
               <td className="px-4 py-4">
                 <a className="font-heading font-semibold hover:underline" href={projectArtifactsHref(project.id)}>
-                  {project.name}
+                  {projectName(project)}
                 </a>
                 <ClosedProjectMark project={project} />
               </td>
@@ -248,7 +249,8 @@ export function SettingsProject({
   readonly viewerId: string;
 }) {
   const project = projects.find((candidate) => candidate.id === projectId) ?? null;
-  const [name, setName] = useState(project?.name ?? "");
+  const shownName = project === null ? "" : projectName(project);
+  const [name, setName] = useState(shownName);
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<Error | null>(null);
@@ -258,8 +260,8 @@ export function SettingsProject({
   const found = project !== null;
 
   useEffect(() => {
-    setName(project?.name ?? "");
-  }, [project?.name]);
+    setName(shownName);
+  }, [shownName]);
 
   useEffect(() => {
     if (!found) return undefined;
@@ -395,7 +397,7 @@ export function SettingsProject({
         description={project.archivedAt === null
           ? t("Change the name of this project and who can enter it.")
           : t("This project is archived. Existing artifacts and immutable versions remain readable.")}
-        title={project.name}
+        title={shownName}
       />
       {error === null ? null : <ErrorPanel error={error} />}
 
@@ -415,7 +417,7 @@ export function SettingsProject({
               value={name}
             />
             <Button
-              disabled={pending || name.trim() === "" || name.trim() === project.name}
+              disabled={pending || name.trim() === "" || name.trim() === shownName}
               onClick={() => void rename()}
               type="button"
             >

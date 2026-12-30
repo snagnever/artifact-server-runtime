@@ -1806,8 +1806,10 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
       headers: {Cookie: cookies.header},
     });
     expect(memberList.status).toBe(200);
-    expect(z.object({members: z.array(z.object({id: z.string()}))})
-      .parse(await memberList.json()).members).toHaveLength(2);
+    const people = z.object({members: z.array(z.object({id: z.string(), signedIn: z.boolean()}))})
+      .parse(await memberList.json()).members;
+    expect(people).toHaveLength(2);
+    expect(people.filter(({signedIn}) => !signedIn)).toEqual([{id: member.id, signedIn: false}]);
 
     const issueResponse = await fetch(`${second.baseUrl}/api/v1/api-keys`, {
       body: JSON.stringify({

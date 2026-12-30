@@ -16,6 +16,7 @@ import {
   type MentionInput,
   ownMentionsSchema,
 } from "./mentions.ts";
+import {listedAdministratorSchema, ownAccountSchema} from "./membership.ts";
 import {authorName} from "@/language/server-text";
 import {type AppearanceSettings, appearanceSchema} from "./appearance.ts";
 import {folderEnvelopeSchema, listedFolderSchema, placementSchema} from "./library.ts";
@@ -889,6 +890,9 @@ const memberSchema = z.object({
   status: z.enum(["active", "inactive"]),
   updatedAt: z.string(),
 });
+
+/** One member of the list. A person whom someone admitted did not enter yet. */
+const listedMemberSchema = memberSchema.extend({signedIn: z.boolean()});
 
 const apiKeySchema = z.object({
   authorizedByPrincipalId: z.string(),
@@ -1921,9 +1925,19 @@ export const api = {
     `/api/v1/agent-dispatches/${encodeURIComponent(dispatchId)}/cancel?${projectQuery(projectId)}`,
     { headers: mutationHeaders(), method: "POST" },
   ).then(({ dispatch }) => dispatch),
+  /** The account of the person who reads. */
+  ownAccount: () => request(
+    z.object({ membership: ownAccountSchema }),
+    "/api/v1/membership",
+  ).then(({ membership }) => membership),
+  /** The owners and admins, whom a member can ask. */
+  administrators: () => request(
+    z.object({ administrators: z.array(listedAdministratorSchema) }),
+    "/api/v1/administrators",
+  ).then(({ administrators }) => administrators),
   members: () => request(
     z.object({
-      members: z.array(memberSchema),
+      members: z.array(listedMemberSchema),
       membershipSource: z.enum(["administrators", "issuer-groups"]),
     }),
     "/api/v1/members",

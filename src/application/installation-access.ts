@@ -40,7 +40,9 @@ import {
   membershipSources,
 } from "../core/group-role-policy.js";
 import {
+  administersInstallation,
   type AssignedRole,
+  isDirectHumanPrincipal,
   isHumanAdministrator,
   isHumanOwner,
   isInteractiveSessionPrincipal,
@@ -55,6 +57,27 @@ import {
 
 const allCapabilities = Object.values(principalCapabilities);
 const localBrowserLoginProvider = "artifact-server-local";
+
+/** One member in the list of an administrator. */
+export interface ListedMember extends InstallationMember {
+  /** False for a person whom someone admitted and who never signed in. */
+  readonly signedIn: boolean;
+}
+
+/** One person who manages the members, for the people who need to ask. */
+export interface ListedAdministrator {
+  readonly displayName: string;
+  readonly email: string;
+  readonly id: string;
+  readonly role: MembershipRole;
+}
+
+/** What a person sees about their own account. */
+export interface OwnMembership {
+  readonly displayName: string;
+  readonly email: string;
+  readonly role: MembershipRole;
+}
 
 export interface InstallationIdentityRepository {
   readonly activateMember: (
@@ -159,6 +182,9 @@ export interface InstallationIdentityRepository {
   readonly listMembers: (
     installationId: string,
   ) => Effect.Effect<readonly InstallationMember[], IdentityRepositoryFailure>;
+  readonly listSignedInMemberIds: (
+    installationId: string,
+  ) => Effect.Effect<readonly string[], IdentityRepositoryFailure>;
   readonly revokeApiKey: (
     installationId: string,
     keyId: string,
@@ -369,7 +395,21 @@ export interface InstallationAccessOperations {
   readonly listMembers: (
     principal: Principal,
   ) => Effect.Effect<
-    readonly InstallationMember[],
+    readonly ListedMember[],
+    AuthorizationDenied | IdentityRepositoryFailure
+  >;
+  /** The active owners and admins, whom each person with a login can ask. */
+  readonly listAdministrators: (
+    principal: Principal,
+  ) => Effect.Effect<
+    readonly ListedAdministrator[],
+    AuthorizationDenied | IdentityRepositoryFailure
+  >;
+  /** The name, the email, and the role of the caller. */
+  readonly describeSelf: (
+    principal: Principal,
+  ) => Effect.Effect<
+    OwnMembership,
     AuthorizationDenied | IdentityRepositoryFailure
   >;
   readonly issueLocalBrowserLogin: (
@@ -1030,7 +1070,61 @@ function makeInstallationAccessService(
     "InstallationAccessService.listMembers",
   )(function*(principal: Principal) {
     yield* requireAdministrator(principal, dependencies.installationId);
-    return yield* dependencies.repository.listMembers(dependencies.installationId);
+    const [members, signedIn] = yield* Effect.all([
+      dependencies.repository.listMembers(dependencies.installationId),
+      dependencies.repository.listSignedInMemberIds(dependencies.installationId),
+    ], {concurrency: 2});
+    const known = new Set(signedIn);
+    return members.map((member): ListedMember =>
+      Object.assign({signedIn: known.has(member.id)}, member));
+  });
+
+  const requirePerson = Effect.fnUntraced(function*(principal: Principal) {
+    if (
+      principal.installationId === dependencies.installationId &&
+      isDirectHumanPrincipal(principal)
+    ) return;
+    yield* new AuthorizationDenied({
+      message: "Only a person with a login can read this.",
+    });
+  });
+
+  const listAdministrators = Effect.fn(
+    "InstallationAccessService.listAdministrators",
+  )(function*(principal: Principal) {
+    yield* requirePerson(principal);
+    const members = yield* dependencies.repository.listMembers(
+      dependencies.installationId,
+    );
+    const administrators = members.filter(({role, status}) =>
+      status === memberStatuses.active && administersInstallation(role));
+    const ofRole = (role: MembershipRole): readonly ListedAdministrator[] =>
+      administrators.filter((member) => member.role === role)
+        .map(({displayName, email, id}) => ({displayName, email, id, role}));
+    return [
+      ...ofRole(membershipRoles.owner),
+      ...ofRole(membershipRoles.administrator),
+    ];
+  });
+
+  const describeSelf = Effect.fn(
+    "InstallationAccessService.describeSelf",
+  )(function*(principal: Principal) {
+    yield* requirePerson(principal);
+    const member = yield* dependencies.repository.findMember(
+      dependencies.installationId,
+      principal.id,
+    );
+    if (member === null) {
+      return yield* new AuthorizationDenied({
+        message: "Only a person with a login can read this.",
+      });
+    }
+    return {
+      displayName: member.displayName,
+      email: member.email,
+      role: member.role,
+    };
   });
 
   /**
@@ -1464,6 +1558,8 @@ function makeInstallationAccessService(
     updateMemberDisplayName,
     updateMemberRole,
     listApiKeys,
+    describeSelf,
+    listAdministrators,
     listMembers,
     loginWithLocalBrowserToken,
     membershipSource,

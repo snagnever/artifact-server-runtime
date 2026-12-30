@@ -76,7 +76,7 @@ test("the public viewer uses the language of the browser", async ({browser}) => 
     const published = await data.publish([page], pollDeclaration, "public_link");
     const visitor = await context.newPage();
     await visitor.goto(`${fixture.server.baseUrl}/artifacts/${published.artifact.id}`);
-    await expect(visitor.getByRole("link", {name: "Abrir en Review"})).toBeVisible();
+    await expect(visitor.getByRole("link", {name: "Abrir en Artifact Lib"})).toBeVisible();
     await expect(visitor.locator("html")).toHaveAttribute("lang", "es");
   } finally {
     await context.close();

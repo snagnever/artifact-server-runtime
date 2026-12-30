@@ -2,8 +2,11 @@ import {z} from "zod";
 
 import type {ArtifactVersion, Project, ReviewMode} from "@/api/client";
 
+import {projectName} from "./project-name.ts";
+
 /** One canonical settings destination inside the Artifact Server application. */
 export type SettingsRoute =
+  | {readonly kind: "home"}
   | {readonly kind: "projects"}
   | {readonly kind: "project"; readonly projectId: string}
   | {readonly kind: "mcp"}
@@ -26,7 +29,7 @@ export function isSettingsPath(pathname: string): boolean {
 /** Parse one refresh-safe settings URL without guessing a missing identity. */
 export function parseSettingsRoute(pathname: string): SettingsRoute {
   if (pathname === "/review/settings" || pathname === "/review/settings/") {
-    return {kind: "mcp"};
+    return {kind: "home"};
   }
   const segments = pathname.split("/").filter((segment) => segment !== "");
   if (segments[0] !== "review" || segments[1] !== "settings") {
@@ -200,7 +203,7 @@ export function reviewDestination(principalId: string, projects: readonly Projec
     const href = reviewHref(location, hash);
     if (project === undefined || href !== saved.href) return home;
     const context = saved.number === null || saved.file === null
-      ? project.name
+      ? projectName(project)
       : `v${saved.number} · ${saved.file}`;
     return {href, context};
   } catch {

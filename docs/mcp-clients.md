@@ -127,7 +127,7 @@ Limits:
 
 Local server, with the installer:
 
-1. In Review, open **Settings → Connect your AI** on the computer of the server. Select **Claude Desktop** and download the installer, `artifact-lib.mcpb`.
+1. In Artifact Lib, open **Settings → Connect your AI** on the computer of the server. Select **Claude Desktop** and download the installer, `artifact-lib.mcpb`.
 2. Open the file. Claude Desktop shows **Artifact Lib**. If nothing opens, go to **Settings → Desktop app** in Claude Desktop, select **Manage** next to **Extensions**, and drag the file to that page. Some versions have **Extensions** directly in **Settings**.
 3. Select **Install**, and confirm.
 
@@ -137,7 +137,7 @@ If the server is already in the configuration file of Claude Desktop, remove tha
 
 An organization can turn off extensions or permit only its own list. In that case, use the configuration file:
 
-1. In Review, open **Settings → Connect your AI → Advanced** and copy the text under **Claude Desktop without the installer**. It has the paths of your computer.
+1. In Artifact Lib, open **Settings → Connect your AI → Advanced** and copy the text under **Claude Desktop without the installer**. It has the paths of your computer.
 2. In Claude Desktop, open **Settings → Developer** and select **Edit Config**. Put the text in the file. If the file has other servers, add only the part of `artifact-server`.
 3. Quit Claude Desktop completely, and start it again.
 

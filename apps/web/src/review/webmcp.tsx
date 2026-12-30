@@ -644,7 +644,7 @@ export function WebmcpSettingsCard() {
         {!available
           ? t("WebMCP is unavailable in this browser. Your preference applies when a browser supports it.")
           : enabled
-            ? t("WebMCP is available. Tools are enabled when you open Review.")
+            ? t("WebMCP is available. Tools are enabled when you open an artifact list or an artifact.")
             : t("WebMCP is available. Tools are off for this browser profile.")}
       </p>
       {failed ? <p className="text-sm text-destructive" role="alert">{t("Couldn’t save this preference. Check browser storage and try again.")}</p> : null}

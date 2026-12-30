@@ -23,6 +23,7 @@ import {t} from "@/language/language";
 import {errorText} from "@/lib/presentation";
 import {ClosedProjectMark, ProjectAccessChoice} from "./project-access-choice.tsx";
 import {arrangeProjects} from "./project-list.ts";
+import {projectName} from "./project-name.ts";
 import {projectSettingsHref} from "./review-routes.ts";
 
 /** A shorter list needs no search. */
@@ -54,6 +55,7 @@ export function ReviewProjectPicker({
   const [error, setError] = useState<Error | null>(null);
   const selectedProject = projects.find((project) => project.id === selectedProjectId)
     ?? null;
+  const selectedName = selectedProject === null ? null : projectName(selectedProject);
   const {active, archived} = useMemo(() => arrangeProjects(projects, search), [projects, search]);
 
   const chooseProject = (projectId: string): void => {
@@ -71,7 +73,7 @@ export function ReviewProjectPicker({
         role="option"
         type="button"
       >
-        <span className="as-project-option__identity">{project.name}</span>
+        <span className="as-project-option__identity">{projectName(project)}</span>
         <ClosedProjectMark project={project} />
         {selected ? <Icon icon={CheckIcon} /> : null}
       </button>
@@ -114,10 +116,10 @@ export function ReviewProjectPicker({
   return (
     <Popover onOpenChange={changePickerOpen} open={pickerOpen}>
       <PopoverTrigger
-        aria-label={t("Current project: {name}", {name: selectedProject?.name ?? t("none")})}
+        aria-label={t("Current project: {name}", {name: selectedName ?? t("none")})}
         className="as-project-trigger"
       >
-        <span>{selectedProject?.name ?? t("Select project")}</span>
+        <span>{selectedName ?? t("Select project")}</span>
         <Icon icon={ChevronDownIcon} />
       </PopoverTrigger>
       <PopoverContent

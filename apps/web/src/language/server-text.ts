@@ -56,7 +56,7 @@ const codeTexts = {
   INTERNAL_ERROR: "Artifact Lib could not complete the request.",
   INVALID_COMMENT: "The server did not accept this comment.",
   INVALID_ERROR_RESPONSE: "Artifact Lib could not complete the request.",
-  INVALID_SUCCESS_RESPONSE: "Artifact Lib returned data that Review cannot read. Reload the page.",
+  INVALID_SUCCESS_RESPONSE: "The server returned data that this page cannot read. Reload the page.",
   LIBRARY_LIMIT_REACHED: "This project has the most folders or templates that the server allows.",
   PUBLIC_LINK_BLOCKED: "An admin blocked the public link of this artifact.",
   PROJECT_NOT_FOUND: "This project does not exist or you no longer have access to it.",

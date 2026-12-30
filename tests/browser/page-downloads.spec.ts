@@ -93,7 +93,7 @@ test.describe("Files and panels of a page", () => {
     const request = page.getByRole("region", {name: "Data request"});
     await request.getByRole("button", {name: "See details"}).click();
     await expect(request).toContainText("You confirm each file before it is saved");
-    await expect(request).toContainText("It hides the Review buttons for some of them");
+    await expect(request).toContainText("It hides the Artifact Lib buttons for some of them");
     await expect(confirmation).toHaveCount(0);
     await request.getByRole("button", {exact: true, name: "Allow"}).click();
     await expect(confirmation).toContainText("list.csv");
@@ -181,10 +181,10 @@ test.describe("Files and panels of a page", () => {
     expect((await savedFile(page, confirmation.getByRole("button", {name: "Save file"}))).name)
       .toBe("etcevilfdp.exe");
 
-    await page.getByRole("button", {name: "Show Review buttons"}).click();
+    await page.getByRole("button", {name: "Show the buttons"}).click();
     await expect(page.getByRole("button", {name: "Share"})).toBeVisible();
     await expect(page.getByRole("tab", {name: /Comments/u})).toBeVisible();
-    await expect(page.getByRole("button", {name: "Show Review buttons"})).toHaveCount(0);
+    await expect(page.getByRole("button", {name: "Show the buttons"})).toHaveCount(0);
   });
 
   test("RTM-013: a second confirmation is refused, and after 3 refusals in a row the page cannot ask until the artifact opens again", async () => {

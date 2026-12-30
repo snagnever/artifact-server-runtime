@@ -219,7 +219,7 @@ export function ReviewShareControl({
                       <h3>{t("Page without the bar")}</h3>
                       <p>{details.artifact.accessSetting === "public_link" && isCurrent
                         ? t("The files of this version. The address is public only while this version is current.")
-                        : t("The files of this version. A person must first open the version in Review.")}</p>
+                        : t("The files of this version. A person must first open the version in Artifact Lib.")}</p>
                       <CopyField label={t("raw link")} value={selectedVersion.links.version} />
                     </div>
                     {inApplication ? null : (

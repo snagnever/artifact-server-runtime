@@ -1109,3 +1109,95 @@ body:has(.as-settings) [data-slot="dialog-content"][data-open] {
 .as-projects-table .as-project-closed {
   margin-inline-start: 0.5rem;
 }
+
+/* The first page of Settings, and the owners and admins for a member. */
+.as-settings-account {
+  align-items: center;
+  border-block: 1px solid var(--as-border);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  justify-content: space-between;
+  padding-block: 1.25rem;
+}
+
+.as-settings-sections {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.as-settings-sections h2 {
+  color: var(--as-subtle);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.as-settings-sections ul {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.as-settings-sections a {
+  align-content: start;
+  background: var(--as-surface);
+  border: 1px solid var(--as-border);
+  border-radius: calc(0.75rem * var(--as-round));
+  color: var(--as-text);
+  display: grid;
+  gap: 0.25rem;
+  height: 100%;
+  padding: 1rem;
+  text-decoration: none;
+}
+
+.as-settings-sections a:focus-visible {
+  outline: 2px solid var(--as-iris);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .as-settings-sections a:hover {
+    background: var(--as-hover);
+  }
+}
+
+.as-settings-sections strong {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.as-settings-sections span {
+  color: var(--as-subtle);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.as-administrators {
+  border-block: 1px solid var(--as-border);
+  list-style: none;
+  margin: 0;
+  max-width: 40rem;
+  padding: 0;
+}
+
+.as-administrators li {
+  padding-block: 1rem;
+}
+
+.as-administrators li + li {
+  border-top: 1px solid var(--as-border);
+}
+
+.as-administrators a {
+  color: var(--as-settings-accent);
+  text-decoration: underline;
+}
+
+.as-member-waiting {
+  color: var(--as-subtle);
+  font-size: 0.8125rem;
+}
