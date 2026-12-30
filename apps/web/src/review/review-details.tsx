@@ -1,11 +1,11 @@
-import {Dialog} from "@base-ui/react/dialog";
 import {type ReactNode, useEffect, useRef, useState} from "react";
 
 import type {ArtifactDetails, ArtifactVersion, Principal, ReportedPageError} from "@/api/client";
 import {t} from "@/language/language";
 import {accessSettingLabel, errorText, formatTimestamp, sourceDriftDescription, sourceFreshnessLabel} from "@/lib/presentation";
 import {AdvancedSection} from "./advanced-section.tsx";
-import {ownsArtifact} from "./artifact-ownership.ts";
+import {DeleteArtifactDialog} from "./artifact-dialogs.tsx";
+import {restrictsToSelf} from "./artifact-ownership.ts";
 import {CopyField} from "./copy-field.tsx";
 import {StatisticsSection} from "./artifact-statistics.tsx";
 import {InspectorRow, InspectorSection} from "./inspector-section.tsx";
@@ -277,50 +277,25 @@ function TagsInspector({
   );
 }
 
-function TombstoneArtifactControl({
-  artifact,
-  onConfirm,
-}: {
+function TombstoneArtifactControl({artifact, onConfirm}: {
   readonly artifact: ArtifactDetails["artifact"];
   readonly onConfirm: () => Promise<boolean>;
 }) {
   const [open, setOpen] = useState(false);
-  const [value, setValue] = useState("");
-  const [pending, setPending] = useState(false);
-  const confirm = async (): Promise<void> => {
-    if (pending || value !== artifact.name) return;
-    setPending(true);
-    const removed = await onConfirm();
-    setPending(false);
-    if (removed) setOpen(false);
-  };
+  const opener = useRef<HTMLButtonElement>(null);
   return (
-    <Dialog.Root onOpenChange={(nextOpen) => {
-      if (pending) return;
-      setOpen(nextOpen);
-      if (!nextOpen) setValue("");
-    }} open={open}>
-      <Dialog.Trigger className="as-button as-button--danger">{t("Delete artifact")}</Dialog.Trigger>
-      <Dialog.Portal>
-        <Dialog.Backdrop className="as-confirm-dialog__backdrop" />
-        <Dialog.Popup className="as-confirm-dialog">
-          <Dialog.Title>{t("Delete {name}?", {name: artifact.name})}</Dialog.Title>
-          <Dialog.Description>
-            {t("People can no longer open the artifact, and its links stop. The server keeps a record of its versions. Type the artifact name to confirm.")}
-          </Dialog.Description>
-          <label>
-            <span className="as-visually-hidden">{t("Artifact name")}</span>
-            <input autoFocus disabled={pending} onChange={(event) => setValue(event.currentTarget.value)} value={value} />
-          </label>
-          <div className="as-confirm-dialog__actions">
-            <Dialog.Close className="as-button" disabled={pending}>{t("Cancel")}</Dialog.Close>
-            <button className="as-button as-button--danger" disabled={pending || value !== artifact.name} onClick={() => void confirm()} type="button">
-              {pending ? t("Deleting…") : t("Delete artifact")}
-            </button>
-          </div>
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <>
+      <button className="as-button as-button--danger" onClick={() => setOpen(true)} ref={opener} type="button">
+        {t("Delete artifact")}
+      </button>
+      <DeleteArtifactDialog
+        artifact={artifact}
+        onConfirm={onConfirm}
+        onOpenChange={setOpen}
+        open={open}
+        opener={opener}
+      />
+    </>
   );
 }
 
@@ -331,7 +306,7 @@ function AccessPill({artifact, viewer}: {
   return (
     <span className="as-preview-access">
       <AccessIcon access={artifact.accessSetting} />
-      {accessSettingLabel(artifact.accessSetting, ownsArtifact(viewer, artifact))}
+      {accessSettingLabel(artifact.accessSetting, restrictsToSelf(viewer, artifact))}
     </span>
   );
 }

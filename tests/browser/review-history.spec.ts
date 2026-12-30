@@ -90,7 +90,7 @@ test("ADM-007-B ADM-007-F ART-008-B: narrow History, copyable identifiers and re
       // The browser keeps the section open for the next address.
       if (width === 352) await openAdvanced(page.getByRole("tabpanel", {name: "Details"}));
       const published = page.locator("summary").filter({hasText: "Published version"}).first();
-      await expect(published).toContainText("Local agent");
+      await expect(published).toContainText("AI agent of this server");
       await published.press("Enter");
       const expanded = page.locator("details[open]");
       await expect(expanded.getByText("local-api-token", {exact: true})).toBeVisible();
@@ -171,7 +171,7 @@ test("ART-010-B ADM-007-F: cancel leaves Latest intact, and successful promotion
     await confirmation.getByRole("button", {name: "Use this version"}).click();
     await expect(page.getByText(/release changed, but history/u)).toBeVisible();
     expect(await latest()).toBe(first.links.version);
-    await expect(panel.getByRole("button", {name: /^Version 1/u})).toContainText("current");
+    await expect(panel.getByRole("button", {name: /^Version 1/u})).toContainText("Everyone sees this one");
     const pastVersion = page.getByRole("button", {name: /View history for v/u});
     await expect(pastVersion).toHaveCount(0);
     await page.getByRole("tab", {name: "Comments"}).click();
@@ -209,7 +209,7 @@ test("ADM-007-B: the activity list separates same-name service accounts from the
     const events = page.locator(".as-activity-list > li");
     await expect(events).toHaveCount(4);
     await expect(events.filter({hasText: "Resolved comment"}).locator("summary")).toContainText("You");
-    await expect(events.last().locator("summary")).toContainText("Local agent");
+    await expect(events.last().locator("summary")).toContainText("AI agent of this server");
     const created = events.filter({hasText: "Opened comment"});
     await expect(created).toHaveCount(2);
     const inspectWriter = async (index: number) => {

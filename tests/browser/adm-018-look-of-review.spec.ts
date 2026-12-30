@@ -71,12 +71,12 @@ test.describe("The look of Review", () => {
     const {page} = fixture;
     await headerOf(page).getByRole("button", {name: "Share"}).click();
     const share = page.getByRole("dialog", {name: "Share artifact"});
-    await share.getByRole("combobox", {name: "Who can open it"}).selectOption("Only the owner");
+    await share.getByRole("combobox", {name: "Who can open it"}).selectOption("Only me");
     await share.getByRole("button", {name: "Save", exact: true}).click();
     await expect(headerOf(page).locator("[data-access=restricted]")).toBeVisible();
-    await expect(headerOf(page).getByLabel("Only the owner")).toBeVisible();
+    await expect(headerOf(page).getByLabel("Only me")).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(rowOf(page, "Harbor plan")).toHaveAccessibleName(/^Harbor plan · Only the owner ·/u);
+    await expect(rowOf(page, "Harbor plan")).toHaveAccessibleName(/^Harbor plan · Only me ·/u);
     await expect(rowOf(page, "Harbor plan").locator("[data-access=restricted]")).toBeVisible();
 
     const more = headerOf(page).getByRole("button", {name: "More"});

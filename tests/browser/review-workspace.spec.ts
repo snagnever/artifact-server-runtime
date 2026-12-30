@@ -348,7 +348,7 @@ test("CMT-001-B DRF-001-B ART-010-B: posting and resolving obey the viewed versi
     await expect(rail).toHaveAccessibleName(/2 open comments across versions/u);
     await page.getByRole("button", {name: "Use this version"}).click();
     await page.getByRole("button", {name: "Cancel"}).click();
-    await expect(page.getByRole("button", {name: /^Version 2/u})).toContainText("current");
+    await expect(page.getByRole("button", {name: /^Version 2/u})).toContainText("Everyone sees this one");
     await page.getByRole("button", {name: /^Version 2/u}).click();
     await page.getByRole("tab", {name: "Comments 2"}).click();
     await page.getByRole("article").filter({hasText: "Check the total"}).getByRole("button", {name: "Resolve"}).click();

@@ -28,6 +28,8 @@ import {
   PencilIcon,
   RefreshCwIcon,
   SettingsIcon,
+  TextCursorInputIcon,
+  Trash2Icon,
   XIcon,
 } from "lucide-react";
 import {Icon, type IconDrawing} from "@/components/icon";
@@ -56,13 +58,14 @@ import {useArtifactCatalog} from "./use-artifact-catalog.ts";
 import {useFolderSteps} from "./use-folder-steps.ts";
 import {useOtherProjects} from "./use-other-projects.ts";
 import {ArtifactName} from "./artifact-name.tsx";
+import {type ArtifactDialog, DeleteArtifactDialog, RenameArtifactDialog} from "./artifact-dialogs.tsx";
 import {AppMark, AppName} from "./app-mark.tsx";
 import {FocusBarMark, FocusControlsDock, FocusMenuMark} from "./focus-bar-mark.tsx";
 import {
   isDirectAdministrator,
   mayChangeRestriction,
   mayCreateProject,
-  ownsArtifact,
+  restrictsToSelf,
 } from "./artifact-ownership.ts";
 import {CommentMentions, useCommentMentions} from "@/components/comments/comment-mentions";
 import {ReviewMentions} from "./review-mentions.tsx";
@@ -100,6 +103,7 @@ import {AccessButton, AccessMark} from "./review-icons.tsx";
 import {type DetailsAnchor, focusDetailsAnchor} from "./inspector-section.tsx";
 import {DataInspector, useStoredData} from "./stored-data.tsx";
 import {ReviewMoreItem, ReviewMoreMenu} from "./review-more-menu.tsx";
+import {ReviewNotice} from "./review-notice.tsx";
 import {ReviewShareControl, type ShareRequest} from "./review-share.tsx";
 import type {PageSelection} from "./review-document-frame.tsx";
 import type {PagePanel} from "@/page-runtime/protocol";
@@ -490,6 +494,9 @@ function ArtifactReview({
   );
   const [focusOptionsOpen, setFocusOptionsOpen] = useState(false);
   const [headerOptionsOpen, setHeaderOptionsOpen] = useState(false);
+  const [artifactDialog, setArtifactDialog] = useState<ArtifactDialog | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const clearNotice = useCallback(() => setNotice(null), []);
   const [focusControlsInstant, setFocusControlsInstant] = useState(false);
   // Markdown Preview or Source; kept while moving between versions and files.
   const [markdownSourceView, setMarkdownSourceView] = useState(false);
@@ -530,6 +537,7 @@ function ArtifactReview({
   const focusAccessRef = useRef<HTMLButtonElement>(null);
   const headerAccessRef = useRef<HTMLButtonElement>(null);
   const focusOptionsButtonRef = useRef<HTMLButtonElement>(null);
+  const headerOptionsButtonRef = useRef<HTMLButtonElement>(null);
   const focusControlsRestoreRef = useRef<HTMLButtonElement>(null);
   const focusBarRef = useRef<HTMLDivElement>(null);
   const focusMenuMarkRef = useRef<HTMLSpanElement>(null);
@@ -1020,7 +1028,7 @@ function ArtifactReview({
       )
       || session.principal.capabilities.includes("comment:write")
     );
-  const owned = details !== null && ownsArtifact(session.principal, details.artifact);
+  const owned = details !== null && restrictsToSelf(session.principal, details.artifact);
   const canManageAccess = (
     (
       session.principal.kind === "human"
@@ -1310,13 +1318,23 @@ function ArtifactReview({
   const hiddenButtons = useHiddenPanelButtons(
     selectedArtifactId, pageData.runtime, previewKind === "html",
   );
+  /** The person can read what the page keeps for everyone. */
+  const keepsData = pageData.runtime?.viewer.manager === true && !pageData.asMember
+    && Object.keys(pageData.runtime.declaration?.data?.collections ?? {}).length > 0;
+  // A page that does not ask for its data reads no declaration. The menu needs it.
+  const menuOpen = focusOptionsOpen || headerOptionsOpen;
+  const {load: loadPageData, runtime: pageRuntime} = pageData;
+  useEffect(() => {
+    if (menuOpen && pageRuntime === null) loadPageData().catch(() => undefined);
+  }, [loadPageData, menuOpen, pageRuntime]);
   const storedData = useStoredData({
     artifactId: selectedArtifactId, projectId, session: pageData,
     shown: focusMode || !inspectorOpen ? null : inspectorTab,
   });
   // The open tab stays after a person deletes the last record in its table.
   const hasData = storedData.error !== null || (storedData.stored !== null
-    && (inspectorTab === "data" || storedData.stored.collections.length > 0));
+    && (inspectorTab === "data" || storedData.stored.collections.length > 0))
+    || (inspectorTab === "data" && keepsData);
   const {comments: commentsHidden, people: peopleHidden, share: shareHidden} = hiddenButtons;
   // The number agrees with the Comments tab, which a page can hide.
   const inspectorBadge = commentsHidden ? 0 : openCommentCount;
@@ -1396,6 +1414,12 @@ function ArtifactReview({
       updateArtifact(restored.artifact);
       setDetails((previous) => previous?.artifact.id === selectedArtifactId
         ? {...previous, current: target} : previous);
+      // The person chose this version, so the page shows it, unless the person moved on.
+      if (versionId !== selectedVersionId && shownVersion.current === selectedVersionId) {
+        setExactVersionId(null);
+        setSelectedVersionId(versionId);
+        setSelectedPath((path) => target.manifest.entries.some((entry) => entry.path === path) ? path : null);
+      }
       try {
         await refreshRelease();
       } catch {
@@ -1501,6 +1525,7 @@ function ArtifactReview({
       );
       if (activeArtifact.current !== selectedArtifactId) return true;
       catalog.removeArtifact(details.artifact.id);
+      setNotice(t("“{name}” was deleted.", {name: details.artifact.name}));
       setSelectedArtifactId(null);
       setSelectedVersionId(null);
       setSelectedPath(null);
@@ -1837,6 +1862,27 @@ function ArtifactReview({
       {hasMembers ? <ReviewAccountMenu workspaces={workspaces} /> : null}
     </div>
   );
+  /** What a person does to the artifact itself, in both ⋯ menus. */
+  const artifactItems = details === null ? null : (
+    <>
+      {keepsData && !inApplication ? (
+        <ReviewMoreItem icon={DatabaseIcon} onSelect={() => openPanelBesidePage("data")}>
+          {t("Page data")}
+        </ReviewMoreItem>
+      ) : null}
+      {canManageArtifacts ? (
+        <ReviewMoreItem icon={TextCursorInputIcon} onSelect={() => setArtifactDialog("rename")}>
+          {t("Rename")}
+        </ReviewMoreItem>
+      ) : null}
+    </>
+  );
+  /** The last item, apart from the others. An installed artifact has no place to go after a deletion. */
+  const deleteItem = details === null || !canManageArtifacts || inApplication ? null : (
+    <ReviewMoreItem icon={Trash2Icon} onSelect={() => setArtifactDialog("delete")}>
+      {t("Delete artifact")}
+    </ReviewMoreItem>
+  );
   const isCurrent = selectedVersionId === currentVersionId;
   const otherFile = activePath !== null && selectedVersion !== null && activePath !== selectedVersion.manifest.entryPath;
   const library = (
@@ -2006,9 +2052,12 @@ function ArtifactReview({
                       </ReviewMoreItem>
                     )}
                     {inApplication ? (
-                      <ReviewMoreItem icon={ExternalLinkIcon} onSelect={exitFocusMode}>
-                        {t("Open in Artifact Lib")}
-                      </ReviewMoreItem>
+                      <>
+                        {artifactItems}
+                        <ReviewMoreItem icon={ExternalLinkIcon} onSelect={exitFocusMode}>
+                          {t("Open in Artifact Lib")}
+                        </ReviewMoreItem>
+                      </>
                     ) : (
                       <>
                         <ReviewMoreItem
@@ -2020,6 +2069,7 @@ function ArtifactReview({
                         <ReviewMoreItem icon={InfoIcon} onSelect={() => openPanelBesidePage("details")}>
                           {t("Details")}
                         </ReviewMoreItem>
+                        {artifactItems}
                         <ReviewMoreItem
                           icon={LayoutGridIcon}
                           keyShortcuts={shortcuts.enabled ? "F" : undefined}
@@ -2033,6 +2083,7 @@ function ArtifactReview({
                     <ReviewMoreItem icon={EyeOffIcon} onSelect={hideFocusControls}>
                       {t("Hide this bar")}
                     </ReviewMoreItem>
+                    {deleteItem}
                   </ReviewMoreMenu>
                 </div>
                 <ReviewHint hint={t("Show viewer controls (Command/Control + \\)")}>
@@ -2213,6 +2264,7 @@ function ArtifactReview({
                 open={headerOptionsOpen}
                 side="bottom"
                 triggerClassName="as-icon-button"
+                triggerRef={headerOptionsButtonRef}
               >
                 <ReviewDownloadControl className="" download={download} />
                 {hasFileList ? (
@@ -2220,6 +2272,7 @@ function ArtifactReview({
                     {t("View files")}
                   </ReviewMoreItem>
                 ) : null}
+                {artifactItems}
                 <ReviewMoreItem
                   disabled={selectedVersionId === null || opening}
                   icon={ExternalLinkIcon}
@@ -2235,6 +2288,7 @@ function ArtifactReview({
                   {t("Reload comments")}
                 </ReviewMoreItem>
                 <ThemeChoiceField showsIcon />
+                {deleteItem}
               </ReviewMoreMenu>
               {!inspectorOpen ? (
                 <IconButton
@@ -2431,6 +2485,7 @@ function ArtifactReview({
                         acknowledgeVersion(versionId);
                         followCommentVersion(versionId);
                       }}
+                      restricted={details.artifact.accessSetting === "restricted"}
                       selectedVersionId={selectedVersionId}
                       versions={versions}
                     />
@@ -2481,6 +2536,25 @@ function ArtifactReview({
         <CommentMentions value={commentMentions}>
           <ReviewKeyboardShortcuts shortcuts={shortcuts} />
           {inLibrary ? library : workspace}
+          {details === null ? null : (
+            <>
+              <RenameArtifactDialog
+                artifact={details.artifact}
+                onOpenChange={(open) => setArtifactDialog(open ? "rename" : null)}
+                onRename={renameArtifact}
+                open={artifactDialog === "rename"}
+                opener={focusMode ? focusOptionsButtonRef : headerOptionsButtonRef}
+              />
+              <DeleteArtifactDialog
+                artifact={details.artifact}
+                onConfirm={tombstoneArtifact}
+                onOpenChange={(open) => setArtifactDialog(open ? "delete" : null)}
+                open={artifactDialog === "delete"}
+                opener={focusMode ? focusOptionsButtonRef : headerOptionsButtonRef}
+              />
+            </>
+          )}
+          <ReviewNotice onClose={clearNotice} text={notice} />
         </CommentMentions>
       </ReviewHintProvider>
     </SingleKeyShortcuts>
