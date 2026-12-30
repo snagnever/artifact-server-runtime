@@ -1,6 +1,7 @@
 /** The themes that the build has. Each name also has its styles in `apps/web`. */
 export const appThemes = [
   "original",
+  "terracotta",
   "graphite",
   "tide",
   "forest",

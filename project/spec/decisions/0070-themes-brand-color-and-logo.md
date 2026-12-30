@@ -24,9 +24,16 @@ color, and a logo.
 
 ### A list of themes and one color, not a free design
 
-Seven themes have colors that tests check on each background. A person who edits each
+Eight themes have colors that tests check on each background. A person who edits each
 color can make a screen that nobody can read. One brand color is sufficient to recognize
 a company, and the product adapts it until the text is readable.
+
+### Terracotta, a theme that is near the look of Claude
+
+The owner asked for a theme in which a person who uses Claude is at ease. Terracotta has
+a warm ivory or charcoal ground, serif titles, round corners, and one terracotta action.
+It has no name, logo, or font of Claude. The action is darker than usual in such a look,
+because white text on it needs a contrast of 4.5.
 
 ### The color is adapted in one place
 
