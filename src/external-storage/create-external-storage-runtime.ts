@@ -140,6 +140,12 @@ export interface InstallationRuntimeConfig {
   readonly serviceVersion?: string;
   readonly sessionLifetimeMilliseconds?: number;
   readonly stagingCleanupPolicy?: StagingCleanupPolicy;
+  /**
+   * The logs, metrics, and traces of a process that has more than one runtime.
+   * Absent starts an exporter for this runtime. Each exporter sends all metrics
+   * of the process, so two exporters in one process count each request twice.
+   */
+  readonly telemetry?: Layer.Layer<never>;
   /** The accounts of the workspace service, when this is one workspace of it. */
   readonly workspaceAccess?: WorkspaceAccess;
 }
@@ -285,11 +291,12 @@ export async function createInstallationRuntime(
         await Promise.all([connectedObjectStorage.close(), closeDatabase()]);
       }),
     ));
-    const telemetry = Layer.mergeAll(processMetricsLayer(), otlpLayer({
-      deploymentMode: "external-storage",
-      installationId: config.installationId,
-      serviceVersion: config.serviceVersion ?? "0.0.0",
-    })).pipe(Layer.provideMerge(structuredLoggingLayer));
+    const telemetry = config.telemetry ??
+      Layer.mergeAll(processMetricsLayer(), otlpLayer({
+        deploymentMode: "external-storage",
+        installationId: config.installationId,
+        serviceVersion: config.serviceVersion ?? "0.0.0",
+      })).pipe(Layer.provideMerge(structuredLoggingLayer));
     const logAnnotations = Layer.succeed(
       References.CurrentLogAnnotations,
       config.logAnnotations ?? {},
