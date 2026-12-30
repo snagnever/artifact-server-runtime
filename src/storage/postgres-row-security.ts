@@ -120,6 +120,8 @@ export const grantServiceRole = Effect.fn("PostgresRowSecurity.grantServiceRole"
   function*(role: string) {
     const sql = yield* SqlClient;
     yield* sql.withTransaction(Effect.gen(function*() {
+      // Two grants at the same time fail with "tuple concurrently updated".
+      yield* sql`SELECT pg_advisory_xact_lock(hashtext(${installationSetting}))`;
       const found = z.array(z.object({unlimited: z.boolean()})).parse(
         yield* sql`SELECT role.rolsuper OR role.rolbypassrls
             OR pg_has_role(role.oid, artifacts.relowner, 'MEMBER') AS unlimited

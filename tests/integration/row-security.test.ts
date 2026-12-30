@@ -218,7 +218,9 @@ describe.sequential("the second barrier in Postgres", () => {
     await storage.execute(`CREATE ROLE ${quoted} BYPASSRLS`);
     expect(await grant(role)).toContain("does not limit the role");
     await storage.execute(`ALTER ROLE ${quoted} NOBYPASSRLS`);
-    expect(JSON.parse(await grant(role))).toEqual({granted: true, role});
+    // Two deployments can run the command at the same time.
+    expect((await Promise.all([grant(role), grant(role)])).map((text) => JSON.parse(text)))
+      .toEqual([{granted: true, role}, {granted: true, role}]);
     expect(await storage.rows(
       `SELECT has_table_privilege('${role}', 'projects', 'UPDATE') AS used,
          has_table_privilege('${role}', 'artifact_server_postgres_migrations', 'UPDATE') AS migrations`,
