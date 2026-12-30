@@ -149,6 +149,28 @@ export function defineDeletedDataContract({name, openStorage}: {
       expect(await fixture.rows("SELECT sha256 FROM blob_removals")).toEqual([]);
     });
 
+    test("the storage usage counts equal files one time, and only the removal makes it smaller", async () => {
+      const usage = () => connection.repository.storageUsage.readStorageUsage();
+      const firstPage = pollPage.length;
+      expect(await usage()).toMatchObject({bytes: firstPage, files: 1});
+      const secondVersionId = await fill();
+      await fixture.sibling(owner);
+      const full = {
+        bytes: firstPage + secondPage.length + "Attachment".length + generatorScript.length,
+        files: 3,
+      };
+      expect(await usage()).toMatchObject(full);
+      await fixture.deleteArtifact(owner, secondVersionId);
+      // The deletion removes the attachment and the private generator at once.
+      expect(await usage()).toMatchObject({
+        bytes: firstPage + secondPage.length,
+        files: 3,
+      });
+      clock.set(afterTheEnd);
+      await fixture.cleanup();
+      expect(await usage()).toEqual({bytes: firstPage, files: 1, stagedBytes: 0});
+    });
+
     test("OPS-013-F: a stored file that a record names again stays, and a removed file can return", async () => {
       const {id: artifactId, currentVersionId} = fixture.artifact;
       await fixture.deleteArtifact(owner);

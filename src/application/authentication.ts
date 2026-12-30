@@ -69,6 +69,9 @@ export interface BearerCredentialVerifier {
   ) => Effect.Effect<Principal, AuthenticationFailure>;
 }
 
+/** Tells the request limits which person owns a credential that the server accepted. */
+export type CredentialAccepted = (credential: string, personId: string) => void;
+
 interface AuthenticationOperations {
   readonly authenticateApiBearer: (
     credential: Redacted.Redacted,

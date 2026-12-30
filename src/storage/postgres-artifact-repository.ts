@@ -173,6 +173,8 @@ import type {ProjectAccessRepository} from "../core/project-access.js";
 import type {DeletedDataRepository} from "../core/deleted-data.js";
 import type {PublicLinkBlockRepository} from "../core/public-link-block.js";
 import {createCommentMentionRepository} from "./comment-mention-statements.js";
+import type {StorageUsageRepository} from "../core/service-limits.js";
+import {createStorageUsageRepository} from "./storage-usage-statements.js";
 import {createDeletedDataRepository} from "./deleted-data-statements.js";
 import {
   activeBlockStatement,
@@ -624,6 +626,7 @@ export class PostgresArtifactRepository implements
   readonly projectAccess: ProjectAccessRepository;
   readonly deletedData: DeletedDataRepository;
   readonly publicLinkBlocks: PublicLinkBlockRepository;
+  readonly storageUsage: StorageUsageRepository;
 
   private constructor(database: PostgresDatabase, installationId: string) {
     this.#database = database;
@@ -643,6 +646,7 @@ export class PostgresArtifactRepository implements
     this.projectAccess = createProjectAccessRepository(batch, installationId);
     this.publicLinkBlocks = createPublicLinkBlockRepository(batch, installationId);
     this.deletedData = createDeletedDataRepository(batch, installationId, "postgres");
+    this.storageUsage = createStorageUsageRepository(batch, installationId, "postgres");
     this.commentMentions = createCommentMentionRepository(
       batch,
       installationId,
