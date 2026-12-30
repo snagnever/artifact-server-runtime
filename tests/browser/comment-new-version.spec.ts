@@ -23,10 +23,21 @@ const unavailable = "Location unavailable in this version.";
 /** A page that writes its list after a time, as a page does when its data comes. */
 const laterPage = (milliseconds: number) => `<title>Shop</title>
   <style>main { margin: 40px auto; width: 640px; } button { float: right; }</style>
-  <main><h1>Bike shop</h1><section><ul id="tasks"><li>Loading</li></ul></section></main>
+  <main><h1>Bike shop</h1><section><p>Tasks</p><ul id="tasks"></ul></section></main>
   <script>setTimeout(() => {
     document.getElementById("tasks").innerHTML = "<li>Order tires</li><li>Repair the lift</li>";
   }, ${milliseconds});</script>`;
+
+/** The place of a comment, as the viewer stores it for a selected text or a clicked element. */
+interface PassageAnchor {
+  readonly htmlAnchor: {readonly selector: string; readonly tagName: string} | null;
+  readonly originalText: string;
+}
+const textOf = (originalText: string): PassageAnchor => ({htmlAnchor: null, originalText});
+const firstTask: PassageAnchor = {
+  htmlAnchor: {selector: "#tasks > li:nth-child(1)", tagName: "LI"},
+  originalText: "Order tires",
+};
 
 test.describe("Comments after a new version", () => {
   let fixture: BrowserFixture;
@@ -46,7 +57,7 @@ test.describe("Comments after a new version", () => {
       idempotencyKey: crypto.randomUUID(),
     },
   )).body;
-  const comment = ({artifact, version}: PublishResponse, body: string, anchor?: {readonly originalText: string}) =>
+  const comment = ({artifact, version}: PublishResponse, body: string, anchor?: PassageAnchor) =>
     createThreadOverApi(fixture, {
       anchor,
       artifactId: artifact.id,
@@ -144,7 +155,6 @@ test.describe("Comments after a new version", () => {
     await cards.last().getByRole("button", {name: "Resolve"}).click();
     await expect(cards).toHaveCount(1);
     await page.reload();
-    await showFrame(page);
     await expect(cards).toHaveCount(1);
     await expect(cards).toContainText("New question.");
     await page.goto(`${fixture.server.baseUrl}/review?project=${first.artifact.projectId}`);
@@ -152,11 +162,11 @@ test.describe("Comments after a new version", () => {
       .toBeVisible();
   });
 
-  for (const milliseconds of [150, 1_500]) {
+  for (const [milliseconds, anchor] of [[150, textOf("Order tires")], [1_500, firstTask]] as const) {
     test(`CMT-032-B: a comment keeps its place on a text that the page writes after ${milliseconds} ms, with its mark beside the text`, async ({browser}) => {
       const shop = await start(browser, laterPage(milliseconds));
       const {page} = fixture;
-      await comment(shop, "Which tires?", {originalText: "Order tires"});
+      await comment(shop, "Which tires?", anchor);
       await page.goto(currentReviewLink(shop));
       await expect(markerOf(page)).toHaveCount(1);
       const mark = await markerOf(page).boundingBox();
@@ -172,8 +182,8 @@ test.describe("Comments after a new version", () => {
     const shop = await start(browser, `<title>Shop</title><style>main { margin: 40px auto; width: 640px; }</style>
       <main><p id="line"><span id="start">Open</span>, and then many other words come to fill the rest of this line of text</p></main>`);
     const {page} = fixture;
-    await comment(shop, "Where is it?", {originalText: "Order tires"});
-    await comment(shop, "When?", {originalText: "Open"});
+    await comment(shop, "Where is it?", textOf("Order tires"));
+    await comment(shop, "When?", textOf("Open"));
     await page.goto(currentReviewLink(shop));
     await expect(markerOf(page)).toHaveCount(1);
     const mark = await markerOf(page).boundingBox();

@@ -101,7 +101,9 @@ test("CMT-019-B CMT-019-F: a moderator confirms a specific author's reply before
     await page.goto(url);
     await page.getByRole("button", {name: "Open inspector"}).tap();
     const card = page.getByRole("article").filter({hasText: "Check the tide"});
-    const trigger = card.getByRole("button", {name: `Actions for reply by ${remote.author.displayName}`});
+    // Review has its own name for the agent with the token of the local server.
+    const author = "AI agent of this server";
+    const trigger = card.getByRole("button", {name: `Actions for reply by ${author}`});
     const menu = page.getByRole("menu", {name: /Actions for reply by/u});
     const dialog = page.getByRole("dialog", {name: "Delete this reply?"});
     const show = async () => {
@@ -109,7 +111,7 @@ test("CMT-019-B CMT-019-F: a moderator confirms a specific author's reply before
       await expect(menu.getByRole("menuitem")).toHaveCount(1);
       await menu.getByRole("menuitem", {name: "Delete reply"}).tap();
       await expect(dialog).toBeInViewport({ratio: 1});
-      await expect(dialog).toContainText(remote.author.displayName);
+      await expect(dialog).toContainText(author);
       await expect(dialog).toContainText(body);
     };
     let deletions = 0;

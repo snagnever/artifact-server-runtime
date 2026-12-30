@@ -15,7 +15,8 @@ becomes a stored pin or a selector for replay.
 The patch also keeps a comment whose text is not in the page yet, because a
 page can write its text after it gets its data. The viewer searches again
 when the page changes. A marker can use the free space in the boxes around
-its target, such as the end of the line of a list item.
+its target, such as the end of the line of a list item. The search for a text
+skips the scripts and the styles of the page.
 
 The shell validates messages and supplies the artifact, version, file and
 author. Only stored comments return to the viewer. Do not add credentials,

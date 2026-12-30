@@ -169,6 +169,7 @@ test.describe("The layout of Review", () => {
     await page.waitForTimeout(500);
     await expect(peeked.locator("#state")).toHaveText("Loading");
     const opened = await pages.open(poll);
+    await page.getByRole("button", {exact: true, name: "Allow"}).click();
     await expect(opened.locator("#state")).toHaveText("Ready");
   });
 
