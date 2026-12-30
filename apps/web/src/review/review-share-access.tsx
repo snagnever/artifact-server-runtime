@@ -51,6 +51,7 @@ export function ShareAccess({
   const local = opensOnlyHere(link);
   const effect = unsaved ? consequence(artifact.accessSetting, selection, local) : "";
   // A key of a person keeps its access. The local agent has no person.
+  const visitorData = useVisitorData(artifact, selection === "public_link");
   const agentLosesIt = selection === "restricted" && (belongsToLocalAgent(artifact) || local);
 
   useEffect(() => {
@@ -152,6 +153,7 @@ export function ShareAccess({
         </p>
       ) : null}
       {effect === "" ? null : <p className="as-share-access__warning">{effect}</p>}
+      {visitorData === "" ? null : <p className="as-share-access__warning">{visitorData}</p>}
       {error !== null || changed ? (
         <div className="as-share-message" data-tone="error" role="alert">
           <p>{error ?? t("The current version changed.")}</p>
@@ -186,6 +188,31 @@ export function ShareAccess({
       </span>
     </div>
   );
+}
+
+/** What a person without an account sees of the data that the page keeps. */
+function useVisitorData({id, projectId}: ArtifactDetails["artifact"], open: boolean): string {
+  const [levels, setLevels] = useState<readonly string[]>([]);
+  useEffect(() => {
+    if (!open) return undefined;
+    let active = true;
+    void (async () => {
+      try {
+        const {declaration} = await api.artifactRuntime(projectId, id);
+        if (active) setLevels(Object.values(declaration?.data.collections ?? {}).map(({read}) => read));
+      } catch {
+        // Without an answer, Share works as before and says nothing about the data.
+      }
+    })();
+    return () => { active = false; };
+  }, [id, open, projectId]);
+  if (!open || levels.length === 0) return "";
+  if (levels.every((read) => read === "public")) {
+    return t("This page keeps data. A person without an account sees the data, but cannot change it.");
+  }
+  return levels.includes("public")
+    ? t("This page keeps data. A person without an account sees only a part of the data, and cannot change it.")
+    : t("This page keeps data. A person without an account does not see the data.");
 }
 
 function isAccessSetting(value: string): value is AccessSetting {

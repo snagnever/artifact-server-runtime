@@ -92,6 +92,48 @@ test.describe("The example of the guide simple", () => {
     expect(errors).toEqual([]);
   });
 
+  for (const read of ["public", "member"]) {
+    test(`AGT-018-F: a person without an account sees no controls in a list with read access ${read}, and learns what to do without the list`, async ({browser}) => {
+      const pages = await PageDataFixture.start(fixture);
+      const published = await pages.publish(
+        [{bytes: new TextEncoder().encode(example), mediaType: "text/html; charset=utf-8", path: "index.html"}],
+        {data: {collections: {items: {read, write: "member"}}}, version: 1},
+        "public_link",
+      );
+      const saved = await fetch(
+        `${fixture.server.baseUrl}/api/v1/artifacts/${published.artifact.id}/data/shared/items/one`,
+        {
+          body: JSON.stringify({expectedRevision: 0, value: {done: false, name: "Bread"}}),
+          headers: {
+            Authorization: `Bearer ${fixture.installation.apiToken}`,
+            "Content-Type": "application/json",
+          },
+          method: "PUT",
+        },
+      );
+      expect(saved.status).toBe(200);
+      const context = await browser.newContext();
+      try {
+        const visit = await context.newPage();
+        await visit.goto(published.links.artifact);
+        const list = visit.frameLocator("body > iframe");
+        await expect(list.getByRole("textbox", {name: "New item"})).toBeHidden();
+        if (read === "public") {
+          await expect(list.getByText("1 of 1 items to buy")).toBeVisible();
+          await expect(list.getByRole("checkbox", {name: "Bread"})).toBeDisabled();
+          await expect(list.getByRole("button", {name: "Delete Bread"})).toBeHidden();
+          await expect(list.getByRole("alert")).toBeHidden();
+        } else {
+          await expect(list.getByText("The list is not available.")).toBeVisible();
+          await expect(list.getByRole("alert")).toHaveText("Sign in to use this list.");
+          await expect(list.getByText("Bread")).toHaveCount(0);
+        }
+      } finally {
+        await context.close();
+      }
+    });
+  }
+
   test("AGT-018-F: the example says what failed, keeps the typed text, and works again", async () => {
     const page = await openLocally({answers: {consent: false}});
     await expect(page.getByRole("alert")).toHaveText("Allow the stored data to use this list.");

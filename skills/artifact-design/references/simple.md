@@ -26,7 +26,7 @@ Write `page/index.html`. This is a complete shared list. Change it for the task:
 <main class="page narrow">
   <header><h1>Shopping list</h1><p class="lead" id="summary">Loading the list.</p></header>
   <section>
-    <div class="cluster">
+    <div class="cluster" id="new">
       <input class="grow" id="name" aria-label="New item" placeholder="Rice, 2 kg" maxlength="80">
       <button class="primary" id="add" type="button">Add</button>
     </div>
@@ -44,14 +44,17 @@ Write `page/index.html`. This is a complete shared list. Change it for the task:
 <script src="/.artifactserver/runtime.js"></script>
 <script>
   const $ = (id) => document.getElementById(id);
-  const items = window.artifactServer.data.shared("items");
+  const {shared, whoami} = window.artifactServer.data;
+  const items = shared("items");
   const reasons = {
+    access_denied: "Sign in to use this list.",
     consent_required: "Allow the stored data to use this list.",
     quota_exceeded: "The list is full. Delete some items.",
     unavailable: "Open this page with its link to use the list.",
   };
   const rows = new Map();
   let stop = () => {};
+  let visitor = false;
 
   function fail({code}) {
     $("reason").textContent = reasons[code] ?? "The last change was not saved.";
@@ -93,6 +96,8 @@ Write `page/index.html`. This is a complete shared list. Change it for the task:
       text.textContent = value.name;
       text.classList.toggle("done", value.done);
       row.querySelector("input").checked = value.done;
+      row.querySelector("input").disabled = visitor;
+      row.querySelector("button").hidden = visitor;
       row.querySelector("button").setAttribute("aria-label", `Delete ${value.name}`);
     }
   }
@@ -101,10 +106,16 @@ Write `page/index.html`. This is a complete shared list. Change it for the task:
     if (name === "") return $("name").focus();
     if (await save(() => items.set(crypto.randomUUID(), {name, done: false}))) $("name").value = "";
   }
-  function start() {
+  async function start() {
     stop();
+    // Without an account, a person can only read.
+    visitor = await whoami().then(({visitorId}) => visitorId === null, () => false);
+    $("new").hidden = visitor;
     $("problem").hidden = true;
-    stop = items.watch({orderBy: {field: ["$createdAt"], direction: "asc"}, limit: 200}, show, fail);
+    stop = items.watch({orderBy: {field: ["$createdAt"], direction: "asc"}, limit: 200}, show, (error) => {
+      $("summary").textContent = "The list is not available.";
+      fail(error);
+    });
   }
   $("add").addEventListener("click", add);
   $("name").addEventListener("keydown", ({key}) => { if (key === "Enter") add(); });
@@ -122,7 +133,7 @@ Write `page/index.html`. This is a complete shared list. Change it for the task:
 
 **Data.** Each value is a JSON object. `shared(name)` has `watch`, `list`, `get(id)`, `set(id, value)`, `merge(id, fields)`, and `delete(id)`. Each item has `{id, value, author, createdAt, updatedAt}`. `await window.artifactServer.data.whoami()` returns `{visitorId, manager}`. For one answer per person, use `visitorId` as the ID, and count only items where `id` equals `author`. For more than 200 items or for a query, read `artifact_capabilities`.
 
-**Declaration:** `{"version": 1, "data": {"collections": {"items": {"read": "member", "write": "member"}}}}`. With `write` `member`, each person changes everything. With `author`, each person changes only their own documents. With `manager`, only the owner writes. A page without data needs no declaration and no script of the server.
+**Declaration:** `{"version": 1, "data": {"collections": {"items": {"read": "member", "write": "member"}}}}`. With `write` `member`, each person changes everything. With `author`, each person changes only their own documents. With `manager`, only the owner writes. Without an account, a person reads only `read` `public` and writes nothing. Ask the user before `public`. A page without data needs no declaration and no script of the server.
 
 ## 2. Test it here
 

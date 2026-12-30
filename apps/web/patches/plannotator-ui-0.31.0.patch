@@ -86,7 +86,7 @@ index 337065dc0d49079e806fd9e09abadf8aec4bd36e..da7478c05490216d0d2038d2e18edc8e
              <CommentPopover
                anchorEl={hook.commentPopover.anchorEl}
 diff --git a/components/html-viewer/bridge-script.ts b/components/html-viewer/bridge-script.ts
-index 939c91888ae5d5ce64d996acc58fc497da36b599..abae97f3892afba6d85854f6777ab688afc544ee 100644
+index 939c91888ae5d5ce64d996acc58fc497da36b599..da6f55abe071f62b73419291eb6bd600148ba784 100644
 --- a/components/html-viewer/bridge-script.ts
 +++ b/components/html-viewer/bridge-script.ts
 @@ -47,8 +47,8 @@ export const ANNOTATION_HIGHLIGHT_CSS = `
@@ -412,7 +412,7 @@ index 939c91888ae5d5ce64d996acc58fc497da36b599..abae97f3892afba6d85854f6777ab688
      if (!layoutActive()) return { x: rawX, y: rawY };
      var vw = window.innerWidth;
      var vh = window.innerHeight;
-@@ -1997,9 +2093,69 @@ export const BRIDGE_SCRIPT = `(function() {
+@@ -1997,9 +2093,71 @@ export const BRIDGE_SCRIPT = `(function() {
      var dx = rawX < visLeft ? visLeft - rawX : rawX > visRight ? rawX - visRight : 0;
      var dy = rawY < visTop ? visTop - rawY : rawY > visBottom ? rawY - visBottom : 0;
      if (dx > MARKER_ASSOC_TOLERANCE || dy > MARKER_ASSOC_TOLERANCE) return null;
@@ -445,8 +445,10 @@ index 939c91888ae5d5ce64d996acc58fc497da36b599..abae97f3892afba6d85854f6777ab688
 +  // where they have no own text, such as the end of the line of a list item.
 +  function isFreeHolder(node, holder, x, y) {
 +    if (!node || !holder) return false;
-+    if (node.closest('a, button, label, summary, svg, [role=button]') ||
-+        node.matches('img, video, audio, canvas, iframe, object, embed, input, select, textarea, meter, progress')) return false;
++    var control = node.closest('a, button, label, summary, svg, [role=button]');
++    // The label around the target is a row of a list. Its empty part is free.
++    if (control && !(control.matches('label') && control.contains(holder))) return false;
++    if (node.matches('img, video, audio, canvas, iframe, object, embed, input, select, textarea, meter, progress')) return false;
 +    if (!node.contains(holder)) {
 +      // Another column starts after the box of the target.
 +      if (!node.parentElement || !node.parentElement.contains(holder) ||
@@ -484,7 +486,7 @@ index 939c91888ae5d5ce64d996acc58fc497da36b599..abae97f3892afba6d85854f6777ab688
    }
  
    // Containment filter: Range.getClientRects() returns BOTH a fully-contained
-@@ -2242,6 +2398,8 @@ export const BRIDGE_SCRIPT = `(function() {
+@@ -2242,6 +2400,8 @@ export const BRIDGE_SCRIPT = `(function() {
    }
  
    document.addEventListener('mouseleave', function() {
@@ -493,7 +495,7 @@ index 939c91888ae5d5ce64d996acc58fc497da36b599..abae97f3892afba6d85854f6777ab688
      clearHoverHighlight();
    });
  
-@@ -2251,41 +2409,107 @@ export const BRIDGE_SCRIPT = `(function() {
+@@ -2251,41 +2411,107 @@ export const BRIDGE_SCRIPT = `(function() {
      btn.className = 'pn-marker';
      btn.setAttribute('data-plannotator-marker', '');
      btn.setAttribute('data-annotation-id', annId);
@@ -625,7 +627,7 @@ index 939c91888ae5d5ce64d996acc58fc497da36b599..abae97f3892afba6d85854f6777ab688
        }
      });
      var usedKeys = {};
-@@ -2307,10 +2531,30 @@ export const BRIDGE_SCRIPT = `(function() {
+@@ -2307,10 +2533,30 @@ export const BRIDGE_SCRIPT = `(function() {
        btn.style.display = 'flex';
        btn.style.left = marker.x + 'px';
        btn.style.top = marker.y + 'px';
@@ -659,13 +661,14 @@ index 939c91888ae5d5ce64d996acc58fc497da36b599..abae97f3892afba6d85854f6777ab688
      }
      markerButtons.forEach(function(btn, key) {
        if (usedKeys[key]) return;
-@@ -2393,13 +2637,15 @@ export const BRIDGE_SCRIPT = `(function() {
+@@ -2393,13 +2639,16 @@ export const BRIDGE_SCRIPT = `(function() {
            var placed = zeroSize || styleHidden ? null : markerViewportPoint(
              clippedTargetRect(el, rect),
              rect.left + point.x * (rect.width || 0),
 -            rect.top + point.y * (rect.height || 0)
 +            rect.top + point.y * (rect.height || 0),
-+            el.parentElement
++            // The other cells of a row are other columns.
++            el.closest('td, th') || el.parentElement
            );
            if (placed && seenRecordElements.indexOf(el) >= 0) placed = null;
            if (placed) {
@@ -678,7 +681,7 @@ index 939c91888ae5d5ce64d996acc58fc497da36b599..abae97f3892afba6d85854f6777ab688
                // The focus flash is a painted rect too: clip-test it like
                // every other highlight so it never flashes over content
                // outside the target's scroll container.
-@@ -2437,11 +2683,12 @@ export const BRIDGE_SCRIPT = `(function() {
+@@ -2437,11 +2686,12 @@ export const BRIDGE_SCRIPT = `(function() {
                rangePlaced = markerViewportPoint(
                  geometry.vis,
                  rectRight(geometry.last),
@@ -693,7 +696,7 @@ index 939c91888ae5d5ce64d996acc58fc497da36b599..abae97f3892afba6d85854f6777ab688
              } else {
                markers.push({ key: markerKey, id: record.id, number: number, hidden: true });
              }
-@@ -2511,7 +2758,7 @@ export const BRIDGE_SCRIPT = `(function() {
+@@ -2511,7 +2761,7 @@ export const BRIDGE_SCRIPT = `(function() {
        }
      }
      if (scrollEl) {
@@ -702,7 +705,7 @@ index 939c91888ae5d5ce64d996acc58fc497da36b599..abae97f3892afba6d85854f6777ab688
      }
      focusAnnotationRecord(id, true);
    }
-@@ -2621,9 +2868,17 @@ export const BRIDGE_SCRIPT = `(function() {
+@@ -2621,9 +2871,17 @@ export const BRIDGE_SCRIPT = `(function() {
      return null;
    }
  
@@ -722,7 +725,7 @@ index 939c91888ae5d5ce64d996acc58fc497da36b599..abae97f3892afba6d85854f6777ab688
      if (!selector) return null;
      var snapshot = anchorTextSnapshot(el);
      // Text-less elements anchor ONLY through a stable-identity rung (#id or
-@@ -2693,6 +2948,7 @@ export const BRIDGE_SCRIPT = `(function() {
+@@ -2693,6 +2951,7 @@ export const BRIDGE_SCRIPT = `(function() {
      pendingPinPoint = null;
      pendingPinViaPinpoint = false;
      multiSelectArmed = false;
@@ -730,7 +733,7 @@ index 939c91888ae5d5ce64d996acc58fc497da36b599..abae97f3892afba6d85854f6777ab688
      hidePinpointBox();
    }
  
-@@ -2844,7 +3100,8 @@ export const BRIDGE_SCRIPT = `(function() {
+@@ -2844,7 +3103,8 @@ export const BRIDGE_SCRIPT = `(function() {
          return;
        }
      }
@@ -740,7 +743,7 @@ index 939c91888ae5d5ce64d996acc58fc497da36b599..abae97f3892afba6d85854f6777ab688
      if (anchor) {
        if (anchorsEqual(anchor, pendingPinAnchor)) {
          removeMultiTargetByKey(pendingPinKey, true);
-@@ -2869,6 +3126,7 @@ export const BRIDGE_SCRIPT = `(function() {
+@@ -2869,6 +3129,7 @@ export const BRIDGE_SCRIPT = `(function() {
      postToParent({
        type: PREFIX + 'multi-target-added',
        key: key,
@@ -748,7 +751,7 @@ index 939c91888ae5d5ce64d996acc58fc497da36b599..abae97f3892afba6d85854f6777ab688
        label: label,
        text: text,
        anchor: anchor || undefined
-@@ -2961,8 +3219,10 @@ export const BRIDGE_SCRIPT = `(function() {
+@@ -2961,8 +3222,10 @@ export const BRIDGE_SCRIPT = `(function() {
      // drafts (comment -> quick label) leaves a stale arm and the bridge
      // accumulates pins the saved annotation will not carry.
      multiSelectArmed = false;
@@ -760,7 +763,7 @@ index 939c91888ae5d5ce64d996acc58fc497da36b599..abae97f3892afba6d85854f6777ab688
      pendingPinKey = makeTargetKey();
      pendingPinLabel = pinpointHoverLabel(el);
      // The user's selected point, normalized inside the element's rect. It
-@@ -2975,7 +3235,8 @@ export const BRIDGE_SCRIPT = `(function() {
+@@ -2975,7 +3238,8 @@ export const BRIDGE_SCRIPT = `(function() {
        anchor: pendingPinAnchor,
        pinpoint: !!viaPinpoint,
        targetKey: pendingPinKey,
@@ -770,7 +773,7 @@ index 939c91888ae5d5ce64d996acc58fc497da36b599..abae97f3892afba6d85854f6777ab688
      };
      // Pinned outline: stronger accent box that tracks the element until the
      // composer resolves (create-mark or cancel-selection).
-@@ -3017,6 +3278,7 @@ export const BRIDGE_SCRIPT = `(function() {
+@@ -3017,6 +3281,7 @@ export const BRIDGE_SCRIPT = `(function() {
        pinpoint: !!viaPinpoint || undefined,
        targetKey: pendingPinKey || undefined,
        targetLabel: pendingPinLabel || undefined,
@@ -778,7 +781,7 @@ index 939c91888ae5d5ce64d996acc58fc497da36b599..abae97f3892afba6d85854f6777ab688
        rect: { top: r.top, left: r.left, width: r.width, height: r.height } });
      return true;
    }
-@@ -3040,13 +3302,18 @@ export const BRIDGE_SCRIPT = `(function() {
+@@ -3040,13 +3305,18 @@ export const BRIDGE_SCRIPT = `(function() {
      // in/out of the SAME draft comment instead of replacing the selection.
      // Unarmed drafts (modes the parent does not mirror, e.g. quickLabel)
      // treat shift-click exactly like a plain click.
@@ -800,7 +803,7 @@ index 939c91888ae5d5ce64d996acc58fc497da36b599..abae97f3892afba6d85854f6777ab688
        return;
      }
      // Click what the hover box shows: the currently hovered element is the
-@@ -3062,6 +3329,40 @@ export const BRIDGE_SCRIPT = `(function() {
+@@ -3062,6 +3332,40 @@ export const BRIDGE_SCRIPT = `(function() {
      annotateElement(el, undefined, true, { x: e.clientX, y: e.clientY });
    }, true);
  
@@ -841,7 +844,7 @@ index 939c91888ae5d5ce64d996acc58fc497da36b599..abae97f3892afba6d85854f6777ab688
    // Escape ladder (outside vim, which has its own): a pending draft closes
    // first, then the hover outline clears, then Esc EXITS Annotate back to
    // Interact — the parent owns the mode, so the final rung only posts
-@@ -3078,6 +3379,12 @@ export const BRIDGE_SCRIPT = `(function() {
+@@ -3078,6 +3382,12 @@ export const BRIDGE_SCRIPT = `(function() {
    }
    document.addEventListener('keydown', function(e) {
      if (e.key !== 'Escape' || vimEnabled) return;

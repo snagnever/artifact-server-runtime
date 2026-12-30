@@ -23,7 +23,7 @@ overrides:
 
 patchedDependencies:
   '@plannotator/ui@0.31.0':
-    hash: ee2fa94441993f8ffcd7e68f00d4a7d0aaf318349827ba348f6b7976b6b8511b
+    hash: 69324998e334c02fc67b1af6672bd56f36b371093df57e3d70f3523816169aeb
     path: apps/web/patches/plannotator-ui-0.31.0.patch
   miniflare@5.20260811.1-alpha:
     hash: ef16d2491b8866b825c517411d4c45dae5651000d358c9ae5fb15a6a3b344db1
@@ -232,7 +232,7 @@ importers:
         version: 5.3.0
       '@plannotator/ui':
         specifier: 0.31.0
-        version: 0.31.0(patch_hash=ee2fa94441993f8ffcd7e68f00d4a7d0aaf318349827ba348f6b7976b6b8511b)(@codemirror/lang-css@6.3.1)(@codemirror/lang-html@6.4.12)(@lezer/markdown@1.7.2)(@shikijs/themes@4.6.1)(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(tailwindcss@4.3.3)(typescript@6.0.3)
+        version: 0.31.0(patch_hash=69324998e334c02fc67b1af6672bd56f36b371093df57e3d70f3523816169aeb)(@codemirror/lang-css@6.3.1)(@codemirror/lang-html@6.4.12)(@lezer/markdown@1.7.2)(@shikijs/themes@4.6.1)(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(tailwindcss@4.3.3)(typescript@6.0.3)
       class-variance-authority:
         specifier: 0.7.1
         version: 0.7.1
@@ -11228,7 +11228,7 @@ snapshots:
       '@codemirror/lang-yaml': 6.1.3
       '@codemirror/legacy-modes': 6.5.3
 
-  '@plannotator/ui@0.31.0(patch_hash=ee2fa94441993f8ffcd7e68f00d4a7d0aaf318349827ba348f6b7976b6b8511b)(@codemirror/lang-css@6.3.1)(@codemirror/lang-html@6.4.12)(@lezer/markdown@1.7.2)(@shikijs/themes@4.6.1)(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(tailwindcss@4.3.3)(typescript@6.0.3)':
+  '@plannotator/ui@0.31.0(patch_hash=69324998e334c02fc67b1af6672bd56f36b371093df57e3d70f3523816169aeb)(@codemirror/lang-css@6.3.1)(@codemirror/lang-html@6.4.12)(@lezer/markdown@1.7.2)(@shikijs/themes@4.6.1)(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(tailwindcss@4.3.3)(typescript@6.0.3)':
     dependencies:
       '@base-ui/react': 1.7.0(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       '@codemirror/autocomplete': 6.20.3

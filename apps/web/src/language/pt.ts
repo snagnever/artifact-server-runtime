@@ -1660,6 +1660,12 @@ export const pt = {
   "The page opens without an account.": "A página abre sem conta.",
   "To show the page to someone, send its file. Download file is in the ··· menu.":
     "Para mostrar a página a alguém, envie o arquivo dela. “Baixar arquivo” está no menu ···.",
+  "This page keeps data. A person without an account sees the data, but cannot change it.":
+    "Esta página guarda dados. Uma pessoa sem conta vê os dados, mas não pode mudá-los.",
+  "This page keeps data. A person without an account sees only a part of the data, and cannot change it.":
+    "Esta página guarda dados. Uma pessoa sem conta vê só uma parte dos dados e não pode mudá-los.",
+  "This page keeps data. A person without an account does not see the data.":
+    "Esta página guarda dados. Uma pessoa sem conta não vê os dados.",
   "This link opens only on this computer. It does not open for another person.":
     "Este link só abre neste computador. Ele não abre para outra pessoa.",
   "Your AI cannot open or change the page with this choice.":

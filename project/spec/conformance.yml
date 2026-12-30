@@ -3209,8 +3209,8 @@ requirements:
     owner: artifact-comments
     source: {file: artifact-comments-spec.md, anchor: the-place-of-a-comment-in-a-page-that-changes}
     acceptance:
-      behavior: {id: CMT-032-B, description: "Open a page that writes a commented list item 150 ms and 1.5 seconds after it loads, and observe the mark beside the item and no text about a location that is unavailable."}
-      failure: {id: CMT-032-F, description: "A comment on a text that never comes says that its location is unavailable, and the mark of a word at the start of a long line does not cover the line."}
+      behavior: {id: CMT-032-B, description: "Open a page that writes a commented list item 150 ms and 1.5 seconds after it loads, and observe the mark beside the item and no text about a location that is unavailable. In a narrow window, the mark of a task with a check box is in the free part of its row and not on the button of the row."}
+      failure: {id: CMT-032-F, description: "A comment on a text that never comes says that its location is unavailable, and the mark of a word at the start of a long line does not cover the line. The mark of a table cell does not go in the next column."}
     deployments: *all
     status: implementing
     proof_gap: A local Chromium test proves the behavior. Firefox, WebKit, and team-deployment runs remain unrecorded.
@@ -3838,6 +3838,20 @@ requirements:
     status: implementing
     proof_gap: ADM-049-B and ADM-049-F pass against a local server with SQLite and in Chromium. Other browsers, durable evidence, and team-deployment runs remain unrecorded.
     depends_on: [ADM-030, RTM-036]
+    evidence: []
+
+  - id: ADM-050
+    kind: behavior
+    behavior: Before a page with stored data gets a public link, Share says what a person without an account sees of the data.
+    owner: web-application
+    source: {file: single-application-administration-spec.md, anchor: share-of-a-page-with-data}
+    acceptance:
+      behavior: {id: ADM-050-B, description: "Select the public link for a page with data for members, for a page with public data, and for a page with both, and observe before the save a different text for each about what a person without an account sees and that this person changes nothing."}
+      failure: {id: ADM-050-F, description: "Share says nothing about data for a page without data, and saves the public link when the server does not answer about the data."}
+    deployments: *all
+    status: implementing
+    proof_gap: ADM-050-B and ADM-050-F pass against a local server with SQLite and in Chromium. Other browsers, durable evidence, and team-deployment runs remain unrecorded.
+    depends_on: [ADM-031, RTM-007]
     evidence: []
 
   - id: DSP-001
@@ -6559,7 +6573,7 @@ requirements:
     source: {file: agent-tools-spec.md, anchor: conformance}
     acceptance:
       behavior: {id: AGT-018-B, description: "The example of the guide simple works in the local test with the files that its commands download, shows the change of another person, and keeps an item after a reload in Review when one call publishes it with the declaration of the guide."}
-      failure: {id: AGT-018-F, description: "After a refusal and after a failed write, the example names the problem, keeps the typed text and the earlier state of an item, works again after a new try, and fits a narrow screen."}
+      failure: {id: AGT-018-F, description: "After a refusal and after a failed write, the example names the problem, keeps the typed text and the earlier state of an item, works again after a new try, and fits a narrow screen. A person without an account reads a public list without controls that write, and a list for members says that the person must sign in."}
     deployments: *all
     status: implementing
     proof_gap: AGT-018-B and AGT-018-F pass in Chromium against a local server. They do not measure the time of an agent. Other browsers and live deployments have no evidence.

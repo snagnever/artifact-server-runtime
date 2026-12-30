@@ -544,7 +544,8 @@ A page can write its text after it gets its data. The viewer keeps a comment who
 is not there yet, and searches again when the page changes. Until then, the comment says
 that its location is unavailable. The mark goes beside the text. It can use the free space
 of the boxes around the text, such as the end of the line of a list item, and it covers no
-other text and no control.
+other text and no control. The empty part of the label around the text is also free space,
+because a task with a check box usually has its text in a label.
 
 ### The name of the local agent
 

@@ -178,6 +178,35 @@ test.describe("Comments after a new version", () => {
     });
   }
 
+  test("CMT-032-B: the mark of a task in a narrow window is in the free part of its row, and not on the button of the row", async ({browser}) => {
+    const shop = await start(browser, `<title>Shop</title>
+      <style>li { display: flex; } label { flex: 1; } button { padding: 8px 16px; }</style>
+      <main><ul><li><label><input type="checkbox"><span id="task">Order tires</span></label><button type="button">Delete</button></li></ul></main>`);
+    const {page} = fixture;
+    await page.setViewportSize({height: 400, width: 640});
+    await comment(shop, "Which tires?", {htmlAnchor: {selector: "#task", tagName: "SPAN"}, originalText: "Order tires"});
+    await page.goto(currentReviewLink(shop));
+    await expect(markerOf(page)).toHaveCount(1);
+    const mark = await markerOf(page).boundingBox();
+    const task = await previewOf(page).locator("#task").boundingBox();
+    const button = await previewOf(page).getByRole("button", {name: "Delete"}).boundingBox();
+    expect(mark?.x).toBeGreaterThanOrEqual((task?.x ?? 0) + (task?.width ?? 0));
+    expect((mark?.x ?? 0) + (mark?.width ?? 0)).toBeLessThanOrEqual(button?.x ?? 0);
+  });
+
+  test("CMT-032-F: the mark of a table cell does not go in the next column", async ({browser}) => {
+    const shop = await start(browser, `<title>Shop</title>
+      <style>main { margin: 40px auto; width: 640px; } table { border-collapse: collapse; width: 100%; } td { padding: 8px 0; }</style>
+      <main><table><tbody><tr><td id="day">Monday</td><td>8:00</td><td>18:00</td></tr></tbody></table></main>`);
+    const {page} = fixture;
+    await comment(shop, "Closed?", {htmlAnchor: {selector: "#day", tagName: "TD"}, originalText: "Monday"});
+    await page.goto(currentReviewLink(shop));
+    await expect(markerOf(page)).toHaveCount(1);
+    const mark = await markerOf(page).boundingBox();
+    const table = await previewOf(page).locator("table").boundingBox();
+    expect(mark?.x).toBeGreaterThanOrEqual((table?.x ?? 0) + (table?.width ?? 0));
+  });
+
   test("CMT-032-F: a comment on a text that never comes says so, and the mark does not cover another text", async ({browser}) => {
     const shop = await start(browser, `<title>Shop</title><style>main { margin: 40px auto; width: 640px; }</style>
       <main><p id="line"><span id="start">Open</span>, and then many other words come to fill the rest of this line of text</p></main>`);

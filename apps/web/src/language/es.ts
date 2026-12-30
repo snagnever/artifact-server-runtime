@@ -1665,6 +1665,12 @@ export const es: Translations = {
   "The page opens without an account.": "La página se abre sin cuenta.",
   "To show the page to someone, send its file. Download file is in the ··· menu.":
     "Para mostrar la página a alguien, envía su archivo. «Descargar archivo» está en el menú ···.",
+  "This page keeps data. A person without an account sees the data, but cannot change it.":
+    "Esta página guarda datos. Una persona sin cuenta ve los datos, pero no puede cambiarlos.",
+  "This page keeps data. A person without an account sees only a part of the data, and cannot change it.":
+    "Esta página guarda datos. Una persona sin cuenta ve solo una parte de los datos y no puede cambiarlos.",
+  "This page keeps data. A person without an account does not see the data.":
+    "Esta página guarda datos. Una persona sin cuenta no ve los datos.",
   "This link opens only on this computer. It does not open for another person.":
     "Este enlace solo se abre en esta computadora. No se abre para otra persona.",
   "Your AI cannot open or change the page with this choice.":

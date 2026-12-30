@@ -479,6 +479,15 @@ sees it.
 
 The reasons are in [decision 0077](./decisions/0077-results-of-the-usability-test.md).
 
+#### Share of a page with data
+
+A page can keep data in collections, and each collection says who can read it. A person who
+opens the public link without an account sees only the collections with the read access
+`public`, and changes nothing. When the person selects the public link, Share says this
+before the save, with one text for each case: all of the data, a part of it, or none.
+Share only informs. The declaration of the page decides, and Share does not change it.
+Without an answer about the data, Share says nothing about it and saves as usual.
+
 #### A new comment in full screen
 
 On a window wider than 68 rem, a new comment opens a small card over the page. The list
