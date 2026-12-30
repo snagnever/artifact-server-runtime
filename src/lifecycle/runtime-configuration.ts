@@ -252,6 +252,92 @@ export const parseExternalMigrationConfiguration = Effect.fn(
   };
 });
 
+const backupPrefix = "ARTIFACT_SERVER_BACKUP_";
+const backupIntervalField = `${backupPrefix}INTERVAL_HOURS`;
+const backupRetentionField = `${backupPrefix}RETENTION_DAYS`;
+const objectStorageLocation = [
+  "OBJECT_STORAGE_PROVIDER",
+  "AZURE_BLOB_ACCOUNT_URL",
+  "AZURE_BLOB_CONTAINER",
+  "GCS_BUCKET",
+  "S3_BUCKET",
+  "S3_ENDPOINT",
+] as const;
+
+/** Configuration of the backup commands. They need no HTTP or login setting. */
+export interface BackupRuntimeConfiguration {
+  readonly backupStorage: ObjectStorageProviderFactory;
+  readonly databaseAuthentication: DatabaseAuthentication;
+  readonly databaseUrl: Redacted.Redacted;
+  readonly intervalMilliseconds: number;
+  /** The installation ID. The backups of two installations stay apart. */
+  readonly name: string;
+  readonly objectStorage: ObjectStorageProviderFactory;
+  readonly retentionDays: number;
+}
+
+/** Parse the settings of the backup commands without connecting. */
+export const parseBackupConfiguration = Effect.fn("parseBackupConfiguration")(
+  function*(
+    environment: NodeJS.ProcessEnv,
+  ): Effect.fn.Return<BackupRuntimeConfiguration, RuntimeConfigurationError> {
+    const {databaseAuthentication, databaseUrl, installationId} =
+      yield* parseExternalMigrationConfiguration(environment);
+    const objectStorage = yield* parseObjectStorage(environment);
+    const backupEnvironment = Object.fromEntries(
+      Object.entries(environment)
+        .filter(([setting]) => setting.startsWith(backupPrefix))
+        .map(([setting, value]) => [
+          `ARTIFACT_SERVER_${setting.slice(backupPrefix.length)}`,
+          value,
+        ]),
+    );
+    const backupStorage = yield* parseObjectStorage(backupEnvironment).pipe(
+      Effect.mapError((error) => new RuntimeConfigurationError({
+        field: backupSetting(error.field),
+        message: backupSetting(error.message),
+        reason: error.reason,
+      })),
+    );
+    if (objectStorageLocation.every((setting) =>
+      (environment[`ARTIFACT_SERVER_${setting}`] ?? "") ===
+        (environment[`${backupPrefix}${setting}`] ?? "")
+    )) {
+      return yield* invalidValue(
+        `${backupPrefix}OBJECT_STORAGE_PROVIDER`,
+        "The backups need another bucket than the files of the service.",
+      );
+    }
+    return {
+      backupStorage: backupStorage.factory,
+      databaseAuthentication,
+      databaseUrl,
+      intervalMilliseconds: 3_600_000 *
+        (yield* parseWholeNumber(environment, backupIntervalField, 24, 24 * 31)),
+      name: installationId,
+      objectStorage: objectStorage.factory,
+      retentionDays: yield* parseWholeNumber(environment, backupRetentionField, 30, 3_650),
+    };
+  },
+);
+
+const backupSetting = (text: string) =>
+  text.replaceAll("ARTIFACT_SERVER_", backupPrefix);
+
+function parseWholeNumber(
+  environment: NodeJS.ProcessEnv,
+  field: string,
+  defaultValue: number,
+  maximum: number,
+): Effect.Effect<number, RuntimeConfigurationError> {
+  const text = environment[field] ?? "";
+  if (text === "") return Effect.succeed(defaultValue);
+  const value = Number(text);
+  return Number.isSafeInteger(value) && value >= 1 && value <= maximum
+    ? Effect.succeed(value)
+    : invalidValue(field, `${field} must be a whole number from 1 to ${maximum}.`);
+}
+
 /** Parse and inspect the compact runtime before it opens a listener. */
 export const parseCompactRuntimeConfiguration = Effect.fn(
   "parseCompactRuntimeConfiguration",

@@ -1,0 +1,19 @@
+# One Prometheus that receives the metrics of Artifact Server and has the alert
+# rules. The port is open only to this host, because Prometheus has no login.
+services:
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yaml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=30d
+      - --web.enable-otlp-receiver
+    ports: ["127.0.0.1:9090:9090"]
+    restart: unless-stopped
+    volumes:
+      - ./prometheus.yaml:/etc/prometheus/prometheus.yaml:ro
+      - ./alerts.yaml:/etc/prometheus/alerts.yaml:ro
+      - prometheus:/prometheus
+
+volumes:
+  prometheus:

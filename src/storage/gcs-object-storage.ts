@@ -14,6 +14,7 @@ import type {
   StoredBlob,
 } from "../core/ports.js";
 import {
+  createBackupObjects,
   createInstallationObjectKeyspace,
   digestMetadataName,
   inspectCloudObjectMetadata,
@@ -24,6 +25,7 @@ import {
   verifyCloudObjectWriteSize,
 } from "./cloud-object-storage.js";
 import type {
+  BackupObjects,
   ObjectStorageProvider,
   ObjectStorageProviderFactory,
 } from "./object-storage-provider.js";
@@ -51,6 +53,8 @@ export interface GcsObjectStorageConfig {
 
 /** Immutable and staging adapters backed by one installation-scoped GCS bucket. */
 export interface GcsObjectStorageAdapters {
+  /** The backups of an installation or a service in this storage. */
+  readonly backups: BackupObjects;
   /** Content-addressed immutable blob operations. */
   readonly blobs: BlobStore;
   /** Uncommitted staged-upload operations. */
@@ -79,6 +83,7 @@ export function createGcsObjectStorageAdapters(
   const keyspace = createInstallationObjectKeyspace(config.installationId);
   const objects = new GcsObjects(config.bucket);
   return {
+    backups: createBackupObjects(objects, keyspace),
     removeAll: () => removeListedObjects(
       objects.list(keyspace.prefix),
       (key) => objects.remove(key),

@@ -3,7 +3,8 @@ import type {Readable} from "node:stream";
 
 import {Predicate, Schema} from "effect";
 
-import type {StoredBlob} from "../core/ports.js";
+import type {BlobWrite, OpenedBlob, StoredBlob} from "../core/ports.js";
+import type {BackupObjects} from "./object-storage-provider.js";
 
 const digestSchema = Schema.String.check(
   Schema.isPattern(/^[a-f0-9]{64}$/u),
@@ -14,6 +15,9 @@ const storageTokenSchema = Schema.String.check(
 const uploadIdSchema = Schema.String.check(
   Schema.isPattern(/^upl_[0-9a-f-]{36}$/u),
 );
+/** The time of a backup is its name, so the names have the order of the backups. */
+const backupIdSchema = Schema.String.check(Schema.isPattern(/^\d{8}T\d{6}Z$/u));
+const parseBackupId = Schema.decodeUnknownSync(backupIdSchema);
 const parseDigest = Schema.decodeUnknownSync(digestSchema);
 const parseStorageToken = Schema.decodeUnknownSync(storageTokenSchema);
 const parseUploadId = Schema.decodeUnknownSync(uploadIdSchema);
@@ -25,7 +29,7 @@ export const digestMetadataName = "artifact-sha256";
 export const kindMetadataName = "artifact-kind";
 
 /** Stored object purpose used by every native cloud adapter. */
-export type StoredObjectKind = "blob" | "staging";
+export type StoredObjectKind = "backup" | "blob" | "staging";
 
 /** Validated provider metadata required to trust a stored object. */
 export interface CloudObjectMetadata {
@@ -42,6 +46,8 @@ export interface InstallationObjectKeyspace {
   readonly prefix: string;
   /** Return the immutable content-addressed name for a verified digest. */
   blob(digest: string): string;
+  /** Return the name of the description of one backup. */
+  backup(id: string): string;
   /** Return the opaque staged-upload name for trusted upload identifiers. */
   staging(uploadId: string, storageToken: string): string;
 }
@@ -62,6 +68,7 @@ export function createInstallationObjectKeyspace(
   const prefix = `installations/${namespace}/`;
   return {
     prefix,
+    backup: (id) => `${prefix}backups/${parseBackupId(id)}`,
     blob: (digest) => {
       const trustedDigest = parseDigest(digest);
       return `${prefix}blobs/${trustedDigest.slice(0, 2)}/${trustedDigest}`;
@@ -76,6 +83,71 @@ export function createInstallationObjectKeyspace(
     },
   };
 }
+
+/** The operations that each cloud adapter has for a named object. */
+export interface CloudObjects {
+  list(prefix: string): AsyncIterable<string>;
+  open(
+    name: string,
+    expectedDigest: string | null,
+    kind: StoredObjectKind,
+  ): Promise<OpenedBlob>;
+  put(
+    name: string,
+    write: BlobWrite,
+    expectedDigest: string,
+    kind: StoredObjectKind,
+  ): Promise<StoredBlob>;
+  remove(name: string): Promise<void>;
+}
+
+/** Keep the descriptions of the backups beside the blobs of one keyspace. */
+export function createBackupObjects(
+  objects: CloudObjects,
+  keyspace: InstallationObjectKeyspace,
+): BackupObjects {
+  const lastParts = async function*(prefix: string) {
+    for await (const name of objects.list(prefix)) {
+      yield name.slice(name.lastIndexOf("/") + 1);
+    }
+  };
+  return {
+    list: () => lastParts(`${keyspace.prefix}backups/`),
+    listBlobs: () => lastParts(`${keyspace.prefix}blobs/`),
+    read: async (id) => {
+      const {body} = await objects.open(keyspace.backup(id), null, "backup");
+      return new Uint8Array(await new Response(body).arrayBuffer());
+    },
+    remove: (id) => objects.remove(keyspace.backup(id)),
+    write: async (id, description) => {
+      const write = bytesWrite(description);
+      await objects.put(keyspace.backup(id), write, write.sha256, "backup");
+    },
+  };
+}
+
+/** Describe bytes in the memory as one write. */
+export function bytesWrite(bytes: Uint8Array): BlobWrite {
+  return {
+    body: new ReadableStream({
+      start: (controller) => {
+        controller.enqueue(bytes);
+        controller.close();
+      },
+    }),
+    sha256: createHash("sha256").update(bytes).digest("hex"),
+    size: bytes.byteLength,
+  };
+}
+
+const absentObjectSchema = Schema.Union([
+  Schema.Struct({$metadata: Schema.Struct({httpStatusCode: Schema.Literal(404)})}),
+  Schema.Struct({code: Schema.Literal(404)}),
+  Schema.Struct({statusCode: Schema.Literal(404)}),
+]);
+
+/** Tell if a provider says that it does not have the object. */
+export const isStoredObjectAbsent = Schema.is(absentObjectSchema);
 
 const simultaneousRemovals = 16;
 

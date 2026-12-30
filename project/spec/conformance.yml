@@ -5238,6 +5238,34 @@ requirements:
     depends_on: [AUTH-017]
     evidence: []
 
+  - id: OPS-016
+    kind: behavior
+    behavior: An installation with Postgres and object storage makes its own backups at an interval, and one command restores the rows and the files into an empty installation.
+    owner: operations
+    source: {file: artifact-server-product-spec.html, anchor: architecture}
+    acceptance:
+      behavior: {id: OPS-016-B, description: "Publish, make a backup, restore it into another database and bucket, and find each row, each rule of the tables, and each file again."}
+      failure: {id: OPS-016-F, description: "A file that the storage lost is named in the result and stops no other data; a storage that does not answer, a damaged backup, a database with rows, another schema version, a limited role, and a second process change nothing."}
+    deployments: *external_storage
+    status: implementing
+    proof_gap: The complete path passes with Postgres and an S3-compatible provider. GCS and Azure pass only the storage contract. No backup of a live installation was recorded.
+    depends_on: [OPS-003, OPS-004]
+    evidence: []
+
+  - id: OPS-017
+    kind: behavior
+    behavior: The metrics of a process show its load, its memory, and the background work, and the product has alert rules for them.
+    owner: operations
+    source: {file: artifact-server-product-spec.html, anchor: architecture}
+    acceptance:
+      behavior: {id: OPS-017-B, description: "Each alert rule uses a metric that the server exports, and the guide has an action for each alert."}
+      failure: {id: OPS-017-F, description: "A failed cleanup or backup changes the counter of failures and not the time of the last success."}
+    deployments: *external_storage
+    status: implementing
+    proof_gap: A local Prometheus received the metrics and evaluated the rules. No live installation sent an alert to a person.
+    depends_on: [OPS-009, OPS-016]
+    evidence: []
+
   - id: REL-001
     kind: release_gate
     behavior: The local-owner first-release mode includes automatic credential-free browser access, one-process offline operation, single-file and complete-site publishing, immutable versions, comparisons, restore, two read settings, HTTP, MCP, the artifact route of the Artifact Server skill, and browser isolation. Optional Git history is deferred and is not a first-release gate.

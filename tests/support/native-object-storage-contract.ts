@@ -3,13 +3,15 @@ import {createHash, randomBytes, randomUUID} from "node:crypto";
 import {describe, expect, test} from "vitest";
 
 import type {BlobStore, StagingStore} from "../../src/core/ports.js";
-import type {StoredObjectKind} from
+import {bytesWrite, isStoredObjectAbsent, type StoredObjectKind} from
   "../../src/storage/cloud-object-storage.js";
+import type {BackupObjects} from "../../src/storage/object-storage-provider.js";
 
 const NATIVE_PROVIDER_IO_TEST_TIMEOUT_MS = 90_000;
 
 /** Storage ports required by the shared native-provider contract. */
 export interface NativeStorageAdapters {
+  readonly backups: BackupObjects;
   readonly blobs: BlobStore;
   readonly removeAll: () => Promise<void>;
   readonly staging: StagingStore;
@@ -31,11 +33,70 @@ export interface NativeStorageContract {
   readonly name: string;
 }
 
+/** What `useBackupObjects` finds in each correct storage. */
+export const expectedBackupObjects = {
+  absent: [true, true],
+  blobs: 1,
+  blobsAtTheEnd: 0,
+  description: "one description",
+  ids: ["20261229T010203Z", "20261230T010203Z"],
+  idsAtTheEnd: ["20261230T010203Z"],
+  idsOfOther: Array<string>(),
+};
+
+/** Write, list, read, and remove the parts of backups under one name. */
+export async function useBackupObjects(
+  storage: Omit<NativeStorageAdapters, "staging">,
+  other: Omit<NativeStorageAdapters, "staging">,
+): Promise<typeof expectedBackupObjects> {
+  const {backups, blobs} = storage;
+  const older = "20261229T010203Z";
+  const newer = "20261230T010203Z";
+  const description = new TextEncoder().encode("one description");
+  const blob = bytesWrite(description);
+  await Promise.all([
+    backups.write(older, description),
+    backups.write(newer, description),
+    blobs.put(blob),
+  ]);
+  const ids = await sortedNames(backups.list());
+  const stored = await sortedNames(backups.listBlobs());
+  const read = new TextDecoder().decode(await backups.read(newer));
+  const idsOfOther = await sortedNames(other.backups.list());
+  await Promise.all([backups.remove(older), blobs.remove(blob.sha256)]);
+  const reads = await Promise.allSettled([backups.read(older), blobs.open(blob.sha256)]);
+  const result = {
+    absent: reads.map((attempt) =>
+      attempt.status === "rejected" && isStoredObjectAbsent(attempt.reason)),
+    blobs: stored.filter((name) => name === blob.sha256).length,
+    blobsAtTheEnd: (await sortedNames(backups.listBlobs())).length,
+    description: read,
+    ids,
+    idsAtTheEnd: await sortedNames(backups.list()),
+    idsOfOther,
+  };
+  await storage.removeAll();
+  return result;
+}
+
+async function sortedNames(names: AsyncIterable<string>): Promise<string[]> {
+  const found: string[] = [];
+  for await (const name of names) found.push(name);
+  return found.toSorted();
+}
+
 /** Register the behavioral contract every native cloud adapter must pass. */
 export function defineNativeObjectStorageContract(
   contract: NativeStorageContract,
 ): void {
   describe.sequential(`${contract.name} object storage`, () => {
+    test("keeps the descriptions and the blobs of the backups", async () => {
+      await expect(useBackupObjects(
+        contract.create("backup:first"),
+        contract.create("backup:second"),
+      )).resolves.toEqual(expectedBackupObjects);
+    }, NATIVE_PROVIDER_IO_TEST_TIMEOUT_MS);
+
     test("streams immutable and staged bytes with verified metadata", async () => {
       const storage = contract.create("installation-round-trip");
       const blobBytes = patternedBytes(9 * 1024 * 1024);

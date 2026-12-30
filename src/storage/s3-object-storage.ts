@@ -22,10 +22,12 @@ import type {
   StoredBlob,
 } from "../core/ports.js";
 import type {
+  BackupObjects,
   ObjectStorageProvider,
   ObjectStorageProviderFactory,
 } from "./object-storage-provider.js";
 import {
+  createBackupObjects,
   createInstallationObjectKeyspace,
   digestMetadataName,
   inspectCloudObjectMetadata,
@@ -69,6 +71,8 @@ export interface S3ObjectStorageConfig {
 
 /** Immutable and staging adapters backed by one installation-scoped bucket. */
 export interface S3ObjectStorageAdapters {
+  /** The backups of an installation or a service in this storage. */
+  readonly backups: BackupObjects;
   /** Content-addressed immutable blob operations. */
   readonly blobs: BlobStore;
   /** Uncommitted staged-upload operations. */
@@ -145,6 +149,7 @@ export function createS3ObjectStorageAdapters(
   const objects = new S3Objects(config.client, config.bucket);
 
   return {
+    backups: createBackupObjects(objects, keyspace),
     removeAll: () => removeListedObjects(
       objects.list(keyspace.prefix),
       (key) => objects.remove(key),

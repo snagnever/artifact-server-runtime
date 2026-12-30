@@ -23,6 +23,7 @@ import type {
 } from "../core/ports.js";
 import {
   CloudObjectIntegrityError,
+  createBackupObjects,
   createInstallationObjectKeyspace,
   digestMetadataName,
   inspectCloudObjectMetadata,
@@ -34,6 +35,7 @@ import {
   verifyCloudObjectWriteSize,
 } from "./cloud-object-storage.js";
 import type {
+  BackupObjects,
   ObjectStorageProvider,
   ObjectStorageProviderFactory,
 } from "./object-storage-provider.js";
@@ -70,6 +72,8 @@ export interface AzureBlobObjectStorageConfig {
 
 /** Immutable and staging adapters backed by one installation-scoped container. */
 export interface AzureBlobObjectStorageAdapters {
+  /** The backups of an installation or a service in this storage. */
+  readonly backups: BackupObjects;
   /** Content-addressed immutable blob operations. */
   readonly blobs: BlobStore;
   /** Uncommitted staged-upload operations. */
@@ -98,6 +102,7 @@ export function createAzureBlobObjectStorageAdapters(
   const keyspace = createInstallationObjectKeyspace(config.installationId);
   const objects = new AzureBlobObjects(config.container);
   return {
+    backups: createBackupObjects(objects, keyspace),
     removeAll: () => removeListedObjects(
       objects.list(keyspace.prefix),
       (key) => objects.remove(key),

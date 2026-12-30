@@ -477,6 +477,10 @@ that member.
 
 ## Back up the installation
 
-Back up metadata and artifact files as one coordinated recovery set. Use the procedure in the selected deployment guide.
+Back up metadata and artifact files as one coordinated recovery set. An installation with PostgreSQL and object storage has an automatic backup: see [Make automatic backups](./operations.md#make-automatic-backups). For the other installations, use the procedure in the selected deployment guide.
 
 Do a restore test before the first production release. Then repeat the test after a storage or deployment change.
+
+## Monitor the installation
+
+See [Monitor the installation](./operations.md#monitor-the-installation) for the metrics, the alert rules, and the action for each alert. See [Do a load test](./operations.md#do-a-load-test) before you open the installation to many people.

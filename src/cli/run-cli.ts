@@ -28,6 +28,7 @@ import {defaultCompletedRequestLogSampleRate} from
   "../observability/application-observability.js";
 import {runCliEffect} from "./run-cli-effect.js";
 import {localOwnerBrowserAccess} from "../core/browser-access.js";
+import {configureBackupCommands} from "./backup-commands.js";
 import {configureLifecycleCommands} from "./lifecycle-commands.js";
 import {configureCliAuthCommands} from "./cli-auth-commands.js";
 import {configureDataCommands} from "./data-import-command.js";
@@ -99,6 +100,7 @@ export async function runCli(options: CliOptions = {}): Promise<void> {
   configureOpenManagementCommand(program, defaultUserDataDirectory);
   configureDirectLocalStart(program);
   configureLifecycleCommands(program, {build: productBuild});
+  configureBackupCommands(program, productBuild.productVersion);
   options.extend?.(program, productBuild.productVersion);
   configureMcpOnboardingCommands(program, {
     defaultDataDirectory: defaultUserDataDirectory,

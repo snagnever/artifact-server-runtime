@@ -1,0 +1,72 @@
+# Alert rules for Prometheus. docs/operations.md explains what to do for each one.
+groups:
+  - name: artifact-server
+    rules:
+      - alert: ArtifactServerStopped
+        expr: absent(artifact_server_process_memory_bytes{deployment_mode="external-storage"})
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: No Artifact Server process sends metrics.
+
+      - alert: ArtifactServerErrors
+        expr: |
+          sum by (installation_id) (rate(artifact_server_http_requests_total{http_status_class="5xx", http_route!~"/ready|/health"}[5m]))
+            / sum by (installation_id) (rate(artifact_server_http_requests_total{http_route!~"/ready|/health"}[5m]))
+            > 0.02
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: More than 2% of the requests fail.
+
+      - alert: ArtifactServerSlow
+        expr: |
+          histogram_quantile(0.95, sum by (installation_id, le) (
+            rate(artifact_server_http_request_duration_milliseconds_bucket{http_route!~".*/changes|/mcp"}[10m])
+          )) > 1000
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: 5% of the requests take more than one second.
+
+      - alert: ArtifactServerEventLoopDelay
+        expr: artifact_server_event_loop_delay_seconds > 0.25
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: One process has too much work for its processor.
+
+      - alert: ArtifactServerMemory
+        expr: artifact_server_process_memory_bytes > 1.5e9
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: One process uses more than 1.5 GB of memory.
+
+      - alert: ArtifactServerCleanupFails
+        expr: |
+          time() - max by (installation_id) (artifact_server_background_work_last_success_seconds{work="cleanup"}) > 6 * 3600
+        labels: {severity: warning}
+        annotations:
+          summary: No cleanup was complete for six hours, so deleted data stays.
+
+      # The limit is the default interval of 24 hours and two hours for the backup.
+      - alert: ArtifactServerBackupTooOld
+        expr: |
+          time() - max by (installation_id) (artifact_server_background_work_last_success_seconds{work="backup"}) > 26 * 3600
+        labels: {severity: critical}
+        annotations:
+          summary: The newest complete backup is older than 26 hours.
+
+      - alert: ArtifactServerBackupStopped
+        expr: absent(artifact_server_process_memory_bytes{deployment_mode="backup"})
+        for: 15m
+        labels: {severity: critical}
+        annotations:
+          summary: The process that makes the backups does not send metrics.
+
+      - alert: ArtifactServerBackupFails
+        expr: increase(artifact_server_background_work_total{work="backup", outcome="failed"}[1h]) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: A backup failed. The process tries again after five minutes.

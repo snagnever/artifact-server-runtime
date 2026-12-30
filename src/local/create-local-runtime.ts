@@ -35,6 +35,7 @@ import {
   silentLoggingLayer,
   structuredLoggingLayer,
 } from "../observability/application-observability.js";
+import {processMetricsLayer} from "../observability/process-metrics.js";
 import { LocalBlobStore } from "../storage/local-blob-store.js";
 import { LocalStagingStore } from "../storage/local-staging-store.js";
 import {SqliteArtifactLibraryStorage} from
@@ -315,11 +316,11 @@ export async function createLocalRuntime(
   }
   const applicationLayer = createLocalApplicationLayer(applicationAdapters);
   const telemetryLayer = config.observability === true
-    ? otlpLayer({
+    ? Layer.mergeAll(processMetricsLayer(), otlpLayer({
       deploymentMode: "local",
       installationId,
       serviceVersion: config.serviceVersion ?? "0.0.0",
-    }).pipe(Layer.provideMerge(structuredLoggingLayer))
+    })).pipe(Layer.provideMerge(structuredLoggingLayer))
     : silentLoggingLayer;
   const applicationRuntime: ApplicationRuntime = ManagedRuntime.make(
     Layer.mergeAll(applicationLayer, resourceLayer, telemetryLayer),

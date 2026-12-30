@@ -12,12 +12,27 @@ export type ObjectStorageProviderKind =
   typeof objectStorageProviderKinds[number];
 
 /**
+ * The backups in one storage. A backup is a small description with a name, and
+ * the blob store of the same provider has its bytes.
+ */
+export interface BackupObjects {
+  /** Give the fingerprint of each blob, in no order. */
+  listBlobs(): AsyncIterable<string>;
+  /** Give the ID of each backup, in no order. */
+  list(): AsyncIterable<string>;
+  read(id: string): Promise<Uint8Array>;
+  remove(id: string): Promise<void>;
+  write(id: string, description: Uint8Array): Promise<void>;
+}
+
+/**
  * One connected object-storage provider owned by an Artifact Server runtime.
  *
  * Application services receive only the blob and staging ports. Provider
  * health checks and shutdown stay at the deployment boundary.
  */
 export interface ObjectStorageProvider {
+  readonly backups: BackupObjects;
   readonly blobs: BlobStore;
   readonly kind: ObjectStorageProviderKind;
   readonly staging: StagingStore;

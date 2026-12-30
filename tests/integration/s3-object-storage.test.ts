@@ -18,6 +18,8 @@ import {
 } from "vitest";
 
 import type { BlobStore, StagingStore } from "../../src/core/ports.js";
+import {expectedBackupObjects, useBackupObjects} from
+  "../support/native-object-storage-contract.js";
 import {
   createS3ClientConfig,
   createS3ObjectStorageAdapters,
@@ -203,6 +205,13 @@ describe.sequential("S3-compatible object storage", () => {
     await expect(
       second.staging.open(`upl_${randomUUID()}`, "../outside"),
     ).rejects.toThrow(/matching the RegExp/u);
+  }, integrationTestTimeoutMs);
+
+  test("keeps the descriptions and the blobs of the backups", async () => {
+    await expect(useBackupObjects(
+      createStorage(client, "backup:first"),
+      createStorage(client, "backup:second"),
+    )).resolves.toEqual(expectedBackupObjects);
   }, integrationTestTimeoutMs);
 
   test("a removal deletes one file or all files of one installation", async () => {
