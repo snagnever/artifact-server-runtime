@@ -1,3 +1,4 @@
+import type {CredentialAccepted} from "../application/authentication.js";
 import {randomUUID} from "node:crypto";
 
 import {Effect} from "effect";
@@ -36,6 +37,8 @@ export interface AccountServiceDependencies {
   readonly accounts: PostgresAccountRepository;
   readonly catalog: PostgresWorkspaceCatalog;
   readonly clock: {readonly now: () => Date};
+  /** Learns the account of each accepted session, for the request limits. */
+  readonly credentialAccepted?: CredentialAccepted | undefined;
   readonly invitations: PostgresInvitationRepository;
   /** The one login provider of the service, at the origin of the accounts. */
   readonly loginProvider: () => Promise<InteractiveIdentityProvider>;
@@ -161,9 +164,15 @@ export class AccountService {
   }
 
   /** Read the account of the session cookie of this browser. */
-  authenticate(token: string | null): Promise<Account | null> {
-    return token === null ? Promise.resolve(null) : this.#dependencies.accounts
-      .findSessionAccount(digestIdentitySecret(token), this.#dependencies.clock.now());
+  async authenticate(token: string | null): Promise<Account | null> {
+    if (token === null) return null;
+    const {accounts, clock, credentialAccepted} = this.#dependencies;
+    const account = await accounts.findSessionAccount(
+      digestIdentitySecret(token),
+      clock.now(),
+    );
+    if (account !== null) credentialAccepted?.(token, account.id);
+    return account;
   }
 
   /** End the session of this browser in the account and in each workspace. */

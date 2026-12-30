@@ -7,11 +7,17 @@ import {
   type RunningHttpListener,
   serveHttp,
 } from "./serve-http.js";
+import type {ServiceLimits} from "../core/service-limits.js";
+import {createRequestGate, withRequestLimits} from "../http/request-gate.js";
 import {createRuntimeLifecycle} from "../lifecycle/runtime-readiness.js";
 
 /** External-storage server settings for one process. */
 export interface ExternalStorageServerConfig
-  extends ExternalStorageRuntimeConfig, HttpListenerConfig {}
+  extends Omit<ExternalStorageRuntimeConfig, "credentialAccepted" | "storageQuota">,
+    Omit<HttpListenerConfig, "proxyCount"> {
+  /** Limits for the requests and the stored files; absent is no limit. */
+  readonly limits?: ServiceLimits;
+}
 
 /** One running stateless external-storage process. */
 export type RunningExternalStorageServer = RunningHttpListener;
@@ -26,13 +32,18 @@ export async function startExternalStorageServer(
     );
   }
   const lifecycle = config.runtimeLifecycle ?? createRuntimeLifecycle();
+  const {limits} = config;
+  const gate = createRequestGate(limits?.requestLimits ?? null);
   const runtime = await createExternalStorageRuntime({
     ...config,
+    credentialAccepted: gate?.accept,
+    storageQuota: limits?.storageQuota ?? null,
     runtimeLifecycle: lifecycle,
   });
-  return serveHttp(config, {
+  return serveHttp({...config, proxyCount: limits?.proxyCount ?? 0}, {
     close: () => runtime.close(),
-    fetch: runtime.app.fetch,
+    fetch: withRequestLimits(gate, config.installationId, (request) =>
+      runtime.app.fetch(request)),
     lifecycle,
   });
 }

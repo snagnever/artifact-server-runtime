@@ -15,6 +15,7 @@ import {defaultDocumentLimits, type DocumentLimits} from
   "../core/artifact-data.js";
 import {type Appearance, readDefaultAppearance} from "../core/appearance.js";
 import {readDocumentLimits} from "../core/document-limits.js";
+import {readServiceLimits, type ServiceLimits} from "../core/service-limits.js";
 import {managedApiKeyCredentialPattern} from
   "../core/installation-identity.js";
 import {
@@ -118,6 +119,8 @@ export interface CompactRuntimeConfiguration {
   readonly dataDirectory: string;
   readonly deploymentMode: "compact";
   readonly documentLimits: DocumentLimits;
+  /** Limits for the requests and the stored files. */
+  readonly limits: ServiceLimits;
   readonly hostname: string;
   readonly gitHistory: NodeGitHistoryConfiguration;
   readonly installation: CompactInstallationMetadata;
@@ -147,6 +150,8 @@ export interface ExternalStorageRuntimeConfiguration {
   readonly databaseUrl: Redacted.Redacted;
   readonly deploymentMode: "external-storage";
   readonly documentLimits: DocumentLimits;
+  /** Limits for the requests and the stored files. */
+  readonly limits: ServiceLimits;
   readonly hostname: string;
   readonly gitHistory: NodeGitHistoryConfiguration;
   readonly installationId: string;
@@ -313,6 +318,7 @@ export const parseCompactRuntimeConfiguration = Effect.fn(
     dataDirectory: layout.dataDirectory,
     deploymentMode: "compact",
     documentLimits: yield* parseDocumentLimits(input.environment),
+    limits: yield* parseLimits(input.environment, {workspaces: false}),
     gitHistory: yield* loadNodeGitHistoryConfiguration(input.environment),
     hostname: yield* parseHostname(input.hostname),
     installation,
@@ -363,6 +369,7 @@ export const parseExternalStorageRuntimeConfiguration = Effect.fn(
   const database = yield* parseDatabase(environment);
   return {
     ...yield* parseServiceLimits(input),
+    limits: yield* parseLimits(environment, {workspaces: false}),
     apiToken: apiToken.value,
     applicationOrigin,
     bootstrapAdministratorEmail: yield* parseRequiredEnvironment(
@@ -446,6 +453,7 @@ export const parseWorkspaceServiceConfiguration = Effect.fn(
   const database = yield* parseDatabase(environment);
   return {
     ...yield* parseServiceLimits(input),
+    limits: yield* parseLimits(environment, {workspaces: true}),
     contentDomain,
     databaseAuthentication: database.authentication,
     databaseUrl: database.url,
@@ -973,6 +981,16 @@ export function parseDocumentLimits(
     .pipe(
       Effect.catch(({field, message}) => invalidValue(field, message)),
     );
+}
+
+/** Parse the limits for the requests and the stored files of a server. */
+export function parseLimits(
+  environment: NodeJS.ProcessEnv,
+  mode: {readonly workspaces: boolean},
+): Effect.Effect<ServiceLimits, RuntimeConfigurationError> {
+  return Effect.fromResult(readServiceLimits(environment, mode)).pipe(
+    Effect.catch(({field, message}) => invalidValue(field, message)),
+  );
 }
 
 /** Parse the default appearance for any server entry point. */

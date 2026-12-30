@@ -459,7 +459,7 @@ export const pt = {
   "The server did not accept this comment.": "O servidor não aceitou este comentário.",
   "The status of this send changed. Check Sent for the latest status.":
     "A situação deste envio mudou. Veja a situação atual em Enviados.",
-  "The storage of this artifact is full.": "O armazenamento deste artefato está cheio.",
+  "The storage is full. Delete some files, or ask for more space.": "O armazenamento está cheio. Exclua alguns arquivos ou peça mais espaço.",
   "There were too many requests. Wait a moment, and try again.":
     "Houve pedidos demais. Aguarde um momento e tente de novo.",
   "This agent is no longer registered.": "Este agente não está mais registrado.",

@@ -30,6 +30,7 @@ import type {
 } from "../../src/http/create-http-app.js";
 import type {DocumentLimits} from "../../src/core/artifact-data.js";
 import type {Clock} from "../../src/core/ports.js";
+import type {ServiceLimits} from "../../src/core/service-limits.js";
 import type {GroupRolePolicy} from "../../src/core/group-role-policy.js";
 import type {ExternalIdentityAdmissionPolicy} from "../../src/core/installation-identity.js";
 import {localOwnerBrowserAccess} from "../../src/core/browser-access.js";
@@ -104,6 +105,7 @@ export async function startTestServer(
     readonly defaultAppearance?: Appearance;
     readonly developmentProxyCredential?: string;
     readonly documentLimits?: DocumentLimits;
+    readonly limits?: ServiceLimits;
     readonly externalApiBearerVerifier?: BearerCredentialVerifier;
     readonly externalMcpBearerVerifier?: BearerCredentialVerifier;
     readonly externalMcpOAuthVerifier?: ExternalMcpBearerVerifier;
@@ -167,6 +169,9 @@ export async function startTestServer(
   }
   if (options.documentLimits !== undefined) {
     config = {...config, documentLimits: options.documentLimits};
+  }
+  if (options.limits !== undefined) {
+    config = {...config, limits: options.limits};
   }
   if (options.externalMcpBearerVerifier !== undefined) {
     config = {

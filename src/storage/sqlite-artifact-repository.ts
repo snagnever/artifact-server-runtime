@@ -210,6 +210,8 @@ import {
   blobRemovalTableStatements,
   blobRemovalTriggerStatements,
 } from "./blob-removal-schema.js";
+import type {StorageUsageRepository} from "../core/service-limits.js";
+import {createStorageUsageRepository} from "./storage-usage-statements.js";
 import {
   createDeletedDataRepository,
   removalStartStatement,
@@ -698,6 +700,7 @@ export class SqliteArtifactRepository implements
   readonly projectAccess: ProjectAccessRepository;
   readonly deletedData: DeletedDataRepository;
   readonly publicLinkBlocks: PublicLinkBlockRepository;
+  readonly storageUsage: StorageUsageRepository;
 
   constructor(databasePath: string, installationId = "local") {
     this.#installationId = installationId;
@@ -714,6 +717,7 @@ export class SqliteArtifactRepository implements
     this.projectAccess = createProjectAccessRepository(this.#batch, installationId);
     this.publicLinkBlocks = createPublicLinkBlockRepository(this.#batch, installationId);
     this.deletedData = createDeletedDataRepository(this.#batch, installationId);
+    this.storageUsage = createStorageUsageRepository(this.#batch, installationId);
   }
 
   #runStatements(statements: readonly SqliteStatement[]) {

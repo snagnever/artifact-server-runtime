@@ -8,6 +8,7 @@ import {
   type ArtifactRepositoryFailure,
   AuthorizationDenied,
   type BlobStorageFailure,
+  type DataQuotaExceeded,
   type IdempotencyConflict,
   type InvalidArtifactIcon,
   InvalidArtifactName,
@@ -53,6 +54,7 @@ import {parseChosenIcon} from "./artifact-icons.js";
 import {readPageHead, type StoredRangeReader} from "./page-head.js";
 import { parseIdempotencyKey } from "./idempotency-key.js";
 import { parseArtifactTags } from "./artifact-tags.js";
+import type {StorageSpace} from "./storage-space.js";
 
 /** An immutable file source that can be opened during publication. */
 export interface PublicationFileSource {
@@ -160,6 +162,7 @@ export interface PublishArtifactDependencies {
   readonly ids: IdGenerator;
   readonly readRange: StoredRangeReader;
   readonly repository: PublishArtifactRepository;
+  readonly storage: Pick<StorageSpace, "requireSpace">;
 }
 
 /** Expected failures produced by the publication application service. */
@@ -175,6 +178,7 @@ export type PublishArtifactFailure =
   | PublishConflict
   | ProjectArchived
   | BlobStorageFailure
+  | DataQuotaExceeded
   | StagingStorageFailure
   | AuthorizationDenied;
 
@@ -264,6 +268,17 @@ function makePublishArtifactService(
     },
   );
 
+  /** The plan of a staged upload already reserved the bytes of its files. */
+  const requireSpace = (
+    {files, manifest, source}: PublishPreparedNewArtifactCommand | PublishPreparedVersionCommand,
+  ) =>
+    dependencies.storage.requireSpace({
+      bytes: source.kind === "staged_upload"
+        ? 0
+        : files.reduce((total, file) => "stored" in file ? total : total + file.size, 0),
+      files: manifest.entries.length,
+    });
+
   const publishPreparedNew = Effect.fn(
     "PublishArtifactService.publishPreparedNew",
   )(function*(
@@ -314,6 +329,7 @@ function makePublishArtifactService(
       command.manifest.digest,
       sourceCheckTime,
     );
+    yield* requireSpace(command);
     return yield* retryAfterBlobRemoval(Effect.gen(function*() {
       yield* storeFiles(command.manifest, command.files);
       const {description, icon} = yield* readPageHead(
@@ -385,6 +401,7 @@ function makePublishArtifactService(
       command.manifest.digest,
       sourceCheckTime,
     );
+    yield* requireSpace(command);
     return yield* retryAfterBlobRemoval(Effect.gen(function*() {
       yield* storeFiles(command.manifest, command.files);
       const {description, icon} = yield* readPageHead(

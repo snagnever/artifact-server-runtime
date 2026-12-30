@@ -87,12 +87,16 @@ export class PostgresRowSecurityError extends Schema.TaggedError<PostgresRowSecu
 export class PostgresDatabase {
   /** The client of one installation, when Postgres limits the role to it. */
   readonly #installation: SqlClient | null;
+  /** The most connections that one installation uses at the same time. */
+  readonly #installationConnections: number;
   readonly #runtime: PostgresRuntime;
 
   private constructor(
     runtime: PostgresRuntime,
+    installationConnections: number,
     installation: SqlClient | null = null,
   ) {
+    this.#installationConnections = installationConnections;
     this.#runtime = runtime;
     this.#installation = installation;
   }
@@ -129,7 +133,10 @@ export class PostgresDatabase {
     );
     try {
       await runtime.context();
-      return new PostgresDatabase(runtime);
+      return new PostgresDatabase(
+        runtime,
+        Math.max(1, Math.floor((config.maxConnections ?? 1) / 2)),
+      );
     } catch (cause) {
       await runtime.dispose();
       throw cause;
@@ -151,7 +158,10 @@ export class PostgresDatabase {
     if (!await this.#runtime.runPromise(readRowSecurityActive)) return this;
     return new PostgresDatabase(
       this.#runtime,
-      await this.#runtime.runPromise(makeInstallationClient(installationId)),
+      this.#installationConnections,
+      await this.#runtime.runPromise(
+        makeInstallationClient(installationId, this.#installationConnections),
+      ),
     );
   }
 
