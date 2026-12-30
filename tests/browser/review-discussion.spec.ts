@@ -94,7 +94,7 @@ test("CMT-019-B CMT-019-F: a moderator confirms a specific author's reply before
   try {
     const {first, artifactId, url} = await publishDiscussion(fixture);
     const body = "Use this year’s winter count.";
-    const remote = await createReplyOverApi(fixture, {
+    await createReplyOverApi(fixture, {
       artifactId, body, threadId: first.id, idempotencyKey: "moderated-agent-reply",
     });
     await page.setViewportSize({width: 320, height: 656});
