@@ -46,6 +46,17 @@ it created. This rule stays, and **Share** now says it.
 The words of decision 0049 stay correct: each person sees the same name. **Local agent**
 did not tell the participants that the owner was their AI.
 
+### What the second test changed
+
+Other participants did the same tasks after the corrections. They asked for these changes:
+
+- **Share** on a local server no longer says that anyone who can reach the server can open
+  the page. That sentence and the text of the link contradicted each other.
+- **Link copied** stays, because the word on the button left after two seconds.
+- The table of the page data keeps **Edit** and **Delete** in view on a phone. A fixed column
+  needs less space than one card for each record.
+- **All artifacts** returns to the project where the search started, as Back does.
+
 ### What this decision leaves out
 
 **Undo** after a deletion is not in this change.

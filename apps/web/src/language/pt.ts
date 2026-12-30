@@ -1656,6 +1656,9 @@ export const pt = {
   // Share access
   "Access could not be changed.": "Não foi possível mudar o acesso.",
   "Anyone can forward the link.": "Qualquer pessoa pode encaminhar o link.",
+  "The page opens without an account.": "A página abre sem conta.",
+  "To show the page to someone, send its file. Download file is in the ··· menu.":
+    "Para mostrar a página a alguém, envie o arquivo dela. “Baixar arquivo” está no menu ···.",
   "This link opens only on this computer. It does not open for another person.":
     "Este link só abre neste computador. Ele não abre para outra pessoa.",
   "Your AI cannot open or change the page with this choice.":

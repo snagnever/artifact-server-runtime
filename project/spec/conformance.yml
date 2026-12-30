@@ -3784,6 +3784,20 @@ requirements:
     depends_on: [ADM-041]
     evidence: []
 
+  - id: ADM-049
+    kind: behavior
+    behavior: The lists of the page data name each record with its first text, and a table that is wider than the screen keeps the controls of each record in view.
+    owner: web-application
+    source: {file: single-application-administration-spec.md, anchor: the-actions-of-an-artifact-in-the-menu}
+    acceptance:
+      behavior: {id: ADM-049-B, description: "Open the tab Data of a page whose records start with a choice and observe the text of each record as its name; open See data on a phone and delete a record without a scroll of the table."}
+      failure: {id: ADM-049-F, description: "A record without a text has its first value as the name, and in a wide window the controls cover no value."}
+    deployments: *all
+    status: implementing
+    proof_gap: ADM-049-B and ADM-049-F pass against a local server with SQLite and in Chromium. Other browsers, durable evidence, and team-deployment runs remain unrecorded.
+    depends_on: [ADM-030, RTM-036]
+    evidence: []
+
   - id: DSP-001
     kind: behavior
     behavior: An agent registers itself with one upsert on its connection key within its own principal, listing derives whether it is connected from its claim polling, and a stale agent row is removed without touching dispatch history.

@@ -130,6 +130,21 @@
   -webkit-line-clamp: 3;
 }
 
+/* The changes of a record stay in view when the table is wider than the screen. */
+.as-stored-data__table .as-stored-data__actions {
+  border-inline-start: 1px solid var(--as-border);
+  inset-inline-end: 0;
+  position: sticky;
+}
+
+.as-stored-data__table td.as-stored-data__actions {
+  background: var(--as-surface);
+}
+
+.as-stored-data__table th.as-stored-data__actions {
+  z-index: 1;
+}
+
 .as-stored-data__actions .as-button + .as-button {
   margin-inline-start: 0.375rem;
 }

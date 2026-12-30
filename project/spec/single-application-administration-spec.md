@@ -402,8 +402,8 @@ folder belongs to one project. The results of each other project come under its 
 those of the open project. Archived projects are last, and their title says that they are
 archived. A project shows its first 25 results, and a button continues the search in that
 project. When a project does not answer, the list says so and offers **Try again**. The
-wider search ends when the person clears the text. Back from a result returns to the
-search.
+wider search ends when the person clears the text. Back from a result, and
+**All artifacts**, return to the search in the project where it started.
 
 Without a search or a filter, the list shows the folders of the project before its
 artifacts, also the empty ones, with the number of artifacts that the person can read. It
@@ -467,7 +467,8 @@ no panel and no library.
 **Share** says who can use the link before and after the save:
 
 - The link of a local server has a loopback address. **Share** says that the link opens
-  only on this computer, for **Project** and **Public**.
+  only on this computer, for **Project** and **Public**. It also says how to send the file.
+- After a copy, **Link copied** stays until the next choice or until **Share** closes.
 - **Only me** takes the access from the local agent, also when that agent created the
   artifact. **Share** says that the AI cannot open or change the page.
 

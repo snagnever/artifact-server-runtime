@@ -22,6 +22,11 @@ const textSchema = z.string();
 const numberSchema = z.number();
 const choiceSchema = z.boolean();
 
+/** Whether a stored value is a text, and not a number or a choice. */
+export function isText(value: JsonValue | undefined): boolean {
+  return textSchema.safeParse(value).success;
+}
+
 /** Write a stored value as a text. */
 function valueText(value: JsonValue | undefined): string {
   if (value === undefined || value === null) return "";

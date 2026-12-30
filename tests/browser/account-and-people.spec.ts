@@ -123,6 +123,29 @@ test("ADM-042-B: the header shows the account in use, and a person with one work
   }
 });
 
+test("ADM-042-B: the list beside an artifact shows the name of the project after the name of the workspace", async ({browser}) => {
+  const fixture = await startTeamFixture(browser);
+  const {page} = fixture;
+  try {
+    const {artifact, version} = await publishFiles(fixture, [htmlFile("index.html", "Guide")]);
+    await serveWorkspaces(page, [
+      {current: true, enterUrl: "https://acme.example.com/auth/login", name: "acme", title: "Workshop of the City Center"},
+    ]);
+    await signIn(fixture);
+    expect(await change(page, "/api/v1/projects", "POST", "Hiring")).toBe(201);
+    await page.goto(
+      `${fixture.server.baseUrl}/review?project=${artifact.projectId}&artifact=${artifact.id}&version=${version.id}`,
+    );
+    const project = page.getByRole("button", {name: /^Current project: /u}).locator("span");
+    await expect(project).toBeVisible();
+    expect(await project.evaluate((node) => node.clientWidth > 0 && node.scrollWidth <= node.clientWidth)).toBe(true);
+    const workspace = await page.getByText("Workshop of the City Center", {exact: true}).boundingBox();
+    expect(workspace?.width ?? 0).toBeGreaterThan(40);
+  } finally {
+    await stopTeamFixture(fixture);
+  }
+});
+
 test("ADM-042-F: a refused account read hides only the account, a failed sign out stays, and a local server has no account", async ({browser}) => {
   const fixture = await startTeamFixture(browser);
   const {page} = fixture;

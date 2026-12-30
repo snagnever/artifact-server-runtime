@@ -105,6 +105,7 @@ export function ShareAccess({
     try {
       await navigator.clipboard.writeText(link);
       setCopy("copied");
+      setSaved((text) => text === null ? t("Link copied.") : `${text} ${t("Link copied.")}`);
     } catch {
       setCopy("blocked");
     }
@@ -140,13 +141,14 @@ export function ShareAccess({
       <div className="as-share-access__audience">
         <AccessIcon access={selection} />
         <p id={explanation}>
-          {audience(selection, owner)}
+          {local && selection === "public_link" ? t("The page opens without an account.") : audience(selection, owner)}
           {agentLosesIt ? ` ${t("Your AI cannot open or change the page with this choice.")}` : null}
         </p>
       </div>
       {local && selection !== "restricted" ? (
         <p className="as-share-access__warning">
           {t("This link opens only on this computer. It does not open for another person.")}
+          {" "}{t("To show the page to someone, send its file. Download file is in the ··· menu.")}
         </p>
       ) : null}
       {effect === "" ? null : <p className="as-share-access__warning">{effect}</p>}
@@ -180,7 +182,7 @@ export function ShareAccess({
       )}
       {saved === null ? null : <p className="as-share-message" data-tone="notice">{saved}</p>}
       <span className="as-visually-hidden" role="status">
-        {[saved, copied ? t("Link copied.") : null].filter((text) => text !== null).join(" ")}
+        {saved}
       </span>
     </div>
   );

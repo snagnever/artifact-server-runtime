@@ -1661,6 +1661,9 @@ export const es: Translations = {
   // Share access
   "Access could not be changed.": "No se pudo cambiar el acceso.",
   "Anyone can forward the link.": "Cualquier persona puede reenviar el enlace.",
+  "The page opens without an account.": "La página se abre sin cuenta.",
+  "To show the page to someone, send its file. Download file is in the ··· menu.":
+    "Para mostrar la página a alguien, envía su archivo. «Descargar archivo» está en el menú ···.",
   "This link opens only on this computer. It does not open for another person.":
     "Este enlace solo se abre en esta computadora. No se abre para otra persona.",
   "Your AI cannot open or change the page with this choice.":

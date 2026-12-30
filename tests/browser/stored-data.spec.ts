@@ -6,6 +6,7 @@ import type {PublishResponse} from "../support/publishing.js";
 import type {RequestBody} from "../support/restricted-access.js";
 import {
   type BrowserFixture,
+  chooseInHeader,
   startBrowserFixture,
   stopBrowserFixture,
 } from "./browser-fixture.js";
@@ -108,6 +109,48 @@ test.describe("the stored data of a page in Review", () => {
     await expect(dialog.getByText("Only the person who wrote a record can change it.")).toBeVisible();
     await expect(dialog.getByRole("button", {name: "Edit"})).toHaveCount(0);
     await expect(dialog.getByRole("button", {name: "Delete"})).toHaveCount(1);
+  });
+
+  test("ADM-049-B: on a phone, the panel names each record and the table keeps its controls in view", async () => {
+    const {page} = fixture;
+    const published = await publishWithData();
+    await openData(published);
+    // The first field of a guest is a choice, and "No" is not a name.
+    const guests = page.locator(".as-data-records").first().getByRole("listitem");
+    await expect(guests.locator("strong")).toHaveText(["Ana", "Leo"]);
+    await expect(guests.last()).toContainText("coming: No");
+    await page.setViewportSize({height: 915, width: 412});
+    await pages.open(published);
+    await chooseInHeader(page, "Page data");
+    await page.getByRole("button", {name: "See data"}).click();
+    const dialog = page.getByRole("dialog", {name: "Page data"});
+    const remove = dialog.getByRole("row", {name: /Leo/u}).getByRole("button", {name: "Delete"});
+    await expect(remove).toBeInViewport({ratio: 1});
+    await remove.click();
+    await dialog.getByRole("button", {name: "Delete record"}).click();
+    await expect(dialog.getByRole("row")).toHaveCount(2);
+  });
+
+  test("ADM-049-F: a record without a text has its first value as the name, and a wide window has no control over a value", async () => {
+    const {page} = fixture;
+    const published = await pages.publish(
+      [htmlPage("index.html", "<title>Scores</title><h1>Scores</h1>")],
+      {data: {collections: {scores: {read: "member", write: "member"}}}, version: 1},
+    );
+    const response = await pages.client.api(
+      await pages.client.member("Ben Guest", "ben@example.test"), "PUT",
+      `/api/v1/artifacts/${published.artifact.id}/data/shared/scores/first`,
+      {expectedRevision: 0, value: {points: 7, won: true}},
+    );
+    expect(response.status).toBe(200);
+    await openData(published);
+    await expect(page.locator(".as-data-records strong")).toHaveText(["7"]);
+    await page.getByRole("button", {name: "See data"}).click();
+    const row = page.getByRole("dialog", {name: "Page data"}).getByRole("row", {name: /Person 1/u});
+    const time = await row.locator("time").boundingBox();
+    const actions = await row.locator(".as-stored-data__actions").boundingBox();
+    if (time === null || actions === null) throw new Error("The row has no time or no controls.");
+    expect(time.x + time.width).toBeLessThanOrEqual(actions.x);
   });
 
   test("RTM-036: a change of another person stops an old edit, and a member does not see the data", async () => {
