@@ -1492,7 +1492,6 @@ ul.as-project-list {
 
 .as-artifact-card[data-large="true"][data-selected="true"] > strong {
   color: var(--as-text);
-  font-weight: 640;
 }
 
 .as-artifact-card[data-large="true"][data-selected="true"] time {

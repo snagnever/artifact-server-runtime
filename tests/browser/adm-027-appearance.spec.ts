@@ -43,7 +43,7 @@ test("ADM-027-B: an administrator tries a theme and a brand color, saves them, a
     const screen = `${server.baseUrl}/review/settings/appearance`;
     await page.goto(screen);
     const save = page.getByRole("button", {name: "Save for all members"});
-    await expect(page.getByRole("radio", {name: /^Original/u})).toBeChecked();
+    await expect(page.getByRole("radio", {name: /^Terracotta/u})).toBeChecked();
     await expect(save).toBeDisabled();
 
     await page.getByRole("radio", {name: /^Tide/u}).check();
@@ -54,8 +54,8 @@ test("ADM-027-B: an administrator tries a theme and a brand color, saves them, a
     // Nobody else has the look yet: a new load shows the saved one.
     const other = await context.newPage();
     await other.goto(screen);
-    await expect(other.getByRole("radio", {name: /^Original/u})).toBeChecked();
-    expect((await lookOf(other)).theme).toBe("original");
+    await expect(other.getByRole("radio", {name: /^Terracotta/u})).toBeChecked();
+    expect((await lookOf(other)).theme).toBe("terracotta");
 
     // This color is too light for a link on a light ground.
     const brand = "#ffd60a";
@@ -141,7 +141,7 @@ test("ADM-027-F: a refused image and a wrong color change nothing, the first scr
 
     await page.getByRole("radio", {name: /^Terminal/u}).check();
     await page.getByRole("button", {name: "Discard"}).click();
-    await expect(page.getByRole("radio", {name: /^Original/u})).toBeChecked();
+    await expect(page.getByRole("radio", {name: /^Terracotta/u})).toBeChecked();
     expect(await lookOf(page)).toEqual(before);
 
     await page.getByRole("radio", {name: /^Forest/u}).check();
@@ -183,7 +183,7 @@ test("ADM-027-F: a refused image and a wrong color change nothing, the first scr
     await page.getByRole("group", {name: "Logo for light"}).getByRole("button", {name: "Remove"}).click();
     await expect(logo).toContainText("No logo");
     await page.reload();
-    await expect(page.getByRole("radio", {name: /^Original/u})).toBeChecked();
+    await expect(page.getByRole("radio", {name: /^Terracotta/u})).toBeChecked();
     expect(await lookOf(page)).toEqual(before);
   } finally {
     await stopBrowserFixture(fixture);

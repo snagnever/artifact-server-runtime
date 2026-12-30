@@ -31,6 +31,38 @@ export interface ThemeColors {
  * values, and a test compares them.
  */
 export const appThemeColors = {
+  terracotta: {
+    dark: {
+      accent: "#e8957a",
+      action: "#bd5938",
+      border: "#454440",
+      canvas: "#30302e",
+      field: "#30302e",
+      fold: "#b5684c",
+      ground: "#262624",
+      muted: "#b3b0a6",
+      onAction: "#ffffff",
+      raised: "#3a3a37",
+      soft: "#3f3e3a",
+      subtle: "#cfccc2",
+      text: "#faf9f5",
+    },
+    light: {
+      accent: "#a34a2a",
+      action: "#bd5938",
+      border: "#e4e0d5",
+      canvas: "#ffffff",
+      field: "#ffffff",
+      fold: "#d98a6c",
+      ground: "#faf9f5",
+      muted: "#63625b",
+      onAction: "#ffffff",
+      raised: "#f0eee6",
+      soft: "#ece9df",
+      subtle: "#4d4c48",
+      text: "#1f1e1d",
+    },
+  },
   original: {
     dark: {
       accent: "#b7afff",
