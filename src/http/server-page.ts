@@ -1,4 +1,4 @@
-import {originalAppTheme} from "../core/app-theme.js";
+import {baseAppTheme} from "../core/app-theme.js";
 import {appThemeColors, type ThemeMode} from "../core/app-theme-colors.js";
 import type {Appearance} from "../core/appearance.js";
 import {brandColors} from "../core/brand-color.js";
@@ -31,7 +31,7 @@ const pageStyles = [
  * loads no font, so only the fonts of the device apply.
  */
 export function withAppearance(html: string, {color, theme}: Appearance): string {
-  if (color === null && theme === originalAppTheme) return html;
+  if (color === null && theme === baseAppTheme) return html;
   const variables = (mode: ThemeMode): string => {
     const colors = appThemeColors[theme][mode];
     const {accent, action, onAction} = color === null

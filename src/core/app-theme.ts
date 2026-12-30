@@ -1,5 +1,6 @@
 /** The themes that the build has. Each name also has its styles in `apps/web`. */
 export const appThemes = [
+  "terracotta",
   "original",
   "graphite",
   "tide",
@@ -15,8 +16,11 @@ export const appThemes = [
  */
 export type AppTheme = (typeof appThemes)[number];
 
-/** The theme of a server without a choice. */
-export const originalAppTheme: AppTheme = "original";
+/** The theme that applies where no operator and no administrator chose one. */
+export const defaultAppTheme: AppTheme = "terracotta";
+
+/** The theme of the styles without a theme name. The other themes change its values. */
+export const baseAppTheme: AppTheme = "original";
 
 /** Read a stored or configured name. Null for a name that this build does not have. */
 export function readAppTheme(name: string | null | undefined): AppTheme | null {

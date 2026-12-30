@@ -27,6 +27,7 @@ const themeTexts = {
   graphite: {about: "Neutral grays", name: "Graphite"},
   original: {about: "Violet on a warm ground", name: "Original##theme"},
   terminal: {about: "One monospaced font, no round corners", name: "Terminal"},
+  terracotta: {about: "Ivory, serif titles, terracotta", name: "Terracotta"},
   tide: {about: "Blue, almost square corners", name: "Tide"},
 } as const satisfies Record<AppTheme, {readonly about: PlainMessage; readonly name: PlainMessage}>;
 

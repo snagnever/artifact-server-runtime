@@ -103,7 +103,7 @@ import {
 } from "../core/artifact-data.js";
 import type { IssuedApplicationSession } from "../core/installation-identity.js";
 import {AppearanceService} from "../application/appearance.js";
-import {type Appearance, appliedAppearance, originalAppearance} from "../core/appearance.js";
+import {type Appearance, appliedAppearance, builtInAppearance} from "../core/appearance.js";
 import {
   browserAccessModes,
   type BrowserAccess,
@@ -1224,7 +1224,7 @@ export function createHttpApp(
     },
   );
 
-  const defaultAppearance = dependencies.defaultAppearance ?? originalAppearance;
+  const defaultAppearance = dependencies.defaultAppearance ?? builtInAppearance;
   registerAppearanceReadRoutes(app, defaultAppearance, (context, effect) =>
     runHttpApplicationEffect(context, dependencies, effect));
 

@@ -10,7 +10,7 @@ import type {
   ExternalMcpBearerVerifier,
 } from "../application/authentication.js";
 import type { InteractiveIdentityProvider } from "../application/interactive-login.js";
-import {type Appearance, originalAppearance} from "../core/appearance.js";
+import {type Appearance, builtInAppearance} from "../core/appearance.js";
 import type { Clock } from "../core/ports.js";
 import {defaultDocumentLimits, type DocumentLimits} from
   "../core/artifact-data.js";
@@ -361,7 +361,7 @@ export async function createLocalRuntime(
         config.completedRequestLogSampleRate ??
           defaultCompletedRequestLogSampleRate,
       contentDomain: config.contentDomain,
-      defaultAppearance: config.defaultAppearance ?? originalAppearance,
+      defaultAppearance: config.defaultAppearance ?? builtInAppearance,
       gitHistory: gitHistoryMonitor?.reader ??
         fixedGitHistoryCapabilityReader(gitHistory.capability),
       linkedArtifacts: linkedFilesEnabled,

@@ -602,7 +602,7 @@ each member of the installation, or of the workspace. In the
 An administrator can choose three things:
 
 - **Theme.** A theme sets the colors, the letters, and the shape. The themes are
-  Original, Graphite, Tide, Forest, Editorial, Terminal, and High contrast.
+  Terracotta, Original, Graphite, Tide, Forest, Editorial, Terminal, and High contrast.
 - **Brand color.** One color that replaces the color of the main button, of a selected
   item, and of a link.
 - **Logo.** An image that replaces the mark of Artifact Lib, one for light and one for
@@ -634,7 +634,7 @@ The operator of the server chooses the look that applies where nobody chose one:
 
 | Variable | Value |
 | --- | --- |
-| `ARTIFACT_SERVER_THEME` | `original`, `graphite`, `tide`, `forest`, `editorial`, `terminal`, or `contrast`. The default is `original`. |
+| `ARTIFACT_SERVER_THEME` | `terracotta`, `original`, `graphite`, `tide`, `forest`, `editorial`, `terminal`, or `contrast`. The default is `terracotta`. |
 | `ARTIFACT_SERVER_THEME_COLOR` | A brand color such as `#1a7f5a`. The default is the color of the theme. |
 
 A theme that an administrator chose does not get the color of the operator. In the
