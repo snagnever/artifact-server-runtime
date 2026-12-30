@@ -58,7 +58,7 @@ test("CMT-015-B CMT-015-F: shortcut preferences persist, fields keep their keys 
     const choice = page.getByRole("checkbox", {name: "Enable single-key shortcuts"});
     await expect(choice).not.toBeChecked();
     await choice.check();
-    await page.getByRole("link", {name: "Back to review"}).click();
+    await page.getByRole("link", {name: "Back to artifacts"}).click();
     await expect(documentIn(page).getByText("North shore")).toBeVisible();
     await preview.focus();
     await page.keyboard.press("[");

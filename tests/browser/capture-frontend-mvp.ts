@@ -61,7 +61,7 @@ try {
   await page.goto(
     `${server.baseUrl}/review?project=prj_default&artifact=art_missing`,
   );
-  await page.getByRole("heading", {name: "Review target unavailable"}).waitFor();
+  await page.getByRole("heading", {name: "Content unavailable"}).waitFor();
   await capture(page, "error-not-found.png");
 } finally {
   await context.close();

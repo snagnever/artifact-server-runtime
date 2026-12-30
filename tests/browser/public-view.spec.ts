@@ -226,7 +226,7 @@ test.describe("The public viewer", () => {
       version: 1,
     }, "public_link");
     await write(published, "news", "The office moves");
-    const review = page.getByRole("link", {name: "Open in Review"});
+    const review = page.getByRole("link", {name: "Open in Artifact Lib"});
 
     await page.goto(published.links.artifact);
     await expect(page).toHaveURL(new RegExp(`/view/${published.artifact.id}$`, "u"));
@@ -234,12 +234,12 @@ test.describe("The public viewer", () => {
     await expect(review).toHaveAttribute("href", currentReviewLink(published));
     const notice = page.locator(".review-notice");
     await expect(notice).toHaveText(
-      "You are on the computer of this server. Open in Review as the owner.",
+      "You are on the computer of this server. Open in Artifact Lib as the owner.",
     );
     // A person on another computer gets no session from a local server.
     await page.setExtraHTTPHeaders({"X-Forwarded-For": "203.0.113.9"});
     await page.reload();
-    await expect(notice).toHaveText("Some data of this page needs a sign-in. Open in Review");
+    await expect(notice).toHaveText("Some data of this page needs a sign-in. Open in Artifact Lib");
     await page.setExtraHTTPHeaders({});
     await page.reload();
 
@@ -271,7 +271,7 @@ test.describe("The public viewer", () => {
     await write(published, "news", "The office moves");
     await page.goto(published.links.artifact);
     await expect(shownPage(page).locator("#news li")).toHaveText(["The office moves"]);
-    await expect(page.getByRole("link", {name: "Open in Review"})).toHaveCount(0);
+    await expect(page.getByRole("link", {name: "Open in Artifact Lib"})).toHaveCount(0);
   });
 
   test("RTM-007: a page of another origin in the viewer gets no connection", async () => {

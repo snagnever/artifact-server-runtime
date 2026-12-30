@@ -154,7 +154,7 @@ test.describe("An artifact as an application of the browser", () => {
     // installation with accounts does.
     await page.route("**/auth/local-owner", (request) => request.fulfill({status: 401}));
     await openWindow(page, fixture, secret);
-    await expect(page.getByRole("heading", {name: "Sign in required"})).toBeVisible();
+    await expect(page.getByRole("heading", {name: "This page is only for invited people"})).toBeVisible();
     await expect(page.locator('link[rel="manifest"]')).toHaveCount(0);
 
     await pages.signIn("Ben", "ben@example.test", installed);
@@ -167,7 +167,7 @@ test.describe("An artifact as an application of the browser", () => {
     expect(restricted.status).toBe(200);
     expect(await answers()).toEqual([404, 404, 404]);
     await openWindow(page, fixture, secret);
-    await expect(page.getByRole("heading", {name: "Review target unavailable"})).toBeVisible();
+    await expect(page.getByRole("heading", {name: "Content unavailable"})).toBeVisible();
     await expect(page.locator('link[rel="manifest"]')).toHaveCount(0);
     await expect(page.getByRole("button", {name: "Choose another artifact"})).toHaveCount(0);
 
@@ -191,7 +191,7 @@ test.describe("An artifact as an application of the browser", () => {
     );
     expect(deletion.status).toBe(200);
     await page.reload();
-    await expect(page.getByRole("heading", {name: "Review target unavailable"})).toBeVisible();
+    await expect(page.getByRole("heading", {name: "Content unavailable"})).toBeVisible();
     await expect(previewOf(page).locator("h1")).toHaveCount(0);
   });
 });
