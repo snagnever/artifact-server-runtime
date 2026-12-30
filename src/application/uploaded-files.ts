@@ -10,6 +10,7 @@ import {
 } from "./artifact-capability.js";
 import {ArtifactVisibilityService} from "./artifact-visibility.js";
 import {AuthorizationService} from "./authorization.js";
+import {retryAfterBlobRemoval} from "./blob-removal-guard.js";
 import type {FileHost} from "./content-access.js";
 import {
   type EncodedFilePart,
@@ -391,12 +392,13 @@ export class UploadedFileService extends Context.Service<
           fileId: string,
           {bytes, sha256}: FileBytes,
         ) =>
-          blobs.put({
-            body: new Blob([bytes]).stream(),
-            sha256,
-            size: bytes.byteLength,
-          }).pipe(
-            Effect.andThen(complete(artifactId, fileId)),
+          retryAfterBlobRemoval(
+            Effect.suspend(() => blobs.put({
+              body: new Blob([bytes]).stream(),
+              sha256,
+              size: bytes.byteLength,
+            })).pipe(Effect.andThen(complete(artifactId, fileId))),
+          ).pipe(
             Effect.onError(() =>
               repository.deleteFile(artifactId, fileId).pipe(Effect.ignore)
             ),

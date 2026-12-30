@@ -170,8 +170,10 @@ import {
 } from "./project-access-statements.js";
 import type {CommentMentionRepository} from "../core/comment-mention.js";
 import type {ProjectAccessRepository} from "../core/project-access.js";
+import type {DeletedDataRepository} from "../core/deleted-data.js";
 import type {PublicLinkBlockRepository} from "../core/public-link-block.js";
 import {createCommentMentionRepository} from "./comment-mention-statements.js";
+import {createDeletedDataRepository} from "./deleted-data-statements.js";
 import {
   activeBlockStatement,
   assertNotBlocked,
@@ -620,6 +622,7 @@ export class PostgresArtifactRepository implements
   readonly commentWatches: PostgresCommentWatchRepository;
   readonly pageQuestions: PostgresPageQuestionRepository;
   readonly projectAccess: ProjectAccessRepository;
+  readonly deletedData: DeletedDataRepository;
   readonly publicLinkBlocks: PublicLinkBlockRepository;
 
   private constructor(database: PostgresDatabase, installationId: string) {
@@ -639,6 +642,7 @@ export class PostgresArtifactRepository implements
     }));
     this.projectAccess = createProjectAccessRepository(batch, installationId);
     this.publicLinkBlocks = createPublicLinkBlockRepository(batch, installationId);
+    this.deletedData = createDeletedDataRepository(batch, installationId, "postgres");
     this.commentMentions = createCommentMentionRepository(
       batch,
       installationId,
@@ -2679,7 +2683,7 @@ export class PostgresArtifactRepository implements
       const rows = yield* sql.unsafe<object>(`
         WITH selected AS (
           SELECT id FROM staged_uploads
-          WHERE installation_id = $1 AND status = 'open' AND expires_at <= $2
+          WHERE installation_id = $1 AND expires_at <= $2
           ORDER BY expires_at, id
           LIMIT $3
         )
@@ -2709,7 +2713,7 @@ export class PostgresArtifactRepository implements
       return yield* sql.withTransaction(Effect.gen(function*() {
         const selected = yield* sql`SELECT id FROM staged_uploads
           WHERE installation_id = ${installationId} AND id = ${uploadId}
-            AND status = 'open' AND expires_at <= ${expiredBefore}
+            AND expires_at <= ${expiredBefore}
           FOR UPDATE`;
         if (selected.length === 0) return false;
         yield* sql`DELETE FROM staged_upload_files

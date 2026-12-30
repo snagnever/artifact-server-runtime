@@ -2,6 +2,7 @@ import type {ArtifactIcon} from "./artifact-icon.js";
 import type {ArtifactPicture} from "./drawn-icon.js";
 import type {PrincipalKind} from "./identity.js";
 import type {PageQuestionRepository} from "./page-questions.js";
+import type {DeletedDataRepository} from "./deleted-data.js";
 import type {PublicLinkBlockRepository} from "./public-link-block.js";
 import type {ProjectAccessRepository} from "./project-access.js";
 import type {PageEvent, PresenceEntry, StoredPageEvent} from "./page-presence.js";
@@ -101,6 +102,8 @@ export interface BlobStore {
   open(sha256: string): Promise<OpenedBlob>;
   openRange(sha256: string, range: BlobByteRange): Promise<OpenedBlobRange>;
   put(write: BlobWrite): Promise<StoredBlob>;
+  /** Remove the bytes. The answer is the same if the store does not have them. */
+  remove(sha256: string): Promise<void>;
 }
 
 export interface StagedFileWrite extends BlobWrite {
@@ -780,6 +783,7 @@ export interface ProjectRepository {
 }
 
 export interface ArtifactRepository {
+  readonly deletedData: DeletedDataRepository;
   readonly publicLinkBlocks: PublicLinkBlockRepository;
   assertPublicationSourceReady(
     source: PublicationSource,

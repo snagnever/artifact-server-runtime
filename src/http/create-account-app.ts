@@ -8,9 +8,11 @@ import {
   identitySecretsEqual,
 } from "../application/installation-access.js";
 import {type Account, accountHostName} from "../core/account.js";
+import {membershipRoles} from "../core/identity.js";
 import {workspaceOrigin} from "../core/workspace.js";
 import {publicLinkReportReasons} from "../core/public-link-report.js";
 import type {AccountService} from "../external-storage/account-service.js";
+import type {AccountMembership} from "../storage/postgres-account-repository.js";
 import type {
   ReportForm,
   ReportRefusal,
@@ -28,10 +30,18 @@ import {
   accountReportPageHtml,
   accountReportReceivedPageHtml,
 } from "./account-report-page.js";
+import {
+  accountDeletedPageHtml,
+  type AccountDeletionRefusal,
+  accountDeletionPageHtml,
+  workspaceDeletionPageHtml,
+} from "./account-deletion-pages.js";
 import {selectAccountPrompt} from "./sign-in-denied-page.js";
 
 export interface AccountAppDependencies {
   readonly accounts: AccountService;
+  /** How long the data of a deleted workspace stays. Null keeps it. */
+  readonly deletedDataRetentionDays: number | null;
   /** Tell the operator about a request that failed. */
   readonly reportFailure: (cause: unknown) => void;
   /** The parent origin of the workspaces, such as `https://example.com`. */
@@ -42,8 +52,8 @@ export interface AccountAppDependencies {
   readonly submitReport: (form: ReportForm) => Promise<"received" | ReportRefusal>;
   /** The answer for a path that does not exist. */
   readonly unknownPath: () => Response;
-  /** Use the new workspace in this process without a delay. */
-  readonly workspaceCreated: (name: string) => void;
+  /** Use a new or removed workspace in this process without a delay. */
+  readonly workspaceChanged: (name: string) => void;
 }
 
 const loginQuerySchema = z.object({
@@ -65,6 +75,7 @@ const workspaceFormSchema = z.object({
   name: z.string().max(200),
   title: z.string().max(400),
 });
+const confirmationFormSchema = z.object({confirmation: z.string().max(400)});
 const reportFormSchema = z.object({
   details: z.string().max(8_000),
   email: z.string().max(400).default(""),
@@ -85,6 +96,12 @@ const maximumReportBytes = 32 * 1_024;
 
 /** The page of one invitation. Its address has the secret only one time. */
 export const invitationPath = "/invitation";
+
+/** The page on which an owner deletes a workspace. */
+export const workspaceDeletionPath = "/delete-workspace";
+
+/** The page on which a person deletes the account. */
+export const accountDeletionPath = "/delete-account";
 
 /** The form with which a visitor reports a public page. */
 export const reportPath = "/report";
@@ -138,6 +155,19 @@ export function createAccountApp(dependencies: AccountAppDependencies): Hono {
     secure,
   } as const;
 
+  /** Remove one cookie with a page, because a page is not an answer of the context. */
+  const withoutCookie = (
+    context: Context,
+    name: string,
+    response: Response,
+  ): Response => {
+    deleteCookie(context, name, {path: "/", secure});
+    for (const cookie of context.res.headers.getSetCookie()) {
+      response.headers.append("Set-Cookie", cookie);
+    }
+    return response;
+  };
+
   const sessionOf = async (context: Context): Promise<{
     readonly account: Account;
     readonly token: string;
@@ -170,7 +200,11 @@ export function createAccountApp(dependencies: AccountAppDependencies): Hono {
         csrfToken: csrfTokenOf(session.token),
         refused,
         signUp,
+        deleteAccountUrl: accountDeletionPath,
         workspaces: memberships.map(({name, role, title}) => ({
+          deleteUrl: role === membershipRoles.owner
+            ? `${workspaceDeletionPath}?${new URLSearchParams({name}).toString()}`
+            : null,
           origin: workspaceOrigin(serviceOrigin, name),
           role,
           title,
@@ -180,6 +214,29 @@ export function createAccountApp(dependencies: AccountAppDependencies): Hono {
       refused === null ? 200 : 422,
     );
   };
+  const workspaceDeletion = (
+    context: Context,
+    token: string,
+    {name, title}: Pick<AccountMembership, "name" | "title">,
+    refused: boolean,
+  ): string => workspaceDeletionPageHtml({
+    action: `${workspaceDeletionPath}?${new URLSearchParams({name}).toString()}`,
+    csrfToken: csrfTokenOf(token),
+    name,
+    refused,
+    retentionDays: dependencies.deletedDataRetentionDays,
+    title,
+  }, context.req.header("accept-language"));
+  const accountDeletion = (
+    context: Context,
+    {account, token}: {readonly account: Account; readonly token: string},
+    refused: AccountDeletionRefusal | null,
+  ): string => accountDeletionPageHtml({
+    action: accountDeletionPath,
+    csrfToken: csrfTokenOf(token),
+    email: account.email,
+    refused,
+  }, context.req.header("accept-language"));
   /**
    * Accept a form only from a page of this host. The workspaces are on the same
    * site, so the cookie rules of the browser do not stop their pages.
@@ -290,17 +347,76 @@ export function createAccountApp(dependencies: AccountAppDependencies): Hono {
       if (reason === "not_found") return problem(context, "form_expired", 403);
       return home(context, session, {name, problem: reason, title: form.data.title});
     }
-    dependencies.workspaceCreated(creation.workspace.name);
+    dependencies.workspaceChanged(creation.workspace.name);
     const workspace = workspaceOrigin(serviceOrigin, creation.workspace.name);
     return redirect(context, `${workspace}/auth/login?returnTo=/`);
+  });
+
+  app.get(workspaceDeletionPath, async (context) => {
+    const session = await sessionOf(context);
+    if (session === null) return redirect(context, "/");
+    const workspace = await accounts.findOwnedWorkspace(
+      session.account,
+      context.req.query("name") ?? "",
+    );
+    return workspace === null
+      ? dependencies.unknownPath()
+      : page(workspaceDeletion(context, session.token, workspace, false));
+  });
+
+  app.post(workspaceDeletionPath, formLimit, async (context) => {
+    const session = await sessionOf(context);
+    if (session === null) return redirect(context, "/");
+    const form = confirmationFormSchema.safeParse(await readForm(context, session.token));
+    if (!form.success) return problem(context, "form_expired", 403);
+    const workspace = await accounts.findOwnedWorkspace(
+      session.account,
+      context.req.query("name") ?? "",
+    );
+    if (workspace === null) return dependencies.unknownPath();
+    if (!confirms(form.data.confirmation, workspace.name)) {
+      return page(workspaceDeletion(context, session.token, workspace, true), 422);
+    }
+    await accounts.removeWorkspace(session.account, workspace.name);
+    dependencies.workspaceChanged(workspace.name);
+    return redirect(context, "/");
+  });
+
+  app.get(accountDeletionPath, async (context) => {
+    const session = await sessionOf(context);
+    return session === null
+      ? redirect(context, "/")
+      : page(accountDeletion(context, session, null));
+  });
+
+  app.post(accountDeletionPath, formLimit, async (context) => {
+    const session = await sessionOf(context);
+    if (session === null) return redirect(context, "/");
+    const form = confirmationFormSchema.safeParse(await readForm(context, session.token));
+    if (!form.success) return problem(context, "form_expired", 403);
+    if (!confirms(form.data.confirmation, session.account.email)) {
+      return page(accountDeletion(context, session, {kind: "confirmation"}), 422);
+    }
+    const deletion = await accounts.deleteAccount(session.account);
+    if (deletion.kind === "only_owner") {
+      return page(accountDeletion(context, session, deletion), 409);
+    }
+    return withoutCookie(
+      context,
+      cookies.session,
+      page(accountDeletedPageHtml(context.req.header("accept-language"))),
+    );
   });
 
   /** Read the secret that this browser keeps while its person signs in. */
   const invitationSecretOf = (context: Context): string | null =>
     invitationSecretSchema.safeParse(getCookie(context, cookies.invitation)).data ?? null;
   const invitationEnded = (context: Context): Response => {
-    deleteCookie(context, cookies.invitation, {path: "/", secure});
-    return problem(context, "invitation_ended", 404);
+    return withoutCookie(
+      context,
+      cookies.invitation,
+      problem(context, "invitation_ended", 404),
+    );
   };
 
   app.get(invitationPath, async (context) => {
@@ -394,6 +510,10 @@ export function createAccountApp(dependencies: AccountAppDependencies): Hono {
 
   return app;
 }
+
+/** Whether the person wrote the text that the page asked for. */
+const confirms = (written: string, expected: string): boolean =>
+  written.trim().toLowerCase() === expected;
 
 function redirect(context: Context, location: string): Response {
   context.header("Cache-Control", "private, no-store");

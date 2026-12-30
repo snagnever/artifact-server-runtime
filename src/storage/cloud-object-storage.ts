@@ -38,6 +38,8 @@ export interface CloudObjectMetadata {
 
 /** Installation-scoped object names shared by native cloud adapters. */
 export interface InstallationObjectKeyspace {
+  /** The start of the name of each object of the installation. */
+  readonly prefix: string;
   /** Return the immutable content-addressed name for a verified digest. */
   blob(digest: string): string;
   /** Return the opaque staged-upload name for trusted upload identifiers. */
@@ -57,10 +59,12 @@ export function createInstallationObjectKeyspace(
   installationId: string,
 ): InstallationObjectKeyspace {
   const namespace = createHash("sha256").update(installationId).digest("hex");
+  const prefix = `installations/${namespace}/`;
   return {
+    prefix,
     blob: (digest) => {
       const trustedDigest = parseDigest(digest);
-      return `installations/${namespace}/blobs/${trustedDigest.slice(0, 2)}/${trustedDigest}`;
+      return `${prefix}blobs/${trustedDigest.slice(0, 2)}/${trustedDigest}`;
     },
     staging: (uploadId, storageToken) => {
       const trustedUploadId = parseUploadId(uploadId);
@@ -68,9 +72,29 @@ export function createInstallationObjectKeyspace(
       const tokenDigest = createHash("sha256")
         .update(trustedStorageToken)
         .digest("hex");
-      return `installations/${namespace}/staging/${trustedUploadId}/${tokenDigest}`;
+      return `${prefix}staging/${trustedUploadId}/${tokenDigest}`;
     },
   };
+}
+
+const simultaneousRemovals = 16;
+
+/** Remove each listed object. The names come in pages, so the memory is bounded. */
+export async function removeListedObjects(
+  names: AsyncIterable<string>,
+  remove: (name: string) => Promise<void>,
+): Promise<void> {
+  let group: string[] = [];
+  for await (const name of names) {
+    group.push(name);
+    if (group.length === simultaneousRemovals) {
+      // One group ends before the next one, so the provider gets few requests.
+      // eslint-disable-next-line no-await-in-loop
+      await Promise.all(group.map(remove));
+      group = [];
+    }
+  }
+  await Promise.all(group.map(remove));
 }
 
 /** Parse and compare provider metadata before bytes enter application code. */

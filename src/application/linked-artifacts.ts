@@ -39,6 +39,7 @@ import type {
   RelinkSourceBinding,
 } from "../core/ports.js";
 import type { ApplicationClock } from "./application-clock.js";
+import {retryAfterBlobRemoval} from "./blob-removal-guard.js";
 import type {
   ContentSecretProvider,
 } from "./content-access.js";
@@ -552,7 +553,7 @@ function makeLinkedArtifactService(
           dependencies.configuration.spoolDirectory,
         )
       );
-      const linked = yield* commitLink().pipe(
+      const linked = yield* retryAfterBlobRemoval(commitLink()).pipe(
         Effect.ensuring(discardCapture(capture)),
       );
       // Read the new artifact back through the gate like every other read.
@@ -659,7 +660,7 @@ function makeLinkedArtifactService(
         dependencies.configuration.spoolDirectory,
       )
     );
-    const published = yield* commitCapture().pipe(
+    const published = yield* retryAfterBlobRemoval(commitCapture()).pipe(
       Effect.ensuring(discardCapture(capture)),
     );
     const binding = yield* requireBinding(input.artifact);

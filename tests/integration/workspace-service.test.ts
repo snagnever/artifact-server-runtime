@@ -1,6 +1,6 @@
 import {createHash, randomUUID} from "node:crypto";
 
-import {CreateBucketCommand, S3Client} from "@aws-sdk/client-s3";
+import {CreateBucketCommand, ListObjectsV2Command, S3Client} from "@aws-sdk/client-s3";
 import {
   CLIENT_CAPABILITIES_META_KEY,
   CLIENT_INFO_META_KEY,
@@ -32,7 +32,7 @@ import {
   parseWorkspaceServiceConfiguration,
 } from "../../src/lifecycle/runtime-configuration.js";
 import {createRuntimeLifecycle} from "../../src/lifecycle/runtime-readiness.js";
-import {defaultStagingCleanupPolicy} from
+import {defaultStagingCleanupPolicy, type StagingCleanupPolicy} from
   "../../src/lifecycle/staging-cleanup.js";
 import {PostgresDatabase} from "../../src/storage/postgres-database.js";
 import {requiredPostgresSchemaVersion} from
@@ -47,6 +47,7 @@ import type {DocumentStorage} from "../support/document-storage.js";
 import {createPostgresDocumentStorage} from
   "../support/postgres-document-storage.js";
 import {limitedDatabaseUrl} from "../support/postgres-service-role.js";
+import {tablesWith} from "../support/stored-text.js";
 import {
   type RunningStubOidcProvider,
   type StubOidcClaims,
@@ -256,7 +257,7 @@ describe.sequential("the workspace service", () => {
     expect(await storage.rows(
       "SELECT count(DISTINCT installation_id)::int AS open FROM staged_uploads WHERE status = 'open'",
     )).toEqual([{open: 100}]);
-    expect(await service.cleanupStaging(100)).toEqual({completed: 100, failed: []});
+    expect(await service.cleanupStaging(100)).toEqual({completed: 100, deleted: [], failed: []});
     expect(await storage.rows(
       "SELECT count(*)::int AS open FROM staged_uploads WHERE status = 'open'",
     )).toEqual([{open: 0}]);
@@ -1094,12 +1095,13 @@ describe.sequential("the workspace service", () => {
     await installation.execute(
       "ALTER TABLE application_sessions DROP COLUMN account_session_digest",
     );
+    await installation.execute("DROP FUNCTION follow_blob_references CASCADE");
     await installation.execute(
-      "DROP TABLE public_link_reports, public_link_blocks, workspace_invitations, workspace_entry_codes, account_sessions, account_login_attempts, account_logins, workspaces, accounts",
+      "DROP TABLE blob_removals, public_link_reports, public_link_blocks, workspace_invitations, workspace_entry_codes, account_sessions, account_login_attempts, account_logins, workspaces, accounts",
     );
     await installation.execute("DROP TABLE comment_mentions");
     await installation.execute(
-      "DROP INDEX versions_content_token, content_sessions_token_digest, installation_members_email",
+      "DROP INDEX artifacts_deleted, versions_content_token, content_sessions_token_digest, installation_members_email",
     );
     await installation.execute(
       "DELETE FROM artifact_server_postgres_migrations WHERE migration_id >= 41",
@@ -1381,6 +1383,264 @@ describe.sequential("the workspace service", () => {
       .toThrow("No active workspace has the page");
   });
 
+  test("WSP-010-B: an owner deletes a workspace, and after 30 days the database and the storage have nothing of it", async () => {
+    const {catalog, port, service} = await startService({signUp: true});
+    const mara = signInAs("mara");
+    const browser = new WorkspaceBrowser(port, "pt-BR");
+    await createWorkspace(
+      browser, await browser.open(`${accountOrigin}/auth/login`), "Acme <Lab>", "acme",
+    );
+    const acme = await openSession(port, await workspaceNamed(catalog, "acme"), browser);
+    const published = await publish(port, acme, "Acme report", "public_link");
+    await comment(port, acme, published, "A comment");
+    await sendReport(new WorkspaceBrowser(port), published.links.artifact);
+    await stageUpload(port, acme, "Not published");
+    const bruno = signInAs("bruno");
+    const beta = await openWorkspace(port, await catalog.create({
+      name: "beta", now: new Date(), ownerEmail: bruno,
+    }));
+    const kept = await publish(port, beta, "Beta report", "public_link");
+    expect(await countObjects(acme.workspace)).toBe(3);
+
+    // The page asks for the address of the workspace before it closes.
+    const home = await browser.open(`${accountOrigin}/`);
+    expect(home.text).toContain('href="/delete-workspace?name=acme"');
+    const form = await browser.open(`${accountOrigin}/delete-workspace?name=acme`);
+    expect(form.text).toContain("<strong>Acme &lt;Lab&gt;</strong> fecha agora");
+    expect(form.text).toContain("depois de <strong>30</strong> dias");
+    const wrong = await confirmDeletion(browser, form, "beta");
+    expect(wrong.response.status).toBe(422);
+    expect(wrong.text).toContain('data-problem="confirmation"');
+    expect(await publicStatuses(port, published)).toEqual([200, 200]);
+    const closed = await confirmDeletion(browser, form, " Acme ");
+    expect(closed.url).toBe(`${accountOrigin}/`);
+    expect(closed.text).not.toContain("acme.example.com");
+    expect((await send(port, `${acme.origin}/api/v1/artifacts`)).status).toBe(404);
+
+    // The operator can still restore it, and the time starts again.
+    expect(await service.cleanupStaging(100)).toMatchObject({deleted: [], failed: []});
+    await catalog.changeStatus("acme", workspaceStatuses.active, new Date());
+    await catalog.changeStatus("acme", workspaceStatuses.removed, new Date());
+    await setRemovalAge("acme", 30 * 24 * 60 + 1);
+    // A second removal does not move the time.
+    await catalog.changeStatus("acme", workspaceStatuses.removed, new Date());
+    expect(await service.cleanupStaging(100)).toMatchObject({deleted: ["acme"], failed: []});
+    expect(await tablesWith(storage, "postgres", [acme.workspace.installationId]))
+      .toEqual([]);
+    expect(await countObjects(acme.workspace)).toBe(0);
+    expect(await publicStatuses(port, kept)).toEqual([200, 200]);
+    expect(await countObjects(beta.workspace)).toBeGreaterThan(0);
+
+    // The account stays, and the name is free.
+    expect(await countOf("accounts", "email", mara)).toBe(1);
+    expect((await createWorkspace(
+      browser, await browser.open(`${accountOrigin}/`), "New Acme", "acme",
+    )).url).toBe("https://acme.example.com/review");
+  });
+
+  test("WSP-010-F: only an owner deletes a workspace, and a deletion that stops continues later", async () => {
+    let storageWorks = false;
+    const {catalog, port, service} = await startService({
+      objectStorage: {
+        create: (installationId) => {
+          const provider = objectStorage.create(installationId);
+          return {
+            ...provider,
+            removeAll: () => storageWorks
+              ? provider.removeAll()
+              : Promise.reject(new Error("The storage is broken.")),
+          };
+        },
+        kind: objectStorage.kind,
+      },
+      stagingCleanupPolicy: {
+        ...defaultStagingCleanupPolicy,
+        deletedDataRetentionDays: 0,
+        schedule: "external",
+      },
+    });
+    const [first, second] = await openTwo(catalog, port);
+    await publish(port, first, "First report", "account_required");
+    const nadia = signInAs("nadia");
+    await admit(port, first, nadia);
+    const member = new WorkspaceBrowser(port);
+    const home = await member.open(`${accountOrigin}/auth/login`);
+    expect(home.text).toContain("first.example.com");
+    expect(home.text).not.toContain("/delete-workspace");
+    const address = `${accountOrigin}/delete-workspace?name=first`;
+    const fields = {confirmation: "first", csrf: csrfOf(home)};
+    expect(await statusOf(member, address)).toBe(404);
+    expect((await member.submit(address, fields)).response.status).toBe(404);
+    // Another page, also one of a workspace, cannot send the form of an owner.
+    Object.assign(oidcProvider.claims, administrator);
+    const owner = new WorkspaceBrowser(port);
+    const csrf = csrfOf(await owner.open(`${accountOrigin}/auth/login`));
+    const refused = [
+      await owner.submit(address, {confirmation: "first", csrf}, second.origin),
+      await owner.submit(address, {confirmation: "first", csrf: csrfOf(home)}),
+    ];
+    expect(refused.map(({response}) => response.status)).toEqual([403, 403]);
+    expect((await catalog.list()).map(({status}) => status)).toEqual(["active", "active"]);
+
+    // Another process can still serve it for some minutes.
+    const form = await owner.open(address);
+    expect(form.text).toContain("in a few minutes");
+    await confirmDeletion(owner, form, "first");
+    expect(await service.cleanupStaging(100)).toMatchObject({deleted: [], failed: []});
+    await setRemovalAge("first", 11);
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+    expect(await service.cleanupStaging(100)).toMatchObject({deleted: [], failed: ["first"]});
+    expect(await countObjects(first.workspace)).toBeGreaterThan(0);
+    await expect(catalog.changeStatus("first", workspaceStatuses.active, new Date()))
+      .rejects.toMatchObject({reason: "not_found"});
+    await expect(catalog.create({name: "first", now: new Date(), ownerEmail}))
+      .rejects.toMatchObject({reason: "used"});
+    storageWorks = true;
+    expect(await service.cleanupStaging(100)).toMatchObject({deleted: ["first"], failed: []});
+    expect(await tablesWith(storage, "postgres", [first.workspace.installationId]))
+      .toEqual([]);
+    expect(await countObjects(first.workspace)).toBe(0);
+    expect((await catalog.list()).map(({name}) => name)).toEqual(["second"]);
+  });
+
+  test("WSP-011-B: a person deletes the account, and the workspaces keep the shared work without the name", async () => {
+    const {catalog, port, service} = await startService({signUp: true});
+    const [first, second] = await openTwo(catalog, port);
+    const teamPage = await publish(port, first, "Page of the team", "account_required");
+    const petra = signInAs("petra");
+    const memberId = await admit(port, first, petra, "Petra Lima");
+    await storage.execute(
+      `UPDATE installation_members SET role = 'administrator' WHERE id = '${memberId}'`,
+    );
+    await invite(port, second, petra);
+    const browser = new WorkspaceBrowser(port);
+    await browser.open(`${first.origin}/auth/login`);
+    const member = await openSession(port, first.workspace, browser, memberId);
+    await invite(port, member, "somebody@example.test");
+    const shared = await publish(port, member, "Shared page", "public_link");
+    const secret = await publish(port, member, "Private page", "account_required");
+    await setAccess(port, member, secret, "restricted");
+    await comment(port, member, teamPage, "Text of the comment");
+    await sendReport(new WorkspaceBrowser(port), shared.links.artifact, {email: petra});
+    const objects = await countObjects(first.workspace);
+
+    const form = await browser.open(`${accountOrigin}/delete-account`);
+    expect(form.text).toContain(`Write <strong>${petra}</strong> to confirm`);
+    expect((await confirmDeletion(browser, form, "petra")).response.status).toBe(422);
+    const deleted = await confirmDeletion(browser, form, petra);
+    expect(deleted.response.status).toBe(200);
+    expect(deleted.text).toContain("We deleted your account");
+    expect(browser.cookies(accountOrigin)).toBe("");
+
+    expect(await tablesWith(storage, "postgres", ["petra", "Petra", secret.artifact.id]))
+      .toEqual([]);
+    expect(await countOf("installation_members", "id", memberId)).toBe(0);
+    expect((await send(port, `${first.origin}/api/v1/session`, {
+      headers: {Cookie: member.session.cookies},
+    })).status).toBe(401);
+    expect((await send(port, `${first.origin}/api/v1/artifacts`, {
+      headers: {Authorization: `Bearer ${member.apiKey}`},
+    })).status).toBe(401);
+
+    // The team keeps the page and the comment. The public link is closed.
+    expect(await artifactNames(port, first.origin, {Cookie: first.session.cookies}))
+      .toEqual(["Shared page", "Page of the team"]);
+    expect(await publicStatuses(port, shared)).toEqual([404, 401]);
+    expect(await commentsOf(port, first, teamPage))
+      .toEqual([{author: "Deleted person", body: "Text of the comment"}]);
+    expect(await service.cleanupStaging(100)).toMatchObject({failed: []});
+    // The pass removes the private page and the staged copies of the others.
+    expect(await countObjects(first.workspace)).toBeLessThan(objects);
+    expect(await storage.rows("SELECT sha256 FROM blob_removals WHERE state <> 'removed'"))
+      .toEqual([]);
+
+    // The same address starts again with nothing.
+    signInAs("petra");
+    const again = await new WorkspaceBrowser(port).open(`${accountOrigin}/auth/login`);
+    expect(again.text).toContain("You do not belong to a workspace yet.");
+  });
+
+  test("WSP-011-F: the only owner of a workspace cannot delete the account, and two owners cannot leave it together", async () => {
+    const {catalog, port} = await startService({signUp: true});
+    const quentin = signInAs("quentin");
+    const browser = new WorkspaceBrowser(port);
+    await createWorkspace(
+      browser, await browser.open(`${accountOrigin}/auth/login`), "Acme <Lab>", "acme",
+    );
+    const acme = await openSession(port, await workspaceNamed(catalog, "acme"), browser);
+    await publish(port, acme, "Report", "account_required");
+    const before = await tablesWith(storage, "postgres", [quentin, "quentin"]);
+    const form = await browser.open(`${accountOrigin}/delete-account`);
+    const refused = await confirmDeletion(browser, form, quentin);
+    expect(refused.response.status).toBe(409);
+    expect(refused.text).toContain("You are the only owner of <strong>Acme &lt;Lab&gt;</strong>");
+    expect(await tablesWith(storage, "postgres", [quentin, "quentin"])).toEqual(before);
+    expect(await readRole(port, acme.origin, browser)).toBe("owner");
+    expect((await browser.submit(
+      `${accountOrigin}/delete-account`,
+      {confirmation: quentin, csrf: csrfOf(form)},
+      acme.origin,
+    )).response.status).toBe(403);
+
+    // Of two owners at the same time, one stays.
+    const rosa = signInAs("rosa");
+    const rosaId = await admit(port, acme, rosa);
+    await storage.execute(
+      `UPDATE installation_members SET role = 'owner' WHERE id = '${rosaId}'`,
+    );
+    const other = new WorkspaceBrowser(port);
+    await other.open(`${accountOrigin}/auth/login`);
+    const outcomes = await Promise.all([
+      confirmDeletion(browser, form, quentin),
+      confirmDeletion(other, await other.open(`${accountOrigin}/delete-account`), rosa),
+    ]);
+    expect(outcomes.map(({response}) => response.status).toSorted((left, right) => left - right)).toEqual([200, 409]);
+    const [stays] = z.array(z.object({email: z.string()})).parse(await storage.rows(
+      `SELECT email FROM installation_members
+       WHERE installation_id = '${acme.workspace.installationId}' AND role = 'owner'`,
+    ));
+    expect((await workspaceNamed(catalog, "acme")).ownerEmail).toBe(stays?.email);
+
+    // After the removal of the workspace, the last owner can go.
+    await catalog.changeStatus("acme", workspaceStatuses.removed, new Date());
+    const last = stays?.email === rosa ? other : browser;
+    const gone = await confirmDeletion(
+      last, await last.open(`${accountOrigin}/delete-account`), stays?.email ?? "",
+    );
+    expect(gone.response.status).toBe(200);
+    expect(await tablesWith(storage, "postgres", [quentin, rosa])).toEqual([]);
+    expect((await workspaceNamed(catalog, "acme")).ownerEmail)
+      .toBe("nobody@deleted.invalid");
+  });
+
+  /** Move the removal of a workspace to the past. */
+  function setRemovalAge(name: string, minutes: number): Promise<void> {
+    const removedAt = new Date(Date.now() - minutes * 60 * 1_000).toISOString();
+    return storage.execute(
+      `UPDATE workspaces SET updated_at = '${removedAt}' WHERE name = '${name}'`,
+    );
+  }
+
+  /** Count the stored files of one workspace. */
+  async function countObjects({installationId}: Workspace): Promise<number> {
+    const client = new S3Client({
+      credentials: {accessKeyId: accessKey, secretAccessKey: secretKey},
+      endpoint,
+      forcePathStyle: true,
+      region,
+    });
+    try {
+      const digest = createHash("sha256").update(installationId).digest("hex");
+      const listed = await client.send(new ListObjectsV2Command({
+        Bucket: bucket,
+        Prefix: `installations/${digest}/`,
+      }));
+      return listed.KeyCount ?? 0;
+    } finally {
+      client.destroy();
+    }
+  }
+
   /** Make the next logins at the provider the logins of this person. */
   function signInAs(name: string, claims: Partial<StubOidcClaims> = {}): string {
     const email = `${name}@example.test`;
@@ -1409,6 +1669,7 @@ describe.sequential("the workspace service", () => {
     readonly objectStorage?: ObjectStorageProviderFactory;
     readonly postgresMaxConnections?: number;
     readonly signUp?: boolean;
+    readonly stagingCleanupPolicy?: StagingCleanupPolicy;
     readonly workspaceDeadlineMilliseconds?: number;
   } = {}): Promise<RunningService> {
     const {authenticationFor, ...settings} = options;
@@ -1497,6 +1758,72 @@ describe.sequential("the workspace service", () => {
   }
 });
 
+async function workspaceNamed(catalog: PostgresWorkspaceCatalog, name: string) {
+  const found = (await catalog.list()).find((workspace) => workspace.name === name);
+  if (found === undefined) throw new Error(`The catalog has no workspace ${name}.`);
+  return found;
+}
+
+/** Send the form of a deletion with the text that the person wrote. */
+function confirmDeletion(
+  browser: WorkspaceBrowser,
+  form: OpenedPage,
+  confirmation: string,
+): Promise<OpenedPage> {
+  return browser.submit(form.url, {confirmation, csrf: csrfOf(form)});
+}
+
+type Publication = z.infer<typeof publicationSchema>;
+
+async function comment(
+  port: number,
+  open: OpenWorkspace,
+  {artifact, version}: Publication,
+  body: string,
+): Promise<void> {
+  const response = await send(
+    port,
+    `${open.origin}/api/v1/artifacts/${artifact.id}/versions/${version.id}/comments?projectId=${artifact.projectId}`,
+    {
+      body: JSON.stringify({body}),
+      headers: {...mutationHeaders(open), "Idempotency-Key": randomUUID()},
+      method: "POST",
+    },
+  );
+  expect(response.status).toBe(201);
+}
+
+async function commentsOf(port: number, open: OpenWorkspace, {artifact}: Publication) {
+  const response = await send(
+    port,
+    `${open.origin}/api/v1/artifacts/${artifact.id}/comments?projectId=${artifact.projectId}`,
+    {headers: {Cookie: open.session.cookies}},
+  );
+  return z.object({items: z.array(z.object({
+    author: z.object({displayName: z.string()}).loose(),
+    body: z.string(),
+  }).loose())}).loose().parse(await response.json()).items
+    .map(({author, body}) => ({author: author.displayName, body}));
+}
+
+async function setAccess(
+  port: number,
+  open: OpenWorkspace,
+  {artifact, version}: Publication,
+  accessSetting: string,
+): Promise<void> {
+  const response = await send(
+    port,
+    `${open.origin}/api/v1/artifacts/${artifact.id}/access?projectId=${artifact.projectId}`,
+    {
+      body: JSON.stringify({accessSetting, expectedCurrentVersionId: version.id}),
+      headers: {...mutationHeaders(open), "Idempotency-Key": randomUUID()},
+      method: "PATCH",
+    },
+  );
+  expect(response.status).toBe(200);
+}
+
 /** Start a login and stop before the workspace gets the code. */
 async function callbackOf(browser: WorkspaceBrowser, name: string): Promise<string> {
   const origin = `https://${name}.example.com`;
@@ -1548,9 +1875,14 @@ function sendWorkspaceForm(
 }
 
 /** Add one person as a member, and return the ID of the member. */
-async function admit(port: number, open: OpenWorkspace, email: string): Promise<string> {
+async function admit(
+  port: number,
+  open: OpenWorkspace,
+  email: string,
+  displayName = "Ana",
+): Promise<string> {
   const response = await send(port, `${open.origin}/api/v1/members`, {
-    body: JSON.stringify({displayName: "Ana", email, role: "member"}),
+    body: JSON.stringify({displayName, email, role: "member"}),
     headers: mutationHeaders(open),
     method: "POST",
   });
@@ -1753,6 +2085,8 @@ async function openSession(
   port: number,
   workspace: Workspace,
   browser: WorkspaceBrowser,
+  /** The key acts as this member. Without it, the key belongs to a service. */
+  memberId?: string,
 ): Promise<OpenWorkspace> {
   const origin = workspaceOrigin(serviceOrigin, workspace.name);
   const session = readSession(browser.cookies(origin));
@@ -1760,6 +2094,7 @@ async function openSession(
     body: JSON.stringify({
       capabilities: ["artifact:create", "artifact:read"],
       expiresAt: "2099-01-01T00:00:00.000Z",
+      memberId,
       name: "Agent",
     }),
     headers: mutationHeaders({origin, session}),

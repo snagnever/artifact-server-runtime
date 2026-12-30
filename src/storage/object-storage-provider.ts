@@ -23,6 +23,8 @@ export interface ObjectStorageProvider {
   readonly staging: StagingStore;
   close(): Promise<void>;
   readiness(signal: AbortSignal): Promise<void>;
+  /** Remove each object of the installation. Nothing else uses it any more. */
+  removeAll(): Promise<void>;
 }
 
 /**

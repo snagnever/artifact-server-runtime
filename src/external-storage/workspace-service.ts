@@ -5,6 +5,7 @@ import type {InteractiveIdentityProvider} from
   "../application/interactive-login.js";
 import {accountHostName} from "../core/account.js";
 import type {BrowserAccess} from "../core/browser-access.js";
+import {deletedBefore} from "../core/deleted-data.js";
 import {type ErrorCode, errorCodes} from "../core/errors.js";
 import {
   readWorkspaceHost,
@@ -30,11 +31,13 @@ import {
 } from "../storage/postgres-database.js";
 import {PostgresInvitationRepository} from
   "../storage/postgres-invitation-repository.js";
+import {PostgresPersonDeletion} from "../storage/postgres-person-deletion.js";
 import {PostgresPublicLinkReportRepository} from
   "../storage/postgres-public-link-report-repository.js";
 import {PostgresWorkspaceCatalog} from "../storage/postgres-workspace-catalog.js";
 import {AccountService} from "./account-service.js";
 import {submitReport, WorkspaceReports} from "./public-link-reports.js";
+import {WorkspaceDeletion, workspacesRemovedBefore} from "./workspace-deletion.js";
 import {WorkspaceInvitations} from "./workspace-invitations.js";
 import {
   createInstallationRuntime,
@@ -87,12 +90,17 @@ export interface WorkspaceServiceConfig extends Required<Pick<
 /** What one pass of the background work did in the workspaces with work. */
 export interface WorkspaceCleanupReport {
   readonly completed: number;
+  /** The removed workspaces whose data the pass deleted. */
+  readonly deleted: readonly string[];
   readonly failed: readonly string[];
 }
 
 /** One process that serves each workspace of the catalog at its own host. */
 export interface WorkspaceService {
-  /** Remove the expired uploads of each workspace that has some. */
+  /**
+   * Remove the expired uploads and the deleted artifacts of each workspace,
+   * and delete the workspaces that somebody removed long ago.
+   */
   cleanupStaging(limit: number): Promise<WorkspaceCleanupReport>;
   close(): Promise<void>;
   readonly fetch: (request: Request) => Promise<Response>;
@@ -144,6 +152,7 @@ export async function createWorkspaceService(
   const clock = {now: () => new Date()};
   const invitations = new PostgresInvitationRepository(database);
   const reports = new PostgresPublicLinkReportRepository(database);
+  const deletion = new WorkspaceDeletion({database, objectStorage: config.objectStorage});
   const accounts = new AccountService({
     accounts: new PostgresAccountRepository(database),
     catalog,
@@ -161,15 +170,17 @@ export async function createWorkspaceService(
       });
       return loginProvider;
     },
+    people: new PostgresPersonDeletion(database),
     sessionLifetimeMilliseconds: config.sessionLifetimeMilliseconds,
-    sessionsEnded: async (sessions) => {
+    credentialsEnded: async (sessions) => {
       await Promise.allSettled(sessions.map(async ({installationId, tokenDigest}) =>
-        (await runtimes.get(installationId))?.forgetSession(tokenDigest)
+        (await runtimes.get(installationId))?.forgetCredential(tokenDigest)
       ));
     },
   });
   const accountApp = createAccountApp({
     accounts,
+    deletedDataRetentionDays: cleanupPolicy.deletedDataRetentionDays,
     reportFailure: (cause) => {
       observability.runFork(
         Effect.logError("A request to the accounts failed.").pipe(
@@ -182,7 +193,7 @@ export async function createWorkspaceService(
       submitReport({catalog, domains, reports}, clock.now(), form),
     signUp: config.signUp,
     unknownPath: unknownAddress,
-    workspaceCreated: (name) => answers.forget(`name:${name}`),
+    workspaceChanged: (name) => answers.forget(`name:${name}`),
   });
 
   const startRuntime = async (
@@ -276,15 +287,19 @@ export async function createWorkspaceService(
   const cleanWorkspace = async (workspace: Workspace, limit: number) => {
     try {
       const runtime = await runtimeOf(workspace);
-      const {failed} = await beforeDeadline(
+      const {deletedData, failed} = await beforeDeadline(
         runtime.cleanupStaging(limit),
         deadline,
         "The cleanup of the workspace",
       );
-      if (failed > 0) throw new Error(`${failed} expired uploads remain.`);
+      if (failed + deletedData.failed > 0) {
+        throw new Error(
+          `${failed} expired uploads and ${deletedData.failed} deleted items remain.`,
+        );
+      }
       return null;
     } catch (cause) {
-      report("The upload cleanup of a workspace failed.", workspace, cause);
+      report("The cleanup of a workspace failed.", workspace, cause);
       return workspace.name;
     }
   };
@@ -297,21 +312,50 @@ export async function createWorkspaceService(
     ));
   };
 
+  /** Delete one workspace after the other, because each one can be large. */
+  const deleteRemovedWorkspaces = async (now: Date, lastDeletion: string | null) => {
+    const deleted: string[] = [];
+    const failed: string[] = [];
+    const removedBefore = lastDeletion === null
+      ? null
+      : workspacesRemovedBefore(now, lastDeletion);
+    for (const workspace of await catalog.listToDelete(removedBefore)) {
+      try {
+        // eslint-disable-next-line no-await-in-loop
+        if (await deletion.delete(workspace, removedBefore ?? "")) deleted.push(workspace.name);
+      } catch (cause) {
+        report("The deletion of a workspace failed.", workspace, cause);
+        failed.push(workspace.name);
+      }
+    }
+    return {deleted, failed};
+  };
+
   const cleanupStaging = async (limit: number): Promise<WorkspaceCleanupReport> => {
     const known = await catalog.list();
     await closeRemovedWorkspaces(new Set(
       known.filter(({status}) => status === workspaceStatuses.active)
         .map(({installationId}) => installationId),
     ));
-    // A workspace without expired uploads does not start for this work.
-    const waiting = await catalog.listWithExpiredUploads(new Date());
+    const now = new Date();
+    const lastDeletion = deletedBefore(now, cleanupPolicy.deletedDataRetentionDays);
+    // A workspace without such data does not start for this work.
+    const waiting = await catalog.listWithCleanup({
+      artifacts: lastDeletion,
+      uploads: now.toISOString(),
+    });
     const failures = await Effect.runPromise(Effect.forEach(
       waiting,
       (workspace) => Effect.promise(() => cleanWorkspace(workspace, limit)),
       {concurrency: simultaneousWorkspaceCleanups},
     ));
     const failed = failures.filter((name) => name !== null);
-    return {completed: waiting.length - failed.length, failed};
+    const removals = await deleteRemovedWorkspaces(now, lastDeletion);
+    return {
+      completed: waiting.length - failed.length,
+      deleted: removals.deleted,
+      failed: [...failed, ...removals.failed],
+    };
   };
 
   const cleanupLoop = cleanupPolicy.schedule === "background"

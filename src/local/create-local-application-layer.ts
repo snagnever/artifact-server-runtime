@@ -89,6 +89,8 @@ import {
   type ContentAccessDependencies,
   ContentAccessService,
 } from "../application/content-access.js";
+import {storeBlob} from "../application/blob-removal-guard.js";
+import {DeletedDataRemovalService} from "../application/deleted-data-removal.js";
 import {ExpiredStagingCleanupService} from
   "../application/expired-staging-cleanup.js";
 import {
@@ -261,6 +263,7 @@ export interface ApplicationAdapters {
   readonly staging: StagingStore;
   readonly stagingCleanupPolicy?: {
     readonly concurrency: number;
+    readonly deletedDataRetentionDays: number | null;
     readonly settleDelayMilliseconds: number;
   };
 }
@@ -312,6 +315,7 @@ export function createApplicationLayer(
   | CompareArtifactService
   | ContentAccessService
   | ExpiredStagingCleanupService
+  | DeletedDataRemovalService
   | GitHistoryAccessService
   | InstallationAccessService
   | InteractiveLoginService
@@ -335,14 +339,7 @@ export function createApplicationLayer(
   const publishDependencies: PublishArtifactDependencies = {
     blobs: {
       put: (write) =>
-        Effect.tryPromise({
-          try: (fiberSignal) => adapters.blobs.put({
-            ...write,
-            signal: combineAbortSignals(fiberSignal, write.signal),
-          }),
-          catch: (cause) =>
-            new BlobStorageFailure({cause, operation: "put"}),
-        }),
+        storeBlob(adapters.blobs, adapters.repository.deletedData, write),
     },
     clock,
     ids: adapters.ids,
@@ -1287,6 +1284,36 @@ export function createApplicationLayer(
         defaultStagingCleanupPolicy.settleDelayMilliseconds,
     storage: stagedDependencies.staging,
   });
+  const {deletedData} = adapters.repository;
+  const removalStep = <A>(run: () => Promise<A>) => Effect.tryPromise({
+    try: run,
+    catch: (cause) => repositoryFailure("removeDeletedData", cause),
+  });
+  const removalLayer = DeletedDataRemovalService.layer({
+    blobs: {
+      remove: (fingerprint) => Effect.tryPromise({
+        try: () => adapters.blobs.remove(fingerprint),
+        catch: (cause) => new BlobStorageFailure({cause, operation: "remove"}),
+      }),
+    },
+    clock,
+    concurrency: adapters.stagingCleanupPolicy?.concurrency ??
+      defaultStagingCleanupPolicy.concurrency,
+    repository: {
+      claimBlobs: (command) => removalStep(() => deletedData.claimBlobs(command)),
+      finishBlobRemoval: (...values) =>
+        removalStep(() => deletedData.finishBlobRemoval(...values)),
+      forgetRemovedBlobs: (before) =>
+        removalStep(() => deletedData.forgetRemovedBlobs(before)),
+      listDeletedArtifacts: (...values) =>
+        removalStep(() => deletedData.listDeletedArtifacts(...values)),
+      removeArtifact: (artifactId) =>
+        removalStep(() => deletedData.removeArtifact(artifactId)),
+    },
+    retentionDays: adapters.stagingCleanupPolicy === undefined
+      ? defaultStagingCleanupPolicy.deletedDataRetentionDays
+      : adapters.stagingCleanupPolicy.deletedDataRetentionDays,
+  });
   const contentLayer = ContentAccessService.layer(contentDependencies).pipe(
     Layer.provideMerge(Layer.mergeAll(policyLayer, projectLayer)),
   );
@@ -1489,6 +1516,7 @@ export function createApplicationLayer(
     stagedLayer,
     contentLayer,
     cleanupLayer,
+    removalLayer,
     linkedLayer,
     managementLayer,
     runtimeLayer,

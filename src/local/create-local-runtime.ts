@@ -61,12 +61,11 @@ import { mediaTypeForPath } from "../core/media-types.js";
 import type {RuntimeLifecycle} from "../lifecycle/runtime-readiness.js";
 import {
   defaultStagingCleanupPolicy,
+  type CleanupReport,
   runStagingCleanupPass,
   startStagingCleanupSchedule,
   type StagingCleanupPolicy,
 } from "../lifecycle/staging-cleanup.js";
-import type {ExpiredStagingCleanupReport} from
-  "../application/expired-staging-cleanup.js";
 import {createNodeWebAssetStore} from "../http/node-web-assets.js";
 import {browserAccessModes} from "../core/browser-access.js";
 import {ensureBootstrapManagedApiKey} from
@@ -139,7 +138,7 @@ export interface LocalRuntimeConfig {
 
 export interface LocalRuntime {
   readonly app: ReturnType<typeof createHttpApp>;
-  cleanupStaging(limit: number): Promise<ExpiredStagingCleanupReport>;
+  cleanupStaging(limit: number): Promise<CleanupReport>;
   close(): Promise<void>;
   /** Make the members match one directory under the given group roles. */
   syncDirectory(

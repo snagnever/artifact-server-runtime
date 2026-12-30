@@ -37,6 +37,8 @@ interface AccountTexts {
   readonly addressHelp: string;
   readonly create: string;
   readonly createTitle: string;
+  readonly deleteAccount: string;
+  readonly deleteWorkspace: string;
   readonly formProblems: Readonly<Record<WorkspaceFormProblem, string>>;
   readonly invitationAccept: string;
   readonly invitationSignIn: string;
@@ -63,6 +65,8 @@ const english: AccountTexts = {
   addressHelp: "3 to 40 lowercase letters, digits, and hyphens. You cannot change the address later.",
   create: "Create workspace",
   createTitle: "Create a workspace",
+  deleteAccount: "Delete account",
+  deleteWorkspace: "Delete {workspace}",
   formProblems: {
     invalid: "This address is not valid. Use 3 to 40 lowercase letters, digits, and hyphens.",
     limit: "You already created the maximum number of workspaces.",
@@ -128,6 +132,8 @@ const spanish: AccountTexts = {
   addressHelp: "De 3 a 40 letras minúsculas, números y guiones. No podrás cambiar la dirección después.",
   create: "Crear workspace",
   createTitle: "Crear un workspace",
+  deleteAccount: "Eliminar cuenta",
+  deleteWorkspace: "Eliminar {workspace}",
   formProblems: {
     invalid: "Esta dirección no es válida. Usa de 3 a 40 letras minúsculas, números y guiones.",
     limit: "Ya creaste el número máximo de workspaces.",
@@ -193,6 +199,8 @@ const portuguese: AccountTexts = {
   addressHelp: "De 3 a 40 letras minúsculas, números e hifens. Não é possível mudar o endereço depois.",
   create: "Criar workspace",
   createTitle: "Criar um workspace",
+  deleteAccount: "Excluir conta",
+  deleteWorkspace: "Excluir {workspace}",
   formProblems: {
     invalid: "Este endereço não é válido. Use de 3 a 40 letras minúsculas, números e hifens.",
     limit: "Você já criou o número máximo de workspaces.",
@@ -262,8 +270,9 @@ const translations: ReadonlyMap<string, AccountTexts> = new Map([
 const accountStyles = [
   "h2{border-top:1px solid var(--border);font-size:1rem;margin:1.5rem 0 0;padding-top:1.5rem}",
   "ul{display:grid;gap:0.5rem;list-style:none;margin:0;padding:0}",
-  "li a{border:1px solid var(--border);border-radius:0.5rem;color:var(--text);display:block;overflow-wrap:anywhere;padding:0.6rem 0.75rem;text-decoration:none}",
-  "li a:hover{border-color:var(--iris)}",
+  "li a.remove{border:0;color:var(--subtle);font-size:0.78rem;padding:0.35rem 0.75rem 0;text-decoration:underline}",
+  "li a:not(.remove){border:1px solid var(--border);border-radius:0.5rem;color:var(--text);display:block;overflow-wrap:anywhere;padding:0.6rem 0.75rem;text-decoration:none}",
+  "li a:not(.remove):hover{border-color:var(--iris)}",
   "li span{color:var(--subtle);display:block;font-size:0.78rem;margin-top:0.15rem}",
   "label{display:block;font-size:0.82rem;font-weight:600;margin:0.9rem 0 0.3rem}",
   "input,select,textarea{background:var(--canvas);border:1px solid var(--border);border-radius:0.5rem;color:var(--text);font:inherit;font-size:0.9rem;min-width:0;padding:0.45rem 0.6rem;width:100%}",
@@ -272,8 +281,10 @@ const accountStyles = [
   ".address{align-items:center;display:flex;gap:0.4rem}",
   ".address span{color:var(--subtle);font-size:0.82rem}",
   ".problem{border-left:3px solid var(--iris);font-size:0.82rem;line-height:1.5;margin:1rem 0 0;padding-left:0.6rem}",
+  ".danger{background:#b3261e;color:#fff}",
   "button{cursor:pointer;font-family:inherit}",
   "button.button{border:0}",
+  ".quiet+.quiet{margin-left:1.25rem}",
   ".quiet{background:none;border:0;color:var(--iris);display:inline-block;font-size:0.82rem;margin-top:1.25rem;padding:0;text-decoration:underline}",
 ].join("");
 
@@ -281,6 +292,7 @@ const accountStyles = [
 export interface AccountHome {
   readonly account: Account;
   readonly csrfToken: string;
+  readonly deleteAccountUrl: string;
   /** What the person wrote in a form that the service refused. */
   readonly refused: {
     readonly name: string;
@@ -290,6 +302,8 @@ export interface AccountHome {
   /** False hides the form, and the operator creates each workspace. */
   readonly signUp: boolean;
   readonly workspaces: readonly {
+    /** The page that deletes it, for an owner. */
+    readonly deleteUrl: string | null;
     readonly origin: string;
     readonly role: MembershipRole;
     readonly title: string;
@@ -372,12 +386,17 @@ export function accountHomePageHtml(
         `<li><a href="${escapeHtml(workspace.origin)}/auth/login?returnTo=/">`,
         `<strong>${escapeHtml(workspace.title)}</strong>`,
         `<span>${escapeHtml(new URL(workspace.origin).host)} · ${texts.roles[workspace.role]}</span>`,
-        "</a></li>",
+        "</a>",
+        workspace.deleteUrl === null
+          ? ""
+          : `<a class="remove" href="${escapeHtml(workspace.deleteUrl)}">${withValues(texts.deleteWorkspace, {workspace: workspace.title})}</a>`,
+        "</li>",
       ].join("")).join("")}</ul>`,
     ...home.signUp ? workspaceForm(home, texts) : [],
     '<form action="/sign-out" method="post">',
     csrfField(home.csrfToken),
     `<button class="quiet" type="submit">${texts.signOut}</button>`,
+    `<a class="quiet" href="${home.deleteAccountUrl}">${texts.deleteAccount}</a>`,
     "</form>",
   ]);
 }
@@ -447,7 +466,8 @@ export function accountPage(
   });
 }
 
-function csrfField(token: string): string {
+/** The hidden field with the token of the forms of one session. */
+export function csrfField(token: string): string {
   return `<input name="csrf" type="hidden" value="${escapeHtml(token)}">`;
 }
 
@@ -456,7 +476,7 @@ function withEmail(text: string, email: string): string {
 }
 
 /** Put each value in its place. A value never becomes a place or markup. */
-function withValues(
+export function withValues(
   text: string,
   values: Readonly<Record<string, string>>,
 ): string {

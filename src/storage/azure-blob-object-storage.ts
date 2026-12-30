@@ -27,6 +27,7 @@ import {
   digestMetadataName,
   inspectCloudObjectMetadata,
   kindMetadataName,
+  removeListedObjects,
   nodeByteStream,
   requireCloudObjectBody,
   type StoredObjectKind,
@@ -73,6 +74,8 @@ export interface AzureBlobObjectStorageAdapters {
   readonly blobs: BlobStore;
   /** Uncommitted staged-upload operations. */
   readonly staging: StagingStore;
+  /** Remove each object of the installation. */
+  readonly removeAll: () => Promise<void>;
 }
 
 /** Build the deployment-facing Azure Blob provider factory. */
@@ -95,6 +98,10 @@ export function createAzureBlobObjectStorageAdapters(
   const keyspace = createInstallationObjectKeyspace(config.installationId);
   const objects = new AzureBlobObjects(config.container);
   return {
+    removeAll: () => removeListedObjects(
+      objects.list(keyspace.prefix),
+      (key) => objects.remove(key),
+    ),
     blobs: {
       inspect: (digest) => objects.inspect(keyspace.blob(digest), digest, "blob"),
       open: (digest) => objects.open(keyspace.blob(digest), digest, "blob"),
@@ -110,6 +117,7 @@ export function createAzureBlobObjectStorageAdapters(
         write.sha256,
         "blob",
       ),
+      remove: (digest) => objects.remove(keyspace.blob(digest)),
     },
     staging: {
       remove: (uploadId, storageToken) => objects.remove(
@@ -170,6 +178,10 @@ class AzureBlobObjects {
   ): Promise<StoredBlob> {
     const properties = await this.#container.getBlobClient(key).getProperties();
     return inspectAzureMetadata(properties, expectedDigest, kind);
+  }
+
+  async *list(prefix: string): AsyncGenerator<string> {
+    for await (const {name} of this.#container.listBlobsFlat({prefix})) yield name;
   }
 
   async remove(key: string): Promise<void> {

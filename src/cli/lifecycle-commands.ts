@@ -117,9 +117,9 @@ function configureMaintenance(program: Command): void {
     .description("Run bounded operator maintenance tasks.");
   maintenance
     .command("cleanup-staging")
-    .description("Remove expired uploads that were never committed.")
+    .description("Remove expired uploads, deleted artifacts after their waiting time, and stored files without a record.")
     .requiredOption("--once", "run one bounded pass and exit")
-    .option("--limit <count>", "maximum uploads to examine", "100")
+    .option("--limit <count>", "maximum uploads and artifacts to examine", "100")
     .addOption(modeOption())
     .addOption(dataOption())
     .addOption(hostOption())
@@ -136,7 +136,7 @@ function configureMaintenance(program: Command): void {
           parseCleanupLimit(options.limit),
         );
         console.log(JSON.stringify(report, null, 2));
-        if (report.failed > 0) process.exitCode = 2;
+        if (report.failed + report.deletedData.failed > 0) process.exitCode = 2;
       } finally {
         await runtime.close();
       }
