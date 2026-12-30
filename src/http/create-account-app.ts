@@ -8,6 +8,7 @@ import {
   identitySecretsEqual,
 } from "../application/installation-access.js";
 import {type Account, accountHostName} from "../core/account.js";
+import type {Appearance} from "../core/appearance.js";
 import {workspaceOrigin} from "../core/workspace.js";
 import type {AccountService} from "../external-storage/account-service.js";
 import {
@@ -19,10 +20,13 @@ import {
   accountProblemPageHtml,
   accountSignInPageHtml,
 } from "./account-pages.js";
+import {withAppearance} from "./server-page.js";
 import {selectAccountPrompt} from "./sign-in-denied-page.js";
 
 export interface AccountAppDependencies {
   readonly accounts: AccountService;
+  /** The look of the pages. */
+  readonly appearance: Appearance;
   /** Tell the operator about a request that failed. */
   readonly reportFailure: (cause: unknown) => void;
   /** The parent origin of the workspaces, such as `https://example.com`. */
@@ -89,7 +93,7 @@ export function createAccountApp(dependencies: AccountAppDependencies): Hono {
     "X-Robots-Tag": "noindex, nofollow",
   };
   const page = (html: string, status = 200): Response =>
-    new Response(html, {headers: pageHeaders, status});
+    new Response(withAppearance(html, dependencies.appearance), {headers: pageHeaders, status});
   const problem = (
     context: Context,
     kind: AccountProblem,

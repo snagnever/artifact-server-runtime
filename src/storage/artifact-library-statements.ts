@@ -13,6 +13,7 @@ import {
 } from "./artifact-library-row.js";
 import {createSqliteArtifactStatisticsRepository} from "./artifact-statistics-statements.js";
 import {createSqliteArtifactTemplateRepository} from "./artifact-template-statements.js";
+import {createSqliteAppearanceRepository} from "./appearance-statements.js";
 import {createSqliteDesignSystemRepository} from "./design-system-statements.js";
 import {createSqliteGeneratorRepository} from "./generator-statements.js";
 import {createSqlitePageReportRepository} from "./page-report-statements.js";
@@ -72,6 +73,7 @@ export function createSqliteArtifactLibraryRepository(
   };
 
   return {
+    ...createSqliteAppearanceRepository(batch),
     ...createSqliteArtifactStatisticsRepository(batch),
     ...createSqliteArtifactTemplateRepository(batch),
     ...createSqlitePageReportRepository(batch),

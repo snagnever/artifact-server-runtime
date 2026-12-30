@@ -54,7 +54,7 @@ import {fragmentSchema} from "@/review-frame/protocol";
 import {CatalogBrowser, InlineState} from "./review-catalog.tsx";
 import {useArtifactCatalog} from "./use-artifact-catalog.ts";
 import {ArtifactName} from "./artifact-name.tsx";
-import {ArtifactMark} from "./artifact-mark.tsx";
+import {AppMark, AppName} from "./app-mark.tsx";
 import {FocusBarMark, FocusControlsDock, FocusMenuMark} from "./focus-bar-mark.tsx";
 import {
   isDirectAdministrator,
@@ -1741,7 +1741,7 @@ function ArtifactReview({
       onClick={returnHome}
       title={t("All artifacts")}
     >
-      <ArtifactMark className="as-catalog__brand-mark" />
+      <AppMark className="as-catalog__brand-mark" />
     </a>
   );
   const brand = (
@@ -1752,7 +1752,7 @@ function ArtifactReview({
       )}
       {projects.length === 1 ? (
         workspaceChoices === null
-          ? <strong className="as-catalog__title">Artifact Lib</strong>
+          ? <AppName className="as-catalog__title" />
           : null
       ) : (
         <ReviewProjectPicker
@@ -2015,7 +2015,7 @@ function ArtifactReview({
                     tabIndex={barHidden ? 0 : -1}
                     type="button"
                   >
-                    <ArtifactMark />
+                    <AppMark square />
                   </button>
                 </ReviewHint>
               </FocusControlsDock>
@@ -2604,7 +2604,7 @@ function ReviewGate({
   return (
     <main className="as-gate">
       <section>
-        <p><ArtifactMark className="as-gate__mark" />Artifact Lib</p>
+        <p><AppMark className="as-gate__mark" /><AppName /></p>
         <h1>{title}</h1>
         <small>{description}</small>
         {action}

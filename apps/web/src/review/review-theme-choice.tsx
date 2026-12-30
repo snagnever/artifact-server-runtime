@@ -20,7 +20,7 @@ function ThemeIcon({choice}: {readonly choice: ThemeChoice}) {
     : <Icon icon={choice === "dark" ? MoonIcon : SunIcon} />;
 }
 
-/** One choice of the theme for Review and for the page that it shows. */
+/** One choice of light or dark for Review and for the page that it shows. */
 export function ThemeChoiceField({showsIcon = false}: {
   /** In a menu where each item has an icon. */
   readonly showsIcon?: boolean;
@@ -31,11 +31,11 @@ export function ThemeChoiceField({showsIcon = false}: {
     <fieldset className="as-theme-choice">
       <legend>
         {showsIcon ? <ThemeIcon choice={choice} /> : null}
-        {t("Theme")}
+        {t("Mode")}
       </legend>
       <div>
         {choices.map(({label, value}) => (
-          <label key={value} title={value === "auto" ? t("Use the theme of this device") : undefined}>
+          <label key={value} title={value === "auto" ? t("Use the mode of this device") : undefined}>
             <input
               checked={choice === value}
               name={name}
@@ -56,12 +56,12 @@ export function ThemeMenu() {
   const {choice} = useReviewTheme();
   return (
     <Popover.Root>
-      <Popover.Trigger aria-label={t("Theme")} className="as-icon-button" title={t("Theme")}>
+      <Popover.Trigger aria-label={t("Mode")} className="as-icon-button" title={t("Mode")}>
         <ThemeIcon choice={choice} />
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Positioner align="end" className="as-theme-menu" collisionPadding={8} sideOffset={8}>
-          <Popover.Popup aria-label={t("Theme")} className="as-theme-menu__popup">
+          <Popover.Popup aria-label={t("Mode")} className="as-theme-menu__popup">
             <ThemeChoiceField />
           </Popover.Popup>
         </Popover.Positioner>

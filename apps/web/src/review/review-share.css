@@ -29,7 +29,7 @@
 .as-share-popover {
   background: var(--as-surface);
   border: 1px solid var(--as-border-strong);
-  border-radius: 0.875rem;
+  border-radius: calc(0.875rem * var(--as-round));
   box-shadow: 0 1.25rem 3.5rem rgb(0 0 0 / 40%), 0 3px 14px rgb(0 0 0 / 18%);
   color: var(--as-text);
   font-size: 0.875rem;
@@ -226,7 +226,7 @@
 
 .as-share-message {
   border: 1px solid var(--as-border);
-  border-radius: 0.5rem;
+  border-radius: calc(0.5rem * var(--as-round));
   font-size: 0.8125rem;
   line-height: 1.45;
   margin: 0.5rem 0 0;
@@ -257,7 +257,7 @@
   }
 
   .as-share-popover {
-    border-radius: 1rem 1rem 0 0;
+    border-radius: calc(1rem * var(--as-round)) calc(1rem * var(--as-round)) 0 0;
     max-height: calc(100dvh - max(0.75rem, env(safe-area-inset-top)));
     padding-bottom: env(safe-area-inset-bottom);
     transform-origin: bottom;

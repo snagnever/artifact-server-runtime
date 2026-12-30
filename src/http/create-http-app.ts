@@ -102,6 +102,8 @@ import {
   selectableRoles,
 } from "../core/artifact-data.js";
 import type { IssuedApplicationSession } from "../core/installation-identity.js";
+import {AppearanceService} from "../application/appearance.js";
+import {type Appearance, appliedAppearance, originalAppearance} from "../core/appearance.js";
 import {
   browserAccessModes,
   type BrowserAccess,
@@ -160,6 +162,11 @@ import {
   documentRevisionSchema,
   registerArtifactChangeRoutes,
 } from "./artifact-change-routes.js";
+import {
+  registerAppearanceChangeRoutes,
+  registerAppearanceReadRoutes,
+} from "./appearance-routes.js";
+import {withAppearance} from "./server-page.js";
 import {registerArtifactApplicationRoutes} from "./artifact-application-routes.js";
 import {registerArtifactStatisticsRoutes} from "./artifact-statistics-routes.js";
 import {registerArtifactLibraryRoutes} from "./artifact-library-routes.js";
@@ -666,6 +673,8 @@ export interface HttpAppDependencies {
   readonly browserAccess: BrowserAccess;
   readonly completedRequestLogSampleRate: number;
   readonly contentDomain: string;
+  /** The look of the screens where nobody chose one. Absent keeps the original look. */
+  readonly defaultAppearance?: Appearance;
   /** Server-only credential accepted from the co-launched Vite proxy. */
   readonly developmentProxyCredential?: Redacted.Redacted;
   /** Secret-free optional Git state exposed through authenticated discovery. */
@@ -1203,6 +1212,10 @@ export function createHttpApp(
     },
   );
 
+  const defaultAppearance = dependencies.defaultAppearance ?? originalAppearance;
+  registerAppearanceReadRoutes(app, defaultAppearance, (context, effect) =>
+    runHttpApplicationEffect(context, dependencies, effect));
+
   app.use("/api/*", async (context, next) => {
     const authorization = context.req.header("authorization");
     if (authorization !== undefined) {
@@ -1443,8 +1456,16 @@ export function createHttpApp(
       for (const [name, value] of Object.entries(signInDeniedPageHeaders)) {
         context.header(name, value);
       }
+      const chosen = await runHttpApplicationEffect(
+        context,
+        dependencies,
+        AppearanceService.use((appearance) => appearance.find()),
+      );
       return context.body(
-        signInDeniedPageHtml(outcome.denied, context.req.header("accept-language")),
+        withAppearance(
+          signInDeniedPageHtml(outcome.denied, context.req.header("accept-language")),
+          appliedAppearance(chosen, defaultAppearance),
+        ),
         403,
       );
     }
@@ -2799,6 +2820,7 @@ export function createHttpApp(
   registerProjectAccessRoutes(app, routeContext);
   registerCommentMentionRoutes(app, routeContext);
   registerArtifactStatisticsRoutes(app, routeContext);
+  registerAppearanceChangeRoutes(app, defaultAppearance, routeContext);
   registerGeneratorRoutes(app, routeContext);
   registerUploadedFileRoutes(app, routeContext);
   registerStoredDataRoutes(app, routeContext);

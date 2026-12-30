@@ -1,6 +1,6 @@
 version: 1
 product: Artifact Server
-updated: "2026-12-29"
+updated: "2026-12-30"
 evidence_root: "../.."
 
 source:
@@ -3548,6 +3548,62 @@ requirements:
     status: implementing
     proof_gap: ADM-023-B and ADM-023-F pass against a local server with SQLite and in Chromium. Other browsers, durable evidence, and team-deployment runs remain unrecorded.
     depends_on: [ADM-019, RTM-006, VIS-002]
+    evidence: []
+
+  - id: ADM-024
+    kind: behavior
+    behavior: An administrator chooses the theme and the brand color of all members of an installation or a workspace, and the default of the server applies without a choice.
+    owner: web-application
+    source: {file: single-application-administration-spec.md, anchor: appearance}
+    acceptance:
+      behavior: {id: ADM-024-B, description: "Read the default of the server without a login, change the color and then the theme, observe the choice for each person and after a restart, and remove the choice to observe the default again."}
+      failure: {id: ADM-024-F, description: "A member, an API key, and a person without a login cannot change the look; a name that is no theme, a text that is no color, and an unknown field change nothing; and a server does not start with a default that names no theme or no color."}
+    deployments: *all
+    status: implementing
+    proof_gap: ADM-024-B and ADM-024-F pass against a local server with SQLite, and the storage contract passes with SQLite. Durable evidence and team-deployment runs remain unrecorded.
+    depends_on: [ADM-018]
+    evidence: []
+
+  - id: ADM-025
+    kind: behavior
+    behavior: Each theme has readable text in light and dark, and a brand color changes only as much as readable text needs.
+    owner: web-application
+    source: {file: single-application-administration-spec.md, anchor: appearance}
+    acceptance:
+      behavior: {id: ADM-025-B, description: "Compare the colors of each theme in the styles with those of the pages of the server, and measure the contrast of its text on each background in both modes."}
+      failure: {id: ADM-025-F, description: "Apply 125 brand colors, and the colors of the grounds, to each theme and mode, and observe readable text on each background, on the main button, on a selected item, and on the number of a comment, while a color that is already readable does not change."}
+    deployments: *all
+    status: implementing
+    proof_gap: ADM-025-B and ADM-025-F calculate the contrast. Durable evidence and team-deployment runs remain unrecorded.
+    depends_on: [ADM-018, ADM-024]
+    evidence: []
+
+  - id: ADM-026
+    kind: security
+    behavior: An administrator replaces the mark of the product with a logo for light and one for dark, and no logo can run code or load another resource.
+    owner: web-application
+    source: {file: single-application-administration-spec.md, anchor: appearance}
+    acceptance:
+      behavior: {id: ADM-026-B, description: "Send an SVG logo for light and a PNG logo for dark, read both without a login with their types, replace one and observe a new address, and remove it."}
+      failure: {id: ADM-026-F, description: "The server refuses an SVG file with a script, an event, or an external reference, a file of another type, an empty file, a file of more than 256 KiB, and an unknown mode, keeps the last logo, and sends each logo with a policy that runs nothing."}
+    deployments: *all
+    status: implementing
+    proof_gap: ADM-026-B and ADM-026-F pass against a local server with SQLite. Durable evidence and team-deployment runs remain unrecorded.
+    depends_on: [ADM-024]
+    evidence: []
+
+  - id: ADM-027
+    kind: behavior
+    behavior: Settings shows a theme and a brand color first only to the administrator, saves them for all members, and the first screen of the next visit already has the saved look.
+    owner: web-application
+    source: {file: single-application-administration-spec.md, anchor: appearance}
+    acceptance:
+      behavior: {id: ADM-027-B, description: "Select a theme and a light brand color, observe them in this tab and not in another one, save them, observe the other tab and the dark mode, add a wide logo, and observe the look and the logo with the session of another member, who cannot open the screen."}
+      failure: {id: ADM-027-F, description: "A text that is no color and a refused image show the reason and change nothing; Discard returns the saved look; a person without a session has the look on the first screen; a load starts with the last look while the server does not answer; and the default returns."}
+    deployments: *all
+    status: implementing
+    proof_gap: Local Chromium browser tests prove the screen. Other browsers, durable evidence, and team-deployment runs remain unrecorded.
+    depends_on: [ADM-024, ADM-025, ADM-026]
     evidence: []
 
   - id: DSP-001

@@ -18,7 +18,7 @@
 [data-slot="popover-content"]:is(.as-presence-popover, .as-agent-options) {
   background: var(--as-surface-raised);
   border: 1px solid var(--as-border-strong);
-  border-radius: 0.75rem;
+  border-radius: calc(0.75rem * var(--as-round));
   box-shadow: 0 8px 32px rgb(0 0 0 / 20%);
   color: var(--as-text);
   max-height: min(28rem, var(--available-height));
@@ -64,20 +64,20 @@
 }
 
 .as-comments .as-send-to-agent__menu {
-  border-start-end-radius: 0.5rem;
-  border-end-end-radius: 0.5rem;
+  border-start-end-radius: calc(0.5rem * var(--as-round));
+  border-end-end-radius: calc(0.5rem * var(--as-round));
   flex-shrink: 0;
   min-width: 2rem;
   padding-inline: 0.375rem;
 }
 
 .as-comments .as-send-to-agent__primary {
-  border-end-start-radius: 0.5rem;
-  border-start-start-radius: 0.5rem;
+  border-end-start-radius: calc(0.5rem * var(--as-round));
+  border-start-start-radius: calc(0.5rem * var(--as-round));
 }
 
 .as-agent-options button {
-  border-radius: 0.5rem;
+  border-radius: calc(0.5rem * var(--as-round));
   cursor: pointer;
   min-height: 2.25rem;
 }
@@ -101,7 +101,7 @@
 }
 
 .as-agent-folder {
-  font-family: "IBM Plex Mono", monospace;
+  font-family: var(--as-font-mono);
   unicode-bidi: isolate;
 }
 
@@ -148,7 +148,7 @@
 .as-dispatch-feedback {
   align-items: center;
   background: var(--as-surface-raised);
-  border-radius: 0.625rem;
+  border-radius: calc(0.625rem * var(--as-round));
   color: var(--as-text);
   display: grid;
   flex: none;

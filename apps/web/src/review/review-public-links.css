@@ -74,7 +74,7 @@
 
 .as-public-links [data-slot="checkbox"] {
   border-color: var(--as-muted);
-  border-radius: 0.25rem;
+  border-radius: calc(0.25rem * var(--as-round));
   margin: auto;
 }
 
@@ -111,7 +111,7 @@
 .as-public-links__url,
 .as-public-links__id {
   display: block;
-  font: 0.75rem/1.65 "IBM Plex Mono", monospace;
+  font: 0.75rem/1.65 var(--as-font-mono);
 }
 
 .as-public-links__url {
