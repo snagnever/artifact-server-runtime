@@ -21,11 +21,6 @@ import {
   runPostgresMigrations,
   type PostgresMigrationStatus,
 } from "./postgres-migrations.js";
-import {
-  makeInstallationClient,
-  readRowSecurityActive,
-  readRowSecurityProblems,
-} from "./postgres-row-security.js";
 
 type PostgresRuntime = ManagedRuntime.ManagedRuntime<
   PgClient.PgClient | SqlClient,
@@ -77,28 +72,15 @@ export class PostgresSchemaIncompatibleError extends Schema.TaggedError<Postgres
   },
 ) {}
 
-/** The database role can read the rows of more than one workspace. */
-export class PostgresRowSecurityError extends Schema.TaggedError<PostgresRowSecurityError>()(
-  "PostgresRowSecurityError",
-  {message: Schema.String},
-) {}
-
 /** One owned Postgres pool and migration boundary shared by persistence adapters. */
 export class PostgresDatabase {
-  /** The client of one installation, when Postgres limits the role to it. */
-  readonly #installation: SqlClient | null;
-  /** The most connections that one installation uses at the same time. */
-  readonly #installationConnections: number;
+  /** The client that runs the programs, when it is not the one of the pool. */
+  readonly #client: SqlClient | null;
   readonly #runtime: PostgresRuntime;
 
-  private constructor(
-    runtime: PostgresRuntime,
-    installationConnections: number,
-    installation: SqlClient | null = null,
-  ) {
-    this.#installationConnections = installationConnections;
+  private constructor(runtime: PostgresRuntime, client: SqlClient | null = null) {
     this.#runtime = runtime;
-    this.#installation = installation;
+    this.#client = client;
   }
 
   /** Connect and apply or validate migrations before returning Postgres. */
@@ -133,10 +115,7 @@ export class PostgresDatabase {
     );
     try {
       await runtime.context();
-      return new PostgresDatabase(
-        runtime,
-        Math.max(1, Math.floor((config.maxConnections ?? 1) / 2)),
-      );
+      return new PostgresDatabase(runtime);
     } catch (cause) {
       await runtime.dispose();
       throw cause;
@@ -149,49 +128,22 @@ export class PostgresDatabase {
   }
 
   /**
-   * Get this database with the limits of one installation. Each transaction
-   * names the installation, and Postgres hides the other rows. A role that owns
-   * the tables has no limits, so its queries stay as they are. The pool is the
-   * same one, so close only the first database.
+   * Get this database with another client, which the caller makes from the
+   * client of the pool. The pool is the same one, so close only the first
+   * database.
    */
-  async forInstallation(installationId: string): Promise<PostgresDatabase> {
-    if (!await this.#runtime.runPromise(readRowSecurityActive)) return this;
-    return new PostgresDatabase(
-      this.#runtime,
-      this.#installationConnections,
-      await this.#runtime.runPromise(
-        makeInstallationClient(installationId, this.#installationConnections),
-      ),
-    );
-  }
-
-  /** Refuse a role that Postgres does not limit to one workspace. */
-  async requireRowSecurity(): Promise<void> {
-    const {unprotected, unusable} = await this.#runtime.runPromise(
-      readRowSecurityProblems,
-    );
-    if (unprotected.length > 0) {
-      throw new PostgresRowSecurityError({
-        message: "The database role of the service can read the rows of each workspace " +
-          `(${unprotected.length} tables, for example ${unprotected[0] ?? ""}). ` +
-          "Use a role that does not own the tables, is not a superuser, and has no BYPASSRLS.",
-      });
-    }
-    if (unusable.length > 0) {
-      throw new PostgresRowSecurityError({
-        message: `The database role of the service cannot use ${unusable.length} tables, ` +
-          `for example ${unusable[0] ?? ""}. Run "artifactserver workspace grant-role" ` +
-          "with the role that owns the tables.",
-      });
-    }
+  async withClient<E>(
+    make: Effect.Effect<SqlClient, E, SqlClient>,
+  ): Promise<PostgresDatabase> {
+    return new PostgresDatabase(this.#runtime, await this.#runtime.runPromise(make));
   }
 
   /** Run one Effect SQL program against the owned pool. */
   run<A, E>(program: Effect.Effect<A, E, SqlClient>): Promise<A> {
     return this.#runtime.runPromise(
-      this.#installation === null
+      this.#client === null
         ? program
-        : Effect.provideService(program, SqlClient, this.#installation),
+        : Effect.provideService(program, SqlClient, this.#client),
     );
   }
 

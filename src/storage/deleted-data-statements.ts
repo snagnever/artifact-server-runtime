@@ -299,7 +299,6 @@ export function artifactRemovalStatements(
       artifactId,
     ),
     ...artifactTables.map(removeFrom),
-    ...postgres ? [removeFrom("public_link_reports")] : [],
     // The cleanup of the uploads removes these staged files from the store.
     statement(
       `UPDATE staged_uploads AS upload

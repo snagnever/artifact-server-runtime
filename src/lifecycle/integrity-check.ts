@@ -193,9 +193,7 @@ export async function checkExternalStorageIntegrity(
     });
   }
   try {
-    const catalog = await database.health().then(async () => (
-      await database.forInstallation(configuration.installationId)
-    ).run(
+    const catalog = await database.health().then(() => database.run(
       readExternalCatalog(configuration.installationId),
     )).catch(() => {
       throw new IntegrityCheckError({
@@ -322,6 +320,15 @@ function hasTable(
 function readExternalCatalog(installationId: string) {
   return Effect.gen(function*() {
     const sql = yield* SqlClient;
+    return yield* sql.withTransaction(readCatalogRows(installationId));
+  });
+}
+
+function readCatalogRows(installationId: string) {
+  return Effect.gen(function*() {
+    const sql = yield* SqlClient;
+    // Postgres then refuses a query that would hide a row from this role.
+    yield* sql`SET LOCAL row_security = off`;
     const [{hasFiles, hasGenerators} = {hasFiles: false, hasGenerators: false}] =
       yield* sql<{readonly hasFiles: boolean; readonly hasGenerators: boolean}>`
         SELECT to_regclass('artifact_files') IS NOT NULL AS "hasFiles",

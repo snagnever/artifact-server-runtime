@@ -262,14 +262,13 @@ async function openPurgeResources(options: PurgeOptions): Promise<PurgeResources
   const configuration = await runCliEffect(
     parseExternalMigrationConfiguration(process.env),
   );
-  const pool = await PostgresDatabase.open({
+  const database = await PostgresDatabase.open({
     applicationName: `artifact-server-git-history-purge:${configuration.installationId}`,
     authentication: configuration.databaseAuthentication,
     maxConnections: 2,
     url: configuration.databaseUrl,
   }, "validate");
   try {
-    const database = await pool.forInstallation(configuration.installationId);
     const store = await PostgresArtifactRepository.open(
       database,
       configuration.installationId,
@@ -279,13 +278,13 @@ async function openPurgeResources(options: PurgeOptions): Promise<PurgeResources
       configuration.installationId,
     );
     return {
-      close: () => pool.close(),
+      close: () => database.close(),
       identity,
       installationId: configuration.installationId,
       store,
     };
   } catch (cause) {
-    await pool.close();
+    await database.close();
     throw cause;
   }
 }

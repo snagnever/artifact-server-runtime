@@ -15,6 +15,7 @@ export default defineConfig({
       "tests/integration/external-storage-runtime.test.ts",
       "tests/integration/external-storage-telemetry.test.ts",
       "tests/integration/postgres-rds-iam-authentication.test.ts",
+      "tests/integration/postgres-service-tables.test.ts",
     ],
     pool: "forks",
     testTimeout: 60_000,

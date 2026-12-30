@@ -65,7 +65,6 @@ import {
   attachPostgresDocumentStorage,
   createPostgresDocumentStorage,
 } from "../support/postgres-document-storage.js";
-import {serverDatabaseUrl} from "../support/postgres-service-role.js";
 
 const repositoryRoot = path.resolve(import.meta.dirname, "../..");
 const externalStorageCli = path.join(repositoryRoot, "dist/cli/main.js");
@@ -374,13 +373,13 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
         const sql = yield* SqlClient;
         yield* sql.withTransaction(Effect.gen(function*() {
           // Migrations 14 (artifact owners), 15 (artifact runtime), 16
-          // (artifact documents), 20 (document batches), 21 (library), 22 (document write counts), 23 (uploaded files), 24 (collection revisions), 25 (page publications), 26 (artifact templates), 27 (page presence), 28 (comment watches), 29 (content of dispatches), 30 (page questions), 31 (Interact as the default, which changes only rows), 32 (page reports), 33 (page descriptions), 34 (design systems), 35 (generators), 36 (statistics), 37 (page icons), 38 (chosen icons), 39 (owner role), 40 (access of projects), 41 (workspaces), 42 (accounts), 43 (links of account sessions), and 44 (comment mentions) follow review mode, so roll them back first.
+          // (artifact documents), 20 (document batches), 21 (library), 22 (document write counts), 23 (uploaded files), 24 (collection revisions), 25 (page publications), 26 (artifact templates), 27 (page presence), 28 (comment watches), 29 (content of dispatches), 30 (page questions), 31 (Interact as the default, which changes only rows), 32 (page reports), 33 (page descriptions), 34 (design systems), 35 (generators), 36 (statistics), 37 (page icons), 38 (chosen icons), 39 (owner role), 40 (access of projects), 43 (links of login sessions), 44 (comment mentions), 47 (blocks of public links), and 48 (deletion of data) follow review mode, so roll them back first.
           yield* sql.unsafe("ALTER TABLE registered_agents DROP COLUMN principal_kind");
           yield* sql.unsafe("ALTER TABLE agent_dispatches DROP COLUMN kind, DROP COLUMN content_json");
           yield* sql.unsafe("ALTER TABLE application_sessions DROP COLUMN account_session_digest");
           yield* sql.unsafe("DROP FUNCTION follow_blob_references CASCADE");
-          yield* sql.unsafe("DROP TABLE blob_removals, public_link_reports, public_link_blocks, workspace_invitations, workspace_entry_codes, account_sessions, account_login_attempts, account_logins, workspaces, accounts");
-          yield* sql.unsafe("DROP INDEX artifacts_deleted, versions_content_token, content_sessions_token_digest, installation_members_email");
+          yield* sql.unsafe("DROP TABLE blob_removals, public_link_blocks");
+          yield* sql.unsafe("DROP INDEX artifacts_deleted");
           yield* sql.unsafe("DROP TABLE comment_mentions");
           yield* sql.unsafe("DROP TABLE project_people, project_access_actions");
           yield* sql.unsafe("ALTER TABLE projects DROP COLUMN creator_principal_id, DROP COLUMN access");
@@ -783,8 +782,8 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
           "DROP TABLE git_history_project_settings",
           "ALTER TABLE application_sessions DROP COLUMN account_session_digest",
           "DROP FUNCTION follow_blob_references CASCADE",
-          "DROP TABLE blob_removals, public_link_reports, public_link_blocks, workspace_invitations, workspace_entry_codes, account_sessions, account_login_attempts, account_logins, workspaces, accounts",
-          "DROP INDEX artifacts_deleted, versions_content_token, content_sessions_token_digest, installation_members_email",
+          "DROP TABLE blob_removals, public_link_blocks",
+          "DROP INDEX artifacts_deleted",
           "DROP TABLE project_people, project_access_actions",
           "DROP TABLE projects",
           `ALTER TABLE artifacts ADD CONSTRAINT artifacts_current_version_fk
@@ -1510,8 +1509,8 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
         yield* sql.withTransaction(Effect.gen(function*() {
           yield* sql.unsafe("ALTER TABLE application_sessions DROP COLUMN account_session_digest");
           yield* sql.unsafe("DROP FUNCTION follow_blob_references CASCADE");
-          yield* sql.unsafe("DROP TABLE blob_removals, public_link_reports, public_link_blocks, workspace_invitations, workspace_entry_codes, account_sessions, account_login_attempts, account_logins, workspaces, accounts");
-          yield* sql.unsafe("DROP INDEX artifacts_deleted, versions_content_token, content_sessions_token_digest, installation_members_email");
+          yield* sql.unsafe("DROP TABLE blob_removals, public_link_blocks");
+          yield* sql.unsafe("DROP INDEX artifacts_deleted");
           yield* sql.unsafe("DROP TABLE comment_mentions");
           yield* sql.unsafe("DROP TABLE project_people, project_access_actions");
           yield* sql.unsafe("ALTER TABLE projects DROP COLUMN creator_principal_id, DROP COLUMN access");
@@ -1519,7 +1518,7 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
           yield* sql.unsafe(`ALTER TABLE installation_members
             DROP CONSTRAINT installation_members_role_check,
             ADD CONSTRAINT installation_members_role_check CHECK (role IN ('administrator', 'member'))`);
-          yield* sql.unsafe("DELETE FROM artifact_server_postgres_migrations WHERE name IN ('owner_role', 'project_access', 'workspaces', 'accounts', 'account_session_links', 'comment_mentions', 'row_security', 'workspace_invitations', 'public_link_control', 'data_deletion')");
+          yield* sql.unsafe("DELETE FROM artifact_server_postgres_migrations WHERE name IN ('owner_role', 'project_access', 'workspaces', 'accounts', 'account_session_links', 'comment_mentions', 'row_security', 'workspace_invitations', 'public_link_control', 'data_deletion', 'service_tables_removed')");
         }));
       }));
       const applied = await runExternalCli(["migrate", "apply"], {
@@ -2227,7 +2226,7 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
     await server.stop();
 
     const configuration = {
-      databaseUrl: Redacted.make(await serverDatabaseUrl(environment.databaseUrl)),
+      databaseUrl: Redacted.make(environment.databaseUrl),
       installationId: identity.installationId,
       objectStorage: createS3ObjectStorageProviderFactory({
         accessKeyId: environment.accessKey,
@@ -3577,8 +3576,7 @@ async function startExternalStorageProcess(
     readonly databaseUrl?: string;
   },
 ): Promise<ExternalStorageProcess> {
-  const databaseUrl = identity.databaseUrl ??
-    await serverDatabaseUrl(environment.databaseUrl);
+  const databaseUrl = identity.databaseUrl ?? environment.databaseUrl;
   const child = spawn(
     process.execPath,
     [externalStorageCli, "start-external-storage", "--host", "127.0.0.1", "--port", "0"],
@@ -3646,7 +3644,7 @@ async function startInProcessExternalStorageServer(
     bootstrapAdministratorEmail: oidcAdministratorEmail,
     browserAccess: privateTeamBrowserAccess(browserLoginKinds.oidc),
     contentDomain: "content.example.net",
-    databaseUrl: Redacted.make(await serverDatabaseUrl(environment.databaseUrl)),
+    databaseUrl: Redacted.make(environment.databaseUrl),
     hostname: "127.0.0.1",
     installationId: identity.installationId,
     interactiveIdentityProvider: createOidcIdentityProvider({

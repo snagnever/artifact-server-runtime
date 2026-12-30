@@ -26,12 +26,7 @@ import {
   projectAccessStatement,
 } from "./project-access-schema.js";
 import {postgresPageReportTableStatement} from "./page-report-schema.js";
-import {
-  installationPolicy,
-  deletionFunctionStatements,
-  invitationFunctionStatements,
-  serviceFunctionStatements,
-} from "./postgres-row-security.js";
+import {removeEmptyServiceTables} from "./postgres-service-tables.js";
 import {postgresPageQuestionTableStatements} from
   "./postgres-page-question-repository.js";
 import {normalizeArtifactSearchText} from "../application/artifact-tags.js";
@@ -1259,186 +1254,27 @@ const addProjectAccess = Effect.gen(function*() {
 });
 
 /**
- * The list of workspaces of the workspace service. A standalone installation
- * keeps this table empty. The indexes find the installation of a content host.
+ * A migration that only the hosted service needed. Its tables are not in this
+ * repository now, and migration 49 removes them from an older database. The
+ * number and the name stay, because each database records them.
  */
-const addWorkspaces = Effect.gen(function*() {
+const movedToService = Effect.void;
+
+/** Record the session of the login host that gave a session, if there is one. */
+const addLoginSessionLinks = Effect.gen(function*() {
   const sql = yield* SqlClient;
-  for (const statement of [
-    `CREATE TABLE workspaces (
-      installation_id TEXT PRIMARY KEY REFERENCES artifact_installations(id),
-      name TEXT NOT NULL UNIQUE,
-      owner_email TEXT NOT NULL,
-      status TEXT NOT NULL CHECK (status IN ('active', 'removed')),
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    )`,
-    "CREATE INDEX versions_content_token ON versions (content_token)",
-    "CREATE INDEX content_sessions_token_digest ON content_sessions (token_digest)",
-  ]) {
-    yield* sql.unsafe(statement);
-  }
+  yield* sql.unsafe("ALTER TABLE application_sessions ADD COLUMN account_session_digest TEXT");
 });
 
-const addAccounts = Effect.gen(function*() {
-  const sql = yield* SqlClient;
-  for (const statement of [
-    `CREATE TABLE accounts (
-      id TEXT PRIMARY KEY,
-      email TEXT NOT NULL UNIQUE,
-      display_name TEXT NOT NULL,
-      created_at TEXT NOT NULL
-    )`,
-    `CREATE TABLE account_logins (
-      provider TEXT NOT NULL,
-      subject TEXT NOT NULL,
-      account_id TEXT NOT NULL REFERENCES accounts(id),
-      bound_at TEXT NOT NULL,
-      PRIMARY KEY (provider, subject),
-      UNIQUE (account_id, provider)
-    )`,
-    `CREATE TABLE account_login_attempts (
-      state_digest TEXT PRIMARY KEY,
-      provider TEXT NOT NULL,
-      code_verifier TEXT NOT NULL,
-      nonce TEXT,
-      return_to TEXT NOT NULL,
-      created_at TEXT NOT NULL,
-      expires_at TEXT NOT NULL
-    )`,
-    `CREATE TABLE account_sessions (
-      token_digest TEXT PRIMARY KEY,
-      account_id TEXT NOT NULL REFERENCES accounts(id),
-      created_at TEXT NOT NULL,
-      expires_at TEXT NOT NULL
-    )`,
-    `CREATE TABLE workspace_entry_codes (
-      code_digest TEXT PRIMARY KEY,
-      account_id TEXT NOT NULL REFERENCES accounts(id),
-      installation_id TEXT NOT NULL REFERENCES workspaces(installation_id),
-      code_challenge TEXT NOT NULL,
-      expires_at TEXT NOT NULL
-    )`,
-    "CREATE INDEX account_login_attempts_expiry ON account_login_attempts (expires_at)",
-    "CREATE INDEX account_sessions_expiry ON account_sessions (expires_at)",
-    "CREATE INDEX workspace_entry_codes_expiry ON workspace_entry_codes (expires_at)",
-    "ALTER TABLE workspaces ADD COLUMN title TEXT",
-    "UPDATE workspaces SET title = name",
-    "ALTER TABLE workspaces ALTER COLUMN title SET NOT NULL",
-    "ALTER TABLE workspaces ADD COLUMN creator_account_id TEXT REFERENCES accounts(id)",
-    "CREATE INDEX workspaces_owner_email ON workspaces (owner_email)",
-    "CREATE INDEX workspaces_creator ON workspaces (creator_account_id)",
-    // The unique index starts with the installation, so it cannot find a person.
-    "CREATE INDEX installation_members_email ON installation_members (email)",
-  ]) {
-    yield* sql.unsafe(statement);
-  }
-});
-
-/** Let the end of an account session end the sessions that it gave. */
-const addAccountSessionLinks = Effect.gen(function*() {
-  const sql = yield* SqlClient;
-  for (const statement of [
-    `ALTER TABLE application_sessions ADD COLUMN account_session_digest TEXT
-      REFERENCES account_sessions(token_digest) ON DELETE CASCADE`,
-    `CREATE INDEX application_sessions_account ON application_sessions (account_session_digest)
-      WHERE account_session_digest IS NOT NULL`,
-    // A code lives for one minute, so the old ones have no value.
-    "DROP TABLE workspace_entry_codes",
-    `CREATE TABLE workspace_entry_codes (
-      code_digest TEXT PRIMARY KEY,
-      account_session_digest TEXT NOT NULL
-        REFERENCES account_sessions(token_digest) ON DELETE CASCADE,
-      installation_id TEXT NOT NULL REFERENCES workspaces(installation_id),
-      code_challenge TEXT NOT NULL,
-      expires_at TEXT NOT NULL
-    )`,
-    "CREATE INDEX workspace_entry_codes_expiry ON workspace_entry_codes (expires_at)",
-    "CREATE INDEX workspace_entry_codes_session ON workspace_entry_codes (account_session_digest)",
-  ]) {
-    yield* sql.unsafe(statement);
-  }
-});
-
-/** Limit each table with an installation ID to the installation of a transaction. */
-const addRowSecurity = Effect.gen(function*() {
-  const sql = yield* SqlClient;
-  const tables = yield* sql<{readonly name: string}>`
-    SELECT relation.relname AS name
-    FROM pg_class AS relation
-    JOIN pg_attribute AS attribute ON attribute.attrelid = relation.oid
-    WHERE relation.relnamespace = 'public'::regnamespace
-      AND relation.relkind = 'r' AND attribute.attname = 'installation_id'
-      AND NOT attribute.attisdropped
-    ORDER BY relation.relname
-  `.withoutTransform;
-  for (const statement of [
-    ...tables.flatMap(({name}) => installationPolicy(name)),
-    ...installationPolicy("artifact_installations", "id"),
-    ...serviceFunctionStatements,
-  ]) {
-    yield* sql.unsafe(statement);
-  }
-});
-
-/** The addresses that an admin of a workspace invited. */
-const addWorkspaceInvitations = Effect.gen(function*() {
-  const sql = yield* SqlClient;
-  for (const statement of [
-    `CREATE TABLE workspace_invitations (
-      installation_id TEXT NOT NULL REFERENCES workspaces(installation_id),
-      id TEXT NOT NULL,
-      email TEXT NOT NULL,
-      role TEXT NOT NULL CHECK (role IN ('administrator', 'member')),
-      secret_digest TEXT NOT NULL UNIQUE,
-      invited_by TEXT NOT NULL,
-      created_at TEXT NOT NULL,
-      expires_at TEXT NOT NULL,
-      PRIMARY KEY (installation_id, id),
-      UNIQUE (installation_id, email),
-      FOREIGN KEY (installation_id, invited_by)
-        REFERENCES installation_members(installation_id, id)
-    )`,
-    ...installationPolicy("workspace_invitations"),
-    ...invitationFunctionStatements,
-  ]) {
-    yield* sql.unsafe(statement);
-  }
-});
-
-/**
- * Add the blocks of public links, and the reports of the visitors of the
- * workspace service. A report stays as a record after an admin dismisses it.
- */
+/** Add the blocks of public links. */
 const addPublicLinkControl = Effect.gen(function*() {
   const sql = yield* SqlClient;
-  for (const statement of [
-    ...postgresPublicLinkBlockTableStatements,
-    ...installationPolicy("public_link_blocks"),
-    `CREATE TABLE public_link_reports (
-      installation_id TEXT NOT NULL,
-      id TEXT NOT NULL,
-      artifact_id TEXT NOT NULL,
-      reason TEXT NOT NULL
-        CHECK (reason IN ('deception', 'personal_data', 'copyright', 'other')),
-      details TEXT NOT NULL,
-      reporter_email TEXT,
-      created_at TEXT NOT NULL,
-      dismissed_by_principal_id TEXT,
-      dismissed_at TEXT,
-      PRIMARY KEY (installation_id, id),
-      FOREIGN KEY (installation_id, artifact_id)
-        REFERENCES artifacts(installation_id, id)
-    )`,
-    `CREATE INDEX public_link_reports_artifact
-      ON public_link_reports (installation_id, artifact_id, created_at)`,
-    ...installationPolicy("public_link_reports"),
-  ]) {
+  for (const statement of postgresPublicLinkBlockTableStatements) {
     yield* sql.unsafe(statement);
   }
 });
 
-/** Let the server remove deleted artifacts, stored files, people, and workspaces. */
+/** Let the server remove deleted artifacts, stored files, and people. */
 const addDataDeletion = Effect.gen(function*() {
   const sql = yield* SqlClient;
   for (const statement of [
@@ -1446,14 +1282,6 @@ const addDataDeletion = Effect.gen(function*() {
     postgresRemovalStartStatement,
     `CREATE INDEX artifacts_deleted ON artifacts (installation_id, deleted_at)
       WHERE deleted_at IS NOT NULL`,
-    ...deletionFunctionStatements,
-    `ALTER TABLE workspaces DROP CONSTRAINT workspaces_status_check,
-      ADD CONSTRAINT workspaces_status_check
-        CHECK (status IN ('active', 'deleting', 'removed'))`,
-    // A workspace that the operator removed before this update waits from now.
-    `UPDATE workspaces SET updated_at =
-        to_char(now() AT TIME ZONE 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
-      WHERE status = 'removed'`,
   ]) {
     yield* sql.unsafe(statement);
   }
@@ -1500,18 +1328,19 @@ const migrationLoader = Migrator.fromRecord({
   "0038_chosen_icons": addChosenIcons,
   "0039_owner_role": addOwnerRole,
   "0040_project_access": addProjectAccess,
-  "0041_workspaces": addWorkspaces,
-  "0042_accounts": addAccounts,
-  "0043_account_session_links": addAccountSessionLinks,
+  "0041_workspaces": movedToService,
+  "0042_accounts": movedToService,
+  "0043_account_session_links": addLoginSessionLinks,
   "0044_comment_mentions": addCommentMentions,
-  "0045_row_security": addRowSecurity,
-  "0046_workspace_invitations": addWorkspaceInvitations,
+  "0045_row_security": movedToService,
+  "0046_workspace_invitations": movedToService,
   "0047_public_link_control": addPublicLinkControl,
   "0048_data_deletion": addDataDeletion,
+  "0049_service_tables_removed": removeEmptyServiceTables,
 });
 
 /** Schema revision required by this Artifact Server build. */
-export const requiredPostgresSchemaVersion = 48;
+export const requiredPostgresSchemaVersion = 49;
 
 /** Migration compatibility observed without changing Postgres. */
 export interface PostgresMigrationStatus {
@@ -1710,6 +1539,9 @@ export const readPostgresMigrationStatus = Effect.gen(function*() {
   }, {
     migration_id: 48,
     name: "data_deletion",
+  }, {
+    migration_id: 49,
+    name: "service_tables_removed",
   }] as const;
   const observedRequiredHistory = rows.filter(
     (row) => row.migration_id <= requiredPostgresSchemaVersion,
