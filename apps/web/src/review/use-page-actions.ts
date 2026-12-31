@@ -3,7 +3,7 @@ import {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import type {ArtifactRuntime} from "@/api/client";
 import {type OpenConfirmation, PageConfirmations} from "@/page-runtime/confirmations";
 import {PageRequestRefused} from "@/page-runtime/connection";
-import type {CommentTarget, PagePanel, PageResult} from "@/page-runtime/protocol";
+import type {CommentTarget, OpenPanel, PageResult} from "@/page-runtime/protocol";
 
 import {PageMotion} from "./page-motion.ts";
 
@@ -17,7 +17,7 @@ export interface PageActions {
   readonly motion: PageMotion;
   /** Whether a page receives the movement of the device. */
   readonly motionActive: boolean;
-  readonly openPanel: (panel: PagePanel) => void;
+  readonly openPanel: (panel: OpenPanel) => void;
   readonly publications: PagePublications;
 }
 
@@ -70,7 +70,7 @@ export interface HiddenPanelButtons {
  */
 export function usePageActions(
   artifactId: string | null,
-  openPanel: (panel: PagePanel) => void,
+  openPanel: (panel: OpenPanel) => void,
   commentActions: CommentActions,
   publicationActions: PublicationActions,
 ): PageActions {
@@ -96,7 +96,7 @@ export function usePageActions(
     current.current ??= new PageConfirmations(setConfirmation);
     return current.current;
   }, []);
-  const openForPage = useCallback((panel: PagePanel): void => {
+  const openForPage = useCallback((panel: OpenPanel): void => {
     // A panel could cover the question that the person must read.
     if (confirmations().isOpen) throw new PageRequestRefused("conflict");
     open.current(panel);

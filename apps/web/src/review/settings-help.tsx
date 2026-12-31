@@ -1,6 +1,7 @@
 import {PageHeader} from "@/components/product";
 import {type PlainMessage, t} from "@/language/language";
 
+import {startAddress} from "./review-routes.ts";
 import {ShortcutList, SingleKeyChoice, useSingleKeyPreference} from "./review-shortcuts.tsx";
 
 const repository = "https://github.com/snagnever/artifactlib";
@@ -28,6 +29,10 @@ export function HelpScreen() {
       <section aria-labelledby="help-links">
         <h2 id="help-links">{t("Learn more")}</h2>
         <ul className="as-help__links">
+          <li>
+            <a href={startAddress}>{t("First steps")}</a>
+            <span>{t("Connect your AI, or open the example")}</span>
+          </li>
           {links.map(({description, href, name}) => (
             <li key={href}>
               <a href={href} rel="noreferrer" target="_blank">{t(name)}</a>

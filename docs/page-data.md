@@ -403,7 +403,7 @@ const data = JSON.parse(await content.text());
 
 ### The panels of Review
 
-With `"interface": {"hide": []}`, `interface.open(panel)` opens the panel `share`, `comments`, or `people` of Review. `people` shows who can open the artifact.
+With `"interface": {"hide": []}`, `interface.open(panel)` opens the panel `share`, `comments`, or `people` of Review. `people` shows who can open the artifact. `connect` opens the steps that connect an AI, and `compare` opens the comparison with Claude Artifacts.
 
 `hide` names the panels whose Review buttons are hidden, for example `{"hide": ["share", "comments"]}`. Draw your own buttons for them. The person can select **Show the buttons** to get them back. Review hides no button while it shows a file that is not an HTML page.
 

@@ -6,9 +6,17 @@ import {t} from "@/language/language";
 import {Text} from "@/language/text";
 
 import {AdvancedSection} from "./advanced-section.tsx";
-import {type CommandApp, type ConnectionCommands, connectionCommands, connectionPrompt} from "./connection-commands.ts";
-import {ConnectionStatus, useAiConnections} from "./connection-status.tsx";
+import {
+  type CommandApp,
+  type ConnectionCommands,
+  connectionCommands,
+  connectionPrompt,
+  onThisComputer,
+  serverNameInRequests,
+} from "./connection-commands.ts";
+import {type ConnectionState, ConnectionStatus, useAiConnections} from "./connection-status.tsx";
 import {CopyField} from "./copy-field.tsx";
+import "./settings-connect.css";
 
 /** The commands and labels of these steps come from `docs/mcp-clients.md`. */
 type Step = {
@@ -214,33 +222,42 @@ const aiApps = (local: boolean): readonly AiApp[] => [
   },
 ];
 
-/**
- * `artifactserver start` serves only the computer of the person, and it uses HTTP.
- * A service with HTTPS on `*.localhost` is a test of a remote server.
- */
-function onThisComputer({hostname, protocol}: Location): boolean {
-  if (protocol !== "http:") return false;
-  return hostname === "localhost" || hostname.endsWith(".localhost")
-    || hostname === "[::1]" || hostname.startsWith("127.");
+/** The AI apps that can use this server from the computer of the person. */
+export function connectableApps(): readonly AiApp[] {
+  const local = onThisComputer(window.location);
+  return aiApps(local).filter((app) => !local || app.local !== undefined);
 }
 
-/** Show the steps for one AI app, and keep the other commands in Advanced. */
+/** Show the steps for one AI app in Settings. */
 export function ConnectScreen({administrator}: {readonly administrator: boolean}) {
-  const [selectedId, setSelectedId] = useState("claude-desktop");
   const connections = useAiConnections();
+  return (
+    <>
+      <PageHeader
+        description={t("Your AI can then publish pages here, change them, and read your comments.")}
+        title={t("Connect your AI")}
+      />
+      <ConnectSteps administrator={administrator} connections={connections} />
+    </>
+  );
+}
+
+/** The steps for one AI app, with the other commands in Advanced. */
+export function ConnectSteps({administrator, connections, firstApp = "claude-desktop"}: {
+  readonly administrator: boolean;
+  readonly connections: ConnectionState;
+  /** The app that the person already chose. */
+  readonly firstApp?: string | undefined;
+}) {
+  const [selectedId, setSelectedId] = useState(firstApp);
   const local = onThisComputer(window.location);
   const commands = connectionCommands(window.location.origin);
-  const apps = aiApps(local).filter((app) => !local || app.local !== undefined);
+  const apps = connectableApps();
   const selected = apps.find(({id}) => id === selectedId);
   const steps = (local ? selected?.local : selected?.remote(commands)) ?? [];
 
   return (
     <div className="as-connect">
-      <PageHeader
-        description={t("Your AI can then publish pages here, change them, and read your comments.")}
-        title={t("Connect your AI")}
-      />
-
       <ConnectionStatus state={connections} />
 
       <fieldset className="as-connect__apps">
@@ -274,7 +291,7 @@ export function ConnectScreen({administrator}: {readonly administrator: boolean}
           <CopyField
             format="code"
             label={t("test message")}
-            value={t("List my artifacts in {name}.", {name: local ? "Artifact Server" : commands.name})}
+            value={t("List my artifacts in {name}.", {name: serverNameInRequests()})}
           />
         </li>
       </ol>

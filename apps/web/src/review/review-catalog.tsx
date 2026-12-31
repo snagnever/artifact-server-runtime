@@ -24,11 +24,13 @@ import type {LibrarySelection} from "./use-library-selection.ts";
 import type {OtherProjects} from "./use-other-projects.ts";
 
 export function CatalogBrowser({
-  actions, catalog, details, folderAction = null, layout, onEnterProject, onOpenFolder, onPoint, onSelect, onReveal,
+  actions, call = null, catalog, details, folderAction = null, layout, onEnterProject, onOpenFolder, onPoint, onSelect, onReveal,
   others, selectedArtifactId, selection = null,
 }: {
   /** The controls at the end of the last row, or after the search of the library. */
   readonly actions: ReactNode;
+  /** What a person can do first, over the list. */
+  readonly call?: ReactNode;
   readonly catalog: ArtifactCatalog;
   readonly details: ArtifactDetails | null;
   /** The control beside the title of the folders. */
@@ -174,6 +176,7 @@ export function CatalogBrowser({
           onScroll={(event) => { scrollTop.current = event.currentTarget.scrollTop; }}
           ref={list}
         >
+          {call}
           {firstLoad ? <InlineState description={t("Reading this project.")} title={t("Loading artifacts")} /> : null}
           {openOutside && !firstLoad ? (
             <>

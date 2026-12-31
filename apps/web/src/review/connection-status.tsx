@@ -30,8 +30,8 @@ function newest(
     before.every((old) => old.app !== app || old.lastConnectedAt < lastConnectedAt)) ?? null;
 }
 
-/** Read the AI apps of the person, and see an app that connects while the screen is open. */
-export function useAiConnections(): ConnectionState {
+/** Read the AI apps of the person. While `waiting`, see an app that connects. */
+export function useAiConnections(waiting = true): ConnectionState {
   const [state, setState] = useState(nothingRead);
   const reading = useRef(false);
 
@@ -54,7 +54,7 @@ export function useAiConnections(): ConnectionState {
     }
   }, []);
   useEffect(() => { void read(); }, [read]);
-  useCommentPoll(read, true, pollIntervalMilliseconds);
+  useCommentPoll(read, waiting, pollIntervalMilliseconds);
   return state;
 }
 

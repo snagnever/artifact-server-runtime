@@ -6,6 +6,7 @@ import {RestrictedAccessClient} from "../support/restricted-access.js";
 import {
   type BrowserFixture,
   chooseInMore,
+  enterLibrary,
   libraryOf,
   localLogin,
   openInFrame,
@@ -62,6 +63,7 @@ test.describe("The one link of an artifact", () => {
     expect(refused).not.toContain("draft");
     expect(await message("art_00000000-0000-4000-8000-000000000000")).toBe(refused);
     await page.getByRole("link", {name: "View artifacts"}).click();
+    await enterLibrary(page);
     await expect(page.getByRole("searchbox", {name: "Search artifacts"})).toBeVisible();
   });
 

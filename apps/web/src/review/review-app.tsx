@@ -2,6 +2,8 @@ import {
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
   type RefObject,
+  lazy,
+  Suspense,
   useCallback,
   useContext,
   useEffect,
@@ -12,6 +14,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import {
+  CompassIcon,
   DatabaseIcon,
   ExternalLinkIcon,
   EyeOffIcon,
@@ -62,6 +65,7 @@ import {AppMark, AppName} from "./app-mark.tsx";
 import {FocusBarMark, FocusControlsDock, FocusMenuMark} from "./focus-bar-mark.tsx";
 import {
   isDirectAdministrator,
+  isDirectHuman,
   mayChangeRestriction,
   mayCreateProject,
   restrictsToSelf,
@@ -86,14 +90,19 @@ import {forgetSignOut, SignInGate} from "./sign-in-gate.tsx";
 import {PageTypedFields} from "./page-typed-fields.ts";
 import {
   isSettingsPath,
+  isStartPath,
   projectAddress,
   readApplicationArtifactId,
   readReviewLocation,
   rememberReview,
   reviewDestination,
   reviewHref,
+  startAddress,
 } from "./review-routes.ts";
 import type {ReviewSettings as SettingsScreen} from "./review-settings.tsx";
+import {ConnectCall} from "./connect-call.tsx";
+import {isFirstVisit} from "./first-visit.ts";
+import type {StartScreen as FirstSteps} from "./start-screen.tsx";
 import {ReviewSidePanel} from "./review-side-panel.tsx";
 import {FilesInspector, reviewDownload, ReviewDownloadControl} from "./review-files.tsx";
 import {DetailsInspector} from "./review-details.tsx";
@@ -106,7 +115,7 @@ import {ReviewMoreItem, ReviewMoreMenu} from "./review-more-menu.tsx";
 import {ReviewNotice} from "./review-notice.tsx";
 import {ReviewShareControl, type ShareRequest} from "./review-share.tsx";
 import type {PageSelection} from "./review-document-frame.tsx";
-import type {PagePanel} from "@/page-runtime/protocol";
+import type {OpenPanel} from "@/page-runtime/protocol";
 import type {PageBox} from "@/review-frame/protocol";
 import {PageCommentCard} from "./page-comment-card.tsx";
 import {PageCommentList} from "./page-comment-list.tsx";
@@ -131,6 +140,8 @@ import {ThemeChoiceField} from "./review-theme-choice.tsx";
 import {useReviewTheme} from "./review-theme.ts";
 import {VersionNotice} from "./version-notice.tsx";
 import {useWebmcp, type WebmcpBindings} from "./webmcp.tsx";
+
+const PageStartDialog = lazy(async () => ({default: (await import("./start-dialogs.tsx")).PageStartDialog}));
 
 type InspectorTab = "comments" | "data" | "details";
 /** What the card of the comments shows. A new comment on a selection comes before it. */
@@ -172,6 +183,7 @@ export function ReviewApp() {
   useLanguage();
   const inSettings = isSettingsPath(window.location.pathname);
   const [ReviewSettings, setReviewSettings] = useState<typeof SettingsScreen | null>(null);
+  const [StartScreen, setStartScreen] = useState<typeof FirstSteps | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   useEffect(() => {
     setDraftPrincipal(session?.principal.id ?? null);
@@ -221,7 +233,9 @@ export function ReviewApp() {
         api.projects(),
         inSettings ? import("./review-settings.tsx").catch(() => null) : null,
       ]);
+      const start = await loadStart(loadedSession, loadedProjects);
       setReviewSettings(() => screens?.ReviewSettings ?? null);
+      setStartScreen(() => start);
       setSession(loadedSession);
       setProjects(loadedProjects);
       setSessionState("ready");
@@ -325,6 +339,8 @@ export function ReviewApp() {
     );
   }
 
+  if (StartScreen !== null) return <StartScreen projects={projects} session={session} />;
+
   const {artifactId: linkedArtifactId, mode, path, projectId: requested} = readReviewLocation();
   if (linkedArtifactId !== null && requested === null) {
     return <ArtifactLinkGate artifactId={linkedArtifactId} mode={mode} path={path} />;
@@ -347,6 +363,26 @@ export function ReviewApp() {
       session={session}
     />
   );
+}
+
+/**
+ * The first steps, at their own address or in place of an empty library at the
+ * first visit. If the screen cannot load, the library opens.
+ */
+async function loadStart(
+  session: Session,
+  projects: readonly Project[],
+): Promise<typeof FirstSteps | null> {
+  const {pathname, search} = window.location;
+  const first = pathname === "/review" && search === "" && await isFirstVisit(session.principal, projects);
+  if (!first && !isStartPath(pathname)) return null;
+  try {
+    const {StartScreen} = await import("./start-screen.tsx");
+    if (first) window.history.replaceState(null, "", startAddress);
+    return StartScreen;
+  } catch {
+    return null;
+  }
 }
 
 /** Continue an artifact link after the person got a session. */
@@ -503,6 +539,7 @@ function ArtifactReview({
   const [focusOptionsOpen, setFocusOptionsOpen] = useState(false);
   const [headerOptionsOpen, setHeaderOptionsOpen] = useState(false);
   const [artifactDialog, setArtifactDialog] = useState<ArtifactDialog | null>(null);
+  const [startDialog, setStartDialog] = useState<"compare" | "connect" | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const clearNotice = useCallback(() => setNotice(null), []);
   const [focusControlsInstant, setFocusControlsInstant] = useState(false);
@@ -1265,8 +1302,9 @@ function ArtifactReview({
       throw caught;
     }
   };
-  const openPagePanel = (panel: PagePanel): void => {
-    if (panel !== "comments") {
+  const openPagePanel = (panel: OpenPanel): void => {
+    if (panel === "connect" || panel === "compare") setStartDialog(panel);
+    else if (panel !== "comments") {
       if (focusMode) showFocusControls();
       setShareRequest(panel === "people" ? "access" : "overview");
     } else if (focusMode) openFocusComments();
@@ -1886,6 +1924,11 @@ function ArtifactReview({
   const headerActions = (
     <div className="as-header-actions">
       <ReviewMentions hasMembers={hasMembers} onOpen={openThread} />
+      {isDirectHuman(session.principal) ? (
+        <a aria-label={t("First steps")} className="as-icon-button" href={startAddress} title={t("First steps")}>
+          <Icon icon={CompassIcon} />
+        </a>
+      ) : null}
       {settingsLink}
       {hasMembers ? <ReviewAccountMenu workspaces={workspaces} /> : null}
     </div>
@@ -1917,6 +1960,7 @@ function ArtifactReview({
     <ReviewLibraryScreen
       actions={headerActions}
       brand={brand}
+      call={isDirectHuman(session.principal) ? <ConnectCall principal={session.principal} /> : null}
       canManage={canManageArtifacts}
       catalog={catalog}
       key={projectId}
@@ -2585,6 +2629,15 @@ function ArtifactReview({
             </>
           )}
           <ReviewNotice onClose={clearNotice} text={notice} />
+          {startDialog === null ? null : (
+            <Suspense fallback={null}>
+              <PageStartDialog
+                administrator={isDirectAdministrator(session.principal)}
+                onChange={setStartDialog}
+                shows={startDialog}
+              />
+            </Suspense>
+          )}
         </CommentMentions>
       </ReviewHintProvider>
     </SingleKeyShortcuts>

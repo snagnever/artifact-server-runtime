@@ -1,0 +1,181 @@
+.as-connect {
+  --as-connect-accent: color-mix(in oklab, var(--as-iris) 72%, var(--as-text));
+  display: grid;
+  gap: 1.5rem;
+  max-width: 46rem;
+}
+
+.as-connected {
+  background: var(--as-iris-soft);
+  border-radius: calc(0.625rem * var(--as-round));
+  padding: 0.75rem 0.875rem;
+}
+
+.as-connected p:not(:empty) + ul {
+  margin-top: 0.5rem;
+}
+
+.as-connected p {
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.as-connected ul {
+  display: grid;
+  gap: 0.25rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.as-connected li {
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 0.875rem;
+  gap: 0 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.as-connected li span {
+  color: var(--as-subtle);
+}
+
+.as-connect__apps {
+  border: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+}
+
+.as-connect__apps legend {
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+  padding: 0;
+}
+
+.as-connect__apps label {
+  align-items: center;
+  border: 1px solid var(--as-border);
+  border-radius: calc(0.625rem * var(--as-round));
+  cursor: pointer;
+  display: inline-flex;
+  font-size: 0.9375rem;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0 0.875rem;
+}
+
+.as-connect__apps label:has(:checked) {
+  background: var(--as-iris-soft);
+  border-color: var(--as-connect-accent);
+}
+
+.as-connect__apps label:has(:focus-visible) {
+  outline: 2px solid var(--as-iris);
+  outline-offset: 2px;
+}
+
+.as-connect__apps input {
+  accent-color: var(--as-connect-accent);
+  margin: 0;
+  outline: none;
+}
+
+.as-connect__steps {
+  display: grid;
+  gap: 1.25rem;
+  list-style: decimal;
+  margin: 0;
+  padding-inline-start: 1.5rem;
+}
+
+.as-connect__steps li {
+  min-width: 0;
+}
+
+.as-connect__steps li > span {
+  display: block;
+  line-height: 1.5;
+}
+
+.as-connect__steps .as-copy {
+  margin-top: 0.5rem;
+}
+
+.as-connect__steps .as-copy code {
+  white-space: pre-wrap;
+}
+
+.as-connect__control {
+  margin-top: 0.5rem;
+}
+
+.as-connect__steps a:not([data-slot]) {
+  color: var(--as-connect-accent);
+  text-decoration: underline;
+}
+
+.as-connect__prompt {
+  border-top: 1px solid var(--as-border);
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+  padding-top: 1.25rem;
+}
+
+.as-connect__prompt .as-button {
+  justify-self: start;
+}
+
+.as-connect__prompt h2 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 0;
+}
+
+.as-connect__prompt p {
+  color: var(--as-subtle);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.as-connect__note {
+  color: var(--as-subtle);
+  font-size: 0.875rem;
+  margin: 0;
+}
+
+.as-connect__note a {
+  color: var(--as-connect-accent);
+  text-decoration: underline;
+}
+
+.as-connect__advanced {
+  display: grid;
+  gap: 1.5rem;
+  padding: 1rem 0.75rem;
+}
+
+.as-connect__advanced section {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.as-connect__advanced h2 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 0;
+}
+
+.as-connect__advanced p {
+  color: var(--as-subtle);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  margin: 0;
+}
