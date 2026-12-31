@@ -89,10 +89,11 @@ test("ADM-011-F: a server on a different computer shows its address and not a lo
     await fixture.context.addCookies(cookies.map(({name, value}) => ({name, url: origin, value})));
     await remote.goto(`${origin}/review/settings/mcp`);
     const steps = remote.getByRole("list", {name: "Steps"});
-    await expect(steps).toContainText("Add custom connector");
+    await expect(steps.getByRole("link", {name: "Open Claude"})).toBeVisible();
+    await remote.getByRole("radio", {name: "ChatGPT"}).check();
     await expect(steps.getByText(`${origin}/mcp`, {exact: true})).toBeVisible();
     await remote.getByRole("radio", {name: "Claude Code"}).check();
-    await expect(steps).toContainText(`--transport http artifact-server ${origin}/mcp`);
+    await expect(steps).toContainText(`--marketplace ${origin}/marketplace.json`);
     await expect(steps).not.toContainText("artifactserver connect");
     await expect(remote.getByRole("link", {name: "Issue an API key"})).toBeVisible();
   } finally {

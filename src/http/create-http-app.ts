@@ -166,6 +166,7 @@ import {
   registerAppearanceChangeRoutes,
   registerAppearanceReadRoutes,
 } from "./appearance-routes.js";
+import {claudeMarketplace} from "./claude-marketplace.js";
 import {withAppearance} from "./server-page.js";
 import {registerArtifactApplicationRoutes} from "./artifact-application-routes.js";
 import {registerArtifactStatisticsRoutes} from "./artifact-statistics-routes.js";
@@ -1299,6 +1300,14 @@ export function createHttpApp(
   app.get("/health", (context) =>
     context.json({status: "ok" as const}),
   );
+
+  // Claude Code reads this address to install the connection and the skill. A
+  // server without a public address uses `artifactserver connect` instead.
+  app.get("/marketplace.json", (context) => {
+    if (dependencies.trustedApplicationOrigin === null) return context.notFound();
+    context.header("Cache-Control", "no-cache");
+    return context.json(claudeMarketplace(dependencies.trustedApplicationOrigin));
+  });
 
   app.get("/.well-known/oauth-protected-resource/api", (context) => {
     if (dependencies.apiOAuthResource === undefined) return context.notFound();

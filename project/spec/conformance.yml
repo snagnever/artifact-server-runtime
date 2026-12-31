@@ -3413,7 +3413,7 @@ requirements:
     source: {file: single-application-administration-spec.md, anchor: connection-and-help}
     acceptance:
       behavior: {id: ADM-011-B, description: "Open Settings from the catalog on the computer of the server and observe Connect your AI; select each app and observe its command and the test message; open Advanced and observe the server address and the diagnostic command; open Help and observe the links and the shortcuts."}
-      failure: {id: ADM-011-F, description: "At an address of a different computer, the steps use the server address and no local command, and a note names the API key; and Comments with no connected AI has no send control, and has a link to the steps only when there is an open comment."}
+      failure: {id: ADM-011-F, description: "At an address of a different computer, the steps use the server address and no local command, and a note names the API key, also for a service with HTTPS on a name of this computer; and Comments with no connected AI has no send control, and has a link to the steps only when there is an open comment."}
     deployments: *all
     status: implementing
     proof_gap: Local Chromium browser tests prove the steps, Advanced, Help, and the link in Comments, with a simulated remote address. The commands of the remote steps come from the guide of the apps and did not run in this test. Durable evidence and team-deployment runs remain unrecorded.
@@ -3852,6 +3852,20 @@ requirements:
     status: implementing
     proof_gap: ADM-050-B and ADM-050-F pass against a local server with SQLite and in Chromium. Other browsers, durable evidence, and team-deployment runs remain unrecorded.
     depends_on: [ADM-031, RTM-007]
+    evidence: []
+
+  - id: ADM-051
+    kind: behavior
+    behavior: The connection to a server at a public address has a name that comes from the address, and each app gets the shortest path that it offers - a link, one command with the skill, or a text for the AI - without a secret.
+    owner: web-application
+    source: {file: single-application-administration-spec.md, anchor: connection-and-help}
+    acceptance:
+      behavior: {id: ADM-051-B, description: "Open Connect your AI at two public addresses and observe a different name in each command and link; Claude, Cursor, and VS Code have a link with the name and the address; Claude Code has a command that reads the marketplace of the server, and a request without a session gets there the public address and the skill; an app that runs commands has a text with its commands."}
+      failure: {id: ADM-051-F, description: "An address that Claude cannot reach shows the manual steps and no link; a request header does not change the address in the marketplace; a server without a public address has no marketplace; and no link, command, or text contains a key."}
+    deployments: *all
+    status: implementing
+    proof_gap: ADM-051-B and ADM-051-F pass against a local server with SQLite and in Chromium, with simulated public addresses. The links of Claude, Cursor, and VS Code and the steps of ChatGPT come from the documentation of the apps and were not opened in the apps. Team-deployment runs remain unrecorded.
+    depends_on: [ADM-011]
     evidence: []
 
   - id: DSP-001

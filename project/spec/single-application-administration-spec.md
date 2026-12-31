@@ -157,7 +157,16 @@ Codex, OpenCode, Cursor, or VS Code. It shows only the steps of that app, and th
 last step is a message that tests the connection. On the computer of the server,
 the steps use the local commands. At each other address, the steps use the address
 of the server and the sign-in of the app, and a note says when the app needs an API
-key.
+key. There, Claude Desktop has the name **Claude**, because one connector operates in
+each Claude app, and the list also has ChatGPT.
+
+At a different address, the connection has a name that comes from the address, such as
+`artifact-lib-acme`. One app can thus use two servers or two workspaces. Claude, Cursor,
+and VS Code get a link with the name and the address. Claude Code gets one command that
+installs the connection and the skill: it reads `/marketplace.json`, which has the
+public address of the server and needs no session. An app that runs commands also gets a
+text with which the person asks the app to connect itself. No link, command, or text
+contains a key.
 
 The catalog footer has the mode and **Settings**. The mark of Artifact Lib above
 the catalog closes the open artifact and shows the list, without a reload. **Back**
@@ -167,7 +176,8 @@ original project; **Help** has the links to this project and to the original one
 **Comments** has no control for the connection. When there is an open comment and no
 connected AI, a link below the comments opens **Connect your AI**.
 
-[Decision 0050](decisions/0050-connect-your-ai-by-app.md) records the reasons.
+[Decision 0050](decisions/0050-connect-your-ai-by-app.md) and
+[decision 0080](decisions/0080-connection-name-from-the-address.md) record the reasons.
 
 ### The account and the person without access
 

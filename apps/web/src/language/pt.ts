@@ -1237,6 +1237,36 @@ export const pt = {
     "Verifique a conexão. Envie esta mensagem para a sua IA:",
   "Claude Desktop configuration": "configuração do Claude Desktop",
   "Close {name} and open it again.": "Feche {name} e abra de novo.",
+  "Claude Code connection command": "comando de conexão do Claude Code",
+  "Claude Code without the plugin": "Claude Code sem o plugin",
+  "Copy the text": "Copiar o texto",
+  "Enter this name:": "Digite este nome:",
+  "If {name} does not open, add a server with this address in its MCP settings:":
+    "Se o {name} não abrir, adicione um servidor com este endereço nas configurações de MCP dele:",
+  "If the browser does not open, sign in with this command:":
+    "Se o navegador não abrir, entre com este comando:",
+  "Open a terminal on this computer, and run this command. It opens the browser to sign in:":
+    "Abra um terminal neste computador e execute este comando. Ele abre o navegador para você entrar:",
+  "In ChatGPT, open {first}, select the plus button, and then {second}.":
+    "No ChatGPT, abra {first}, selecione o botão de mais e depois {second}.",
+  "In Claude, open {first}, then {second}, and select {third}.":
+    "No Claude, abra {first}, depois {second}, e selecione {third}.",
+  "Install the plugin, and sign in when ChatGPT asks.":
+    "Instale o plugin e entre na conta quando o ChatGPT pedir.",
+  "List my artifacts in {name}.": "Liste meus artefatos no {name}.",
+  "Open a terminal on this computer, and run this command. It adds the connection and the skill:":
+    "Abra um terminal neste computador e execute este comando. Ele adiciona a conexão e a skill:",
+  "Open {name} with the server filled in, and confirm:":
+    "Abra o {name} com o servidor já preenchido e confirme:",
+  "Or ask {name} to connect itself": "Ou peça ao {name} para se conectar",
+  "Send this text to {name}, and read each command before you permit it.":
+    "Envie este texto ao {name} e leia cada comando antes de permitir.",
+  "Sign in when Claude asks. In a Team or Enterprise organization, an owner adds the connector first.":
+    "Entre na conta quando o Claude pedir. Em uma organização Team ou Enterprise, um proprietário adiciona o conector primeiro.",
+  "Use this command when Claude Code cannot install a plugin. It adds only the connection.":
+    "Use este comando quando o Claude Code não puder instalar um plugin. Ele adiciona só a conexão.",
+  "connection prompt": "texto de conexão",
+  "server name": "nome do servidor",
   "Enter this address:": "Digite este endereço:",
   "Find a problem": "Encontrar um problema",
   "Find the app automatically": "Encontrar o aplicativo automaticamente",
@@ -1244,10 +1274,7 @@ export const pt = {
     "Se o aplicativo não abrir uma página para entrar, ele precisa de uma chave de API.",
   "In Claude Desktop, open {first}, then {second}, and select {third}.":
     "No Claude Desktop, abra {first}, depois {second}, e selecione {third}.",
-  "In {name}, open the MCP settings and add a server with this address:":
-    "Em {name}, abra as configurações de MCP e adicione um servidor com este endereço:",
   "Issue an API key": "Emitir uma chave de API",
-  "List my artifacts in Artifact Server.": "Liste meus artefatos no Artifact Server.",
   "Manage API keys": "Gerenciar chaves de API",
   "Never paste a key into a chat.": "Nunca cole uma chave em uma conversa.",
   "Open a terminal on this computer, and run this command. It shows two paths:":
@@ -1262,8 +1289,6 @@ export const pt = {
   "Sign in when Claude asks. Claude can use only a server with a public HTTPS address.":
     "Entre quando o Claude pedir. O Claude só pode usar um servidor com um endereço HTTPS público.",
   "Sign in when the app asks.": "Entre quando o aplicativo pedir.",
-  "Start Claude Code, enter {command}, and select artifact-server to sign in.":
-    "Inicie o Claude Code, digite {command} e selecione artifact-server para entrar.",
   Steps: "Passos",
   "The address for each app that uses MCP over HTTP.":
     "O endereço para cada aplicativo que usa MCP por HTTP.",
