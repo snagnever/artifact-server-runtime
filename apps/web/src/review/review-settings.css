@@ -904,6 +904,10 @@ body:has(.as-settings) [data-slot="dialog-content"][data-open] {
   padding-top: 1.25rem;
 }
 
+.as-connect__prompt .as-button {
+  justify-self: start;
+}
+
 .as-connect__prompt h2 {
   font-size: 1rem;
   font-weight: 600;

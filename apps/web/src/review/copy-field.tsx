@@ -102,7 +102,7 @@ function CopyValue({label, value, action, denied = false, format = "line"}: Copy
     : t("Copy {name}", {name: label}));
   const success = format === "prompt" ? t("Prompt copied") : t("Copied");
   const text = format === "code" ? t("Copy") : action;
-  const buttonClass = format === "code" ? "as-button as-button--secondary" : "as-icon-button";
+  const buttonClass = text === undefined ? "as-icon-button" : "as-button as-button--secondary";
   return (
     <div className="as-copy" data-format={format} ref={container}>
       {format === "code" ? (
