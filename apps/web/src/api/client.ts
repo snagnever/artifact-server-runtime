@@ -364,6 +364,14 @@ export type ListedStatistics = z.infer<typeof listedStatisticsSchema>;
 /** The statistics of each used artifact, and the setting for the names. */
 export type InstallationStatistics = z.infer<typeof installationStatisticsSchema>;
 
+const aiConnectionSchema = z.object({
+  app: z.string(),
+  firstConnectedAt: z.string(),
+  lastConnectedAt: z.string(),
+});
+/** One AI app that used the server with the account of the person. */
+export type AiConnection = z.infer<typeof aiConnectionSchema>;
+
 const makePublicLinkPrivateItemSchema = z.object({
   artifactId: z.string(),
   expectedCurrentVersionId: z.string(),
@@ -1331,6 +1339,11 @@ export const api = {
         headers: {"Content-Type": "application/octet-stream", "X-CSRF-Token": readCsrfToken()},
         method: "PUT",
       },
+  ),
+  /** The AI apps that the person connected. */
+  aiConnections: () => request(
+    z.object({connections: z.array(aiConnectionSchema)}),
+    "/api/v1/ai-connections",
   ),
   installationStatistics: () => request(
     installationStatisticsSchema,

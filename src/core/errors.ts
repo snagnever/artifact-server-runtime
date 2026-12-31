@@ -700,6 +700,8 @@ export class ArtifactRepositoryFailure extends Schema.TaggedError<ArtifactReposi
       "listStatistics",
       "listViewers",
       "recordPublicView",
+      "listAiConnections",
+      "recordAiConnection",
       "recordView",
       "setViewerActivity",
       "findAppearance",

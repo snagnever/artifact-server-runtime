@@ -1,5 +1,6 @@
 import type {ArtifactStatisticsRepository} from "./artifact-statistics.js";
 import type {ArtifactTemplateRepository} from "./artifact-template.js";
+import type {AiConnectionRepository} from "./ai-connections.js";
 import type {AppearanceRepository} from "./appearance.js";
 import type {DesignSystemRepository} from "./design-system.js";
 import type {ArtifactPicture} from "./drawn-icon.js";
@@ -111,10 +112,11 @@ export type FolderNameOutcome =
 
 /**
  * Persistent capabilities required by the library, templates, page reports, design systems,
- * generators, statistics, and the appearance of the application.
+ * generators, statistics, the appearance of the application, and the connected AI apps.
  */
 export interface ArtifactLibraryRepository
   extends
+    AiConnectionRepository,
     AppearanceRepository,
     ArtifactStatisticsRepository,
     ArtifactTemplateRepository,

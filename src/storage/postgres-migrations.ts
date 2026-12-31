@@ -15,6 +15,7 @@ import {postgresBlobRemovalStatements} from "./blob-removal-schema.js";
 import {postgresRemovalStartStatement} from "./deleted-data-statements.js";
 import {postgresPublicLinkBlockTableStatements} from "./public-link-block-schema.js";
 import {postgresDesignSystemTableStatement} from "./design-system-schema.js";
+import {postgresAiConnectionTableStatement} from "./ai-connection-schema.js";
 import {postgresArtifactStatisticsTableStatements} from "./artifact-statistics-schema.js";
 import {postgresGeneratorTableStatement} from "./generator-schema.js";
 import {
@@ -1287,6 +1288,12 @@ const addDataDeletion = Effect.gen(function*() {
   }
 });
 
+/** Add the AI apps that each person connected. */
+const addAiConnections = Effect.gen(function*() {
+  const sql = yield* SqlClient;
+  yield* sql.unsafe(postgresAiConnectionTableStatement);
+});
+
 const migrationLoader = Migrator.fromRecord({
   "0001_initial_shared_schema": initialSchema,
   "0002_project_scoped_artifacts": addProjectScope,
@@ -1337,10 +1344,11 @@ const migrationLoader = Migrator.fromRecord({
   "0047_public_link_control": addPublicLinkControl,
   "0048_data_deletion": addDataDeletion,
   "0049_service_tables_removed": removeEmptyServiceTables,
+  "0050_ai_connections": addAiConnections,
 });
 
 /** Schema revision required by this Artifact Server build. */
-export const requiredPostgresSchemaVersion = 49;
+export const requiredPostgresSchemaVersion = 50;
 
 /** Migration compatibility observed without changing Postgres. */
 export interface PostgresMigrationStatus {
@@ -1542,6 +1550,9 @@ export const readPostgresMigrationStatus = Effect.gen(function*() {
   }, {
     migration_id: 49,
     name: "service_tables_removed",
+  }, {
+    migration_id: 50,
+    name: "ai_connections",
   }] as const;
   const observedRequiredHistory = rows.filter(
     (row) => row.migration_id <= requiredPostgresSchemaVersion,

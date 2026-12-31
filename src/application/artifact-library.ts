@@ -12,6 +12,7 @@ import {
 } from "../core/artifact-library.js";
 import type {ArtifactStatisticsRepository} from "../core/artifact-statistics.js";
 import type {ArtifactTemplateRepository} from "../core/artifact-template.js";
+import type {AiConnectionRepository} from "../core/ai-connections.js";
 import type {AppearanceRepository} from "../core/appearance.js";
 import type {DesignSystemRepository} from "../core/design-system.js";
 import type {ArtifactPicture} from "../core/drawn-icon.js";
@@ -69,6 +70,7 @@ export type ArtifactLibraryStorage = {
   readonly [Operation in Exclude<
     keyof ArtifactLibraryRepository,
     keyof (
+      & AiConnectionRepository
       & AppearanceRepository
       & ArtifactStatisticsRepository
       & ArtifactTemplateRepository

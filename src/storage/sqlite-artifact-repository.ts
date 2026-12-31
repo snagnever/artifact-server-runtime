@@ -198,6 +198,7 @@ import {
   pageSearchDescriptionStatement,
 } from "./page-head-schema.js";
 import {designSystemTableStatements} from "./design-system-schema.js";
+import {aiConnectionTableStatements} from "./ai-connection-schema.js";
 import {artifactStatisticsTableStatements} from "./artifact-statistics-schema.js";
 import {generatorTableStatements} from "./generator-schema.js";
 import {pageReportTableStatements} from "./page-report-schema.js";
@@ -5621,6 +5622,7 @@ export class SqliteArtifactRepository implements
     this.#database.exec(designSystemTableStatements.join(";\n"));
     this.#database.exec(generatorTableStatements.join(";\n"));
     this.#database.exec(artifactStatisticsTableStatements.join(";\n"));
+    this.#database.exec(aiConnectionTableStatements.join(";\n"));
     this.#addBlobRemovalIfMissing();
     this.#database.exec(`
       CREATE INDEX IF NOT EXISTS projects_active_created

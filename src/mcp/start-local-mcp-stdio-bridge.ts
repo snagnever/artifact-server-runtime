@@ -12,7 +12,9 @@ import {z} from "zod";
 
 import type {CliInvocation} from "../cli/current-cli-invocation.js";
 import {ensureManagedLocalService} from "../cli/local-service-manager.js";
+import {bridgedAppHeader} from "../core/ai-connections.js";
 import {readLocalApiCredential} from "../local/local-credentials.js";
+import {metadataAppNameSchema} from "./connected-app-name.js";
 
 const modernProtocolRevision = "2026-07-28";
 const forwardedResultSchema = z.object({
@@ -53,11 +55,18 @@ async function createForwardingServer(
     {name: "artifact-server-local-bridge", version: options.productVersion},
     {versionNegotiation: {mode: {pin: modernProtocolRevision}}},
   );
+  // The app gives its name after this connection starts. One bridge has one app.
+  let appName: string | undefined;
   const transport = new StreamableHTTPClientTransport(
     new URL("/mcp", service.origin),
     {
       authProvider: {
         token: () => readLocalApiCredential(options.dataDirectory),
+      },
+      fetch: (url, init) => {
+        const headers = new Headers(init?.headers);
+        if (appName !== undefined) headers.set(bridgedAppHeader, encodeURIComponent(appName));
+        return fetch(url, {...init, headers});
       },
     },
   );
@@ -80,8 +89,12 @@ async function createForwardingServer(
     instructions,
     client,
   );
-  server.fallbackRequestHandler = (request) =>
-    client.request(request, forwardedResultSchema);
+  server.fallbackRequestHandler = (request, {mcpReq}) => {
+    // An app of the 2025 protocol gives its name only when it starts.
+    appName = metadataAppNameSchema.safeParse(mcpReq.envelope).data
+      ?? server.getClientVersion()?.name;
+    return client.request(request, forwardedResultSchema);
+  };
   server.fallbackNotificationHandler = (notification) =>
     client.notification(notification);
   return server;

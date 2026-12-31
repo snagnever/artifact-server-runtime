@@ -44,6 +44,7 @@ import type {ArtifactDataService} from "../application/artifact-data.js";
 import type {CommentMentionService} from "../application/comment-mentions.js";
 import type {CommentWatchService} from "../application/comment-watch.js";
 import type {ArtifactTemplateService} from "../application/artifact-template.js";
+import type {AiConnectionService} from "../application/ai-connections.js";
 import type {AppearanceService} from "../application/appearance.js";
 import type {DesignSystemService} from "../application/design-systems.js";
 import type {ArtifactStatisticsService} from "../application/artifact-statistics.js";
@@ -57,6 +58,7 @@ import {createCommentMentionLayer} from "./create-comment-mention-layer.js";
 import {createCommentWatchLayer} from "./create-comment-watch-layer.js";
 import {createPageQuestionLayer} from "./create-page-question-layer.js";
 import {createArtifactTemplateLayer} from "./create-artifact-template-layer.js";
+import {createAiConnectionLayer} from "./create-ai-connection-layer.js";
 import {createAppearanceLayer} from "./create-appearance-layer.js";
 import {createDesignSystemLayer} from "./create-design-system-layer.js";
 import type {StorageQuota} from "../core/service-limits.js";
@@ -313,6 +315,7 @@ export function createApplicationLayer(
   | PageMessageService
   | PagePublicationService
   | PageQuestionService
+  | AiConnectionService
   | AppearanceService
   | DesignSystemService
   | ArtifactStatisticsService
@@ -1524,6 +1527,13 @@ export function createApplicationLayer(
     clock: adapters.clock,
     reports: adapters.library,
   }).pipe(Layer.provideMerge(Layer.mergeAll(policyLayer, projectLayer)));
+  const aiConnectionLayer = createAiConnectionLayer({
+    bootstrapAdministratorEmail: adapters.bootstrapAdministratorEmail,
+    clock: adapters.clock,
+    connections: adapters.library,
+    identityRepository: adapters.identityRepository,
+    installationId: adapters.installationId,
+  });
   const statisticsLayer = createArtifactStatisticsLayer({
     bootstrapAdministratorEmail: adapters.bootstrapAdministratorEmail,
     clock: adapters.clock,
@@ -1570,6 +1580,7 @@ export function createApplicationLayer(
     pageMessageLayer,
     pagePublicationLayer,
     pageQuestionLayer,
+    aiConnectionLayer,
     appearanceLayer,
     designSystemLayer,
     generatorLayer,

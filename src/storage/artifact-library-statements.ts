@@ -11,6 +11,7 @@ import {
   listedFolderRowSchema,
   pinnedRowSchema,
 } from "./artifact-library-row.js";
+import {createSqliteAiConnectionRepository} from "./ai-connection-statements.js";
 import {createSqliteArtifactStatisticsRepository} from "./artifact-statistics-statements.js";
 import {createSqliteArtifactTemplateRepository} from "./artifact-template-statements.js";
 import {createSqliteAppearanceRepository} from "./appearance-statements.js";
@@ -73,6 +74,7 @@ export function createSqliteArtifactLibraryRepository(
   };
 
   return {
+    ...createSqliteAiConnectionRepository(batch),
     ...createSqliteAppearanceRepository(batch),
     ...createSqliteArtifactStatisticsRepository(batch),
     ...createSqliteArtifactTemplateRepository(batch),

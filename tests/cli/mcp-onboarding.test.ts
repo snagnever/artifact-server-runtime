@@ -22,6 +22,7 @@ import {
   disconnectMcpClient,
 } from "../../src/cli/mcp-client-registrations.js";
 import type {CliInvocation} from "../../src/cli/current-cli-invocation.js";
+import {readLocalApiCredential} from "../../src/local/local-credentials.js";
 
 const repositoryRoot = path.resolve(import.meta.dirname, "../..");
 const cliEntrypoint = path.join(repositoryRoot, "src/cli/main.ts");
@@ -119,6 +120,13 @@ describe("local MCP onboarding", {timeout: testTimeoutMilliseconds}, () => {
     });
     expect(legacyCapabilities.isError).not.toBe(true);
     await legacy.client.close();
+    // The bridge gives the name of the app, and not its own name.
+    const connected = await fetch(new URL("/api/v1/ai-connections", serviceRecord.origin), {
+      headers: {Authorization: `Bearer ${await readLocalApiCredential(dataDirectory)}`},
+    });
+    expect(z.object({connections: z.array(z.object({app: z.string()}))}).parse(
+      await connected.json(),
+    ).connections.map(({app}) => app).toSorted()).toEqual(["legacy app ✓", "modern app ✓"]);
     const secondRecord = serviceRecordSchema.parse(JSON.parse(await readFile(
       path.join(dataDirectory, "local-service.json"),
       "utf8",
@@ -530,7 +538,7 @@ async function connectStdio(
   });
   transport.stderr?.on("data", () => undefined);
   const client = new Client(
-    {name: "artifact-server-test-client", version: "0.0.0"},
+    {name: `${protocolEra} app ✓`, version: "0.0.0"},
     {
       versionNegotiation: protocolEra === "modern"
         ? {mode: {pin: modernProtocolRevision}}

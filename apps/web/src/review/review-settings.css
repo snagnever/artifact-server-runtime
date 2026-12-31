@@ -818,6 +818,42 @@ body:has(.as-settings) [data-slot="dialog-content"][data-open] {
   max-width: 46rem;
 }
 
+.as-connected {
+  background: var(--as-iris-soft);
+  border-radius: calc(0.625rem * var(--as-round));
+  padding: 0.75rem 0.875rem;
+}
+
+.as-connected p:not(:empty) + ul {
+  margin-top: 0.5rem;
+}
+
+.as-connected p {
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.as-connected ul {
+  display: grid;
+  gap: 0.25rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.as-connected li {
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 0.875rem;
+  gap: 0 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.as-connected li span {
+  color: var(--as-subtle);
+}
+
 .as-connect__apps {
   border: 0;
   display: flex;

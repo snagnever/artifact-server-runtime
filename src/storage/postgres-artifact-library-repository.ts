@@ -29,6 +29,7 @@ import type {
   TemplateOrigin,
 } from "../core/artifact-template.js";
 import {type ArtifactActionKind, artifactActionKinds} from "../core/model.js";
+import type {AiConnection, RecordAiConnection} from "../core/ai-connections.js";
 import type {ThemeMode} from "../core/app-theme-colors.js";
 import type {
   AppLogo,
@@ -52,6 +53,7 @@ import {
   templateOriginRowSchema,
   templateRowSchema,
 } from "./artifact-template-row.js";
+import {aiConnectionsFrom} from "./ai-connection-statements.js";
 import {
   listedStatisticsFrom,
   statisticsFrom,
@@ -413,6 +415,37 @@ export class PostgresArtifactLibraryRepository
 
   async findViewerActivity(): Promise<boolean> {
     return viewerActivityFrom(await this.#findSetting(viewerActivitySetting));
+  }
+
+  async listAiConnections(principalIds: readonly string[]): Promise<readonly AiConnection[]> {
+    return aiConnectionsFrom(await this.#query(
+      `SELECT app, min(first_connected_at) AS "firstConnectedAt",
+         max(last_connected_at) AS "lastConnectedAt"
+       FROM ai_connections
+       WHERE installation_id = $1
+         AND principal_id IN (${principalIds.map((_id, index) => `$${index + 2}`).join(", ")})
+       GROUP BY app
+       ORDER BY "lastConnectedAt" DESC, app`,
+      [this.#installationId, ...principalIds],
+    ));
+  }
+
+  async recordAiConnection(
+    {app, connectedAt, maximumApps, principalId}: RecordAiConnection,
+  ): Promise<void> {
+    await this.#query(
+      `INSERT INTO ai_connections AS connection (
+         installation_id, principal_id, app, first_connected_at, last_connected_at
+       )
+       SELECT $1::text, $2::text, $3::text, $4::text, $4::text
+       WHERE (
+         SELECT count(*) FROM ai_connections
+         WHERE installation_id = $1 AND principal_id = $2 AND app <> $3
+       ) < $5::int
+       ON CONFLICT (installation_id, principal_id, app) DO UPDATE SET
+         last_connected_at = greatest(connection.last_connected_at, excluded.last_connected_at)`,
+      [this.#installationId, principalId, app, connectedAt, maximumApps],
+    );
   }
 
   async findAppearance(): Promise<ChosenAppearance> {

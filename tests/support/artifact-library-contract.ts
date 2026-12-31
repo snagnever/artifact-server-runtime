@@ -458,6 +458,35 @@ export function defineArtifactLibraryContract({name, openStorage}: {
       expect(await fixture.storage.rows("SELECT artifact_id FROM artifact_public_views")).toEqual([]);
     });
 
+    test("an app of a person has one row, with its first and its last connection", async () => {
+      const [{library}, {library: other}] = connections;
+      const record = (app: string, connectedAt: string, principalId = owner.id) =>
+        library.recordAiConnection({app, connectedAt, maximumApps: 2, principalId});
+      const later = "2026-12-26T13:00:00.000Z";
+      const latest = "2026-12-26T14:00:00.000Z";
+      expect(await library.listAiConnections([owner.id])).toEqual([]);
+
+      await record("claude-code", now);
+      await record("codex", later);
+      await record("claude-code", latest);
+      // A process with an earlier clock does not move the last connection back.
+      await record("claude-code", later);
+      await record("over-the-limit", latest);
+      expect(await other.listAiConnections([owner.id])).toEqual([
+        {app: "claude-code", firstConnectedAt: now, lastConnectedAt: latest},
+        {app: "codex", firstConnectedAt: later, lastConnectedAt: later},
+      ]);
+
+      await record("codex", latest, reader.id);
+      expect(await other.listAiConnections([reader.id])).toEqual([
+        {app: "codex", firstConnectedAt: latest, lastConnectedAt: latest},
+      ]);
+      expect(await other.listAiConnections([owner.id, reader.id])).toEqual([
+        {app: "claude-code", firstConnectedAt: now, lastConnectedAt: latest},
+        {app: "codex", firstConnectedAt: later, lastConnectedAt: latest},
+      ]);
+    });
+
     test("the appearance keeps each choice until its removal, and its read has no image", async () => {
       const [{library}, {library: other}] = connections;
       const change = {changedAt: now, principalId: owner.id};
