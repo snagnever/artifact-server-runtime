@@ -10,8 +10,8 @@ import {
   IdentityRepositoryFailure,
 } from "../core/errors.js";
 import type {IdentityRepository} from "../core/identity-ports.js";
-import {normalizeMemberEmail} from "../application/installation-access.js";
 import type {Clock} from "../core/ports.js";
+import {createServerOwnerCheck} from "./server-owner.js";
 
 /** Concrete adapters behind the statistics of artifacts. */
 export interface ArtifactStatisticsAdapters {
@@ -42,13 +42,10 @@ export function createArtifactStatisticsLayer(
 ): ReturnType<typeof ArtifactStatisticsService.layer> {
   return ArtifactStatisticsService.layer({
     clock: {now: Effect.sync(() => DateTime.makeUnsafe(clock.now()))},
-    isServerOwner: (memberId) => Effect.tryPromise({
-      try: async () => {
-        const member = await identityRepository.findMember(installationId, memberId);
-        return member?.email === normalizeMemberEmail(bootstrapAdministratorEmail);
-      },
-      catch: (cause) =>
-        new IdentityRepositoryFailure({cause, operation: "findMember"}),
+    isServerOwner: createServerOwnerCheck({
+      bootstrapAdministratorEmail,
+      identityRepository,
+      installationId,
     }),
     listMembers: Effect.tryPromise({
       try: () => identityRepository.listMembers(installationId),

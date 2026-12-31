@@ -7,6 +7,7 @@ import {Text} from "@/language/text";
 
 import {AdvancedSection} from "./advanced-section.tsx";
 import {type CommandApp, type ConnectionCommands, connectionCommands, connectionPrompt} from "./connection-commands.ts";
+import {ConnectionStatus, useAiConnections} from "./connection-status.tsx";
 import {CopyField} from "./copy-field.tsx";
 
 /** The commands and labels of these steps come from `docs/mcp-clients.md`. */
@@ -226,6 +227,7 @@ function onThisComputer({hostname, protocol}: Location): boolean {
 /** Show the steps for one AI app, and keep the other commands in Advanced. */
 export function ConnectScreen({administrator}: {readonly administrator: boolean}) {
   const [selectedId, setSelectedId] = useState("claude-desktop");
+  const connections = useAiConnections();
   const local = onThisComputer(window.location);
   const commands = connectionCommands(window.location.origin);
   const apps = aiApps(local).filter((app) => !local || app.local !== undefined);
@@ -238,6 +240,8 @@ export function ConnectScreen({administrator}: {readonly administrator: boolean}
         description={t("Your AI can then publish pages here, change them, and read your comments.")}
         title={t("Connect your AI")}
       />
+
+      <ConnectionStatus state={connections} />
 
       <fieldset className="as-connect__apps">
         <legend>{t("Which app do you use?")}</legend>

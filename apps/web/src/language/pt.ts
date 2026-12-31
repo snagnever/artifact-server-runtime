@@ -1233,6 +1233,11 @@ export const pt = {
   "An app that cannot sign in with the browser uses a key.":
     "Um aplicativo que não consegue entrar pelo navegador usa uma chave.",
   "Ask an administrator for one.": "Peça uma a um administrador.",
+  "{name} is connected.": "{name} está conectado.",
+  "Connected apps": "Aplicativos conectados",
+  "Last connection: {time}": "Última conexão: {time}",
+  "No AI is connected to your account yet. This page shows it when an app connects.":
+    "Nenhuma IA está conectada à sua conta ainda. Esta página mostra quando um aplicativo se conecta.",
   "Check the connection. Send this message to your AI:":
     "Verifique a conexão. Envie esta mensagem para a sua IA:",
   "Claude Desktop configuration": "configuração do Claude Desktop",

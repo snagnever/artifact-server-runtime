@@ -32,6 +32,7 @@ const stateQueries: readonly NamedQuery[] = [
   {name: "project_design_systems", sql: "SELECT * FROM project_design_systems ORDER BY project_id"},
   {name: "artifact_viewers", sql: "SELECT * FROM artifact_viewers ORDER BY artifact_id, principal_id"},
   {name: "artifact_public_views", sql: "SELECT * FROM artifact_public_views ORDER BY artifact_id"},
+  {name: "ai_connections", sql: "SELECT * FROM ai_connections ORDER BY principal_id, app"},
   {name: "installation_settings", sql: "SELECT * FROM installation_settings ORDER BY name"},
   {name: "blob_removals", sql: "SELECT * FROM blob_removals ORDER BY sha256"},
   {name: "artifact_generators", sql: "SELECT * FROM artifact_generators ORDER BY artifact_id, version_id"},

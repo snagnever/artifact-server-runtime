@@ -3868,6 +3868,20 @@ requirements:
     depends_on: [ADM-011]
     evidence: []
 
+  - id: ADM-052
+    kind: behavior
+    behavior: The server records which AI apps used MCP with the account of each person, and Connect your AI shows them to that person, without a record of a request or of its content.
+    owner: web-application
+    source: {file: single-application-administration-spec.md, anchor: connection-and-help}
+    acceptance:
+      behavior: {id: ADM-052-B, description: "Connect an app of the 2025 protocol, an app of the modern protocol, and an app behind the local bridge, and observe the name of each one in the list of the person; an app that uses the key of a different person is only in the list of that person; the key of a service counts for the person who issued it; and an open Connect your AI shows a new app without a reload."}
+      failure: {id: ADM-052-F, description: "A request with a refused credential, a request that is not JSON, and the commands of this product add no app; a name over the limit of apps adds nothing; the list needs a sign-in; a failure to record does not stop the request of the app; and a list that the server cannot read leaves the steps on the screen."}
+    deployments: *all
+    status: implementing
+    proof_gap: ADM-052-B and ADM-052-F pass against a local server with SQLite and in Chromium. The names that Claude in the browser, Cursor, VS Code, and ChatGPT give themselves were not observed with the apps. Team-deployment runs remain unrecorded.
+    depends_on: [ADM-011, MCP-001]
+    evidence: []
+
   - id: DSP-001
     kind: behavior
     behavior: An agent registers itself with one upsert on its connection key within its own principal, listing derives whether it is connected from its claim polling, and a stale agent row is removed without touching dispatch history.

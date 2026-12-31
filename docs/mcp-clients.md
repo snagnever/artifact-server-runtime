@@ -228,6 +228,10 @@ The app cancels only requests to local addresses. We did not test a server with 
 
 ## Check the connection
 
+**Settings**, then **Connect your AI** shows each app that used the server with your account, and when it last connected. A new app shows there after a few seconds. The server keeps the name of the app and the two dates, and no request. Only you see your apps.
+
+To check the tools and the stored data too, do the steps below.
+
 Give this instruction to the agent:
 
 ```text

@@ -168,6 +168,15 @@ public address of the server and needs no session. An app that runs commands als
 text with which the person asks the app to connect itself. No link, command, or text
 contains a key.
 
+The server records which AI apps used MCP with the account of a person: the name that
+the app gives itself, the first connection, and the last connection, exact to five
+minutes. It records no request and no content. The local bridge gives the name of the
+app behind it. The key of a service counts for the person who issued it, and the token
+of a local server counts for its owner. The server keeps at most 20 apps for a person,
+and it ignores the commands of this product. **Connect your AI** shows the apps of the
+person, and it shows a new one without a reload. `GET /api/v1/ai-connections` gives only
+the apps of the caller. A failure to record stops no request of an app.
+
 The catalog footer has the mode and **Settings**. The mark of Artifact Lib above
 the catalog closes the open artifact and shows the list, without a reload. **Back**
 opens the artifact again. The page that the mark opened before had links to the
@@ -176,8 +185,9 @@ original project; **Help** has the links to this project and to the original one
 **Comments** has no control for the connection. When there is an open comment and no
 connected AI, a link below the comments opens **Connect your AI**.
 
-[Decision 0050](decisions/0050-connect-your-ai-by-app.md) and
-[decision 0080](decisions/0080-connection-name-from-the-address.md) record the reasons.
+[Decision 0050](decisions/0050-connect-your-ai-by-app.md),
+[decision 0080](decisions/0080-connection-name-from-the-address.md), and
+[decision 0081](decisions/0081-connected-ai-apps.md) record the reasons.
 
 ### The account and the person without access
 

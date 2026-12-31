@@ -49,7 +49,8 @@ const earlierSchema = `
   CREATE POLICY installation_rows ON artifacts USING (installation_id = 'none');
   ALTER TABLE workspaces ENABLE ROW LEVEL SECURITY;
   CREATE POLICY installation_rows ON workspaces USING (installation_id = 'none');
-  DELETE FROM artifact_server_postgres_migrations WHERE migration_id = 49;`;
+  DROP TABLE ai_connections;
+  DELETE FROM artifact_server_postgres_migrations WHERE migration_id >= 49;`;
 
 /** Each column, rule, index, function, and policy of a database. */
 const describeSchema = (storage: Storage) => storage.rows(`
@@ -120,6 +121,8 @@ test("the migration of an installation changes nothing in a database of the host
   END $do$`);
   const before = await describeSchema(storage);
   await migrate(storage);
+  // A later migration of each installation adds this table.
+  await storage.execute("DROP TABLE ai_connections");
   expect(await describeSchema(storage)).toEqual(before);
   expect(await storage.rows("SELECT id FROM accounts")).toEqual([{id: "acc_one"}]);
   expect(await readMembers(storage)).toEqual(member);

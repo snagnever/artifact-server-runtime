@@ -11,6 +11,7 @@ import {
 import {Effect, Redacted} from "effect";
 import {z} from "zod";
 
+import {AiConnectionService} from "../application/ai-connections.js";
 import {
   type ApplicationRuntime,
   runApplicationEffect,
@@ -31,6 +32,7 @@ import {
   createArtifactMcpServer,
   type ArtifactMcpServerDependencies,
 } from "./artifact-mcp-server.js";
+import {bridgedAppName, requestAppNameSchema} from "./connected-app-name.js";
 import {pageGuideSkills} from "./page-guide-skills.js";
 
 const principalSchema = z.object({
@@ -136,9 +138,43 @@ export function createMcpHttpAdapter(
       const authenticate = requireBearerAuth(bearerOptions);
       const auth = await authenticate(request);
       if (auth instanceof Response) return auth;
-      return handler.fetch(request, {authInfo: auth});
+      // A body that is not JSON goes to the handler as it is, and gets its refusal there.
+      const body: unknown = await request.clone().json().catch(() => undefined);
+      const appName = bridgedAppName(request.headers)
+        ?? requestAppNameSchema.safeParse(body).data
+        ?? null;
+      const [response] = await Promise.all([
+        handler.fetch(
+          request,
+          body === undefined ? {authInfo: auth} : {authInfo: auth, parsedBody: body},
+        ),
+        recordConnection(dependencies, auth, appName, requestId),
+      ]);
+      return response;
     },
   };
+}
+
+/** Record which app the person connected. A failure must not stop the request of the app. */
+async function recordConnection(
+  {applicationRuntime}: McpHttpAdapterDependencies,
+  auth: AuthInfo,
+  appName: string | null,
+  requestId: string,
+): Promise<void> {
+  if (appName === null) return;
+  const principal = principalSchema.parse(auth.extra?.["artifactServerPrincipal"]);
+  await runApplicationEffect(
+    applicationRuntime,
+    AiConnectionService.use((connections) => connections.record(principal, appName)).pipe(
+      Effect.catch((failure) =>
+        Effect.logError("mcp.connection.not_recorded").pipe(
+          Effect.annotateLogs({failure_reason: failure.operation, failure_tag: failure._tag}),
+        )
+      ),
+    ),
+    {requestId, spanName: "mcp.connection.record"},
+  );
 }
 
 async function authenticateToken(

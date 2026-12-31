@@ -1237,6 +1237,11 @@ export const es: Translations = {
   "An app that cannot sign in with the browser uses a key.":
     "Una aplicación que no puede iniciar sesión en el navegador usa una clave.",
   "Ask an administrator for one.": "Pide una a un administrador.",
+  "{name} is connected.": "{name} está conectado.",
+  "Connected apps": "Aplicaciones conectadas",
+  "Last connection: {time}": "Última conexión: {time}",
+  "No AI is connected to your account yet. This page shows it when an app connects.":
+    "Todavía no hay ninguna IA conectada a tu cuenta. Esta página lo muestra cuando una aplicación se conecta.",
   "Check the connection. Send this message to your AI:": "Verifica la conexión. Envía este mensaje a tu IA:",
   "Claude Desktop configuration": "configuración de Claude Desktop",
   "Close {name} and open it again.": "Cierra {name} y ábrelo de nuevo.",

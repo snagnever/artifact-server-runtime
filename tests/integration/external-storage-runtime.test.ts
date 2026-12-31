@@ -373,7 +373,7 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
         const sql = yield* SqlClient;
         yield* sql.withTransaction(Effect.gen(function*() {
           // Migrations 14 (artifact owners), 15 (artifact runtime), 16
-          // (artifact documents), 20 (document batches), 21 (library), 22 (document write counts), 23 (uploaded files), 24 (collection revisions), 25 (page publications), 26 (artifact templates), 27 (page presence), 28 (comment watches), 29 (content of dispatches), 30 (page questions), 31 (Interact as the default, which changes only rows), 32 (page reports), 33 (page descriptions), 34 (design systems), 35 (generators), 36 (statistics), 37 (page icons), 38 (chosen icons), 39 (owner role), 40 (access of projects), 43 (links of login sessions), 44 (comment mentions), 47 (blocks of public links), and 48 (deletion of data) follow review mode, so roll them back first.
+          // (artifact documents), 20 (document batches), 21 (library), 22 (document write counts), 23 (uploaded files), 24 (collection revisions), 25 (page publications), 26 (artifact templates), 27 (page presence), 28 (comment watches), 29 (content of dispatches), 30 (page questions), 31 (Interact as the default, which changes only rows), 32 (page reports), 33 (page descriptions), 34 (design systems), 35 (generators), 36 (statistics), 37 (page icons), 38 (chosen icons), 39 (owner role), 40 (access of projects), 43 (links of login sessions), 44 (comment mentions), 47 (blocks of public links), 48 (deletion of data), and 50 (AI connections) follow review mode, so roll them back first.
           yield* sql.unsafe("ALTER TABLE registered_agents DROP COLUMN principal_kind");
           yield* sql.unsafe("ALTER TABLE agent_dispatches DROP COLUMN kind, DROP COLUMN content_json");
           yield* sql.unsafe("ALTER TABLE application_sessions DROP COLUMN account_session_digest");
@@ -384,7 +384,7 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
           yield* sql.unsafe("DROP TABLE project_people, project_access_actions");
           yield* sql.unsafe("ALTER TABLE projects DROP COLUMN creator_principal_id, DROP COLUMN access");
           yield* sql.unsafe("ALTER TABLE versions DROP COLUMN published_by_page, DROP COLUMN description, DROP COLUMN search_description, DROP COLUMN icon");
-          yield* sql.unsafe("DROP TABLE installation_settings, artifact_public_views, artifact_viewers, artifact_generators, project_design_systems, artifact_page_reports, comment_watch_items, comment_watches, artifact_templates, artifact_origins, artifact_pins, artifact_folder_actions, artifact_folder_items, artifact_folders");
+          yield* sql.unsafe("DROP TABLE ai_connections, installation_settings, artifact_public_views, artifact_viewers, artifact_generators, project_design_systems, artifact_page_reports, comment_watch_items, comment_watches, artifact_templates, artifact_origins, artifact_pins, artifact_folder_actions, artifact_folder_items, artifact_folders");
           yield* sql.unsafe("DROP TABLE artifact_page_questions, artifact_presence, artifact_page_events, artifact_collection_revisions, artifact_files, artifact_document_write_counts, artifact_document_batches, artifact_documents, artifact_visitors, artifact_runtime_changes, artifact_runtime");
           yield* sql.unsafe("ALTER TABLE artifacts DROP COLUMN chosen_icon");
           yield* sql.unsafe("DROP INDEX artifacts_project_owner_active_created");
@@ -749,7 +749,7 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
           "ALTER TABLE artifacts DROP COLUMN review_mode",
           "ALTER TABLE artifacts DROP COLUMN project_id CASCADE",
           "ALTER TABLE login_attempts DROP COLUMN nonce",
-          "DROP TABLE installation_settings, artifact_public_views, artifact_viewers, artifact_generators, project_design_systems, artifact_page_reports",
+          "DROP TABLE ai_connections, installation_settings, artifact_public_views, artifact_viewers, artifact_generators, project_design_systems, artifact_page_reports",
           "DROP TABLE comment_mentions",
           "DROP TABLE comment_watch_items",
           "DROP TABLE comment_watches",
@@ -1509,7 +1509,7 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
         yield* sql.withTransaction(Effect.gen(function*() {
           yield* sql.unsafe("ALTER TABLE application_sessions DROP COLUMN account_session_digest");
           yield* sql.unsafe("DROP FUNCTION follow_blob_references CASCADE");
-          yield* sql.unsafe("DROP TABLE blob_removals, public_link_blocks");
+          yield* sql.unsafe("DROP TABLE ai_connections, blob_removals, public_link_blocks");
           yield* sql.unsafe("DROP INDEX artifacts_deleted");
           yield* sql.unsafe("DROP TABLE comment_mentions");
           yield* sql.unsafe("DROP TABLE project_people, project_access_actions");
@@ -1518,7 +1518,7 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
           yield* sql.unsafe(`ALTER TABLE installation_members
             DROP CONSTRAINT installation_members_role_check,
             ADD CONSTRAINT installation_members_role_check CHECK (role IN ('administrator', 'member'))`);
-          yield* sql.unsafe("DELETE FROM artifact_server_postgres_migrations WHERE name IN ('owner_role', 'project_access', 'workspaces', 'accounts', 'account_session_links', 'comment_mentions', 'row_security', 'workspace_invitations', 'public_link_control', 'data_deletion', 'service_tables_removed')");
+          yield* sql.unsafe("DELETE FROM artifact_server_postgres_migrations WHERE migration_id >= 39");
         }));
       }));
       const applied = await runExternalCli(["migrate", "apply"], {

@@ -169,6 +169,7 @@ import {
 import {claudeMarketplace} from "./claude-marketplace.js";
 import {withAppearance} from "./server-page.js";
 import {registerArtifactApplicationRoutes} from "./artifact-application-routes.js";
+import {registerAiConnectionRoutes} from "./ai-connection-routes.js";
 import {registerArtifactStatisticsRoutes} from "./artifact-statistics-routes.js";
 import {registerArtifactLibraryRoutes} from "./artifact-library-routes.js";
 import type {MentionInput} from "../application/comment-mentions.js";
@@ -2889,6 +2890,7 @@ export function createHttpApp(
   registerMembershipRoutes(app, routeContext);
   registerCommentMentionRoutes(app, routeContext);
   registerArtifactStatisticsRoutes(app, routeContext);
+  registerAiConnectionRoutes(app, routeContext);
   registerAppearanceChangeRoutes(app, defaultAppearance, routeContext);
   registerGeneratorRoutes(app, routeContext);
   registerUploadedFileRoutes(app, routeContext);
