@@ -196,6 +196,7 @@ test("CMT-015-B CMT-016-B: a phone starts in the list for a project and on the e
     const rail = page.getByRole("complementary", {name: "Artifact catalog"});
     const library = libraryOf(page);
     const list = library.locator(".as-catalog__list");
+    await library.getByRole("button", {name: "Do not show this again"}).click();
     await expect(list.locator("[data-result]")).toHaveCount(16);
     await list.evaluate((node) => { node.scrollTop = 150; });
     const row = list.locator("[data-result]").nth(9);

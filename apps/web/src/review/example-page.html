@@ -1,0 +1,486 @@
+<!doctype html>
+<html lang="{{language}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<meta name="description" content="{{description}}">
+<meta name="artifact-icon" content="map">
+<link rel="stylesheet" href="/.artifactserver/fonts/fonts.css">
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #fff; --ink: #14283d; --soft: #51647a; --line: #d5dde6; --field: #f3f6fa;
+  --blue: #17498a; --on-blue-soft: #cfe0f5; --red: #c43f27; --new: #fdeae4;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101b28; --ink: #eaf0f7; --soft: #a5b5c7; --line: #2b3b4e; --field: #182637;
+    --blue: #123765; --red: #ff9279; --new: #43241d;
+  }
+}
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+body {
+  background: var(--bg); color: var(--ink); display: grid;
+  font: 16px/1.5 "Nunito Sans", system-ui, sans-serif;
+  grid-template-columns: minmax(0, 1fr) 21.5rem; margin: 0; min-height: 100vh;
+}
+h1, h2, h3, p, ul, ol { margin: 0; }
+ul, ol { list-style: none; padding: 0; }
+h1, h2, h3 { font-family: Archivo, "Arial Narrow", Arial, sans-serif; line-height: 1.1; text-wrap: balance; }
+button, input { color: inherit; font: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
+
+#scene svg { display: block; height: clamp(200px, 33vh, 300px); width: 100%; }
+.trip {
+  align-content: start; display: grid; gap: 28px 48px;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); padding: 24px clamp(16px, 3.4vw, 44px) 96px;
+}
+.head {
+  align-items: end; display: flex; flex-wrap: wrap; gap: 12px 24px;
+  grid-column: 1 / -1; justify-content: space-between;
+}
+h1 { font-size: clamp(1.9rem, 3.6vw, 2.9rem); letter-spacing: -0.02em; }
+h2 { font-size: 1.2rem; margin-bottom: 12px; }
+.days { border: 1px solid var(--line); border-radius: 999px; display: inline-flex; padding: 3px; }
+.days button { background: none; border: 0; border-radius: 999px; font-weight: 600; min-height: 40px; padding: 0 16px; }
+.days [aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+#problem { color: var(--red); font-weight: 600; grid-column: 1 / -1; }
+
+.plan li {
+  border-top: 1px solid var(--line); display: grid; gap: 12px;
+  grid-template-columns: 3.6rem minmax(0, 1fr); padding: 12px 0;
+}
+.plan time { color: var(--soft); font-variant-numeric: tabular-nums; font-weight: 600; }
+.plan b { display: block; }
+.plan span { color: var(--soft); }
+.plan .new { background: var(--new); margin-inline: -6px; padding-inline: 6px; }
+.talk { background: var(--field); border-radius: 12px; display: grid; gap: 8px; grid-column: 1 / -1; padding: 12px 14px; }
+.plan .talk b { display: inline; }
+
+.bag li {
+  align-items: center; border-top: 1px solid var(--line); display: flex; gap: 12px;
+  margin-inline: -6px; min-height: 46px; padding-inline: 6px;
+}
+.bag label { align-items: center; cursor: pointer; display: flex; flex: 1; gap: 12px; min-height: 46px; }
+.bag input { accent-color: var(--red); flex: none; height: 22px; margin: 0; width: 22px; }
+.bag label span { overflow-wrap: anywhere; }
+.bag .on span { color: var(--soft); text-decoration: line-through; }
+.bag .ai { background: var(--new); }
+.bag small { color: var(--red); font-size: 0.8125rem; font-weight: 700; }
+.add { display: flex; gap: 8px; margin-top: 12px; }
+.add input { background: var(--field); border: 1px solid var(--line); border-radius: 10px; flex: 1; min-height: 44px; padding: 0 12px; }
+.add button { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; font-weight: 700; min-height: 44px; padding: 0 16px; }
+.demo { align-items: center; color: var(--soft); display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; }
+.demo button { background: none; border: 0; font-weight: 600; min-height: 44px; padding: 0; text-decoration: underline; text-underline-offset: 3px; }
+
+aside { background: var(--blue); color: #fff; padding: 28px 24px 96px; }
+.inner { display: grid; gap: 20px; position: sticky; top: 28px; }
+aside h2 { font-size: 1.45rem; margin: 0; }
+aside p { color: var(--on-blue-soft); }
+.steps > li { border-top: 1px solid #ffffff38; }
+.steps > li > button {
+  all: unset; align-items: center; box-sizing: border-box; cursor: pointer; display: flex;
+  font-weight: 700; gap: 12px; min-height: 52px; width: 100%;
+}
+aside :focus-visible, .steps > li > button:focus-visible { outline: 3px solid #fff; }
+.mark {
+  background: #fff; border-radius: 50%; color: #17498a; display: inline-grid; flex: none;
+  font-size: 0.875rem; font-weight: 700; height: 26px; line-height: 1; place-items: center; width: 26px;
+}
+.done .mark { background: none; box-shadow: inset 0 0 0 2px #ffffff8c; color: #fff; }
+.done > button b { color: var(--on-blue-soft); font-weight: 500; }
+.body { display: none; gap: 12px; justify-items: start; padding: 0 0 18px 38px; }
+.open .body { display: grid; }
+.go { background: #fff; border: 0; border-radius: 10px; color: #17498a; font-weight: 700; min-height: 44px; padding: 0 16px; }
+.go.second { background: none; box-shadow: inset 0 0 0 2px #ffffff8c; color: #fff; }
+.ask { background: #0003; border-radius: 10px; color: #fff; padding: 12px; user-select: all; }
+#end { border-top: 1px solid #ffffff38; display: grid; gap: 12px; justify-items: start; padding-top: 18px; }
+#end h3 { font-size: 1.1rem; }
+
+@media (max-width: 1020px) {
+  .trip { grid-template-columns: minmax(0, 1fr); }
+  .trip > .pack { order: -1; }
+  .trip > .head { order: -2; }
+  #problem { order: -2; }
+}
+@media (max-width: 760px) {
+  body { align-content: start; grid-template-columns: minmax(0, 1fr); }
+  main { display: contents; }
+  aside { order: 1; padding: 22px 16px; }
+  .trip { order: 2; padding-bottom: 112px; }
+  .inner { gap: 10px; position: static; }
+  #scene svg { height: 170px; }
+  .body { padding-bottom: 12px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bag .ai, .talk p, .plan .new { animation: in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  @keyframes in { from { opacity: 0; transform: translateX(18px); } }
+  .sky, .night { transition: opacity 0.6s; }
+}
+</style>
+</head>
+<body>
+<main>
+  <div id="scene" role="img" aria-label="{{scene}}">{{picture}}</div>
+  <div class="trip">
+    <div class="head">
+      <h1>{{title}}</h1>
+      <div class="days" role="group" aria-label="{{day}}">
+        <button type="button" data-day="0">{{friday}}</button>
+        <button type="button" data-day="1">{{saturday}}</button>
+        <button type="button" data-day="2">{{sunday}}</button>
+      </div>
+    </div>
+    <p id="problem" role="alert" hidden></p>
+    <section>
+      <h2 id="plan-title">{{saturday}}</h2>
+      <ol class="plan" id="plan"></ol>
+    </section>
+    <section class="pack">
+      <h2>{{bag}}</h2>
+      <ul class="bag" id="bag"></ul>
+      <p class="demo" id="demo" role="status" hidden><span>{{demonstration}}</span><button type="button" id="undo">{{undo}}</button></p>
+      <div class="add">
+        <input id="new-item" aria-label="{{newItem}}" placeholder="{{newItemExample}}" maxlength="60">
+        <button type="button" id="add">{{add}}</button>
+      </div>
+    </section>
+  </div>
+</main>
+<aside aria-label="{{guide}}">
+  <div class="inner">
+    <h2>{{guide}}</h2>
+    <p>{{guideLead}}</p>
+    <ol class="steps" id="steps">
+      <li data-step="group">
+        <button type="button"><span class="mark" aria-hidden="true"></span><b>{{groupTitle}}</b></button>
+        <div class="body"><p>{{groupText}}</p><button class="go" type="button" data-demo="group">{{groupAction}}</button></div>
+      </li>
+      <li data-step="ais">
+        <button type="button"><span class="mark" aria-hidden="true"></span><b>{{aisTitle}}</b></button>
+        <div class="body"><p>{{aisText}}</p><button class="go" type="button" data-demo="ais">{{aisAction}}</button></div>
+      </li>
+      <li data-step="comment">
+        <button type="button"><span class="mark" aria-hidden="true"></span><b>{{commentTitle}}</b></button>
+        <div class="body"><p>{{commentText}}</p><button class="go" type="button" data-demo="comment">{{commentAction}}</button></div>
+      </li>
+      <li data-step="own">
+        <button type="button"><span class="mark" aria-hidden="true"></span><b>{{ownTitle}}</b></button>
+        <div class="body"><p>{{ownText}}</p><button class="go" type="button" data-demo="own">{{ownAction}}</button></div>
+      </li>
+    </ol>
+    <div id="end">
+      <h3 id="end-title"></h3>
+      <p id="end-text"></p>
+      <p class="ask" id="ask" hidden></p>
+      <button class="go" type="button" id="copy" hidden>{{copyRequest}}</button>
+      <button class="go" type="button" id="connect">{{connect}}</button>
+    </div>
+  </div>
+</aside>
+<script src="/.artifactserver/runtime.js"></script>
+<script>
+{
+const texts = {{texts}};
+const $ = (id) => document.getElementById(id);
+const all = (selector) => [...document.querySelectorAll(selector)];
+const api = window.artifactServer;
+const data = api?.data;
+const steps = ["group", "ais", "comment", "own"];
+// This page writes only these IDs, so another ID is a document of an AI.
+const firstItems = texts.items.map((name, index) => ({id: `example-${index + 1}`, value: {done: index === 0, name}}));
+const byAi = (id) => !/^(?:example-[1-4]|person-[0-9a-z-]+)$/.test(id);
+
+let day = 1;
+let progress = {};
+let open = null;
+let rows = new Map();
+let loaded = false;
+let playing = false;
+
+const scrollTo = (element) => element.scrollIntoView({
+  behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+  block: "center",
+});
+
+function element(name, text = "") {
+  const made = document.createElement(name);
+  made.textContent = text;
+  return made;
+}
+
+function showDay() {
+  $("plan-title").textContent = texts.days[day].name;
+  $("plan").replaceChildren(...texts.days[day].plan.map(({note, time, title}) => {
+    const row = element("li");
+    const what = element("div");
+    what.append(element("b", title), element("span", note));
+    row.append(element("time", time), what);
+    return row;
+  }));
+  for (const button of all("[data-day]")) button.setAttribute("aria-pressed", String(Number(button.dataset.day) === day));
+  all(".sky").forEach((sky, index) => { sky.style.opacity = index === day ? 1 : 0; });
+  for (const night of all(".night")) night.style.opacity = day === 0 ? 0.34 : 0;
+  for (const lamp of all(".lamp")) lamp.style.opacity = day === 0 ? 1 : 0;
+}
+
+function showSteps() {
+  open ??= steps.find((step) => !progress[step]) ?? "group";
+  for (const item of all("#steps > li")) {
+    const {step} = item.dataset;
+    item.classList.toggle("done", Boolean(progress[step]));
+    item.classList.toggle("open", step === open);
+    item.querySelector(".mark").textContent = progress[step] ? "✓" : steps.indexOf(step) + 1;
+    item.firstElementChild.setAttribute("aria-expanded", String(step === open));
+  }
+  const end = texts.end[progress.asked ? "own" : progress.connect ? "ask" : "connect"];
+  $("end-title").textContent = end.title;
+  $("end-text").textContent = end.text;
+  $("ask").textContent = end.request ?? "";
+  $("ask").hidden = $("copy").hidden = end.request === undefined;
+  $("connect").hidden = Boolean(progress.asked);
+  $("connect").classList.toggle("second", end.request !== undefined);
+}
+
+/** Keep the progress of this person. The page also works without it. */
+async function complete(step) {
+  if (progress[step]) return;
+  progress = {...progress, [step]: true};
+  showSteps();
+  try {
+    await data?.personal("guide").set("progress", progress);
+  } catch {}
+}
+
+function showProblem(error) {
+  $("problem").textContent = texts.problems[error?.code] ?? texts.problems.failed;
+  $("problem").hidden = false;
+}
+
+async function save(write) {
+  if (data === undefined) {
+    showProblem({code: "unavailable"});
+    return false;
+  }
+  try {
+    await write(data.shared("bag"));
+    $("problem").hidden = true;
+    return true;
+  } catch (error) {
+    showProblem(error);
+    return false;
+  }
+}
+
+function makeRow(id) {
+  const row = element("li");
+  const label = element("label");
+  const box = element("input");
+  box.type = "checkbox";
+  label.append(box, element("span"));
+  row.append(label, element("small"));
+  box.addEventListener("change", async () => {
+    const done = box.checked;
+    const saved = await save((bag) => bag.merge(id, {done, name: label.textContent}));
+    if (saved) await complete("group");
+    else box.checked = !done;
+  });
+  return row;
+}
+
+function showBag(documents) {
+  const ids = new Set(documents.map(({id}) => id));
+  for (const [id, row] of rows) {
+    if (ids.has(id)) continue;
+    row.remove();
+    rows.delete(id);
+  }
+  let arrived = null;
+  for (const {id, value} of documents) {
+    if (!rows.has(id)) {
+      rows.set(id, makeRow(id));
+      $("bag").append(rows.get(id));
+      if (loaded && byAi(id)) arrived = rows.get(id);
+    }
+    const row = rows.get(id);
+    row.querySelector("span").textContent = value.name;
+    row.querySelector("input").checked = value.done === true;
+    row.classList.toggle("on", value.done === true);
+    row.classList.toggle("ai", byAi(id));
+    row.querySelector("small").textContent = byAi(id) ? texts.byYourAi : "";
+  }
+  if (arrived !== null) scrollTo(arrived);
+  if (documents.some(({id}) => byAi(id))) {
+    void complete("connect");
+    void complete("asked");
+  }
+}
+
+/** The first visit writes the four items, so that an AI can read the complete bag. */
+async function receive({documents}) {
+  if (documents.length === 0 && !progress.started) {
+    await complete("started");
+    for (const {id, value} of firstItems) await save((bag) => bag.set(id, value));
+    return;
+  }
+  showBag(documents);
+  loaded = true;
+}
+
+async function addItem() {
+  const name = $("new-item").value.trim();
+  if (name === "") {
+    $("new-item").focus();
+    return;
+  }
+  const id = `person-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  if (await save((bag) => bag.set(id, {done: false, name}))) $("new-item").value = "";
+}
+
+/* The demonstrations change only this window. They write nothing. */
+const wait = (milliseconds) => new Promise((done) => { setTimeout(done, milliseconds); });
+
+function demonstrateItem(name, author) {
+  const row = element("li");
+  row.className = "ai";
+  row.dataset.demonstration = "";
+  row.append(element("span", name), element("small", author));
+  row.firstChild.style.flex = "1";
+  $("bag").append(row);
+  scrollTo(row);
+}
+
+function say(talk, author, text) {
+  const line = element("p");
+  line.append(element("b", `${author}: `), text);
+  talk.append(line);
+  scrollTo(line);
+}
+
+function undo() {
+  for (const row of all("[data-demonstration]")) row.remove();
+  for (const row of all("[data-marked]")) {
+    delete row.dataset.marked;
+    row.classList.remove("on");
+    row.querySelector("input").checked = false;
+    row.querySelector("small").textContent = row.classList.contains("ai") ? texts.byYourAi : "";
+  }
+  $("demo").hidden = true;
+  showDay();
+}
+
+const demonstrations = {
+  async group() {
+    $("demo").hidden = false;
+    const open = [...rows.values()].filter((row) => !row.querySelector("input").checked);
+    for (const row of open.slice(0, 2)) {
+      await wait(700);
+      scrollTo(row);
+      row.dataset.marked = "";
+      row.classList.add("on");
+      row.querySelector("input").checked = true;
+      row.querySelector("small").textContent = texts.demonstrations.marked;
+    }
+  },
+  async ais() {
+    $("demo").hidden = false;
+    for (const {author, name} of texts.demonstrations.items) {
+      await wait(800);
+      demonstrateItem(name, author);
+    }
+  },
+  async comment() {
+    const {answer, author, change, question, you} = texts.demonstrations.comment;
+    $("demo").hidden = false;
+    day = 1;
+    showDay();
+    const row = $("plan").firstElementChild;
+    const talk = element("div");
+    talk.className = "talk";
+    row.append(talk);
+    say(talk, you, question);
+    await wait(1500);
+    say(talk, author, answer);
+    await wait(700);
+    row.classList.add("new");
+    row.querySelector("div > b").textContent = change.title;
+    row.querySelector("div > span").textContent = change.note;
+  },
+  async own() {
+    await api.interface.open("compare");
+  },
+};
+
+async function demonstrate(name) {
+  if (playing) return;
+  playing = true;
+  undo();
+  try {
+    await demonstrations[name]();
+    await complete(name);
+  } catch (error) {
+    showProblem(error);
+  } finally {
+    playing = false;
+  }
+}
+
+async function copyRequest() {
+  const button = $("copy");
+  try {
+    await navigator.clipboard.writeText($("ask").textContent);
+    button.textContent = texts.copied;
+  } catch {
+    getSelection().selectAllChildren($("ask"));
+    button.textContent = texts.copyByHand;
+  }
+  setTimeout(() => { button.textContent = texts.copyRequest; }, 2000);
+}
+
+async function start() {
+  showDay();
+  showSteps();
+  // The items are visible before the person permits the stored data.
+  showBag(firstItems);
+  if (data === undefined) return;
+  try {
+    progress = (await data.personal("guide").get("progress"))?.value ?? {};
+  } catch {}
+  open = null;
+  showSteps();
+  data.shared("bag").watch({limit: 200, orderBy: {direction: "asc", field: ["$createdAt"]}}, receive, showProblem);
+}
+
+for (const button of all("[data-day]")) {
+  button.addEventListener("click", () => {
+    day = Number(button.dataset.day);
+    showDay();
+  });
+}
+for (const button of all("#steps > li > button")) {
+  button.addEventListener("click", () => {
+    open = button.parentElement.dataset.step;
+    showSteps();
+  });
+}
+for (const button of all("[data-demo]")) button.addEventListener("click", () => demonstrate(button.dataset.demo));
+$("undo").addEventListener("click", undo);
+$("copy").addEventListener("click", copyRequest);
+$("add").addEventListener("click", addItem);
+$("new-item").addEventListener("keydown", (event) => { if (event.key === "Enter") void addItem(); });
+$("connect").addEventListener("click", async () => {
+  try {
+    await api.interface.open("connect");
+    await complete("connect");
+  } catch (error) {
+    showProblem(error);
+  }
+});
+void start();
+}
+</script>
+</body>
+</html>

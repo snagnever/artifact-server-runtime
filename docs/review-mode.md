@@ -44,6 +44,12 @@ Select **?** to see the keyboard shortcuts. **Help** in **Settings** has the sam
 
 Select the mark on the bar or above the list to close the open artifact and go back to the library.
 
+## First steps
+
+If the library is empty and you never connected an AI, Review opens **First steps** in place of the library. There you connect an AI, or select **See an artifact at work** to open an example. The example is an artifact of your own, and only you can see it. It teaches what a page can do, and you can change or delete it. **Compare with Claude Artifacts** shows the differences.
+
+**Go to the library** opens the library. To see the first steps again, select the compass in the library, or **First steps** in **Help**.
+
 ## When a new version arrives
 
 An agent can publish a new version while you have the artifact open. Review checks each 7 seconds.

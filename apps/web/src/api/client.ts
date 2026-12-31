@@ -4,6 +4,7 @@ import {
   deviceUses,
   type DocumentValue,
   type JsonValue,
+  type PagePanel,
   pagePanels,
   type PublishedText,
   type QueryOptions,
@@ -948,6 +949,26 @@ const runtimeCapabilitiesSchema = z.object({
   questions: z.object({}).optional(),
 });
 
+const uploadPlanSchema = z.object({
+  files: z.tuple([z.object({uploadUrl: z.url()})]),
+  uploadId: z.string(),
+});
+const publishedArtifactSchema = z.object({
+  artifact: z.object({currentVersionId: z.string(), id: z.string()}),
+});
+
+/** The declaration of a page that this application publishes. */
+interface RuntimeRequest {
+  readonly capabilities: {
+    readonly interface: {readonly hide: readonly PagePanel[]};
+  };
+  readonly data: {
+    readonly collections: Readonly<Record<string, {readonly read: "member"; readonly write: "member"}>>;
+    readonly personal: boolean;
+  };
+  readonly version: 2;
+}
+
 const artifactRuntimeSchema = z.object({
   consent: z.enum(["granted", "not_required", "refused", "required"]),
   declaration: z.object({
@@ -1182,6 +1203,13 @@ async function request<T>(
     );
   }
   return parsed.data;
+}
+
+/** Send a change whose answer this application does not need. */
+async function requestNoResult(path: string, init: RequestInit): Promise<void> {
+  const response = await fetch(path, {...init, credentials: "same-origin"});
+  notifySessionExpiry(response);
+  if (!response.ok) throw await parseFailure(response);
 }
 
 async function requestText(path: string): Promise<string> {
@@ -2067,6 +2095,65 @@ export const api = {
     artifactRuntimeSchema,
     `/api/v1/artifacts/${encodeURIComponent(artifactId)}/runtime?${projectQuery(projectId)}`,
   ),
+  /** Set what the page of an artifact can use, such as stored data. */
+  declareRuntime: (
+    projectId: string,
+    artifactId: string,
+    expectedCurrentVersionId: string,
+    declaration: RuntimeRequest,
+  ) => requestNoResult(
+    `/api/v1/artifacts/${encodeURIComponent(artifactId)}/runtime?${projectQuery(projectId)}`,
+    {
+      body: JSON.stringify({declaration, expectedCurrentVersionId}),
+      headers: mutationHeaders(crypto.randomUUID()),
+      method: "PUT",
+    },
+  ),
+  /** Publish one HTML page as a new artifact that only this person sees. */
+  publishOwnPage: async (
+    projectId: string,
+    page: {readonly html: string; readonly name: string; readonly tag: string},
+  ): Promise<{readonly artifactId: string; readonly versionId: string}> => {
+    const bytes = new TextEncoder().encode(page.html);
+    const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+    const path = "index.html";
+    const plan = await request(uploadPlanSchema, "/api/v1/uploads", {
+      body: JSON.stringify({
+        entryPath: path,
+        files: [{
+          mediaType: "text/html",
+          path,
+          sha256: Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join(""),
+          size: bytes.byteLength,
+        }],
+        projectId,
+      }),
+      headers: mutationHeaders(),
+      method: "POST",
+    });
+    const [file] = plan.files;
+    const upload = `/api/v1/uploads/${encodeURIComponent(plan.uploadId)}`;
+    const fileHeaders = mutationHeaders();
+    fileHeaders.set("Content-Type", "text/html");
+    const {pathname, search} = new URL(file.uploadUrl);
+    await requestNoResult(`${pathname}${search}`, {
+      body: bytes,
+      headers: fileHeaders,
+      method: "PUT",
+    });
+    const {artifact} = await request(
+      publishedArtifactSchema,
+      `${upload}/commit?${projectQuery(projectId)}`,
+      {
+        body: JSON.stringify({
+          target: {accessSetting: "restricted", kind: "new_artifact", name: page.name, tags: [page.tag]},
+        }),
+        headers: mutationHeaders(crypto.randomUUID()),
+        method: "POST",
+      },
+    );
+    return {artifactId: artifact.id, versionId: artifact.currentVersionId};
+  },
   answerDataConsent: (
     projectId: string,
     artifactId: string,

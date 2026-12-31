@@ -14,7 +14,7 @@ import {
   maximumRequestBytes,
   type PageErrorCode,
   type PageEvent,
-  pagePanels,
+  openPanels,
   type PageResponse,
   type PageResult,
 } from "./protocol.ts";
@@ -130,7 +130,7 @@ const pageRequestSchema = z.discriminatedUnion("operation", [
   z.object({
     id: requestIdSchema,
     operation: z.literal("interface.open"),
-    panel: z.enum(pagePanels),
+    panel: z.enum(openPanels),
   }).strict(),
   z.object({
     files: z.array(z.object({

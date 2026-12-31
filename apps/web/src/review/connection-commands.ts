@@ -120,3 +120,20 @@ export function connectionPrompt(app: CommandApp, commands: ConnectionCommands |
     "At the end, tell me to close this app and open it again.",
   ].join("\n");
 }
+
+/**
+ * `artifactserver start` serves only the computer of the person, and it uses HTTP.
+ * A service with HTTPS on `*.localhost` is a test of a remote server.
+ */
+export function onThisComputer({hostname, protocol}: Location): boolean {
+  if (protocol !== "http:") return false;
+  return hostname === "localhost" || hostname.endsWith(".localhost")
+    || hostname === "[::1]" || hostname.startsWith("127.");
+}
+
+/** The name that a request to an AI uses for this server. The app of the person shows this name. */
+export function serverNameInRequests(): string {
+  return onThisComputer(window.location)
+    ? "Artifact Server"
+    : connectionName(window.location.origin);
+}

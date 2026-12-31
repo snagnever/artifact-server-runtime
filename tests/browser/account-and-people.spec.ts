@@ -1,7 +1,7 @@
 import {AxeBuilder} from "@axe-core/playwright";
 import {expect, type Page, test} from "@playwright/test";
 
-import {admitMember, signInMember, startBrowserFixture, stopBrowserFixture} from "./browser-fixture.js";
+import {admitMember, enterLibrary, signInMember, startBrowserFixture, stopBrowserFixture} from "./browser-fixture.js";
 import {htmlFile, publishFiles} from "./review-files-fixture.js";
 import {admitToTeam, startTeamFixture, stopTeamFixture, type TeamFixture} from "./team-fixture.js";
 import {serveWorkspaces} from "./workspace-answers.js";
@@ -14,6 +14,7 @@ const widthOf = (page: Page) => page.evaluate(() => document.documentElement.scr
 const signIn = async ({page, server}: TeamFixture): Promise<void> => {
   await page.goto(`${server.baseUrl}/review`);
   await page.getByRole("link", {exact: true, name: "Sign in"}).click();
+  await enterLibrary(page);
   await expect(page.getByRole("link", {name: "Open settings"})).toBeVisible();
 };
 /** Send a change as the interface does, with the session of the browser. */
@@ -185,6 +186,7 @@ test("ADM-042-F: a refused account read hides only the account, a failed sign ou
       if (request.url().endsWith("/api/v1/membership")) asked.push(request.url());
     });
     await local.page.goto(`${local.server.baseUrl}/review`);
+    await enterLibrary(local.page);
     await expect(local.page.getByRole("link", {name: "Open settings"})).toBeVisible();
     await expect(local.page.getByRole("button", {name: /^Your account/u})).toHaveCount(0);
     expect(asked).toEqual([]);
@@ -282,6 +284,7 @@ test("ADM-044-F: a name that a person gives is never translated", async ({browse
   const {page, server} = fixture;
   try {
     await page.goto(`${server.baseUrl}/review`);
+    await enterLibrary(page);
     await expect(page.getByRole("link", {name: "Abrir configurações"})).toBeVisible();
     expect(await change(page, "/api/v1/projects/prj_default", "PATCH", "Manuais")).toBe(200);
     expect(await change(page, "/api/v1/projects", "POST", "General")).toBe(201);

@@ -26,6 +26,14 @@ export function isSettingsPath(pathname: string): boolean {
     || pathname.startsWith("/review/settings/");
 }
 
+/** The first steps of a person: connect an AI, or see an example. */
+export const startAddress = "/review/start";
+
+/** Return whether the current document path is the page with the first steps. */
+export function isStartPath(pathname: string): boolean {
+  return pathname === startAddress || pathname === `${startAddress}/`;
+}
+
 /** Parse one refresh-safe settings URL without guessing a missing identity. */
 export function parseSettingsRoute(pathname: string): SettingsRoute {
   if (pathname === "/review/settings" || pathname === "/review/settings/") {

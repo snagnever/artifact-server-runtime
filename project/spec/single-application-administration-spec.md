@@ -189,6 +189,31 @@ connected AI, a link below the comments opens **Connect your AI**.
 [decision 0080](decisions/0080-connection-name-from-the-address.md), and
 [decision 0081](decisions/0081-connected-ai-apps.md) record the reasons.
 
+### First steps
+
+`/review/start` has the first steps of a person. One side connects an AI: it has a button
+for each app, which opens the steps of **Connect your AI** in a dialog. The other side
+opens an example artifact and a comparison with Claude Artifacts. After the first
+connection, the page shows three requests that the person copies to the AI.
+
+The page opens in place of the library when the library is empty and no AI used the
+account of the person. **Go to the library** ends this for the person in this browser.
+**First steps** in the library and in **Help** opens the page at each other time. While no
+AI used the account, the library also has a call to connect one, and the person can close
+it.
+
+The first click on the example publishes a usual artifact with the tag
+`artifact-lib-example`, in the language of the person and in their first project. Only the
+person can see it. A later click opens the same artifact, also after a publication that
+stopped before the saved data was ready. The example asks the usual question before it
+saves data. Its demonstrations write nothing, and the page says so.
+
+A page opens the two dialogs with `interface.open("connect")` and
+`interface.open("compare")`. These names are not in `hide`, because they have no button on
+the page.
+
+[Decision 0082](decisions/0082-first-steps-and-example.md) records the reasons.
+
 ### The account and the person without access
 
 In an installation for a team, the header has a button with the initials of the

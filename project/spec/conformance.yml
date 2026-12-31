@@ -3882,6 +3882,20 @@ requirements:
     depends_on: [ADM-011, MCP-001]
     evidence: []
 
+  - id: ADM-053
+    kind: behavior
+    behavior: A person who never connected an AI finds two first steps, a connection and an example artifact that teaches the product, and can open them again at each time.
+    owner: web-application
+    source: {file: single-application-administration-spec.md, anchor: first-steps}
+    acceptance:
+      behavior: {id: ADM-053-B, description: "Open an empty library without a connected AI and observe the first steps in its place; open the example and observe an artifact that only the person can see, whose bag keeps a mark after a reload, whose demonstrations write nothing, and whose buttons open the connection and the comparison; open it again and observe the same artifact; connect an AI while the steps are open and observe the requests to copy; and find the first steps in the library and in Help."}
+      failure: {id: ADM-053-F, description: "A person with an artifact, and a person who went to the library, get the library; a person with a connected AI gets no call in the library, and a closed call stays closed; an example whose saved data was not ready is completed and not published again; a refused publication shows an error and the button operates again; and a server that cannot say which apps are connected opens the library."}
+    deployments: *all
+    status: implementing
+    proof_gap: ADM-053-B and ADM-053-F pass against a local server with SQLite and in Chromium, with a simulated AI app. The requests to copy were not sent to a real model. Team-deployment runs remain unrecorded.
+    depends_on: [ADM-011, ADM-052]
+    evidence: []
+
   - id: DSP-001
     kind: behavior
     behavior: An agent registers itself with one upsert on its connection key within its own principal, listing derives whether it is connected from its claim polling, and a stale agent row is removed without touching dispatch history.

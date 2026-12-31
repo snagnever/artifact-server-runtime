@@ -12,11 +12,13 @@ import {useWideLibrary} from "./use-wide-library.ts";
 
 /** The start of Review: each artifact in large letters, and the page of one of them beside the list. */
 export function ReviewLibraryScreen({
-  actions, brand, canManage, catalog, lastOpenedId, onEnterProject, onOpen, onOpenFolder, others, projectId, screenRef,
+  actions, brand, call, canManage, catalog, lastOpenedId, onEnterProject, onOpen, onOpenFolder, others, projectId, screenRef,
 }: {
   readonly actions: ReactNode;
   /** The mark, and the name of the product or the choice of the project. */
   readonly brand: ReactNode;
+  /** What a person can do first, over the list. */
+  readonly call: ReactNode;
   /** Whether the person changes the folders of this project. */
   readonly canManage: boolean;
   readonly catalog: ArtifactCatalog;
@@ -40,6 +42,7 @@ export function ReviewLibraryScreen({
         <header className="as-home__brand">{brand}</header>
         <CatalogBrowser
           actions={actions}
+          call={call}
           catalog={catalog}
           details={null}
           folderAction={canManage ? <ManageFoldersDialog catalog={catalog} projectId={projectId} /> : null}

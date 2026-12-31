@@ -6,6 +6,7 @@ import {appThemeColors} from "../../src/core/app-theme-colors.js";
 import {
   admitMember,
   chooseTheme,
+  enterLibrary,
   signInMember,
   startBrowserFixture,
   stopBrowserFixture,
@@ -93,6 +94,7 @@ test("ADM-027-B: an administrator tries a theme and a brand color, saves them, a
       const memberPage = await memberContext.newPage();
       await signInMember({...fixture, context: memberContext}, member);
       await memberPage.goto(server.baseUrl);
+      await enterLibrary(memberPage);
       const home = memberPage.getByRole("link", {name: "Artifact Lib"});
       const logo = home.locator("img");
       await expect(logo).toHaveAttribute("src", /\/logos\/light\?v=/u);
@@ -171,6 +173,7 @@ test("ADM-027-F: a refused image and a wrong color change nothing, the first scr
       await route.continue();
     });
     await page.goto(`${server.baseUrl}/review`);
+    await enterLibrary(page);
     await expect(page.getByRole("link", {name: "Artifact Lib"}).locator("img")).toBeVisible();
     expect((await lookOf(page)).theme).toBe("forest");
     held.resolve();

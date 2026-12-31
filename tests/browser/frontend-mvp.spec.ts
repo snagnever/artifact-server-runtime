@@ -15,6 +15,7 @@ import {
   chooseInMore,
   chooseTheme,
   closeTopDialog,
+  enterLibrary,
   libraryOf,
   localLogin,
   openAdvanced,
@@ -1444,8 +1445,8 @@ test.describe("Artifact Server frontend MVP", () => {
       expect((await fixture.page.locator("body").innerText()).includes(secretValue ?? "")).toBe(false);
       expect(await browserStorage(fixture.page)).toEqual({
         indexedDatabaseNames: [],
-        // The person opened Advanced. It is a preference, not a secret.
-        localStorageKeys: ["artifact-review-advanced"],
+        // The person opened Advanced and left the first steps. These are preferences, not secrets.
+        localStorageKeys: ["artifact-review-advanced", "artifact-start-seen"],
         sessionStorageKeys: ["artifact-review-return-url"],
       });
 
@@ -1714,6 +1715,7 @@ test.describe("Artifact Server frontend MVP", () => {
 
       await fixture.page.unroute("**/api/v1/projects");
       await fixture.page.getByRole("button", {name: "Try again"}).click();
+      await enterLibrary(fixture.page);
       await expect(fixture.page.getByRole("link", {name: "Artifact Lib"})).toBeVisible();
 
       await fixture.page.goto(`${fixture.server.baseUrl}/review/settings/api-keys`);

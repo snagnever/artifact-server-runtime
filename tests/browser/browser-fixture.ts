@@ -55,9 +55,17 @@ export async function localLogin(
 ): Promise<void> {
   await fixture.page.goto(fixture.server.baseUrl);
   if (waitForApplication) {
+    await enterLibrary(fixture.page);
     await expect(fixture.page.getByRole("link", {name: "Artifact Lib"})).toBeVisible();
     await expect(fixture.page).toHaveURL(/\/review\?project=prj_default/u);
   }
+}
+
+/** Go to the library. The first visit to an empty library shows the first steps in its place. */
+export async function enterLibrary(page: Page): Promise<void> {
+  const firstSteps = page.locator(".as-start__library");
+  await expect(page.getByRole("link", {name: "Artifact Lib"}).or(firstSteps)).toBeVisible();
+  if (await firstSteps.isVisible()) await firstSteps.click();
 }
 
 /** Replace the session of the browser with one of this member. */

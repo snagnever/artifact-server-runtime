@@ -100,11 +100,17 @@ interface MotionAngles {
   readonly gamma: number | null;
 }
 
-/** The panels of Review that a page can open. */
+/** The panels of Review that a page can hide and open. */
 export const pagePanels = ["comments", "people", "share"] as const;
 
-/** One panel of Review that a page can open. */
+/** One panel of Review that a page can hide and open. */
 export type PagePanel = (typeof pagePanels)[number];
+
+/** Each part of Review that a page can open. The last two are dialogs without a button to hide. */
+export const openPanels = [...pagePanels, "connect", "compare"] as const;
+
+/** One part of Review that a page can open. */
+export type OpenPanel = (typeof openPanels)[number];
 
 /** Every reason that a page can learn for a failed request. */
 export type PageErrorCode =
